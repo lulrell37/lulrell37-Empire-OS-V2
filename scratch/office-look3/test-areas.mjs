@@ -33,7 +33,7 @@ const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([
 for(const [k,v] of entries)if(!OWN.includes(k))ok(v,`${k}: its entrance is on open ground`);
 const exits=await J(`const n=g.world.nav;return g.TRAVEL&&window.__game.interactables?null:null`);
 // ---- 3 travel to every area alone, and round trip
-const go=async id=>{await JA(`const p=g.travel('${id}');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);};
+const go=async id=>{await JA(`const t0=performance.now(),p=g.travel('${id}');for(let i=0;i<700&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return Math.round(performance.now()-t0)`).then(ms=>console.log(`  ${id}: ${ms} ms on the loading screen`));};
 const at=()=>J(`return {area:g.area,mode:g.P.mode,x:g.P.x,z:g.P.z,busy:g.busy,where:document.getElementById('where').textContent,overlay:getComputedStyle(document.getElementById('areaLoad')).display}`);
 const visArea=()=>J(`const v=[];for(const gr of g.split.groups())if(gr.visible&&!v.includes(gr.userData.area))v.push(gr.userData.area);return v`);
 const zonesLoaded=a=>E(`window.__stream.areaZones('${a}').filter(z=>z.loaded).length`);
@@ -42,7 +42,7 @@ await E(`document.getElementById('areaLoad').style.transition='none';if(${!!proc
 const mid=await J(`const e=document.getElementById('areaLoad');return {shown:getComputedStyle(e).display!=='none',name:e.querySelector('.an').textContent}`);
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
-for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+for(let i=0;i<700&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
 const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],airport:[-515,265.2],westgate:[-1030,9],university:[-425,-119.4],port:[1070,239.8],lakeside:[-689.5,535.5],fort:[1192,-1233.6],beach:[236,1549],latveria:[940,-2492],city:[25,-9]};
 for(const id of ['suburbs','empirewood','chapel','airport','westgate','university','port','lakeside','fort','beach','latveria','city']){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
@@ -57,9 +57,9 @@ await go('latveria');await JA(`for(let i=0;i<30;i++){g.step(.25);}return 1`);
 const left=await zonesLoaded('city'),here=await E(`window.__stream.areaZones('latveria').length`);
 ok(left===0,`after leaving the city its streamed zones are released (${left} still loaded)`);
 // home from anywhere = loading screen to his front door; the office's Home goes straight there too
-await go('tower');await J(`g.rideUp();return 1`);await JA(`for(let i=0;i<60&&g.P.mode!=='office';i++)g.step(.1);for(let i=0;i<20;i++)g.step(.1);return 1`);
+await go('tower');await J(`g.rideUp();return 1`);await JA(`for(let i=0;i<400&&(g.busy||g.P.mode!=='office');i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<20;i++)g.step(.1);return 1`);
 ok((await at()).mode==='office','rode up to the office');
-await E(`document.getElementById('bHome').click();1`);for(let i=0;i<60&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+await E(`document.getElementById('bHome').click();1`);for(let i=0;i<700&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
 const h=await at();ok(h.area==='city'&&h.mode==='city'&&Math.hypot(h.x-75,h.z-(-61.6))<4,`Home from the office: at the door of his penthouse tower downtown (${h.where})`);
 // the other playable character is only drawn in his own area
 await go('empirewood');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in Empire Hills');

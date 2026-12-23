@@ -157,6 +157,9 @@ export class AreaSplit{
   wrap(o,a){const p=o.parent,w=new THREE.Group();w.name='area-wrap:'+a;w.userData.isAreaSub=true;w.userData.area=a;w.visible=this.cur==null||this.cur===a;
     if(p){p.add(w);}w.add(o);this.wraps.push(w);return w;}
   // route children added since (furniture streamed in, labels)
+  // hidden areas stand still for the engine too: three recalculated every hidden object's place each frame (half of the frame's own work
+  // in the city, measured 2026-12-23). One hidden group gets its turn per frame, so anything asking where something is there stays right.
+  rest(){const G=this.groups();this._r=((this._r||0)+1)%Math.max(1,G.length);for(let i=0;i<G.length;i++)G[i].matrixWorldAutoUpdate=G[i].visible||i===this._r;}
   sweep(){for(const p of this.parents)for(const o of p.children.slice())if(!o.userData.isAreaSub&&!o.userData.areaShared)this.route(p,o);}
   groups(){const L=[...this.wraps];for(const p of this.parents)for(const k in p.userData.areaSubs)L.push(p.userData.areaSubs[k]);return L;}
   // show one area. Hidden areas' mesh buffers are freed from the GPU (three uploads them again the next time they're drawn).

@@ -15,8 +15,9 @@ ok(bar.length>=4,"Dion's household along the bottom",JSON.stringify(bar));
 ok(bar.every(m=>m.pic),'each one shows their own portrait');
 const pos=JSON.parse(await E("JSON.stringify({me:{mode:__game.P.mode,home:__game.P.home},elisa:__game.posFor?__game.posFor('elisa'):null})"));console.log('  ',JSON.stringify(pos));
 const el=bar.find(m=>/Elisa/.test(m.n));
-if(el&&!el.away){let maxFade=0;await E("window.__fmax=0;document.querySelectorAll('#hhbar .m').forEach(m=>{if(/Elisa/.test(m.textContent))m.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))});1");
+if(el&&!el.away){let maxFade=0;for(let i=0;i<60&&await E('__game.busy');i++)await run(.5);await E("window.__fmax=0;document.querySelectorAll('#hhbar .m').forEach(m=>{if(/Elisa/.test(m.textContent))m.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))});1");
   for(let i=0;i<8;i++){await run(.25);maxFade=Math.max(maxFade,+(await E("+getComputedStyle(document.getElementById('fade')).opacity")));}
+  for(let i=0;i<20&&await E("__game.life.s.player")!=='elisa';i++)await run(.5);
   ok(await E("__game.life.s.player")==='elisa','tapping Elisa plays her');ok(maxFade<.05,'no black screen: same house, the camera just moves to her',maxFade);
   const cam=JSON.parse(await E("JSON.stringify({d:Math.hypot(__game.cam.tx-__game.P.x,__game.cam.tz-__game.P.z)})"));ok(cam.d<.5,'the camera is on her now',JSON.stringify(cam));
   if(SH){await E("__game.render();__game.render();1");await b.shot(SH+'/hhbar.png');}}

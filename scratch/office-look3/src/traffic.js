@@ -153,7 +153,7 @@ export class Traffic{
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
       for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
         const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police'||t.kind==='bike')continue;   // a motorbike's model has its rider on it: it rides, it never stands parked
-        const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if((this.his||[]).some(h=>Math.hypot(h[0]-p.x,h[1]-p.z)<11)||!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
+        const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if((this.his||[]).some(h=>this.boxesIn(h,p))||!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
       this.parkedOn.set(e.id,list);}
     // car parks: about half full, the same cars in the same bays each time (this.lots: [{id,spots:[{x,z,yaw}],cx,cz}])
@@ -161,7 +161,15 @@ export class Traffic{
       L.spots.forEach((p,i)=>{const H=n=>{let h=Math.imul(i+1,2654435761)^Math.imul(n+3,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return ((h^h>>>16)>>>0)/4294967296;};if(H(0)>L.full)return;const T=this.types.filter(t=>t&&!['bus','police','bike'].includes(t.kind)&&t.len<5.3),t=T[Math.floor(H(1)*T.length)];if(!t)return;
         list.push({id:`${k}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw+(H(2)<.25?Math.PI:0),paint:H(3),parked:true,brake:false});});this.parkedOn.set(k,list);}
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
-    this.parked=[...this.parkedOn.values()].flat();}
+    this.roomForHis();this.parked=[...this.parkedOn.values()].flat();}
+  // a car already standing right in front of or behind his is gone by the time he comes back to it: he pressed the gas and drove
+  // straight into it ("my car still breaks when i get in it", 2026-12-23). Only one he can't see, or when his car has just been put
+  // there; never one in a car park's bay.
+  // 24 m clear in front of his car and 9 behind, along his own kerb only
+  boxesIn(h,p){const s=Math.sin(h[2]||0),c=Math.cos(h[2]||0),x=p.x-h[0],z=p.z-h[1],a=x*s+z*c;return Math.abs(x*c-z*s)<3.4&&a>-9&&a<24;}
+  roomForHis(){const was=this.hisWas||[];this.hisWas=(this.his||[]).map(h=>h.slice());
+    if(this.hisDriving)return;for(const h of this.hisWas){const put=!was.some(w=>Math.hypot(w[0]-h[0],w[1]-h[1])<40);
+      for(const [id,l] of this.parkedOn){if(String(id).startsWith('lot:'))continue;const out=l.filter(c=>!(this.boxesIn(h,c)&&(put||c.vis===false)));if(out.length!==l.length)this.parkedOn.set(id,out);}}}
   // ---- one step
   place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.poseXY(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.round&&c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
     if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move

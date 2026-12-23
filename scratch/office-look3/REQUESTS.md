@@ -15,6 +15,9 @@ Status format: `[DONE]`, `[PARTLY]`, `[NOT STARTED]`.
 - [ ] "i dont see amini map"
 - [ ] "lets size the things onscreen back up… on mine they are really small now"
 - [ ] "i want to be able to control all functions of car, including start stop etc"
+- [ ] "what buttons for driving i never asked for buttons": the block of car buttons is gone; a click on the car opens it all on the pie menu
+- [ ] "wasd is how i want to drive and walk as well as click to go like sims" (the arrows show only on a touch screen with no keyboard, and go at the first key)
+- [ ] "mini map at bottom left move houshold characters to the right side of mini map"
 - [ ] "my car still breaks when i get in it"
 - [ ] "The motor cycle is saying im hitting it but im feet away" (hit box)
 - [ ] "if i hit motorcycle they should fll off and npc vehicals should take damage too"
@@ -892,3 +895,7 @@ Bar for each piece: a close-up at real size that he would accept, looked at befo
 "Fix that, I want Latveria and Gotham done after. Then the other stuff." Also "stop rushing": one piece at a time, each held to a close-up.
 
 - STANDING (2026-12-23): "i need picture of everything going forward": every finished piece goes to him as a picture, as it finishes.
+
+## S.E.L.E.N.E. makes marketing campaigns and ads (owner, 2026-12-23) [WAITING ON HIS SIGN-IN AND HIS GO]
+His words: "i need selene to be able to make marketing campaigns and ads etc. i think jarvis connected eleven labs but is there another way other than higgsfield". Told him: ElevenLabs creative is built (`server/elevenCreative.js`) but not signed in; fal.ai is the pay-per-clip option; offered every brand + one whole campaign in one ask.
+Then: "can she use canva alternative?", "there has to be some type of open source alternative for both". Offered: Penpot (open source, official AI connection) for editable designs, and a free ad-video maker on his server (photos, moving text, music, voiceover); realistic AI clips stay pay-per-use. Waiting on his go.

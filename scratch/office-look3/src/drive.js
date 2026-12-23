@@ -111,7 +111,7 @@ export class Drive{
     this.getIn({...sp,area},true);return true;}
   getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
     P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter();cam.yaw=this.car.yaw+Math.PI;this.seat();
-    this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+'Engine on. W A S D or the pedals to drive.',2600);return true;}
+    this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+'W A S D to drive, or click where to go. Click the car for everything else.',2600);return true;}
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
   getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car;this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;

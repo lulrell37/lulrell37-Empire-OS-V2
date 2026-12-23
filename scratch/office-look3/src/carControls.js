@@ -1,33 +1,26 @@
 // Everything in his car he can work himself (owner, 2026-12-23: "i want to be able to control all functions of car, including start stop
 // etc"): engine, the P R N D selector, the hand brake, headlights (low, high), indicators, hazards, horn, cruise, locks, doors, hood and
-// the view. Big buttons round the dash on a phone, a key each on a computer. drive.js asks it what the pedals really do (pedals()).
+// the view. A click on the car opens it all on the pie menu; each has a key too. drive.js asks it what the pedals really do (pedals()).
 import * as THREE from 'three';
 import {setCar,carLocked} from './locks.js';
 import {honk,engineSound,carClick} from './horns.js';
-const I=(d,o='')=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${o}>${d}</svg>`;
-const IC={engine:I('<path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/>'),hand:I('<circle cx="12" cy="12" r="6"/><path d="M3.5 6.5a10 10 0 0 0 0 11M20.5 6.5a10 10 0 0 1 0 11"/><path d="M12 9v3.5M12 15h.01"/>'),
-  lights:I('<path d="M13 5.5c5 0 8 2.6 8 6.500s-3 6.500-8 6.500c-1.600-4-1.600-9 0-13z"/><path d="M9 7 3 8.500M8.600 11 3 12M8.600 14.500 3 16"/>'),left:I('<path d="M11 5 4 12l7 7v-4h9V9h-9z" fill="currentColor"/>'),right:I('<path d="m13 5 7 7-7 7v-4H4V9h9z" fill="currentColor"/>'),
-  haz:I('<path d="M12 3.500 2.500 20h19z"/><path d="M12 9.500 7.700 17h8.600z"/>'),horn:I('<path d="M4 10v4h3l8 4.500v-13L7 10z"/><path d="M18.500 9.500a4 4 0 0 1 0 5"/>'),cruise:I('<path d="M4.500 17a8.500 8.500 0 1 1 15 0"/><path d="m12 13 3.500-4"/>'),
-  doors:I('<path d="M5 20V9l6-5h8v16z"/><path d="M5 11h14M15 14.500h2"/>'),hood:I('<path d="M3 17h18v-3l-4-1.500H3z"/><path d="M8 12.500 17 5"/>'),lock:I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),view:I('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>')};
-const FN=[['engine','Engine','E'],['hand','Hand brake','Space'],['lights','Lights','L'],['left','Left','Z'],['haz','Hazards','X'],['right','Right','C'],['horn','Horn','H'],['cruise','Cruise','N'],['doors','Doors','J'],['hood','Hood','G'],['lock','Lock','K'],['view','View','V']];
 const KEYS={e:'engine',l:'lights',z:'left',x:'haz',c:'right',h:'horn',n:'cruise',j:'doors',g:'hood',k:'lock',v:'view',r:'rev'};
 export const VIEWS=[{name:'Chase view',pitch:.19,dist:8.8},{name:'Close view',pitch:.145,dist:6.4},{name:'Hood view',pitch:.02,dist:8.8,hood:true}];
 const CSS=`#drivePad{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:flex-end;gap:10px;z-index:31;pointer-events:none;-webkit-user-select:none;user-select:none}
 #drivePad .g{display:flex;gap:10px;pointer-events:auto;align-items:flex-end;flex:none}#drivePad button{touch-action:none;-webkit-touch-callout:none}
-#drivePad .st button{width:72px;height:72px;border-radius:24px;font-size:26px;padding:0;background:rgba(12,16,24,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#drivePad .pd button{width:66px;border-radius:16px;font:800 11.5px/1 system-ui;letter-spacing:.08em;padding:0 0 9px;display:flex;align-items:flex-end;justify-content:center;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.4)}
-#drivePad .pd [data-t="-1"]{height:78px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.13) 0 3px,transparent 3px 11px),rgba(128,34,34,.82)}#drivePad .pd [data-t="1"]{height:112px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.13) 0 3px,transparent 3px 11px),rgba(26,96,58,.84)}
+#drivePad .g button{width:66px;height:66px;border-radius:33px;font-size:23px;padding:0;background:rgba(12,16,24,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #drivePad .mid{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;pointer-events:none}
-/* everything else he can work: a block of buttons down the left edge, clear of the road */
-#drivePad .fn{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 82px);display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,44px);height:min(270px,calc(100vh - 212px));align-content:end;gap:5px;pointer-events:auto}#drivePad .fn button{width:44px;height:44px;padding:0;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#cfd8e4;background:rgba(12,16,24,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#drivePad .fn button.on{color:#ffe08a;border-color:rgba(242,201,76,.8);background:rgba(72,54,10,.82)}#drivePad .fn .grn.on{color:#7dffae;border-color:rgba(90,230,140,.7);background:rgba(10,58,32,.82)}#drivePad .fn .red.on{color:#ff9d92;border-color:rgba(255,110,95,.8);background:rgba(84,16,12,.84)}#drivePad .fn .blu.on{color:#a9ccff;border-color:rgba(110,160,255,.85);background:rgba(16,34,84,.84)}
-#drivePad .dash{display:flex;align-items:center;gap:12px;pointer-events:auto;padding:5px 8px 5px 14px;border-radius:18px;background:rgba(8,11,17,.86);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#drivePad .dash{display:flex;align-items:center;gap:12px;pointer-events:none;padding:9px 16px;border-radius:18px;background:rgba(8,11,17,.86);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #driveSpd{font:800 25px/1 system-ui;font-variant-numeric:tabular-nums;color:#fff;min-width:88px;text-align:right;white-space:nowrap}#driveSpd small{font:700 11px/1 system-ui;color:#93a1b4;margin-left:4px}
-#drivePad .gr{display:flex;gap:3px}#drivePad .gr button{width:36px;height:38px;padding:0;border-radius:10px;font:800 16px/1 system-ui;color:#8290a3;background:rgba(255,255,255,.05);border-color:transparent}#drivePad .gr button.on{color:#10131a;background:linear-gradient(#ffdc78,#d4a017)}
 #drivePad .hp{font:700 11px/1.35 system-ui;color:#93a1b4;white-space:nowrap;text-align:left}#drivePad .hp b{display:block;font-size:14px;color:#8fe3ad}#drivePad .hp.mid b{color:#ffd166}#drivePad .hp.low b{color:#ff8a7c}
-@media (max-width:760px){#drivePad .st button{width:60px;height:64px}#drivePad .pd button{width:58px}#drivePad .dash{gap:8px;padding-left:10px}#driveSpd{font-size:21px;min-width:74px}}
-@media (max-width:560px){#drivePad{flex-wrap:wrap}#drivePad .mid{order:-1;width:100%}#drivePad .fn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 170px)}}
-body.driving :is(#hhbar,#queue,#hint,#levels){display:none!important}body.driving #toast{left:50%!important;right:auto!important;bottom:auto!important;top:calc(max(10px,env(safe-area-inset-top)) + 66px)!important;translate:-50% 0;transform-origin:top center!important}`;
+/* W A S D drives (owner, 2026-12-23: "wasd is how i want to drive and walk as well as click to go like sims"): the arrows are only for a
+   touch screen with no keyboard, and go for good at the first key he presses */
+@media (hover:hover),(pointer:fine){#drivePad .g{display:none}#drivePad{justify-content:center}}
+body.haskeys #drivePad .g{display:none}body.haskeys #drivePad{justify-content:center}
+@media (max-width:760px){#drivePad .g button{width:60px;height:60px}#drivePad .dash{gap:8px;padding-left:10px}#driveSpd{font-size:21px;min-width:74px}}
+@media (max-width:560px){#drivePad{flex-wrap:wrap}#drivePad .mid{order:-1;width:100%}}
+body.driving :is(#hhbar,#queue,#hint,#levels){display:none!important}
+body.driving #toast{left:50%!important;right:auto!important;bottom:auto!important;top:calc(max(10px,env(safe-area-inset-top)) + 66px)!important;translate:-50% 0;transform-origin:top center!important}`;
 
 export class CarControls{
   constructor(d){this.d=d;this.r={};this.rest();this.gt=0;this.t=0;this.rpm=0;}
@@ -36,14 +29,26 @@ export class CarControls{
   say(s,ms=1300){this.d.h.toast(s,ms);}
   // ---- on screen
   ui(){const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const p=document.createElement('div');p.id='drivePad';
-    p.innerHTML=`<div class="g st"><button data-s="-1" aria-label="Steer left">◀</button><button data-s="1" aria-label="Steer right">▶</button></div><div class="fn">${FN.map(([k,n,key])=>`<button data-f="${k}" class="${({engine:'grn',left:'grn',right:'grn',hand:'red',haz:'red'})[k]||''}" title="${n} (${key})" aria-label="${n}">${IC[k]}</button>`).join('')}</div><div class="mid">
-      <div class="dash"><div id="driveSpd">0<small>mph</small></div><div class="gr">${'PRND'.split('').map(g=>`<button data-g="${g}" aria-label="Gear ${g}">${g}</button>`).join('')}</div><div class="hp"><b>100%</b>car</div></div></div><div class="g pd"><button data-t="-1">BRAKE</button><button data-t="1">GAS</button></div>`;
+    p.innerHTML=`<div class="g st"><button data-s="-1" aria-label="Steer left">◀</button><button data-s="1" aria-label="Steer right">▶</button></div><div class="mid">
+      <div class="dash"><div id="driveSpd">0<small>mph</small></div><div class="hp"><b>100%</b>car</div></div></div><div class="g pd"><button data-t="-1" aria-label="Brake, then reverse">▼</button><button data-t="1" aria-label="Gas">▲</button></div>`;
     document.body.appendChild(p);this.el=p;const D=this.d;
+    const keyed=()=>document.body.classList.add('haskeys');try{if(localStorage.getItem('ec.keys'))keyed();}catch(_){}
+    addEventListener('keydown',e=>{if(e.isTrusted!==false&&/^(w|a|s|d|arrow\w+)$/i.test(e.key)&&!/^(input|textarea)$/i.test((e.target||{}).tagName||'')){keyed();try{localStorage.setItem('ec.keys','1');}catch(_){}}},true);
     for(const b of p.querySelectorAll('[data-s],[data-t]')){const set=v=>{if(b.dataset.s)D.pad.steer=v*+b.dataset.s;else D.pad.throttle=v*+b.dataset.t;b.style.filter=v?'brightness(1.5)':'';};
       b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){ }set(1);});for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>set(0));}
-    for(const b of p.querySelectorAll('[data-f]')){const k=b.dataset.f;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();this.do(k);});if(k==='horn')for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>this.hornOff());}
-    for(const b of p.querySelectorAll('[data-g]'))b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();this.shift(b.dataset.g);});
     return p;}
+  // a tap on his car while he's in it: everything it does, on the ring (owner, 2026-12-23: "control all functions of car", and "i never
+  // asked for buttons": the block of buttons down the side is gone). The keys still work.
+  menu(){const n=(key,label,hint)=>({key,label,hint}),g=(k,l)=>({key:'gear:'+k,label:l,hint:this.gear===k?'now':''});
+    return [n('engine',this.engine?'Stop the engine':'Start the engine'),
+      {key:'m:lights',label:'Lights',items:[n('beam:0','Off',this.lights===0?'now':''),n('beam:1','Low beams',this.lights===1?'now':''),n('beam:2','High beams',this.lights===2?'now':''),n('left',this.ind<0?'Left signal off':'Left signal'),n('right',this.ind>0?'Right signal off':'Right signal'),n('haz',this.haz?'Hazards off':'Hazards')]},
+      n('honk','Horn'),
+      {key:'m:gear',label:'Gear',hint:({P:'Park',R:'Reverse',N:'Neutral',D:'Drive'})[this.gear],items:[g('P','Park'),g('R','Reverse'),g('N','Neutral'),g('D','Drive')]},
+      n('hand',this.park?'Hand brake off':'Hand brake on'),n('cruise',this.cruise!=null?'Cruise off':'Hold this speed'),
+      {key:'m:open',label:'Doors',items:[n('doors',this.doors?'Close the doors':'Open the doors'),n('hood',this.hood?'Close the hood':'Open the hood'),n('lock',this.locked?'Unlock':'Lock')]},
+      n('view','Change view'),n('out','Get out')];}
+  pick(k){if(!this.d.driving)return;if(k==='out')return this.d.toggle();if(k==='honk'){this.do('horn');setTimeout(()=>this.hornOff(),700);return;}
+    if(k.startsWith('gear:'))return this.shift(k.slice(5));if(k.startsWith('beam:')){this.lights=(+k.slice(5)+2)%3;return this.do('lights');}this.do(k);}
   key(e,down){const k=KEYS[e.key.toLowerCase()];if(!k)return false;if(k==='horn'){down?(e.repeat||this.do('horn')):this.hornOff();return true;}if(down&&!e.repeat)k==='rev'?this.shift(this.gear==='R'?'D':'R'):this.do(k);return true;}
   do(k){const c=this.d.car;if(!c)return;if(k==='engine')return this.start(!this.engine);
     if(k==='hand'){this.park=!this.park;carClick(.8);if(this.park)this.cruise=null;return this.say(this.park?'Hand brake on.':'Hand brake off.');}
@@ -94,7 +99,7 @@ export class CarControls{
     for(let i=0;i<P.count;i++){const f=1.9+U.getY(i)*far,a=(U.getX(i)-.5)*wide,x=c.x+s*f-q*a,z=c.z+q*f+s*a;P.setXYZ(i,x,D.h.groundY(x,z)+.045,z);}P.needsUpdate=true;}
   draw(blink){const e=this.el;if(!e)return;const c=this.d.car,k=[this.engine,this.park,this.lights,this.ind,this.haz,!!this.horn,this.cruise!=null,this.doors,this.hood,this.locked,this.d.view,blink&&(this.haz||this.ind!==0),this.gear].join();
     if(k!==this._k){this._k=k;const on={engine:this.engine,hand:this.park,lights:this.lights>0,left:(this.haz||this.ind<0)&&blink,right:(this.haz||this.ind>0)&&blink,haz:this.haz,horn:this.horn,cruise:this.cruise!=null,doors:this.doors,hood:this.hood,lock:this.locked,view:this.d.view>0};
-      for(const b of e.querySelectorAll('[data-f]')){b.classList.toggle('on',!!on[b.dataset.f]);if(b.dataset.f==='lights')b.classList.toggle('blu',this.lights===2);}for(const b of e.querySelectorAll('[data-g]'))b.classList.toggle('on',b.dataset.g===this.gear);}
+    }
     const mph=Math.round(Math.abs(c.v)*2.237),hp=Math.round(this.wear()),s=mph+'|'+hp+'|'+(this.d.path?1:0)+(c.v<-.2?1:0);if(s!==this._s){this._s=s;const sp=e.querySelector('#driveSpd');sp.innerHTML=`${mph}<small>mph${c.v<-.2?' · R':''}${this.d.path?' · auto':''}</small>`;const h=e.querySelector('.hp');h.className='hp'+(hp<40?' low':hp<75?' mid':'');h.querySelector('b').textContent=hp+'%';}}
   // he gets in: it starts, lights on if it is dark. Out: everything off
   enter(){this.rest();this.start(true,true);if((this.d.h.night?this.d.h.night():0)>.35)this.lights=1;if(typeof document!=='undefined')document.body.classList.add('driving');}
