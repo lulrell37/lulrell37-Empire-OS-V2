@@ -17,9 +17,9 @@ const PI = Math.PI, N = PI, S = 0, E = PI / 2, Wd = -PI / 2;   // a model's fron
 // don't load while he's on the street under the tower (the streaming loader goes by map distance, not height). Nav blocks are immediate.
 export function furnishPenthouse(home, {lazy = false} = {}) {
   const fl = home.floors, X = (x) => home.ox + x, Z = (z) => home.oz + z;
-  const queue = [];
-  const put = (fi, key, x, z, yaw = 0, y = 0, fit) => { const a = [fl[fi].furniture, key, X(x), fl[fi].y + y, Z(z), yaw, fit]; if (lazy) queue.push(a); else place(...a); };
-  home.furnishNow = () => { const q = queue.splice(0); for (const a of q) place(...a); return q.length; };
+  const queue = []; home.items = fl.map(() => []);   // the same pieces as data, in the plan's own metres (build mode: homeLive.js)
+  const put = (fi, key, x, z, yaw = 0, y = 0, fit) => { const a = [fl[fi].furniture, key, X(x), fl[fi].y + y, Z(z), yaw, fit]; home.items[fi].push({ key, x, z, yaw, y, fit }); if (lazy) queue.push(a); else place(...a); };
+  home.furnishNow = () => { if (home.edits) { queue.length = 0; return home.edits.fillAll(); } const q = queue.splice(0); for (const a of q) place(...a); return q.length; };
   const block = (fi, x0, z0, x1, z1) => fl[fi].nav.block(X(x0), Z(z0), X(x1), Z(z1), 0);
 
   // ======================================================= LEVEL 1

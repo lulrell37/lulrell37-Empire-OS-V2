@@ -52,7 +52,11 @@ export function riders(list,p){if(kindOf(p.key)!=='floor')return [];const f=foot
 export function carry(q,from,to){const a=to.yaw-from.yaw,c=Math.cos(a),s=Math.sin(a),dx=q.x-from.x,dz=q.z-from.z;return {...q,x:to.x+dx*c+dz*s,z:to.z-dx*s+dz*c,yaw:q.yaw+a};}
 // ---- where it goes: the grid, a wall behind it, the wall it hangs on
 export const snap=(v,g)=>Math.round(v/g)*g;
-export function nearWall(F,x,z,reach){let best=null;F.walls.forEach((W,wi)=>{if(W.rail||W.half)return;const I=wallInfo(W),s=(x-I.ax)*I.ux+(z-I.az)*I.uz,o=(x-I.ax)*I.nx+(z-I.az)*I.nz,d=Math.abs(o)-I.t/2;if(s<-.05||s>I.L+.05||d>reach||best&&d>=best.d)return;
+// a wall that was cut (paint stops where a room ends) is still one wall to hang things on: the pieces in one line, joined again
+const JOINED=new WeakMap();
+function joined(F){let L=JOINED.get(F.walls);if(L)return L;L=[...F.walls];for(let i=0;i<L.length;i++)for(let j=0;j<L.length;j++){const A=L[i],B=L[j];if(i===j||!A||!B||(A.t||.14)!==(B.t||.14)||['glass','rail','half'].some(k=>A[k]||B[k]))continue;const I=wallInfo(A),J=wallInfo(B);if(I.ux*J.ux+I.uz*J.uz<.99||!near(A.b[0],B.a[0],.03)||!near(A.b[1],B.a[1],.03))continue;
+    L[i]={...A,b:B.b,open:[...(A.open||[]),...(B.open||[]).map(o=>({...o,at:o.at+I.L}))]};L.splice(j,1);i=Math.max(-1,i-2);break;}JOINED.set(F.walls,L);return L;}
+export function nearWall(F,x,z,reach){let best=null;joined(F).forEach((W,wi)=>{if(W.rail||W.half)return;const I=wallInfo(W),s=(x-I.ax)*I.ux+(z-I.az)*I.uz,o=(x-I.ax)*I.nx+(z-I.az)*I.nz,d=Math.abs(o)-I.t/2;if(s<-.05||s>I.L+.05||d>reach||best&&d>=best.d)return;
     const side=o>=0?1:-1;if(!roomAt(F,...I.at(Math.min(I.L-.05,Math.max(.05,s)),side*(I.t/2+.2))))return;best={wi,W,I,s,side,d};});return best;}
 export function settle(F,p,{grid=.25,list=[],reach}={}){const k=kindOf(p.key),[w,h,d]=sizeOf(p.key,p.fit),q={...p};
   if(k==='wall'){const n=nearWall(F,p.x,p.z,3);if(!n)return {...q,floating:true};return against(F,q,n,grid,.004);}
@@ -133,12 +137,30 @@ export function addWall(F,a,b,like={}){if(!near(a[0],b[0])&&!near(a[1],b[1]))ret
   if(!runs.length)return {why:"There's a wall there already"};
   for(const W of F.walls){const J=wallInfo(W);if(Math.abs(J.ux*I.ux+J.uz*I.uz)>.9)continue;for(const o of W.open||[]){const [x,z]=J.at(o.at),[s,d]=along(I,x,z);if(s>-.15&&s<L+.15&&Math.abs(d)<opW(o)/2+.08)return {why:o.kind==='window'?"It would run into a window":"It would run into a doorway"};}}
   return {rooms:F.rooms,walls:[...F.walls,...runs.map(([p,q])=>({a:I.at(p).map(r2),b:I.at(q).map(r2),t:.14,open:[],...like}))],len:runs.reduce((t,[p,q])=>t+q-p,0)};}
+// a room's side pulled: the stretch of inside wall at s moves d metres along its own normal, the rooms on both sides grow and shrink, the walls that end on it follow
+export function slideWall(F,wi,s,d){const W=F.walls[wi],I=wallInfo(W),J=joints(F,W);if(outsideWall(F,W,s))return {why:"That's an outside wall: it holds the house up"};d=snap(d,.25);if(!d)return {rooms:F.rooms,walls:F.walls};
+  const ax=Math.abs(I.ux)>.5?'z':'x',al=ax==='z'?'x':'z',c=ax==='z'?W.a[1]:W.a[0],n=c+d*(ax==='z'?I.nz:I.nx),at=v=>(ax==='z'?W.a[0]+I.ux*v:W.a[1]+I.uz*v);
+  let i=0;while(i<J.length-2&&J[i+1]<=s)i++;const k=i+1,lo=Math.min(at(J[i]),at(J[k])),hi=Math.max(at(J[i]),at(J[k])),rooms=[],mid=[];
+  // the rooms on it: one that runs on past the stretch is cut there (still one open space: g), and only the piece along the stretch moves
+  for(const r of F.rooms){const side=near(r[ax+'0'],c)?ax+'0':near(r[ax+'1'],c)?ax+'1':null;if(!side||r[al+'0']>hi-.05||r[al+'1']<lo+.05){rooms.push(r);continue;}if(r.void||r.well)return {why:'The floor is open there'};
+    const cut=r[al+'0']<lo-.05||r[al+'1']>hi+.05,g=cut?{g:r.g||r.id}:{},p=r[al+'0'],q=r[al+'1'],mk=o=>({...r,...g,id:newId({rooms:[...F.rooms,...rooms]}),lamp:false,...o});
+    const m={...r,...g,[al+'0']:Math.max(p,lo),[al+'1']:Math.min(q,hi),[side]:r2(n)};if(cut)delete m.band;rooms.push(m);mid.push(m);if(p<lo-.05)rooms.push(mk({[al+'1']:lo}));if(q>hi+.05)rooms.push(mk({[al+'0']:hi}));if(m[ax+'1']-m[ax+'0']<1.2)return {why:'That room would be too small'};}
+  const s0=J[i],s1=J[k];if([s0,s1].some(v=>crossing(W,v)))return {why:'A doorway is in the way'};const mine={...W,a:I.at(s0).map(r2),b:I.at(s1).map(r2),open:(W.open||[]).filter(o=>o.at>s0&&o.at<s1).map(o=>({...o,at:o.at-s0}))},walls=[];
+  const put=p=>{const q=[...p];q[ax==='x'?0:1]=r2(n);return q;};
+  F.walls.forEach((V,vi)=>{if(vi===wi){if(s0>.02)walls.push(cutWall(W,s0)[0]);walls.push({...mine,a:put(mine.a),b:put(mine.b)});if(s1<I.L-.02)walls.push(cutWall(W,s1)[1]);return;}
+    const K=wallInfo(V);if(Math.abs(K.ux*I.ux+K.uz*I.uz)>.5){walls.push(V);return;}const v=al==='x'?V.a[0]:V.a[1],e=p=>near(ax==='x'?p[0]:p[1],c,.09);if(v<lo-.05||v>hi+.05||!e(V.a)&&!e(V.b)){walls.push(V);return;}
+    // a wall that ends here at the edge of the stretch, where something else carries on, stays; one that ends on it follows
+    const U={...V};if(e(V.a)){U.a=put(V.a);const m=(U.a[0]-V.a[0])*K.ux+(U.a[1]-V.a[1])*K.uz;U.open=(V.open||[]).map(o=>({...o,at:r2(o.at-m)}));}else U.b=put(V.b);walls.push(U);});
+  const G={...F,rooms,walls};for(const V of walls){const K=wallInfo(V);if(V.open&&V.open.some(o=>o.at-opW(o)/2<.05||o.at+opW(o)/2>K.L-.05))return {why:'A doorway is in the way'};}
+  // the ends must still meet a wall: a gap is closed with a short piece
+  for(const e of [lo,hi]){const P=v=>ax==='x'?[v,e]:[e,v],a=P(Math.min(c,n)),b=P(Math.max(c,n)),mid=P((c+n)/2);if(!onLine(G,a,mid)||!G.walls.some(V=>{const K=wallInfo(V),[t,o]=along(K,...mid);return Math.abs(o)<.1&&t>-.02&&t<K.L+.02;})){const side=.3,A=roomAt(G,...(ax==='x'?[mid[0],e-side]:[e-side,mid[1]])),B=roomAt(G,...(ax==='x'?[mid[0],e+side]:[e+side,mid[1]]));if(A!==B&&!(A&&B&&A.g&&A.g===B.g))G.walls.push({a:a.map(r2),b:b.map(r2),t:.14,open:[]});}}
+  return {rooms:G.rooms,walls:G.walls,len:s1-s0};}
 let nid=0;const newId=(F)=>{let k;do k='new'+(++nid);while(F.rooms.some(r=>r.id===k));return k;};
 export function addRoom(F,x0,z0,x1,z1,name='New room'){[x0,x1]=[Math.min(x0,x1),Math.max(x0,x1)].map(r2);[z0,z1]=[Math.min(z0,z1),Math.max(z0,z1)].map(r2);if(x1-x0<1.5||z1-z0<1.5)return {why:'A room is at least 1.5 m each way'};
   const mid=roomAt(F,(x0+x1)/2,(z0+z1)/2);if(!mid)return {why:'Rooms go inside the house'};if(F.rooms.some(r=>r.void&&r.x0<x1-.05&&r.x1>x0+.05&&r.z0<z1-.05&&r.z1>z0+.05))return {why:'The floor is open there'};
-  const nr={...mid,id:newId(F),name,x0,z0,x1,z1};delete nr.well;delete nr.g;delete nr.void;delete nr.band;const rooms=[];
+  const nr={...mid,id:newId(F),name,x0,z0,x1,z1};delete nr.well;delete nr.g;delete nr.void;delete nr.band;delete nr.g;const rooms=[];
   for(const r of F.rooms){if(r.void||r.x0>=x1-.01||r.x1<=x0+.01||r.z0>=z1-.01||r.z1<=z0+.01){rooms.push(r);continue;}if(r.well)return {why:'The floor is open there'};
-    const a=Math.max(r.x0,x0),b=Math.min(r.x1,x1),c=Math.max(r.z0,z0),d=Math.min(r.z1,z1);let first=true;for(const [p,q,u,v] of [[r.x0,r.z0,r.x1,c],[r.x0,d,r.x1,r.z1],[r.x0,c,a,d],[b,c,r.x1,d]])if(u-p>.05&&v-q>.05){rooms.push({...r,x0:p,z0:q,x1:u,z1:v,...(first?{}:{id:newId({rooms:[...F.rooms,...rooms]})}),...(first?{}:{lamp:false})});first=false;}}
+    const a=Math.max(r.x0,x0),b=Math.min(r.x1,x1),c=Math.max(r.z0,z0),d=Math.min(r.z1,z1);let first=true;for(const [p,q,u,v] of [[r.x0,r.z0,r.x1,c],[r.x0,d,r.x1,r.z1],[r.x0,c,a,d],[b,c,r.x1,d]])if(u-p>.05&&v-q>.05){rooms.push({...r,g:r.g||r.id,x0:p,z0:q,x1:u,z1:v,...(first?{}:{id:newId({rooms:[...F.rooms,...rooms]})}),...(first?{}:{lamp:false})});first=false;}}
   rooms.push(nr);let G={...F,rooms,walls:F.walls},len=0,added=0;
   for(const [a,b] of [[[x0,z0],[x1,z0]],[[x1,z0],[x1,z1]],[[x0,z1],[x1,z1]],[[x0,z0],[x0,z1]]]){const o=addWall({...G,rooms:F.rooms},a,b);if(o.why){if(/already/.test(o.why))continue;if(/inside the house/.test(o.why)&&onLine(F,a,b))continue;return o;}added+=o.walls.length-G.walls.length;len+=o.len;G={...G,walls:o.walls};}
   if(!added)return {why:'That is a room already'};
@@ -148,11 +170,13 @@ export function addRoom(F,x0,z0,x1,z1,name='New room'){[x0,x1]=[Math.min(x0,x1),
   return {rooms:G.rooms,walls:G.walls,len,room:nr.id};}
 const onLine=(F,a,b)=>F.walls.some(W=>{const I=wallInfo(W),[,o0]=along(I,...a),[,o1]=along(I,...b);return Math.abs(o0)<.1&&Math.abs(o1)<.1;});
 export const OPENINGS=[{kind:'door',name:'Door',w:.9,h:2.1,price:320},{kind:'arch',name:'Arch',w:1.6,h:2.5,price:260},{kind:'pass',name:'Wide opening',w:2.6,h:2.55,price:240},{kind:'window',name:'Window',w:1.4,h:2.35,sill:.8,price:380}];
-export function addOpening(F,wi,s,kind,skip=-1,size){const W=F.walls[wi],I=wallInfo(W),D=size||OPENINGS.find(o=>o.kind===kind),w=opW(D);if(W.glass||W.rail)return {why:"Not in a "+(W.glass?'glass wall':'railing')};s=snap(s,.05);
+export function addOpening(F,wi,s,kind,skip=-1,size){const W=F.walls[wi],I=wallInfo(W),D=size||OPENINGS.find(o=>o.kind===kind),w=opW(D);s=snap(s,.05);
+  if(W.glass||W.rail){if(kind==='window')return {why:'A window goes in a solid wall'};if(outsideWall(F,W,s))return {why:"That's the outside edge of the house"};if(s<.75||s>I.L-.75||(W.open||[]).some((o,i)=>i!==skip&&Math.abs(o.at-s)<opW(o)/2+.8))return {why:'No room for a way through there'};
+    const open=(W.open||[]).filter((_,i)=>i!==skip);open.push(skip>=0?{...W.open[skip],at:r2(s)}:{at:r2(s),w:1.2});const walls=[...F.walls];walls[wi]={...W,open};return {rooms:F.rooms,walls,oi:open.length-1};}
   const out=outsideWall(F,W,s);if(kind!=='window'&&out)return {why:"That's an outside wall: windows only"};if(kind==='window'&&!out)return {why:'Windows go in outside walls'};
   const J=joints(F,W);for(const j of J)if(Math.abs(j-s)<w/2+.09)return {why:'Too close to a corner'};for(let i=0;i<(W.open||[]).length;i++)if(i!==skip&&Math.abs(W.open[i].at-s)<(opW(W.open[i])+w)/2+.12)return {why:'Too close to another opening'};
   const o=skip>=0?{...W.open[skip],at:r2(s)}:{at:r2(s),w,kind,h:Math.min(D.h,(F.h||3)-.25),...(D.sill?{sill:D.sill}:{})},open=(W.open||[]).filter((_,i)=>i!==skip);open.push(o);const walls=[...F.walls];walls[wi]={...W,open};return {rooms:F.rooms,walls,oi:open.length-1};}
-export function removeOpening(F,wi,oi){const W=F.walls[wi],o=W.open[oi];if(o.kind==='elevator')return {why:'The elevator stays'};if(W.glass)return {why:'That door is part of the glass wall'};const walls=[...F.walls];walls[wi]={...W,open:W.open.filter((_,i)=>i!==oi)};return {rooms:F.rooms,walls};}
+export function removeOpening(F,wi,oi){const W=F.walls[wi],o=W.open[oi];if(o.kind==='elevator')return {why:'The elevator stays'};if((W.glass||W.rail)&&outsideWall(F,W,o.at))return {why:'That way out stays'};const walls=[...F.walls];walls[wi]={...W,open:W.open.filter((_,i)=>i!==oi)};return {rooms:F.rooms,walls};}
 // paint: a whole room's walls, or just the one wall he tapped; a room's floor. A long wall is cut where the room ends, so the colour stops there
 export function paintWalls(F,x,z,color,one){const r=roomAt(F,x,z);if(!r)return {why:'Tap inside a room'};let walls=[...F.walls];
   for(let i=0;i<walls.length;i++){const W=walls[i],I=wallInfo(W);if(W.rail||W.glass)continue;const horiz=Math.abs(I.ux)>.5,c=horiz?I.az:I.ax;if(!(horiz?near(c,r.z0,.1)||near(c,r.z1,.1):near(c,r.x0,.1)||near(c,r.x1,.1)))continue;

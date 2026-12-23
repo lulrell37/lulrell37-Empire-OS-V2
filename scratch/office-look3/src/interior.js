@@ -135,7 +135,7 @@ export function buildInterior(scene,plan,o={}){
   // the plan's bounds (every floor), for the nav grids
   let bx0=1e9,bz0=1e9,bx1=-1e9,bz1=-1e9;for(const f of plan.floors)for(const r of f.rooms){bx0=Math.min(bx0,r.x0);bz0=Math.min(bz0,r.z0);bx1=Math.max(bx1,r.x1);bz1=Math.max(bz1,r.z1);}
   const CELL=plan.cell||.25;
-  plan.floors.forEach((F,fi)=>{
+  const shell=(F,fi)=>{
     const fy=Y0+F.y,H=F.h||3.0;const g=new Geo(),gc=new Geo();LEAVES=[];
     const nav=new Nav(X(bx0-1),Z(bz0-1),Math.ceil((bx1-bx0+2)/CELL),Math.ceil((bz1-bz0+2)/CELL),CELL);
     // everything starts closed; rooms open their floor (a nav cell is walkable only inside a room)
@@ -229,17 +229,18 @@ export function buildInterior(scene,plan,o={}){
       g.box('floor:marble',X(x0),fy,Z(z0),X(x1),fy+.008,Z(z1),{tile:1.6,faces:'YxXzZ'});}
     // ---- meshes
     const grp=new THREE.Group();grp.name=`interior:${plan.name}:floor${fi}`;root.add(grp);
-    for(const m of g.meshes(matFor))grp.add(m);
+    for(const m of g.meshes(matFor)){m.userData.shell=true;grp.add(m);}
     // doors on hinges: open to 95 deg in their swing direction when anyone is within reach of the doorway, back to ajar after
-    const doors=LEAVES.map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);grp.add(pv);
+    const doors=LEAVES.map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);pv.userData.shell=true;grp.add(pv);
       return {pv,closed:L.closed,dir:L.dir,ajar:L.ajar,mid:L.mid,a:L.ajar};});LEAVES=[];
-    const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;cg.add(m);}
+    const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;m.userData.lid=true;cg.add(m);}
     // furniture group for this floor (the home's own builder fills it)
     const fur=new THREE.Group();fur.name='furniture';grp.add(fur);
     // room lights: one warm light per big room (none in closets / halls), off the ceiling
     const lights=[];for(const r of F.rooms){if(r.void||r.lamp===false)continue;const a=(r.x1-r.x0)*(r.z1-r.z0);if(a<9&&!r.lamp)continue;
       const L=new THREE.PointLight(r.lampColor||0xffe2bd,r.lamp||(a>40?14:8),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+H-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
-    floors.push({i:fi,y:fy,h:H,nav,doors,group:grp,ceil:cg,furniture:fur,lights,rooms:F.rooms,stairs:F.stairs||[]});});
+    return {i:fi,y:fy,h:H,nav,bare:nav.walk.slice(),doors,group:grp,ceil:cg,furniture:fur,lights,rooms:F.rooms,walls:F.walls||[],stairs:F.stairs||[]};};   // bare = where he could walk with no furniture in
+  plan.floors.forEach((F,fi)=>floors.push(shell(F,fi)));
   // ---- the roof (a physical home seen from outside): a slab over every top-floor room that has a ceiling, a parapet cap round
   // the edge; hidden while he is inside (the camera looks down into the rooms)
   const roof=new THREE.Group();roof.name='roof';root.add(roof);
@@ -263,6 +264,14 @@ export function buildInterior(scene,plan,o={}){
     // shell shows, no furniture, no room lights, the roof on
     inside(v){inside=!!v;return this.refresh();},
     get isInside(){return inside;},
+    // build mode (homeLive.js): this floor's rooms and walls drawn again from new ones. The floor object, its furniture, its walking map and its lamps stay the same
+    // things (a different number of lamps would make every material compile again); only what the builder drew is swapped
+    redraw(fi,E){const f=floors[fi],n=shell({...plan.floors[fi],...E},fi),bin=o=>{o.removeFromParent();o.traverse(m=>{if(m.isMesh)m.geometry.dispose();});};
+      for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);
+      for(const c of [...n.group.children])if(c.userData.shell)f.group.add(c);for(const c of [...n.ceil.children])f.ceil.add(c);n.group.removeFromParent();
+      f.doors=n.doors;f.rooms=n.rooms;f.walls=n.walls;f.bare=n.bare;const A=r=>(r.x1-r.x0)*(r.z1-r.z0),R=f.rooms.filter(r=>!r.void&&r.lamp!==false&&(A(r)>=9||r.lamp)).sort((a,b)=>A(b)-A(a));
+      f.lights.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}l.color.set(r.lampColor||0xffe2bd);l.intensity=r.lamp||(A(r)>40?14:8);l.distance=Math.max(r.x1-r.x0,r.z1-r.z0)*1.6;l.position.set(X((r.x0+r.x1)/2),f.y+f.h-.35,Z((r.z0+r.z1)/2));});
+      return this.refresh();},
     refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the stairs on his floor stay whole when the walls drop: their xz boxes (world), at most 4
     keepBoxes(){const f=floors[vf??cur],out=[];for(const S of f.stairs){const [x0,z0,x1,z1]=stairEnds(S).span;out.push([X(x0)-.3,Z(z0)-.3,X(x1)+.3,Z(z1)+.3]);}return out.slice(0,4);},

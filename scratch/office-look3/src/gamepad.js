@@ -59,6 +59,11 @@ export class Gamepad {
       if (this.edge(g, 0, dt)) { if (this.focus && this.targets().includes(this.focus)) this.press(this.focus); else this.move(0, 1); }
       if (this.edge(g, 1, dt)) { this.blur(); h.back && h.back(); }
       if (rx || ry) h.scroll && h.scroll(ry * dt * 900);
+    } else if (h.build && h.build()) {
+      // build mode in a home (houseBuild.js): the stick moves the view and what he holds, L1 / R1 turn it, L2 / R2 zoom
+      this.blur(); const B = h.build(); let k = null; for (const [i, n] of [[0, 'use'], [1, 'back'], [2, 'sell'], [3, 'shop'], [4, 'left'], [5, 'right']]) if (this.edge(g, i, dt)) k = n;
+      if (k || lx || ly) B.pad(k, lx, ly, dt); if (rx || ry) h.look && h.look(rx * dt * 2.6, ry * dt * 1.4); const z = val(7) - val(6); if (Math.abs(z) > .1) h.zoom && h.zoom(1 - z * dt * 1.4);
+      this.prev = g.buttons.map((b) => b.pressed); return { lx, ly, rx, ry };
     } else {
       this.blur();
       if (h.driving && h.driving()) h.drive && h.drive(val(7) - val(6), lx);

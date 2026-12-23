@@ -24,7 +24,8 @@ const seen=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return !o.use
 function lighten(o){const u=o.userData;u.fullO.removeFromParent();u.fullO=null;u.full=false;o.add(u.light);const n=used.get(u.prop)-1;used.set(u.prop,n);
   if(!n){const p=cache[u.prop];delete cache[u.prop];p&&p.then(t=>t.s.traverse(m=>{if(m.isMesh)m.geometry.dispose();}));}}
 // a copy that is gone for good (a neighbour's house taken down)
-export function forget(root){root.traverse(o=>{if(live.has(o)){if(o.userData.full)lighten(o);live.delete(o);}});}
+export function forget(root){root.traverse(o=>{if(live.has(o)){if(o.userData.full)lighten(o);live.delete(o);}});
+  for(let i=PLACED.length-1;i>=0;i--)if(PLACED[i].group===root)PLACED.splice(i,1);}   // and nobody is sent to sit on a chair that is gone
 function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])return cache[ck];const d=light?{...ECAT[key],url:ECAT[key].lod}:ECAT[key];
   // Kenney's pieces are OBJ + MTL (plain colours); everything else glTF
   const load=d.type==='obj'?new MTLLoader(mgr).setPath(d.url.replace(/[^/]+$/,'')).loadAsync(d.url.split('/').pop().replace(/\.obj$/,'.mtl'))
@@ -41,8 +42,13 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
 // every piece placed, for the things you can use (main.js: dining chairs and tables for meals; later every item's pie menu)
 export const PLACED=[];
 // a group moved onto its own lot (places.js: the chapel) keeps its builders' numbers: the record and the streaming use the real spot
-export function place(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,wx=x+(sh?sh.dx:0),wz=z+(sh?sh.dz:0);const rec={group,key,x:wx,y,z:wz,yaw,o:null};PLACED.push(rec);let o=null,p=null;return new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(o){group.add(o);return o;}
-    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));}
+export const place=(...a)=>stand(...a).loaded;
+// stand(): the same, giving back the piece's record: rec.move(x,y,z,yaw) shifts it (loaded or still loading), rec.remove() takes it away for good (homeLive.js)
+export function stand(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,sx=sh?sh.dx:0,sz=sh?sh.dz:0,wx=x+sx,wz=z+sz;let o=null,p=null;
+  const rec={group,key,x:wx,y,z:wz,yaw,o:null,gone:false,move(x,y,z,yaw){rec.x=x+sx;rec.y=y;rec.z=z+sz;rec.yaw=yaw;if(o){o.position.set(x,y,z);o.rotation.y=yaw;}},
+    remove(){rec.gone=true;const i=PLACED.indexOf(rec);if(i>=0)PLACED.splice(i,1);if(o){o.removeFromParent();forget(o);}}};PLACED.push(rec);
+  rec.loaded=new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(rec.gone)return null;if(o){group.add(o);return o;}
+    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;if(o&&rec.gone){o.removeFromParent();forget(o);}else if(o)rec.move(rec.x-sx,rec.y,rec.z-sz,rec.yaw);return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));return rec;}
 function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d?f.d/size.z:1;   // {} = the size it was modelled at
     const inner=s.clone(true);inner.scale.setScalar(k);

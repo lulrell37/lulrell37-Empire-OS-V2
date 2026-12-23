@@ -37,7 +37,7 @@ export class BuildMode{
   //     onRebuilt() (split.sweep), dock (element to put the Build button in)}
   constructor(o){Object.assign(this,o);this.active=false;this.sel=null;this.pickId=null;this.thumbs={};this.applied=null;
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
-    const btn=this.btn=document.createElement('button');btn.id='bBuild';btn.title='Build: place or bulldoze homes';btn.textContent='Build';
+    const btn=this.btn=document.createElement('button');btn.id='bBuild';btn.title='Build: the home you are in, or the lots in the Suburbs';btn.textContent='Build';
     btn.onclick=()=>this.press();(this.dock.querySelector('#bPlaces')||this.dock.lastChild).after(btn);
     const bar=this.bar=document.createElement('div');bar.id='buildBar';bar.className='hud';
     bar.innerHTML='<span><b>Build mode</b> · tap a lot to place a home or bulldoze it</span><button data-x>Done</button>';bar.querySelector('[data-x]').onclick=()=>this.toggle(false);
@@ -55,7 +55,7 @@ export class BuildMode{
   // the Suburbs' lots, so from anywhere else it takes him there and starts
   get here(){return this.area()==='suburbs'&&this.mode()==='city';}
   tick(){if(!this.here){if(this.active)this.toggle(false);}else if(this.want){this.want=false;this.toggle(true);}}
-  press(){if(this.here)return this.toggle();this.want=false;if(this.goThere&&this.goThere()){this.want=true;this.toast('Off to the Suburbs to build…');}}
+  press(){if(this.indoors&&this.indoors())return;if(this.here)return this.toggle();this.want=false;if(this.goThere&&this.goThere()){this.want=true;this.toast('Off to the Suburbs to build…');}}
   toggle(on=!this.active){this.active=on;this.btn.classList.toggle('on',on);this.bar.style.display=on?'flex':'none';if(on)this.drawLots();else{this.clearLots();this.closeSheet();}}
   // lot outlines: gold = a home stands there, white = empty, blue = the one picked
   drawLots(){this.clearLots();const pos=[],colr=[];const add=(l,c)=>{const C=Math.cos(l.yaw),S=Math.sin(l.yaw),W=l.w/2-.15,D=l.d/2-.15,y=.32;
