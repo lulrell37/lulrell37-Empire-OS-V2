@@ -156,10 +156,10 @@ const until = async (fn, ms, what) => { const end = Date.now() + ms; for (;;) { 
       assert.deepStrictEqual(g.errors, [], `${where}: no script error on any page`);
       console.log(`PASS ${where}: header on ${pages.length} pages, map, store, blueprint, ${tiles} videos, sign-up`);
     }
-    // the map on every shape of screen: all 12 names inside it, none covered, in the picture and in the live city; a drag isn't a tap
+    // the map on every shape of screen: all 12 names inside it, none covered, no pin line across another name, in the picture and in the live city; a drag isn't a tap
     for (const [w, h] of [[844, 390], [320, 568], [568, 320], [768, 1024], [1920, 1080]]) {
       const g = await open(w, h); await g.go('#tour');
-      const bad = () => g.run(`const s=document.querySelector('.tourstage').getBoundingClientRect(); return [...document.querySelectorAll('.tlabel')].filter(e=>{const r=e.getBoundingClientRect(), q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return q!==e||r.top<s.top-1||r.bottom>s.bottom+1||r.left<s.left-1||r.right>s.right+1}).map(e=>e.textContent)`);
+      const bad = () => g.run(`const s=document.querySelector('.tourstage').getBoundingClientRect(); return [...document.querySelectorAll('.tlabel')].filter(e=>{const r=e.getBoundingClientRect(), q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return q!==e||r.top<s.top-1||r.bottom>s.bottom+1||r.left<s.left-1||r.right>s.right+1||[...document.querySelectorAll('.tlabel')].some(o=>{ if(o===e) return false; const st=parseFloat(e.style.getPropertyValue('--stem'))||0, dx=parseFloat(e.style.getPropertyValue('--dx'))||0, X=r.left+r.width/2-dx, q=o.getBoundingClientRect(); return st>7.5&&X>q.left+1&&X<q.right-1&&q.top<r.bottom+st-1&&q.bottom>r.bottom+1; })}).map(e=>e.textContent)`);
       await until(() => g.run(`return document.querySelectorAll('.tlabel').length===12&&document.getElementById('tourdlg').open`), 5000, 'the map'); assert.deepStrictEqual(await bad(), [], `${w}x${h}: names in the picture`);
       if (w === 1920 && await g.run(`return !document.getElementById('tourdlg').classList.contains('ready')`)) {
         const [x, y] = await g.run(`const a=[...document.querySelectorAll('.tlabel')].find(x=>x.textContent==='Gym').getBoundingClientRect(); return [a.left+a.width/2,a.bottom+24]`);

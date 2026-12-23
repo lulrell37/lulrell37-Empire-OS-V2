@@ -123,9 +123,12 @@
         if (placed.some(function (p) { return Math.abs(p.x - x) < (p.w + b.w) / 2 + 3 && y > p.y - p.h - 3 && y - b.h < p.y + 3; })) continue;
         got = [x, y]; break;
       }
-      placed.push({ x: got[0], y: got[1], w: b.w, h: b.h });
+      placed.push({ i: i, x: got[0], y: got[1], w: b.w, h: b.h });
       var dx = got[0] - b.x, up2 = b.y - got[1];
       out[i] = { dx: dx, up: up2, stem: up2 >= 0 && Math.abs(dx) < half - 8 ? up2 + 7 : 0 };
+    });
+    placed.forEach(function (p) { // a stem never runs across another name (job #527): one that would is left off
+      var s = out[p.i]; if (s.stem && placed.some(function (q) { return q !== p && Math.abs(q.x - boxes[p.i].x) < q.w / 2 + 3 && q.y > p.y && q.y - q.h < p.y + s.stem; })) s.stem = 0;
     });
     return out;
   }
