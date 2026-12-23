@@ -1,0 +1,23 @@
+// node shot-latveria.mjs : clean pictures of Latveria for him (out/latveria-pics/). q=low. ONLY=1,4 some of them; H=21 another hour. The town, the castle outside and in, the Marches.
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/latveria-pics',{recursive:true});
+const H=process.env.H||'9.5',tag=process.env.TAG||'',only=process.env.ONLY&&process.env.ONLY.split(','),want=n=>!only||only.includes(n.split('-')[0]);
+const b=await launch({w:+process.env.W||1100,h:+process.env.HH||620,port:9573}),E=b.ev;
+const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,Q=g.quester(),P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(Q&&Q.on)Q.after(dt);if(i%6===5)await wait(12);}};
+ return JSON.stringify(await(async()=>{${js}})()??null);})()`));
+const snap=async n=>{await b.shot(`out/latveria-pics/${n}${tag}.png`);console.log('saved',n);};
+const cam=(c)=>E(`window.__shotCam=${JSON.stringify(c)};window.__game.render(.016,true);1`);
+// [name, where he stands (local town numbers), camera, target]
+const TOWN=[['1-high-street',[541.5,6],[540.6,2.2,10,539.5,6.5,-40]],['2-square',[528,-54],[517,3.4,-51,545,5,-76]],['3-castle-gate',[540,-88],[540,2.6,-68,540,15,-125]],['4-courtyard',[516,-102],[512,2.6,-99,541,12,-124]],
+ ['5-above',[540,-60],[486,46,8,545,6,-85]],['6-cathedral',[538,-68],[529,2.4,-83,566,13,-66]],['7-house-close',[538.6,-20],[541.5,1.9,-15,535,4.4,-23]],['8-statue-close',[540,-72],[543.6,2.3,-71.8,540,3.4,-78]]];
+// [name, floor, the use spot he stands at, camera from the spot (dx,y,dz), target]
+const KEEP=[['11-throne-hall',0,[0,2],[0,2.4,12.6,0,3.0,-12]],['12-war-room',0,[-13,10],[-9.2,2.4,13,-14.5,1.2,5]],['13-armoury',0,[-12,-6],[-9.6,2.3,-.6,-14.5,1.5,-12]],['14-banquet',0,[10,4],[9.2,2.3,1.6,13.6,1.4,11]]];
+const WILD=[['21-drowned-hallow',966,-2996,3,966,2,-3022],['22-hanged-bell',1048,-3086,2.6,1060,4,-3099],['23-abbey',926,-3140,3,896,8,-3143],['24-thornhold',1052,-3240,4,1052,10,-3285],['25-bell-pit',1146,-3160,6,1168,0,-3168],['26-road',1038,-2932,2.4,1012,2,-2974]];
+try{await b.open(pageUrl()+`?q=low&t=${H}&capture=1&stream=1&at=chapel`);await E('window.__game.pause(true);1');
+ console.log(await J(`for(let i=0;i<60;i++){if(g.travel('latveria'))break;await run(4,.1);}for(let i=0;i<900&&(g.busy||g.area!=='latveria');i++){g.step(.05);if(i%5===4)await wait(20);}await run(40);return [g.area,P.x,P.z];`));
+ await E(`{const s=document.createElement('style');s.textContent='body *{visibility:hidden!important}canvas#'+(document.querySelector('canvas').id||'c')+'{visibility:visible!important}';document.head.append(s);}1`);
+ for(const [n,at,c] of TOWN)if(want(n)){await J(`P.x=${at[0]+400};P.z=${at[1]-2500};P.path=null;await run(40);return 1`);const w=[...c];w[0]+=400;w[3]+=400;w[2]-=2500;w[5]-=2500;await cam(w);await J('await run(30);await wait(900);await run(6);return 1');await cam(w);await snap(n);}
+ if(KEEP.some(k=>want(k[0]))){await J(`window.__shotCam=null;const d=g.interactables().find(i=>i.k==='keep');P.x=d.go[0];P.z=d.go[1];g.act('keep',d);await run(5);const e=[...document.querySelectorAll('#dlg button')].find(q=>q.textContent.includes('knocker'));if(e)e.click();for(let i=0;i<500&&!(P.mode==='home'&&!g.busy);i++){g.step(.05);if(i%5===4)await wait(20);}await run(60);await wait(3000);return P.home`);
+  for(const [n,f,at,c] of KEEP)if(want(n)){const w=await J(`const H=g.homeById('keep');H.setFloor(${f});P.x=H.ox+${at[0]};P.z=H.oz+${at[1]};await run(40);await wait(1200);const y=H.floors[${f}].y;return [H.ox+${c[0]},y+${c[1]},H.oz+${c[2]},H.ox+${c[3]},y+${c[4]},H.oz+${c[5]}]`);await cam(w);await J('await run(10);return 1');await cam(w);await snap(n);}}
+ if(WILD.some(k=>want(k[0]))){console.log(await J(`window.__shotCam=null;for(let i=0;i<80;i++){if(P.mode==='city')break;P.mode==='home'&&g.leaveHome&&g.leaveHome();await run(4,.1);}const d=g.interactables().find(i=>i.k==='sally');P.x=d.go[0];P.z=d.go[1];g.act('sally',d);await run(3);const e=[...document.querySelectorAll('#dlg button')].find(q=>q.textContent.includes('Go out'));if(e)e.click();for(let i=0;i<900&&!Q.on;i++){g.step(.05);if(i%5===4)await wait(20);}await run(40);return [Q.on,g.area]`));
+  for(const [n,x,z,h,tx,ty,tz] of WILD)if(want(n)){const w=await J(`Q.reset({x:${x},z:${z},yaw:Math.atan2(${tx}-${x},${tz}-${z})});if(Q.me)Q.me.hp=Q.me.max=9999;await run(50);await wait(1200);await run(6);const y=P.y||0;return [${x},y+${h},${z},${tx},y+${ty},${tz}]`);await cam(w);await snap(n);}}
+ console.log('errors',b.errors.slice(0,3));}catch(e){console.log('STOPPED',String(e&&e.message||e).slice(0,400));}finally{b.close();}
