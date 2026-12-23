@@ -836,3 +836,14 @@ His words: "speaking of delivery car we need amazon in the game, later build".
 - Ideas of ours to offer him, not agreed: order from the phone, a van drives to his door and the driver leaves the parcel, he opens it into his inventory
   or home; a warehouse in the industrial district (goes with ports / factories); delivery driver and warehouse jobs; parcels stolen off porches.
 - What is there already to build on: delivery vans double-parking with hazards (traffic), the phone, stores.
+
+## A.I.S.H.A.: her own city apartment, out of the office, his lawyer, playable (owner, 2026-12-23) [TO DO]
+His words: "Also give aisha an apartment in the city too. Take her out the office. Shes my lawyer and a playable charcater".
+- [NOT STARTED] **Her own apartment downtown**, a real one inside and out like the other homes (goes with A.R.A.'s and DeAndre's city apartments, section 3).
+- [NOT STARTED] **Out of the office**: no booth, desk, breaks or meetings on the office floor; her days run from her own place.
+- [NOT STARTED] **She is his lawyer**: her card, talk and pie menu say so; her real chat still opens from her figure and the phone.
+- [NOT STARTED] **Playable**: on the household bar / switch list, with her own needs, home, money and friends.
+
+## Wayne Manor and the Batcave: REBUILD (seen in pictures 2026-12-23) [TO DO]
+Only MOVED on 2026-12-22, never rebuilt; wrongly told him they were done. Batcave (`places_a.js` buildCave) is still box rock walls, cone stalagmites, a box Batmobile, plain
+suit cases, and the sky shows over it. The manor (`estates.js`) is one hall with no other rooms, block hedges and lamps, a fairy-tale castle roof. Pictures: `shot-wayne.mjs`.
