@@ -81,6 +81,29 @@ const text = (r) => (r.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(
   assert.strictEqual(text(r), page('v2'), 'then served');
   assert.strictEqual((await get('/city/a/only-v1.jpg')).status, 200, "a page from the last version still gets its files");
 
+  // Published in pieces (the packed game is over GitHub's 2 GB a file): fetched one by one, checked, unpacked, swapped in.
+  const crypto = require('crypto');
+  const pieces = (v, bad) => { const t = tarOf(buildDir(v, v)), n = Math.ceil(t.length / 3); return [0, 1, 2].map((i) => { const b = t.subarray(i * n, (i + 1) * n); return { name: `${v}.${i}`, size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex'), b: bad === i ? Buffer.from('broken') : b }; }); };
+  let ps = pieces('v3'), stamp = 'p3', free = null, failOnce = '';
+  const { Readable } = require('stream');
+  city._setDeps({ get free() { return free; }, waitMs: 1, fetch: async (url) => {
+    if (/api\.github\.com/.test(url)) return { ok: true, status: 200, json: async () => ({ assets: [{ name: 'empire-city.tar.gz', browser_download_url: 'https://dl/old', updated_at: version, size: 1 }, { name: 'empire-city.json', browser_download_url: 'https://dl/list', updated_at: stamp }, ...ps.map((x) => ({ name: x.name, browser_download_url: `https://dl/${x.name}` }))] }) };
+    if (/list$/.test(url)) return { ok: true, status: 200, json: async () => ({ unpacked: 1000, parts: ps.map(({ b, ...x }) => x) }) };
+    const x = ps.find((y) => url.endsWith(y.name)); if (failOnce === x.name) { failOnce = ''; return { ok: false, status: 502 }; }
+    return { ok: true, status: 200, body: Readable.toWeb(Readable.from([x.b])) };
+  } });
+  const wait = () => new Promise((x) => setTimeout(x, 500));
+  const reopen = async () => { city._reset(); await get('/city/'); await wait(); return text(await get('/city/')); };
+  failOnce = 'v3.1';
+  assert.strictEqual(await reopen(), page('v3'), 'the pieces make the game, a piece that failed once is fetched again');
+  assert.strictEqual((await get('/city/a/only-v2.jpg')).status, 200, 'the copy before is still there for a page opened on it');
+  ps = pieces('v4', 1); stamp = 'p4';
+  assert.strictEqual(await reopen(), page('v3'), 'a damaged piece never replaces the game he has');
+  ps = pieces('v5'); stamp = 'p5'; free = 10;
+  assert.strictEqual(await reopen(), page('v3'), 'no room on the disk: the game he has stays'); free = null;
+  assert.strictEqual(await reopen(), page('v5'));
+  const left = fs.readdirSync(process.env.CITY_CACHE); assert.strictEqual(left.length, 3, `two copies and the note of which one: ${left}`);
+
   // Nothing published yet: a plain 503 that says so.
   city._reset();
   fs.rmSync(process.env.CITY_CACHE, { recursive: true, force: true });

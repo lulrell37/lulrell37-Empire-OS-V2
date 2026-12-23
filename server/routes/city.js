@@ -9,6 +9,9 @@
 // downloads it once, unpacks it into ~/.empire-bin/city/<version>, and serves it from disk: index.html never cached (so a new
 // version shows on the next open), a/* cached for good (hashed names never change). Every 10 min at most a request checks the
 // release; a newer upload is fetched in the background while the old copy keeps serving.
+// GitHub refuses a file over 2 GB and the game packs to more than that (2026-12-23), so a publish is now several pieces plus
+// `empire-city.json` ({ version, unpacked, parts: [{ name, size, sha256 }] }), uploaded last: the pieces are fetched one at a time, checked, and
+// fed straight into tar, so the packed game never sits on the disk whole. A release without that list is the old single file.
 // CITY_DIR=/path/to/dist/city serves a local build instead (testing).
 // Failures log `city failed: …` for the sentinel. node server/scripts/test-city-route.js
 const express = require('express');
@@ -16,13 +19,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { execFile } = require('child_process');
+const crypto = require('crypto');
+const { execFile, spawn } = require('child_process');
 const { pipeline } = require('stream/promises');
 const { Readable } = require('stream');
 
 const REPO = 'lulrell37/lulrell37-Empire-OS-V2';
 const TAG = 'empire-city';
 const ASSET = 'empire-city.tar.gz';
+const LIST = 'empire-city.json';
 const CHECK_MS = 10 * 60e3;
 const CACHE = () => process.env.CITY_CACHE || path.join(os.homedir(), '.empire-bin', 'city');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.gltf': 'model/gltf+json',
@@ -55,13 +60,79 @@ async function releaseAsset() {
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`release check ${r.status}`);
   const rel = await r.json();
+  const list = (rel.assets || []).find((x) => x.name === LIST);
+  if (list) {
+    const version = String(list.updated_at || list.id);
+    if (current && current.version === version) return { version };
+    const l = await d().fetch(list.browser_download_url, { redirect: 'follow' });
+    if (!l.ok) throw new Error(`the list of the game's pieces: ${l.status}`);
+    const m = await l.json();
+    const parts = (m.parts || []).map((x) => { const a = rel.assets.find((y) => y.name === x.name); if (!a) throw new Error(`piece ${x.name} isn't in the release`); return { ...x, url: a.browser_download_url }; });
+    if (!parts.length) throw new Error('the list of the game\'s pieces is empty');
+    return { version, parts, unpacked: Number(m.unpacked) || 0 };
+  }
   const a = (rel.assets || []).find((x) => x.name === ASSET);
   return a ? { url: a.browser_download_url, version: String(a.updated_at || a.id), size: a.size } : null;
 }
 
 const safe = (v) => String(v).replace(/[^\w.-]+/g, '_');
+// Everything in the cache but what is being served (an older copy, a download a restart cut off).
+function clear(keep) {
+  for (const n of fs.readdirSync(CACHE())) { const p = path.join(CACHE(), n); if (!keep.has(p) && p !== metaFile()) fs.rmSync(p, { recursive: true, force: true }); }
+}
+async function piece(x, file) {
+  for (let go = 1; ; go++) {
+    try {
+      const r = await d().fetch(x.url, { redirect: 'follow' });
+      if (!r.ok || !r.body) throw new Error(`download ${r.status}`);
+      const h = crypto.createHash('sha256');
+      await pipeline(Readable.fromWeb(r.body), async function* (src) { for await (const b of src) { h.update(b); yield b; } }, fs.createWriteStream(file));
+      if (h.digest('hex') !== x.sha256) throw new Error('arrived damaged');
+      return;
+    } catch (e) {
+      fs.rmSync(file, { force: true });
+      if (go >= 3) throw new Error(`piece ${x.name}: ${e.message}`);
+      await new Promise((ok) => setTimeout(ok, (d().waitMs || 5000) * go));
+    }
+  }
+}
+async function unpackParts(asset, tmpDir) {
+  const big = Math.max(...asset.parts.map((x) => x.size)), need = asset.unpacked + big + 300e6;
+  const st = fs.statfsSync(CACHE()), free = d().free != null ? d().free : st.bavail * st.bsize;
+  if (free < need) throw new Error(`not enough disk for the new game: ${(free / 1e9).toFixed(1)} GB free, ${(need / 1e9).toFixed(1)} GB needed`);
+  const tar = spawn('tar', ['-xzf', '-', '-C', tmpDir], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let err = ''; tar.stderr.on('data', (b) => { err = (err + b).slice(-300); });
+  const done = new Promise((ok, no) => { tar.on('error', no); tar.on('close', (c) => (c === 0 ? ok() : no(new Error(`unpacking stopped (${c}): ${err.trim()}`)))); });
+  done.catch(() => {});
+  const file = path.join(CACHE(), `piece.${process.pid}.tmp`);
+  try {
+    for (const x of asset.parts) {
+      await piece(x, file);
+      await Promise.race([done.then(() => { throw new Error('unpacking ended early'); }), pipeline(fs.createReadStream(file), tar.stdin, { end: false })]);
+      fs.rmSync(file, { force: true });
+    }
+    tar.stdin.end();
+    await done;
+  } catch (e) { tar.kill('SIGKILL'); throw e; } finally { fs.rmSync(file, { force: true }); }
+}
+
 async function download(asset) {
   fs.mkdirSync(CACHE(), { recursive: true });
+  if (asset.parts) {
+    clear(new Set([current && current.dir].filter(Boolean)));
+    const dir = path.join(CACHE(), safe(asset.version)), tmpDir = `${dir}.${process.pid}.tmp`;
+    fs.mkdirSync(tmpDir, { recursive: true });
+    try {
+      await unpackParts(asset, tmpDir);
+      if (!fs.existsSync(path.join(tmpDir, 'index.html'))) throw new Error('the release archive has no index.html');
+      fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmpDir, dir);
+    } catch (e) { fs.rmSync(tmpDir, { recursive: true, force: true }); throw e; }
+    const meta = { dir, version: asset.version };
+    fs.writeFileSync(metaFile(), JSON.stringify(meta));
+    current = meta; // the copy before stays until the next publish: a page opened on it may still be fetching its files
+    console.log(`city: new game unpacked (${asset.parts.length} pieces)`);
+    return meta;
+  }
   const tgz = path.join(CACHE(), `${ASSET}.${process.pid}.tmp`);
   const dir = path.join(CACHE(), safe(asset.version));
   const r = await d().fetch(asset.url, { redirect: 'follow' });
