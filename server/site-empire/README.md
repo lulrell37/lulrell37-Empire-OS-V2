@@ -127,8 +127,8 @@ donations" and "Resurrection GoFundme" lines are gone; the GoFundMe is only behi
 - **Nothing may overlap, on any page.** The percent-placed Canva layout (`section.cv`, `.el`) is gone from every page and from
   `style.css`: each page is flowing sections (`.two`, `.three`, `.books`, `.box`, `.topics`…). Never place text with left / top again:
   the test refuses it. The one exception is the gym picture's buttons. A rebuild with `scripts/canva-site/gen.py` would bring the old layout back: don't.
-- **One look:** every `main > section` gets the same red glow (`--glow`, one place in `style.css`) and a white bar above it. A section that
-  belongs to the one above: `class="join"`. Text is white everywhere (some pages had black text left over from his light backgrounds).
+- **One look:** every `main > section` gets the same red glow (`--glow`, one place in `style.css`) and a white bar above it, no exceptions:
+  what belongs together goes in one section. Text is white everywhere (some pages had black text left over from his light backgrounds).
 - **Deals is off the site:** page, map building, menu, links, pictures. Its old address opens Home. An ordinary block stands on its lot.
 - **The gym's pictures are his own originals** (`pics/`, from his live Canva site at tarellbempire.com, page `#page-1a`; the full 53-page PDF
   export is in his Drive, "Welcome to The Empire_20261122…pdf"). Each `.gymspot` holds the exact place he gave it: `--x` / `--y` are parts of the

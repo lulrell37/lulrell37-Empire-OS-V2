@@ -10,11 +10,11 @@ const CLASHES = `const out=[], B=[]; scrollTo(0,0); const w=document.createTreeW
   for(let i=0;i<B.length;i++) for(let j=i+1;j<B.length;j++){ const a=B[i],b=B[j]; if((b.e&&b.e.contains(a.n||a.e))||(a.e&&a.e.contains(b.n||b.e))) continue; if(Math.min(a.r,b.r)-Math.max(a.l,b.l)>1&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>1) out.push(a.what+' x '+b.what); }
   { const S=[...document.querySelectorAll('main > section')]; S.forEach((s,i)=>{ const q=s.getBoundingClientRect(); for(const b of B) if((b.n?b.n.parentElement:b.e).closest('main > section')===s&&(b.t<q.top-1||b.b>q.bottom+1)) out.push(b.what+' runs out of its section'); }); }
   if(document.documentElement.scrollWidth>document.documentElement.clientWidth+1) out.push('the page scrolls sideways'); return [B.length,out]`;
-// One look (job #527): each section shows the one glow (a "join" belongs to the section above it), a 4px white bar between sections; every word is light enough on the dark.
+// One look (job #527): each section shows the one glow, a 4px white bar between sections; every word is light enough on the dark.
 const LOOK = `const out=[], glow=getComputedStyle(document.documentElement).getPropertyValue('--glow').replace(/\\s+/g,''); if(!/^radial-gradient\\(ellipse120%560pxat50%0,#43110d/.test(glow)) out.push('the glow changed: '+glow);
-  const S=[...document.querySelectorAll('main > section')]; S.forEach((s,i)=>{ const c=getComputedStyle(s), a=getComputedStyle(s,'::after'), join=s.matches('.join'); const red=x=>/^radial-gradient\\([^)]*560px[^)]*rgb\\(67, 17, 13\\)/.test(x);
-    if(!join&&!red(c.backgroundImage)&&!red(a.backgroundImage)) out.push('section '+(i+1)+' has no glow'); if(join&&i===0) out.push('a join with nothing above it');
-    const bar=c.borderTopWidth+' '+c.borderTopColor; if(i>0&&!join&&bar!=='4px rgb(255, 255, 255)') out.push('no white bar above section '+(i+1)); const q=s.getBoundingClientRect(); if(Math.abs(q.left)>1||Math.abs(q.right-document.documentElement.clientWidth)>1) out.push('section '+(i+1)+' is not edge to edge'); });
+  const S=[...document.querySelectorAll('main > section')]; S.forEach((s,i)=>{ const c=getComputedStyle(s), a=getComputedStyle(s,'::after'); const red=x=>/^radial-gradient\\([^)]*560px[^)]*rgb\\(67, 17, 13\\)/.test(x);
+    if(!red(c.backgroundImage)&&!red(a.backgroundImage)) out.push('section '+(i+1)+' has no glow');
+    const bar=c.borderTopWidth+' '+c.borderTopColor; if(i>0&&bar!=='4px rgb(255, 255, 255)') out.push('no white bar above section '+(i+1)); const q=s.getBoundingClientRect(); if(Math.abs(q.left)>1||Math.abs(q.right-document.documentElement.clientWidth)>1) out.push('section '+(i+1)+' is not edge to edge'); });
   const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT); for(let n;(n=w.nextNode());){ const e=n.parentElement; if(!n.data.trim()||!e.getClientRects().length||e.closest('.money,.prod,.tile,option')) continue; const v=(getComputedStyle(e).color.match(/[\\d.]+/g)||[]).map(Number); if((v[3]===undefined||v[3]>.05)&&Math.max(...v.slice(0,3))<110) out.push('too dark to read: '+n.data.trim().slice(0,30)); }
   return out`;
 module.exports = { CLASHES, LOOK };

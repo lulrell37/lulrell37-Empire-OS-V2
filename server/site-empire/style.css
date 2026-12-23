@@ -29,12 +29,10 @@ body.open .top nav { display: flex; }
 
 /* Every page, one look (job #527, owner 2026-12-22): each section is one full-width band with the same red glow at its top and a white
    bar between it and the next. Nothing on a page is placed by hand (only the names on the gym picture, .gymspot): text and pictures
-   follow each other, so nothing can land on anything at any width. A band that belongs to the one above it: class "join". */
+   follow each other, so nothing can land on anything at any width. What belongs together goes in one section. */
 body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; } main { flex: 1 0 auto; display: flex; flex-direction: column; } main > section:last-child { flex: 1 0 auto; } /* a short page still ends in its footer at the bottom of the screen */
 main > section { position: relative; box-sizing: border-box; padding: clamp(44px, 6vw, 88px) max(20px, calc((100% - 1120px) / 2)); text-align: center; color: #fff; background: var(--glow); }
 main > section + section { border-top: 4px solid #fff; }
-main > section.join { border-top: 0; padding-top: 0; background: none; }
-main > section:has(+ .join) { padding-bottom: clamp(26px, 4vw, 48px); }
 .f h1, .f h2, .f h3 { font-family: 'Cinzel', serif; font-weight: 700; line-height: 1.25; margin: 0 0 .8em; overflow-wrap: break-word; text-wrap: balance; }
 .f h1, .f h2 { font-size: clamp(27px, 4vw, 54px); letter-spacing: .05em; }
 .f h3 { font-size: clamp(19px, 2vw, 26px); letter-spacing: .06em; margin-bottom: .6em; }
@@ -106,6 +104,8 @@ main > .gymroom { padding-inline: 0; padding-bottom: 0; }
 .partners img { width: auto; height: auto; max-height: clamp(56px, 8vw, 116px); max-width: 100%; }
 .agenda { max-width: 820px; margin: 0 auto; display: grid; gap: 22px; }
 .agenda .top2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; align-items: baseline; }
+@media (max-width: 480px) { .agenda .top2 { flex-direction: column; gap: 0; } .agenda time { margin-bottom: 8px; } }
+.f .top2 h3 { margin-bottom: 0; } .agenda .top2 + p { margin-top: 10px; }
 .agenda time { color: #81f486; font-size: clamp(18px, 1.9vw, 24px); letter-spacing: .1em; white-space: nowrap; }
 .f .ops p { font-family: 'Black Ops One', sans-serif; font-size: clamp(22px, 3.3vw, 44px); line-height: 1.4; text-decoration: underline; text-underline-offset: .16em; }
 .f .rows li { padding: .7em 0; } .f .rows li + li { border-top: 1px solid rgba(255,255,255,.14); }
@@ -281,7 +281,7 @@ dialog.tour.flat .tour3d, dialog.tour.flat .hint .live { display: none; }
 /* Blueprint: "Use The Blueprint", whole, and every letter of it is the link */
 .bpuse { display: inline-block; max-width: 100%; text-align: center; white-space: nowrap; font-family: 'Special Elite', 'Courier New', monospace; font-size: clamp(25px, 3.6vw, 49px); line-height: 1.4; text-decoration: underline; color: transparent;
   background: linear-gradient(180deg, #5de0e6 0%, #1d6fd0 100%); -webkit-background-clip: text; background-clip: text; text-decoration-color: #2f86d8; }
-.bpbtn { display: inline-block; max-width: 100%; box-sizing: border-box; margin-top: 1.6em; padding: 12px clamp(18px, 5vw, 70px); border: 2px solid #000; background: linear-gradient(#0a0a0a, #777); text-decoration: none; transition: filter .2s; }
+.bpbtn { display: inline-block; max-width: 100%; box-sizing: border-box; margin-top: 1.6em; padding: 12px clamp(18px, 5vw, 70px); border: 2px solid #000; background: linear-gradient(#050505, #2b2b2b); text-decoration: none; transition: filter .2s; }
 a.bpuse:hover, .bpbtn:hover, a.bpuse:focus-visible, .bpbtn:focus-visible { filter: brightness(1.25) drop-shadow(0 0 6px rgba(212,175,55,.6)); }
 
 /* Motivation Wall: each tile is a button over its video; tap = plays with sound, the others stop */
@@ -343,7 +343,7 @@ main > section.wallband { padding-inline: clamp(12px, 3vw, 44px); }
 .bizend p { max-width: 760px; margin-inline: auto; }
 .bizend p { margin-bottom: 1.6em; }
 .biz .bizhead h1 { font-size: clamp(29px, 7vw, 84px); margin-bottom: .25em; }
-.bizhead p { margin: 0; color: var(--muted); }
+.bizhead > p { margin: 0 0 clamp(26px, 4vw, 48px); color: var(--muted); }
 .doors { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 3vw, 36px); }
 .door { display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(28px, 4vw, 52px) clamp(20px, 3vw, 40px); text-decoration: none; border: 1px solid var(--line); border-radius: 16px;
   background: linear-gradient(160deg, rgba(212,175,55,.14), rgba(0,0,0,.65)); transition: transform .2s, border-color .2s; }
@@ -375,6 +375,7 @@ main > .tight { padding-block: clamp(30px, 3.6vw, 52px); }
 .four { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 2.4vw, 30px); }
 section > .plate:first-child { margin-top: 0; }
 .shot.tall { max-width: 320px; margin-block: 1.2em; }
+.f h4 { font: 400 clamp(17px, 1.7vw, 23px)/1.3 'Cinzel', serif; letter-spacing: .06em; margin: 0 0 .6em; }
 .even { align-items: stretch; } .tops { align-items: start; }
 .finhead { text-align: left; } .finhead h2 { margin-bottom: .6em; }
 .asline { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; white-space: normal; }
