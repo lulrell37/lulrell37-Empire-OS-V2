@@ -109,6 +109,27 @@ export function reachTo(fig, target, w = 1, side = 'r') {
   palm(A['hand_' + side], F.fwd, w); return true;
 }
 
+// a hand closed round a shaft: `at` = the middle of the fist, `dir` = down the shaft (the forefinger's side), `face` = the way the RIGHT palm looks (the left
+// looks back at it, as on a golf club). The shaft lies slantwise across the fingers, the wrist goes where that fist needs it, the fingers close about it.
+export function gripHand(fig,at,dir,face,side='r'){const A=bonesOf(fig);if(!A||A.simple)return reachTo(fig,at,1,side);const m=fig.userData.rigged.active,F=m.fing||(m.fing={}),B=F[side]||(F[side]=['index','middle','ring','pinky'].map(n=>[1,2,3].map(i=>m.root.getObjectByName(`${n}_0${i}_${side}`))).concat([[2,3].map(i=>m.root.getObjectByName('thumb_0'+i+'_'+side))]));
+  const h=A['hand_'+side],d=dir.clone().normalize(),z=face.clone().addScaledVector(d,-face.dot(d)).normalize(),sg=side==='r'?1:-1,o=V().crossVectors(z,d),palmN=z.clone().multiplyScalar(sg);
+  const along=d.clone().multiplyScalar(.72).addScaledVector(o,.69).normalize(),k=d.clone().multiplyScalar(.69).addScaledVector(o,-.72).normalize();   // wrist to knuckles; little finger to forefinger
+  const wrist=at.clone().addScaledVector(along,-.088).addScaledVector(palmN,-.034);fig.updateMatrixWorld(true);const Fr=frame(A),sh=wp(A['upperarm_'+side],V()),pole=sh.clone().addScaledVector(Fr.right,sg*.3).addScaledVector(Fr.up,-.6);ik2(A['upperarm_'+side],A['lowerarm_'+side],h,wrist,pole,1);
+  if(!B[0][0]||!B[3][0])return true;for(const f of B)for(const b of f)if(b){if(!b.userData.rest)b.userData.rest=b.quaternion.clone();b.quaternion.copy(b.userData.rest);}h.updateMatrixWorld(true);   // from the open hand every frame, never on top of the last one
+  const basis=(k,y)=>{const Y=y.clone().normalize(),K=k.clone().addScaledVector(Y,-k.dot(Y)).normalize();return new THREE.Matrix4().makeBasis(K,Y,V().crossVectors(K,Y));};
+  const ix=wp(B[0][0],V()),pk=wp(B[3][0],V()),hp=wp(h,V()),now=basis(ix.clone().sub(pk),ix.clone().add(pk).multiplyScalar(.5).sub(hp));
+  turnWorld(h,new THREE.Quaternion().setFromRotationMatrix(basis(k,along).multiply(now.invert())));
+  const curl=(b,a)=>b&&turnWorld(b,new THREE.Quaternion().setFromAxisAngle(k,a*sg));for(let i=0;i<4;i++){curl(B[i][0],.75);curl(B[i][1],1.15);curl(B[i][2],.6);}return true;}
+
+// let go: the fingers back as they were
+export function openHands(fig){const A=bonesOf(fig),F=A&&!A.simple&&fig.userData.rigged.active.fing;if(F)for(const k in F)for(const f of F[k])for(const b of f)if(b&&b.userData.rest)b.quaternion.copy(b.userData.rest);}
+
+// lean and turn him from the waist on top of whatever he is posed in, his head kept toward what he is watching (golfPlay.js). Radians, about world axes:
+// lean = forward over his feet, turn = to his left
+export function bodyTurn(fig,lean,turn,head=0){const A=bonesOf(fig);if(!A||A.simple)return false;fig.updateMatrixWorld(true);const y=fig.rotation.y,right=new THREE.Vector3(Math.cos(y),0,-Math.sin(y)),up=new THREE.Vector3(0,1,0);
+  const spin=(b,axis,a)=>{if(b&&a&&b.parent)turnWorld(b,new THREE.Quaternion().setFromAxisAngle(axis,a));};
+  spin(A.spine_01,right,lean*.6);spin(A.spine_02||A.spine_01,right,lean*.4);spin(A.spine_01,up,turn*.4);spin(A.spine_03,up,turn*.6);spin(A.neck_01||A.Head,up,-turn*.85);spin(A.neck_01||A.Head,right,head);return true;}
+
 // for the tests and the picture: where each hand is and the gap between the chests (world metres)
 export function touchReport(a, b) {
   const A = bonesOf(a), B = bonesOf(b); if (!A || !B) return null; a.updateMatrixWorld(true); b.updateMatrixWorld(true);

@@ -57,7 +57,7 @@ node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills mov
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
 // Empire Hills (2026-12-22): the gate road north into the estates, a loop at the top, the club road south (hillsLayout.js)
-HN('HG',314,3);HN('HJ',372,-166);HN('HK',436,-262);HN('HT',362,-402,{bulb:12});HN('CL',366,140,{bulb:14});HN('XM',426,0);HN('X2',474,0);HN('XL',488,-2,{bulb:10});
+HN('HG',314,3);HN('HJ',372,-166);HN('HK',436,-262);HN('HT',430,-389.2,{bulb:12});HN('CL',366,140,{bulb:14});HN('XM',426,0);HN('X2',474,0);HN('XL',488,-2,{bulb:10});
 
 // ---- roads: [name, type, [node ids or [x,z] points]]
 export const ROADS=[
@@ -85,7 +85,7 @@ export const ROADS=[
   ['Mercy Street','ave2',['M1',[85,-362],'MN1',[131,-413],'MN2',[179,-364],'M2',[181,-288],'MS2',[136,-243],'MS1',[86,-286],'M1']],
   ['Chapel Lane','country',['N0',[-50,-232],[-60,-320],'CH']],
   ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
-  ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[414,-292],[384,-306],[352,-320],[332,-346],[336,-380],'HT'])],
+  ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[412,-281],[382,-289],[350,-301],[327,-327],[325,-358],[340,-381],[366,-389.2],[398,-389.2],'HT'])],
   ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],
   ['Clubhouse Road','estate',HP(['XW',[351,40],[347,92],[352,124],'CL'])],
 ];

@@ -2,7 +2,7 @@
 // the pool and the view"). Jackie, Jaquan and their baby girl. It stands on the edge of the slope off Summit Lane: he comes in from the road on the middle floor,
 // the floor under it walks out to the pool, and upstairs hangs out over the living room and the drop. Plans as data like the other homes, so
 // test-jackie-in.mjs proves every room and piece can be walked to. The glass is where the model outside has it (tools/city/jackie.py FACES).
-// Written with the front door at +z (going in: the living room is on the right, −x… +x is his right as he comes in), then turned to face the road (east).
+// Written with the front door at +z (going in: the living room is on the right, −x… +x is his right as he comes in), then turned half round to face the road (north), the pool side looking south over the hills to the city.
 import {walls,Floor} from './neighborPlans.js';
 import {facade,kit,turn} from './dionIn.js';
 import {half,robe} from './stephIn.js';
@@ -41,7 +41,7 @@ export function jackiePlan(){const [H0,H1,H2]=JCLEAR,L=new JFloor(0,[13,-8,5]),G
     // the movie room
     {const s=L.set(13,3.1,'w');s.p('xTV',0,.09,0,.8,{w:3});s.p('jkConsole',0,.28);s.b(-1,0,1,.55);}for(const x of [4.2,7.4]){put('jkSofa',x,3.15,E);blk(x,3.15,1.0,2.65);}use('dnfilm','The movie couch',7.4,3.15,8.55,3.15,.95,2.5,1);wall('mcab',-1.5,3.4,'e',2.4,.5);art('mlPoster1',4.2,5,'n',1);art('mlPoster2',7.4,5,'n',1);art('mlPoster1',10.4,5,'n',1);pot(12.4,1.8,'pplant1',.3);
     // the guest room looks out at the pool
-    L.bed(13,-2.0,'w',{light:'alamp',rug:false});put('xRugO',10.2,-2.0);L.closet(10.2,1.2,'n',2);put('xArm',12,-6.6,-.5);blk(12,-6.6,.9,.9);use('mlread','Armchair',12,-6.6,11,-6.0,.9,.9,1);art('mlArt4',8.4,-2.2,'e',1.35);drape(9.35,-8,'s');}
+    L.bed(13,-2.0,'w',{light:'alamp',rug:false});put('xRugO',10.2,-2.0);robe(L,9.75,1.2,'n');put('xArm',12,-6.6,-.5);blk(12,-6.6,.9,.9);use('mlread','Armchair',12,-6.6,11,-6.0,.9,.9,1);art('mlArt4',8.4,-2.2,'e',1.35);drape(9.35,-8,'s');}
   // ============================================================ the middle floor: he comes in here
   const g=[r('entry','Entrance',-3.4,1.2,3.4,5.6,'oak',W,{g:'open',lamp:14}),r('living','Living room',3.4,1.9,13,8,'oak',W,{g:'open',lamp:20}),r('livb','Reading corner',8.4,-2.2,13,1.9,'oak',W,{g:'open',lamp:10}),
     r('mid','Hall',-3.4,-2.2,3.4,1.2,'oak',W,{g:'open',lamp:10}),r('kitchen','Kitchen',-3.4,-8,13,-2.2,'oak',W,{g:'open',lamp:20}),r('dining','Dining room',-13,-8,-3.4,2,'oak',W,{g:'open',lamp:18}),
@@ -106,5 +106,5 @@ export function jackiePlan(){const [H0,H1,H2]=JCLEAR,L=new JFloor(0,[13,-8,5]),G
   const F=[[L,l,lo,ld,[st(1)]],[G,g,go,gd,[st(2)]],[U,u,uo,ud,[]]].map(([f,rooms,op,doors,stairs],i)=>{const q=walls(rooms,op);lost.push(...q.lost);const ws=facade(i,rooms,q.walls,doors,JFACE,'#d9dadc');for(const d of doors)if(!d.used)lost.push(d);
     for(const [x,z,w] of heads[i]){const h=ws.find(k=>k.rail&&Math.abs(k.a[0]-k.b[0])<.01&&Math.abs(k.a[0]-x)<.02&&z>k.a[1]&&z<k.b[1]);if(!h){lost.push(['rail',x,z,w]);continue;}(h.open=h.open||[]).push({at:z-h.a[1],w});}
     return {y:JLEVEL[i],h:JCLEAR[i],rooms,walls:ws,stairs,items:f.items,blocks:f.blocks,uses:f.uses,rods:f.rods||[]};});
-  return half(turn({name:'jackie',title:"Jackie's house",cell:.25,floors:F,lost,spawn:[0,4.4,1],door:[0,5.5,1,0,-1.1],bed:[12,1.0,2,-1.8,-1.9,[2.4,2.6,1.3]],
-    spots:{jackie:[2.2,-6.4,1,PI],jaquan:[7.2,5.65,1,PI],baby:[-8,5.0,2,0],sleepA:[11.5,1.0,2,0],sleepB:[12.5,1.0,2,0]}}));}
+  return half({name:'jackie',title:"Jackie's house",cell:.25,floors:F,lost,spawn:[0,4.4,1],door:[0,5.5,1,0,-1.1],bed:[12,1.0,2,-1.8,-1.9,[2.4,2.6,1.3]],
+    spots:{jackie:[2.2,-6.4,1,PI],jaquan:[7.2,5.65,1,PI],baby:[-8,5.0,2,0],sleepA:[11.5,1.0,2,0],sleepB:[12.5,1.0,2,0]}});}

@@ -86,7 +86,11 @@ every new building; the existing ones are audited and fixed one by one.
 foundations, a walk-out lower floor on the downhill side, decks out over the drop, drives climbing to the garage. Only some homes, not all ("not all homes just some"); one of them is Jackie's mansion (2026-12-22). [IN PROGRESS]
 Also (same day): "check all walls too, I see characters walking through them" — every wall blocks every mover. [TO DO]
 
-## 0c2. Jackie's house, from his memory (owner, 2026-12-22) [HOUSE DONE 2026-12-23; the people wait]
+## 0c2. Jackie's house, from his memory (owner, 2026-12-22) [ROOMS DONE 2026-12-23; THE HILL AND THE VIEW TO DO NOW; the people wait]
+
+**The view (owner, 2026-12-23) [TO DO NOW]:** "when I said hillside, the house is supposed to be on the hill and have a great view of the distance and see
+the city in the distance, mountains and all." Found: the lot is only 8.6 m up, the decks and pool look west (away from the city, which is south-east), and the
+mountains (worldPlan RIDGES) are only on the map. Wanted: well up on a real hillside, decks and pool looking over the drop to the city, mountains on the horizon.
 
 He described the layout (no photo). Modern, "not a box, give it some shape", one of the hillside houses with a pool and a view.
 - Finishes: birch floors, light tan; theme black, red and grey; a modern front door.

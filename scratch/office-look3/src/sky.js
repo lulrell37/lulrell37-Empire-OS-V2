@@ -96,7 +96,7 @@ export class Sky{
     {const w=this.wx,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
         this.sunL.intensity*=1-g*.75;this.hemi.color.lerp(grey,g*.5);this.scene.fog.color.lerp(grey,g*.7);}
-      this.scene.fog.density=.0016*(1+g*2.5+w.fog*9+(w.rain+w.snow)*3);
+      this.scene.fog.density=.0016*(this.air??1)*(1+g*2.5+w.fog*9+(w.rain+w.snow)*3);
       if(this.flash>0){this.hemi.intensity+=this.flash*3;this.sunL.intensity+=this.flash*2;}}
     const cc=new THREE.Color(1,1,1).lerp(s.hor,.55).lerp(new THREE.Color(.15,.17,.25),s.night*.8).lerp(GREY.clone().multiplyScalar(.8).lerp(GREY_N,s.night),this.wx.cloud*.6);
     const shown=Math.round(this.clouds.length*(.25+.75*Math.max(this.wx.cloud,.15)));this.clouds.forEach((c,i)=>{c.material.color.copy(cc);c.visible=i<shown;c.material.opacity=.6+.35*this.wx.cloud;});

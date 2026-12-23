@@ -37,7 +37,7 @@ export let NET=null;
 export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MARINA.dockX1)return MARINA.deck;for(const b of BRIDGES){const dx=Math.abs(x-b.x);if(dx<b.hw&&z>BRIDGE_SPAN.z0&&z<BRIDGE_SPAN.z1){return bridgeY(z)+(b.model==='causeway'&&dx>6.25?.15:0);}}   // the causeway's sidewalks stand a kerb above its road
   if(x<-240&&x>-780&&z>104&&z<318)return airportY(x,z);if(x<-925&&x>-1150&&z>-90&&z<112)return westgateY(x,z);if(x<-325&&x>-525&&z>-262&&z<-92)return universityY(x,z);
   if(x>-1040&&x<-972&&z>-870&&z<-802){const y=dionY(x,z);if(y!=null)return y;}
-  if(x>-1106&&x<-1068&&z>-986&&z<-948){const y=jackieY(x,z);if(y!=null)return y;}
+  if(x>-1051&&x<-1008&&z>-1128&&z<-1088){const y=jackieY(x,z);if(y!=null)return y;}
   if(x>-1022&&x<-960&&z>-733&&z<-629){const y=stephY(x,z);if(y!=null)return y;}
   if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
   if(NET&&((x>-200&&x<200&&z>-200&&z<77.4)||(x>MIDTOWN_LAND[0]&&x<MIDTOWN_LAND[2]&&z>MIDTOWN_LAND[1]&&z<MIDTOWN_LAND[3]))&&!onRoad(NET,x,z))return LAND_Y;return hillY(x,z);}
@@ -354,6 +354,7 @@ export function buildWorld(scene,mobile,quality=1){
   const sm=cutaway(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.08,metalness:.7,emissive:0xd89a50,emissiveIntensity:0,envMapIntensity:1.4}),{lot:true});mk(shop,sm,false,'shop');out.shopMat=sm;out.ground=ground;
   mk(lamps,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}));
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
+  out.farTown=scene.children.filter(o=>o.isMesh&&/^(facade-|near-)/.test(o.name)).concat([].concat(out.towerMeshes||[]).flatMap(o=>{const L=[];if(o&&o.traverse)o.traverse(q=>{if(q.isMesh&&!q.isInstancedMesh)L.push(q);});return L;}));   // horizon.js: the skyline seen from the other areas
   out.winMats=[mats.glass,mats.brick,mats.concrete,...FAC.map(id=>facade(id)),winGlass];
   out.airport=buildAirport(scene,out);out.street.lamps.push(...airportLamps());out.westgate=buildWestgate(scene);out.street.lamps.push(...westgateLamps());out.university=buildUniversity(scene);out.hillsHomes=buildHillsHomes(scene);out.street.lamps.push(...universityLamps());
   out.edges=buildEdges(scene);

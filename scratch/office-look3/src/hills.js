@@ -8,7 +8,10 @@
 // Everything here keeps its old numbers (L, the layout) and is moved by HILLS_SHIFT; roads.js and places_b.js use the same shift.
 export const HILLS_SHIFT={dx:-1417,dz:-760};
 const L={x0:300,z0:-430,x1:475,z1:330};
-export const HILLS={x0:L.x0+HILLS_SHIFT.dx,z0:L.z0+HILLS_SHIFT.dz,x1:L.x1+HILLS_SHIFT.dx,z1:L.z1+HILLS_SHIFT.dz,cell:2};
+// the summit (owner, 2026-12-23: "hillside… on the hill and have a great view of the distance and see the city"): the top of Empire Hills, ~55 m, wider than the
+// old hills so its sides are slopes, not cliffs. Jackie's house stands on its brow and looks south over everything
+const TOP={x0:226,x1:506,z0:-508,h:33},topH=(x,z)=>TOP.h*sm(-196,-338,z)*sm(TOP.x0+4,332,x)*(1-sm(442,TOP.x1-4,x))*sm(TOP.z0+4,-404,z);
+export const HILLS={x0:TOP.x0+HILLS_SHIFT.dx,z0:TOP.z0+HILLS_SHIFT.dz,x1:TOP.x1+HILLS_SHIFT.dx,z1:L.z1+HILLS_SHIFT.dz,cell:2};
 const MAX_GRADE=.11;
 const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 
@@ -40,7 +43,7 @@ export function baseH(x,z){if(x<HILLS.x0||x>HILLS.x1||z<HILLS.z0||z>HILLS.z1)ret
   const north=sm(-112,-330,z)*(22+roll)+sm(-300,-390,z)*6,south=sm(96,190,z)*(7+.55*roll);
   let h=Math.max(0,north+south);
   h*=sm(L.x0,L.x0+32,x)*sm(L.x1,L.x1-32,x)*sm(L.z0,L.z0+26,z)*sm(L.z1,L.z1-24,z);
-  return h;}
+  return h+topH(x,z);}
 function padded(x,z){let h=baseH(x,z);
   for(const P of PADS){if(typeof P==='function'){h=P(x,z,h);continue;}const [x0,z0,x1,z1,b]=P,dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1),d=Math.hypot(dx,dz);if(d>=b)continue;
     const lv=baseH((x0+x1)/2,(z0+z1)/2);h=h+(lv-h)*(1-sm(0,b,d));}
@@ -86,7 +89,7 @@ export function hillY(x,z){if(!HF)return 0;const {x0,z0,cell}=HILLS;const fx=(x-
 // the slope's normal [nx,ny,nz]
 export function hillNormal(x,z,out=[0,1,0]){const e=1;const dx=(hillY(x+e,z)-hillY(x-e,z))/(2*e),dz=(hillY(x,z+e)-hillY(x,z-e))/(2*e),l=Math.hypot(dx,1,dz);
   out[0]=-dx/l;out[1]=1/l;out[2]=-dz/l;return out;}
-export const LIFT_BOX=[-1200,-1200,-900,-400];   // the 100 m grass cells (roadmesh.js) touching the hills
+export const LIFT_BOX=[-1200,-1300,-900,-400];   // the 100 m grass cells (roadmesh.js) touching the hills
 export const inHills=(x,z)=>x>=HILLS.x0&&x<=HILLS.x1&&z>=HILLS.z0&&z<=HILLS.z1;
 
 // lay flat ground geometry (util.js Batch: p, n, u, c, i) onto the hills: triangles in the hills are split until no edge is over

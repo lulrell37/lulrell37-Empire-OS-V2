@@ -29,7 +29,7 @@ export const WATER = {
 };
 
 export const RIDGES = [   // mountain ranges, drawn as peaks along a line
-  { line: [[-2500, -1700], [-2000, -1500], [-1700, -1250], [-1650, -900], [-1800, -500]], w: 260 },     // behind Empire Hills
+  { line: [[-2500, -1720], [-2120, -1500], [-1950, -1220], [-1890, -880], [-1980, -500], [-2240, -160]], w: 260 },     // behind Empire Hills
   { line: [[-1300, -1950], [-600, -1850], [100, -1780], [700, -1900], [1150, -1820], [1700, -1950], [2400, -1850], [3300, -2000]], w: 220 },   // the northern range: Latveria is beyond it
 ];
 
@@ -111,7 +111,7 @@ export const PINS = [
   { name: 'Chapel on the hill', x: -560, z: -432, state: 'built', icon: '✝', note: 'one small hilltop lot' },
   { name: 'Gatehouse', x: -1104, z: -773, state: 'built', icon: '🚧' },
   { name: 'Country club & golf', x: -1061, z: -590, state: 'built', icon: '⛳' },
-  { name: "Jackie's hillside house", x: -1079, z: -965, state: 'built', icon: '🏠' },
+  { name: "Jackie's hillside house", x: -1029, z: -1116, state: 'built', icon: '🏠' },
   { name: 'Wayne Manor', x: 2260, z: -170, state: 'built', icon: '🦇', note: 'on the wooded hills above Gotham, the Batcave under it' },
   { name: 'The Batcave', x: 2330, z: -110, state: 'built', icon: '🕳' },
   { name: "S.T.E.P.H.A.N.I.E.'s house", x: -991, z: -714, state: 'built', icon: '🔬' },

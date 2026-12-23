@@ -53,7 +53,7 @@ export function stephWalk(lx,lz){const a=Math.abs(lx);if(onJetty(lx,lz,.2))retur
 // ---- Jackie's hillside house (REQUESTS 0c2; owner, 2026-12-22: "modern, not a box, give it some shape… the pool and the view"). On the west slope off
 // Summit Lane: the front (east) is level with the road, the floor under it walks out to a pool terrace held up over the drop, the hills falling away behind it.
 // Models: tools/city/jackie.py; jackieIn.js holds the inside. Local metres as for the others: z out of the front door, y from the front court.
-export const JACKIE={x:-1079,z:-965,yaw:PI/2,T:8.6,floor:.3,levels:[-3.4,.3,4.2],low:-3.45,bed:-5.2,house:[-13,-8,14.4,9.2],
+export const JACKIE={x:-1029,z:-1116,yaw:PI,T:52,floor:.3,levels:[-3.4,.3,4.2],low:-3.45,bed:-5.2,house:[-13,-8,14.4,9.2],
   terrace:[-15.5,-26,19.2,-7.6],pool:[-10,-23.4,6,-15],poolR:.5,water:-3.6,basin:-5.0,spa:[10.6,-19.6,2],steps:[16.4,-8.4,18.8,7.4],porch:[-4,5.6,3,8.6],
   gate:29,road:33.2,drive:5.6,garage:{lx:-20.6,lz:7},pond:[10.5,17.5],lot:[-30,-30,27,31]};
 const J=JACKIE;
@@ -61,7 +61,11 @@ export const jackieLocal=(x,z)=>unspin(J,x,z);
 export const JACKIE_DOOR={at:spin(J,0,5.8),go:spin(J,0,7.4),pool:spin(J,-1,-8.3),poolGo:spin(J,-1,-9.8),yaw:J.yaw};
 export const inJPool=(lx,lz,m=0)=>inset(lx,lz,J.pool,J.poolR)>m||J.spa[2]-Math.hypot(lx-J.spa[0],lz-J.spa[1])>m;
 {const sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);},out=(v,a,b,p,q)=>v<a?(a-v)/p:v>b?(v-b)/q:0;
-  addShape((x,z,h)=>{const [lx,lz]=jackieLocal(x,z);if(Math.abs(lx)>48||Math.abs(lz)>48)return h;
+  addShape((x,z,h)=>{const [lx,lz]=jackieLocal(x,z);if(Math.abs(lx)>90||lz>48||lz<-110)return h;
+    // the brow: past the pool the hill falls away, so the decks look out over everything (owner, 2026-12-23)
+    const side=(1-sm(52,88,Math.abs(lx)))*sm(-4,-24,lz)*(1-sm(-80,-108,lz));if(side>0){const cap=J.T+J.bed-.5-.36*Math.max(0,-26-lz)-.05*Math.max(0,Math.abs(lx)-18);if(h>cap)h+=(cap-h)*side;}
+    {const c=J.T+.6-.10*Math.max(0,Math.abs(lx)-32),k=(1-sm(64,90,Math.abs(lx)))*sm(-30,-14,lz);if(h>c)h+=(c-h)*k;}   // …and nothing beside it stands higher
+    if(Math.abs(lx)>48||lz<-48)return h;
     h+=(J.T-h)*(1-sm(0,1,Math.hypot(out(lx,-29,24,14,14),out(lz,-4,28,22,10))));                    // the front, level with the road
     return h+(J.T+J.bed-h)*(1-sm(0,1,Math.max(out(lx,-14.6,19.4,3.4,7),out(lz,-25.6,4.9,9,1.9))));});}   // the cut the lower floor and the terrace stand in
 const jStep=lz=>J.low*Math.max(0,Math.min(1,(J.steps[3]-lz)/(J.steps[3]-J.steps[1])));
@@ -103,7 +107,7 @@ export function hillsItems(){if(ITEMS)return ITEMS;const o=[],put=(id,lx,lz,yaw=
   return ITEMS=o;}
 // his own cars and his guests', nose to the lawn
 export const dionStalls=()=>D.stalls.lz.map(lz=>{const [x,z]=spin(D,(D.stalls.lx0+D.stalls.lx1)/2+.2,lz);return {x,z,yaw:0};});
-export const jackieStalls=()=>[[-23,14.2],[-18.3,14.2]].map(([lx,lz])=>{const [x,z]=spin(J,lx,lz);return {x,z,yaw:PI/2};});
+export const jackieStalls=()=>[[-23,14.2],[-18.3,14.2]].map(([lx,lz])=>{const [x,z]=spin(J,lx,lz);return {x,z,yaw:J.yaw};});
 export const stephStalls=()=>H.stalls.map(([lx,lz])=>{const [x,z]=spin(H,lx-2.2,lz);return {x,z,yaw:PI/2};});
 // ---- walking: cell by cell, by what the middle of the cell stands on
 export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32];

@@ -500,6 +500,12 @@ so the code was checked against the real models, but **it is not published**. To
 ## Next step (current, 2026-12-21) — HIS ORDER
 **NEWEST ORDER (2026-12-22 night): S.T.E.P.H.A.N.I.E.'s house and lab from scratch (REQUESTS.md "STEPHANIE'S HOUSE") -> Jackie's hillside house -> the rest of the
 Hills -> build mode -> the rest of the map. Robot and people models are ON HOLD until he says so.**
+**Jackie's house moved to the summit (2026-12-23, his correction: "supposed to be on the hill… see the city in the distance, mountains and all"):** the lot is now at
+(-1029,-1116) yaw PI, T 52 (`hillsLayout.js` JACKIE, its brow and cap shapes), on a wider, higher hilltop (`hills.js` TOP), Empire Hills Drive rerouted behind it (`roads.js`),
+pool and decks looking south over the valley. `src/horizon.js` (new): the RIDGES of worldPlan.js as real mountains, downtown's own walls kept visible from other areas
+(`world.farTown`), clearer air the higher he stands (`sky.air`). The west range moved off the river. The numbers in the next paragraph about the old lot are history.
+**Golf is playable** (`src/golfPlay.js`, `test-golf-game.mjs`); the hands on the club (`contact.js` gripHand) still need a last look: in pictures the fingers stay open.
+
 **Jackie's house is DONE inside and out (2026-12-23, not pushed, not published):** `src/jackieIn.js` (3 floors, 31 rooms), `src/jackieHome.js`, lot in `hillsLayout.js`, ground
 `hillsHomes.js` jackieGround, models `tools/city/jackie.py`, `tools/interiors/jackie.py`. Checks: `test-jackie-in`, `test-jackie-game` (~40 s), `check-pieces.mjs jackie`.
 **NOW: the country club (end of Clubhouse Road).** Done: the plan `src/clubPlan.js` (six par 3s, the fifth over Mirror Lake; range, two tennis courts, clubhouse spot), cut into the
