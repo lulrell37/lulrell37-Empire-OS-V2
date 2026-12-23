@@ -14,12 +14,14 @@ const E=b.ev,J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});})()`);
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,university,port,lakeside,fort,beach,latveria','fourteen areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,university,port,lakeside,fort,beach,gothcity,savage,marches,latveria','seventeen areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area==='city'&&s.v.city&&!s.v.suburbs&&!s.v.empirewood&&!s.v.chapel&&!s.v.latveria,'starts in the city with only the city drawn '+JSON.stringify(s.v));
 const counts=await J(`const c={};for(const a of Object.keys(g.AREAS))c[a]=g.split.count(a);return c`);
-for(const a of IDS)ok(counts[a]>5,`${a} has its own meshes (${counts[a]})`);
+// the Savage Land and the Marches are walked in their own play modules, which build them when he gets there (test-savage.mjs, test-marches.mjs)
+const OWN=['savage','marches'];
+for(const a of IDS)if(!OWN.includes(a))ok(counts[a]>5,`${a} has its own meshes (${counts[a]})`);
 // nothing visible on screen belongs to another area: every visible mesh in the scene is in the current area or shared
 const leak=a=>J(`const bad=[];const box=new g.scene.children[0].constructor();g.scene.updateMatrixWorld(true);g.scene.traverseVisible(o=>{if(!o.isMesh||o.userData.areaShared)return;let p=o,ar=null;while(p){if(p.userData&&p.userData.isAreaSub){ar=p.userData.area;break;}p=p.parent;}if(ar&&ar!=='${a}')bad.push(o.name||o.type);});return bad.slice(0,5)`);
 ok((await leak('city')).length===0,'no mesh of another area is drawn in the city');
@@ -28,7 +30,7 @@ ok((await leak('city')).length===0,'no mesh of another area is drawn in the city
 const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[-1026,-761],[940,-2492],[2260,-148]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
 ok(walks.every(x=>!x),'no walking route between any two areas (nav walls on every border)');
 const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
-for(const [k,v] of entries)ok(v,`${k}: its entrance is on open ground`);
+for(const [k,v] of entries)if(!OWN.includes(k))ok(v,`${k}: its entrance is on open ground`);
 const exits=await J(`const n=g.world.nav;return g.TRAVEL&&window.__game.interactables?null:null`);
 // ---- 3 travel to every area alone, and round trip
 const go=async id=>{await JA(`const p=g.travel('${id}');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);};
@@ -63,8 +65,8 @@ const h=await at();ok(h.area==='city'&&h.mode==='city'&&Math.hypot(h.x-75,h.z-(-
 await go('empirewood');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in Empire Hills');
 await go('city');ok(!(await J(`return g.figs.dion.visible`)),'Dion is not drawn in the city');
 // edge signs take him on to the next area
-const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,open:g.world.nav.at(i.go[0],i.go[1])}))`);
-ok(ex.length>=2&&ex.every(e=>e.open),'the city has edge signs on open ground: '+ex.map(e=>e.to).join(', '));
+const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,go:i.go.join(),open:g.world.nav.at(i.go[0],i.go[1])}))`);
+ok(ex.length>=2&&ex.every(e=>e.open),'the city has edge signs on open ground: '+ex.map(e=>e.to+(e.open?'':' BLOCKED at '+e.go)).join(', '));
 const other=await J(`return g.interactables().filter(i=>g.areaAt(i.x,i.z)!==g.area).length`);ok(other===0,'only this area\'s doors and signs can be tapped');
 await J(`const e=g.interactables().find(i=>i.k==='exit'&&i.to==='suburbs');g.walkTo(e.go[0],e.go[1],()=>g.act('exit',e));return 1`);
 await JA(`for(let i=0;i<800&&g.area==='city';i++){g.step(.1);if(g.busy)await new Promise(r=>setTimeout(r,30));}for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);

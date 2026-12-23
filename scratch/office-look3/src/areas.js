@@ -82,7 +82,7 @@ export const EXITS=[
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
   {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},
-  {area:'city',to:'lakeside',x:-172.5,z:18,go:[-169.5,18],label:'⇠ LAKESIDE'},
+  {area:'city',to:'lakeside',x:-172.5,z:27,go:[-169.5,27],label:'⇠ LAKESIDE'},
   {area:'lakeside',to:'city',x:-703,z:479,go:[-700.5,482],label:'⇡ EMPIRE CITY'},
   {area:'suburbs',to:'lakeside',x:22,z:452,go:[22,448],label:'⇣ LAKESIDE'},
   {area:'lakeside',to:'suburbs',x:-693,z:479,go:[-695.5,482],label:'⇡ THE SUBURBS'},

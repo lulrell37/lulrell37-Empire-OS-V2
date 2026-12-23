@@ -1058,4 +1058,14 @@ houses, the public beach, Heron Island. Rowing, fishing, the camp fire and swimm
 barracks, mess, armoury, motor pool, flight line, airstrip, parade ground, the obstacle course (run obstacle by obstacle) and the range. `test-fort-plan`,
 `test-fort-sim`, `test-fort`. Interior GLBs must be copied to `assets/models/interior/` before `add-models interior` (they were missing once: empty rooms).
 **In work: Empire Beach** (`beachPlan.js`, `oceanSim.js`, `ocean.js`, `beachfront.js`, `tools/city/deco.py` hotels, `tools/city/beach.py` the rest; `test-beach-plan.mjs`).
-**Next step: finish Empire Beach**, then Latveria, Gotham, the Savage Land (the build order above). Nothing is pushed or published.
+(Empire Beach, Latveria, the Marches, Gotham and the Savage Land were all built after this was written; see below.)
+
+## Next step (current, 2026-12-23 night)
+Play tests pass: `test-marches`, `test-gotham`, `test-savage`, `test-beach`, `test-castle-game`, `test-areas` and all the sims. Run them ONE at a time with nothing heavy beside them:
+they wait on models loading in real time, and on a busy machine they fail with "not ready". Fixed on the way: combinations stopped at the first blow, Gotham was black at night,
+the city's Lakeside sign stood where he could not walk.
+**1. The Marches, bigger (his order, REQUESTS.md):** several different-looking regions walked with no loading, catacombs / caves / dungeons, a horse to ride and fight from, at least one
+boss a region in any order, more places, braziers, folk and missions. Original enemies, never an ending. Draw one region at a time near him.
+**2. Still missing in Latveria:** sparring with Doom, tours of castle and town, Doombot border patrols, the cross engraved on the armour.
+**3. Then:** the autonomy setting, a queue for each household member, family meals, and the lists above.
+Nothing is pushed or published: it all goes in the big push, on his word. Separate branch `feature/say-it-and-it-works` (`.wt/say-it`): standing orders, settings and desk notes by voice (server + app), also waiting.
