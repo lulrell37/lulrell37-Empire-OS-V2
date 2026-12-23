@@ -2108,7 +2108,11 @@ async function ventureRun(persona, text, sink) {
 // asking again; its tags and any lookup rounds still run.
 // A turn that runs past ~20 s is a job on its persona's Telegram board, a step per round (owner,
 // 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
+// He is waiting on this one: its calls go ahead of background work (claudeSource.withLive).
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
+  return require('./claudeSource').withLive(!opts.replay, () => runPersonaTurnLive(personaId, userText, deliver, opts));
+}
+async function runPersonaTurnLive(personaId, userText, deliver, opts = {}) {
   const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
   if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
   const NW = require('./newestWord'), turn = NW.open(ROSTER[personaId] ? personaId : 'ara', userText);
@@ -2395,7 +2399,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
-  let needTruth = null, comingBack = false; // still untrue after its chances: rewritten to the truth before he sees it
+  let needTruth = null, comingBack = false, backLine = ''; // still untrue after its chances: rewritten to the truth before he sees it
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
@@ -2536,7 +2540,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => { console.error(`follow through failed: check round: ${e.message}`); return false; });
       const still = ft.checkFor(forPromise(reply), userText).said;
-      if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
+      if (still && !replay && ft.scheduleFollowUp(persona, still, userText)) backLine = ft.backLine();
     }
 
     // LANE CHECK (server/laneCheck.js, worker #366, owner 2026-12-10): the reply answers another persona's lane itself and
@@ -2612,7 +2616,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
             // NOBODY LEAVES HIM HANGING (owner, 2026-12-17: "if they say they will do something or check something I should
             // not have to guess if they are coming back"): the persona comes back on its own in 2 minutes and does it, or
             // says plainly what's stopping it. Its own follow-ups never schedule another (FOLLOW_PREFIX).
-            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) comingBack = true;
+            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) { comingBack = true; backLine = ft.backLine(); }
           }
         }
       } catch (e) { console.error(`claim check failed: ${e.message}`); }
@@ -2705,6 +2709,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!replay && !inScene() && LC.linksIn(reply).length) {
     try { const still = await LC.deadLinks(reply); if (still.length) reply = LC.removeDead(reply, still); } catch (e) { console.error(`link check failed: ${e.message}`); }
   }
+  // She said it in the middle of a long answer and he never saw it (owner, 2026-12-23: "i didnt know she was coming back"): its own last line.
+  if (backLine) reply = `${reply.trim()}\n\n${backLine}`;
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
   if (sink.sceneBlocked && sink.sceneBlocked.length) fx.notes.push(`🎬 scene mode: nothing was sent or saved (${[...new Set(sink.sceneBlocked)].join(', ')} held) — say "scene's over" to go back to normal`);

@@ -198,8 +198,8 @@ async function heard(name, words, stop = false) {
   return `✓ on the project: "${p0.name}" carries on with his answer.${lines.length ? `\n${lines.join('\n')}` : ''}`;
 }
 const statusLine = (p) => `${p.name}: ${p.status === 'blocked' ? `STOPPED ON HIM: ${p.need.what}` : p.status === 'active' ? `running, ${p.steps.filter((x) => x.status === 'done').length} steps done, next ${nextLine(p)}` : `${p.status}: ${p.end || ''}`}`;
-async function text({ full = false } = {}) {
-  const s = await load(), now = s.list.filter(open), old = s.list.filter((p) => !open(p)).slice(-5);
+async function text({ full = false, since = 0 } = {}) {
+  const s = await load(), l = s.list.filter((p) => (p.at || 0) >= since), now = l.filter(open), old = l.filter((p) => !open(p)).slice(-5);
   if (!now.length && !old.length) return 'No projects yet.';
   return `${now.map((p) => (full ? `${statusLine(p)}\n${doneLines(p)}` : statusLine(p))).join('\n') || 'Nothing running.'}${old.length ? `\nEnded lately:\n${old.map(statusLine).join('\n')}` : ''}`;
 }

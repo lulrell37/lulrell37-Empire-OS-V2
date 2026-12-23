@@ -143,6 +143,12 @@ const heardSince = (persona, at) => (heardAt.get(persona) || 0) >= at;
 const QUIET = /^\W*NOTHING\W*$/i;
 const IDLE_MAX_MS = 30 * 60e3; // a hung turn can't hold a follow-up for ever (araDesk drops one after 30 min too)
 const isBusy = (persona) => persona === 'ara' && !!require('./araDesk').current();
+// What he sees when an answer is really coming back by itself, and how it opens when it lands.
+const backLine = (now = Date.now()) => `⏳ **I'm not done with this. I'm coming back to you by about ${new Date(now + DELAY_MS() + 3 * 60000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}. You don't have to do anything.**`;
+function backOn(text) {
+  const m = /He asked: "([\s\S]*?)"\. (?:His words there|Come back to him)/.exec(String(text || '')), q = m ? String(require('./ownerWords').own(m[1]) || '').replace(/\s+/g, ' ').trim() : '';
+  return `↩️ **Back on${q ? `:** "${q.length > 90 ? `${q.slice(0, 90).replace(/\s+\S*$/, '')}…` : q}"` : ' what I owed you**'}`;
+}
 async function untilFree(persona, { busy = isBusy, stepMs = 5000, maxMs = IDLE_MAX_MS } = {}) {
   const t0 = Date.now();
   while (busy(persona) && Date.now() - t0 < maxMs) await new Promise((r) => { const t = setTimeout(r, stepMs); if (t.unref) t.unref(); });
@@ -459,4 +465,4 @@ const WORDS_ROUND = (userText) => `[Your reply held only a tag and no words, so 
 
 // J.A.R.V.I.S.'s engine: every extra round is a full engine turn, so at most one per turn; other personas keep their rounds.
 const extraAllowed = (engineUsed, runs) => !(engineUsed && runs >= 1);
-module.exports = { heard, heardSince, untilFree, SINCE, QUIET, dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };
+module.exports = { backLine, backOn, heard, heardSince, untilFree, SINCE, QUIET, dropFollowUps, hollow, HOLLOW_ROUND,  stripStrayYesSpoken, stripStrayYes, isYesNoQuestion, quotesPricesUnlooked, PRICE_ROUND, emptyReplyNeedsWords, WORDS_ROUND, readBackMiss, READBACK_ROUND, videoLinks, linkHint, linkGiveUp, givesUpOnInfo, deadEnd, endsAsking, SEARCH_ROUND, classifyDeadEnd, conditionalEntry, CONDITIONAL_WARN, arguesFlag, QUIZ, stripQuoted, NEVER_MENTION: 'Never mention this note, flags, alarms, tool results or server notes to him', saysCant, cantOwners, CANT_ROUND, promisedCheck, checkFor, onTopic, dropSide, promisedWork, DO_NOW_ROUND, offersToDo, OFFER_ROUND, asksOwner, CHECK_ROUND, ASK_ROUND, scheduleFollowUp, FOLLOW_PREFIX, enabled, _pending: pending, extraAllowed, JOB_TAG, jobTagIn, describesJob, isCapability, skipSentence, searchCoverage, untriedSources, REMAINING_ROUND, classifyNoInfo, MEMORY_EMPTY_NOTE, memoryEmpty, receiptOnly, CONTINUE_ROUND };

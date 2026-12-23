@@ -153,7 +153,9 @@ function toCliPrompt(system, messages) {
 // as much). With no cap, a few persona turns + loops + J.A.R.V.I.S.'s engine at
 // once ran the 2 GB machine out of RAM (2026-11-22: 114 MB free, event loop 10 s
 // late, froze). Two pools:
-//   cli   — the personas' one-shot calls: CLAUDE_CLI_MAX (2) at once; one that
+//   cli   — the personas' one-shot calls: CLAUDE_CLI_MAX (4; 2 until 2026-12-23,
+//           when replies took 1-4 minutes with 2.6 GB free) at once, one of them kept for his own
+//           messages, which also go first in line; one that
 //           can't start in CLAUDE_CLI_WAIT_S (90 s) fails, so the caller uses
 //           Grok instead of the server thrashing.
 //   jarvis — J.A.R.V.I.S.'s own engine: always one of his own, so he's never
@@ -163,7 +165,7 @@ function toCliPrompt(system, messages) {
 // Nothing new starts in either while the machine has under
 // CLAUDE_CLI_MIN_FREE_MB (350) available.
 const POOLS = {
-  cli: { max: () => Number(process.env.CLAUDE_CLI_MAX) || 2, running: 0, waiters: [] },
+  cli: { max: () => Number(process.env.CLAUDE_CLI_MAX) || 4, running: 0, waiters: [] },
   jarvis: { max: () => 1, running: 0, waiters: [] },
   heavy: { max: () => Number(process.env.CLAUDE_HEAVY_MAX) || 1, running: 0, waiters: [] },
 };
@@ -177,7 +179,10 @@ let pumpTimer = null;
 function pump() {
   for (const p of Object.values(POOLS)) {
     // One start per pass: the memory a new process takes shows up only after it starts.
-    if (p.waiters.length && p.running < p.max() && freeMem() >= MIN_FREE()) { p.running++; p.waiters.shift().go(); }
+    if (!p.waiters.length || p.running >= p.max() || freeMem() < MIN_FREE()) continue;
+    const i = p.waiters.findIndex((w) => w.live); // what he is waiting on goes first
+    if (i < 0 && p === POOLS.cli && p.max() >= 3 && p.running >= p.max() - 1) continue; // the last one is his
+    p.running++; p.waiters.splice(Math.max(0, i), 1)[0].go();
   }
   if (!pumpTimer && Object.values(POOLS).some((p) => p.waiters.length)) pumpTimer = setTimeout(() => { pumpTimer = null; pump(); }, 2000);
 }
@@ -190,7 +195,7 @@ function cliSlot({ pool = 'cli', waitMs, signal } = {}) {
     const release = () => { if (released) return; released = true; p.running--; pump(); };
     const drop = (err) => { clearTimeout(w.t); const i = p.waiters.indexOf(w); if (i >= 0) { p.waiters.splice(i, 1); reject(err); } };
     const onAbort = () => drop(Object.assign(new Error('cancelled while waiting'), { name: 'AbortError' }));
-    const w = { go: () => { clearTimeout(w.t); if (signal) signal.removeEventListener('abort', onAbort); resolve(release); } };
+    const w = { live: require('./claudeSource').isLive(), go: () => { clearTimeout(w.t); if (signal) signal.removeEventListener('abort', onAbort); resolve(release); } };
     w.t = setTimeout(() => drop(new Error(`claude cli: server busy (${p.running} running, ${Math.round(freeMem() / 1048576)} MB free) — not starting another`)), wait);
     if (signal) { if (signal.aborted) return reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })); signal.addEventListener('abort', onAbort); }
     p.waiters.push(w);

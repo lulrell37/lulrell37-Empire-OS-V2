@@ -9,6 +9,11 @@ const path = require('path');
 const als = new AsyncLocalStorage();
 
 const withSource = (label, fn) => als.run({ label: clean(label) }, fn);
+// Is he waiting on this right now? His own message's turn, and everything in it, goes first (claudeSub.cliSlot; owner, 2026-12-23:
+// "bro i need working tools": 1-4 minutes a reply behind background work). A meeting or desk it sets off runs with live = false.
+const liveAls = new AsyncLocalStorage();
+const withLive = (on, fn) => liveAls.run(!!on, fn);
+const isLive = () => liveAls.getStore() === true;
 const current = () => { const s = als.getStore(); return s && s.label ? s.label : null; };
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
@@ -50,4 +55,4 @@ function resolve(explicit, stack) {
   const f = fromStack(stack);
   return f.label ? { source: f.label, file: null } : { source: 'unlabeled', file: f.file };
 }
-module.exports = { withSource, current, resolve, fromStack, FILE_SOURCES, clean };
+module.exports = { withLive, isLive, withSource, current, resolve, fromStack, FILE_SOURCES, clean };

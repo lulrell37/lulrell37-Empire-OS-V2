@@ -464,6 +464,7 @@ async function personaOutOfBand(personaId, text, { quiet: silentOn = null } = {}
     if (silent(result)) return true;
     if (result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) { console.error(`follow through failed: ${personaId}: came back twice with nothing ("${String(result.text || '').slice(0, 80)}"), not sent`); return false; }
   }
+  if (follow && result && result.text) result = { ...result, text: `${ft.backOn(text)}\n\n${result.text}` };
   await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   return true;
 }

@@ -178,6 +178,9 @@ async function tick({ force = false, now = new Date() } = {}) {
     let heard = 0, doneDay = '';
     try { heard = await d().lastHeard(); } catch (e) { console.error(`stephanie quiz failed: last message: ${e.message}`); }
     try { doneDay = await d().lessonDoneDay(); } catch (e) { console.error(`stephanie quiz failed: lesson state: ${e.message}`); }
+    // "Every hour" is an hour after the last one, not the next full hour (2026-12-23: set at 11:46, a set came at 12:00, 30 minutes after the 11:30 one).
+    const lastOut = Math.max(last.at || 0, last.remindedAt || 0), every = knob('quiz_every_min');
+    if (lastOut && now.getTime() >= lastOut && now.getTime() - lastOut < (every - 5) * 60000) return { skipped: `the last one went out ${Math.round((now.getTime() - lastOut) / 60000)} minutes ago; he wants ${every} between them` };
     const hold = lessonHold({ lastHeard: heard, lastSetAt: last.at, doneDay, now: now.getTime() });
     if (hold) return { skipped: hold };
     heardAt = heard;
