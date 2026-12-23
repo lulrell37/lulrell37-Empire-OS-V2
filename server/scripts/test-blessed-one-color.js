@@ -20,12 +20,12 @@ function node(tag) {
     all(f) { return n.children.flatMap((c) => [...(f(c) ? [c] : []), ...c.all(f)]); }, focus() {}, contains: () => false, scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [] };
   return n;
 }
-async function open(item, search = '') {
+async function open(item, search = '', at = {}) {
   const grid = node('div'), wait = node('p'), q = { '.pdp-grid': grid, '.pdp-wait': wait }, m = {};
   const document = { createElement: node, createTextNode: (t) => { const x = node('#'); x.textContent = t; return x; }, querySelector: (s) => q[s] || null, title: '', body: node('body'), addEventListener() {} };
   grid.hidden = true;
-  const window = { fetch: async () => ({ ok: true, json: async () => ({ items: [copy(item)], checkout: false }) }), addEventListener() {}, localStorage: { setItem: (k, v) => { m[k] = String(v); }, getItem: (k) => (k in m ? m[k] : null), removeItem: (k) => { delete m[k]; } } };
-  vm.runInNewContext(`${read('shop.js')}\n${read('product.js')}`, { document, window, location: { search: `?item=${encodeURIComponent(item.id)}${search}`, hash: '' } });
+  const asked = at.asked || [], window = { fetch: async (u) => { asked.push(u); if (u !== 'api/products') { if (at.adds === undefined) throw new Error('offline'); return { ok: !!at.adds, json: async () => copy(at.adds) }; } return { ok: true, json: async () => ({ items: [copy(item)], checkout: false }) }; }, addEventListener() {}, localStorage: { setItem: (k, v) => { m[k] = String(v); }, getItem: (k) => (k in m ? m[k] : null), removeItem: (k) => { delete m[k]; } } };
+  vm.runInNewContext(`${read('shop.js')}\n${read('product.js')}`, { document, window, location: { search: `?item=${encodeURIComponent(item.id)}${search}`, hash: '', pathname: at.path || '/blessed/product' } });
   let bag = 0; window.BV.openCart = () => { bag++; };
   await new Promise((r) => setTimeout(r, 5));
   assert.ok(!grid.hidden, `${item.title}: the page opens`);
@@ -38,26 +38,26 @@ async function open(item, search = '') {
 const drawn = (item, src) => { const m = String(src).match(/\/mockup\/([^/]+)\/(\d+)\//), v = item.variants.find((x) => String(x.product) === m[1] && String(x.id) === m[2]); assert.ok(v, `${src} is one of this shirt's own`); return `${v.color || ''}|${v.back || ''}`; };
 
 // Every color (and back print) of an item, through the arrows both ways, swipes and the small pictures.
-async function walk(item, want) {
-  const looks = [...new Set(item.variants.map((v) => `${v.color || ''}|${v.back || ''}`))], got = {};
+async function walk(item, want, at, full = item) {
+  const looks = [...new Set(full.variants.map((v) => `${v.color || ''}|${v.back || ''}`))], got = {};
   for (const look of looks) for (const from of looks) {
     const [color, back] = look.split('|'), [c0, b0] = from.split('|');
-    const p = await open(item, `&color=${encodeURIComponent(c0)}${b0 ? `&back=${b0}` : ''}`);
+    const p = await open(item, `&color=${encodeURIComponent(c0)}${b0 ? `&back=${b0}` : ''}`, at);
     if (color && item.colors.length) p.tap('look', color); if (back) p.tap('pill', back);
-    const seen = new Set(), check = (how) => { seen.add(p.img.src); assert.ok(!/size-chart/.test(p.img.src), `${item.title} ${look}: the size chart (a white shirt) isn't in the photos`); assert.strictEqual(drawn(item, p.img.src), look, `${item.title}: ${look} picked after ${from}, ${how} shows it only`); };
+    const seen = new Set(), check = (how) => { seen.add(p.img.src); assert.ok(!/size-chart/.test(p.img.src), `${item.title} ${look}: the size chart (a white shirt) isn't in the photos`); assert.strictEqual(drawn(full, p.img.src), look, `${item.title}: ${look} picked after ${from}, ${how} shows it only`); };
     check('the first photo');
     const thumbs = p.many('pdp-thumb'), next = p.one('next'), prev = p.one('prev'), n = thumbs.length;
     for (let i = 0; i < 2 * n + 1; i++) { next.fire('click'); check('the next arrow'); }
     for (let i = 0; i < 2 * n + 1; i++) { prev.fire('click'); check('the back arrow'); }
     for (let i = 0; i < n + 1; i++) { p.swipe(-90); check('a swipe'); p.swipe(90); check('a swipe back'); p.swipe(-90); }
     p.swipe(-90, 300); check('scrolling the page');
-    for (const t of thumbs) { assert.strictEqual(drawn(item, t.children[0].src), look, 'every small picture is that color'); t.fire('click'); check('a small picture'); }
+    for (const t of thumbs) { assert.strictEqual(drawn(full, t.children[0].src), look, 'every small picture is that color'); t.fire('click'); check('a small picture'); }
     assert.deepStrictEqual(p.lit(), [color, back].filter(Boolean), 'the pick never moves by itself');
     assert.strictEqual(next.hidden, n < 2, 'arrows only when there is more than one photo'); assert.strictEqual(seen.size, n, 'each photo of it is reached');
     // The size chart is there on its own button, and going on from it comes back to the same color.
     const cb = p.one('pdp-chart');
     if (cb) for (const back2 of [() => cb.fire('click'), () => next.fire('click'), () => p.swipe(-90), () => p.tap('pill', item.sizes[0])]) { cb.fire('click'); assert.match(p.img.src, /size-chart/); assert.strictEqual(cb.textContent, 'Back to the photos'); assert.ok(!p.many('pdp-thumb').some((t) => t.classList.contains('on'))); back2(); check('after the size chart'); assert.strictEqual(cb.textContent, 'See the size chart'); }
-    if (item.sizes.length) { p.tap('pill', item.sizes[0]); check('picking a size'); p.many('btn').find((b) => b.textContent === 'Add to cart').fire('click'); const l = p.cart()[0], v = item.variants.find((x) => x.product === l.p && x.id === l.v); assert.strictEqual(`${v.color || ''}|${v.back || ''}`, look, 'and that color goes in the cart'); }
+    if (item.sizes.length) { p.tap('pill', item.sizes[0]); check('picking a size'); p.many('btn').find((b) => b.textContent === 'Add to cart').fire('click'); const l = p.cart()[0], v = full.variants.find((x) => x.product === l.p && x.id === l.v); assert.strictEqual(`${v.color || ''}|${v.back || ''}`, look, 'and that color goes in the cart'); }
     got[look] = n;
   }
   if (want) assert.deepStrictEqual(got, want); return looks.length;
@@ -138,5 +138,30 @@ const product = (id, title, on, cams, extra = {}) => ({ id, title, visible: true
   // A size chart on an item with no sizes still has its button.
   const mug = await open({ id: 'mug', title: 'Blessed Visionary Mug', kind: 'accessory', images: [], colors: [], backs: [], sizes: [], price: 1, priceMax: 1, photos: [{ src: 'https://images.printify.com/mockup/m/1/2/x.jpg?camera_label=front' }, { src: 'https://images.printify.com/mockup/m/1/3/x.jpg?camera_label=size-chart', chart: true }], variants: [{ id: 1, price: 999, product: 'm' }] });
   assert.ok(mug.one('pdp-chart') && !/size-chart/.test(mug.img.src) && mug.one('next').hidden);
+
+  // 6. His six real Basic Tees, as Printify sent them on 2026-12-22 (job #526). The three newest are titled "Copy of …", which names no head:
+  // they are on the card by id, each with the head its own print shows, its own photos and its own price.
+  const six6 = JSON.parse(read('../scripts/fixtures/blessed-basic-tees.json')), real = (list) => S.merge(basic, S.productsFor(basic, list), 'x'), P6 = { 'White|Pink': 2, 'Black|Pink': 2, 'Black|Green': 2, 'White|Green': 2, 'White|Gray': 2, 'Black|Gray': 2 };
+  const NEW = { '6b2b1e512506c51ff60bd8aa': ['Black|Gray', 2999], '6b2b1d30515e0d7788031be4': ['White|Green', 2499], '6b2b1ca67ed02a3d170f45b4': ['White|Gray', 2499] };
+  const tee = real(six6); looks += await walk(tee, P6); assert.deepStrictEqual([tee.colors, tee.backs, tee.sizes], [['White', 'Black'], ['Pink', 'Green', 'Gray'], ['S', 'M', 'L', 'XL']]);
+  for (const [id, [look, price]] of Object.entries(NEW)) { const vs = tee.variants.filter((v) => v.product === id); assert.strictEqual(vs.length, 4); vs.forEach((v) => { assert.strictEqual(`${v.color}|${v.back}`, look); assert.strictEqual(v.price, price); assert.ok(v.image.includes(`/${id}/`) && /back/.test(v.image)); }); }
+  assert.deepStrictEqual(S.notShown(cat, six6), []); assert.deepStrictEqual(S.unlisted(cat, six6), []);
+  const bg = await open(tee, '&color=Black&back=Gray&size=M'); assert.match(bg.one('pdp-price').textContent, /^\$29\.99$/); bg.tap('look', 'White'); assert.deepStrictEqual(bg.lit(), ['White', 'Gray', 'M'], 'the head stays, the shirt changes'); assert.match(bg.one('pdp-price').textContent, /^\$24\.99$/);
+  // Another copy he makes later is never guessed onto the card: it is listed for J.A.R.V.I.S. to look at.
+  const later = { ...copy(six6[5]), id: 'later' }; assert.ok(!S.productsFor(basic, [...six6, later]).some((x) => x.p.id === 'later')); assert.deepStrictEqual(S.notShown(cat, [...six6, later]).map((p) => p.id), ['later']);
+  // One of them with no price, switched off or gone from Printify: that one is left out, the page and the other five stay. With no photo: it can still be bought, and shows none of the others'.
+  const alter = (f) => six6.map((p) => { const q = copy(p); if (q.id === '6b2b1ca67ed02a3d170f45b4') f(q); return q; }), { 'White|Gray': _g, ...P5 } = P6;
+  for (const f of [(q) => q.variants.forEach((v) => { v.price = 0; }), (q) => q.variants.forEach((v) => { delete v.price; }), (q) => q.variants.forEach((v) => { v.is_available = false; }), (q) => { q.variants = []; }, (q) => { q.visible = false; }, (q) => { q.is_deleted = true; }]) await walk(real(alter(f)), P5);
+  await walk(real(six6.filter((p) => p.id !== '6b2b1ca67ed02a3d170f45b4')), P5);
+  for (const f of [(q) => { q.images = []; }, (q) => { delete q.images; }]) { const nb = await open(real(alter(f)), '&color=White&back=Pink'); nb.tap('pill', 'Gray'); assert.ok(nb.one('pdp-big').hidden && !nb.many('pdp-thumb').length); assert.match(nb.one('pdp-price').textContent, /24\.99/); nb.tap('pill', 'Green'); assert.ok(nb.img.src.includes('/6b2b1d30515e0d7788031be4/')); }
+
+  // 7. The branch preview: the live server's older list knows three of the six, preview-adds.json brings the other three, exactly as this
+  // server would sell them. The real site never asks for that file, a list that has them already is left alone, and without the file it is today's page.
+  const adds = JSON.parse(read('preview-adds.json')), prev = { path: '/preview/blessed/526/product', adds, asked: [] }, old = copy(live[3]); old.variants.forEach((v) => { delete v.image; });
+  for (const v of adds.items[0].variants) assert.deepStrictEqual(v, tee.variants.find((x) => x.product === v.product && x.id === v.id), 'the same as the real thing');
+  assert.deepStrictEqual(Object.keys(NEW).sort(), [...new Set(adds.items[0].variants.map((v) => v.product))].sort()); assert.ok(!/cost|token|print_areas|profit/i.test(JSON.stringify(adds) + JSON.stringify(six6)), 'nothing private in a public file');
+  if (Date.now() < Date.parse(adds.until)) { looks += await walk(old, P6, prev, tee); await walk(live[3], P6, prev, tee); assert.ok(prev.asked.includes('preview-adds.json')); await walk(tee, P6, prev); for (const x of live.slice(0, 3)) await walk(x, null, prev); }
+  await walk(live[3], n[3], { path: '/preview/blessed/526/product' }); await walk(live[3], n[3], { path: '/preview/blessed/526/product', adds: null }); await walk(live[3], n[3], { path: '/preview/blessed/526/product', adds: { ...adds, until: '2026-01-01' } });
+  for (const at of ['/blessed/product', '/product']) { const o = { path: at, adds, asked: [] }; await walk(live[3], n[3], o); assert.ok(o.asked.length && o.asked.every((u) => u === 'api/products')); }
   console.log(`test-blessed-one-color: ok (${looks} colors walked by arrows, swipes and small pictures)`);
 })().catch((e) => { console.error(e); process.exit(1); });

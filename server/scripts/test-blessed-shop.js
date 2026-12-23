@@ -12,6 +12,7 @@ let noteText = null;
 let noteThrows = false;
 const SHOP = { id: 27648841, title: 'Noir Zodiac Co.', sales_channel: 'etsy' };
 let SHOPS = [SHOP];
+let PAGES = null; // the shop's list split over pages
 let DRAFTS = []; let draftsThrow = false;
 const v = (id, price, opts, extra = {}) => ({ id, price, options: opts, is_enabled: true, is_available: true, title: '', cost: 7777, ...extra });
 const OPTS = [{ name: 'Colors', type: 'color', values: [{ id: 1, title: 'White' }, { id: 2, title: 'Black' }] }, { name: 'Sizes', type: 'size', values: [{ id: 10, title: 'M' }, { id: 11, title: 'L' }, { id: 12, title: '2XL' }, { id: 13, title: '3XL' }] }];
@@ -34,7 +35,7 @@ Module._load = function (req, parent, ...rest) {
   if (req === './printify') return { api: async (method, p, body) => {
     printifyCalls.push({ method, p, body });
     if (p === '/shops.json') return SHOPS;
-    if (/\/products\.json/.test(p)) return { data: PRODUCTS, last_page: 1 };
+    if (/\/products\.json/.test(p)) { if (PAGES) { const n = Number(p.match(/[?&]page=(\d+)/)[1]); return { data: PAGES[n - 1] || [], last_page: PAGES.length }; } return { data: PRODUCTS, last_page: 1 }; }
     throw new Error(`unexpected ${p}`);
   }, draftIds: async () => { if (draftsThrow) throw new Error('db down'); return DRAFTS; } };
   if (req === './syncStore') return { getSetting: async (k, d) => (k in settings ? settings[k] : d), setSetting: async (k, val) => { settings[k] = String(val); } };
@@ -61,6 +62,15 @@ The staple.
 Colorway count: Doves Fly (2) ... = 7 total. Written by S.C.R.I.B.E. for task #493.`;
 
 (async () => {
+  // ---- every page of the shop is read (job #526), a short one in the middle and a product on the sixth included
+  const tees = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'blessed-basic-tees.json'), 'utf8'));
+  const filler = (n, k) => Array.from({ length: n }, (_, i) => ({ id: `z${k}-${i}`, title: `Aries ${k}-${i} | Noir Zodiac Co.`, options: [], variants: [], images: [], visible: true }));
+  PAGES = [[...filler(47, 1), ...tees.slice(0, 3)], [...filler(20, 2), tees[3]], filler(50, 3), filler(50, 4), filler(50, 5), tees.slice(4)]; shop._reset();
+  const far = (await shop.products({ fresh: true })).find((x) => x.id === 'basic-tee');
+  assert.deepStrictEqual([...new Set(far.variants.map((x) => `${x.color}/${x.back}`))].sort(), ['Black/Gray', 'Black/Green', 'Black/Pink', 'White/Gray', 'White/Green', 'White/Pink'], 'all six Basic Tees, whatever page they are on');
+  const said = await shop.statusText(); assert.match(said, /Basic Tee: on the site \(colors White, Black; back prints Pink, Green, Gray\)\n/); assert.ok(!/title doesn't say which/.test(said));
+  assert.strictEqual(printifyCalls.filter((c) => /products\.json/.test(c.p)).length, 12); printifyCalls.length = 0; PAGES = null; shop._reset();
+
   // ---- the catalog file: his titles, the locked fallback copy, never served publicly
   const cat = shop.catalog();
   assert.deepStrictEqual(cat.map((x) => x.title), ['Blessed Visionary Doves Fly', 'Blessed Visionary Mark 11:24', 'Blessed Visionary Dove Logo', 'Blessed Visionary Basic Tee']);

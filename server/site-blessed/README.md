@@ -32,7 +32,8 @@ A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. Thi
   Only live (visible) Printify products show: a draft made by J.A.R.V.I.S.'s tools stays off until published (Printify
   itself marks every new product visible, so one made by hand on Printify's own site under a brand title shows right away). Read from shop 27648841 (his Etsy-connected
   one, where the shirts already are); no new shop, no new products. Doves Fly Black is the Printify product
-  titled "Copy of Unisex Heavy Cotton Tee", listed by id. No "Also on Etsy" link unless
+  titled "Copy of Unisex Heavy Cotton Tee", listed by id. So are the three Basic Tees he added on 2026-12-22 (black / gray head,
+  white / green head, white / gray head), all titled "Copy of …": each was matched by looking at its print, never by its name. No "Also on Etsy" link unless
   `app_settings.blessed_etsy_links` = `on` (the old Etsy connection may be dead).
 
 ## Cart, checkout, and the order into Printify (job #521)
@@ -77,4 +78,5 @@ A change to a page's `.js` or `.css`: raise the `?v=` number in the three `.html
 A pushed branch opens on his own server at `/preview/blessed/<job number>/` (`server/sitePreview.js`), always its newest commit, with the
 live server's list of shirts. Nothing can be bought or sent there, and the shipping cost isn't worked out. A browser keeps nothing for
 a preview page, so the cart rides along in the links there. While the live server is on older code its list has no size charts and no
-Printify descriptions; both show once this code is live. (The old one-file preview in `docs/preview/` and its builder are gone, job #521.)
+Printify descriptions; both show once this code is live. It also can't know a product a branch adds to `shirts.json`: put that one in
+`preview-adds.json` (this shop code's own output for it, real Printify data; read by previews only, `withAdds` in `shop.js`). (The old one-file preview in `docs/preview/` and its builder are gone, job #521.)

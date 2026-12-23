@@ -25,7 +25,7 @@ const crypto = require('crypto');
 const CACHE_MS = 10 * 60e3;
 const STRIPE = 'https://api.stripe.com/v1';
 const PAGE = 50;
-const MAX_PAGES = 4;
+const MAX_PAGES = 20;
 const MAX_QTY = 10;
 const MAX_LINES = 20;
 const MAX_PHOTOS = 60;
@@ -422,7 +422,7 @@ async function fetchAll(shopId) {
     const r = await pf().api('GET', `/shops/${shopId}/products.json?limit=${PAGE}&page=${page}`);
     const data = Array.isArray(r) ? r : (r && Array.isArray(r.data) ? r.data : []);
     out.push(...data);
-    if (data.length < PAGE || (r && r.last_page && page >= r.last_page)) break;
+    if (!data.length || (r && r.last_page ? page >= r.last_page : data.length < PAGE)) break; // Printify says how many pages; a short page is only the end when it doesn't
   }
   return out;
 }

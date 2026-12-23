@@ -56,12 +56,35 @@
     return list;
   };
 
+  // A branch preview shows the live server's list, which can't have a product only this branch adds: those come from preview-adds.json
+  // (real Printify data), each only while the live list lacks it. The real site never asks for that file.
+  var preview = /\/preview\/blessed\//.test(String(location.pathname || ''));
+  BV.withAdds = function (items, more, now) {
+    if (!more || !Array.isArray(more.items) || !(now < Date.parse(more.until))) return items;
+    more.items.forEach(function (a) {
+      var p = items.filter(function (x) { return x.id === a.id; })[0]; if (!p) return;
+      var fresh = (a.variants || []).filter(function (v) { return !(p.variants || []).some(function (o) { return String(o.product) === String(v.product); }); });
+      if (!fresh.length) return;
+      var isNew = function (id) { return fresh.some(function (v) { return String(v.product) === String(id); }); };
+      var add = function (key, vals) { p[key] = (p[key] || []).concat(vals.filter(function (x, i) { return x && (p[key] || []).indexOf(x) < 0 && vals.indexOf(x) === i; })); };
+      add('images', (a.images || []).filter(function (u) { return isNew((String(u).match(/\/mockup\/([^/]+)\//) || [])[1]); }));
+      if (p.photos) p.photos = p.photos.concat((a.photos || []).filter(function (x) { return isNew(x.product); }));
+      if (p.details) Object.keys(a.details || {}).forEach(function (id) { if (isNew(id)) p.details[id] = a.details[id]; });
+      p.variants = (p.variants || []).concat(fresh);
+      [['colors', 'color'], ['backs', 'back'], ['sizes', 'size']].forEach(function (k) { add(k[0], fresh.map(function (v) { return v[k[1]]; })); });
+    });
+    return items;
+  };
   // One read per page, tried again when it failed.
   var reading = null;
   BV.load = function () {
-    if (!reading) reading = window.fetch('api/products', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!reading) reading = Promise.all([
+      window.fetch('api/products', { cache: 'no-cache' }).then(function (r) { return r.json(); }),
+      preview ? window.fetch('preview-adds.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : null
+    ]).then(function (got) {
+      var j = got[0];
       if (j && j.error) throw new Error(j.error);
-      return { items: ((j && j.items) || []).map(BV.tidy).filter(Boolean), open: !!(j && j.checkout) };
+      return { items: BV.withAdds((j && j.items) || [], got[1], Date.now()).map(BV.tidy).filter(Boolean), open: !!(j && j.checkout) };
     }).catch(function (e) { reading = null; throw e; });
     return reading;
   };
