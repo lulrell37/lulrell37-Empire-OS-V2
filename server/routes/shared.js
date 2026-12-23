@@ -14,7 +14,7 @@
 // node server/scripts/test-shared-route.js.
 const express = require('express');
 
-const SHARED = new Set(['LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
+const SHARED = new Set(['AUTO_SET', 'AUTOS', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN', 'SETTING', 'SETTINGS', 'DESK_NOTE', 'LOGIN_LINK', 'LOGINS', 'MONEY_SOURCE', 'MONEY_SOURCES', 'MONEY_LOG', 'MONEY_FIX', 'MONEY_UNDO', 'MONEY_FIXES', 'EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP', 'SWITCH_OFF', 'SWITCH_ON', 'SWITCHES', 'TRADING_OFF', 'TRADING_ON', 'TRADING_STATUS', 'BREAKING_NOW', 'NEWS_NOW', 'MORNING_BRIEF', 'AWAY', 'BACK', 'AWAY_STATUS', 'QUIZ_SCORE', 'QUIZ_OFF', 'QUIZ_ON', 'QUIZ_NOW', 'ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'SET_MONEY', 'MONEY_STATUS', 'STOP_JOBS', 'JOBS']);
 const FOLLOW_RULES = '[FOLLOW-THROUGH (his rules, 2026-11-26): if you say you\'ll check something, check it in this reply and give him the answer — never leave him to ask again. And never ask him for something the team has or can get (A.R.A.: email, calendar, notes, codes, links; S.E.L.E.N.E.: designs; S.C.R.I.B.E.: copy; J.A.R.V.I.S.: code, logins): get it with [RELAY_TO] and carry on. He is asked only for a code texted to his phone, a phone approval, his ID or card, his OK to send / post / buy / delete, or a decision that is his.]';
 
 let deps = null;
@@ -44,9 +44,11 @@ async function passoffs(persona) {
   return `[PASS-OFFS — ${who} in the last ${PASSOFF_HOURS} hours, on Telegram and in his app's activity tab, oldest first. They're not in this chat thread, but you sent them and you remember them: when he asks what a teammate said, what happened with a trade, the news, or "read me that", answer from these with their exact numbers and names, and say whose it was ("Talon says…"). Don't recite them unprompted.\n${lines.join('\n\n')}\n]`;
 }
 
-async function context(persona, asked = '') {
+async function context(persona, asked = '', { says = false } = {}) {
   const parts = [];
+  if (says) parts.push(await require('../autos').block(persona).catch(() => '')); // his standing orders and settings: only an app that runs those tags asks
   parts.push(await passoffs(persona).catch(() => ''));
+  parts.push(await require('./chat')._test.handed(persona).then((L) => (L.length ? `[WORK TEAMMATES HANDED YOU, last 36 hours, oldest first. Not shown in this chat, but you did it; the answer went back to whoever asked.\n${L.map((x) => x.slice(0, 1500)).join('\n\n').slice(-7000)}]` : '')).catch(() => ''));
   const sw = require('../switches');
   const ts = require('../talonSwitch');
   if (persona === 'ara' || persona === 'jarvis') parts.push(sw.SWITCH_TOOLS, ts.SWITCH_TOOLS);
@@ -62,12 +64,14 @@ async function context(persona, asked = '') {
   if (persona === 'ara') parts.push(await require('../workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)); // same record as Telegram
   if (persona === 'ara') parts.push(require('../delegation').HIM_HER);
   if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
+  if (persona === 'ara') parts.push(await require('../araNotes').block());
   if (persona === 'ara') parts.push(await Promise.resolve().then(() => d().runtime.etsyBlock()).catch((e) => `[HIS ETSY SHOP couldn't be read: ${e.message}. Emit [ETSY_LISTINGS] before answering shop questions.]`));
   if (persona === 'stephanie') {
     const q = require('../stephanieQuiz');
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
-  { const rj = require('../rejection'); if (asked) await rj.record(persona, asked).catch(() => {}); parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
+  if (asked) require('../newestWord').hear(asked, persona); // typed in the app
+  { const rj = require('../rejection'); if (asked) { require('../qualityEye').heard(persona, asked).catch(() => {}); await rj.record(persona, asked).catch(() => {}); } parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
   if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
@@ -124,7 +128,7 @@ async function followLane(out, persona, reply, asked, final, tags) {
 // The app's final reply says something that isn't so: the same rewrite as Telegram, and the app shows this text instead.
 async function truthText({ persona, name, asked, reply, v, rec }) {
   const RC = require('../replyCheck');
-  return RC.makeTrue({ reply, v, rec, look: (t) => RC.judge({ persona, name, asked, reply: t, rec }),
+  return RC.makeTrue({ asked, reply, v, rec, look: (t) => RC.judge({ persona, name, asked, reply: t, rec }),
     write: (note, cur) => require('../intentJudge').ask(`You are ${name}, writing to Mr. Burrus in your own voice. Fix your reply so every word is true. Answer with the new reply only, no tags.`, `He asked: "${String(asked).slice(0, 2000)}"\n\nYour reply:\n<<${cur}>>\n\n${note}`, { spot: 'true reply', maxTokens: 700, timeoutMs: 12000 }) });
 }
 
@@ -137,7 +141,10 @@ async function followClaims(persona, reply, asked, final, tags) {
     // By meaning first (server/replyCheck.js); the app sends tag names only, so the live job list is the rest of the record.
     const RC = require('../replyCheck');
     const running = await require('../workers').jobRecord().catch(() => '');
-    const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)` });
+    const AN = require('../araNotes'), notes = persona === 'ara' ? await AN.open() : [];
+    const v = await RC.judge({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, rec: `${RC.record({ tags, running })}\n(Only the names of what ran reached this check, not the results: a claim that matches one of them is fine.)`, notes });
+    if (v && v.settled && require('../ownerWords').own(asked)) await AN.settle(v.settled);
+    if (final && (!v || v.verdict === 'OK')) { let t = v && v.extra ? RC.trimExtra(reply, v.extra) : reply; if (persona === 'ara') t = await AN.finish(t); if (t !== reply) out.replace = t; }
     if (v && v.verdict !== 'UNTRUE') { if (v.verdict === 'OK') await followLane(out, persona, reply, asked, final, tags); else if (!final) out.claim = RC.ROUND(v); return out; }
     if (v && !final) { out.claim = RC.ROUND(v); return out; }
     if (v) { out.replace = await truthText({ persona, name: (require('../personas').ROSTER[persona] || {}).name, asked, reply, v, rec: `${RC.record({ tags, running, after: true })}` }); out.notice = v.truth || 'That has not been done yet.'; return out; } // notice: an older app can't swap the text
@@ -160,6 +167,7 @@ async function followClaims(persona, reply, asked, final, tags) {
 // him on her Telegram bot. `asked` is his last words on the call (the same gate as a
 // turn: writes that need his own message get it only from what he said).
 async function runLive(persona, command, asked) {
+  if (asked) require('../newestWord').hear(asked, persona);
   const text = String(command || '').slice(0, 20000);
   const AD = require('../araDesk');
   const names = d().runtime.findTags(text).map((t) => t.name);
@@ -246,7 +254,7 @@ r.post('/run', async (req, res) => {
   catch (e) { console.error('shared failed: live command:', e.message); res.status(500).json({ error: e.message }); }
 });
 r.get('/context', async (req, res) => {
-  try { res.json({ block: await context(String(req.query.persona || ''), String(req.query.asked || '').slice(0, 1500)) }); }
+  try { res.json({ block: await context(String(req.query.persona || ''), String(req.query.asked || '').slice(0, 1500), { says: req.query.says === '1' }) }); }
   catch (e) { console.error(`shared route failed: context: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 r.post('/tags', async (req, res) => {

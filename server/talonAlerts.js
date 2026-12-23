@@ -32,11 +32,11 @@ function passedFrom(text, from) {
 // Telegram history (owner, 2026-11-26: "whatever a persona passes they should have
 // memory of it if I wanted to continue with them 1 on 1"), so in his private chat with
 // them "tell me more about that" lands.
-async function passedOn(id, text) {
+async function passedOn(id, text, via = 'ara') {
   if (!id) return;
   const when = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
   await require('./db').query('INSERT INTO tg_messages (persona, role, content, ts) VALUES ($1, $2, $3, $4)',
-    [id, 'assistant', `[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A., ${when} ET — it's yours, not a reply to him here; if he brings it up in this chat, carry on from it]\n${String(text)}`, Date.now()])
+    [id, 'assistant', `[YOU SENT THIS TO MR. BURRUS THROUGH ${via === 'ara' ? 'A.R.A.' : require('./jobProgress').personaName(via)}, ${when} ET — it's yours, not a reply to him here; if he brings it up in this chat, carry on from it]\n${String(text)}`, Date.now()])
     .catch((e) => console.error(`tg ${id} history save failed:`, e.message));
 }
 

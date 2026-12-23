@@ -9,13 +9,18 @@ const cron = require('node-cron');
 // never run blind (2026-11-27: two quiz sets at once during the crash loop).
 // A run skipped because its switch is off or he said he's busy is recorded (cronWatch):
 // the sentinel tells him a loop is still off, and [SWITCHES] says what was skipped.
-const schedule = (key, spec, fn, opts) => cron.schedule(spec, async () => {
+const guarded = (key, slot, fn) => async () => {
   const cw = require('./cronWatch');
   if (!(await require('./switches').isOn(key).catch(() => true))) return cw.skipped(key, 'switch');
   if (await require('./away').keyAway(key).catch(() => false)) return cw.skipped(key, 'away'); // he told that persona he's busy
-  if (!(await claimSlot(`${key}|${spec}`))) return;
+  if (!(await claimSlot(`${key}|${slot}`))) return;
   try { return await fn(); } catch (e) { console.error(`${key.replace(/_/g, ' ')} failed: ${e && e.message}`); } // a job that throws is never an unhandled rejection
-}, opts);
+};
+const schedule = (key, spec, fn, opts) => cron.schedule(spec, guarded(key, spec, fn), opts);
+// Runs at the times he set by saying so (server/knobs.js), read again every minute: changing one needs no restart.
+const knobs = require('./knobs');
+knobs.start();
+const timed = (key, knob, fn, days = '*') => { const go = guarded(key, knob, fn); return cron.schedule(`* * * * ${days}`, () => { if (knobs.isTime(knob)) return go(); }, { timezone: 'America/New_York' }); };
 const { claimSlot } = require('./cronClaims');
 const db = require('./db');
 const auth = require('./auth');
@@ -171,6 +176,8 @@ app.use('/elevencreative', require('./routes/elevenCreative'));
 app.use('/empire', require('./routes/empireSite').router);
 // Blessed Visionary's website (server/site-blessed): public, also at the root of blessedvisionary.com.
 app.use('/blessed', require('./routes/blessedSite').router);
+// Either site while it is still on a branch: /preview/empire/<job number>/ (server/sitePreview.js).
+app.use('/preview', require('./sitePreview').router);
 // Empire City, the game and the app's home screen (routes/city.js): public page + its streamed files, from the `empire-city`
 // release; its data calls need the key.
 app.use('/city', require('./routes/city').router);
@@ -212,6 +219,7 @@ db.init()
     require('./redeploy').guardReports();
     // A J.A.R.V.I.S. turn the restart cut off: he says so on Telegram and picks it back up.
     setTimeout(() => require('./jarvisEngine').recover().catch((e) => console.error('jarvis recover failed:', e.message)), 25000);
+    setTimeout(() => require('./workers').seedLessons().catch((e) => console.error('job lessons failed:', e.message)), 240000);
     setTimeout(() => require('./workers').recover().catch((e) => console.error('workers failed: recover:', e.message)), 30000);
     setTimeout(() => require('./tradeJournal').fixBadFills().catch((e) => console.error('trade journal failed: bad-fill fix:', e.message)), 45000);
     // Persona jobs the restart cut off (clip scans, edits, transcripts, research): A.R.A. says so and each restarts once. Waits for a healthy server.
@@ -257,6 +265,7 @@ db.init()
     startHavenCheckupCron();
     startBookReportsCron();
     startIdeaCardsCron();
+    startBookFollowCron();
     startMondayScriptsCron();
     registerTelegramWebhook();
   })
@@ -348,7 +357,7 @@ function startNightlyReviewCron() {
 function startJarvisNightlyCron() {
   const jn = require('./jarvisNightly');
   if (!jn.enabled()) return console.log('jarvis nightly report disabled (JARVIS_NIGHTLY=off)');
-  schedule('jarvis_nightly', '0 21 * * *', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)), { timezone: 'America/New_York' });
+  timed('jarvis_nightly', 'times_jarvis_nightly', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)));
   console.log('jarvis nightly report scheduled (9:00 PM ET)');
 }
 
@@ -374,7 +383,7 @@ function startOwnerProfileCron() {
 function startDayNudgeCron() {
   if (String(process.env.DAY_NUDGE || '').toLowerCase() === 'off') return console.log('day nudge cron disabled (DAY_NUDGE=off)');
   const dn = require('./dayNudge');
-  schedule('day_nudge', '0 11,15,19 * * *', () => dn.tick().catch((e) => console.error('day nudge failed:', e.message)), { timezone: 'America/New_York' });
+  timed('day_nudge', 'times_day_nudge', () => dn.tick().catch((e) => console.error('day nudge failed:', e.message)));
   console.log('day nudge cron scheduled (11 AM, 3 PM, 7 PM ET)');
 }
 
@@ -403,6 +412,7 @@ function startNudgeCron() {
 function startReminderCron() {
   if (process.env.REMINDERS === 'off') return console.log('reminder cron disabled (REMINDERS=off)');
   const reminders = require('./reminders');
+  schedule('autos', '* * * * *', () => require('./autos').tick().then((r) => { if (r && r.ran) console.log('automations: ran', r.ran); }).catch((e) => console.error('automations failed:', e.message))); // his standing orders
   schedule('reminders', '* * * * *', () => reminders.tick().catch((e) => console.error('reminder cron failed:', e.message)));
   console.log('reminder cron scheduled (every minute)');
 }
@@ -411,7 +421,7 @@ function startReminderCron() {
 // 05:10 ET so it's ready before the owner's morning. Idempotent per day.
 function startDailyBriefingCron() {
   if (process.env.DAILY_BRIEFING === 'off') return console.log('daily briefing cron disabled (DAILY_BRIEFING=off)');
-  // No ANTHROPIC_API_KEY needed: the briefing runs on claudeText's chain (subscription, Grok…).
+  // The briefing runs on claudeText's chain (his Claude subscription, then Grok).
   // Idempotent per day, so 5:10 plus hourly retries until it's done (a missed or failed 5:10 no longer waits for the app).
   const go = (label) => () => runDailyBriefing()
     .then((r) => { console.log(`daily briefing${label}:`, JSON.stringify(r)); if (r && r.skipped && r.skipped !== 'disabled') console.error(`daily briefing failed: skipped (${r.skipped})`); })
@@ -430,13 +440,13 @@ function startMorningBriefCron() {
   if (process.env.MORNING_BRIEF === 'off') return console.log('morning brief cron disabled (MORNING_BRIEF=off)');
   if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('morning_brief', "morning brief cron off (A.R.A.'s Telegram bot not configured)");
   const report = (label) => (r) => { console.log(`morning brief${label}:`, JSON.stringify(r)); if (r && r.skipped && !/already sent|outside catch-up/.test(r.skipped)) console.error(`morning brief failed: skipped${label} (${r.skipped})`); };
-  schedule('morning_brief', '0 6 * * *', () => {
+  timed('morning_brief', 'times_morning_brief', () => {
     morningBrief.runMorningBrief()
       .then(report(''))
       .catch((e) => console.error('morning brief failed:', e.message));
-  }, { timezone: 'America/New_York' });
+  });
   // A 6:00 run that failed, was skipped or lost its slot is retried every 20 min until 11 AM (not at :00, so it never races the main run).
-  schedule('morning_brief', '10,30,50 6-10 * * *', () => morningBrief.catchUp().then(report(' (retry)')).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
+  schedule('morning_brief', '10,30,50 4-15 * * *', () => morningBrief.catchUp().then((r) => (r && /outside catch-up/.test(r.skipped || '') ? null : report(' (retry)')(r))).catch((e) => console.error('morning brief failed:', e.message)), { timezone: 'America/New_York' });
   morningBrief.catchUp().then(report(' (startup)')).catch((e) => console.error('morning brief failed: startup catch-up:', e.message));
   console.log('morning brief cron scheduled (06:00 ET)');
 }
@@ -446,11 +456,11 @@ function startMorningBriefCron() {
 function startWordReminderCron() {
   if (process.env.WORD_REMINDER === 'off') return console.log('word reminder cron disabled (WORD_REMINDER=off)');
   if (!telegram.botFor('ara') || !telegram.botFor('ara').isConfigured()) return require('./cronWatch').notScheduled('word_reminder', "word reminder cron off (A.R.A.'s Telegram bot not configured)");
-  schedule('word_reminder', '0 9,12,15,18,21 * * *', () => {
+  timed('word_reminder', 'times_word_reminder', () => {
     morningBrief.runWordReminder()
       .then((r) => console.log('word reminder:', JSON.stringify(r)))
       .catch((e) => console.error('word reminder failed:', e.message));
-  }, { timezone: 'America/New_York' });
+  });
   console.log('word reminder cron scheduled (9a/12p/3p/6p/9p ET)');
 }
 
@@ -462,7 +472,7 @@ function startWordReminderCron() {
 // bring it back.
 function startCouncilCron() {
   if (process.env.COUNCIL !== 'on') return console.log('council cron disabled (set COUNCIL=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('council', 'council cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('council', 'council cron off (no Claude or Grok subscription)');
   schedule('council', '0 5 * * *', () => {
     runCouncilMeeting()
       .then((r) => console.log('council meeting:', JSON.stringify(r)))
@@ -473,11 +483,11 @@ function startCouncilCron() {
 
 // Server-side S.C.O.U.T. — buying-intent signal discovery. Walks one grid cell
 // every SCOUT_INTERVAL_MIN minutes (default 30), writes warm leads into the sync
-// store. OFF by default; set SCOUT_CRON=on. Needs ANTHROPIC_API_KEY (qualify)
+// store. OFF by default; set SCOUT_CRON=on. Needs his Claude or Grok subscription (qualify)
 // and at least one source key (ADZUNA_APP_ID/KEY, YELP_API_KEY).
 function startScoutSignalCron() {
   if (process.env.SCOUT_CRON !== 'on') return console.log('scout signal cron disabled (set SCOUT_CRON=on to enable)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('scout_signals', 'scout signal cron off (no Claude or Grok subscription)');
   const mins = Math.min(55, Math.max(10, parseInt(process.env.SCOUT_INTERVAL_MIN || '30', 10) || 30));
   schedule('scout_signals', `*/${mins} * * * *`, () => {
     runScoutSignalCycle()
@@ -506,7 +516,7 @@ function startBuildPollCron() {
 
 function startTalonAutoTradeCron() {
   if (process.env.TALON_AUTOTRADE === 'off') return console.log('T.A.L.O.N. auto-trade cron disabled (TALON_AUTOTRADE=off)');
-  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude subscription, ANTHROPIC_API_KEY or Grok subscription)');
+  if (!talonAutoTrade.cronEnabled()) return require('./cronWatch').notScheduled('talon_autotrade', 'T.A.L.O.N. auto-trade cron off (no Claude or Grok subscription)');
   talonAutoTrade.enableOnce().catch((e) => console.error('talon switch-on failed:', e.message));
   // T.A.L.O.N.'s old Nasdaq desk (1m triggers, server/talonNasdaq.js): retired 2026-11-26,
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.
@@ -515,22 +525,21 @@ function startTalonAutoTradeCron() {
   console.log('T.A.L.O.N. auto-trade cron scheduled (every 5m, scans on each auto_trade_interval_min candle close)');
   // Nightly trading recap from A.R.A. on Telegram. TRADE_RECAP=off to stop.
   if (process.env.TRADE_RECAP !== 'off') {
-    schedule('trade_recap', '0 21 * * *', () => {
+    timed('trade_recap', 'times_trade_recap', () => {
       require('./talonAlerts').runDailyRecap()
         .then((r) => console.log('trade recap:', JSON.stringify(r)))
         .catch((e) => console.error('trade recap failed:', e.message));
-    }, { timezone: 'America/New_York' });
+    });
   }
   // T.A.L.O.N.'s market update relayed through A.R.A. (read, prediction,
   // positions). TALON_UPDATES=off to stop; TALON_UPDATE_HOURS=9,12,15,18 (ET, on the half hour).
   if (process.env.TALON_UPDATES !== 'off') {
-    const hours = (process.env.TALON_UPDATE_HOURS || '9,12,15,18').replace(/[^0-9,]/g, '') || '9,12,15,18';
-    schedule('talon_updates', `30 ${hours} * * *`, () => {
+    timed('talon_updates', 'times_talon_updates', () => {
       require('./talonUpdate').runMarketUpdate()
         .then((r) => console.log('talon market update:', JSON.stringify(r)))
         .catch((e) => console.error('talon market update failed:', e.message));
-    }, { timezone: 'America/New_York' });
-    console.log(`T.A.L.O.N. market update cron scheduled (:30 past ${hours} ET)`);
+    });
+    console.log(`T.A.L.O.N. market update cron scheduled (${knobs.get('times_talon_updates')} ET)`);
   }
 }
 
@@ -539,7 +548,7 @@ function startTalonAutoTradeCron() {
 // do on a given tick. NEWS_WIRE=off disables this instance's cron.
 function startNewsWireCron() {
   if (process.env.NEWS_WIRE === 'off') return console.log('W.I.R.E. news desk cron disabled (NEWS_WIRE=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('news_wire', 'W.I.R.E. news desk cron off (no Claude or Grok subscription)');
   schedule('news_wire', '*/5 * * * *', () => newsWire.tick().catch((e) => console.error('news wire cron failed:', e.message)));
   // 8:30 AM ET data desk (CPI, jobs, claims…) -> a call on every market the numbers move, through
   // T.A.L.O.N. First read at 8:30:00 sharp, then every 30 s until a result or 8:40:00
@@ -555,7 +564,7 @@ function startNewsWireCron() {
   // Breaking watch: every few minutes, around the clock (server/newsWire.js).
   if (process.env.BREAKING_WATCH !== 'off') {
     const every = newsWire.everyMin();
-    schedule('breaking_watch', `*/${every} * * * *`, () => newsWire.breakingWatch()
+    schedule('breaking_watch', '*/5 * * * *', () => newsWire.breakingWatch()
       .then((r) => { if (r && r.sent) console.log('breaking watch: sent —', r.headline.slice(0, 100)); })
       .catch((e) => console.error('breaking watch failed:', e.message)));
     console.log(`W.I.R.E. breaking watch scheduled (every ${every}m)`);
@@ -568,7 +577,7 @@ function startNewsWireCron() {
 // this instance's cron. Needs Google linked (gmail.send) to actually send.
 function startScoutOutreachCron() {
   if (process.env.SCOUT_OUTREACH === 'off') return console.log('S.C.O.U.T. outreach cron disabled (SCOUT_OUTREACH=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('scout_outreach', 'S.C.O.U.T. outreach cron off (no Claude or Grok subscription)');
   schedule('scout_outreach', '*/5 * * * *', () => scoutOutreach.tick().catch((e) => console.error('scout outreach cron failed:', e.message)));
   console.log('S.C.O.U.T. outreach cron scheduled (every 5m, self-paced to auto_scout_interval_min)');
 }
@@ -593,7 +602,7 @@ function startAtlasInvestCron() {
 // every 30 min, 8 AM-10 PM ET, on her own bot. STEPH_QUIZ=off stops it.
 function startStephanieQuizCron() {
   if (process.env.STEPH_QUIZ === 'off') return console.log('Stephanie quiz cron disabled (STEPH_QUIZ=off)');
-  schedule('stephanie_quiz', '0,30 8-21 * * *', () => require('./stephanieQuiz').tick()
+  schedule('stephanie_quiz', '*/5 * * * *', () => (require('./stephanieQuiz').dueNow() ? require('./stephanieQuiz').tick() : Promise.resolve(null))
     .then((r) => { if (r && r.sent) console.log('stephanie quiz: sent, level', r.level); })
     .catch((e) => console.error('stephanie quiz failed:', e.message)), { timezone: 'America/New_York' });
   console.log('Stephanie quiz cron scheduled (every 30m, 8 AM-10 PM ET)');
@@ -638,10 +647,19 @@ function startIdeaCardsCron() {
   console.log('Idea cards cron scheduled (checks every 5m; about 5 a day, 9 AM-9 PM ET)');
 }
 
+// After a book report (server/bookFollow.js): its key ideas into one Drive note, two questions and "how will you use it" the next
+// day. BOOK_FOLLOW=off / spoken switch book_follow.
+function startBookFollowCron() {
+  if (process.env.BOOK_FOLLOW === 'off') return console.log('Book follow-up cron disabled (BOOK_FOLLOW=off)');
+  schedule('book_follow', '7-59/10 * * * *', () => require('./bookFollow').tick()
+    .then((r) => { if (r && (r.sent || r.noted)) console.log('book follow:', r.sent ? `quiz sent on ${r.sent}` : `key ideas saved from ${r.noted}`); }), { timezone: 'America/New_York' });
+  console.log('Book follow-up cron scheduled (every 10m; quiz 12:30-5 PM ET the day after a report)');
+}
+
 // S.E.L.E.N.E.'s Instagram watch (server/seleneTrends.js). SELENE_TRENDS=off stops it.
 function startSeleneTrendsCron() {
   if (process.env.SELENE_TRENDS === 'off') return console.log('S.E.L.E.N.E. Instagram watch cron disabled (SELENE_TRENDS=off)');
-  schedule('instagram_watch', '0 7 * * 1,4', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), { timezone: 'America/New_York' });
+  timed('instagram_watch', 'times_instagram_watch', () => require('./seleneTrends').runInstagramWatch().then((r) => console.log('instagram watch:', r.text ? 'sent' : JSON.stringify(r))).catch((e) => console.error('instagram watch failed:', e.message)), '1,4');
   console.log('S.E.L.E.N.E. Instagram watch cron scheduled (07:00 ET Mon + Thu)');
 }
 
@@ -674,7 +692,7 @@ function startSentinelCron() {
 
 function startAutoAtlasCron() {
   if (process.env.AUTO_ATLAS === 'off') return console.log('A.T.L.A.S. auto-review cron disabled (AUTO_ATLAS=off)');
-  if (!process.env.ANTHROPIC_API_KEY) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no ANTHROPIC_API_KEY)');
+  if (!require('./llm').brainReady()) return require('./cronWatch').notScheduled('auto_atlas', 'A.T.L.A.S. auto-review cron off (no Claude or Grok subscription)');
   schedule('auto_atlas', '*/30 * * * *', () => autoAtlas.tick().catch((e) => console.error('auto-atlas cron failed:', e.message)));
   console.log('A.T.L.A.S. auto-review cron scheduled (every 30m, self-paced to auto_atlas_interval_hours)');
 }

@@ -9,7 +9,10 @@ const ids=Object.keys(specs);ok(ids.length===14,'14 characters specced');
 const FAMILY=['elisa','dina','deandre','dino'];FAMILY.forEach(id=>ok(specs[id]&&specs[id].who==='family'&&specs[id].photo===null,id+' specced as family, no photo'));
 const BONES=['pelvis','spine_01','Head','upperarm_l','thigh_r','foot_l'];
 function glb(f){const b=fs.readFileSync(f);ok(b.readUInt32LE(0)===0x46546c67,f+' is glTF');const len=b.readUInt32LE(12);return JSON.parse(b.slice(20,20+len).toString());}
-for(const id of ids){
+// Dion's family's models are too big for git and stay in the game workspace (.wt/game): checked wherever they are, said out loud where not.
+const AWAY=FAMILY.filter(id=>!fs.existsSync(R(`assets/models/characters/${id}.glb`)));const here=AWAY.length===FAMILY.length?ids.filter(id=>!AWAY.includes(id)):ids;
+if(here!==ids)console.log('NOT CHECKED HERE (models only in the game workspace): '+AWAY.join(', '));
+for(const id of here){
   for(const [suf,max] of [['',8e6],['_lod',2.5e6]]){const f=R(`assets/models/characters/${id}${suf}.glb`);
     ok(fs.existsSync(f),id+suf+' exists');if(!fs.existsSync(f))continue;ok(fs.statSync(f).size<max,id+suf+' size cap');
     const j=glb(f);ok((j.skins||[]).length===1,id+suf+' has one skin');

@@ -9,7 +9,7 @@
 // server/llm.js).
 const CLAUDE = 'claude-sonnet-5';
 // J.A.R.V.I.S.'s model when Claude Code (his engine) isn't running him (app twin: src/personas/personas.js).
-const JARVIS_MODEL = 'claude-opus-5-5';
+const JARVIS_MODEL = 'claude-opus-5-6';
 
 // Mr. Burrus's own scripts, so S.C.R.I.B.E. writes in his voice. Mirrored from
 // src/personas/personas.js (SCRIBE_VOICE) — keep the two in sync.

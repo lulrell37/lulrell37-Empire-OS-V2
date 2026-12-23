@@ -7,7 +7,6 @@ const { claudeSubRun, subscriptionAvailable, subscriptionStatus } = require('./c
 const CLAUDE_MODEL = 'claude-sonnet-5';
 
 const PROVIDER = {
-  anthropic: { base: 'https://api.anthropic.com', env: 'ANTHROPIC_API_KEY' },
   xai: { base: 'https://api.x.ai', env: '' }, // no key: his subscription only (server/grokSub.js)
   openai: { base: 'https://api.openai.com', env: 'OPENAI_API_KEY' },
   google: { base: 'https://generativelanguage.googleapis.com', env: 'GEMINI_API_KEY' },
@@ -24,16 +23,15 @@ const WEB_SEARCH_TOOL = [{ type: 'web_search_20250305', name: 'web_search', max_
 const CREDIT_COOLDOWN_MS = 15 * 60000;
 const outOfCredit = {};   // provider -> retry-after timestamp
 const CREDIT_RE = {
-  anthropic: /credit balance|purchase credits|billing/i,
   xai: /credits?|spending limit|licen[cs]es?|billing/i,
   openai: /insufficient_quota|exceeded your current quota|billing/i,
   google: /quota|billing/i,
 };
-// Anthropic's is a 400 whose text is unambiguous; the others need a 402/403/429
-// status too so an ordinary error that merely mentions "billing" doesn't trip it.
+// They need a 402/403/429 status too so an ordinary error that merely mentions
+// "billing" doesn't trip it.
 const isCreditError = (provider, s) => CREDIT_RE[provider].test(String(s))
-  && (provider === 'anthropic' || /\b(40[23]|429)\b/.test(String(s)));
-const PROVIDER_LABEL = { anthropic: 'Anthropic API', xai: 'xAI', openai: 'OpenAI', google: 'Gemini' };
+  && /\b(40[23]|429)\b/.test(String(s));
+const PROVIDER_LABEL = { xai: 'xAI', openai: 'OpenAI', google: 'Gemini' };
 function markOutOfCredit(provider, err) {
   if (!outOfCredit[provider] || outOfCredit[provider] < Date.now()) {
     console.warn(`llm: ${provider} out of credits — skipping it for ${CREDIT_COOLDOWN_MS / 60000} min (${String(err).slice(0, 120)})`);
@@ -49,11 +47,14 @@ function creditStatus() {
 // Anthropic messages call. `tools` optional (web search). `system` may be a
 // string or the array form (for a cache_control prefix). Returns joined text.
 //
-// Order: Claude subscription (headless CLI, CLAUDE_SUBSCRIPTION=on) -> metered
-// Anthropic API -> Grok. The subscription is skipped while it's parked on a
-// usage limit (claudeSub.js resumes it at the reported reset time); the API
-// and Grok are skipped while their accounts are known to be out of credits.
-async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false } = {}) {
+// Order: his Claude subscription (headless CLI, CLAUDE_SUBSCRIPTION=on) -> his Grok
+// subscription. No metered Anthropic key anywhere (owner, 2026-12-23: "remove
+// anthropic api out the code"). The Claude subscription is skipped while it's parked
+// on a usage limit (claudeSub.js resumes it at the reported reset time).
+// His own notes on how a desk writes, added to that desk's calls only (which desk = the file that called).
+function hisNotes(system, stack) { try { return require('./knobs').deskSystem(system, require('./claudeSource').fromStack(stack).file); } catch (e) { console.error(`settings failed: desk note: ${e.message}`); return system; } }
+async function claudeText(system, messages, { maxTokens = 900, tools, model = CLAUDE_MODEL, timeoutMs, source, thinking = 0, noGrok = false, plain = false } = {}) {
+  if (!plain) system = hisNotes(system, new Error().stack); // how he wants this desk to write (server/knobs.js)
   const src = require('./claudeSource').resolve(source, new Error().stack); // measuring only
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   const errs = [];
@@ -63,25 +64,11 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
       if (out) return out;
       errs.push('subscription: empty reply');
     } catch (e) {
-      console.error(`llm: claude subscription failed (${e.message}) — using the metered API`);
+      console.error(`llm: claude subscription failed (${e.message}) — answering on Grok`);
       errs.push(e.message);
     }
   }
-  if (creditOk('anthropic')) {
-    // A 500 / 529 "overloaded" / dropped connection is Anthropic having a bad
-    // second — retry it. Still failing after that, the error stands (no Grok).
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await claudeApiText(system, msgs, { maxTokens, tools, model, thinking });
-      } catch (e) {
-        if (isCreditError('anthropic', e.message)) { markOutOfCredit('anthropic', e.message); errs.push(e.message); break; }
-        if (!isTransient(e) || attempt >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
-      }
-    }
-  }
-  // Out of prepaid API credits (a claude.ai subscription doesn't fund the API):
-  // answer on Grok instead of failing every persona turn, cron and search.
+  // Claude is limited, logged out or failed: answer on Grok instead of failing every persona turn, cron and search.
   if (noGrok) throw new Error(noCreditMessage(errs)); // a caller that wants Claude or nothing (A.R.A.'s deep mode)
   const G = require('./grokSub');
   if ((G.enabled() && await G.loggedIn().catch(() => false))) {
@@ -96,35 +83,16 @@ async function claudeText(system, messages, { maxTokens = 900, tools, model = CL
   throw new Error(noCreditMessage(errs));
 }
 
-const isTransient = (e) => /anthropic (5\d\d|429)\b|overloaded|internal server|api_error|fetch failed|ECONNRESET|ETIMEDOUT|socket hang up|aborted|timeout/i.test(String((e && e.message) || e));
-
 // One readable line for "every provider in the chain is out" instead of a raw
 // provider JSON error.
 function noCreditMessage(errs) {
   const out = Object.keys(outOfCredit).filter((p) => outOfCredit[p] > Date.now()).map((p) => PROVIDER_LABEL[p]);
   if (out.length) return `out of AI credits — ${out.join(' and ')} ${out.length > 1 ? 'are' : 'is'} empty (top up, or wait for the Claude subscription limit to reset)`;
-  return `no Claude provider available${errs.length ? ` — ${errs.join(' | ').slice(0, 240)}` : ' (set ANTHROPIC_API_KEY or CLAUDE_SUBSCRIPTION)'}`;
+  return `no Claude provider available${errs.length ? ` — ${errs.join(' | ').slice(0, 240)}` : ' (CLAUDE_SUBSCRIPTION is off and Grok is not logged in)'}`;
 }
 
-async function claudeApiText(system, msgs, { maxTokens, tools, model, thinking = 0 }) {
-  const body = { model, max_tokens: thinking ? maxTokens + thinking : maxTokens, system, messages: msgs };
-  // Claude 4.7 and later refuse a fixed budget with a 400 ("enabled" + budget_tokens), which broke A.R.A.'s deep mode whenever it fell
-  // back to the key: they take adaptive thinking, and the number only leaves room for it in max_tokens (2026-12-18).
-  if (thinking) body.thinking = { type: 'adaptive' };
-  if (tools) body.tools = tools;
-  const res = await fetch(`${PROVIDER.anthropic.base}/v1/messages`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const d = await res.json();
-  return (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-}
+// Can a Claude persona think at all here? The desks that start at boot ask this (they used to ask for the metered key).
+const brainReady = () => require('./claudeSub').subscriptionEnabled() || require('./grokSub').enabled();
 
 // Flatten Anthropic-shaped system/messages (array system with cache_control,
 // content-block arrays) to plain text for xAI.
@@ -151,6 +119,7 @@ async function responsesText(body, { job = 'responses', timeoutMs = 180000 } = {
 // because the id is the same one the rest of this file calls.
 // `web` adds live web search; `x: false` drops X, for when that's switched off.
 async function xSearch(system, prompt, { days = 3, maxTurns = 8, maxTokens = 2500, web = false, x = true, timeoutMs = 180000, job = 'x search' } = {}) {
+  system = hisNotes(system, new Error().stack);
   const G = require('./grokSub');
   if (!(G.enabled() && await G.loggedIn())) throw new Error('Grok subscription is not logged in ([GROK_LOGIN])');
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
@@ -219,6 +188,7 @@ async function geminiText(model, system, messages, maxTokens) {
 // `claudeModel`: the Claude model for this call when it runs on Claude (server/modelPick.js picks Sonnet or Opus per message);
 // unset = claudeText's default, exactly as before.
 async function chatAs(api, model, system, messages, { maxTokens = 900, fallback = true, sub = false, job = 'other', claudeModel } = {}) {
+  system = hisNotes(system, new Error().stack);
   const msgs = typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages;
   if (!fallback && api && api !== 'anthropic') {
     if (api === 'google') return geminiText(model, system, msgs, maxTokens);
@@ -346,4 +316,4 @@ async function transcribeWords(buffer, filename = 'clip.mp3', { prompt = '', job
     .filter((w) => w.word && Number.isFinite(w.start) && !bad.some((s) => w.start >= s.start - 0.05 && w.end <= s.end + 0.05));
 }
 
-module.exports = { saveGroqKey, GROQ_KEY_RE, stt, OPENAI_STT_URL, OPENAI_STT_MODEL, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };
+module.exports = { brainReady, saveGroqKey, GROQ_KEY_RE, stt, OPENAI_STT_URL, OPENAI_STT_MODEL, transcribeWords, CLAUDE_MODEL, keyFor, WEB_SEARCH_TOOL, claudeText, creditStatus, subscriptionStatus, openaiCompatText, geminiText, chatAs, webResearch, xSearch, transcribe, transcribeSegments, fixNames };

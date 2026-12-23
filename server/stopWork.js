@@ -22,8 +22,8 @@ Answer JSON only: {"stop":["id", …],"hold":false} with ids from the list; {"st
 async function items(persona, exclude = null) {
   const J = require('./jobProgress'), W = require('./workers');
   await J.load();
-  const out = J.live().filter((j) => j.id !== String(exclude || '')).map((j) => ({ id: `j${j.id}`, board: j.persona, from: j.from || '', title: j.title, step: j.current || j.progress || '', mins: Math.round((Date.now() - j.startedAt) / 60000) }));
-  for (const w of await W.list()) if (!W.isAra(w) && ['running', 'queued'].includes(w.status)) out.push({ id: `w${w.id}`, board: 'jarvis', from: '', title: w.title, step: w.status === 'queued' ? 'waiting in line' : (w.current || ''), mins: Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000), slot: w.slot });
+  const out = J.live().filter((j) => !j.via && j.id !== String(exclude || '')).map((j) => ({ id: `j${j.id}`, board: j.root || (j.kind === 'handoff' && j.from) || j.persona, from: j.from || '', title: j.title, step: j.current || j.progress || '', mins: Math.round((Date.now() - j.startedAt) / 60000) }));
+  for (const w of Object.values(await W.list() || {})) if (!W.isAra(w) && ['running', 'queued'].includes(w.status)) out.push({ id: `w${w.id}`, board: w.askedBy || 'jarvis', from: w.askedBy ? 'jarvis' : '', title: w.title, step: w.status === 'queued' ? 'waiting in line' : (w.current || ''), mins: Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000), slot: w.slot });
   return out;
 }
 async function stopOne(it) {

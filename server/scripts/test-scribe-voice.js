@@ -32,6 +32,8 @@ const cp = require('child_process'); const origSpawn = cp.spawn;
 cp.spawn = () => { const { EventEmitter } = require('events'); const e = new EventEmitter(); e.stderr = new EventEmitter(); setImmediate(() => { try { fs.writeFileSync(arguments_last, 'x'); } catch {} e.emit('close', 0); }); return e; };
 let arguments_last = '/tmp/x';
 cp.spawn = (bin, args) => { const { EventEmitter } = require('events'); const e = new EventEmitter(); e.stderr = new EventEmitter(); setImmediate(() => { try { fs.writeFileSync(args[args.length - 1], 'x'); } catch {} e.emit('close', 0); }); return e; };
+// his profile's reels would be listed by a real signed-in browser: never from a test (it waited 30 s a time on Chrome, 2026-12-22)
+require('../browserAgent').instagramReels = async () => [];
 const R = require('../rawEdit');
 const SV = require('../scribeVoice');
 

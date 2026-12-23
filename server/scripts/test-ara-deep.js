@@ -90,7 +90,7 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   // 6. The deep call: Claude only (no Grok), extended thinking, big budget, DEEP MODE block appended, source "ara: deep"; failure and empty throw.
   calls.length = 0; const msgs = [{ role: 'user', content: DEEP_Q }];
   assert.strictEqual(await AD.answer('SYSTEM', msgs), 'A long thoughtful answer.');
-  const c = calls[0]; assert.strictEqual(c.o.noGrok, true); assert.ok(c.o.thinking >= 2000); assert.ok(c.o.maxTokens >= 4000); assert.strictEqual(c.o.source, 'ara: deep'); assert.strictEqual(c.o.model, 'claude-opus-5-5');
+  const c = calls[0]; assert.strictEqual(c.o.noGrok, true); assert.ok(c.o.thinking >= 2000); assert.ok(c.o.maxTokens >= 4000); assert.strictEqual(c.o.source, 'ara: deep'); assert.strictEqual(c.o.model, 'claude-opus-5-6');
   assert.ok(c.sys.startsWith('SYSTEM') && c.sys.includes('DEEP MODE') && /short-reply rule is OFF/.test(c.sys)); assert.strictEqual(c.msgs, msgs);
   // a newer model that is refused falls to the older Claude (Grok allowed last) before the turn gives up
   AD._setDeps({ getSetting: async () => 'null', setSetting: async () => {}, isOn: async () => true, claudeText: async (sys, m, o) => { calls.push({ o }); if (o.model === 'claude-sonnet-5-5') throw new Error('model not found'); return 'from the older one'; } });
@@ -118,9 +118,9 @@ const DEEP_Q = 'Why do I keep sabotaging myself right when a business starts wor
   const u = JSON.parse(store.ara_deep_usage); const day = Object.keys(u)[0]; assert.deepStrictEqual([u[day].claude, u[day].fallback, u[day].assistant, u[day].assistant_fallback], [2, 1, 1, 1]);
   console.error = oe;
 
-  // 8. claudeText: noGrok never reaches Grok; thinking reaches both Claude paths (static check of the wiring).
+  // 8. claudeText: noGrok never reaches Grok; thinking reaches Claude on his subscription, the only Claude path (static check of the wiring).
   const llm = fs.readFileSync(path.join(__dirname, '../llm.js'), 'utf8');
-  assert.ok(/if \(noGrok\) throw/.test(llm) && /type: 'adaptive'/.test(llm) && /thinking,? \}\)/.test(llm));
+  assert.ok(/if \(noGrok\) throw/.test(llm) && /claudeSubRun\([^;]*thinking \}\)/.test(llm));
   assert.ok(/MAX_THINKING_TOKENS/.test(fs.readFileSync(path.join(__dirname, '../claudeSub.js'), 'utf8')));
 
   // 9. Wiring in runPersonaTurn: gate before brain, deep first, a failure drops to the normal chatAs line, relays untouched.

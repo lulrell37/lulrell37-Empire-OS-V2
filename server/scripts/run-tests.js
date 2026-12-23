@@ -15,13 +15,15 @@ for (const m of ['pg', 'ws', 'express', 'ffmpeg-static']) {
 const all = fs.readdirSync(dir).filter((f) => /^test-.*\.js$/.test(f));
 const want = process.argv.slice(2).map((n) => (/^test-/.test(n) ? n : `test-${n}`).replace(/(\.js)?$/, '.js'));
 const files = want.length ? want : all;
-const failed = [];
+const failed = [], notRun = []; // exit 77 = it needs something this machine doesn't have; it says what, and never counts as passed
 for (const f of files) {
   if (!fs.existsSync(path.join(dir, f))) { console.error(`NO SUCH TEST: ${f}`); failed.push(f); continue; }
   const r = spawnSync(process.execPath, [path.join(dir, f)], { env: { DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', ...process.env }, encoding: 'utf8', timeout: 180000 });
+  if (r.status === 77) { notRun.push(f); console.log(`NOT RUN ${f}: ${String(r.stdout || '').trim().split('\n').pop()}`); continue; }
   const ok = r.status === 0;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${f}`);
+  for (const l of String(r.stdout || '').split('\n')) if (/^NOT CHECKED HERE/.test(l)) console.log(l); // said out loud, never silent
   if (!ok) { failed.push(f); console.log(String(r.stdout || '').split('\n').slice(-6).join('\n') + String(r.stderr || '').split('\n').slice(-8).join('\n')); }
 }
-console.log(`\n${files.length - failed.length}/${files.length} passed${failed.length ? `; FAILED: ${failed.join(', ')}` : ''}`);
+console.log(`\n${files.length - failed.length - notRun.length}/${files.length} passed${notRun.length ? `; NOT RUN here: ${notRun.join(', ')}` : ''}${failed.length ? `; FAILED: ${failed.join(', ')}` : ''}`);
 process.exit(failed.length ? 1 : 0);

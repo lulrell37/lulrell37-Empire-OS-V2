@@ -18,7 +18,7 @@ const run = async () => {
   const errs = []; const origErr = console.error; console.error = (...a) => { errs.push(a.join(' ')); };
 
   // 1. the comment worker.yml posts
-  const body = (o) => `<!-- worker-usage -->\n${JSON.stringify({ worker: 7, leg: 1, model: 'claude-opus-5-5', input: 1200, output: 3400, cache_read: 900000, cache_creation: 40000, cost_usd: 2.5, duration_s: 1800, turns: 55, result: 'DONE', plugins: ['ponytail'], ...o })}`;
+  const body = (o) => `<!-- worker-usage -->\n${JSON.stringify({ worker: 7, leg: 1, model: 'claude-opus-5-6', input: 1200, output: 3400, cache_read: 900000, cache_creation: 40000, cost_usd: 2.5, duration_s: 1800, turns: 55, result: 'DONE', plugins: ['ponytail'], ...o })}`;
   const e = U.parseUsageComment(body({}));
   assert.deepStrictEqual([e.worker, e.input, e.output, e.cache_read, e.cost_usd, e.result, e.plugins], [7, 1200, 3400, 900000, 2.5, 'DONE', ['ponytail']]); ok('usage comment parsed');
   assert.strictEqual(U.parseUsageComment('<!-- worker-plan -->\n1. [x] a'), null); ok('other comments ignored');

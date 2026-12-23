@@ -104,6 +104,7 @@ const sp = (cmd, args, o) => new Promise((ok) => { const c = require('child_proc
   await new Promise((ok) => setTimeout(ok, 400));
   assert.strictEqual(calls.told.length, 1, `one note, got ${calls.told.length}`);
   assert.ok(/4 files/.test(calls.told[0]) && /drive\.google\.com\/drive\/folders\/F2/.test(calls.told[0]));
+  assert.ok(/shot one\.png: https:\/\/drive\.google\.com\/file\/d\/ID1\/view/.test(calls.told[0]) && /^📁 I put/.test(calls.told[0]), 'each file has its own link');
 
   // a failed upload: error returned, temp removed, nothing recorded, folder cache survives
   failUpload = true;

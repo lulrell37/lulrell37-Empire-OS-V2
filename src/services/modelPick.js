@@ -2,7 +2,7 @@
 // scoring is the same; server/scripts/test-model-pick.js fails if the two drift). J.A.R.V.I.S. and non-Claude personas are
 // left alone by the caller (aiService.callAI). App changes ship in the next APK.
 export const SONNET='claude-sonnet-5';
-export const OPUS='claude-opus-5-5';
+export const OPUS='claude-opus-5-6';
 const THRESHOLD=3;
 
 const CODE = /```|\bat \S+ \(\S+:\d+:\d+\)|\b(?:TypeError|ReferenceError|SyntaxError|Traceback|Exception|stack trace)\b|(?:^|\n)\s*(?:const|let|var|function|def|class|import|export|return|if \(|for \()\b|=>|\b\w+\.(?:js|ts|py|json|sql|sh|yml|yaml)\b|\bSELECT\b.+\bFROM\b|[{};]\s*\n/;

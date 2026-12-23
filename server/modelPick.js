@@ -20,7 +20,7 @@
 // (the old behavior); MODEL_PICK_SONNET / MODEL_PICK_OPUS / MODEL_PICK_THRESHOLD override. node server/scripts/test-model-pick.js
 
 const SONNET_DEFAULT = 'claude-sonnet-5';   // CLAUDE in server/personas.js, CLAUDE_MODEL in server/llm.js
-const OPUS_DEFAULT = 'claude-opus-5-5';     // JARVIS_MODEL in server/personas.js, araDeep's deep model
+const OPUS_DEFAULT = 'claude-opus-5-6';     // JARVIS_MODEL in server/personas.js, araDeep's deep model
 const sonnet = () => process.env.MODEL_PICK_SONNET || SONNET_DEFAULT;
 const opus = () => process.env.MODEL_PICK_OPUS || OPUS_DEFAULT;
 const threshold = () => Number(process.env.MODEL_PICK_THRESHOLD) || 3;

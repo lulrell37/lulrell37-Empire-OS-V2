@@ -1,11 +1,11 @@
 // Diagnose A.R.A.'s Telegram voice: opens the same xAI realtime socket
 // araVoice.js uses and prints every event type xAI sends back, plus any error.
 //
-//   GROK_TOKEN=<a subscription token> node server/scripts/test-ara-voice.js (the paid key is never used)
+//   GROK_TOKEN=<a subscription token> node server/scripts/diagnose-ara-voice.js (the paid key is never used)
 const WebSocket = require('ws');
 
 const key = process.env.GROK_TOKEN;
-if (!key) { console.error('Set GROK_TOKEN first: GROK_TOKEN=... node server/scripts/test-ara-voice.js'); process.exit(1); }
+if (!key) { console.error('Set GROK_TOKEN first: GROK_TOKEN=... node server/scripts/diagnose-ara-voice.js'); process.exit(1); }
 
 const ws = new WebSocket('wss://api.x.ai/v1/realtime?model=grok-voice-latest', ['realtime', 'openai-insecure-api-key.' + key, 'openai-beta.realtime-v1']);
 let audioBytes = 0;

@@ -156,9 +156,9 @@ async function seeMedia(bot, msgs) {
 
 // A finished turn out to the chat: voice note, text + receipts, media, then any
 // Confirm cards (so the buttons land last).
-async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media }, userText, deliver, { voice = true, words = true } = {}) {
+async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media, passed }, userText, deliver, { voice = true, words = true } = {}) {
   // words: false = only the pictures, files and Confirm cards (a talk in the game, which he heard there)
-  const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText) : '';
+  const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText, { scripted: !!passed }) : ''; // passed: her "I'm on it", said as it is (no rewrite call)
   const tail = [footer, muted].filter(Boolean).join('\n\n');
   if (words) await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false, ...(voice ? {} : { voice: false }) }); // the turn saved it
   // Generated images, diagrams, charts, photos and files — after the text.
@@ -239,10 +239,10 @@ async function jarvisOutOfBand(text, { reply, notice, resumes = 0, quiet = null 
 // The voice half of a reply: synth (ElevenLabs, OpenAI backup) and send, with
 // one retry on the upload. Returns '' when it went out, or a 🔇 line saying why
 // it didn't — so a reply never comes back text-only without him knowing.
-async function sendSpoken(personaId, bot, chatId, script, userText) {
+async function sendSpoken(personaId, bot, chatId, script, userText, { scripted = false } = {}) {
   let why;
   try {
-    const { ogg, error } = await voiceNote(personaId, script, { userText, ownTurn: true }); // her reply to him: said word for word while they record a scene
+    const { ogg, error } = await voiceNote(personaId, script, { userText, ownTurn: true, scripted }); // her reply to him: said word for word while they record a scene
     if (ogg) {
       try { await bot.sendVoice(chatId, ogg); return ''; }
       catch { await bot.sendVoice(chatId, ogg); return ''; }
@@ -325,17 +325,20 @@ async function handleMessages(personaId, bot, msgs) {
   // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
   const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
   if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
+  require('../newestWord').hear(text, personaId); // whatever is running hears it now, before any queue
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
   const keepTyping = setInterval(() => bot.sendChatAction(chatId, 'record_voice').catch(() => {}), 6000);
   const started = Date.now();
   // He sounds annoyed → that persona's chat is reviewed on its own (server/annoyanceReview.js); never holds the turn up.
   if (!require('../groupChat').isGroupChat(msg.chat)) require('../annoyanceReview').consider(personaId, text).catch(() => {});
+  // What he says about work he was just given teaches A.R.A. his taste (server/qualityEye.js); never holds the turn up.
+  if (!inGroupChat) require('../qualityEye').heard(personaId, text).catch(() => {});
   // "That's not what I want" is remembered for that persona (server/rejection.js) so it never repeats the approach.
   if (!require('../groupChat').isGroupChat(msg.chat)) await require('../rejection').record(personaId, text).catch(() => {});
   try {
     // One turn at a time per persona: the next one starts after this reply is saved, so it reads the whole chat in order.
-    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver) });
+    const result = await araAwareTurn(personaId, text, deliver, { inGroupChat, voice: !!voice, late: (r) => sendTurnResult(personaId, bot, chatId, r, text, deliver), say: (t) => sendTurnResult(personaId, bot, chatId, { text: t, spoken: t, footer: '', confirms: [], media: [] }, text, deliver) });
     console.log(`tg ${personaId}: reply ready in ${Math.round((Date.now() - started) / 1000)}s`);
     await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   } catch (e) {
@@ -350,10 +353,13 @@ async function handleMessages(personaId, bot, msgs) {
 // it" while that same turn finishes in the background; `late` sends its answer. No time limit. Every other persona (and A.R.A. in
 // the group chat) keeps the one-turn-at-a-time queue.
 let turnFn = runPersonaTurn; // tests swap it
-async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {} }) {
+async function araAwareTurn(personaId, text, deliver, { inGroupChat, voice, late = async () => {}, say = null }) {
   const AD = require('../araDesk');
   if (personaId !== 'ara' || inGroupChat || !AD.enabled()) {
-    return require('../turnQueue').serialize(personaId, async () => turnFn(personaId, text, deliver, { group: inGroupChat, voice }));
+    if (personaId === 'stephanie' && !inGroupChat) require('../followThrough').dropFollowUps(personaId);
+    if (!inGroupChat) require('../followThrough').heard(personaId);
+    const run = (o = {}) => turnFn(personaId, text, deliver, { group: inGroupChat, voice, ...o });
+    return require('../turnQueue').serialize(personaId, async () => (say && !inGroupChat && personaId !== 'ara' ? AD.held({ say, turn: run }) : run()));
   }
   return AD.converse({ text, late, turn: (o) => turnFn(personaId, text, deliver, { group: false, voice, ...o }) });
 }
@@ -432,7 +438,7 @@ module.exports.jarvisOutOfBand = jarvisOutOfBand;
 // Any persona's turn that didn't start from his message (a build he was waiting
 // on went live, server/featureRequests.js): it runs like a normal turn and goes
 // out on that persona's bot (A.R.A.'s if it has none), voice and all.
-async function personaOutOfBand(personaId, text) {
+async function personaOutOfBand(personaId, text, { quiet: silentOn = null } = {}) { // silentOn: a reply that means "nothing to say" is not sent (his standing orders)
   const id = tg.botFor(personaId) && tg.botFor(personaId).isConfigured() ? personaId : 'ara';
   const bot = tg.botFor(id);
   if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false;
@@ -442,7 +448,24 @@ async function personaOutOfBand(personaId, text) {
     const muted = await sendSpoken(id, bot, chatId, String(t).slice(0, 1500), text);
     return deliver(muted ? `${t}\n\n${muted}` : t);
   };
-  const result = await runPersonaTurn(personaId, text, deliver);
+  const ft = require('../followThrough'), follow = String(text).startsWith(ft.FOLLOW_PREFIX);
+  // Her second try at an older question waits for a newer one and never talks over it (followThrough.SINCE).
+  const quiet = follow ? ft.QUIET : silentOn, silent = (r) => !!r && (r.silent || (!!quiet && quiet.test(String(r.text || ''))));
+  let began = Date.now(), result = await turnFn(personaId, text, deliver, { quiet });
+  if (silent(result)) return true;
+  // He wrote while it ran: that answer comes first, then this one is looked at again in its light.
+  for (let n = 0; n < 2 && follow && result && !(result.media || []).length && !(result.confirms || []).length && ft.heardSince(personaId, began); n++) {
+    await ft.untilFree(personaId);
+    began = Date.now();
+    result = await turnFn(personaId, `${text}${ft.SINCE(result.text)}`, deliver, { quiet });
+    if (silent(result)) return true;
+  }
+  // Coming back with nothing is worse than not coming back: one more real try, then it is logged, not sent.
+  if (follow && result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) {
+    result = await turnFn(personaId, ft.HOLLOW_ROUND(result.text, text), deliver, { quiet });
+    if (silent(result)) return true;
+    if (result && !(result.media || []).length && !(result.confirms || []).length && ft.hollow(result.text)) { console.error(`follow through failed: ${personaId}: came back twice with nothing ("${String(result.text || '').slice(0, 80)}"), not sent`); return false; }
+  }
   await sendTurnResult(personaId, bot, chatId, result, text, deliver);
   return true;
 }

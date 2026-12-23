@@ -14,9 +14,15 @@
 // node server/scripts/test-chat-route.js.
 const express = require('express');
 
-const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.)[^\]]*\]\s*/;
+const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH )[^\]]*\]\s*/;
 const isAlert = (c) => OWN.test(String(c || ''));
 const unmark = (c) => String(c || '').replace(OWN, '').trim();
+// Work a teammate handed over is remembered, never shown as talk in that persona's chat (owner, 2026-12-22).
+const HANDED = /^\[(IN THE EMPIRE GROUP CHAT|A HAND-OFF)/;
+async function handed(persona, limit = 6) {
+  const { rows } = await q("SELECT content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 AND (content LIKE '[IN THE EMPIRE GROUP CHAT%' OR content LIKE '[A HAND-OFF%') ORDER BY ts DESC, id DESC LIMIT $3", [persona, Date.now() - 36 * 3600e3, limit]);
+  return rows.filter((r) => HANDED.test(r.content)).map((r) => String(r.content)).reverse();
+}
 const DUP_MS = 2 * 60 * 1000;
 
 let db = null;
@@ -29,8 +35,8 @@ function validPersona(id) {
 
 // Newest `limit` conversation rows (alerts left out), oldest first.
 async function thread(persona, limit = 40) {
-  const { rows } = await q(`SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 AND content NOT LIKE '[SENT ON YOUR OWN%' AND content NOT LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%' ORDER BY ts DESC, id DESC LIMIT $2`, [persona, limit]);   // left out in the query, so a run of alerts never leaves the chat empty
-  return rows.filter((r) => !isAlert(r.content)).slice(0, limit).reverse()
+  const { rows } = await q(`SELECT id, role, content, ts FROM tg_messages WHERE persona = $1 AND content NOT LIKE '[SENT ON YOUR OWN%' AND content NOT LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH %' AND content NOT LIKE '[IN THE EMPIRE GROUP CHAT%' AND content NOT LIKE '[A HAND-OFF%' ORDER BY ts DESC, id DESC LIMIT $2`, [persona, limit]);   // left out in the query, so a run of alerts never leaves the chat empty
+  return rows.filter((r) => !isAlert(r.content) && !HANDED.test(r.content)).slice(0, limit).reverse()
     .map((r) => ({ id: Number(r.id), role: r.role === 'user' ? 'user' : 'assistant', content: String(r.content || ''), ts: Number(r.ts) || 0 }));
 }
 
@@ -114,5 +120,6 @@ router.post('/:persona', async (req, res) => {
   } catch (e) { console.error('chat failed: save:', e.message); res.status(500).json({ error: e.message }); }
 });
 
-router._test = { importMessages, isAlert, unmark, thread, alerts, add, setDb: (x) => { db = x; } };
+router._test = { importMessages, isAlert, unmark, thread, alerts, handed, add, setDb: (x) => { db = x; } };
+router.thread = thread;   // the executive meeting and the money fixer read his chat with it
 module.exports = router;

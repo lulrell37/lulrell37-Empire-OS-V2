@@ -29,7 +29,7 @@ const express = require('express');
 const crypto = require('crypto');
 
 const TALK_WAIT_MS = 25000;
-const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH A\.R\.A\.)[^\]]*\]\s*/;
+const OWN = /^\[(SENT ON YOUR OWN|YOU SENT THIS TO MR\. BURRUS THROUGH )[^\]]*\]\s*/;
 
 let deps = null;
 const d = () => deps || {
@@ -63,6 +63,7 @@ const talks = new Map(); // id -> { done, reply, footer, error, at }
 function sweepTalks() { const old = Date.now() - 60 * 60e3; for (const [k, v] of talks) if (v.at < old) talks.delete(k); }
 
 async function runTalk(persona, text, { call = false, onLate = null } = {}) {
+  require('../newestWord').hear(text, persona);
   const tg = d().tg();
   const botId = tg.botFor(persona) && tg.botFor(persona).isConfigured() ? persona : 'ara';
   const bot = tg.botFor(botId);
@@ -97,7 +98,7 @@ async function feed(since, limit = 100) {
   const errors = {};
   const { rows } = await d().query(
     `SELECT id, persona, content, ts FROM tg_messages
-      WHERE ts > $1 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH A.R.A.%')
+      WHERE ts > $1 AND (content LIKE '[SENT ON YOUR OWN%' OR content LIKE '[YOU SENT THIS TO MR. BURRUS THROUGH %')
       ORDER BY ts DESC LIMIT $2`, [since, limit],
   ).catch((e) => { errors.persona = e.message; return { rows: [] }; });
   let relayFrom = () => null;

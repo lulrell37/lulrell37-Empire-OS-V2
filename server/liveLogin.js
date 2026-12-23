@@ -128,6 +128,7 @@ async function tag(name, arg, { asked = '' } = {}) {
   if (arg && !toUrl(arg)) return `LOGIN_LINK: "${arg}" isn't a site I can open.`;
   const u = link(arg); if (!/^https:/.test(u)) return "LOGIN_LINK: the server doesn't know its own web address (PUBLIC_URL), so there is no link.";
   await (deps && deps.dm ? deps.dm(u, arg) : require('./telegram').botFor('ara').sendMessage(require('./telegram').OWNER_ID, `🔐 Sign in to ${arg || 'any site'} here. It works once, for 10 minutes:\n${u}`, { voice: false, log: false })); // voice: a link can't be read aloud; log: a sign-in link is never kept in a chat history
+  if (!(deps && deps.dm)) await require('./telegram').logOwn('ara', require('./telegram').OWNER_ID, `🔐 I sent him my one-time link to sign in to ${arg || 'a site'} with his own hands, so I can do what he asked there. (The link itself isn't kept.)`).catch(() => {});
   return `LOGIN_LINK: ✓ the link is in his chat with A.R.A.: he taps it, signs in to ${arg || 'the site he picks'} himself in your browser, and taps Done. Don't write the link or ask for his password.`;
 }
 const TOOL = ' - [LOGIN_LINK: instagram, or any site] — he wants to log you in somewhere, or a site needs HIM to sign in: he gets a one-time link, sees your browser live and signs in with his own hands; you never see the password. Any site. In the game it is the Logins app on his phone. [LOGINS] — which sites he has signed you in to.';

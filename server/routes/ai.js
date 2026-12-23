@@ -12,19 +12,10 @@ const serverLog = require('../serverLog');
 const r = express.Router();
 
 // Replit's edge gives up on an app request at ~300s and answers it with its own
-// 408. A subscription try that timed out (up to 240s) plus a metered fallback
-// with retries used to run past that, so the whole Claude call now lives inside
-// one budget: the subscription gets a slice, the API gets what's left, and a
-// call that still runs out comes back as a clean Anthropic-shaped error.
-const CLAUDE_BUDGET_MS = 280000;
-const SUB_BUDGET_MS = { plain: 90000, search: 150000 };
+// 408, so a Claude call has to end, one way or the other, well inside that.
+const SUB_BUDGET_MS = { plain: 200000, search: 270000 };
 
 const PROVIDERS = {
-  anthropic: {
-    base: 'https://api.anthropic.com',
-    envKey: 'ANTHROPIC_API_KEY',
-    headers: (k) => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01' }),
-  },
   openai: {
     base: 'https://api.openai.com',
     envKey: 'OPENAI_API_KEY',
@@ -54,6 +45,7 @@ r.all('/:provider/*', async (req, res) => {
   let sttBody = null;
   const isStt = req.params.provider === 'openai' && req.method === 'POST' && req.params[0] === 'v1/audio/transcriptions';
   if (isStt) sttBody = await readBody(req);
+  if (req.params.provider === 'anthropic') return claudeTurn(req, res);
   const p = PROVIDERS[req.params.provider];
   if (!p) return res.status(404).json({ error: 'unknown provider: ' + req.params.provider });
   const xai = req.params.provider === 'xai';
@@ -72,20 +64,15 @@ r.all('/:provider/*', async (req, res) => {
 
   const hasBody = !['GET', 'HEAD'].includes(req.method);
 
-  // Claude persona turns go to the Claude subscription first (CLAUDE_SUBSCRIPTION=on);
-  // the metered API below only sees them when the subscription is at its usage
-  // limit, can't carry the request (images), or fails before replying.
-  const claudeCall = req.params.provider === 'anthropic' && req.method === 'POST';
   // Grok / OpenAI chat turns: a reasoning model can think in silence long enough
   // for Replit's edge to drop the request ("Internal Server Error" on the phone),
-  // so they get the same keep-alive as Claude. Audio, uploads etc. stay piped.
+  // so they get the same keep-alive as Claude (claudeTurn). Audio, uploads etc. stay piped.
   const chatCall = req.method === 'POST' && ['xai', 'openai'].includes(req.params.provider)
     && /^v1\/(chat\/completions|responses)$/.test(upstreamPath);
-  const holdBody = claudeCall || chatCall || (xai && hasBody);
+  const holdBody = chatCall || (xai && hasBody);
   // Only ONE reader may consume the request. The old code always opened a web
-  // stream on it and then, for Claude, read it again with readBody — any body
-  // over ~64 KB (every real app turn) never finished, so Claude calls hung until
-  // the edge answered 408 / "Internal server error".
+  // stream on it and then read it again with readBody — any body over ~64 KB
+  // (every real app turn) never finished, so calls hung until the edge answered 408.
   // A.R.A.'s voice from the app and on calls: words only, so no cue is read out loud (2026-12-21; works with the app he already has).
   if (req.params.provider === 'elevenlabs' && req.method === 'POST' && upstreamPath.startsWith(`v1/text-to-speech/${require('../personas').personaVoiceId('ara')}`)) {
     const raw = await readBody(req);
@@ -104,53 +91,19 @@ r.all('/:provider/*', async (req, res) => {
   res.on('close', () => { if (!recorded) record(res.statusCode < 400 && res.writableFinished, res.writableFinished ? res.statusCode : `${res.statusCode} (closed early — app hung up or edge cut it)`); });
 
   try {
-    // Anthropic having a bad second (500 / 529 overloaded / 503) used to land on
-    // the phone as "Claude error: Internal server error" and kill the turn. Hold
-    // the body so the call can be retried — nothing has gone back to the app yet.
     if (holdBody) {
       body = await readBody(req);
       rec.uploadMs = Date.now() - t0;
       rec.bytes = body.length;
       let streaming = false;
       try { const j = JSON.parse(body.toString('utf8')); streaming = !!j.stream; rec.model = j.model; rec.stream = streaming; } catch {}
-      if (claudeCall || chatCall) stopKeepAlive = streaming ? keepAliveSse(res) : keepAlive(res);
+      if (chatCall) stopKeepAlive = streaming ? keepAliveSse(res) : keepAlive(res);
     }
-
-    if (claudeCall && upstreamPath === 'v1/messages' && subscriptionAvailable()) {
-      if (await trySubscription(body, req, res)) return;
-    }
-    const deadline = t0 + CLAUDE_BUDGET_MS;
 
     let upstream;
-    let netErr = null;
     // The app's Grok calls: his subscription only, never a metered key (owner, 2026-12-21).
     if (xai) upstream = await xaiViaSubscription(url, req.method, headers, body, upstreamPath, rec);
-    if (!upstream) for (let attempt = 0; ; attempt++) {
-      // Only Claude calls get the deadline; it covers waiting for the reply to
-      // start, not a stream that's already flowing back to the app.
-      const ctrl = claudeCall ? new AbortController() : null;
-      const left = claudeCall ? deadline - Date.now() : 0;
-      if (claudeCall && left <= 0) throw Object.assign(new Error('out of time'), { name: 'BudgetError' });
-      const timer = ctrl && setTimeout(() => ctrl.abort(), left);
-      upstream = await fetch(url, {
-        method: req.method,
-        headers,
-        body,
-        signal: ctrl ? ctrl.signal : undefined,
-        duplex: hasBody && !Buffer.isBuffer(body) ? 'half' : undefined,
-      }).catch((e) => {
-        if (ctrl && ctrl.signal.aborted) throw Object.assign(new Error('out of time'), { name: 'BudgetError' });
-        if (!claudeCall || attempt >= 3) throw e;
-        netErr = e;
-        return null;
-      }).finally(() => clearTimeout(timer));
-      const retry = claudeCall && attempt < 3 && (!upstream || upstream.status >= 500)
-        && deadline - Date.now() > 30000;
-      if (!retry) { if (!upstream) throw netErr; break; }
-      console.warn(`ai proxy: anthropic ${upstream ? upstream.status : 'network error'} — retry ${attempt + 1}/3`);
-      if (upstream && upstream.body) await upstream.body.cancel().catch(() => {});
-      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
-    }
+    if (!upstream) upstream = await fetch(url, { method: req.method, headers, body, duplex: hasBody && !Buffer.isBuffer(body) ? 'half' : undefined });
     stopKeepAlive();
     if (!upstream.ok) {
       // Keep what the provider said: it's the evidence [AI_ERRORS] shows.
@@ -192,12 +145,8 @@ r.all('/:provider/*', async (req, res) => {
     // down (every persona then got "Internal server error" while it restarted).
     stopKeepAlive();
     const secs = Math.round((Date.now() - t0) / 1000);
-    record(false, e.name === 'BudgetError' ? 504 : req.aborted ? 'app hung up' : 502, e.message);
+    record(false, req.aborted ? 'app hung up' : 502, e.message);
     if (req.aborted || e.message === 'aborted') return console.warn(`ai proxy: app closed the request after ${secs}s`, req.params.provider);
-    if (e.name === 'BudgetError') {
-      console.error(`ai proxy: claude ran out of time after ${secs}s`);
-      return sendJson(res, 504, { type: 'error', error: { type: 'timeout_error', message: `Claude took too long (${secs}s) — try again` } });
-    }
     console.error(`ai proxy failed after ${secs}s`, req.params.provider, e.message);
     sendJson(res, 502, { type: 'error', error: { type: 'proxy_error', message: 'proxy failed: ' + e.message } });
   }
@@ -284,16 +233,54 @@ function readBody(req) {
   });
 }
 
+// A Claude turn from the app: his Claude subscription and nothing else, no metered Anthropic key (owner, 2026-12-23: "remove
+// anthropic api out the code"). When Claude is at its limit or down, the error goes back before any text, and the app answers
+// that turn on Grok: the apps he already has do that for an error that says "billing", so it says there is no billing key.
+async function claudeTurn(req, res) {
+  const path = req.params[0] || '', t0 = Date.now();
+  if (req.method !== 'POST' || path !== 'v1/messages') return res.status(404).json({ type: 'error', error: { type: 'not_found_error', message: 'only v1/messages is served, on the Claude subscription' } });
+  const rec = { provider: 'anthropic', method: 'POST', path, ua: req.get('user-agent') || '', bytes: Number(req.get('content-length')) || null };
+  let stop = () => {}, out;
+  try {
+    const raw = await readBody(req);
+    rec.uploadMs = Date.now() - t0; rec.bytes = raw.length;
+    let b; try { b = JSON.parse(raw.toString('utf8')); } catch { return res.status(400).json({ type: 'error', error: { type: 'invalid_request_error', message: 'the request was not JSON' } }); }
+    rec.model = b.model; rec.stream = !!b.stream;
+    stop = b.stream ? keepAliveSse(res) : keepAlive(res);
+    out = subscriptionAvailable() ? await trySubscription(b, res) : { error: 'at its usage limit or logged out' };
+  } catch (e) {
+    out = { error: e.message };
+    if (req.aborted || e.message === 'aborted') { stop(); serverLog.recordAi({ ...rec, ok: false, status: 'app hung up', detail: '', ms: Date.now() - t0 }); return; }
+  }
+  stop();
+  serverLog.recordAi({ ...rec, ok: !out.error, status: out.error ? 503 : 200, detail: out.error ? String(out.error).replace(/\s+/g, ' ').slice(0, 300) : '', ms: Date.now() - t0 });
+  if (!out.error || out.sent) return;
+  console.error(`ai proxy: claude subscription failed (${out.error})`);
+  sendJson(res, 503, { type: 'error', error: { type: 'overloaded_error', message: `Claude subscription unavailable, no billing key: ${String(out.error).slice(0, 160)}` } });
+}
+
+// The subscription takes words only. A picture is looked at first (vision.js) and what's in it goes in its place.
+async function describeImages(messages) {
+  if (!Array.isArray(messages)) return messages;
+  const out = [];
+  for (const m of messages) {
+    const pics = Array.isArray(m.content) ? m.content.filter((c) => c.type === 'image' && c.source && c.source.type === 'base64') : [];
+    if (!pics.length) { out.push(m); continue; }
+    const words = m.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+    const seen = await require('../vision').lookAtImages(pics.map((p) => ({ mime: p.source.media_type, data: Buffer.from(p.source.data, 'base64') })), words || 'Describe this.');
+    out.push({ ...m, content: [...m.content.filter((c) => !pics.includes(c)), { type: 'text', text: `[He attached ${pics.length > 1 ? `${pics.length} pictures` : 'a picture'}. What is in ${pics.length > 1 ? 'them' : 'it'}:]\n${seen}` }] });
+  }
+  return out;
+}
+
 // Answer a Messages API request from the subscription, in the same shape the
-// API would (SSE events when `stream`, else a message JSON). Returns false —
-// having sent nothing — when the request doesn't fit or the subscription fails
-// before any text, so the caller forwards it to the metered API instead.
-async function trySubscription(raw, req, res) {
-  let b;
-  try { b = JSON.parse(raw.toString('utf8')); } catch { return false; }
+// API would (SSE events when `stream`, else a message JSON). Returns {} once it
+// has answered, or { error } (with `sent` when text had already gone out).
+async function trySubscription(b, res) {
   const tools = b.tools || [];
-  if (tools.some((t) => !String(t.type || '').startsWith('web_search'))) return false;
-  if (!toCliPrompt(b.system, b.messages)) return false;
+  if (tools.some((t) => !String(t.type || '').startsWith('web_search'))) return { error: 'it can only search the web, no other tools' };
+  b = { ...b, messages: await describeImages(b.messages) };
+  if (!toCliPrompt(b.system, b.messages)) return { error: 'it takes words and pictures only' };
 
   const model = b.model || 'claude-sonnet-5';
   const ctrl = new AbortController();
@@ -322,23 +309,20 @@ async function trySubscription(raw, req, res) {
       signal: ctrl.signal,
       onText: b.stream ? (t) => { start(); sse({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } }); } : undefined,
     });
-    if (b.stream) { start(); endStream(); return true; }
+    if (b.stream) { start(); endStream(); return {}; }
     sendJson(res, 200, {
       id: 'msg_sub', type: 'message', role: 'assistant', model,
       content: [{ type: 'text', text }], stop_reason: 'end_turn',
       usage: { input_tokens: 0, output_tokens: 0 },
     });
-    return true;
+    return {};
   } catch (e) {
-    if (e.name === 'AbortError') { if (!res.headersSent) res.end(); return true; }
-    if (!started) {
-      console.error(`ai proxy: claude subscription failed (${e.message}) — using the metered API`);
-      return false;
-    }
+    if (e.name === 'AbortError') { if (!res.writableEnded) res.end(); return { error: 'the app closed it', sent: true }; }
+    if (!started) return { error: e.message };
     // Text already reached the app — close the message out rather than restart it.
     console.error(`ai proxy: claude subscription failed mid-reply (${e.message})`);
     endStream();
-    return true;
+    return { error: e.message, sent: true };
   }
 }
 

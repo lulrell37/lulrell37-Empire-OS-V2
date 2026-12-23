@@ -24,10 +24,24 @@ const turns = new Map(); // id -> { what, startedAt }
 let seq = 0;
 function begin(text, now = Date.now()) {
   const id = ++seq;
-  turns.set(id, { id, what: short(text), startedAt: now, doing: false, notes: [] });
+  turns.set(id, { id, what: short(text), startedAt: now, doing: false, notes: [], did: [] });
   return id;
 }
-const end = (id) => { turns.delete(id); };
+const recent = []; // what finished in the last 20 minutes, with what it did
+const end = (id) => { const t = turns.get(id); turns.delete(id); if (t && t.did.length) { recent.push({ ...t, endedAt: Date.now() }); if (recent.length > 6) recent.shift(); } };
+// What the turn carrying on in the background has really sent, run and found so far. The one talking to him never saw it (owner,
+// 2026-12-22: she had sent him the GoDaddy sign-in link from the background, and told him from the front it was "a mistake").
+function did(id, out) {
+  const t = turns.get(id); if (!t) return;
+  for (const x of String(out || '').split(/\n\n+/)) { const s = x.replace(/\s+/g, ' ').trim(); if (s && !/^\[/.test(s)) t.did.push(s.length > 420 ? `${s.slice(0, 419)}…` : s); }
+  t.did = t.did.slice(-12);
+}
+const trail = (t) => (t.did.length ? `\n"${t.what}", so far:\n${t.did.map((x) => `- ${x}`).join('\n')}` : '');
+// '' when nothing of hers is running or just ran
+function knows(skip = 0, now = Date.now()) {
+  const l = [...others(skip), ...recent.filter((t) => now - t.endedAt < 20 * 60e3)].map(trail).filter(Boolean).join('\n').slice(0, 5000);
+  return l ? `[WHAT YOU YOURSELF DID IN THE BACKGROUND JUST NOW: you did this, on purpose, for what he asked. If he asks what something is or why you sent it, the reason is here: tell him what it's for. Never call it a mistake, and never say something isn't confirmed or ask him for it when it is here.${l}]` : '';
+}
 // The oldest running full turn, or null.
 // A turn that has been "running" for over STALE_MS is a hung one: it no longer makes every later message a front-desk reply.
 const STALE_MS = 30 * 60e3;
@@ -55,23 +69,17 @@ function frontDeskBlock(onJob, now = Date.now()) {
 // What counts as doing, not talking.
 const DOING = new Set(['RELAY_TO', 'BROWSE', 'DEEP_RESEARCH', 'TRANSCRIBE', 'CLIP_SCAN', 'RAW_EDIT', 'STYLE_LEARN', 'NEWS_NOW', 'BREAKING_NOW', 'WOKE_READ', 'THEORY_NOW', 'TALON_RUN', 'TALON_UPDATE', 'STOCK_DESK', 'MORNING_BRIEF', 'MONDAY_SCRIPTS', 'DELEGATE', 'PROJECT_START', 'SITE_LOGIN', 'ARTWORK', 'DESIGN', 'PRINTIFY_PRODUCT', 'PRINTIFY_SAMPLES', 'PRINTIFY_MOCKUPS']);
 const FREE = new Set(['TOOLS', 'ARA_TASK_NOTE', 'STOP_JOBS', 'JOBS']); // opening a tool list or steering work isn't a round of work
+const LIGHT = /^(?:QUIZ|LESSON|COURSE|ROADMAP|SPELLING)_/; // S.T.E.P.H.A.N.I.E. grading or keeping her place is talking, not work
 // names: the tags of this round; round: how many rounds of lookups this turn has had, this one included.
 function needsDoing(names, round = 1) {
-  const real = names.filter((n) => !FREE.has(n));
+  const real = names.filter((n) => !FREE.has(n) && !LIGHT.test(n));
   if (!real.length) return false;
   return real.some((n) => DOING.has(n)) || real.filter((n) => n === 'SEARCH_WEB').length > 1 || real.length > 3 || round > 1;
 }
 
 // Only what is true at that second: it has started and the answer will come.
-const ON_IT = [
-  "I'm on it. Keep talking to me, I'll tell you the second it's done.",
-  "On it now. I'm still right here if you need anything else.",
-  "Already working on it. I'll come back to you with it.",
-  "I've got it, working on it now. What else is on your mind?",
-  "Give me a little bit on that one. I'm doing it now, and I'm still here.",
-  "Doing it now. You'll hear from me as soon as I have it.",
-  "That's in motion. Go ahead and talk to me while I handle it.",
-];
+// Short, and she says it out loud (owner, 2026-12-22: "ara doesn't speak on her message where I delegate something anymore").
+const ON_IT = ["I'm on it.", 'On it now.', 'Working on it.', "I'm on it, one sec.", 'Doing it now.'];
 let lastLine = -1;
 function onIt() { let i; do i = Math.floor(Math.random() * ON_IT.length); while (i === lastLine); lastLine = i; return ON_IT[i]; }
 
@@ -91,6 +99,7 @@ const BOOT = `${Date.now()}`;
 // Returns the turn's own result, or { text: "I'm on it…", passed: id } the moment it became work.
 async function converse({ text, turn, late, doingNow = false, savedAsk = false }) {
   const busy = others(0);
+  require('./followThrough').heard('ara'); // an older follow-up of hers never talks over his newer message
   const id = begin(text), me = turns.get(id);
   let pass; const passed = new Promise((r) => { pass = r; });
   const onDoing = () => {
@@ -120,6 +129,13 @@ async function converse({ text, turn, late, doingNow = false, savedAsk = false }
   })().catch((e) => console.error(`ara desk failed: ${e.message}`));
   const said = first.said || onIt();
   return { text: said, spoken: said, footer: '', confirms: [], media: [], passed: id };
+}
+
+// Every other persona, the same thing he sees with her (owner, 2026-12-23: "just reuse for all personas"): the moment it's real work
+// they say "I'm on it" and the bar is in their chat; the answer comes when it's done. One thing at a time, in their own queue.
+function held({ say, turn }) {
+  let said = '';
+  return turn({ onDoing: () => { if (said) return null; said = onIt(); Promise.resolve().then(() => say(said)).catch((e) => console.error(`ara desk failed: saying "on it": ${e.message}`)); return { said, id: 0 }; } });
 }
 
 // [ARA_TASK_NOTE: number | what he said]: his own words go to the work that is running.
@@ -165,4 +181,4 @@ async function sheBuilds(asked) {
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); }, _setDeps: (d) => { deps = d; } };
+module.exports = { held, LIGHT, did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };

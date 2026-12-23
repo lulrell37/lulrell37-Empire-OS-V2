@@ -143,7 +143,7 @@ async function answer(asked) {
       else if (k && it.kind === 'retry') {
         const all = await W.list(); const w = all && all[it.id];
         if (!w) { done.push(`kept "${it.title}": couldn't find it to run again`); continue; }
-        const nw = await W.start({ kind: w.kind, title: w.title, task: w.task, branch: w.branch || '', owner: w.owner === 'ara' ? 'ara' : '' });
+        const nw = await W.start({ kind: w.kind, title: w.title, task: w.task, branch: w.branch || '', owner: w.owner === 'ara' ? 'ara' : '', askedBy: w.askedBy || '' });
         done.push(`kept "${it.title}": running it again now${nw && nw.slot ? ` (slot ${nw.slot})` : ''}`);
       } else if (k && it.kind === 'queued') { await W.holdJob(it.id, null); done.push(`kept "${it.title}": it goes ahead tonight as soon as there's room`); }
       else if (k && it.kind === 'running') done.push(`kept "${it.title}": still running, it carries on`);

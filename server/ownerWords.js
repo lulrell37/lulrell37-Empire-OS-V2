@@ -6,6 +6,7 @@
 //   * "don't push yet", "did you push it?", "what's waiting to push?" and "don't cancel that" passed;
 //   * bot-sent turns other than the two the gates knew ([A HAND-OFF…], a worker's question, the group
 //     frame) and pasted documents counted as his words.
+// (His standing orders, server/autos.js, run as bot-sent turns; `autos.hisOrder` hands the gates his words there.)
 // `own()` returns only his words ('' for anything that isn't his); `says()` is a sentence-level verb check
 // that skips questions, negations and conditionals. Pure code, no AI. node server/scripts/test-owner-words.js
 // Since 2026-12-11 (Build Scope: no phrase-matching for his intent) the gates ask `intentJudge.orders()` instead, by meaning;

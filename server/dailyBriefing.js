@@ -8,7 +8,7 @@
 // runs first that day wins and the other no-ops.
 //
 // Runs on claudeText's chain (subscription, Anthropic, Grok), so no single key is required
-// (2026-12-04: it used to be skipped silently without ANTHROPIC_API_KEY). DAILY_BRIEFING=off forces off.
+// (2026-12-04: it used to be skipped silently without a metered key). DAILY_BRIEFING=off forces off.
 // Every failure logs "daily briefing failed: <kind>: why" so the sentinel sees it.
 const { query } = require('./db');
 

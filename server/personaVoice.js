@@ -88,6 +88,8 @@ function ttsChunks(text, max = TTS_CHUNK) {
 async function elevenLabsOgg(voiceId, text, { flat = false, personaId = '' } = {}) {
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key || !voiceId) return null;
+  text = require('./voiceCues').noEmoji(text).trim(); // whatever path it came by, no emoji is ever read out
+  if (!text) return null;
   const tiers = EL_LADDER.filter((t, i) => i === EL_LADDER.length - 1 || !elRejected.has(t.model))
     .map((t) => (flat ? { ...t, cues: false, settings: FLAT_SETTINGS }
       : personaId === 'ara' ? { ...t, settings: ARA_SETTINGS[t.model] || t.settings } : t));

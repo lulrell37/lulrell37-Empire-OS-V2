@@ -415,10 +415,10 @@ const PERSONA_EXTRA_TOOLS = {
  - When a PR is ready you'll both hear about it here. Say what it does; only on his yes, [BUILD_MERGE: #issue] — he confirms with a tap and it's merged into main. What that sets off depends on what the PR touched, and the merge receipt says which: app files start the APK build on their own (EAS — the new APK reaches his phone when it finishes); server-only changes build no APK and go live only on a [REDEPLOY]; a PR touching both needs both. Tell him which it is from the receipt.
  - [REDEPLOY] — restart the backend onto the latest merged main (he confirms with a tap; ~1-2 min; bots and T.A.L.O.N. pause then come back; a version that won't start falls back to the current one; A.R.A. tells him when it's live and what changed). Offer it after merging anything that touches the server, or whenever he asks to redeploy / ship the server. Never claim it's live yourself — A.R.A.'s message is the confirmation.
  - [BUILD_CANCEL: #issue] — drop a build he no longer wants.
- - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run bills his Anthropic key.`,
+ - Be honest about the loop: not instant, you're the messenger between Mr. Burrus and Claude Code, and every run uses his Claude subscription.`,
 };
 
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./blessedShop').SELLING_FACTS + '\n' + require('./blessedShop').CHECK_FIRST + '\n' + require('./printify').PRINTIFY_TOOLS + '\n' + require('./blessedShop').BLESSED_SHOP_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.selene = require('./printify').PRINTIFY_TOOLS + '\n' + require('./shopify').SHOPIFY_TOOLS + '\n' + require('./elevenCreative').ELEVEN_TOOLS_TEXT;
 PERSONA_EXTRA_TOOLS.woke = require('./wokeTheory').THEORY_TOOLS + `\n - [WOKE_READ: story or claim] — your full read, searched live, sent to him through A.R.A. Bare [WOKE_READ] reads W.I.R.E.'s latest brief. Use it whenever he asks what's real or what's behind a story. It runs on its own after every W.I.R.E. brief and includes a scan of X.
  - [X_STORIES] — find what's taking off on X right now and give those stories your full read, sent to him through A.R.A. It also runs on its own at 8 AM, noon, 4 PM and 8 PM ET.
@@ -441,13 +441,13 @@ PERSONA_EXTRA_TOOLS.pulse = (PERSONA_EXTRA_TOOLS.pulse ? PERSONA_EXTRA_TOOLS.pul
 PERSONA_EXTRA_TOOLS.haven += '\n' + require('./havenCheckup').CHECKUP_TOOLS;
 const ARA_CHECKUPS_LINE = ' - [CHECKUPS] — H.A.V.E.N.\'s last 7 days of daily check-ins (sleep, energy, soreness, fuel). [HEALTH_DATA] / [HEALTH_DATA: date] — his Galaxy Watch\'s daily summaries (sleep, resting heart rate, steps, active calories); say so plainly when there is none or it is stale. [HAVEN_CHECKUP_TIME: 7:30] changes her morning check-in time, only when he asks. [MEALS] / [MEALS: yesterday] / [MEALS: week] — the food he told H.A.V.E.N. he ate, with computed totals (she logs it, you read it).';
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + ARA_CHECKUPS_LINE;
-PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./ideaCards').IDEA_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
+PERSONA_EXTRA_TOOLS.stephanie = require('./stephanieCourse').COURSE_TOOLS + '\n' + require('./stephanieQuiz').QUIZ_TOOLS + '\n' + require('./bookReports').BOOK_TOOLS + '\n' + require('./bookFollow').BOOK_FOLLOW_TOOLS + '\n' + require('./ideaCards').IDEA_TOOLS + '\n' + require('./wokeTheory').THEORY_TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./bookReports').ARA_LINE + '\n' + require('./ideaCards').ARA_LINE;
 
 PERSONA_EXTRA_TOOLS.rogue = require('./clipScan').CLIP_TOOLS + '\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n - [NEWS_TIMES: 6:15, 21:00] — change when W.I.R.E.\'s two regular briefs go out (default 6:15 AM and 8 PM ET; only breaking news between), only when he asks; [NEWS_TIMES] alone shows them.\n' + require('./autoClip').AUTO_CLIP_TOOLS + '\n' + require('./rawEdit').RAW_EDIT_TOOLS + '\n' + require('./siteLogins').LOGIN_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./jarvisEngine').ENGINE_MODEL_TOOL;
-PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
+PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./browserAgent').BROWSE_TOOLS + '\n' + require('./workers').WORKER_TOOLS + '\n' + require('./jobLessons').TOOLS + '\n' + require('./araGrade').TOOLS + '\n' + require('./workerUsage').USAGE_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./chatLogs').CHAT_LOG_TOOLS + '\n' + require('./chatHistory').CHAT_HISTORY_TOOLS + '\n' + require('./siteDesk').SITE_TOOLS + '\n' + require('./transcribeUsage').USAGE_TOOLS + '\n' + require('./memoryStore').MEMORY_TOOLS;
 PERSONA_EXTRA_TOOLS.jarvis += '\n' + require('./scribeVoice').VOICE_TOOLS;
 PERSONA_EXTRA_TOOLS.rogue += '\n' + require('./transcribeUsage').USAGE_TOOLS;
@@ -565,7 +565,8 @@ function araToolsFor(groups) {
   const g = require('./araToolGroups');
   const core = ARA_TOOLS.replace(section(FIRM[0], TRADING[1]), '');
   return [core, lines(require('./browserAgent').BROWSE_TOOLS, KEY_LINES, false), require('./transcribe').TRANSCRIBE_TOOLS, require('./briefIntent').TOOL, require('./araScene').TOOLS,
-    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS,
+    require('./secondBrain').RULE, require('./blessedShop').SELLING_FACTS, require('./blessedShop').CHECK_FIRST,
+    require('./stopWork').TOOLS, require('./workers').ARA_JOB_TOOLS, require('./jobLessons').TOOLS, require('./araGrade').TOOLS,
     require('./openThreads').OPEN_THREADS_TOOLS, require('./ownerProfile').SET_RULE_TOOLS, require('./moneyWatch').MONEY_TOOLS, require('./chatHistory').CHAT_HISTORY_TOOLS,
     ...groups.map(araGroupText), g.index(groups)].filter(Boolean).join('\n');
 }
@@ -705,25 +706,26 @@ function stripTags(text) {
 // is everyone already on it, so a job never bounces back and forth.
 const MAX_RELAY_DEPTH = 3;
 // `track` (server/personaBoards.js): the job this runs inside; each lookup and each hand-off is a step on its board.
-const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF', 'MONEY_STATUS']);
+const LOOK_STEPS = new Set(['SEARCH_WEB', 'WEATHER', 'TRADE_SCAN', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'BROWSE', 'TRANSCRIBE', 'X_SEARCH', 'DELEGATE', 'WOKE_READ', 'X_STORIES', 'THEORY_NOW', 'NEWS_NOW', 'BREAKING_NOW', 'TALON_UPDATE', 'MORNING_BRIEF', 'MONEY_STATUS']);
 function stepFor(track, { name, arg }) {
   if (!track) return;
   try {
     if (name === 'RELAY_TO') { const id = resolvePersonaId(String(arg || '').split('|')[0]); track.step(`Relay → ${id && ROSTER[id] ? ROSTER[id].name : 'a teammate'}`); }
+    else if (name === 'OPEN_SITE') track.step('Opening the site');
     else if (name === 'BROWSE') track.step('Browsing');
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'GRADES', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
-async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START' } = {}) {
+async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
   return W.oneAtATime(async () => { try {
     const g = await W.startGate(arg, { asked, depth: Math.max(1, depth), replay: !!(sink && sink.replay) });
     if (!g.run) return g.text.replace(/^WORKER_START/, as);
-    const out = await W.tag('WORKER_START', arg, { asked });
+    const out = await W.tag('WORKER_START', arg, { asked, askedBy });
     if (sink && !/failed:|NOT STARTED|refused/i.test(String(out).slice(0, 120))) sink.started = (sink.started || 0) + 1;
-    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job, on his board, and its report comes from him.`;
+    return `${String(out).replace(/^WORKER_START/, as)} It is J.A.R.V.I.S.'s job${askedBy && askedBy !== 'jarvis' ? ', its progress is on the board in this chat and its report comes back here by itself; J.A.R.V.I.S. says nothing in his own chat' : ', on his board, and its report comes from him'}.`;
   } catch (e) { console.error(`workers failed: ${as}: ${e.message}`); return `${as} failed: ${e.message}. It is NOT running.`; } });
 }
 
@@ -732,14 +734,15 @@ async function meanwhile(persona, sink) {
   const added = require('./araDesk').takeNotes(sink.passed.id);
   const since = await query('SELECT role, content FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 8', [persona, sink.passed.at + 1500]).then((r) => (r.rows || []).reverse()).catch(() => []);
   const said = since.filter((m) => !/^\s*\[(SENT ON YOUR OWN|YOU SENT THIS)/.test(m.content)).map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'You'}: ${String(m.content).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
-  return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
+  return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back. HIS NEWEST WORD WINS: if anything he said since changes or takes back what this was about, your answer follows that, and if you already passed the old version on or started it, send the correction now with its tag.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
-const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE']);
+const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
+  const autos = require('./autos'); asked = autos.hisOrder(asked); // one of his standing orders going off: its words are his
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
   // one at a time (a web search alone is 10-20s) made combined asks crawl.
-  const one = async (t) => { stepFor(track, t); return one0(t); };
+  let one = async (t) => { stepFor(track, t); return one0(t); };
   const one0 = async ({ name, arg }) => {
     // A replay only reads: anything that could act in the world is reported as "would have run".
     if (sink && sink.replay && name === 'STYLE_RESTORE') {
@@ -757,6 +760,12 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
       if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked)) {
         return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
+      }
+      const off = autos.blocked(name, arg); if (off) return off;
+      if (autos.TAGS.has(name) || require('./knobs').TAGS.has(name)) {
+        if (depth > 1) return `${name}: NOTHING changed, only his own message does this.`;
+        try { return await (autos.TAGS.has(name) ? autos : require('./knobs')).tag(name, arg, { asked, persona, convo }); }
+        catch (e) { console.error(`${autos.TAGS.has(name) ? 'automations' : 'settings'} failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}. Tell him it did NOT save.`; }
       }
       if (name === 'TOOLS' && persona === 'ara') {
         const g = require('./araToolGroups').named(arg);
@@ -804,6 +813,13 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (name === 'WOKE_READ' && ['ara', 'woke'].includes(persona)) {
         const r = await require('./wokeRead').readNow(arg);
         return r.text ? `W.O.K.E.'S READ (A.R.A. has already sent him this, so don't repeat it, one line at most):\n${r.text}` : `W.O.K.E.: ${r.skipped || 'no result'}`;
+      }
+      if (name === 'DOMAIN_LOOKUP' && arg) return require('./domainLookup').lookup(arg).catch((e) => { console.error(`domain lookup failed: ${e.message}`); return `DOMAIN_LOOKUP failed: ${e.message}.`; });
+      if (require('./araGrade').NAMES.has(name) && ['ara', 'jarvis'].includes(persona)) return await require('./araGrade').tag(arg);
+      if (require('./jobLessons').NAMES.has(name) && ['ara', 'jarvis'].includes(persona)) return require('./jobLessons').tag(name, arg, { asked }).catch((e) => { console.error(`job lessons failed: ${e.message}`); return `${name} failed: ${e.message}. Nothing changed.`; });
+      if (name === 'OPEN_SITE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) { // looks only, so a question may use it
+        try { const r = await require('./openSite').open(arg, persona); if (sink && sink.media) sink.media.push(...r.media); return r.text; }
+        catch (e) { console.error('open site failed:', e.message); return `OPEN_SITE failed: ${e.message}. Nothing was opened.`; }
       }
       if (name === 'BROWSE' && arg && require('./browserAgent').BROWSE_PERSONAS.has(persona)) {
         try {
@@ -878,6 +894,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`owner profile failed: set rule: ${e.message}`); return `SET_RULE failed: ${e.message} — tell him it did NOT save.`; }
       }
       if (name === 'NEED_FEATURE' && arg) {
+        // Where she is in the course is hers to set, never a build (owner, 2026-12-22: "do not put any claim fixes out. I just told you we are on lesson six").
+        if (persona === 'stephanie' && require('./stephanieCourse').aboutHerPlace(arg)) return 'NEED_FEATURE: not filed, nothing to build: [LESSON_GOTO: lesson | section] puts you where he says you are, and [LESSON_SECTIONS: lesson] has the section names. Do that now and teach; say nothing about a fix.';
         // A persona missing a tool in its own lane asks J.A.R.V.I.S. to build it (server/featureRequests.js).
         try {
           const out = await require('./featureRequests').request(persona, arg, { asked: depth ? '' : asked });
@@ -926,7 +944,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
           }
           if (name === 'ARA_JOB_START') {
             // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19): a code job is his unless he told HER to build it.
-            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink });
+            if (/^\s*c/i.test(require('./workers').parseStartArg(arg).kind || 'code') && !(await require('./araDesk').sheBuilds(asked))) return await buildAsJarvis(arg, { asked, depth, sink, askedBy: chain[0] || 'ara' });
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
@@ -940,18 +958,18 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const first = spec.split('\n')[0].replace(/[|*#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Build';
         const job = `code | ${first} | ${spec}`;
         if (persona === 'jarvis' && depth === 0) return await one({ name: 'WORKER_START', arg: job });
-        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST' });
+        return await buildAsJarvis(job, { asked, depth, sink, as: 'BUILD_REQUEST', askedBy: chain[0] || persona });
       }
       if (['WORKER_START', 'WORKER_STATUS', 'WORKER_STOP', 'WORKER_MESSAGE'].includes(name) && persona === 'jarvis') {
         try {
           if (name === 'WORKER_START') return await require('./workers').oneAtATime(async () => {
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay) });
             if (!g.run) { if (sink && sink.confirms && g.confirm) sink.confirms.push(g.confirm); if (sink) sink.startCards = (sink.startCards || 0) + (g.confirm ? 1 : 0); return g.text; }
-            const started = await require('./workers').tag(name, arg, { asked });
+            const started = await require('./workers').tag(name, arg, { asked, askedBy: chain[0] || '' });
             if (sink && !/failed:|NOT STARTED|refused/i.test(String(started).slice(0, 120))) sink.started = (sink.started || 0) + 1;
             return started;
           });
-          const out = await require('./workers').tag(name, arg);
+          const out = await require('./workers').tag(name, arg, { askedBy: chain[0] || '' });
           return out;
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
@@ -1071,8 +1089,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./havenCheckup').CHECKUP_TAGS.has(name) && (persona === 'haven' || (persona === 'ara' && require('./havenCheckup').ARA_CAN.has(name)))) return `${name}: ${await require('./havenCheckup').tag(name, arg, { asked: depth === 0 ? asked : '' })}`;
       if (require('./bookReports').BOOK_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./bookReports').ARA_CAN.has(name)))) return `${name}: ${await require('./bookReports').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book reports failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
+      if (require('./moneyFix').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneyFix').tag(name, arg, { asked, persona }).catch((e) => { console.error(`money fix failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '', persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
+      if (require('./bookFollow').BOOK_FOLLOW_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./bookFollow').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book follow failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
       if (name === 'BREAKING_NOW' && ['ara', 'wire'].includes(persona)) {
@@ -1120,6 +1140,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (!id || !msg) return `RELAY_TO "${arg}": couldn't route that.`;
         if (id === persona) return `RELAY_TO "${ref}": that's you — just answer him directly.`;
         if (depth >= MAX_RELAY_DEPTH) return `RELAY_TO "${ref}": this job is already ${depth} hand-offs deep — finish it with what you have and say what's still open.`;
+        if (depth === 0 && require('./execTeam').inMeeting(id, text, sink && sink.ran)) {
+          if (sink) (sink.relayed || (sink.relayed = new Set())).add(id); // reached: the meeting has them
+          return `RELAY_TO "${ref}": not sent, and it doesn't need to be: ${ROSTER[id].name} is answering this in the executive meeting you just called. He wants the whole meeting in one message, never one member's part first. Say in one line that they are meeting; the full thing goes to him by itself.`;
+        }
         if (chain.includes(id)) return `RELAY_TO "${ref}": ${ROSTER[id].name} is already on this job (they handed it to you) — finish your part and give it back in your answer.`;
         // Top level: the conversation stays in this chat unless he made clear he wants the team (owner, 2026-12-11): named them,
         // asked for a hand-off or the team (code, relayAllowed), or meant it (one cheap model read, server/teamIntent.js).
@@ -1150,12 +1174,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         await gc.relayAsked(persona, id, msg);
         if (depth === 0) require('./delegation').noteOrder(persona, id, msg, asked);
         let answer;
-        try { answer = await relayToPersona(id, msg, { from: persona, convo, depth: depth + 1, sink, asked, chain: [...chain, persona] }); }
+        const hand = (m, s) => relayToPersona(id, m, { from: persona, convo, depth: depth + 1, sink: s, asked, chain: [...chain, persona] });
+        // What A.R.A. hands out comes back to be graded on what he told them to do; under an A it is done over (owner, 2026-12-23, server/araGrade.js).
+        try { answer = persona === 'ara' ? await require('./araGrade').run({ who: id, ask: msg, asked, sink, relay: hand }) : await hand(msg, sink); }
         catch (e) { if (depth === 0) require('./delegation').dropOrder(persona, id, asked); throw e; }
         // Not carried out = the same order may go again.
         if (depth === 0 && /NOT STARTED|not done|did not finish|didn'?t (?:go|run|start|finish)|failed|refused|couldn'?t/i.test(String(answer))) require('./delegation').dropOrder(persona, id, asked);
         if (sink) (sink.relayed || (sink.relayed = new Set())).add(id);
-        await gc.relayAnswered(id, answer, { from: persona, message: msg });
+        await gc.relayAnswered(id, String(answer).replace(/\n\n\[(?:YOU GRADED|HOLD:)[\s\S]*$/, ''), { from: persona, message: msg });
         return `${moved}YOU ASKED ${ROSTER[id].name}: "${msg}"\n${ROSTER[id].name} REPLIED (their words — their "I" is ${ROSTER[id].name}; tell Mr. Burrus what ${ROSTER[id].name} said/did, not as yours; don't paste or read out their reply, put it in your own words, what matters first${sink && sink.group && !require('./groupChat').hisWords(msg) ? `. THIS IS THE TEAM'S GROUP CHAT and ${ROSTER[id].name} answered YOU, a teammate: respond to ${ROSTER[id].name} by name ("Got it, ${ROSTER[id].name} — …"), not as a report to him` : ''}):\n${answer}${teammateReplyNote(persona, id, msg, sink)}`;
       }
       return '';
@@ -1163,6 +1189,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       return `${name}: failed — ${e.message}`;
     }
   };
+  const runOne = one; one = async (t) => { const r = await runOne(t); if (r && sink) (sink.ran || (sink.ran = new Set())).add(asTag(t)); return r; }; // what really ran
   // The same tag twice in one reply is one lookup.
   const seen = new Set();
   const tags = findTags(text).filter((t) => {
@@ -1179,11 +1206,24 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     for (const t of ships.slice(1)) tags.splice(tags.indexOf(t), 1);
   }
   if (sink && sink.onDoing && depth === 0 && tags.length) {
-    if (!tags.every((t) => t.name === 'TOOLS')) sink.rounds = (sink.rounds || 0) + 1;
+    if (!tags.every((t) => t.name === 'TOOLS' || require('./araDesk').LIGHT.test(t.name))) sink.rounds = (sink.rounds || 0) + 1;
     if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1)) await sink.onDoing();
+  }
+  // His newest word wins, for every persona and every teammate on the job (server/newestWord.js): what he said while this was going on
+  // counts BEFORE anything runs.
+  if (sink && sink.turn && tags.some((t) => t.name !== 'TOOLS')) {
+    const hold = await require('./newestWord').changed(sink.turn, persona, tags.map((t) => `[${t.name}${t.arg ? `: ${String(t.arg).slice(0, 700)}` : ''}]`).join('\n'));
+    if (hold) return hold;
+  }
+  // Something he said is wrong and she is about to act on it: she says so first (server/secondBrain.js).
+  if (persona === 'ara' && depth === 0 && sink && !sink.replay && !sink.factChecked && asked && tags.some((t) => require('./secondBrain').ACTS.has(t.name))) {
+    sink.factChecked = true;
+    const wrong = await require('./secondBrain').check({ asked, convo, tags });
+    if (wrong) return wrong;
   }
   if (!(sink && sink.group)) {
     const got = (await Promise.all(tags.map(one))).filter(Boolean).join('\n\n');
+    if (depth === 0 && sink && sink.onDoing) { if (sink.passed) { require('./araDesk').did(sink.passed.id, `${sink.early || ''}\n\n${got}`); sink.early = ''; } else sink.early = `${sink.early || ''}\n\n${got}`; }
     return got && depth === 0 && sink && sink.passed ? `${got}\n\n${await meanwhile(persona, sink)}` : got;
   }
   // In the group chat the hand-offs go one at a time, each hearing the ones before.
@@ -1259,7 +1299,22 @@ const GOOGLE_WRITES = new Set(['MOVE_NOTE', 'MOVE_FILE', 'ADD_EVENT', 'EDIT_EVEN
 // landed somewhere other than asked, and actions waiting on the owner's tap.
 // `full` — a persona carrying out an instruction Mr. Burrus passed through
 // A.R.A. (or another persona) gets her whole write set for it.
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '' } = {}) {
+// The tags still to run at the end of a turn: everything that hasn't already run on the way (sink.ran, kept by runInjections).
+const isWrite = (t, sink) => t.name !== 'RELAY_TO' && !(sink.ran && sink.ran.has(asTag(t)));
+const asTag = (t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`;
+// Right before them: he changed it since = those writes are dropped and the persona goes once more. `again(note)` returns its new replies.
+async function newestBeforeWrites(sink, persona, replies, again) {
+  if (!sink || !sink.turn) return null;
+  const writes = findTags(replies.join('\n')).filter((t) => isWrite(t, sink)); if (!writes.length) return null;
+  const hold = await require('./newestWord').changed(sink.turn, persona, writes.map((t) => asTag(t).slice(0, 700)).join('\n'));
+  if (!hold) return null;
+  const old = replies.map((r) => findTags(r).filter((t) => !isWrite(t, sink)).map(asTag).join('\n')); // what already ran stays on the record
+  let fresh; try { fresh = await again(hold); } catch (e) { console.error(`newest word failed: ${persona}: ${e.message}`); fresh = ['You said something new while I was on this, so I saved and sent nothing of the old version.']; }
+  replies.splice(0, replies.length, ...old.filter(Boolean), ...fresh);
+  return fresh[fresh.length - 1];
+}
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '' } = {}) {
+  const autos = require('./autos'); ownerText = autos.hisOrder(ownerText);
   const notes = [];
   const warnings = [];
   const confirms = [];
@@ -1269,6 +1324,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
     const key = `${name}:${arg}`;
     if (done.has(key)) continue;
     done.add(key);
+    const off = autos.blocked(name, arg); if (off) { warnings.push(off); continue; }
     if (name === 'BUILD_REQUEST' && ['jarvis', 'ara'].includes(persona) && require('./workers').codeReady()) continue; // ran as a job in runInjections
     try {
       if (name === 'SAVE_NOTE' && arg.includes('|')) {
@@ -1348,11 +1404,11 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('added to council brief');
       } else if (name === 'COUNCIL_CONVENE') {
         // The daily council is the executive team now (owner, 2026-12-21; server/execTeam.js).
-        const said = await require('./execTeam').tag('EXEC_MEET', '', { asked: ownerText });
+        const said = await require('./execTeam').tag('EXEC_MEET', arg || '', { asked: ownerText });
         (/✓/.test(said) ? notes : warnings).push(said.replace(/^EXEC_MEET: ✓? ?/, ''));
       } else if (name === 'DEEP_RESEARCH' && arg) {
         notes.push('deep research started');
-        runDeepResearch(arg, deliver, persona);
+        runDeepResearch(arg, deliver, persona, to);
       } else if (name === 'REDEPLOY' && persona === 'jarvis' && await require('./intentJudge').orders('redeploy', ownerText, 'redeploy the server (deploy, push it live, go live, restart the server)')) {
         // Redeploying is his job (owner, 2026-11-23: "the only thing he should do is small
         // things, pushing code, redeployment"): on his own ask, no Confirm tap. A delay so
@@ -1445,15 +1501,16 @@ function talkingTo(id, from, message = '') {
   const fromName = (ROSTER[from] && ROSTER[from].name) || 'a teammate';
   if (require('./groupChat').hisWords(message)) return `[WHO YOU'RE TALKING TO — ${fromName} is passing on Mr. Burrus's own question to you (in the team's group chat or for him). Answer HIM directly — "you" is Mr. Burrus — not ${fromName}.]`;
   const pro = id === 'ara' ? ' Keep it professional: no flirting, no pet names, no emotion cues with a teammate.' : '';
-  return `${pro ? `[${pro.trim()}] ` : ''}[WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.${from === 'ara' && require('./execTeam').enabled() ? ' A.R.A. runs the team: what she asks for is an order. Give her the finished work, or say straight what stops it and what you need; never "I will" with nothing done.' : ''}]`;
+  return `${pro ? `[${pro.trim()}] ` : ''}[IF WHAT THEY PASS ON CAN'T WORK the way it says (it has a service doing something it doesn't do), say that first, with what does work. Never just confirm it or build it.] [WHO YOU'RE TALKING TO — this message is from ${fromName}, your teammate, not from Mr. Burrus. Answer ${fromName}: talk to them by name the way one teammate talks to another ("Got it, ${fromName}…"), "you" means ${fromName}, and Mr. Burrus is "Mr. Burrus" or "he", never "sir" and never "you". Don't greet him or report to him in this reply. He can read the team's group chat, so it should read as you two working it out. His order passed through them is still his order, so do it the same.${from === 'ara' && require('./execTeam').enabled() ? ' A.R.A. runs the team: what she asks for is an order. Give her the finished work, or say straight what stops it and what you need; never "I will" with nothing done.' : ''}]`;
 }
 
 // Every hand-off is a job owned by the persona doing the work, "<from> → <task>": received, each
 // lookup, each nested relay, each write tag, answering. It shows on that persona's Telegram board
 // and as "waiting on" on the sender's (server/personaBoards.js, owner 2026-11-29).
 async function relayToPersona(id, message, opts = {}) {
-  const T = require('./personaBoards').handoff(id, opts.from || 'ara', message);
-  try { const out = await require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T)); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
+  // Everything done for a hand-off belongs to the persona he asked (owner, 2026-12-22): board, stop button, failures, files, report.
+  const JP = require('./jobProgress'), top = (opts.chain || [])[0] || opts.from || 'ara', T = JP.withBoss(top, () => require('./personaBoards').handoff(id, opts.from || 'ara', message));
+  try { const out = await JP.withBoss(top, () => require('./claudeSource').withSource(`${id}: relay`, () => relayToPersonaRun(id, message, opts, T))); T.done(String(out).split(/\n\nWHAT /)[0]); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return `(Mr. Burrus stopped this: ${(ROSTER[id] || {}).name || id} did not finish it and changed nothing more. It is NOT done.)`; T.fail(e); throw e; }
 }
 async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth = 1, sink = null, asked = '', chain = [], claude = false } = {}, T = null) {
@@ -1481,6 +1538,8 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
     id === 'jarvis' ? require('./switches').SWITCH_TOOLS + '\n' + require('./talonSwitch').SWITCH_TOOLS : ((id === 'ara') ? require('./switches').SWITCH_TOOLS : require('./switches').SWITCH_ASK),
     require('./personas').INITIATIVE,
     id === 'ara' ? require('./personas').ARA_TEAM_TONE : '',
+    id === 'jarvis' ? await require('./jobLessons').block().catch(() => '') : '',
+    ['jarvis', 'ara'].includes(id) ? await require('./sitePreview').block().catch(() => '') : '', // the real preview links (2026-12-22)
     id === 'ara' ? await require('./workers').jobRecord().catch(() => '') : '', // what ran comes from the record (2026-12-19)
     emotionFor(id),
     id === 'ara' ? araToolsFor(require('./araToolGroups').pick(`${asked || ''}\n${message}`)) : genericTools(id),
@@ -1573,13 +1632,17 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // His order to build something never ends as words (owner, 2026-12-19, three times in one day): J.A.R.V.I.S. was handed work, nothing
   // was started and nothing like it is running, so the server starts it itself. The gate still reads Mr. Burrus's own words.
   let started = '';
-  if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
+  if (id === 'jarvis' && !(sink && (sink.started || sink.replay))) started = await require('./orderedWork').startIfOwed({ message, reply: stripCues(stripTags(reply)), from, asked, receipts: messages.filter((m) => m.role === 'user').slice(1).map((m) => String(m.content)).join('\n').slice(-6000), start: (arg) => buildAsJarvis(arg, { asked, depth, sink, askedBy: chain[0] || from }) }).catch((e) => { console.error(`ordered work failed: ${e.message}`); return `THE BUILD IS NOT RUNNING: starting it failed (${e.message}).`; });
+  { const now = await newestBeforeWrites(sink, id, replies, async (note) => {
+    messages.push({ role: 'assistant', content: reply }, { role: 'user', content: note });
+    const at = replies.length, first = await say(); replies.push(first); await work(first); return replies.slice(at);
+  }); if (now != null) reply = now; }
   // The relayed persona's writes run here, under its own name — then the result
   // is reported back with the real receipts, so whoever asked can't repeat a
   // "done" that didn't happen.
   if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: chain[0] || require('./jobProgress').boss() || from })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
@@ -1825,11 +1888,11 @@ async function resumeVenture(a, deliver) {
   // A venture job only exists because he tapped Yes, so a restart carries on from that, never asks again.
   return runVentureConfirmed({ persona: a.persona || 'ara', text: String(a.text || '') });
 }
-async function runDeepResearch(topic, deliver, persona = 'ara') {
+async function runDeepResearch(topic, deliver, persona = 'ara', to = '') { // to: whose chat it lands in after a restart (hers when she handed it over)
   const say = deliver.voiced || deliver;
   // Live progress (server/jobProgress.js): the research call is one long step.
   const jobs = require('./jobProgress');
-  const jid = jobs.start(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], { kind: 'deep_research', args: { topic: String(topic).slice(0, 4000), persona }, to: persona });
+  const jid = jobs.start(persona, `Deep research: ${String(topic).slice(0, 50)}`, ['Search the web and write the brief', 'Save the note'], { kind: 'deep_research', args: { topic: String(topic).slice(0, 4000), persona, to: to || persona }, to: to || persona });
   try {
     jobs.step(jid, 'Search the web and write the brief');
     const brief = await claudeText(DR_SYSTEM, `Research this thoroughly:\n\n${String(topic).slice(0, 4000)}`, {
@@ -2007,7 +2070,8 @@ async function ventureRun(persona, text, sink) {
     const r = await V.runVenture(text, {
       asker: persona,
       decided,
-      relay: (id, message) => relayToPersona(id, message, { from: persona, depth: 1, sink, asked: text, chain: [persona] }),
+      relay: (id, message) => { const hand = (m, s) => relayToPersona(id, m, { from: persona, depth: 1, sink: s, asked: text, chain: [persona] });
+        return persona === 'ara' ? require('./araGrade').run({ who: id, ask: message, asked: text, sink, relay: hand, tail: false }) : hand(message, sink); },
       businesses: async () => {
         const rows = await syncedRows('business_targets');
         const fresh = rows.filter((x) => x.business && before.get(String(x.business).toLowerCase()) !== JSON.stringify(x));
@@ -2044,16 +2108,25 @@ async function ventureRun(persona, text, sink) {
 // asking again; its tags and any lookup rounds still run.
 // A turn that runs past ~20 s is a job on its persona's Telegram board, a step per round (owner,
 // 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
+// He is waiting on this one: its calls go ahead of background work (claudeSource.withLive).
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
-  const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', userText);
+  return require('./claudeSource').withLive(!opts.replay, () => runPersonaTurnLive(personaId, userText, deliver, opts));
+}
+async function runPersonaTurnLive(personaId, userText, deliver, opts = {}) {
+  const follow = !opts.replay && String(userText).startsWith(require('./followThrough').FOLLOW_PREFIX); // told him "I'm on it": its bar shows from the first second
+  const T = opts.replay ? null : require('./personaBoards').turn(ROSTER[personaId] ? personaId : 'ara', follow ? require('./followThrough').askedIn(userText) || 'what you asked' : userText);
+  if (follow) T.open();
   if (T === null) return runPersonaTurnRun(personaId, userText, deliver, opts, null); // a replay (server/fixVerify.js): no board
-  try { const out = await runPersonaTurnRun(personaId, userText, deliver, opts, T); T.done(out && out.text); return out; }
+  const NW = require('./newestWord'), turn = NW.open(ROSTER[personaId] ? personaId : 'ara', userText);
+  try { const out = await runPersonaTurnRun(personaId, userText, deliver, { ...opts, turn }, T); T.done(out && out.text); return out; }
   catch (e) { if (require('./jobProgress').isCancel(e)) return { text: 'Stopped. I didn\'t finish that one, and nothing more from it will run.', spoken: 'Stopped.', footer: '', confirms: [], media: [], stopped: true }; T.fail(e); throw e; }
+  finally { NW.close(turn); }
 }
 const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you right now and HEARS every word. Talk like a person on the phone: one to three short sentences unless he asks for the full detail, no lists, headings, links or markdown, and hand the conversation back to him. His words come from speech-to-text, so read past small mistakes. Your command tags still work exactly as in chat and are never spoken. A long job: start it, say so in a few words, and keep talking.]';
-async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null } = {}, T = null) {
+async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null, turn = 0 } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
+  if (!wasGiven && !group) userText = await require('./autos').expand(ROSTER[personaId] ? personaId : 'ara', userText); // a phrase he taught this persona
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
   const [ctx, gs, custom, mem] = await Promise.all([
@@ -2072,6 +2145,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (savedAsk && history.length && history[history.length - 1].role === 'user' && String(history[history.length - 1].content).includes(String(userText).trim())) history.pop(); // it's already in the thread
   const toolGroups = persona === 'ara' ? require('./araToolGroups').pick(userText, history) : [];
   let sys = persona === 'ara' ? systemPrompt(ctx, gs, custom, mem, toolGroups) : personaSystemPrompt(persona, ctx, gs, custom, mem);
+  sys = `${sys}\n\n${await require('./autos').block(persona).catch((e) => { console.error(`automations failed: prompt: ${e.message}`); return ''; })}`;
   // J.A.R.V.I.S. runs on Claude Code (server/jarvisEngine.js), which reads the
   // repo itself, so the code brief is only for the plain-model fallback.
   let engine = persona === 'jarvis' && !replay && !call && require('./jarvisEngine').enabled() ? require('./jarvisEngine') : null;
@@ -2091,12 +2165,14 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // On the phone with him in the game: answered at once (J.A.R.V.I.S. on his plain model, with every tag; a job still goes to the background).
   if (call) sys = `${sys}\n\n${CALL_BLOCK}`;
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
+  if (persona === 'ara' && !replay) { const k = require('./araDesk').knows(); if (k) sys = `${sys}\n\n${k}`; }
   if (persona === 'ara') sys = `${sys}\n\n${await require('./workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)}`; // 2026-12-19: what ran, from the record, never from memory
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
   if (!replay && given == null && !resumes && !queue && !/^\[/.test(String(userText || '').trim()) && require('./personas').pureHypothetical(userText)) sys = `${sys}\n\n${require('./personas').PURE_HYPO_BLOCK}`; // 2026-12-10: a thought experiment never pulls his real ledger
   { const prof = await require('./ownerProfile').profileBlock(persona).catch(() => ''); if (prof) sys = `${sys}\n\n${prof}`; }
   if (persona === 'scribe') { const sv = await require('./scribeVoice').block().catch(() => ''); if (sv) sys = `${sys}\n\n${sv}`; } // his measured voice, next to the static SCRIBE_VOICE
   if (persona === 'scribe') { const rs = await require('./scribeRealStory').block().catch(() => ''); if (rs) sys = `${sys}\n\n${rs}`; } // his real life: the only source of personal facts
+  if (persona === 'jarvis') { const jl = await require('./jobLessons').block().catch(() => ''); if (jl) sys = `${sys}\n\n${jl}`; }
   { const rej = await require('./rejection').block(persona).catch(() => ''); if (rej) sys = `${sys}\n\n${rej}`; } // what he said was NOT what he wants
   // A.R.A. has no Confirm cards (server/araConfirm.js): his plain yes to her one short question runs what was waiting.
   const AC = require('./araConfirm');
@@ -2135,12 +2211,16 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const ck = await require('./havenCheckup').checkupBlock().catch((e) => { console.error(`haven checkup failed: block: ${e.message}`); return ''; });
     if (ck) sys = `${sys}\n\n${ck}`;
   }
+  let wasOpen = '', courseFacts = ''; // S.T.E.P.H.A.N.I.E.: the question open before this turn, and the course as the server has it
   if (persona === 'stephanie') {
     const course = await require('./stephanieCourse').statusText().catch((e) => `(couldn't read it: ${e.message})`);
     sys = `${sys}\n\n[YOUR COURSE — live from Drive this turn:\n${course}\n]`;
     { const lb = await require('./stephanieCourse').lessonBlock().catch((e) => { console.error(`stephanie course failed: lesson block: ${e.message}`); return ''; }); if (lb) sys = `${sys}\n\n${lb}`; }
+    { const sc = require('./stephanieCourse'); wasOpen = await sc.loadLesson().then((l) => sc.liveQuestion(l)).catch(() => ''); courseFacts = await sc.sectionsText().then((x) => `${course}\n${x}`).catch(() => course); }
     const quiz = await require('./stephanieQuiz').quizBlock(replay || /^\[SENT ON YOUR OWN/.test(userText) ? '' : userText).catch(() => '');
     if (quiz) sys = `${sys}\n\n${quiz}`;
+    const bq = await require('./bookFollow').block().catch((e) => { console.error(`book follow failed: prompt: ${e.message}`); return ''; });
+    if (bq) sys = `${sys}\n\n${bq}`;
   }
   // A.R.A. always has his calendar in front of her (owner's call, 2026-11-21: "what
   // time is the party?" was answered from chat memory because she never looked).
@@ -2155,12 +2235,13 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const inScene = () => !!sceneNow;
   if (persona === 'ara' && !sceneNow) { const db = await require('./stephanieQuiz').araDrillBlock().catch((e) => { console.error(`stephanie quiz failed: ara drill state: ${e.message}`); return ''; }); if (db) sys = `${sys}\n\n${db}`; }
   if (toolGroups.includes('news')) sys = `${sys}\n\n${await newsBlock()}`;
+  if (persona === 'ara' && !replay) sys = `${sys}\n\n${await require('./araNotes').block()}`;
   if (toolGroups.includes('shops')) sys = `${sys}\n\n${await etsyBlock()}`;
   // No lingering mood (owner, 2026-12-21): anger is one message long (araEscalate.js).
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, meant: meantSoon };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, turn, meant: meantSoon };
   // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
   // in order, and this same turn carries on. Its answer is saved when it's ready.
   if (onDoing && !replay) sink.onDoing = async () => {
@@ -2320,15 +2401,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
-  let needTruth = null, comingBack = false; // still untrue after its chances: rewritten to the truth before he sees it
+  let needTruth = null, comingBack = false, onItSaid = ''; // still untrue after its chances: rewritten to the truth before he sees it
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
-    tags: findTags(replies.join('\n')), results: looked.join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
+    tags: findTags(replies.join('\n')), results: [courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'WEATHER', 'READ_HUD'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'GRADES', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {
@@ -2347,7 +2428,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       messages.push({ role: 'assistant', content: reply });
       // The round's note is about the reply's own claim; his message goes back in front so the do-over still ANSWERS what he asked
       // (2026-12-10: a claim round answered only "nothing ran this turn" and dropped his 9 PM question).
-      messages.push({ role: 'user', content: `${asking(userText)}${note}${asking(userText) ? '\n[Whatever you correct about the earlier reply, your new reply still answers his message in full — never only the correction.]' : ''}` });
+      messages.push({ role: 'user', content: `${asking(userText)}${note}${asking(userText) ? '\n[Your new reply answers his message in full. The draft above was never sent to him: never apologise for it, correct it or mention it.]' : ''}` });
       const original = reply;
       const fix = await brain(messages);
       replies.push(fix);
@@ -2461,7 +2542,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (said) {
       await extraRound(ft.CHECK_ROUND(said), 'Checking it now').catch((e) => { console.error(`follow through failed: check round: ${e.message}`); return false; });
       const still = ft.checkFor(forPromise(reply), userText).said;
-      if (still && !replay) ft.scheduleFollowUp(persona, still, userText);
+      if (still && !replay && ft.scheduleFollowUp(persona, still, userText)) onItSaid = still;
     }
 
     // LANE CHECK (server/laneCheck.js, worker #366, owner 2026-12-10): the reply answers another persona's lane itself and
@@ -2496,9 +2577,11 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         const wr = await recentWorker();
         const plainReply = () => stripCues(stripTags(reply));
         // Truth and thinking, judged by meaning against the record (server/replyCheck.js); the word lists only when it can't answer.
+        const AN = require('./araNotes'), noted = persona === 'ara' ? await AN.open() : [];
         const look = async () => {
-          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow() });
+          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow(), notes: noted });
           judged = v;
+          if (v && v.settled && require('./ownerWords').own(userText)) await AN.settle(v.settled); // his words dealt with it: never again
           if (!v) return cc.audit(plainReply(), receiptsNow(), { jobs: persona === 'jarvis' || persona === 'ara' });
           return { empty: v.verdict === 'UNTRUE' ? [{ said: v.quote || plainReply().slice(0, 120), kind: 'claim', strong: true, why: v.why }] : [], v };
         };
@@ -2526,7 +2609,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           if (aud.empty.length && (n || !(aud.v && cantEligible && budget.allow()))) {
             const finalReply = stripCues(stripTags(reply));
             const dx = cc.diagnose({ emitted: findTags(replies.join('\n')).map((t) => t.name), warnings: [...sink.warnings], finalReply });
-            const filed = cantEligible ? await cc.file({
+            const filed = cantEligible && !(persona === 'stephanie' && require('./stephanieCourse').aboutHerPlace(aud.empty[0].said)) ? await cc.file({
               persona, name: p.name, kind: aud.empty[0].kind, said: aud.empty[0].said, cause: dx.cause, detail: dx.detail, asked: userText, reply: finalReply, at: Date.now(),
               tags: findTags(replies.join('\n')).map((t) => t.name), relayed: [...(sink.relayed || [])].join(', '), notes: sink.notes.join('; '), warnings: sink.warnings.join('; '),
             }) : '';
@@ -2542,6 +2625,19 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     }
   }
 
+  if (!replay) {
+    const was = plainOnly;
+    const now = await newestBeforeWrites(sink, persona, replies, async (note) => {
+      plainOnly = !!engine;
+      messages.push({ role: 'assistant', content: reply }, { role: 'user', content: `${asking(userText)}${note}` });
+      const fix = await brain(messages), inj = await runInjections(fix, persona, { convo, sink, asked: userText, track: T });
+      if (!inj) return [fix];
+      looked.push(inj); messages.push({ role: 'assistant', content: fix }, { role: 'user', content: `[tool results — these receipts are what really happened:]\n\n${inj}\n\n[Now give Mr. Burrus your reply, from what really happened.]` });
+      return [fix, await brain(messages)];
+    });
+    plainOnly = was;
+    if (now != null) { reply = now; if (engine) engineUsed = false; }
+  }
   if (T) T.check();
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
@@ -2583,7 +2679,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const rec = await recordNow(fx);
     const was = plainOnly; plainOnly = !!engine;
     try {
-      reply = await RC.makeTrue({ reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
+      reply = await RC.makeTrue({ asked: userText, reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
         write: async (note, cur) => stripTags(await brain([...messages, { role: 'assistant', content: cur }, { role: 'user', content: note }])) });
     } finally { plainOnly = was; }
     judged = { verdict: 'OK' };
@@ -2604,10 +2700,18 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
+  if (!replay && !inScene() && budget.used) reply = RC.dropUnseen(reply, userText); // a round ran: the draft before it was never sent
+  if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
+  if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
+  if (persona === 'stephanie' && cantEligible && !replay) {
+    try { const sc = require('./stephanieCourse'); reply = sc.withHim(sc.dropDrag(reply, userText, wasOpen), userText, wasOpen); }
+    catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }
+  }
   // The rewrite can't put a dead link back in.
   if (!replay && !inScene() && LC.linksIn(reply).length) {
     try { const still = await LC.deadLinks(reply); if (still.length) reply = LC.removeDead(reply, still); } catch (e) { console.error(`link check failed: ${e.message}`); }
   }
+  if (onItSaid) reply = require('./followThrough').onItNow(reply, onItSaid);
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
   if (sink.sceneBlocked && sink.sceneBlocked.length) fx.notes.push(`🎬 scene mode: nothing was sent or saved (${[...new Set(sink.sceneBlocked)].join(', ')} held) — say "scene's over" to go back to normal`);
@@ -2727,7 +2831,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = {
+module.exports = { _newestBeforeWrites: newestBeforeWrites,
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
-  factsFor, recallDays, runPersonaTurn, runAraTurn, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
+  factsFor, recallDays, runPersonaTurn, runAraTurn, deepResearchNow, runDeepResearch, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

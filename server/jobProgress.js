@@ -138,6 +138,11 @@ function touch(j, patch) {
 // meta (hand-offs and long turns, server/personaBoards.js): { kind: 'handoff'|'turn', from, noEnter }.
 // noEnter keeps the caller's async chain out of the job (a hand-off must not become the owner of
 // whatever the sender does next); a cut-off one is only a warning at boot, never a sentinel alert.
+// Whose chat a job belongs to (owner, 2026-12-22: "if ara delegates something I don't want the other persona to say anything in their
+// chat, it should just go back to the delegator"): everything that runs inside a hand-off carries `root`, the persona he asked.
+const bossCtx = new (require('async_hooks').AsyncLocalStorage)();
+const boss = () => bossCtx.getStore() || '';
+const withBoss = (id, fn) => bossCtx.run(boss() || String(id || '').toLowerCase(), fn);
 function start(persona, title, steps = [], resume = null, meta = null) {
   if (!enabled()) return null;
   load();
@@ -145,7 +150,8 @@ function start(persona, title, steps = [], resume = null, meta = null) {
   let attempts = 0;
   if (resume && resume.kind) { const k = keyOf(resume.kind, resume.args); attempts = carry.get(k) || 0; carry.delete(k); }
   jobs[id] = { resume: resume && resume.kind ? { kind: resume.kind, args: resume.args || {}, to: resume.to || '' } : undefined, attempts, id, persona: String(persona || 'ara').toLowerCase(), title: String(title || 'job').slice(0, 80), steps: steps.map((s) => String(s).slice(0, 60)).slice(0, 30), doneCount: 0, current: '', status: 'running', progress: 'Starting', percent: 0, reason: '', startedAt: Date.now(), endedAt: null, updatedAt: Date.now() };
-  if (meta && meta.kind) { jobs[id].kind = meta.kind; if (meta.from) jobs[id].from = String(meta.from).toLowerCase(); }
+  if (meta && meta.kind) { jobs[id].kind = meta.kind; if (meta.from) jobs[id].from = String(meta.from).toLowerCase(); if (meta.via) jobs[id].via = meta.via; }
+  const root = String((meta && meta.root) || boss()).toLowerCase(); if (root && root !== jobs[id].persona) jobs[id].root = root;
   jobs[id].percent = percentOf(jobs[id]);
   handles.set(id, { ctl: new AbortController(), children: new Set(), cleanups: [] });
   if (!(meta && meta.noEnter)) als.enterWith(id);
@@ -339,7 +345,7 @@ function boardLine(j, now = Date.now(), { noName = false } = {}) {
 // and the persona's name so the chip can say whose it is.
 async function forApp() {
   await load();
-  return shown().map((j) => ({
+  return shown().filter((j) => !j.via).map((j) => ({ // via: J.A.R.V.I.S.'s job on the asker's board; /workers already lists it
     id: 'job-' + j.id, kind: 'job', persona: j.persona, personaName: personaName(j.persona), title: j.title, status: j.status,
     step: j.doneCount || 0, progress: j.status === 'failed' || j.status === 'cancelled' ? j.reason : j.progress || '', percent: j.percent ?? null, current: j.current || '',
     plan: j.steps.map((name, i) => ({ name, done: j.status === 'done' || i < (j.doneCount || 0) })),
@@ -366,7 +372,7 @@ const RESUMERS = {
   raw_edit: (a) => require('./rawEdit').resumeEdit(a),
   style_learn: (a) => require('./rawEdit').resumeStyleLearn(a),
   venture: (a) => require('./personaRuntime').resumeVenture(a, async (t) => toOwner(a.persona || 'ara', t)),
-  deep_research: (a) => require('./personaRuntime').runDeepResearch(a.topic, async (t) => toOwner(a.persona || 'ara', t), a.persona || 'ara'),
+  deep_research: (a) => require('./personaRuntime').runDeepResearch(a.topic, async (t) => toOwner(a.to || a.persona || 'ara', t), a.persona || 'ara', a.to || ''),
 };
 
 const how = (j) => `${j.percent != null ? `${j.percent}%` : 'no steps'} done${j.current ? `, on "${j.current}"` : ''}`;
@@ -407,4 +413,4 @@ async function recover() {
 // For the redeploy receipt: what persona jobs are running and will resume.
 const runningLines = () => live().map((j) => `${personaName(j.persona)}'s "${j.title}" (${j.percent != null ? j.percent + '%' : 'starting'})${willResume(j) ? ' — resumes after the restart' : ' — cannot resume, ask again'}`);
 
-module.exports = { get: (id) => jobs[String(id)] || null, all: () => Object.values(jobs), setRequest, BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };
+module.exports = { withBoss, boss, get: (id) => jobs[String(id)] || null, all: () => Object.values(jobs), setRequest, BAR, personaName, asCancel, cancel, tag, find, listText, onCancel, signal, checkpoint, currentId, isCancel, JobCancelled, JOB_TOOLS, recover, runningLines, RESUMERS, resumeOn, _setDeps: (d) => { deps = d || {}; }, start, step, note, plan, done, fail, run, forApp, load, live, shown, boardLine, percentOf, enabled, KEEP, _reset: () => { handles.clear(); jobs = {}; seq = 0; loaded = null; saving = Promise.resolve(); }, _jobs: () => jobs, _flush: () => saving };

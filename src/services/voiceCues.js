@@ -86,8 +86,12 @@ const NAME_RES=SPOKEN_NAMES.map(n=>[
   new RegExp(`\\b${n.toUpperCase()}\\b`,'g'),
   n[0].toUpperCase()+n.slice(1),
 ]);
+// An emoji is for the eye: her voice read the heart at the end of a message out loud, "hike" (owner, 2026-12-22). Written as plain ranges,
+// because the phone's engine can't read \p{…}.
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{25A0}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]+|<3+(?!\d)/gu;
+export const noEmoji=(t)=>{const s=String(t||''),o=s.replace(EMOJI,' ');return o===s?s:o.replace(/[ \t]{2,}/g,' ').replace(/ +(?=[.,!?;:\n]|$)/g,'').replace(/(^|\n) +/g,'$1');};
 export function speakNames(text){
-  let s=String(text||'');
+  let s=noEmoji(text);
   for(const[dotted,caps,word]of NAME_RES){
     s=s.replace(dotted,(m,at,all)=>word+(m.endsWith('.')&&/^(\s*$|\s*\n|\s+[A-Z])/.test(all.slice(at+m.length))?'.':'')).replace(caps,word);
   }

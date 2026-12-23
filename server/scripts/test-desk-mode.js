@@ -89,7 +89,7 @@ const E = require('../jarvisEngine');
 
   // The gate on [WORKER_SHIP] and the no-tap [REDEPLOY] live in personaRuntime: check the source rules.
   const src = require('fs').readFileSync(require.resolve('../personaRuntime'), 'utf8');
-  assert.match(src, /name === 'WORKER_SHIP' && persona === 'jarvis'[\s\S]{0,250}intentJudge'\)\.orders\('push', asked/);
+  assert.match(src, /name === 'WORKER_SHIP' && persona === 'jarvis'[\s\S]{0,1400}intentJudge'\)\.orders\('push', asked/);
   assert.match(src, /name === 'REDEPLOY' && persona === 'jarvis'/);
   console.log('desk mode: all checks passed');
   process.exit(0);

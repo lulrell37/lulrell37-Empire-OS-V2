@@ -86,10 +86,11 @@ function d() {
     tell: async (text, owner = 'jarvis', opts) => {
       const tg = require('./telegram');
       // A.R.A.'s own jobs report from HER bot; everything else from J.A.R.V.I.S.'s (hers if he has none).
-      const id = owner === 'ara' && tg.botFor('ara') && tg.botFor('ara').isConfigured() ? 'ara' : tg.botFor('jarvis') && tg.botFor('jarvis').isConfigured() ? 'jarvis' : 'ara';
+      const ready = (x) => !!(tg.botFor(x) && tg.botFor(x).isConfigured());
+      const id = [owner, ...(owner === 'ara' ? ['jarvis'] : ['ara'])].find(ready) || 'ara';
       const bot = tg.botFor(id);
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send it on');
-      await bot.sendMessage(tg.OWNER_ID, id === 'jarvis' || owner === 'ara' ? text : `J.A.R.V.I.S.:\n${text}`, opts && opts.spoken ? { spoken: opts.spoken } : {});
+      await bot.sendMessage(tg.OWNER_ID, id === owner || owner === 'ara' ? text : `${require('./jobProgress').personaName(owner)}:\n${text}`, { ...(opts && opts.spoken ? { spoken: opts.spoken } : {}), ...(opts && opts.voice ? { voice: true } : {}) });
     },
     voice: async (spoken, owner = 'jarvis') => {
       const tg = require('./telegram');
@@ -181,7 +182,10 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '' }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '' }) {
+  // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
+  if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
+  if (askedBy === 'jarvis') askedBy = '';
   if (!enabled()) throw new Error('background jobs are switched off (WORKERS=off)');
   kind = /^b/i.test(kind) ? 'browse' : /^res/i.test(kind) ? 'research' : 'code';
   if (!String(task || '').trim()) throw new Error('a job needs its task');
@@ -204,10 +208,11 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   await load();
   if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy ? { askedBy } : {}) };
   await save();
-  boardKick();
+  boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
+  if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
   return list[id];
 }
 
@@ -215,7 +220,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
 // report to him is that brief, not a build report. No branch, commit or issue is ever made for it.
 async function runResearch(w, signal) {
   update(w, { progress: 'S.A.G.E. is researching it', step: 1 });
-  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '');
+  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '') + (w.rerunKind === 'grade' && w.rerunReason ? `\n\nThis is a second go. ${w.rerunReason}` : '');
   const aborted = new Promise((_, rej) => signal && signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }));
   const { brief, title, link } = await Promise.race([d().research(task, 'sage'), aborted]);
   return { status: 'done', result: String(brief || ''), note: { title, link: link || '' } };
@@ -256,19 +261,23 @@ function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); 
 // (personaBoards.js) and on GET /jobs, and stays off J.A.R.V.I.S.'s board and /workers.
 const ownerOf = (w) => (w && w.owner === 'ara' ? 'ara' : 'jarvis');
 const isAra = (w) => ownerOf(w) === 'ara';
+// Handed to J.A.R.V.I.S. by another persona, A.R.A. or anyone (owner, 2026-12-22): its board line, questions, files and report are in THAT persona's chat, never his.
+const herJob = (w) => !!w && !!w.askedBy && w.askedBy !== 'jarvis' && ownerOf(w) !== 'ara';
+const onHis = (w) => !isAra(w) && !herJob(w);
 function mirror(w) {
-  if (!isAra(w)) return;
+  const hers = herJob(w), who = hers ? w.askedBy : 'ara';
+  if (!isAra(w) && !hers) return;
   try {
     const J = require('./jobProgress');
     if (!J.enabled()) return;
     const live = w.jobId ? J._jobs()[w.jobId] : null;
-    const names = w.plan && w.plan.length ? w.plan.map((x) => x.name) : ['Starting', 'Working on it', 'Wrapping up'];
+    const names = w.plan && w.plan.length ? w.plan.map((x) => x.name) : w.status === 'queued' ? ['Waiting its turn'] : ['Starting', 'Working on it', 'Wrapping up'];
     const doneCount = w.plan && w.plan.length ? w.plan.filter((x) => x.done).length : (w.status === 'running' ? 1 : 0);
-    if (w.status === 'running') {
+    if (w.status === 'running' || (hers && w.status === 'queued')) {
       if (!live || live.status !== 'running') {
-        w.jobId = J.start('ara', w.title, names, null, { kind: 'background', noEnter: true });
+        w.jobId = J.start(who, hers ? `J.A.R.V.I.S.: ${w.title}` : w.title, names, null, { kind: 'background', noEnter: true, ...(hers ? { via: 'jarvis', root: who } : {}) });
         // "cancel" on her board's job stops the real job too (never a board line left behind a job still running).
-        if (w.jobId) J.onCancel(w.jobId, () => { stop(w.id, 'ara').catch(() => {}); });
+        if (w.jobId) J.onCancel(w.jobId, () => { (hers ? stopById(w.id) : stop(w.id, 'ara')).catch(() => {}); });
       }
       else J.plan(w.jobId, names, doneCount);
       if (w.jobId && w.progress) J.note(w.jobId, w.progress);
@@ -277,7 +286,7 @@ function mirror(w) {
       else if (w.status === 'stopped') J.cancel(w.jobId, 'owner');
       else J.fail(w.jobId, String(w.result || w.progress || w.status).slice(0, 200));
     }
-  } catch (e) { console.error(`workers failed: mirroring #${w.id} to A.R.A.'s board: ${e.message}`); }
+  } catch (e) { console.error(`workers failed: mirroring #${w.id} to ${who}'s board: ${e.message}`); }
 }
 
 // ── Progress ─────────────────────────────────────────────────────────────────
@@ -378,7 +387,7 @@ function armRerun(w) {
 }
 // He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
 async function rerunSwitchedOff(w) {
-  if (w.kind !== 'code' || !w.rerunAt) return false;
+  if (w.kind !== 'code' || !w.rerunAt || w.rerunKind === 'grade') return false; // that one finished; it is only being made better
   if (await require('./switches').isOn('worker_auto_rerun').catch(() => true)) return false;
   update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
@@ -402,17 +411,17 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
-    progress: dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
+    progress: dec.kind === 'grade' ? 'A.R.A. sent it back: doing it over' : dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
   });
   armRerun(w);
   if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
     update(w, { streakNoticed: true });
-    Promise.resolve().then(() => d().tell(R.noticeText(w, w.failReasons), ownerOf(w))).catch((e) => {
+    Promise.resolve().then(() => (herJob(w) ? throughHer(`J.A.R.V.I.S. on what you had me give him:\n\n${R.noticeText(w, w.failReasons)}`, { to: w.askedBy }) : d().tell(R.noticeText(w, w.failReasons), ownerOf(w)))).catch((e) => {
       console.error(`workers failed: auto rerun: couldn't send the notice for #${w.id}: ${e.message}`);
       require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
     });
   }
-  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
+  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'grade' ? 'after A.R.A. graded it' : dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
 }
 // true = the run was turned into a rerun (no report to him now).
 async function autoRerun(w, out, aborted) {
@@ -657,10 +666,13 @@ function photosIn(text) {
   return [...new Set([...String(text || '').matchAll(PHOTO_REFS)].map((m) => m[1].toLowerCase()).filter((n) => PHOTO_NAME.test(n)))].slice(0, 30);
 }
 const JOB_FILES_HOW = `
+[ANY SITE THAT WON'T LOAD FROM THIS COMPUTER: some sites turn GitHub's computers away. Open it from Mr. Burrus's own server instead: node scripts/jarvis-tool.js '[OPEN_SITE: https://…]' says whether it opens and what is on it. Never report a link as unconfirmed, or ask him to tap it, without trying that.]
 
 [FILES FOR HIS EYES: any image, screenshot, render, video or other file you want Mr. Burrus to SEE goes to his Google Drive, never to GitHub: no release, no commit, no artifact (the repo may be public). Upload each with: node scripts/job-upload.js <file> [more files] — it prints each file's Drive link (they land in My Drive › Empire OS Job Files › this job's title, private). Put every link in your report and name the folder. If the upload fails, say so in the report; do not fall back to GitHub for media. (Same thing by hand: curl -fsS -X POST -H "x-worker-token: $WORKER_TOOLS_TOKEN" --data-binary @<file> "$EMPIRE_URL/worker-upload/$WORKER?name=<file name>". Never print the token.) This overrides any other instruction here about putting media in a GitHub release.]
 
 [HIS EXACT ASK COMES FIRST (owner, 2026-12-17: "in the photo I sent you, I described what I want to fix, so what did you actually fix?"): the first line of what you did answers, in plain words, whether the EXACT thing he asked for or showed (his photo, his words) is now fixed or done — yes, partly, or no. If he sent a photo of a problem, show the same view after your change next to it before you say yes. Fixing something nearby, a general version of it, or a different cause is not his ask: if his exact problem isn't fixed, the report is PARTLY DONE or FAILED and says so first, never DONE.]
+
+[WHAT WENT WRONG IS LEARNED: when something you built was wrong, broke something else, or took more than one try, add one line per mistake near the end of your report: LESSON: what went wrong, and what to do instead next time. General words that help on any job; nothing private. No mistakes = no line.]
 
 [WHOLE JOB, NOTHING BROKEN (owner, 2026-12-21: "when he touches the code he breaks it or half does the job"):
 1. FIRST list every separate thing he asked for (his exact words arrive as a message right after your first action; the task text is a retelling). That list is the job. Do only that, all of it.
@@ -707,6 +719,7 @@ async function dispatch(w, base, branch, leg) {
   // Same for J.A.R.V.I.S.'s command tags (server/workerTools.js): one token per worker, kept across runs.
   const tools_token = w.toolsToken || await require('./workerTools').grantTools(w).catch((e) => { console.error(`workers failed: #${w.id} tools grant: ${e.message}`); return ''; });
   if (w.said) await require('./workerTools').sendToWorker(w.id, SAID_NOTE(w.said)).catch((e) => console.error(`workers failed: #${w.id} his words: ${e.message}`));
+  { const learned = await require('./jobLessons').forJob(w); if (learned) await require('./workerTools').sendToWorker(w.id, learned).catch((e) => console.error(`job lessons failed: handing them to #${w.id}: ${e.message}`)); }
   const server_url = (() => { try { return require('./redeploy').publicUrl() || ''; } catch { return ''; } })();
   // Plugins this run asks for (server/workerUsage.js); the runner's scan gate decides what really installs.
   const plugins = await require('./workerUsage').plugins(w);
@@ -827,6 +840,7 @@ function report(w) {
   });
 }
 function realReport(w) {
+  if (!w.purpose) require('./jobLessons').fromReport(w).catch(() => {}); // what went wrong is learned once
   if (w.purpose === 'integration') return integrationReported(w).catch((e) => {
     console.error(`integration check failed: handling worker #${w.id}'s result: ${e.message}`);
     require('./loud').tellAra(`integration:${w.id}`, `The integration check (#${w.id}) finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
@@ -837,11 +851,29 @@ function realReport(w) {
   });
   Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
     if (handled) return;
-    return defaultReport(w);
+    return gradedBack(w).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full))));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
   });
+}
+// What A.R.A. gave J.A.R.V.I.S. is graded by her before it reaches Mr. Burrus (owner, 2026-12-23: under an A "she tell them to do it over
+// again"). true = it went back in line on the same branch and issue, and nothing is reported yet. Any trouble here = the report goes out.
+async function gradedBack(w) {
+  if (!herJob(w) || w.purpose || w.status !== 'done') return false;
+  update(w, { grading: true }); // a restart in the middle of it still reports (recover)
+  try {
+    const mayRedo = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    const g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo });
+    if (w.status !== 'done') return true; // he started it again or stopped it meanwhile
+    if (!g) return false;
+    update(w, { grades: g.grades, gradeLine: g.line });
+    if (!g.redo) return false;
+    await queueRerun(w, { kind: 'grade', at: Date.now(), reason: g.redo });
+    pump();
+    return true;
+  } catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); return false; }
+  finally { update(w, { grading: false }); }
 }
 // A research worker's report is the brief itself (owner, 2026-12-07: "I want it to look like a plain brief"):
 // title, findings, sources (they are in the brief), the Drive link. Never a branch, commit, run link or ship line.
@@ -882,23 +914,59 @@ async function noteUpload(id, folder, file) {
   update(w, { uploads: cur });
   return true;
 }
+// What A.R.A. handed J.A.R.V.I.S. comes back from her and ONLY from her (owner, 2026-12-22: "if ara delegated it everything should come
+// back through ara, not in the persona that did the work's chat"; the day before, his report also went out in J.A.R.V.I.S.'s chat and her
+// message left out the pictures he had put in Drive). Her message: the same WRONG / DID / NEEDS, his Drive files and note with their links,
+// the site links that opened, the live line from the job's state, and how far his other jobs for her are. J.A.R.V.I.S.'s own history keeps
+// the full report marked as sent through her, so he can carry on from it. Never throws.
+async function throughHer(text, { spoken = '', full = '', to = 'ara' } = {}) {
+  await d().tell(text, to, { voice: true, ...(spoken ? { spoken } : {}) });
+  await Promise.resolve().then(() => (d().keep || require('./talonAlerts').passedOn)('jarvis', full || text, to)).catch((e) => console.error(`workers failed: J.A.R.V.I.S.'s copy of what went through A.R.A.: ${e.message}`));
+}
+const HERS = { done: 'finished', needs_you: 'needs you on', failed: "couldn't finish" };
+async function bringBack(w, full = '') {
+  if (!herJob(w)) return false;
+  try {
+    const p = w.plain || {}, state = w.noVerdict ? 'got cut off before he finished' : w.partial ? 'is only partly done with' : HERS[w.status] || 'stopped';
+    const raw = [p.did, p.needs, p.text, w.result].filter(Boolean).join('\n'), LC = require('./linkCheck');
+    const urls = LC.linksIn(raw).filter((u) => !/^https?:\/\/(www\.)?(api\.)?(github\.com|drive\.google\.com|docs\.google\.com)\//i.test(u)).slice(0, 3);
+    const bad = urls.length ? await (d().deadLinks || LC.deadLinks)(urls.join('\n')).then((r) => new Set((r || []).map((x) => (typeof x === 'string' ? x : x.url)))).catch(() => new Set()) : new Set();
+    const good = [...(w.sites || []).map((x) => x.url), ...urls.filter((u) => !bad.has(u) && !/htmlpreview|githack/i.test(u))], clean = (t) => { let o = String(t || '').trim(); for (const u of bad) o = o.split(u).join('(a link that did not open for me)'); return o; };
+    const more = Object.values(list || {}).filter((x) => x.id !== w.id && x.askedBy === w.askedBy && ['running', 'queued'].includes(x.status)).map((x) => `"${x.title}"${x.status === 'queued' ? ' (waiting its turn)' : x.percent != null ? ` (${x.percent}%)` : ''}`);
+    const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
+    const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
+    const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
+      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.gradeLine, p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
+    const spoken = [`J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...(w.kind === 'research' ? [spokenResearch(w)] : said), w.uploads && w.uploads.files.length && `He put ${w.uploads.files.length} file${w.uploads.files.length === 1 ? '' : 's'} in your Drive, the links are in the message.`, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
+    await throughHer(text, { spoken, full, to: w.askedBy });
+    return true;
+  } catch (e) {
+    console.error(`workers failed: A.R.A. bringing back #${w.id}: ${e.message}`);
+    require('./loud').tellAra(`bring:${w.id}`, `J.A.R.V.I.S.'s job "${w.title}" is ${w.status === 'done' ? 'finished' : w.status}. ${String((w.plain && w.plain.did) || w.result || '').slice(0, 700)}${uploadLines(w)}`);
+    return false;
+  }
+}
 async function defaultReport(w) {
-  if (w.kind === 'research') return voiceThenText({ ...w, spoken: spokenResearch(w) }, researchReport(w));
+  const send = (x, t) => (herJob(w) ? t : voiceThenText(x, t)); // hers: bringBack sends it
+  if (w.kind === 'research') return send({ ...w, spoken: spokenResearch(w) }, researchReport(w));
   const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
   const icon = { done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•';
   const head = w.noVerdict ? 'It stopped part-way without a final report on' : w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
   if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
     const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
-    return voiceThenText({ ...w, spoken: spokenReport(w) }, text);
+    return send({ ...w, spoken: spokenReport(w) }, text);
   }
   const vd = verdictOf(w.result);
   const body = vd.verdict ? vd.body : String(w.result || '');
   const p = await plainBody(w, body, w.issueUrl || w.noteLink || null);
+  if (w.askedBy) w.plain = { ...(p.parts || {}), text: p.text, link: p.link || '' };
   const live = liveLine(w);
-  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
+  w.sites = w.shipped ? [] : await Promise.resolve().then(() => (d().siteLinks || require('./sitePreview').linksFor)(w)).catch(() => []);
+  const see = (w.sites || []).map((x) => `👀 See ${x.name} with these changes (not live yet):\n${x.url}`).join('\n\n');
+  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${see ? `\n\n${see}` : ''}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
   // The voice reads the same short WRONG / DID / NEEDS (owner, 2026-12-13), never the raw report.
-  return voiceThenText({ ...w, spoken: spokenReport(w, p.parts) }, text);
+  return send({ ...w, spoken: spokenReport(w, p.parts) }, text);
 }
 
 // ---- the voice note before the text (WORKER_VOICE=off to stop) ----
@@ -1136,10 +1204,11 @@ async function get(id) { await load(); return list[String(id).replace(/^#/, '')]
 
 // [WORKER_MESSAGE: slot | text] — the phone line to a running code worker: it lands in
 // its inbox (workerTools.sendToWorker), which the worker reads between steps.
-async function message(arg, owner = '') {
+async function message(arg, owner = '', askedBy = '') {
   await load();
   const i = String(arg || '').indexOf('|');
   if (i < 0) return 'give the slot and the message: [WORKER_MESSAGE: 2 | use the Google sign-in instead]';
+  askedBy = askedBy || require('./jobProgress').boss();
   const ref = arg.slice(0, i).replace(/^#|worker|job|number/gi, '').trim();
   const text = arg.slice(i + 1).trim();
   const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
@@ -1148,6 +1217,8 @@ async function message(arg, owner = '') {
   if (w.kind !== 'code') return `slot ${w.slot} is a ${w.kind} job; those can't take messages mid-run — stop it and start it again with the change`;
   const granted = await grantPhotos(w.id, photosIn(text)).catch((e) => { console.error(`workers failed: #${w.id} photo grant: ${e.message}`); return []; });
   await require('./workerTools').sendToWorker(w.id, text + (granted.length ? PHOTO_HOW(granted) : ''));
+  if (!w.purpose) require('./jobLessons').learn({ text, title: w.title, area: require('./jobLessons').areaOf(w), from: 'what was passed to it while it ran' }).catch(() => {});
+  if (askedBy && askedBy !== 'jarvis' && !isAra(w) && !w.askedBy) update(w, { askedBy }); // she passed him something for it, so its result is hers to bring too
   const photoNote = granted.length ? ` Photo access granted now: ${granted.join(', ')} (the job downloads them from /worker-photos/<name>).` : '';
   // Honest receipt (2026-12-04: "worker has the new instructions" was said, then it ran on the old ones): queued is not read.
   return `✓ queued for the job in slot ${w.slot || '?'} ("${w.title}"). The job picks it up by itself within about a minute, right after its next action (its own background check of the inbox); a job at its very end may not get it. Until the status tag shows "inbox: read", say it's on its way to the job, not that the job has it. Say it as yourself ("I've passed that on"), never as a note to someone else.${photoNote}`;
@@ -1173,6 +1244,7 @@ async function recover() {
   if (!enabled()) return;
   await load();
   for (const w of Object.values(list)) {
+    if (w.grading && w.status === 'done') { update(w, { recovered: true }); report(w); continue; } // the restart cut A.R.A.'s grading off: its report still goes out
     if (w.status !== 'running') continue;
     if (w.kind === 'code' && w.issue) { update(w, { status: 'queued', progress: 'Watching it again after a server restart', recovered: true }); continue; }
     if ((w.attempts || 0) >= 2) {
@@ -1244,12 +1316,12 @@ function boardLine(w, now = Date.now()) {
 function boardText(now = Date.now()) {
   const J = require('./jobProgress');
   const shown = Object.values(list)
-    .filter((w) => !isAra(w) && onBoard(w))
+    .filter((w) => onHis(w) && onBoard(w))
     .sort((a, b) => a.createdAt - b.createdAt);
   const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
   const jobShown = PBj.entries;
   const jr = PBj.live;
-  const r = running().filter((w) => !isAra(w)).length, q = queued().filter((w) => !isAra(w)).length;
+  const r = running().filter(onHis).length, q = queued().filter(onHis).length;
   const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
   const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
@@ -1265,13 +1337,13 @@ function boardText(now = Date.now()) {
 const BTN_TITLE = 34;
 function boardJobs(now = Date.now()) {
   const PB = require('./personaBoards'), J = require('./jobProgress');
-  const all = PB.enabled() ? PB.forWorkers(now).mine : J.shown(now);
+  const all = PB.enabled() ? [...PB.forWorkers(now).mine, ...PB.forWorkers(now).waiting] : J.shown(now);
   return all.filter((j) => j.status === 'running');
 }
 function boardButtons(now = Date.now()) {
   const J = require('./jobProgress');
   const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > BTN_TITLE ? t.slice(0, BTN_TITLE - 1) + '…' : t; };
-  const ws = Object.values(list || {}).filter((w) => !isAra(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
+  const ws = Object.values(list || {}).filter((w) => onHis(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
     .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
   const js = boardJobs(now).map((j) => ({ text: `✖ Stop ${J.personaName(j.persona)}: ${cut(j.title)}`, data: `bx:j:${j.id}` }));
   return [...ws, ...js].slice(0, 20);
@@ -1366,7 +1438,7 @@ async function boardTick() {
   try {
     await loadBoard();
     await boardFailNote();
-    const active = running().filter((w) => !isAra(w)).length + queued().filter((w) => !isAra(w)).length + require('./personaBoards').workerLines().live;
+    const active = running().filter(onHis).length + queued().filter(onHis).length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
     const markup = boardMarkup();
@@ -1380,7 +1452,7 @@ async function boardTick() {
       board = { messageId, text, keys, openedAt: Date.now() };
       await boardPin(B);
       await saveBoard();
-      const first = [...[...running(), ...queued()].filter((w) => !isAra(w)).map((w) => `${w.slot ? `slot ${w.slot}` : 'a waiting job'} "${w.title}"`), ...require('./jobProgress').live().map((j) => `${j.persona} job "${j.title}"`)].join(', ');
+      const first = [...[...running(), ...queued()].filter(onHis).map((w) => `${w.slot ? `slot ${w.slot}` : 'a waiting job'} "${w.title}"`), ...boardJobs().map((j) => `${j.persona} job "${j.title}"`)].join(', ');
       Promise.resolve(B.log(`[Your live progress board was posted (${first}); it updates in place as you work]`)).catch(() => {});
     } else {
       try { await B.edit(board.messageId, text, markup); } catch (e) {
@@ -1443,6 +1515,9 @@ async function mergedInMain(w) {
 }
 const shippable = (w) => !w.dropped && w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
 
+// finished code jobs whose work is not in main: what sitePreview looks through for a website it can open
+async function siteJobs() { await load(); return Object.values(list || {}).filter((w) => shippable(w) && !w.shipped && w.endedAt); }
+
 async function statusText(owner = '') {
   await load();
   const all = Object.values(list).filter((w) => (owner === 'ara' ? isAra(w) : !isAra(w))).sort((a, b) => a.createdAt - b.createdAt);
@@ -1465,7 +1540,8 @@ async function statusText(owner = '') {
       else if (b.read) tags[w.id] = `${tags[w.id] || ''} — inbox: read`;
     } catch { /* status still works without it */ }
   }));
-  return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '')).join('\n')}`;
+  const see = (await Promise.resolve().then(() => (d().readyLinks || require('./sitePreview').readyLinks)()).catch(() => null)) || [];
+  return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '') + see.filter((x) => x.branch === w.branch).map((x) => ` — HE CAN OPEN IT: ${x.url}`).join('')).join('\n')}`;
 }
 
 // THE JOB RECORD in A.R.A.'s prompt every turn (owner, 2026-12-19: "Never tell me something and then have to go back on
@@ -1474,22 +1550,33 @@ async function statusText(owner = '') {
 // owners' jobs from the last day, running and finished, with what each finished one reported. Local only (no GitHub
 // call), so it never slows a turn; a failed read says so instead of looking empty.
 const oneLine = (t, n) => { const s = String(t || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
-async function jobRecord({ now = Date.now(), max = 3500 } = {}) {
+// How far a running job really is, from the steps it ticks off itself (owner, 2026-12-22: "ara said she can't see how far along
+// something jarvis is working on is"; the record showed her only the step it was on).
+function howFar(w, inbox) {
+  const p = w.plan || [], n = (a) => a.map((x) => oneLine(x.name, 80)).join('; '), done = p.filter((x) => x.done), left = p.filter((x) => !x.done);
+  const mail = inbox && inbox.unread ? ` ${inbox.unread} thing${inbox.unread > 1 ? 's' : ''} passed to it NOT read yet.` : inbox && inbox.read ? ' Everything passed to it has been read.' : '';
+  if (!p.length) return ` — now: ${oneLine(w.current || w.progress || 'working', 80)}${w.kind === 'code' && w.status === 'running' ? ' (its list of steps is not written yet, so there is no percent)' : ''}.${mail}`;
+  return ` — ${w.percent != null ? `${w.percent}%, ` : ''}${done.length} of ${p.length} steps done. DONE: ${n(done) || 'none yet'}. ON NOW: ${left.length ? oneLine(left[0].name, 80) : 'wrapping up'}.${left.length > 1 ? ` STILL TO DO: ${n(left.slice(1))}.` : ''}${mail}`;
+}
+async function jobRecord({ now = Date.now(), max = 6000 } = {}) {
   let all;
   try { await load(); if (loadError && !Object.keys(list || {}).length) throw new Error(loadError); all = Object.values(list || {}); }
   catch (e) { return `[THE JOB RECORD couldn't be read (${e.message}). You do NOT know what was or wasn't started, built or finished: say that, emit [ARA_JOB_STATUS] and answer from its result.]`; }
   const recent = all.filter((w) => ['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < KEEP_MS))
     .sort((a, b) => (b.endedAt || b.createdAt || 0) - (a.endedAt || a.createdAt || 0));
-  const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
+  const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. Where J.A.R.V.I.S. is at, how far along something is, what is left: a running line carries his real percent, the steps done, the one he is on and what is still to do. Tell him those; never say you can't see how far along it is, and never go ask J.A.R.V.I.S. for it. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
   if (!recent.length) return `${head}\nNothing started or finished in the last day.`;
   const lines = [];
   let used = head.length;
+  const box = {};
+  await Promise.all(recent.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => { box[w.id] = await require('./workerTools').inboxState(w.id).catch(() => null); }));
+  recent.sort((a, b) => (b.status === 'running') - (a.status === 'running')); // what is going on right now always fits
   for (const w of recent) {
     const who = isAra(w) ? 'YOURS' : "J.A.R.V.I.S.'s";
     const when = w.endedAt ? `finished ${fmtAt(w.endedAt)}` : `started ${fmtAt(w.startedAt || w.createdAt || now)}`;
     const state = w.status === 'done' ? (w.partial ? 'partly done' : 'done') : w.status;
     const shipped = w.shipped ? ', shipped (in main)' : (w.kind === 'code' && w.status === 'done' && w.branch ? ', not shipped yet' : '');
-    const said = w.endedAt && w.result ? ` — it reported: "${oneLine(stripRunHeader(String(w.result)), 260)}"` : (w.status === 'running' ? ` — now: ${oneLine(w.current || w.progress || 'working', 80)}` : '');
+    const said = w.endedAt && w.result ? ` — it reported: "${oneLine(stripRunHeader(String(w.result)), 260)}"` : (w.status === 'running' ? howFar(w, box[w.id]) : '');
     const l = `- #${w.id} (${who}, ${w.kind}) "${oneLine(w.title, 70)}" — ${state}${shipped}, ${when}${said}`;
     if (used + l.length > max) { lines.push(`- …and ${recent.length - lines.length} older ones: [ARA_JOB_STATUS] / [WORKER_STATUS] list them.`); break; }
     lines.push(l); used += l.length + 1;
@@ -1747,7 +1834,8 @@ function spokenNote(text) {
 }
 // Voice note first, then the text, exactly like a worker's report (voiceThenText): the voice can't
 // hold the text back past its timeout, and its failure is logged for the sentinel.
-const tellHim = (text) => voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text).catch((e) => {
+// Work A.R.A. handed over ships through her too.
+const tellHim = (text, b = {}, hers = (b.ids || []).map((id) => (list || {})[id]).find(herJob)) => (hers ? throughHer(`J.A.R.V.I.S. on the work you had me give him:\n\n${text}`, { to: hers.askedBy, spoken: `From J.A.R.V.I.S.: ${spokenNote(text)}` }) : voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text)).catch((e) => {
   console.error(`workers failed: conflict fix message: ${e.message}`);
   require('./loud').tellAra('rebase-msg', String(text).slice(0, 1500));
 });
@@ -1767,7 +1855,7 @@ async function evaluatePending(id) {
       const why = bad.map((x) => `${x.branch}: ${!x.w ? 'I lost track of that fix' : x.w.status === 'done' ? 'I finished but pushed nothing' : `job #${x.w.id} ${x.w.status}`}\n${x.w ? String(x.w.result || '(no report)').slice(0, 1200) : ''}${x.w && x.w.issueUrl ? `\nReport: ${x.w.issueUrl}` : ''}`).join('\n\n');
       b.state = 'closed';
       pending[id] = b; await savePending(pending);
-      await tellHim(`🔧 Ship stopped — I couldn't fix a conflict. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\n\n${why}\n\nTell me what to do (fix it by hand, drop the branch, or try again).`);
+      await tellHim(`🔧 Ship stopped — I couldn't fix a conflict. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\n\n${why}\n\nTell me what to do (fix it by hand, drop the branch, or try again).`, b);
     } finally { inFlight.delete(id); }
     return;
   }
@@ -1789,12 +1877,12 @@ async function evaluatePending(id) {
     if (b.combined && !/^NOTHING merged|NOT merged|^INTEGRATION CHECK/.test(out)) markCombinedShipped(b, combinedServer);
     const fixed = (b.history || []).map((h) => `round ${h.round}: ${h.branches.join(', ')}`).join('; ');
     if (/^INTEGRATION CHECK/.test(out)) {
-      await tellHim(`🔧 Conflict fixed. The batch (${b.refs.join(', ')}) merged cleanly; the integration check on the combined code is running now and it goes live when that passes (you'll get a rundown).`);
+      await tellHim(`🔧 Conflict fixed. The batch (${b.refs.join(', ')}) merged cleanly; the integration check on the combined code is running now and it goes live when that passes (you'll get a rundown).`, b);
     } else if (/^NOTHING merged|NOT merged/.test(out)) {
-      await tellHim(`🔧 Conflict fixed, but the ship still did not go through. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nClashed: ${fixed}\n${out.slice(0, 1500)}${ctx.capped ? `\n\nI've used the ${MAX_REBASE_ROUNDS} fix rounds allowed for this batch.` : ''}`);
+      await tellHim(`🔧 Conflict fixed, but the ship still did not go through. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nClashed: ${fixed}\n${out.slice(0, 1500)}${ctx.capped ? `\n\nI've used the ${MAX_REBASE_ROUNDS} fix rounds allowed for this batch.` : ''}`, b);
     } else {
       const proof = ws.map((x) => `#${x.w.id}${x.w.issueUrl ? ` ${x.w.issueUrl}` : ''}`).join(', ');
-      await tellHim(`🔧 Conflict fixed and shipped.\n\nClashed: ${fixed}.\nHow: ${b.combined ? `I merged all ${b.refs.length} branches together on a single branch (${proof}), resolved every clash keeping both sides, ran the tests and pushed it` : `I merged main into the branch (${proof}) keeping both sides, ran the tests and pushed it`}.\nThen the whole batch (${b.refs.join(', ')}) went in together: ${out}`);
+      await tellHim(`🔧 Conflict fixed and shipped.\n\nClashed: ${fixed}.\nHow: ${b.combined ? `I merged all ${b.refs.length} branches together on a single branch (${proof}), resolved every clash keeping both sides, ran the tests and pushed it` : `I merged main into the branch (${proof}) keeping both sides, ran the tests and pushed it`}.\nThen the whole batch (${b.refs.join(', ')}) went in together: ${out}`, b);
     }
   } finally { inFlight.delete(id); }
 }
@@ -1923,7 +2011,7 @@ async function integrationEvaluate(id) {
     if (w.status === 'stopped') {
       // He stopped the check: that is not a failure to retry. Nothing ships, the branch goes, he is told once.
       await integrationClose(all, b, id);
-      await tellHim(`🧪 Integration check stopped — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe check (job #${w.id}) was stopped, so the batch was not shipped. Ship again to re-run the check.${link}`);
+      await tellHim(`🧪 Integration check stopped — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe check (job #${w.id}) was stopped, so the batch was not shipped. Ship again to re-run the check.${link}`, b);
       return;
     }
     if (!passed) {
@@ -1935,7 +2023,7 @@ async function integrationEvaluate(id) {
       }
       console.error(`integration check failed: ${b.refs.join(', ')} still failing after ${b.round} rounds: ${String(w.result || w.status).slice(0, 300)}`);
       await integrationClose(all, b, id);
-      await tellHim(`🧪 Integration check FAILED — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe combined code still fails after ${b.round} fix round${b.round === 1 ? '' : 's'}. Failing test and reason:\n\n${String(w.result || `job #${w.id} ${w.status}`).slice(0, 2500)}${link}\n\nTell me what to do (fix it by hand, drop a branch, or ship again).`);
+      await tellHim(`🧪 Integration check FAILED — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe combined code still fails after ${b.round} fix round${b.round === 1 ? '' : 's'}. Failing test and reason:\n\n${String(w.result || `job #${w.id} ${w.status}`).slice(0, 2500)}${link}\n\nTell me what to do (fix it by hand, drop a branch, or ship again).`, b);
       return;
     }
     // Passed: main takes the (possibly fixed) combined branch, a fast-forward.
@@ -1960,7 +2048,7 @@ async function integrationEvaluate(id) {
       } catch (e2) {
         console.error(`integration check failed: moving main: ${e2.message}`);
         await integrationClose(all, b, id);
-        await tellHim(`🧪 Integration check passed, but moving main failed${isConflict(e2) ? ' (main changed during the check and now clashes with the combined branch)' : ''}: ${e2.message.slice(0, 300)}. NOTHING was merged into main. Ship again to re-run the check.`);
+        await tellHim(`🧪 Integration check passed, but moving main failed${isConflict(e2) ? ' (main changed during the check and now clashes with the combined branch)' : ''}: ${e2.message.slice(0, 300)}. NOTHING was merged into main. Ship again to re-run the check.`, b);
         return;
       }
     }
@@ -1971,7 +2059,7 @@ async function integrationEvaluate(id) {
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);
-    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'I found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${passBody(vd.body)}${link}\n\n${tail}`);
+    await tellHim(`🧪 Integration check passed — it's live.\n\nBatch: ${b.refs.join(', ')}\n${fixed ? 'I found a clash and fixed it on the combined branch (see below).\n' : 'No clash found; nothing needed fixing.\n'}\n${passBody(vd.body)}${link}\n\n${tail}`, b);
   } finally { inFlight.delete(`int:${id}`); }
 }
 
@@ -2052,17 +2140,17 @@ async function hisWordsFor(asked) {
 }
 const SAID_NOTE = (said) => `HIS EXACT WORDS for this job (private: never copy them into a file, commit or the report). They decide what done means; where the task text differs, these win:\n<<<${said}>>>\nBefore you report DONE, go through them one ask at a time against what you really changed.`;
 
-async function tag(name, arg, { owner = '', asked = '' } = {}) {
+async function tag(name, arg, { owner = '', asked = '', askedBy = '' } = {}) {
   const base = String(name).replace(/^ARA_JOB_/, 'WORKER_');
   if (/^ARA_JOB_/.test(name)) owner = 'ara';
   const label = owner === 'ara' ? 'ARA_JOB' : 'WORKER';
-  if (base === 'WORKER_STATUS') return `YOUR BACKGROUND JOBS (what you're doing at once):\n${await statusText(owner)}`;
+  if (base === 'WORKER_STATUS') return `YOUR BACKGROUND JOBS (what you're doing at once):\n${await statusText(owner)}${owner === 'ara' ? `\n\n${await jobRecord()}` : ''}`;
   if (base === 'WORKER_STOP') return `${label}_STOP: ${await stop(String(arg || '').trim(), owner)}`;
-  if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner)}`;
+  if (base === 'WORKER_MESSAGE') return `${label}_MESSAGE: ${await message(arg, owner, askedBy)}`;
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
   const { kind, title, task, note } = parseStartArg(arg);
   const said = asked ? await hisWordsFor(asked) : '';
-  const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : {}) });
+  const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : { askedBy }) });
   const on = running().find((x) => x.id === w.id);
   return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }
@@ -2343,7 +2431,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
   const label = `Start: ${title}?`;
   const detail = `${String(pa.task || arg).slice(0, 1200)}\n\nJ.A.R.V.I.S. wants to take this on (${pa.kind === 'browse' ? 'browse' : pa.kind === 'research' ? 'research' : 'code'}). Nothing starts until you tap Confirm (or tell him "go").`;
   await q('INSERT INTO tg_pending (id, persona, kind, label, detail, payload, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg }), Date.now()]);
+    [id, 'jarvis', 'worker_start', label, detail, JSON.stringify({ arg, askedBy: require('./jobProgress').boss() }), Date.now()]);
   return { run: false, confirm: { id, label, detail },
     text: `WORKER_START: NOT STARTED — his message wasn't a go-ahead, so nothing is running. First answer exactly what he asked (a yes/no gets Yes or No first, from the receipts you already have). Then tell him in plain words what you think the problem is (with the evidence) and how you'd go about it, then ask if he wants you to get on it. It starts when he taps Start on the card or says go. Speak as yourself, in the first person.` };
 }
@@ -2354,16 +2442,21 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
 const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things running at once, total (shared with A.R.A.'s own jobs); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
+ - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;
 
 // A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'): the same hard cap and
 // queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
 const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. BUILDS ARE NOT YOURS (his standing order, 2026-12-19: "She is my delegater"): anything to build, fix, change or code goes to J.A.R.V.I.S. with [RELAY_TO: jarvis | his order, in full, with every detail he gave], and J.A.R.V.I.S. starts it in that same moment and gives you its number; his word to you IS the go, so never ask him to confirm it, never mention a card, and report only what J.A.R.V.I.S.'s receipt says. code = only when he tells YOU, by name or "yourself", to build it (the server checks, and otherwise starts it as J.A.R.V.I.S.'s); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
  - YOU ARE ALWAYS FREE (his order, 2026-12-07 and 2026-12-19: "main ara is for talking… always free"): the talking happens now, the doing happens in the background. Just use the tag that does what he wants ([RELAY_TO], [BROWSE], a search, anything): the moment it's real work he hears that you're on it, it carries on by itself with no time limit, and you stay right here for the next thing he says, as many at once as he wants. To him and to everyone on the team it is all YOU, one person: never mention a background self, a worker or a hand-off to yourself. He adds to or changes something you're doing → [ARA_TASK_NOTE: its number | what he said].
+ - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;
 
 // Persona jobs (jobProgress.js) share this one board: load the workers, then update it.
 async function kick() { await load(); boardKick(); }
 
-module.exports = { codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+// A message about one job, from whoever owns bringing it to him.
+const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
+async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
+module.exports = { tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 module.exports.holdJob = holdJob;

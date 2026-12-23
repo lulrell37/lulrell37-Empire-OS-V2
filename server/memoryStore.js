@@ -322,7 +322,7 @@ async function extractTick({ max = 20 } = {}) {
 let kickTimer = null;
 function kick() {
   if (kickTimer) return;
-  kickTimer = setTimeout(() => { kickTimer = null; extractTick().catch((e) => console.error(`server memory failed: ${e.message}`)); }, 3000);
+  kickTimer = setTimeout(() => { kickTimer = null; require('./claudeSource').withLive(false, () => extractTick()).catch((e) => console.error(`server memory failed: ${e.message}`)); }, 3000);
   if (kickTimer.unref) kickTimer.unref();
 }
 
