@@ -294,6 +294,7 @@ the robots' own models wait for the hold to lift]
 - [NOT STARTED] **Apartments in the city**, including DeAndre's (he, Kiara, Amara). `apt_deandre` is only a household id in
   `sim.js`; no building, plan or interior.
 - [NOT STARTED] **A.R.A.'s own city apartment**, detailed and furnished like the penthouse, with a city view.
+- [NOT STARTED] **Koby's apartment in the city** (he asked about it 2026-12-23; it was not on this list): Koby, India and Isaiah. They exist as people and family data only, `sim.js` gives them no home.
 - [PARTLY] **Every building has real interiors** (rooms, detail, several floors; "not big open boxes"). Interiors exist for the
   office (Empire Tower), the penthouse, the garage, his old house and Dion's house (`home.js`), Wayne Manor and the Batcave
   (`estates.js` `wayneInterior`, `places_a.js` `buildCave`), Stephanie's mansion and the lab (`estates2.js` `villaInterior`,
