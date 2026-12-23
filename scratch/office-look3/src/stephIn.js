@@ -13,7 +13,7 @@ const FACE=[
 // everything half round: (x,z) → (−x,−z)
 const HD={n:'s',s:'n',e:'w',w:'e'},TB=([a,b,c,d])=>[-c,-d,-a,-b];
 export function half(p){for(const f of p.floors){f.rooms=f.rooms.map(r=>({...r,x0:-r.x1,x1:-r.x0,z0:-r.z1,z1:-r.z0,...(r.well?{well:TB(r.well)}:{})}));f.walls=f.walls.map(w=>({...w,a:[-w.a[0],-w.a[1]],b:[-w.b[0],-w.b[1]]}));
-    f.stairs=f.stairs.map(s=>({...s,x:-s.x,z:-s.z,dir:HD[s.dir]}));f.items=f.items.map(i=>({...i,x:-i.x,z:-i.z,yaw:i.yaw+PI}));f.blocks=f.blocks.map(TB);f.rods=(f.rods||[]).map(r=>({...r,x:-r.x,z:-r.z}));
+    f.stairs=f.stairs.map(s=>({...s,x:-s.x,z:-s.z,dir:HD[s.dir]}));f.items=f.items.map(i=>({...i,x:-i.x,z:-i.z,yaw:i.yaw+PI}));if(f.over)f.over=f.over.map(i=>({...i,x:-i.x,z:-i.z,yaw:(i.yaw||0)+PI}));f.blocks=f.blocks.map(TB);f.rods=(f.rods||[]).map(r=>({...r,x:-r.x,z:-r.z}));
     f.uses=f.uses.map(u=>{const [a,y0,b,c,y1,d]=u.box;return {...u,x:-u.x,z:-u.z,go:[-u.go[0],-u.go[1]],box:[-c,y0,-d,-a,y1,-b]};});}
   p.spawn=[-p.spawn[0],-p.spawn[1],p.spawn[2]];const D=p.door;p.door=[-D[0],-D[1],D[2],-D[3],-D[4]];const b=p.bed;p.bed=[-b[0],-b[1],b[2],-b[3],-b[4]];p.bedBox=b[5];
   p.spots=Object.fromEntries(Object.entries(p.spots).map(([k,[x,z,f,y=0]])=>[k,[-x,-z,f,y+PI]]));return p;}

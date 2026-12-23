@@ -57,6 +57,11 @@ export const ACTS = {
   carry: { clip: 'Walk_Carry_Loop', loop: true },
   // in the water (swim.js): the stroke, and keeping his head up while he stays where he is
   swim: { clip: 'Swim_Fwd_Loop', loop: true },
+  // Fort Empire (fortPlay.js): off the ground, hanging by his hands (the limbs are set on top), down low
+  jumpair: { clip: 'Jump_Loop', loop: true },
+  hang: { clip: 'Idle_Loop', loop: true },
+  crouch: { clip: 'Idle_Loop', loop: true },
+  crouch0: { clip: 'Idle_Loop', loop: true },
   tread: { clip: 'Swim_Idle_Loop', loop: true },
   holdout: { clip: 'Idle_Loop', upper: 'Walk_Carry_Loop', loop: true },
 };

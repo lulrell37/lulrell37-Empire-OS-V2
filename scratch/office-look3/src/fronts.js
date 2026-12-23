@@ -12,7 +12,7 @@ import {batchReady} from './merge.js';
 import {riverRocks} from './river.js';
 import {latveriaItems} from './latveriaTown.js';
 import {venueItems,blockTurned} from './venueSites.js';
-import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {aroundItems} from './hillsAround.js';import {lakeRocks} from './lake.js';import {portItems} from './portPlan.js';import {bayRocks} from './bay.js';
+import {airportItems,apronView} from './airportPlan.js';import {westgateItems} from './westgatePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {aroundItems} from './hillsAround.js';import {lakeRocks} from './lake.js';import {portItems} from './portPlan.js';import {lakeItems} from './lakePlan.js';import {fortItems} from './fortPlan.js';import {bayRocks} from './bay.js';
 const NEAR=60,GROUND={dune_grass:26,beach_wrack:26,lat_timber:40,lat_baroque:40,lat_arcade:40,lat_tavern:40,lat_oriel:40,lat_stall:26,lat_stall_b:26,lat_barrels:24,lat_cart:26,lat_lamp:26,uni_lamp:30,dion_house:80,jackie_house:70,club_house:80,club_loggia:70,club_porch:60,club_terrace:60,club_table:22,club_tennis:50,jackie_deck1:60,jackie_deck2:60,jackie_terrace:60,jackie_garage:50,jackie_gate:50,jackie_pond:34,jackie_planter:22,steph_house:70,steph_deck1:60,steph_deck2:60,steph_gate:50,steph_jetty:50,steph_kennel:30,money_tree:17,dion_court:80,dion_terrace:80,dion_gate:60,dion_garage:60,lat_well:30,lat_fountain:40,lat_statue:45,lat_cathedral:75,lat_rock:34,lat_rock_b:34,rwylight:20,taxilight:20,bagtrain:26,fueltruck:40,apronmast:36,windsock:40,papi:30,terminal:95,hangar:80,airliner:75,airliner_b:75,con40:34,con40_b:34,con40_c:34,con40_r:34,con20:34,sts:85,sts_trolley:50,spreader:40,rtg:60,cship:95,factory:85,warehouse:80,powerplant:85,cooltower:80,dockhall:60,scrap_a:42,scrap_b:36,bales:30,fender:22,bollard:22,chassis:36,bufferstop:26,substation:50,watertower:55};   // the small ground things drop to their LOD sooner
 // ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
 // whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
@@ -49,7 +49,7 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Map();this.k=0;
-    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
+    for(const it of [...frontItems(),...beachItems(),...latveriaItems(),...riverRocks(),...venueItems(),...airportItems(),...westgateItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){const wx=it.x+lx*c+lz*sn,wz=it.z-lx*sn+lz*c,w=hw*Math.abs(c)+hd*Math.abs(sn),d=hw*Math.abs(sn)+hd*Math.abs(c);nav.block(wx-w,wz-d,wx+w,wz+d,0);}}
       if(nav&&it.obb)blockTurned(nav,it);
       if(nav&&it.block){const c=Math.abs(Math.cos(it.yaw)),s=Math.abs(Math.sin(it.yaw)),w=it.block[0]*c+it.block[1]*s,d=it.block[0]*s+it.block[1]*c;nav.block(it.x-w,it.z-d,it.x+w,it.z+d,0);}}
@@ -72,7 +72,7 @@ export class FrontsKit{
         return m;});this.dirty=true;})
       .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
   matrixOf(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
-    if(it.pitch||it.roll)this.Q.setFromEuler(this.E.set(-(it.pitch||0),it.yaw,it.roll||0,'YXZ'));else this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));
+    if(it.q)this.Q.copy(it.q);else if(it.pitch||it.roll)this.Q.setFromEuler(this.E.set(-(it.pitch||0),it.yaw,it.roll||0,'YXZ'));else this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));
     if(it.pivot)this.M.multiply(this.T2.makeTranslation(it.pivot[0],it.pivot[1],it.pivot[2])).multiply(this.R2.makeRotationZ(it.lift||0));
     return this.M.multiply(this.O);}
   // the gate arm lifts (to 85°, about 1.4 s) while a car or he is within 22 m of the gate on its road, and drops again after

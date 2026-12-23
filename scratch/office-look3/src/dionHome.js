@@ -18,10 +18,12 @@ export function buildLiveHome(scene,plan,o){const OX=o.ox,OZ=o.oz,X=x=>OX+x,Z=z=
   home.fixtures=cb=>plan.floors.forEach((f,i)=>cb(i,k=>{k.bare(true);for(const u of f.uses){if(u.use==='bed'&&home.bed&&i===home.bed.floor&&Math.hypot(X(u.x)-home.bed.x,Z(u.z)-home.bed.z)<1.6)continue;k.spot(u.use,X(u.x),Z(u.z),X(u.go[0]),Z(u.go[1]),u.label,[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]);}k.bare(false);}));
   // the furniture comes in with him, the floor he looks at and the one under it, and goes again a little after he has left them
   const drops=plan.floors.map(()=>null),gone=plan.floors.map(()=>0),wants=i=>home.isInside&&(i===home.viewFloor||i===home.viewFloor-1);
-  const fill=i=>{gone[i]=0;if(drops[i])return;const F=home.floors[i];if(home.edits)return void(drops[i]=home.edits.fill(i));drops[i]=scope(()=>{for(const t of plan.floors[i].items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);});};
+  const fill=i=>{gone[i]=0;if(drops[i])return;const F=home.floors[i];if(home.edits)return void(drops[i]=home.edits.fill(i));drops[i]=scope(()=>{for(const t of plan.floors[i].items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);
+    const O=plan.floors[i].over;if(O&&O.length){const g=F.over||(F.over=new THREE.Group());F.ceil.add(g);for(const t of O)place(g,t.key,X(t.x),F.y+F.h+(t.y||0),Z(t.z),t.yaw||0);}});};
+  const bare=F=>{forget(F.furniture);F.furniture.clear();if(F.over){forget(F.over);F.over.clear();}};
   home.furnishNow=()=>{fill(home.spawn.floor||0);};
-  home.tick=dt=>{plan.floors.forEach((f,i)=>{if(wants(i))return fill(i);if(!drops[i])return;if((gone[i]+=dt)>8){drops[i]();drops[i]=null;const F=home.floors[i].furniture;forget(F);F.clear();}});};
-  home.empty=()=>drops.forEach((d,i)=>{if(!d)return;d();drops[i]=null;const F=home.floors[i].furniture;forget(F);F.clear();});
+  home.tick=dt=>{plan.floors.forEach((f,i)=>{if(wants(i))return fill(i);if(!drops[i])return;if((gone[i]+=dt)>8){drops[i]();drops[i]=null;bare(home.floors[i]);}});};
+  home.empty=()=>drops.forEach((d,i)=>{if(!d)return;d();drops[i]=null;bare(home.floors[i]);});
   // one fixed set of lamps, over the biggest rooms of the floor he looks at (a different number of lamps would make every material compile again)
   for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
   const lamps=Array.from({length:LAMPS},()=>new THREE.PointLight(0xfff0dc,0,10,1.6)),lg=new THREE.Group();lg.name=plan.name+'-lamps';lamps.forEach(l=>lg.add(l));home.root.add(lg);

@@ -121,7 +121,10 @@ def doors(M, P, x, y, z, wd=2.2, h=2.45, m='alu'):
 def slope(M, P, p0, p1, e0, e1, m='seam', gap=0.46):
     """a roof plane of standing-seam metal: eave p0->p1, top e0->e1 (e0 over p0's side); a raised seam every `gap`, a folded eave"""
     p0, p1, e0, e1 = (Vector(q) for q in (p0, p1, e0, e1))
-    P.append(C.loft('roof', [[tuple(p0), tuple(p1)], [tuple(e0), tuple(e1)]], M[m], closed=False, smooth=False, uv=0.9))
+    o = C.loft('roof', [[tuple(p0), tuple(p1)], [tuple(e0), tuple(e1)]], M[m], closed=False, smooth=False, uv=0.9)
+    if sum(q.normal.z * q.area for q in o.data.polygons) < 0:      # an open sheet's "outside" is a coin toss: a roof always faces the sky
+        o.data.flip_normals()
+    P.append(o)
     ax = (p1 - p0).normalized()
     up = ((e0 + e1) / 2 - (p0 + p1) / 2)
     up = (up - ax * up.dot(ax)).normalized()

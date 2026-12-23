@@ -1,7 +1,7 @@
 // The neighbours' houses (owner, 2026-12-21): every house in the Suburbs has a door he can knock on and a furnished home behind it
 // (neighborPlans.js: a floor plan per design), with the people who live there (neighborFolk.js) going about their day in it. One house exists
 // at a time: it is built when somebody lets him in and taken down once he has left, so eighteen homes cost nothing while he's outside.
-import * as THREE from 'three';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
+import * as THREE from 'three';import {lakeView} from './lakeside.js';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
 import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {neighborPlan} from './neighborPlans.js';import {household,isHome,hashKey} from './neighborFolk.js';
 import {lotKey,DESIGNS} from './houses.js';import {SimBody} from './simBody.js';import {lookSpec,STAGES} from './sim.js';
@@ -27,10 +27,10 @@ export class Neighbors{
   constructor(h){this.h=h;this.open=null;this.g=new THREE.Group();this.g.name='neighbors-folk';this.g.userData.areaShared=true;h.scene.add(this.g);this.lamps=[];
     const slot=new THREE.Group();h.amen.groups['home:nb']=slot;h.scene.add(slot);}
   // every house on the street: its door and who lives there
-  houses(){const N=this.h.world.homes;if(!N)return [];if(this._v===N.version&&this._list)return this._list;this._v=N.version;
-    return this._list=N.placed.filter(p=>p.door).map(p=>{const l=p.lot,key=lotKey(l),d=DESIGNS.find(q=>q.id===p.design)||{},ux=Math.sin(l.yaw),uz=Math.cos(l.yaw),[x,z]=p.door;
+  houses(){const W=[this.h.world.homes,this.h.world.lakeHomes].filter(Boolean),v=W.map(N=>N.version).join();if(!W.length)return [];if(this._v===v&&this._list)return this._list;this._v=v;
+    return this._list=W.flatMap(N=>N.placed.filter(p=>p.door).map(p=>{const l=p.lot,key=lotKey(l),d=DESIGNS.find(q=>q.id===p.design)||{},ux=Math.sin(l.yaw),uz=Math.cos(l.yaw),[x,z]=p.door;
       const nn=this.h.world.nav.nearest(x+ux*1.5,z+uz*1.5,12)||[x+ux*1.5,z+uz*1.5],wx=Math.abs(uz)*.75+.3,wz=Math.abs(ux)*.75+.3;
-      const H=household(key,d.beds||3,N.lots.indexOf(l));return {k:'nb',key,design:p.design,name:H.title,x,z,r:2.4,go:nn,box:[x-wx,0,z-wz,x+wx,2.7,z+wz],yaw:l.yaw,ux,uz,H};});}
+      const H=household(key,d.beds||(l.fixed?4:3),l.fixed?l.no:N.lots.indexOf(l));return {k:'nb',area:N.area,key,design:p.design,name:H.title,x,z,r:2.4,go:nn,box:[x-wx,0,z-wz,x+wx,2.7,z+wz],yaw:l.yaw,ux,uz,H};}));}
   find(key){return this.houses().find(q=>q.key===key);}
   // who is in, as visit.js wants them
   members(it){const {hour,day,rel}=this.h;return it.H.people.map(p=>({id:p.id,name:p.name,stage:p.stage,home:isHome(p,hour(),day()),rel:rel(p),p}));}
@@ -38,7 +38,7 @@ export class Neighbors{
   answer(it){const w=answers(this.members(it));return {who:w,text:(w?w.name+': ':'')+line(w,this.h.hour())};}
   // build the house behind that door; the caller then walks him in (main.js enterHome('nb'))
   build(it,who){this.close();const {scene,homes,amen}=this.h,plan=neighborPlan(it.design,hashKey(it.key)),lamps=this.lamps;let home=null;
-    const drop=scope(()=>{home=buildInterior(scene,plan,{...NB,area:'suburbs',exit:{x:it.go[0],z:it.go[1],yaw:it.yaw}});
+    const drop=scope(()=>{home=buildInterior(scene,plan,{...NB,area:it.area||'suburbs',exit:{x:it.go[0],z:it.go[1],yaw:it.yaw}});
       const X=x=>NB.ox+x,Z=z=>NB.oz+z,q=[];plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)q.push([F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit]);});
       if(!this.h.sim)for(const a of q)place(...a);
       it.uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:nb',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
@@ -52,7 +52,7 @@ export class Neighbors{
     const aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>(b.x1-b.x0)*(b.z1-b.z0)-(a.x1-a.x0)*(a.z1-a.z0));
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=r.lamp||(w*d>30?13:8);l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(X_(r),f.y+f.h-.35,Z_(r));});};
     const X_=r=>NB.ox+(r.x0+r.x1)/2,Z_=r=>NB.oz+(r.z0+r.z1)/2,r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
-    const yd=yard(NB.ox,NB.oz,{door:[plan.door[0],plan.door[1],0,1]});home.root.add(yd);
+    if(it.design.startsWith('lk_'))lakeView(home.root);else home.root.add(yard(NB.ox,NB.oz,{door:[plan.door[0],plan.door[1],0,1]}));
     home.title=it.H.title;homes.nb=home;home.refresh();const photos=scope(()=>register(home.root));   // the floors' photos (stream.js register: the start set was registered long ago)
     this.open={it,home,plan,drop,photos,folk:[],gone:0};this.move(it,who);return home;}
   // the people who are in: they walk about, cook, watch TV; whoever opened the door is in the hall, facing him

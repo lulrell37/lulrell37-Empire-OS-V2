@@ -33,7 +33,7 @@ export function loadParts(url){if(cache[url])return cache[url];
 const WHITE=new THREE.Color(1,1,1);
 // The instances of every design. homes: [{id, m: Matrix4 (world placement), pal: {wall, trim, …} colours, x, z}]
 export class HomeInstances{
-  constructor(parent,{shadows=true}={}){this.group=new THREE.Group();this.group.name='homes-glb';this.group.userData.areaFixed='suburbs';parent.add(this.group);
+  constructor(parent,{shadows=true,area='suburbs'}={}){this.area=area;this.group=new THREE.Group();this.group.name='homes-glb';this.group.userData.areaFixed=area;parent.add(this.group);
     this.shadows=shadows;this.items=[];this.byDesign={};this.ready={};this.cam=null;}
   set(items){this.items=items;for(const it of items)if(it.near===undefined)it.near=false;
     const ids=new Set(items.map(i=>i.id));
@@ -48,7 +48,7 @@ export class HomeInstances{
   build(id,kind){const c=HOME_GLB[id],d=this.byDesign[id];if(!c||!d||d[kind+'P'])return;
     const cap=d.cap;d[kind+'P']=loadParts(kind==='near'?c.url:c.lod).then(parts=>{const dd=this.byDesign[id];if(!dd||dd!==d||d.cap!==cap||d[kind])return;
       const ms=parts.map(p=>{const m=new THREE.InstancedMesh(p.geo,p.mat,d.cap);m.count=0;m.castShadow=this.shadows;m.receiveShadow=true;
-        m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed='suburbs';
+        m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed=this.area;
         m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(d.cap*3).fill(1),3);this.group.add(m);return m;});
       d[kind]=ms;this.layout(true);}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
   // camera moved: switch homes between near and far, load near models on demand

@@ -697,6 +697,533 @@ export const FRONTS_GLB={
   },
   "tris": 90756
  },
+ "ft_apc": {
+  "url": "assets/models/fronts/ft_apc.glb",
+  "lod": "assets/models/fronts/ft_apc_lod.glb",
+  "size": [
+   2.956,
+   4.309,
+   7.51
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0082,
+    -0.0364
+   ]
+  },
+  "tris": 41080
+ },
+ "ft_arch": {
+  "url": "assets/models/fronts/ft_arch.glb",
+  "lod": "assets/models/fronts/ft_arch_lod.glb",
+  "size": [
+   13.808,
+   5.555,
+   0.402
+  ],
+  "anchors": {
+   "origin": [
+    0.0022,
+    0.4054,
+    0
+   ]
+  },
+  "tris": 17444
+ },
+ "ft_armoury": {
+  "url": "assets/models/fronts/ft_armoury.glb",
+  "lod": "assets/models/fronts/ft_armoury_lod.glb",
+  "size": [
+   21.3,
+   6.125,
+   15.31
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -0.005
+   ]
+  },
+  "tris": 52756
+ },
+ "ft_barracks": {
+  "url": "assets/models/fronts/ft_barracks.glb",
+  "lod": "assets/models/fronts/ft_barracks_lod.glb",
+  "size": [
+   36.8,
+   9.841,
+   15.847
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 315200
+ },
+ "ft_barrier": {
+  "url": "assets/models/fronts/ft_barrier.glb",
+  "lod": "assets/models/fronts/ft_barrier_lod.glb",
+  "size": [
+   3.2,
+   1.05,
+   0.72
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 680
+ },
+ "ft_bars": {
+  "url": "assets/models/fronts/ft_bars.glb",
+  "lod": "assets/models/fronts/ft_bars_lod.glb",
+  "size": [
+   3.412,
+   2.985,
+   7.9
+  ],
+  "anchors": {
+   "origin": [
+    -0.3539,
+    0.4062,
+    0
+   ]
+  },
+  "tris": 10964
+ },
+ "ft_beam": {
+  "url": "assets/models/fronts/ft_beam.glb",
+  "lod": "assets/models/fronts/ft_beam_lod.glb",
+  "size": [
+   3.91,
+   2.055,
+   10.338
+  ],
+  "anchors": {
+   "origin": [
+    -0.255,
+    0.2975,
+    0.3689
+   ]
+  },
+  "tris": 5985
+ },
+ "ft_flags": {
+  "url": "assets/models/fronts/ft_flags.glb",
+  "lod": "assets/models/fronts/ft_flags_lod.glb",
+  "size": [
+   11.061,
+   13.25,
+   2.2
+  ],
+  "anchors": {
+   "origin": [
+    -0.3305,
+    0,
+    0
+   ]
+  },
+  "tris": 9892
+ },
+ "ft_gate": {
+  "url": "assets/models/fronts/ft_gate.glb",
+  "lod": "assets/models/fronts/ft_gate_lod.glb",
+  "size": [
+   19.26,
+   8.01,
+   12.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 34564
+ },
+ "ft_hangar": {
+  "url": "assets/models/fronts/ft_hangar.glb",
+  "lod": "assets/models/fronts/ft_hangar_lod.glb",
+  "size": [
+   39,
+   11.376,
+   30.294
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0759,
+    0.149
+   ]
+  },
+  "tris": 32620
+ },
+ "ft_heli": {
+  "url": "assets/models/fronts/ft_heli.glb",
+  "lod": "assets/models/fronts/ft_heli_lod.glb",
+  "size": [
+   9.631,
+   4.61,
+   14.058
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0173,
+    2.1138
+   ]
+  },
+  "tris": 20625
+ },
+ "ft_hesco": {
+  "url": "assets/models/fronts/ft_hesco.glb",
+  "lod": "assets/models/fronts/ft_hesco_lod.glb",
+  "size": [
+   6.708,
+   1.444,
+   1.263
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0004,
+    0
+   ]
+  },
+  "tris": 6160
+ },
+ "ft_hq": {
+  "url": "assets/models/fronts/ft_hq.glb",
+  "lod": "assets/models/fronts/ft_hq_lod.glb",
+  "size": [
+   31.24,
+   16.85,
+   20.898
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.04,
+    -1.829
+   ]
+  },
+  "tris": 309196
+ },
+ "ft_hurdles": {
+  "url": "assets/models/fronts/ft_hurdles.glb",
+  "lod": "assets/models/fronts/ft_hurdles_lod.glb",
+  "size": [
+   4.107,
+   2.156,
+   7.33
+  ],
+  "anchors": {
+   "origin": [
+    -0.2679,
+    0.4077,
+    0.5269
+   ]
+  },
+  "tris": 8516
+ },
+ "ft_jeep": {
+  "url": "assets/models/fronts/ft_jeep.glb",
+  "lod": "assets/models/fronts/ft_jeep_lod.glb",
+  "size": [
+   2.05,
+   2.912,
+   4.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0113,
+    0.09
+   ]
+  },
+  "tris": 36940
+ },
+ "ft_line": {
+  "url": "assets/models/fronts/ft_line.glb",
+  "lod": "assets/models/fronts/ft_line_lod.glb",
+  "size": [
+   30.4,
+   3.313,
+   4.94
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0.03
+   ]
+  },
+  "tris": 64616
+ },
+ "ft_mess": {
+  "url": "assets/models/fronts/ft_mess.glb",
+  "lod": "assets/models/fronts/ft_mess_lod.glb",
+  "size": [
+   31.1,
+   9.345,
+   21.596
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.04,
+    -1.1281
+   ]
+  },
+  "tris": 84316
+ },
+ "ft_net": {
+  "url": "assets/models/fronts/ft_net.glb",
+  "lod": "assets/models/fronts/ft_net_lod.glb",
+  "size": [
+   4.967,
+   4.143,
+   4.295
+  ],
+  "anchors": {
+   "origin": [
+    -0.4266,
+    0.2956,
+    0.0447
+   ]
+  },
+  "tris": 29353
+ },
+ "ft_pit": {
+  "url": "assets/models/fronts/ft_pit.glb",
+  "lod": "assets/models/fronts/ft_pit_lod.glb",
+  "size": [
+   5.224,
+   2.05,
+   3.828
+  ],
+  "anchors": {
+   "origin": [
+    -0.2979,
+    0.2962,
+    0.1781
+   ]
+  },
+  "tris": 8124
+ },
+ "ft_pool": {
+  "url": "assets/models/fronts/ft_pool.glb",
+  "lod": "assets/models/fronts/ft_pool_lod.glb",
+  "size": [
+   45.028,
+   7.495,
+   17.34
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.02,
+    0
+   ]
+  },
+  "tris": 86139
+ },
+ "ft_rifle": {
+  "url": "assets/models/fronts/ft_rifle.glb",
+  "lod": "assets/models/fronts/ft_rifle_lod.glb",
+  "size": [
+   0.107,
+   0.25,
+   1.203
+  ],
+  "anchors": {
+   "origin": [
+    -0.0235,
+    0.1803,
+    -0.2285
+   ]
+  },
+  "tris": 1708
+ },
+ "ft_rope": {
+  "url": "assets/models/fronts/ft_rope.glb",
+  "lod": "assets/models/fronts/ft_rope_lod.glb",
+  "size": [
+   4.764,
+   5.473,
+   2.103
+  ],
+  "anchors": {
+   "origin": [
+    -0.5279,
+    0.3231,
+    0.0027
+   ]
+  },
+  "tris": 18242
+ },
+ "ft_sign": {
+  "url": "assets/models/fronts/ft_sign.glb",
+  "lod": "assets/models/fronts/ft_sign_lod.glb",
+  "size": [
+   7.6,
+   3,
+   2.22
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -0.6098
+   ]
+  },
+  "tris": 142684
+ },
+ "ft_stand": {
+  "url": "assets/models/fronts/ft_stand.glb",
+  "lod": "assets/models/fronts/ft_stand_lod.glb",
+  "size": [
+   13.7,
+   4.165,
+   5.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0.7998
+   ]
+  },
+  "tris": 8004
+ },
+ "ft_target": {
+  "url": "assets/models/fronts/ft_target.glb",
+  "lod": "assets/models/fronts/ft_target_lod.glb",
+  "size": [
+   0.7,
+   1.38,
+   0.3
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0.05
+   ]
+  },
+  "tris": 260
+ },
+ "ft_tent": {
+  "url": "assets/models/fronts/ft_tent.glb",
+  "lod": "assets/models/fronts/ft_tent_lod.glb",
+  "size": [
+   7.938,
+   3.12,
+   8.95
+  ],
+  "anchors": {
+   "origin": [
+    -0.0021,
+    0.113,
+    -0.175
+   ]
+  },
+  "tris": 79212
+ },
+ "ft_tires": {
+  "url": "assets/models/fronts/ft_tires.glb",
+  "lod": "assets/models/fronts/ft_tires_lod.glb",
+  "size": [
+   2.722,
+   2.06,
+   8.122
+  ],
+  "anchors": {
+   "origin": [
+    -0.499,
+    0.3024,
+    0.0311
+   ]
+  },
+  "tris": 18544
+ },
+ "ft_truck": {
+  "url": "assets/models/fronts/ft_truck.glb",
+  "lod": "assets/models/fronts/ft_truck_lod.glb",
+  "size": [
+   2.97,
+   3.207,
+   8.42
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 36828
+ },
+ "ft_wall": {
+  "url": "assets/models/fronts/ft_wall.glb",
+  "lod": "assets/models/fronts/ft_wall_lod.glb",
+  "size": [
+   4.96,
+   2.768,
+   1.992
+  ],
+  "anchors": {
+   "origin": [
+    -0.43,
+    0.3034,
+    -0.404
+   ]
+  },
+  "tris": 14437
+ },
+ "ft_watch": {
+  "url": "assets/models/fronts/ft_watch.glb",
+  "lod": "assets/models/fronts/ft_watch_lod.glb",
+  "size": [
+   4.4,
+   11.71,
+   5.213
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.05,
+    0.4065
+   ]
+  },
+  "tris": 7160
+ },
+ "ft_wire": {
+  "url": "assets/models/fronts/ft_wire.glb",
+  "lod": "assets/models/fronts/ft_wire_lod.glb",
+  "size": [
+   4.586,
+   2.051,
+   12.393
+  ],
+  "anchors": {
+   "origin": [
+    -0.3172,
+    0.3005,
+    0.0953
+   ]
+  },
+  "tris": 19325
+ },
  "fueltruck": {
   "url": "assets/models/fronts/fueltruck.glb",
   "lod": "assets/models/fronts/fueltruck_lod.glb",
@@ -1376,6 +1903,312 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 17204
+ },
+ "lk_bandstand": {
+  "url": "assets/models/fronts/lk_bandstand.glb",
+  "lod": "assets/models/fronts/lk_bandstand_lod.glb",
+  "size": [
+   7.869,
+   7.72,
+   8.805
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -0.4683
+   ]
+  },
+  "tris": 38196
+ },
+ "lk_boatdeck": {
+  "url": "assets/models/fronts/lk_boatdeck.glb",
+  "lod": "assets/models/fronts/lk_boatdeck_lod.glb",
+  "size": [
+   17.142,
+   6.06,
+   18.536
+  ],
+  "anchors": {
+   "origin": [
+    -0.635,
+    5,
+    2.068
+   ]
+  },
+  "tris": 18780
+ },
+ "lk_boathouse": {
+  "url": "assets/models/fronts/lk_boathouse.glb",
+  "lod": "assets/models/fronts/lk_boathouse_lod.glb",
+  "size": [
+   16.285,
+   12.11,
+   14.615
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 191046
+ },
+ "lk_bowrider": {
+  "url": "assets/models/fronts/lk_bowrider.glb",
+  "lod": "assets/models/fronts/lk_bowrider_lod.glb",
+  "size": [
+   2.616,
+   2.049,
+   7.711
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 127168
+ },
+ "lk_canoe": {
+  "url": "assets/models/fronts/lk_canoe.glb",
+  "lod": "assets/models/fronts/lk_canoe_lod.glb",
+  "size": [
+   0.972,
+   0.768,
+   5.064
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.127,
+    0
+   ]
+  },
+  "tris": 34760
+ },
+ "lk_chair": {
+  "url": "assets/models/fronts/lk_chair.glb",
+  "lod": "assets/models/fronts/lk_chair_lod.glb",
+  "size": [
+   0.88,
+   1.121,
+   0.967
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0151,
+    0.1535
+   ]
+  },
+  "tris": 3600
+ },
+ "lk_dock": {
+  "url": "assets/models/fronts/lk_dock.glb",
+  "lod": "assets/models/fronts/lk_dock_lod.glb",
+  "size": [
+   4.84,
+   6.1,
+   18.574
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    3.6,
+    -9.287
+   ]
+  },
+  "tris": 10792
+ },
+ "lk_fire": {
+  "url": "assets/models/fronts/lk_fire.glb",
+  "lod": "assets/models/fronts/lk_fire_lod.glb",
+  "size": [
+   3.537,
+   0.7,
+   2.375
+  ],
+  "anchors": {
+   "origin": [
+    -0.5737,
+    0.0205,
+    0.0093
+   ]
+  },
+  "tris": 53584
+ },
+ "lk_fork": {
+  "url": "assets/models/fronts/lk_fork.glb",
+  "lod": "assets/models/fronts/lk_fork_lod.glb",
+  "size": [
+   0.028,
+   0.036,
+   1.187
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2304
+ },
+ "lk_kayak": {
+  "url": "assets/models/fronts/lk_kayak.glb",
+  "lod": "assets/models/fronts/lk_kayak_lod.glb",
+  "size": [
+   0.64,
+   0.469,
+   3.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.1,
+    0
+   ]
+  },
+  "tris": 15628
+ },
+ "lk_oar": {
+  "url": "assets/models/fronts/lk_oar.glb",
+  "lod": "assets/models/fronts/lk_oar_lod.glb",
+  "size": [
+   0.168,
+   0.055,
+   2.57
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1244
+ },
+ "lk_paddle": {
+  "url": "assets/models/fronts/lk_paddle.glb",
+  "lod": "assets/models/fronts/lk_paddle_lod.glb",
+  "size": [
+   0.2,
+   0.036,
+   1.51
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.018,
+    -0.045
+   ]
+  },
+  "tris": 2096
+ },
+ "lk_paddle2": {
+  "url": "assets/models/fronts/lk_paddle2.glb",
+  "lod": "assets/models/fronts/lk_paddle2_lod.glb",
+  "size": [
+   0.17,
+   0.036,
+   2.28
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.018,
+    0
+   ]
+  },
+  "tris": 732
+ },
+ "lk_pier": {
+  "url": "assets/models/fronts/lk_pier.glb",
+  "lod": "assets/models/fronts/lk_pier_lod.glb",
+  "size": [
+   9.44,
+   6.1,
+   28.213
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    3.6,
+    -14.1064
+   ]
+  },
+  "tris": 20096
+ },
+ "lk_rack": {
+  "url": "assets/models/fronts/lk_rack.glb",
+  "lod": "assets/models/fronts/lk_rack_lod.glb",
+  "size": [
+   1.752,
+   2.3,
+   4.664
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 31604
+ },
+ "lk_rod": {
+  "url": "assets/models/fronts/lk_rod.glb",
+  "lod": "assets/models/fronts/lk_rod_lod.glb",
+  "size": [
+   0.098,
+   0.126,
+   2.24
+  ],
+  "anchors": {
+   "origin": [
+    -0.023,
+    0.015,
+    -0.9
+   ]
+  },
+  "tris": 3850
+ },
+ "lk_rowboat": {
+  "url": "assets/models/fronts/lk_rowboat.glb",
+  "lod": "assets/models/fronts/lk_rowboat_lod.glb",
+  "size": [
+   1.472,
+   0.891,
+   4.336
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 23384
+ },
+ "lk_sign": {
+  "url": "assets/models/fronts/lk_sign.glb",
+  "lod": "assets/models/fronts/lk_sign_lod.glb",
+  "size": [
+   5.35,
+   2.645,
+   1.746
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.005,
+    -0.3978
+   ]
+  },
+  "tris": 44862
  },
  "loco": {
   "url": "assets/models/fronts/loco.glb",

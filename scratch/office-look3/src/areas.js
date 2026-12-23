@@ -29,6 +29,10 @@ export const AREAS={
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-92],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall
   port:      {name:'Industrial District & Port', sub:'Empire Works · Warehouse 7 · the container terminal', box:[888,108,1152,404],entry:{x:1070,z:239.8,yaw:-Math.PI/2},color:'#e08a3c'},
+  // south of the Beltway round Lake Serene (2026-12-23, lakePlan.js): he comes in on Lakeshore Drive by the green, the lake in front of him
+  lakeside:  {name:'Lakeside',      sub:'Lake Serene · the Boathouse · the homes on the water', box:[-890,474,-506,756],entry:{x:-689.5,z:535.5,yaw:0},color:'#9be3c7'},
+  // out on the Northern Highway (2026-12-23, fortPlan.js): he comes in through the gate on Liberty Avenue, headquarters on his right
+  fort:      {name:'Fort Empire',   sub:'Headquarters · the parade ground · the obstacle course · the range', box:[1140,-1398,1518,-1106],entry:{x:1192,z:-1233.6,yaw:Math.PI/2},color:'#8fa36a'},
   // its own country beyond the northern range (2026-12-22, places_b.js LATV_SHIFT): he comes in at the foot of the town's main street
   latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
 };
@@ -66,6 +70,12 @@ export const EXITS=[
   {area:'gotham',to:'city',x:2260,z:-118,go:[2260,-120.5],label:'⇣ EMPIRE CITY'},
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
   {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},
+  {area:'city',to:'lakeside',x:-172.5,z:18,go:[-169.5,18],label:'⇠ LAKESIDE'},
+  {area:'lakeside',to:'city',x:-703,z:479,go:[-700.5,482],label:'⇡ EMPIRE CITY'},
+  {area:'suburbs',to:'lakeside',x:22,z:452,go:[22,448],label:'⇣ LAKESIDE'},
+  {area:'lakeside',to:'suburbs',x:-693,z:479,go:[-695.5,482],label:'⇡ THE SUBURBS'},
+  {area:'city',to:'fort',x:-25,z:-194,go:[-25,-192.6],label:'⇡ FORT EMPIRE'},
+  {area:'fort',to:'city',x:1150,z:-1236,go:[1158,-1233.6],label:'⇠ EMPIRE CITY'},
   {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
   {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
 ];

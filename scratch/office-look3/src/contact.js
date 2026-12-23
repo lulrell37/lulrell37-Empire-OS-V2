@@ -130,6 +130,11 @@ export function bodyTurn(fig,lean,turn,head=0){const A=bonesOf(fig);if(!A||A.sim
   const spin=(b,axis,a)=>{if(b&&a&&b.parent)turnWorld(b,new THREE.Quaternion().setFromAxisAngle(axis,a));};
   spin(A.spine_01,right,lean*.6);spin(A.spine_02||A.spine_01,right,lean*.4);spin(A.spine_01,up,turn*.4);spin(A.spine_03,up,turn*.6);spin(A.neck_01||A.Head,up,-turn*.85);spin(A.neck_01||A.Head,right,head);return true;}
 
+// a leg to a place (lakePlay.js: his feet on the boards of a boat), and where his hips are
+export function legOn(fig,side,target,pole){const m=fig.userData.rigged&&fig.userData.rigged.active;if(!m)return false;const L=m.legb||(m.legb={}),B=L[side]||(L[side]=['thigh_','calf_','foot_'].map(n=>m.root.getObjectByName(n+side)));if(!B[0]||!B[2])return false;const q=B[2].getWorldQuaternion(new THREE.Quaternion());ik2(B[0],B[1],B[2],target,pole,1);
+  B[2].quaternion.copy(B[2].parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));B[2].updateMatrixWorld(true);return true;}
+export function hipsOf(fig){const A=bonesOf(fig);if(!A||A.simple||!A.pelvis)return null;fig.updateMatrixWorld(true);return A.pelvis.getWorldPosition(new THREE.Vector3());}
+
 // for the tests and the picture: where each hand is and the gap between the chests (world metres)
 export function touchReport(a, b) {
   const A = bonesOf(a), B = bonesOf(b); if (!A || !B) return null; a.updateMatrixWorld(true); b.updateMatrixWorld(true);

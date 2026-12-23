@@ -171,10 +171,35 @@ function townhouse({P}){const w=7.6,d=13,hw=w/2,hd=d/2,[G,U,T]=[0,1,2].map(i=>ne
   T.bed(-hw,4.1,'e',{light:'cvase3'});T.closet(sx-1.2,5.2,'w',1.6);T.shower(-hw+.8,2,'n');T.toilet(-hw+.6,-1,'s');T.sink(-hw+1.75,-1,'s');T.bed(-hw,-hd+1.85,'e');T.dresser(hw,-hd+1.6,'w');T.desk(1.2,-hd,'s');
   const U2=u.slice();return {w,floors:[{F:G,y:0,rooms:g,opens:go,stairs:[st(za,1)]},{F:U,y:Y2,rooms:U2,opens:uo,stairs:[st(za,2)]},{F:T,y:2*Y2,rooms:t,opens:to}],spawn:[sx-.45,hd-.8,0],door:[sx-.45,hd-.12,0,0,-.9]};}
 
+// the lake houses (lakePlan.js): everything that matters looks at the water, which is behind the house (-z). A great room, dining and kitchen
+// along the glass, the stair hall in the middle, a den and a boot room to the drive; upstairs the two best bedrooms have the lake
+function lakeHouse({P,style,f='oak',up='oak',fire=true,den='library',sofa='xSect',tall=.12}){const hw=6.5,hd=5.3,bk=5.4,m=-.2,c=-1.3,G=new Floor(0,[hw,-bk,hd]),U=new Floor(1,[hw,-bk,hd]);
+  const g=[R('great','Great room',-hw,-bk,2.4,m,f,P.main,{g:'open',lamp:14}),R('kitchen','Kitchen',2.4,-bk,hw,m,f,P.main,{g:'open'}),R('hall','Hall',-1.3,m,1.7,hd,f,P.main,{g:'open',lamp:8}),
+    R('den',den==='library'?'Library':den==='office'?'Study':'Den',-hw,m,-1.3,hd,style==='k'?'walnut':'oak',P.accent),R('powder','Powder room',1.7,m,4.1,2,'tile',P.wet,{lamp:4}),
+    R('boot','Boot room',4.1,m,hw,hd,'porcelain',P.soft,{g:'boot'}),R('boot2','Boot room',1.7,2,4.1,hd,'porcelain',P.soft,{g:'boot',lamp:4})];
+  const go=[['D',-.45,hd,1],['d',-1.3,2.2,.95],['d',3.3,m,.8],['d',5,m,.9],['w',-4.35,-bk,3.9,tall,2.55],['w',-.05,-bk,3.6,tall,2.55],['w',3.9,-bk,2.6,.95,2.4],['w',-hw,3.95,1.1],['w',-3.8,hd,2,.7],['w',2.9,hd,1.2,.9],['w',hw,3.6,1.1,1.2],['w',.95,hd,.8,1.2]];
+  G.tv(-hw,-2.8,'e',{d:4.65,sofa,fire,chairs:false});G.plant(-hw+.58,-bk+.58,'anthurium');G.dining(.55,-2.6,'z');G.console(-3.6,m,'n',{art:'hframe2'});
+  G.kitchen(hw,-2.95,'w','fdscbh',{style});G.island(hw-2.2,-3.0,'w',{k:style==='k'?'mkIsland':'xIsland'});
+  G.toilet(4.1,.75,'w');G.sink(1.7,1.0,'e');G.towel(2.5,2,'n');G.closet(hw,1.5,'w',2.2);G.console(2.9,2,'s',{art:'mirror'});G.plant(hw-.5,hd-.5);
+  if(den==='library'){G.books(-hw,1.9,'e',3);G.desk(-3.7,hd,'n',{k:'xDesk'});G.chair(-2.2,.55,-2.5);G.rug(-3.4,1.7,'xRugO');}
+  else if(den==='office'){G.desk(-hw,1.7,'e',{k:'xDesk'});G.books(-3.2,m,'s',2);G.chair(-3.1,3.9,2.7);G.plant(-1.85,hd-.55);G.art(-1.3,3.7,'w','hframe1');}
+  else{G.tv(-3.8,m,'s',{d:4.0,sofa:'sofa3',chairs:false});G.books(-hw,1.6,'e',1);}
+  const st={x:1.1,z:4,dir:'n',w:1.05,to:1,steps:16,run:.26,rail:'l',tread:style==='k'?'floor:walnut':'floor:oak'},v1=4.1,v0=4-16*.26-.05,vx=.48;
+  const u=[R('bed1','Main suite',-hw,-bk,-.2,c,'carpetw',P.accent),R('bed2','Lake bedroom',-.2,-bk,hw,c,up,P.main),R('bath1','Main bathroom',-hw,c,-1.3,1.8,'tile',P.wet),R('bed3','Bedroom',-hw,1.8,-1.3,hd,'carpet',P.kid),
+    R('la','Landing',-1.3,c,vx,hd,up,P.soft,{g:'up',lamp:7}),R('lb','Landing',vx,c,1.7,v0,up,P.soft,{g:'up',lamp:false}),R('lc','Landing',vx,v1,1.7,hd,up,P.soft,{g:'up',lamp:false}),R('void','Stair',vx,v0,1.7,v1,up,P.soft,{void:'up'}),
+    R('lnk','Landing',1.7,c,2.9,1.4,up,P.soft,{g:'up',lamp:4}),R('bath2','Bathroom',2.9,c,hw,1.4,'tile',P.wet,{lamp:5}),R('bunk','Bunk room',1.7,1.4,hw,hd,'carpet',P.kid)];
+  const uo=[['d',-.75,c,.9],['d',1.05,c,.9],['d',-3.15,c,.85],['d',-1.3,4,.85],['d',2.9,-.1,.85],['d',2.3,1.4,.85],['w',-3,-bk,3.6,tall+.2,2.5],['w',2.7,-bk,3.6,tall+.2,2.5],['w',-hw,.45,.8,1.4],['w',-hw,3.4,1.4],['w',-3.6,hd,1.6],['w',hw,.2,.7,1.5],['w',hw,3.2,1.3,.9],['w',3.4,hd,1.4],['w',-.4,hd,1.1]];
+  U.bed(-hw,-3.35,'e',{k:'bedK'});U.dresser(-.2,-3.8,'w');U.plant(-2.3,-bk+.6,'calathea');U.bed(hw,-3.35,'w',{light:'cvase3'});U.dresser(-.2,-3.6,'e');U.chair(1.6,-4.7,.5);
+  U.tub(-hw,.45,'e');U.sink(-3.9,1.8,'n',true);U.toilet(-2.3,1.8,'n');U.shower(-1.3,-.45,'w');U.towel(-1.3,1.1,'w');
+  U.bed(-hw,3.15,'e',{light:'cvase3',side:-1});U.closet(-2.7,1.8,'s',1.8);U.shower(5.0,1.4,'n');U.toilet(3.75,1.4,'n');U.sink(hw,.0,'w');
+  U.bed(hw,3.15,'w',{light:'alamp',side:-1});U.desk(3.0,hd,'n');
+  return {w:13,floors:[{F:G,y:0,rooms:g,opens:go,stairs:[st]},{F:U,y:Y2,rooms:u,opens:uo}],spawn:[-.45,hd-.8,0],door:[-.45,hd-.12,0,0,-.9]};}
+
 const PAINTS=[{main:'#ece6dc',accent:'#c3cfc4',soft:'#f0ebe2',wet:'#dfe8ea',kid:'#d9dfec',deep:'#343c46'},{main:'#e9ded0',accent:'#b9c4d2',soft:'#efe9df',wet:'#e6ece4',kid:'#efdcd6',deep:'#2f3a33'},{main:'#e4e5e2',accent:'#d6bfa8',soft:'#efeeea',wet:'#d9e6e2',kid:'#e9e2c8',deep:'#3a2f33'},{main:'#efe8d8',accent:'#a9bdb8',soft:'#f3eee4',wet:'#e2e6ee',kid:'#d5e4dc',deep:'#33373f'}];
 const MAKE={colonial:P=>centreHall({w:13,front:5,back:5.6,style:'c',P}),farmhouse:P=>centreHall({w:12.6,front:4.8,back:5.6,open:true,style:'k',P,kid:'bed'}),ranch:P=>oneFloor({w:15.6,d:10,style:'k',P}),craftsman:P=>oneFloor({w:13.4,d:10.4,porch:true,style:'c',P,study:true}),
-  conch:P=>sideHall({w:10.4,d:11.6,style:'c',P}),deco:P=>sideHall({w:10.8,d:11.4,style:'k',P,deco:true}),modern:P=>greatRoom({w:13.6,d:10.6,P}),mediterranean:P=>greatRoom({w:14,d:11,P,villa:true}),townhouse:P=>townhouse({P})};
-const FLIP={farmhouse:1,deco:1,mediterranean:1};
+  conch:P=>sideHall({w:10.4,d:11.6,style:'c',P}),deco:P=>sideHall({w:10.8,d:11.4,style:'k',P,deco:true}),modern:P=>greatRoom({w:13.6,d:10.6,P}),mediterranean:P=>greatRoom({w:14,d:11,P,villa:true}),townhouse:P=>townhouse({P}),
+  lk_shingle:P=>lakeHouse({P,style:'c',sofa:'sofa3'}),lk_lodge:P=>lakeHouse({P,style:'c',f:'herring',den:'den'}),lk_glass:P=>lakeHouse({P,style:'k',f:'travertine',up:'walnut',den:'office',tall:.04})};
+const FLIP={lk_lodge:1,farmhouse:1,deco:1,mediterranean:1};
 export const PLAN_IDS=Object.keys(MAKE);
 // the whole plan for one household: interior.js's shape plus the furniture (items, blocks, uses) of each floor
 export function neighborPlan(design,seed=1){const s=seed>>>0,q=(MAKE[design]||MAKE.ranch)(PAINTS[s%PAINTS.length]),flip=!!FLIP[design]!==!!((s>>3)&1),fx=v=>flip?-v:v;const lost=[];

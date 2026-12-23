@@ -2,7 +2,7 @@
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
-import {repairCost} from './crashCore.js';
+import {repairCost} from './crashCore.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
 import {CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
 import {makeFigure} from './people.js';
@@ -199,6 +199,7 @@ export class LifePlay {
       if (near) { m.path = null; m.yaw = Math.atan2(P.x - m.x, P.z - m.z); }
       else if (m.path && m.path.length) { const t = m.path[0], dx = t[0] - m.x, dz = t[1] - m.z, d = Math.hypot(dx, dz); if (d < .3) m.path.shift(); else { const sp = m.speed * dt * (st.scale < .7 ? .8 : 1); m.x += dx / d * Math.min(sp, d); m.z += dz / d * Math.min(sp, d); m.yaw = Math.atan2(dx, dz); } }
       else { m.wait -= dt; if (m.wait <= 0) { m.wait = 3 + Math.random() * 6; const r = h.live ? 9 : m.inside ? 4.5 : 7, cx = h.live ? m.x : m.inside ? h.ox : 64, cz = h.live ? m.z : m.inside ? h.oz : 156; for (let k = 0; k < 8; k++) { const x = cx + (Math.random() - .5) * 2 * r, z = cz + (Math.random() - .5) * 2 * r; if (nav.at(x, z)) { const pa = nav.path(m.x, m.z, x, z); if (pa && pa.length) { m.path = pa; break; } } } } }
+      if (!m.inside) holdDock(m);
       m.y = m.inside ? hY : this.groundY(m.x, m.z);
       m.fig.position.set(m.x, m.y, m.z); m.fig.rotation.y = m.yaw;
       if (m.body) { m.body.group.scale.setScalar(st.scale); m.lab.position.y = 2.1 * st.scale + .15; m.body.setLook({ head: HEAD[p.stage] || 1, belly: s.bump(m.id) }); m.body.lod(this.camera.position.distanceTo(m.fig.position)); m.body.setPose({ moving: !!(m.path && m.path.length), speed: m.speed, talk: near }, dt); }

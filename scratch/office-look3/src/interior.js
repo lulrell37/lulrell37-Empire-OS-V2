@@ -101,6 +101,7 @@ const MATDEF={
 const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
   marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],
   carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
+  checker:['checker',{roughness:.3},2],rubber:['epoxyflake',{roughness:.6,color:0x5c625c},2],
   epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3],
   // public buildings: grey-green station terrazzo, hard-wearing blue carpet, sealed dark concrete
   publictile:['bathtile',{roughness:.4,color:0x8d979a},1.2],publicporcelain:['porcelain',{roughness:.38,color:0x8b9094},1.8],

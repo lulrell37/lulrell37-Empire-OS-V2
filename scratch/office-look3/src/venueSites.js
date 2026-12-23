@@ -2,6 +2,7 @@
 // where each stands: the model's origin, its yaw (0 = facing south), the tap box of the entrance, where he stands to go in, and the plain
 // rectangles nobody can walk through ([x, z, half-width, half-depth], in the building's own coordinates)
 const spin=(x,z,yaw,lx,lz)=>[x+lx*Math.cos(yaw)+lz*Math.sin(yaw),z-lx*Math.sin(yaw)+lz*Math.cos(yaw)];
+import {BOATHOUSE} from './lakePlan.js';
 export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:'Empire City Police, 1st Precinct',area:'city',x:-134.16,y:.15,z:-129.7,yaw:-.4,clear:[[-2.4,9,2.4,18]],door:[0,9.4],go:[0,12.0],size:[3.4,3.2],
   blocks:[[0,0,13.1,8.6],[14.8,4.1,1.9,3.7],[0,9.75,3,1.25],[-8,9.1,4.8,.62],[8,9.1,4.8,.62]],lot:[1.6,1.6,33.4,21.5]},
   // Empire General, set back from General Avenue behind its drop-off; the ambulance bay is on its east side (2026-12-22)
@@ -38,7 +39,14 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   {id:'ware7',own:true,name:'Warehouse 7',title:'Warehouse 7',area:'port',x:1020,y:.15,z:180,yaw:0,clear:[],door:[17.4,21.2],go:[17.4,23.8],size:[2.4,2.8],blocks:[],lot:[0,0,58,42],lights:[]},
   {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
   // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js
-  {id:'club',own:true,name:'Country Club',title:'Empire Hills Country Club',live:true,shell:['club_house'],area:'empirewood',x:-1061,y:5.05,z:-577,yaw:Math.PI,clear:[],door:[0,11.2],go:[0,13.4],size:[2.6,3.2],blocks:[],lot:[0,0,42,24],lights:[]}];
+  {id:'club',own:true,name:'Country Club',title:'Empire Hills Country Club',live:true,shell:['club_house'],area:'empirewood',x:-1061,y:5.05,z:-577,yaw:Math.PI,clear:[],door:[0,11.2],go:[0,13.4],size:[2.6,3.2],blocks:[],lot:[0,0,42,24],lights:[]},
+  // the Boathouse on Lake Serene (lakePlan.js BOATHOUSE; tools/city/lakeside.py); its other door is the launching dock
+  {id:'boathouse',own:true,name:'The Boathouse',title:'The Boathouse',live:true,shell:['lk_boathouse'],area:'lakeside',x:BOATHOUSE.x,y:.16,z:BOATHOUSE.z,yaw:BOATHOUSE.yaw,clear:[],door:[0,5.2],go:[0,8.2],size:[2,2.6],blocks:[],lot:[0,0,15.4,11],lights:[]},
+  // Fort Empire (fortPlan.js FT; tools/city/fort.py; insides fortIn.js)
+  {id:'forthq',own:true,name:'Fort Headquarters',title:'Fort Empire Headquarters',area:'fort',x:1216,y:.15,z:-1206,yaw:Math.PI,clear:[],door:[0,8.2],go:[0,12.8],size:[2.6,2.9],blocks:[],lot:[0,0,30,16],lights:[]},
+  {id:'fortbarracks',own:true,name:'The barracks',title:'Fort Empire Barracks',area:'fort',x:1382,y:.15,z:-1209,yaw:Math.PI,clear:[],door:[0,6.7],go:[0,9.6],size:[2.4,2.6],blocks:[],lot:[0,0,34,13],lights:[]},
+  {id:'fortmess',own:true,name:'The mess hall',title:'Fort Empire Mess Hall',area:'fort',x:1432,y:.15,z:-1208,yaw:Math.PI,clear:[],door:[0,9.2],go:[0,12.4],size:[3.4,2.8],blocks:[],lot:[0,0,30,18],lights:[]},
+  {id:'fortarmoury',own:true,name:'The armory',title:'Fort Empire Armory',area:'fort',x:1348,y:0,z:-1262,yaw:0,clear:[],door:[0,7.2],go:[0,9.8],size:[3,3.1],blocks:[],lot:[0,0,20,14],lights:[]}];
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)

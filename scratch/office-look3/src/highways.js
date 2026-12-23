@@ -16,6 +16,7 @@ const KIND={highway:{hw:8,lanes:2,lw:3.6,med:1.6,sh:2.2,cut:16},ave:{hw:6,lanes:
 export const WAYS=[
   {name:'Northern Highway',kind:'highway',p:[[46,-398],[72,-470],[110,-560],[260,-760],[600,-980],[930,-1130],[1080,-1380],[980,-1700],[920,-1950]]},
   {name:'Northern Highway',kind:'country',p:[[920,-1950],[905,-2080],[930,-2230],[918,-2330],[934,-2400],[940,-2440],[940,-2489.5]],meets:'b'},
+  {name:'Fort Empire Road',kind:'country',p:[[930,-1130],[985,-1142],[1040,-1166],[1082,-1204],[1110,-1230],[1126,-1236],[1144,-1236]],meets:'b'},
   {name:'Chapel Lane',kind:'country',p:[[-92,-398],[-150,-466],[-260,-540],[-390,-606],[-500,-622],[-556,-590],[-572,-545],[-560,-500],[-560,-476]],meets:'b',bulb:9},
   {name:'Hills Parkway',kind:'country',p:[[-1125.5,-760],[-1168,-757],[-1204,-742],[-1240,-690],[-1262,-560],[-1230,-420],[-1100,-330],[-900,-292],[-700,-262],[-545,-262]]},
   {name:'Harbor Boulevard',kind:'country',p:[[199,0],[214,1],[232,9],[256,28],[300,52],[400,62],[520,130],[640,170],[740,176],[800,192],[848,216],[872,227],[887,232]],meets:'ab'},
@@ -23,6 +24,7 @@ export const WAYS=[
   {name:'Shore Road',kind:'country',p:[[2,352],[5,378],[28,430],[20,520],[0,606]]},
   // the airport, across the river (2026-12-22): the bridge from downtown's west end, and the road out to the Beltway
   {name:'Airport Bridge',kind:'ave',ramp:44,deck:4.6,p:[[-199,28],[-210,31],[-219,44],[-223,62],[-224,90],[-224,130],[-223,200],[-223,248],[-224.5,262],[-229.5,273],[-240,277.5]],meets:'ab'},
+  {name:'Lakeside Road',kind:'country',p:[[-704,371],[-705,392],[-701,430],[-698,456],[-698,476]],meets:'b'},
   {name:'Airport Road',kind:'country',p:[[-630,317],[-630,334],[-624,356],[-612,384],[-603,404]]},
   {name:'Westgate Boulevard',kind:'ave',p:[[-922,17.5],[-912,17.5],[-896,19],[-880,24],[-866,33],[-857,45]]},
   // the university: from downtown's west side along the campus, then up to the Hills Parkway
@@ -51,7 +53,7 @@ export function wayCut(x,z,area){const d=wayDist(x,z,area,30);if(d>=24)return 1;
 const DECK=7.2,RAMP=130;
 {const bumps=new Map();const bump=(w,s,flat)=>{let L=bumps.get(w);if(!L)bumps.set(w,L=[]);L.push([s,flat]);};
   for(const w of WAYS){if(w.area)continue;let from=null;w.pts.forEach((p,i)=>{const wet=riverDist(p.x,p.z)<13;if(wet&&from==null)from=p.s;if(from!=null&&(!wet||i===w.pts.length-1)){bump(w,(from+p.s)/2,(p.s-from)/2+12);from=null;}});}
-  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue')continue;   // these join it
+  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road')continue;   // these join it
     for(const p of belt.pts){let d=1e9;for(const q of w.pts){const t=Math.hypot(p.x-q.x,p.z-q.z);if(t<d)d=t;}if(d<5)bump(belt,p.s,w.k.hw+16);}}
   for(const [w,L] of bumps)for(const p of w.pts)for(const [s,flat] of L){let d=Math.abs(p.s-s);if(w.loop)d=Math.min(d,w.len-d);d-=flat;const t=d<=0?1:Math.max(0,1-d/(w.ramp||RAMP)),h=(w.deck||DECK)*t*t*(3-2*t);if(h>p.h)p.h=h;if(d<14)p.open=true;}}
 // the surface over the ground: a hand's breadth, down to almost nothing where a road meets an area's own paving

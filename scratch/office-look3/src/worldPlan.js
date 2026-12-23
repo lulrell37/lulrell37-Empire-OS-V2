@@ -24,8 +24,8 @@ export const WATER = {
   bay: blob(1260, 780, 460, 470, 3, .14, 18),                    // Empire Bay: the port on its west shore, Gotham across it
   lake: blob(-640, 590, 200, 115, 7, .2, 14),                    // Lake Serene, with the Lakeside homes round it
   // the coast: land is north of it, the ocean south
-  coast: [[-2600, 1950], [-2000, 1820], [-1400, 1900], [-800, 1760], [-200, 1840], [400, 1700], [850, 1420], [1050, 1220],
-    [1480, 1230], [1800, 1560], [2300, 1640], [2900, 1520], [3400, 1600]],
+  coast: [[-2600, 1950], [-2000, 1830], [-1400, 1880], [-800, 1790], [-300, 1722], [0, 1680], [330, 1652], [640, 1636], [850, 1560], [1050, 1420],
+    [1480, 1400], [1800, 1560], [2300, 1640], [2900, 1520], [3400, 1600]],
 };
 
 export const RIDGES = [   // mountain ranges, drawn as peaks along a line
@@ -37,7 +37,7 @@ export const AREAS = [
   { id: 'city', name: 'Empire City', sub: 'downtown · Empire Tower · The Studio', state: 'built', color: '#d4a017', shape: [[-210, -205], [60, -215], [215, -190], [225, -40], [205, 70], [-60, 72], [-215, 66], [-230, -80]], streets: 'grid' },
   { id: 'midtown', name: 'Midtown', sub: 'Empire General Hospital · medical offices', state: 'built', color: '#d4a017', shape: blob(140, -328, 125, 125, 2), streets: 'grid' },
   { id: 'suburbs', name: 'Riverside Heights', sub: 'the Suburbs · middle income · your house · Dion\'s old house · the park · the schools', state: 'built', color: '#7fd3ff', shape: [[-215, 110], [-40, 104], [205, 112], [250, 200], [215, 458], [0, 466], [-212, 456], [-240, 210]], streets: 'curvy' },
-  { id: 'lakeside', name: 'Lakeside', sub: 'upper-middle homes round Lake Serene', state: 'planned', color: '#9be3c7', shape: blob(-640, 580, 310, 200, 11, .16), streets: 'curvy' },
+  { id: 'lakeside', name: 'Lakeside', sub: 'homes round Lake Serene · the Boathouse · the beach', state: 'built', color: '#9be3c7', shape: blob(-640, 580, 310, 200, 11, .16), streets: 'curvy' },
   { id: 'eastside', name: 'Eastside', sub: 'working-class blocks · row homes · corner stores', state: 'planned', color: '#e2a37a', shape: blob(500, -270, 240, 170, 5, .2), streets: 'grid' },
   { id: 'industrial', name: 'Industrial District & Port', sub: 'factories · warehouses · rail yard · container docks', state: 'built', color: '#e08a3c', shape: blob(1015, 262, 165, 160, 13, .12), streets: 'grid' },
   { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'built', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
@@ -48,7 +48,7 @@ export const AREAS = [
   { id: 'vineyards', name: 'Foothill Farms & Vineyards', sub: 'the countryside under the hills: farms, a winery, a farmers market', state: 'planned', color: '#c8d96a', shape: blob(-1380, -250, 260, 140, 53, .2), streets: 'curvy' },
   { id: 'riverfront', name: 'Riverfront Park', sub: 'trails, the amphitheater and Empire Stadium on the river', state: 'planned', color: '#8fdc8f', shape: blob(-560, 0, 150, 80, 59, .2), streets: 'curvy' },
   { id: 'airport', name: 'Empire International Airport', sub: 'right across the river from downtown, like Reagan National: terminal, gates, a runway along the water', state: 'built', color: '#c9b8ff', shape: blob(-520, 200, 290, 110, 19, .1), streets: 'runways' },
-  { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'planned', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
+  { id: 'base', name: 'Fort Empire', sub: 'military base: barracks · airstrip · motor pool', state: 'built', color: '#8fa36a', shape: blob(1320, -1260, 320, 220, 23, .14), streets: 'grid' },
   { id: 'latveria', name: 'Latveria', sub: 'its own country beyond the northern range: the town and Doom\'s castle', state: 'built', color: '#8fd18f', shape: blob(900, -2650, 700, 480, 29, .18, 18), streets: 'winding' },
   { id: 'gotham', name: 'Gotham', sub: 'its own city across Empire Bay; Wayne Manor on the hills above it', state: 'planned', color: '#7d8597', shape: blob(2150, 560, 430, 520, 31, .14, 16), streets: 'grid' },
   { id: 'savage', name: 'The Savage Land', sub: 'a jungle island out to sea: boat or plane only', state: 'planned', color: '#6fbf5a', shape: blob(2650, 2380, 480, 340, 37, .28, 18), streets: 'none' },
@@ -78,7 +78,7 @@ export const ROADS = [
   { name: 'Old Mill Road', w: 1.5, pts: [[600, -330], [680, -600], [800, -880], [930, -1130]] },
   { name: 'Midtown Avenue', w: 2.2, pts: [[-120, -205], [-80, -380], [-150, -570]] },
   { name: 'Wayne Estate Road', w: 1.5, pts: [[2120, 60], [2150, -40], [2210, -120], [2260, -170]] },
-  { name: 'Fort Empire Road', w: 1.5, pts: [[930, -1130], [1110, -1180], [1200, -1230]] },
+  { name: 'Fort Empire Road', w: 1.5, pts: [[930, -1130], [1066, -1172], [1112, -1226], [1200, -1236]] },
   { name: 'Empire Bay Bridge', w: 3, bridge: true, pts: [[880, 330], [1050, 380], [1300, 420], [1550, 470], [1760, 520]] },
   { name: 'Bay Tunnel', w: 2.2, tunnel: true, pts: [[760, 420], [1000, 700], [1350, 860], [1780, 800]] },
   { name: 'Lakeshore Drive', w: 1.5, pts: [[-330, 480], [-420, 450], [-640, 420], [-840, 460], [-920, 600], [-820, 740], [-640, 770], [-450, 710], [-380, 600], [-330, 480]] },
@@ -123,11 +123,13 @@ export const PINS = [
   { name: 'Winery', x: -1400, z: -260, state: 'planned', icon: '🍇' },
   { name: 'Empire Stadium', x: -600, z: 20, state: 'planned', icon: '🏟️' },
   { name: 'Truck stop', x: -1150, z: -60, state: 'planned', icon: '⛽' },
+  { name: 'The Boathouse', x: -727, z: 554, state: 'built', icon: '🛶' },
+  { name: 'Lake Serene beach', x: -648, z: 558, state: 'built', icon: '🏖️' },
   { name: 'Container port', x: 1024, z: 386, state: 'built', icon: '⚓' },
   { name: 'Empire Works', x: 944, z: 200, state: 'built', icon: '🏭' },
   { name: "Dockworkers' Hall", x: 1120, z: 262, state: 'built', icon: '🍺' },
   { name: 'Factories', x: 640, z: 280, state: 'planned', icon: '🏭' },
-  { name: 'Fort Empire', x: 1320, z: -1260, state: 'planned', icon: '🎖️' },
+  { name: 'Fort Empire', x: 1289, z: -1236, state: 'built', icon: '🎖️' },
   { name: 'Border checkpoint', x: 920, z: -2010, state: 'planned', icon: '🛂' },
   { name: 'Latveria town', x: 940, z: -2545, state: 'built', icon: '👑' },
   { name: "Doom's castle", x: 940, z: -2650, state: 'built', icon: '🏯' },

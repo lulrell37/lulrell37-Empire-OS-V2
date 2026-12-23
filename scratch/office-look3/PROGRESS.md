@@ -1050,4 +1050,12 @@ out, paid for the part done. The other careers still fade; do them the same way 
 Checks: `test-port-in.mjs` (played), `test-port.mjs`, `test-port-plan.mjs`, `test-venues.mjs`, `test-areas`, `test-traffic`, `test-drive-across`, `test-degrees` pass.
 `test-interiors.mjs` can't finish on this machine (memory guard stops it part-way; nothing failed before that). `test-sims.mjs` has 5 failures; the ones seen are clothes on the
 people models (on hold); not looked into. Pictures are in Drive.
-**Next step: Lakeside**, then Fort Empire, then the beach, then Latveria, Gotham, the Savage Land (the build order above). Nothing is pushed or published.
+## Done 2026-12-23 (overnight): Lakeside and Fort Empire
+**Lakeside** (`lakePlan.js`, `lakeside.js`, `lakeSim.js`, `lakePlay.js`, `fishModels.js`; houses `tools/homes/lakehomes.py`, gear `tools/city/lakeside.py`, inside the
+Boathouse `boathouseIn.js` + `tools/interiors/boathouse_in.py`): Lakeshore Drive round a green, three lakefront designs with docks, a second row of street
+houses, the public beach, Heron Island. Rowing, fishing, the camp fire and swimming are played for real. `test-lakeside-plan`, `test-lake-sim`, `test-lakeside`.
+**Fort Empire** (`fortPlan.js`, `fort.js`, `fortSim.js`, `fortPlay.js`, inside `fortIn.js` + `tools/interiors/fort_in.py`; `tools/city/fort.py`, `fortgear.py`): headquarters,
+barracks, mess, armoury, motor pool, flight line, airstrip, parade ground, the obstacle course (run obstacle by obstacle) and the range. `test-fort-plan`,
+`test-fort-sim`, `test-fort`. Interior GLBs must be copied to `assets/models/interior/` before `add-models interior` (they were missing once: empty rooms).
+**In work: Empire Beach** (`beachPlan.js`, `oceanSim.js`, `ocean.js`, `beachfront.js`, `tools/city/deco.py` hotels, `tools/city/beach.py` the rest; `test-beach-plan.mjs`).
+**Next step: finish Empire Beach**, then Latveria, Gotham, the Savage Land (the build order above). Nothing is pushed or published.

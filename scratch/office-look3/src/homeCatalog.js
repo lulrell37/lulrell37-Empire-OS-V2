@@ -95,6 +95,105 @@ export const HOME_GLB={
   "lodTris": 15894,
   "thumb": "assets/models/homes/thumbs/farmhouse.jpg"
  },
+ "lk_glass": {
+  "url": "assets/models/homes/lk_glass.glb",
+  "lod": "assets/models/homes/lk_glass_lod.glb",
+  "size": [
+   18,
+   9.5,
+   17.563
+  ],
+  "anchors": {
+   "door": [
+    -0.5,
+    0,
+    7.2
+   ],
+   "garage0": [
+    -8.25,
+    0,
+    3.7
+   ],
+   "garage1": [
+    -4.65,
+    0,
+    3.7
+   ],
+   "dock": [
+    2.2,
+    0,
+    -10
+   ]
+  },
+  "tris": 146574,
+  "lodTris": 32246
+ },
+ "lk_lodge": {
+  "url": "assets/models/homes/lk_lodge.glb",
+  "lod": "assets/models/homes/lk_lodge_lod.glb",
+  "size": [
+   18.257,
+   13.66,
+   17.423
+  ],
+  "anchors": {
+   "door": [
+    1,
+    0,
+    7
+   ],
+   "garage0": [
+    -8.25,
+    0,
+    4.8
+   ],
+   "garage1": [
+    -4.65,
+    0,
+    4.8
+   ],
+   "dock": [
+    1,
+    0,
+    -10.6
+   ]
+  },
+  "tris": 221936,
+  "lodTris": 48825
+ },
+ "lk_shingle": {
+  "url": "assets/models/homes/lk_shingle.glb",
+  "lod": "assets/models/homes/lk_shingle_lod.glb",
+  "size": [
+   18.76,
+   12.95,
+   17.213
+  ],
+  "anchors": {
+   "door": [
+    0.4,
+    0,
+    5.9
+   ],
+   "garage0": [
+    -8.05,
+    0,
+    6.4
+   ],
+   "garage1": [
+    -3.15,
+    0,
+    6.4
+   ],
+   "dock": [
+    2.4,
+    0,
+    -10
+   ]
+  },
+  "tris": 304710,
+  "lodTris": 67036
+ },
  "mediterranean": {
   "url": "assets/models/homes/mediterranean.glb",
   "lod": "assets/models/homes/mediterranean_lod.glb",

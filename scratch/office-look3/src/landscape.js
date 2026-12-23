@@ -23,6 +23,8 @@ export const EDGES={
   westgate:[[-1232,-150,-1146,180,'z',26],[-1232,-168,-880,-86,'x',30],[-1232,106,-880,186,'x',24],[-928,-150,-884,180,'z',17]],   // Westgate Mall, inside the Beltway's west side
   university:[[-612,-330,-522,-60,'z',24],[-326,-330,-262,-122,'z',20],[-612,-334,-262,-258,'x',28]],   // the campus: open to the river on the south
   port:[[868,18,1240,108,'x',24],[1152,60,1236,352,'z',22],[706,196,790,322,'z',21]],   // the port: the bay on the south, the Beltway on the west; a wooded hill the railway goes into
+  lakeside:[[-972,430,-884,800,'z',30],[-512,430,-430,800,'z',28],[-972,752,-430,832,'x',34],[-972,404,-430,480,'x',22]],   // Lake Serene's hollow: wooded hills all round, a gap for the road
+  fort:[[1040,-1500,1136,-1010,'z',30],[1524,-1500,1620,-1010,'z',34],[1040,-1500,1620,-1404,'x',36],[1040,-1100,1620,-1010,'x',26]],   // Fort Empire's bowl in the northern woods, a gap for the road
   latveria:[[756,-2836,862,-2350,'z',62],[1038,-2836,1144,-2350,'z',62],[756,-2850,1144,-2728,'x',78],[756,-2452,1144,-2350,'x',46]],   // the valley Doom's town lies in
 };
 // what grows where: [species, share, height from, to]
@@ -30,6 +32,7 @@ const MEADOW=[['oak_live',.42,8,12.5],['tree_small_02',.30,6,9.5],['pine_stone',
 const BEVERLY=[['palm_royal',.22,10.5,15],['cypress_italian',.20,8,12.5],['oak_live',.22,8,11.5],['jacaranda_tree',.16,6.5,9],['palm_coconut',.10,8,11],['tree_small_02',.10,5.5,8]];   // Empire Hills (owner, 2026-12-23: "hollywood rich beverly hills vibe")
 const CHURCH=[['oak_live',.42,8,12],['tree_small_02',.38,6,9],['cypress_italian',.20,8,12]];
 const NORTH=[['spruce_alpine',.36,12,19],['spruce_alpine_b',.30,13,21],['oak_live',.20,9,13],['fir_tree_01',.14,11,15]];
+const LAKE=[['oak_live',.30,9,13],['spruce_alpine',.27,12,19],['spruce_alpine_b',.17,13,20],['tree_small_02',.18,7,10],['fir_tree_01',.08,11,15]];
 const ALPINE=[['spruce_alpine',.55,12,21],['spruce_alpine_b',.37,14,23],['fir_tree_01',.08,12,16]];
 export const WOODS={
   city:{mix:MEADOW},suburbs:{mix:MEADOW},midtown:{mix:MEADOW},
@@ -42,6 +45,8 @@ export const WOODS={
   westgate:{mix:[['oak_live',.44,7,11],['tree_small_02',.36,5.5,8.5],['pine_stone',.12,9,12.5],['jacaranda_tree',.08,6,8]],box:[-1146,-86,-929,108],keep:[[-1096,-66,-964,66],[-968,2,-925,33]],step:8.6,open:.40},
   university:{mix:[['oak_live',.52,8,12],['tree_small_02',.32,6,9],['pine_stone',.10,10,13],['jacaranda_tree',.06,6,8]],box:[-522,-259,-328,-94],keep:[[-519,-241,-333,-94]],step:7.6,open:.25},
   port:{mix:MEADOW},
+  lakeside:{mix:LAKE},
+  fort:{mix:NORTH},
   latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],...TOWN_KEEP],step:7.6,open:.30},
 };
 // ---- smooth noise 0..1 from a position

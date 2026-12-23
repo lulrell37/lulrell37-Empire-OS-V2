@@ -125,6 +125,374 @@
       ]
     }
   },
+  "bc_arch": {
+    "file": "bc_arch.glb",
+    "lod": "bc_arch_lod.glb",
+    "size": [
+      14.3,
+      7.15,
+      0.9
+    ],
+    "triangles": 11472,
+    "lodTriangles": 2522,
+    "bytes": 270504,
+    "lodBytes": 81000,
+    "description": "EMPIRE PIER arch in lights",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_bench": {
+    "file": "bc_bench.glb",
+    "lod": "bc_bench_lod.glb",
+    "size": [
+      1.9,
+      1.049,
+      0.802
+    ],
+    "triangles": 1808,
+    "lodTriangles": 396,
+    "bytes": 638500,
+    "lodBytes": 79956,
+    "description": "boardwalk bench",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.011,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_gondola": {
+    "file": "bc_gondola.glb",
+    "lod": "bc_gondola_lod.glb",
+    "size": [
+      2.478,
+      2.3,
+      2.058
+    ],
+    "triangles": 20512,
+    "lodTriangles": 4512,
+    "bytes": 867208,
+    "lodBytes": 155604,
+    "description": "Ferris wheel gondola",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -2.22,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_lamp": {
+    "file": "bc_lamp.glb",
+    "lod": "bc_lamp_lod.glb",
+    "size": [
+      2.06,
+      3.97,
+      0.58
+    ],
+    "triangles": 2888,
+    "lodTriangles": 634,
+    "bytes": 69552,
+    "lodBytes": 20996,
+    "description": "boardwalk lamp with banners",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_pier": {
+    "file": "bc_pier.glb",
+    "lod": "bc_pier_lod.glb",
+    "size": [
+      14.04,
+      9.5,
+      12.0
+    ],
+    "triangles": 9652,
+    "lodTriangles": 2122,
+    "bytes": 1076176,
+    "lodBytes": 174812,
+    "description": "twelve metres of pier",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -9.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_pierhead": {
+    "file": "bc_pierhead.glb",
+    "lod": "bc_pierhead_lod.glb",
+    "size": [
+      14.5,
+      9.5,
+      23.0
+    ],
+    "triangles": 16520,
+    "lodTriangles": 3634,
+    "bytes": 1274032,
+    "lodBytes": 232140,
+    "description": "pier head deck",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -9.5,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_prail": {
+    "file": "bc_prail.glb",
+    "lod": "bc_prail_lod.glb",
+    "size": [
+      3.12,
+      1.235,
+      0.13
+    ],
+    "triangles": 1184,
+    "lodTriangles": 260,
+    "bytes": 554300,
+    "lodBytes": 65912,
+    "description": "pier railing",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_rail": {
+    "file": "bc_rail.glb",
+    "lod": "bc_rail_lod.glb",
+    "size": [
+      3.15,
+      1.245,
+      0.15
+    ],
+    "triangles": 2084,
+    "lodTriangles": 458,
+    "bytes": 667916,
+    "lodBytes": 88076,
+    "description": "boardwalk railing with a sunburst",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_scope": {
+    "file": "bc_scope.glb",
+    "lod": "bc_scope_lod.glb",
+    "size": [
+      0.533,
+      1.435,
+      0.65
+    ],
+    "triangles": 6504,
+    "lodTriangles": 1430,
+    "bytes": 137292,
+    "lodBytes": 37172,
+    "description": "coin telescope",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_shower": {
+    "file": "bc_shower.glb",
+    "lod": "bc_shower_lod.glb",
+    "size": [
+      1.3,
+      2.52,
+      1.3
+    ],
+    "triangles": 4496,
+    "lodTriangles": 989,
+    "bytes": 335888,
+    "lodBytes": 61044,
+    "description": "beach shower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.06,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_steps": {
+    "file": "bc_steps.glb",
+    "lod": "bc_steps_lod.glb",
+    "size": [
+      5.9,
+      1.823,
+      2.396
+    ],
+    "triangles": 2344,
+    "lodTriangles": 514,
+    "bytes": 980396,
+    "lodBytes": 134824,
+    "description": "steps to the sand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.35,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_wheel": {
+    "file": "bc_wheel.glb",
+    "lod": "bc_wheel_lod.glb",
+    "size": [
+      26.609,
+      26.609,
+      2.469
+    ],
+    "triangles": 26816,
+    "lodTriangles": 5898,
+    "bytes": 699388,
+    "lodBytes": 200912,
+    "description": "the Ferris wheel, wheel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -13.305,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bc_wheelbase": {
+    "file": "bc_wheelbase.glb",
+    "lod": "bc_wheelbase_lod.glb",
+    "size": [
+      14.1,
+      16.1,
+      7.642
+    ],
+    "triangles": 8708,
+    "lodTriangles": 1914,
+    "bytes": 760800,
+    "lodBytes": 119360,
+    "description": "the Ferris wheel, frame",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_flamingo": {
+    "file": "bd_flamingo.glb",
+    "lod": "bd_flamingo_lod.glb",
+    "size": [
+      29.239,
+      21.7,
+      25.04
+    ],
+    "triangles": 114129,
+    "lodTriangles": 25107,
+    "bytes": 7231476,
+    "lodBytes": 1842980,
+    "description": "The Flamingo, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_seaglass": {
+    "file": "bd_seaglass.glb",
+    "lod": "bd_seaglass_lod.glb",
+    "size": [
+      20.039,
+      21.65,
+      22.04
+    ],
+    "triangles": 83019,
+    "lodTriangles": 18263,
+    "bytes": 6078748,
+    "lodBytes": 1480496,
+    "description": "Seaglass, a deco hotel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "bd_tower_a": {
+    "file": "bd_tower_a.glb",
+    "lod": "bd_tower_a_lod.glb",
+    "size": [
+      29.695,
+      88.9,
+      23.696
+    ],
+    "triangles": 49310,
+    "lodTriangles": 10847,
+    "bytes": 3293048,
+    "lodBytes": 898576,
+    "description": "condo tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
   "beach_lounger": {
     "file": "beach_lounger.glb",
     "lod": "beach_lounger_lod.glb",
@@ -859,6 +1227,663 @@
         0.16,
         0.03,
         -0.3905
+      ]
+    }
+  },
+  "ft_apc": {
+    "file": "ft_apc.glb",
+    "lod": "ft_apc_lod.glb",
+    "size": [
+      2.956,
+      4.309,
+      7.51
+    ],
+    "triangles": 41080,
+    "lodTriangles": 9037,
+    "bytes": 2142616,
+    "lodBytes": 608132,
+    "description": "fort eight-wheel carrier",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0082,
+        -0.0364
+      ]
+    }
+  },
+  "ft_arch": {
+    "file": "ft_arch.glb",
+    "lod": "ft_arch_lod.glb",
+    "size": [
+      13.808,
+      5.555,
+      0.402
+    ],
+    "triangles": 17444,
+    "lodTriangles": 3836,
+    "bytes": 1330036,
+    "lodBytes": 205284,
+    "description": "obstacle course: the arch",
+    "anchors": {
+      "origin": [
+        0.0022,
+        0.4054,
+        0.0
+      ]
+    }
+  },
+  "ft_armoury": {
+    "file": "ft_armoury.glb",
+    "lod": "ft_armoury_lod.glb",
+    "size": [
+      21.3,
+      6.125,
+      15.31
+    ],
+    "triangles": 52756,
+    "lodTriangles": 11606,
+    "bytes": 2721356,
+    "lodBytes": 967804,
+    "description": "armoury",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.005
+      ]
+    }
+  },
+  "ft_barracks": {
+    "file": "ft_barracks.glb",
+    "lod": "ft_barracks_lod.glb",
+    "size": [
+      36.8,
+      9.841,
+      15.847
+    ],
+    "triangles": 315200,
+    "lodTriangles": 54629,
+    "bytes": 16319268,
+    "lodBytes": 4320452,
+    "description": "barracks",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.086,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "ft_barrier": {
+    "file": "ft_barrier.glb",
+    "lod": "ft_barrier_lod.glb",
+    "size": [
+      3.2,
+      1.05,
+      0.72
+    ],
+    "triangles": 680,
+    "lodTriangles": 149,
+    "bytes": 522028,
+    "lodBytes": 51964,
+    "description": "concrete barrier",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ft_bars": {
+    "file": "ft_bars.glb",
+    "lod": "ft_bars_lod.glb",
+    "size": [
+      3.412,
+      2.985,
+      7.9
+    ],
+    "triangles": 10964,
+    "lodTriangles": 2412,
+    "bytes": 1275888,
+    "lodBytes": 175628,
+    "description": "obstacle course: monkey bars",
+    "anchors": {
+      "origin": [
+        -0.3539,
+        0.4062,
+        -0.0
+      ]
+    }
+  },
+  "ft_beam": {
+    "file": "ft_beam.glb",
+    "lod": "ft_beam_lod.glb",
+    "size": [
+      3.91,
+      2.055,
+      10.338
+    ],
+    "triangles": 5985,
+    "lodTriangles": 1316,
+    "bytes": 2085540,
+    "lodBytes": 180888,
+    "description": "obstacle course: the beam",
+    "anchors": {
+      "origin": [
+        -0.255,
+        0.2975,
+        0.3689
+      ]
+    }
+  },
+  "ft_flags": {
+    "file": "ft_flags.glb",
+    "lod": "ft_flags_lod.glb",
+    "size": [
+      11.061,
+      13.25,
+      2.2
+    ],
+    "triangles": 9892,
+    "lodTriangles": 2175,
+    "bytes": 2264988,
+    "lodBytes": 351756,
+    "description": "fort flagpoles",
+    "anchors": {
+      "origin": [
+        -0.3305,
+        0.0,
+        -0.0
+      ]
+    }
+  },
+  "ft_gate": {
+    "file": "ft_gate.glb",
+    "lod": "ft_gate_lod.glb",
+    "size": [
+      19.26,
+      8.01,
+      12.8
+    ],
+    "triangles": 34564,
+    "lodTriangles": 7604,
+    "bytes": 1974924,
+    "lodBytes": 773600,
+    "description": "fort main gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "ft_hangar": {
+    "file": "ft_hangar.glb",
+    "lod": "ft_hangar_lod.glb",
+    "size": [
+      39.0,
+      11.376,
+      30.294
+    ],
+    "triangles": 32620,
+    "lodTriangles": 7176,
+    "bytes": 2272212,
+    "lodBytes": 511576,
+    "description": "helicopter hangar",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0759,
+        0.149
+      ]
+    }
+  },
+  "ft_heli": {
+    "file": "ft_heli.glb",
+    "lod": "ft_heli_lod.glb",
+    "size": [
+      9.631,
+      4.61,
+      14.058
+    ],
+    "triangles": 20625,
+    "lodTriangles": 4536,
+    "bytes": 1111168,
+    "lodBytes": 213928,
+    "description": "fort transport helicopter",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.0173,
+        2.1138
+      ]
+    }
+  },
+  "ft_hesco": {
+    "file": "ft_hesco.glb",
+    "lod": "ft_hesco_lod.glb",
+    "size": [
+      6.708,
+      1.444,
+      1.263
+    ],
+    "triangles": 6160,
+    "lodTriangles": 1355,
+    "bytes": 2374584,
+    "lodBytes": 211016,
+    "description": "earth-filled barrier",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0004,
+        -0.0
+      ]
+    }
+  },
+  "ft_hq": {
+    "file": "ft_hq.glb",
+    "lod": "ft_hq_lod.glb",
+    "size": [
+      31.24,
+      16.85,
+      20.898
+    ],
+    "triangles": 309196,
+    "lodTriangles": 55258,
+    "bytes": 15726988,
+    "lodBytes": 4251232,
+    "description": "fort headquarters",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.04,
+        -1.829
+      ]
+    }
+  },
+  "ft_hurdles": {
+    "file": "ft_hurdles.glb",
+    "lod": "ft_hurdles_lod.glb",
+    "size": [
+      4.107,
+      2.156,
+      7.33
+    ],
+    "triangles": 8516,
+    "lodTriangles": 1873,
+    "bytes": 2130440,
+    "lodBytes": 230088,
+    "description": "obstacle course: log hurdles",
+    "anchors": {
+      "origin": [
+        -0.2679,
+        0.4077,
+        0.5269
+      ]
+    }
+  },
+  "ft_jeep": {
+    "file": "ft_jeep.glb",
+    "lod": "ft_jeep_lod.glb",
+    "size": [
+      2.05,
+      2.912,
+      4.6
+    ],
+    "triangles": 36940,
+    "lodTriangles": 8126,
+    "bytes": 2567552,
+    "lodBytes": 488984,
+    "description": "fort scout car",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0113,
+        0.09
+      ]
+    }
+  },
+  "ft_line": {
+    "file": "ft_line.glb",
+    "lod": "ft_line_lod.glb",
+    "size": [
+      30.4,
+      3.313,
+      4.94
+    ],
+    "triangles": 64616,
+    "lodTriangles": 14215,
+    "bytes": 1847884,
+    "lodBytes": 692596,
+    "description": "rifle range firing line",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.03
+      ]
+    }
+  },
+  "ft_mess": {
+    "file": "ft_mess.glb",
+    "lod": "ft_mess_lod.glb",
+    "size": [
+      31.1,
+      9.345,
+      21.596
+    ],
+    "triangles": 84316,
+    "lodTriangles": 18549,
+    "bytes": 4768288,
+    "lodBytes": 1571416,
+    "description": "mess hall",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.04,
+        -1.1281
+      ]
+    }
+  },
+  "ft_net": {
+    "file": "ft_net.glb",
+    "lod": "ft_net_lod.glb",
+    "size": [
+      4.967,
+      4.143,
+      4.295
+    ],
+    "triangles": 29353,
+    "lodTriangles": 6456,
+    "bytes": 2201672,
+    "lodBytes": 542548,
+    "description": "obstacle course: the cargo net",
+    "anchors": {
+      "origin": [
+        -0.4266,
+        0.2956,
+        0.0447
+      ]
+    }
+  },
+  "ft_pit": {
+    "file": "ft_pit.glb",
+    "lod": "ft_pit_lod.glb",
+    "size": [
+      5.224,
+      2.05,
+      3.828
+    ],
+    "triangles": 8124,
+    "lodTriangles": 1786,
+    "bytes": 1953204,
+    "lodBytes": 171304,
+    "description": "obstacle course: the ditch",
+    "anchors": {
+      "origin": [
+        -0.2979,
+        0.2962,
+        0.1781
+      ]
+    }
+  },
+  "ft_pool": {
+    "file": "ft_pool.glb",
+    "lod": "ft_pool_lod.glb",
+    "size": [
+      45.028,
+      7.495,
+      17.34
+    ],
+    "triangles": 86139,
+    "lodTriangles": 18949,
+    "bytes": 2901772,
+    "lodBytes": 981328,
+    "description": "motor pool",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.02,
+        -0.0
+      ]
+    }
+  },
+  "ft_rifle": {
+    "file": "ft_rifle.glb",
+    "lod": "ft_rifle_lod.glb",
+    "size": [
+      0.107,
+      0.25,
+      1.203
+    ],
+    "triangles": 1708,
+    "lodTriangles": 375,
+    "bytes": 2081652,
+    "lodBytes": 168080,
+    "description": "training rifle",
+    "anchors": {
+      "origin": [
+        -0.0235,
+        0.1803,
+        -0.2285
+      ]
+    }
+  },
+  "ft_rope": {
+    "file": "ft_rope.glb",
+    "lod": "ft_rope_lod.glb",
+    "size": [
+      4.764,
+      5.473,
+      2.103
+    ],
+    "triangles": 18242,
+    "lodTriangles": 4013,
+    "bytes": 2004564,
+    "lodBytes": 367124,
+    "description": "obstacle course: the rope climb",
+    "anchors": {
+      "origin": [
+        -0.5279,
+        0.3231,
+        0.0027
+      ]
+    }
+  },
+  "ft_sign": {
+    "file": "ft_sign.glb",
+    "lod": "ft_sign_lod.glb",
+    "size": [
+      7.6,
+      3.0,
+      2.22
+    ],
+    "triangles": 142684,
+    "lodTriangles": 23064,
+    "bytes": 6420464,
+    "lodBytes": 1882216,
+    "description": "fort sign",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.6098
+      ]
+    }
+  },
+  "ft_stand": {
+    "file": "ft_stand.glb",
+    "lod": "ft_stand_lod.glb",
+    "size": [
+      13.7,
+      4.165,
+      5.2
+    ],
+    "triangles": 8004,
+    "lodTriangles": 1760,
+    "bytes": 2090748,
+    "lodBytes": 375016,
+    "description": "reviewing stand",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.7998
+      ]
+    }
+  },
+  "ft_target": {
+    "file": "ft_target.glb",
+    "lod": "ft_target_lod.glb",
+    "size": [
+      0.7,
+      1.38,
+      0.3
+    ],
+    "triangles": 260,
+    "lodTriangles": 57,
+    "bytes": 147716,
+    "lodBytes": 26732,
+    "description": "pop-up target",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    }
+  },
+  "ft_tent": {
+    "file": "ft_tent.glb",
+    "lod": "ft_tent_lod.glb",
+    "size": [
+      7.938,
+      3.12,
+      8.95
+    ],
+    "triangles": 79212,
+    "lodTriangles": 17425,
+    "bytes": 2144824,
+    "lodBytes": 752288,
+    "description": "field tent",
+    "anchors": {
+      "origin": [
+        -0.0021,
+        0.113,
+        -0.175
+      ]
+    }
+  },
+  "ft_tires": {
+    "file": "ft_tires.glb",
+    "lod": "ft_tires_lod.glb",
+    "size": [
+      2.722,
+      2.06,
+      8.122
+    ],
+    "triangles": 18544,
+    "lodTriangles": 4078,
+    "bytes": 1750752,
+    "lodBytes": 278756,
+    "description": "obstacle course: tyre run",
+    "anchors": {
+      "origin": [
+        -0.499,
+        0.3024,
+        0.0311
+      ]
+    }
+  },
+  "ft_truck": {
+    "file": "ft_truck.glb",
+    "lod": "ft_truck_lod.glb",
+    "size": [
+      2.97,
+      3.207,
+      8.42
+    ],
+    "triangles": 36828,
+    "lodTriangles": 8101,
+    "bytes": 2565684,
+    "lodBytes": 602532,
+    "description": "fort cargo truck",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.007,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "ft_wall": {
+    "file": "ft_wall.glb",
+    "lod": "ft_wall_lod.glb",
+    "size": [
+      4.96,
+      2.768,
+      1.992
+    ],
+    "triangles": 14437,
+    "lodTriangles": 3175,
+    "bytes": 2308468,
+    "lodBytes": 298096,
+    "description": "obstacle course: the wall",
+    "anchors": {
+      "origin": [
+        -0.43,
+        0.3034,
+        -0.404
+      ]
+    }
+  },
+  "ft_watch": {
+    "file": "ft_watch.glb",
+    "lod": "ft_watch_lod.glb",
+    "size": [
+      4.4,
+      11.71,
+      5.213
+    ],
+    "triangles": 7160,
+    "lodTriangles": 1575,
+    "bytes": 1098672,
+    "lodBytes": 159360,
+    "description": "watchtower",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.05,
+        0.4065
+      ]
+    }
+  },
+  "ft_wire": {
+    "file": "ft_wire.glb",
+    "lod": "ft_wire_lod.glb",
+    "size": [
+      4.586,
+      2.051,
+      12.393
+    ],
+    "triangles": 19325,
+    "lodTriangles": 4251,
+    "bytes": 2522156,
+    "lodBytes": 335284,
+    "description": "obstacle course: the crawl",
+    "anchors": {
+      "origin": [
+        -0.3172,
+        0.3005,
+        0.0953
       ]
     }
   },
@@ -1704,6 +2729,394 @@
     },
     "mountedAt": -0.25,
     "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_bandstand": {
+    "file": "lk_bandstand.glb",
+    "lod": "lk_bandstand_lod.glb",
+    "size": [
+      7.869,
+      7.72,
+      8.805
+    ],
+    "triangles": 38196,
+    "lodTriangles": 8402,
+    "bytes": 4311540,
+    "lodBytes": 579648,
+    "description": "bandstand on the green",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.4683
+      ]
+    }
+  },
+  "lk_boatdeck": {
+    "file": "lk_boatdeck.glb",
+    "lod": "lk_boatdeck_lod.glb",
+    "size": [
+      17.142,
+      6.06,
+      18.536
+    ],
+    "triangles": 18780,
+    "lodTriangles": 4131,
+    "bytes": 2566988,
+    "lodBytes": 346528,
+    "description": "the Boathouse, Lakeside: its porch floor and docks",
+    "anchors": {
+      "origin": [
+        -0.635,
+        5.0,
+        2.068
+      ]
+    }
+  },
+  "lk_boathouse": {
+    "file": "lk_boathouse.glb",
+    "lod": "lk_boathouse_lod.glb",
+    "size": [
+      16.285,
+      12.11,
+      14.615
+    ],
+    "triangles": 191046,
+    "lodTriangles": 42029,
+    "bytes": 11510852,
+    "lodBytes": 2003628,
+    "description": "the Boathouse, Lakeside",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.65,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_bowrider": {
+    "file": "lk_bowrider.glb",
+    "lod": "lk_bowrider_lod.glb",
+    "size": [
+      2.616,
+      2.049,
+      7.711
+    ],
+    "triangles": 127168,
+    "lodTriangles": 27976,
+    "bytes": 4593428,
+    "lodBytes": 803680,
+    "description": "bowrider runabout, 7.2 m",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.55,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_canoe": {
+    "file": "lk_canoe.glb",
+    "lod": "lk_canoe_lod.glb",
+    "size": [
+      0.972,
+      0.768,
+      5.064
+    ],
+    "triangles": 34760,
+    "lodTriangles": 7646,
+    "bytes": 2837864,
+    "lodBytes": 403524,
+    "description": "cedar and canvas canoe, 5 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.127,
+        -0.0
+      ]
+    }
+  },
+  "lk_chair": {
+    "file": "lk_chair.glb",
+    "lod": "lk_chair_lod.glb",
+    "size": [
+      0.88,
+      1.121,
+      0.967
+    ],
+    "triangles": 3600,
+    "lodTriangles": 792,
+    "bytes": 814196,
+    "lodBytes": 89832,
+    "description": "Adirondack chair",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0151,
+        0.1535
+      ]
+    }
+  },
+  "lk_dock": {
+    "file": "lk_dock.glb",
+    "lod": "lk_dock_lod.glb",
+    "size": [
+      4.84,
+      6.1,
+      18.574
+    ],
+    "triangles": 10792,
+    "lodTriangles": 2373,
+    "bytes": 1899704,
+    "lodBytes": 273232,
+    "description": "house dock, 18.4 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        3.6,
+        -9.287
+      ]
+    }
+  },
+  "lk_fire": {
+    "file": "lk_fire.glb",
+    "lod": "lk_fire_lod.glb",
+    "size": [
+      3.537,
+      0.7,
+      2.375
+    ],
+    "triangles": 53584,
+    "lodTriangles": 11788,
+    "bytes": 2184972,
+    "lodBytes": 373668,
+    "description": "fire ring with a wood stack",
+    "anchors": {
+      "origin": [
+        -0.5737,
+        0.0205,
+        0.0093
+      ]
+    }
+  },
+  "lk_fork": {
+    "file": "lk_fork.glb",
+    "lod": "lk_fork_lod.glb",
+    "size": [
+      0.028,
+      0.036,
+      1.187
+    ],
+    "triangles": 2304,
+    "lodTriangles": 506,
+    "bytes": 818112,
+    "lodBytes": 75732,
+    "description": "toasting fork",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.018,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_kayak": {
+    "file": "lk_kayak.glb",
+    "lod": "lk_kayak_lod.glb",
+    "size": [
+      0.64,
+      0.469,
+      3.6
+    ],
+    "triangles": 15628,
+    "lodTriangles": 3438,
+    "bytes": 320980,
+    "lodBytes": 86888,
+    "description": "touring kayak, 3.6 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1,
+        -0.0
+      ]
+    }
+  },
+  "lk_oar": {
+    "file": "lk_oar.glb",
+    "lod": "lk_oar_lod.glb",
+    "size": [
+      0.168,
+      0.055,
+      2.57
+    ],
+    "triangles": 1244,
+    "lodTriangles": 272,
+    "bytes": 934292,
+    "lodBytes": 98636,
+    "description": "spoon oar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.027,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_paddle": {
+    "file": "lk_paddle.glb",
+    "lod": "lk_paddle_lod.glb",
+    "size": [
+      0.2,
+      0.036,
+      1.51
+    ],
+    "triangles": 2096,
+    "lodTriangles": 460,
+    "bytes": 949400,
+    "lodBytes": 101800,
+    "description": "canoe paddle",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.018,
+        -0.045
+      ]
+    }
+  },
+  "lk_paddle2": {
+    "file": "lk_paddle2.glb",
+    "lod": "lk_paddle2_lod.glb",
+    "size": [
+      0.17,
+      0.036,
+      2.28
+    ],
+    "triangles": 732,
+    "lodTriangles": 161,
+    "bytes": 18632,
+    "lodBytes": 7000,
+    "description": "kayak paddle",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.018,
+        -0.0
+      ]
+    }
+  },
+  "lk_pier": {
+    "file": "lk_pier.glb",
+    "lod": "lk_pier_lod.glb",
+    "size": [
+      9.44,
+      6.1,
+      28.213
+    ],
+    "triangles": 20096,
+    "lodTriangles": 4421,
+    "bytes": 2382320,
+    "lodBytes": 408616,
+    "description": "public pier, 28 m",
+    "anchors": {
+      "origin": [
+        0.0,
+        3.6,
+        -14.1064
+      ]
+    }
+  },
+  "lk_rack": {
+    "file": "lk_rack.glb",
+    "lod": "lk_rack_lod.glb",
+    "size": [
+      1.752,
+      2.3,
+      4.664
+    ],
+    "triangles": 31604,
+    "lodTriangles": 6952,
+    "bytes": 3566112,
+    "lodBytes": 458224,
+    "description": "canoe rack, loaded",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lk_rod": {
+    "file": "lk_rod.glb",
+    "lod": "lk_rod_lod.glb",
+    "size": [
+      0.098,
+      0.126,
+      2.24
+    ],
+    "triangles": 3850,
+    "lodTriangles": 846,
+    "bytes": 1272808,
+    "lodBytes": 137204,
+    "description": "spinning rod and reel",
+    "anchors": {
+      "origin": [
+        -0.023,
+        0.015,
+        -0.9
+      ]
+    }
+  },
+  "lk_rowboat": {
+    "file": "lk_rowboat.glb",
+    "lod": "lk_rowboat_lod.glb",
+    "size": [
+      1.472,
+      0.891,
+      4.336
+    ],
+    "triangles": 23384,
+    "lodTriangles": 5144,
+    "bytes": 3325012,
+    "lodBytes": 417116,
+    "description": "lapstrake rowboat, 4.3 m",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.16,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "lk_sign": {
+    "file": "lk_sign.glb",
+    "lod": "lk_sign_lod.glb",
+    "size": [
+      5.35,
+      2.645,
+      1.746
+    ],
+    "triangles": 44862,
+    "lodTriangles": 9868,
+    "bytes": 3073920,
+    "lodBytes": 629504,
+    "description": "Lakeside entrance sign",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.005,
+        -0.3978
+      ]
+    }
   },
   "loco": {
     "file": "loco.glb",

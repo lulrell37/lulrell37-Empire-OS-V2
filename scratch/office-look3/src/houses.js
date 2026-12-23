@@ -359,10 +359,10 @@ export function homeMaterials(){if(MATS)return MATS;MATS={};
 // ---------------------------------------------------------------- the neighbourhood: lots, what stands on each, rebuilt on change
 export class Neighborhood{
   // lots: world.js houseLots; nav: the city nav grid; front: metres from a lot's front line to the street kerb; defaults(lot)->entry
-  constructor(scene,{lots,nav,front=5,shadows=true,area='suburbs'}){this.scene=scene;this.lots=lots;this.nav=nav;this.front=front;this.shadows=shadows;this.area=area;
-    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows});
+  constructor(scene,{lots,nav,front=5,shadows=true,area='suburbs',designs=null,fixed=[]}){this.scene=scene;this.lots=lots;this.nav=nav;this.front=front;this.shadows=shadows;this.area=area;
+    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows,area});this.fixed=fixed;   // designs: which of them this street has; fixed: homes placed by hand [{id,x,z,yaw,pal,door [x,z] and size [w,d] in the house's own frame}] (Lakeside's lakefront)
     // the default street: a mix where no two neighbours share a design, seeded by the lot
-    let prev=null;this.defaults={};for(const l of lots){const k=lotKey(l),h=hashKey(k);let i=h%DESIGNS.length;const fits=DESIGNS.filter(d=>fitsLot(d,l));
+    let prev=null;this.defaults={};for(const l of lots){const k=lotKey(l),h=hashKey(k);let i=h%DESIGNS.length;const fits=DESIGNS.filter(d=>fitsLot(d,l)&&(!designs||designs.includes(d.id)));
       let d=fits[i%fits.length];if(prev&&d.id===prev)d=fits[(i+1)%fits.length];prev=d.id;this.defaults[k]={design:d.id,seed:h};}}
   entry(l){const k=lotKey(l),s=this.state[k];if(s===undefined)return this.defaults[k];return s;}   // s null = bulldozed (empty)
   // state: sim.s.lots ({key:{design,seed}|null})
@@ -378,6 +378,9 @@ export class Neighborhood{
       const rects=h.K.nav.map(([x0,z0,x1,z1])=>{const [cx,cz]=this.toWorld(T,(x0+x1)/2,(z0+z1)/2);return {cx,cz,w:Math.abs(x1-x0),d:Math.abs(z1-z0),yaw:l.yaw};});
       this.placed.push({lot:l,design:h.design,rects,door:dr?this.toWorld(T,dr.x,dr.z):null});
       if(h.glb){const [x,z]=this.toWorld(T,0,0),m=new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw),new THREE.Vector3(1,1,1));glbs.push({id:h.design,m,pal:h.pal,x,z});}}
+    this.fixed.forEach((f,i)=>{const T={cx:f.x,cz:f.z,c:Math.cos(f.yaw),s:Math.sin(f.yaw),flip:false,dz:0},lot=f.lot||(f.lot={cx:f.x,cz:f.z,w:f.size[0],d:f.size[1],yaw:f.yaw,fixed:true,no:this.lots.length+i}),[w,d]=f.size;this.navRect(lot,T,[-w/2+.2,-d/2+.2,w/2-.2,d/2-.2],.3);
+      this.placed.push({lot,design:f.id,rects:[{cx:f.x,cz:f.z,w,d,yaw:f.yaw}],door:this.toWorld(T,...f.door)});
+      glbs.push({id:f.id,m:new THREE.Matrix4().compose(new THREE.Vector3(f.x,0,f.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),f.yaw),new THREE.Vector3(1,1,1)),pal:f.cols||(f.cols=Object.fromEntries(Object.entries(f.pal).map(([k,v])=>[k,new THREE.Color(v)]))),x:f.x,z:f.z});});
     if(this.glb.group.parent!==this.scene&&!(this.glb.group.parent&&this.glb.group.parent.userData.isAreaSub))this.scene.add(this.glb.group);this.glb.set(glbs);if(this.cam)this.glb.update(...this.cam);
     for(const m of this.meshes){m.removeFromParent();m.geometry.dispose();}this.meshes=[];
     for(const k of MAT_KEYS){if(dst[k].empty)continue;const me=new THREE.Mesh(dst[k].geo(),M[k]);me.castShadow=this.shadows&&k!=='paving'&&k!=='concrete'&&k!=='glass';me.receiveShadow=true;

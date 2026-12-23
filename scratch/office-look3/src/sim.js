@@ -139,6 +139,8 @@ export const CAREERS = {
   // the port: worked for real, job by job (shifts.js), from the time clock inside
   docks: { name: "Dockworkers' Local 214", where: 'the port', start: 6, end: 14, skill: 'fitness', real: "the Dockworkers' Hall", levels: [['Dockhand', 130], ['Lasher', 200], ['Crane operator', 320], ['Port foreman', 480]] },
   plant: { name: 'Empire Works', where: 'the port', start: 7, end: 16, skill: 'mechanical', real: 'Empire Works', levels: [['Line worker', 120], ['Welder', 185], ['Line lead', 280], ['Plant manager', 440]] },
+  // Fort Empire: three duties done with his own hands (fortPlay.js), reported at the duty board
+  army: { name: 'Fort Empire', where: 'Fort Empire', start: 6, end: 18, skill: 'fitness', real: 'Fort Empire', levels: [['Private', 115], ['Corporal', 180], ['Sergeant', 280], ['Captain', 450]] },
   ware: { name: 'Warehouse 7', where: 'the port', start: 13, end: 22, skill: 'fitness', real: 'Warehouse 7', levels: [['Picker', 100], ['Forklift driver', 155], ['Shift lead', 235], ['Warehouse manager', 370]] },
 };
 export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street'];
@@ -207,6 +209,7 @@ export const WORKPLACES = {
   chef: { area: 'city', at: [36, 6], sign: '🍽 RESTAURANT · KITCHEN DOOR' },
   lab: { area: 'empirewood', at: [433 - 1417, 15 - 760], sign: "🧪 S.T.E.P.H.A.N.I.E.'S LAB · STAFF" },
   docks: { area: 'port', at: [1112.6, 251], sign: '⚓ LOCAL 214 · HIRING HALL' },
+  army: { area: 'fort', at: [1216, -1217.4], sign: '🪖 FORT EMPIRE · ENLIST HERE' },
   plant: { area: 'port', at: [952, 224.5], sign: '🏭 EMPIRE WORKS · NOW HIRING' },
   ware: { area: 'port', at: [1042, 205], sign: '📦 WAREHOUSE 7 · NOW HIRING' },
 };
