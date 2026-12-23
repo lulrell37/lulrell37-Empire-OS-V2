@@ -90,6 +90,8 @@ async function planFacts(plan, since, meetings) {
   const L = [], named = (b) => plan.toLowerCase().includes(String(b.business).toLowerCase());
   const add = async (label, fn) => { try { const t = String(await fn() || '').trim(); if (t) L.push(`${label}\n${t.slice(0, 5000)}`); } catch (e) { L.push(`${label}: could not be read (${e.message}). Don't guess it.`); } };
   await add('THE BUSINESSES HE NAMED:', async () => { const mine = (await D().books()).filter((b) => active(b) && named(b)); return mine.length ? performance(mine, await require('./syncStore').syncedRows('revenue'), D().now()) : ''; });
+  if (/blessed/i.test(plan)) await add('HIS SHIRT SHOP, READ LIVE:', () => require('./blessedShop').statusText());
+  if (/zodiac|etsy/i.test(plan)) await add('THE ETSY SHOP, READ LIVE:', () => require('./etsy').shopBlock());
   await add('HIS POCKET AND BANK:', () => require('./cityGame').walletLine());
   await add('WHO HE IS AND HOW HE WORKS:', () => require('./ownerProfile').profileBlock('ara'));
   if (since) {
@@ -264,11 +266,13 @@ const json = (raw) => { try { return JSON.parse(/\{[\s\S]*\}/.exec(String(raw))[
 // down… what will work, what won't work, what we should change, what we should do"; the regroup said "post the bio" three times) ----
 const MAX_POINTS = 7;
 async function pointsOf(direction, context, now = []) {
-  const out = json(await D().think('You list what a business owner laid out, so nothing he said is skipped. JSON only.', `WHAT WAS SAID BEFORE (only to understand him):\n${context.slice(-6000)}\n\n${now.length ? `HIS PLAN AS IT STANDS:\n${now.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\n` : ''}HIS DIRECTION TO THE MEETING:\n<<<${direction}>>>\n\nLIST HIS POINTS: each separate plan, belief or wish about his businesses, money, content or time that his team should judge, in his order, at most ${MAX_POINTS} (join close ones). Keep each under 14 words, in his meaning. Leave out how he wants to be answered and orders already being done. If he points back to something he said before ("the direction I gave you"), take the points from there. Only a quick question or remark, nothing to judge: an empty list.${now.length ? ' If he adds to his plan or changes a part of it, list the whole plan as it now stands, his newest word winning; if he lays out a new one, list only the new one.' : ''}\n"all_businesses" is true only when he himself tells them to look at all of his businesses.\n{"points":["..."],"all_businesses":false}`, 700));
+  const names = (await D().books().catch(() => [])).filter(active).map((b) => b.business);
+  const out = json(await D().think('You list what a business owner laid out, so nothing he said is skipped. JSON only.', `WHAT WAS SAID BEFORE (only to understand him):\n${context.slice(-6000)}\n\n${now.length ? `HIS PLAN AS IT STANDS:\n${now.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\n` : ''}HIS DIRECTION TO THE MEETING:\n<<<${direction}>>>\n\nLIST HIS POINTS: each separate plan, belief or wish about his businesses, money, content or time that his team should judge, in his order, at most ${MAX_POINTS} (join close ones). Keep each under 14 words, in his meaning. Leave out how he wants to be answered and orders already being done. If he points back to something he said before ("the direction I gave you"), take the points from there. Only a quick question or remark, nothing to judge: an empty list.${now.length ? ' If he adds to his plan or changes a part of it, list the whole plan as it now stands, his newest word winning, every point he left alone copied word for word; if he only wants them to meet again, copy the plan exactly; if he lays out a new one, list only the new one.' : ''}\n"all_businesses" is true only when he himself tells them to look at all of his businesses.\n"only" is for when he wants this one meeting to look at just one or a few of his businesses: their exact names from this list, otherwise empty. A business that is simply part of his plan does not count. His businesses: ${names.join(', ') || 'none listed'}.\n{"points":["..."],"all_businesses":false,"only":[]}`, 700));
   const p = out && Array.isArray(out.points) ? out.points.map((x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, MAX_POINTS) : null;
   const list = p || (direction.split(/\s+/).length >= 25 ? [direction.slice(0, 400)] : []); // unreadable: his whole direction is the point, never dropped
-  return Object.assign(list, { all: !!out && out.all_businesses === true });
+  return Object.assign(list, { all: !!out && out.all_businesses === true, only: out && Array.isArray(out.only) ? names.filter((n) => out.only.some((x) => String(x).toLowerCase() === n.toLowerCase())) : [] });
 }
+const bare = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const PARTS = [['works', 'Works'], ['wont', "Won't"], ['change', 'Change']];
 async function breakDown(id, points, room, settled, his) {
   const H = (x) => require('./execBooks').honest(String(x || '').replace(/\s+/g, ' ').trim(), settled), got = {}; let say = '';
@@ -294,11 +298,14 @@ async function meet({ direction = '', all = false } = {}) {
     live = { active: true, id: `${day}-${t0}`, lines: [], speaking: 'ara', doing: 'Reading the numbers' }; await publish({});
     const EB = require('./execBooks');
     // His plan: what he lays out now, else the last one he gave. Every meeting works on it until he gives a new one.
-    let plan = (s.plan && s.plan.text) || '', points = (s.plan && s.plan.points) || [], since = (s.plan && s.plan.at) || 0, fresh = false;
-    if (!points.length) { const old = [...s.meetings].reverse().find((x) => (x.points || []).length); if (old) { points = old.points; plan = points.join('\n'); since = old.at; } }
+    let plan = (s.plan && s.plan.text) || '', points = (s.plan && s.plan.points) || [], since = (s.plan && s.plan.at) || 0, fresh = false, only = [];
+    if (!points.length) { const old = [...s.meetings].reverse().find((x) => x.plan !== false && (x.points || []).length); if (old) { points = old.points; plan = points.join('\n'); since = old.at; } }
     const book = await bookState().catch((e) => { console.error(`exec team failed: books: ${e.message}`); return { text: `THE ENTRIES BEHIND THE TOTALS could not be read (${e.message}). Don't call any total corrected.`, settled: false }; });
     let heard = await known().catch((e) => { console.error(`exec team failed: what he and A.R.A. said: ${e.message}`); return ''; });
-    if (direction) { const p = await pointsOf(direction, heard, points); all = all || p.all; if (p.length && !all) { points = p; plan = direction; since = t0; fresh = true; } }
+    if (direction) { const p = await pointsOf(direction, heard, points); all = all || p.all; only = all ? [] : p.only;
+      if (only.length) { const said = p.filter((x) => !points.some((y) => bare(x) === bare(y))); points = said.length ? said : only.map((n) => `How ${n} makes its next sale`); plan = `${direction}\n${only.join('\n')}`; since = t0; fresh = true; } // just these, this once: his plan is not touched
+      else if (p.length === points.length && p.every((x, i) => bare(x) === bare(points[i]))) { /* the same plan again: it carries on */ }
+      else if (p.length && !all) { points = p; plan = direction; since = t0; fresh = true; } }
     if (!all && !points.length) { await publish({ active: false, speaking: null, doing: '' }); return { skipped: 'he has not given them a plan yet' }; }
     const his = !all, real = his ? await planFacts(`${plan}\n${points.join('\n')}`, fresh ? 0 : since, s.meetings) : await D().facts();
     const downs = []; let answered = 0; // his spoken lines already broken down
@@ -409,7 +416,7 @@ async function meet({ direction = '', all = false } = {}) {
       const own = live.lines.filter((l) => l.id === id), t = honest((out.said || {})[id]).replace(/\s+/g, ' ').trim();
       return [id, own.length ? (t.length >= 15 ? t.slice(0, 500) : firstWords(own[own.length - 1].text)) : ''];
     }));
-    const m = { day, at: t0, headline: honest(out.headline || 'We met.').slice(0, 140), where: honest(out.where).slice(0, 600), said, plan: his, points: his ? points : [], next: (his ? out.next : []).map((x) => `${x.who || ''}: ${honest(x.what)}`), decision: brief(honest(out.decision || out.where), 60), started: started.map((x) => x.line), stopped, removed, notices, pitch };
+    const m = { day, at: t0, headline: honest(out.headline || 'We met.').slice(0, 140), where: honest(out.where).slice(0, 600), said, plan: his && !only.length, only, points: his ? points : [], next: (his ? out.next : []).map((x) => `${x.who || ''}: ${honest(x.what)}`), decision: brief(honest(out.decision || out.where), 60), started: started.map((x) => x.line), stopped, removed, notices, pitch };
     const part = (h, l) => (l.length ? `${h}\n${l.map((x) => `- ${x}`).join('\n')}` : '');
     // What he gets is short (owner, 2026-12-23: "too long. I dont want to see what each of them say i just want to see each of their
     // input that made the final decision"); every word said, and each point broken down, is in the note.
@@ -420,7 +427,7 @@ async function meet({ direction = '', all = false } = {}) {
     const whole = [text, m.where, m.started.length ? part('Projects from this meeting:', m.started) : '', pitch ? pitchText(pitch) : '', downs.length ? `WHAT YOU LAID OUT, POINT BY POINT\n\n${downs.map(breakText).join('\n\n')}` : ''].filter(Boolean).join('\n\n');
     await D().note(day, `${day}_${t0}`, `${whole}\n\nWHAT WAS SAID\n${talk()}\n\nWHAT THE TEAM BROUGHT\n${found.map((f) => `${f.who} on "${f.q}":\n${f.a}`).join('\n\n') || 'nothing asked'}${held.length ? `\n\nNOT STARTED\n${held.join('\n')}` : ''}`).catch((e) => console.error(`exec team failed: note: ${e.message}`));
     const now = await load(); // the time may have been changed meanwhile
-    now.meetings.push(m); if (his) now.plan = { at: since || t0, text: plan, points }; now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; await save(now);
+    now.meetings.push(m); if (his && !only.length) now.plan = { at: since || t0, text: plan, points }; now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; await save(now);
     for (const id of Object.keys(EXECS)) Promise.resolve().then(() => D().remember(id, `[Executive meeting ${day}] ${text}`)).catch((e) => console.error(`exec team failed: memory: ${e.message}`));
     try { await D().send(text); } catch (e) { throw Object.assign(e, { met: true }); }
     return { met: true, ...m };
@@ -493,7 +500,7 @@ const COO = `[YOU RUN THE SHIP (his order, 2026-12-21). This is about the WORK o
 - Own misses: "that's on me, here's the fix", never "Jarvis didn't". With the team you are the boss: a clear order, what finished looks like, by when.
 - STILL HIS ALONE: spending money, signing, deleting, trades, his logins, putting code live, posting or messaging people outside from this chat, and starting a build he didn't ask for. Never bring in BATMAN or DOOM unless he names them. Never say it's being handled unless the tag is in this same reply.]`;
 const START = ' - [EXEC_START: name | goal | why | money out | money in | who: step ;; who: step] — your own way to the whole team: work you take away from the chat and run to the end: each step goes to that teammate, you judge what comes back, he is updated and only stopped on for what only he can do. Money out and money in each need a real number and where it comes from (0 is fine); up to 10 steps, each one complete on its own. Example step: sage: find 5 local gyms with no website, with phone and link.';
-const TOOL = ' - [EXEC_MEET: what he wants from it] — the executive team (A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO) meets now. When he gave a direction, now or earlier, put EVERY point he made in it, in his words: each of the three answers each point (what works, what won\'t, what to change). Bare [EXEC_MEET] carries on with the plan he already gave them: they work on nothing else. Only when he says to look at all his businesses, put exactly that in it. [EXEC_LAST] — what they decided last, what came of it, what waits on him. [EXEC_TIME: 10am] — when they meet every day. [EXEC_SAY: his words] — while they are meeting, says it in the room.\n - [EXEC_PROJECTS] — every project the team is running and what really came of each step. [EXEC_TELL: project | his words] — he answers what a project is stopped on, or says anything about it: it carries on with his words. [EXEC_STOP: project] — he wants it stopped. A business they voted off comes back with [BUSINESS_RESTORE: name].';
+const TOOL = ' - [EXEC_MEET: what he wants from it] — the executive team (A.R.A. COO, A.T.L.A.S. CFO, S.E.L.E.N.E. CMO) meets now. When he gave a direction, now or earlier, put EVERY point he made in it, in his words: each of the three answers each point (what works, what won\'t, what to change). Bare [EXEC_MEET] carries on with the plan he already gave them: they work on nothing else. Only when he says to look at all his businesses, put exactly that in it; when he wants them on one business (or a few), name it: that meeting is only about it and his plan stays as it is. [EXEC_LAST] — what they decided last, what came of it, what waits on him. [EXEC_TIME: 10am] — when they meet every day. [EXEC_SAY: his words] — while they are meeting, says it in the room.\n - [EXEC_PROJECTS] — every project the team is running and what really came of each step. [EXEC_TELL: project | his words] — he answers what a project is stopped on, or says anything about it: it carries on with his words. [EXEC_STOP: project] — he wants it stopped. A business they voted off comes back with [BUSINESS_RESTORE: name].';
 async function block(id) {
   if (!WHO.has(id) || !enabled()) return '';
   let s; try { s = await load(); } catch { return TOOL; }
