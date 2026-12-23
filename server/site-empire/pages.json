@@ -2,196 +2,229 @@
  {
   "name": "Home",
   "slug": "index",
-  "canva_page": 1
+  "canva_page": 1,
+  "description": "Welcome to The Empire, Tarell Burrus's home on the web: faith, money and knowledge, with his videos, social links and the daily newsletter."
  },
  {
   "name": "Menu",
   "slug": "menu",
-  "canva_page": 3
+  "canva_page": 3,
+  "description": "Every page of The Empire in one place: mind and spirit, money, business, jobs, gym and more from Tarell Burrus."
  },
  {
   "name": "Empire Map",
   "slug": "empire-map",
-  "canva_page": 4
+  "canva_page": 4,
+  "description": "The Empire Map: pick where you want to go, from the Blueprint, Motivation and Financial Literacy to the gym, church, deals and charity."
  },
  {
   "name": "Motivation",
   "slug": "motivation",
-  "canva_page": 6
+  "canva_page": 6,
+  "description": "Motivation from The Empire: God first, discipline that keeps you standing and videos to refocus when progress feels invisible."
  },
  {
   "name": "Financial Literacy",
   "slug": "financial-literacy",
-  "canva_page": 7
+  "canva_page": 7,
+  "description": "Take control of your financial future: a Financial Literacy class on cash flow, strategic investing and asset protection. Secure your seat."
  },
  {
   "name": "Financial Terms",
   "slug": "financial-terms",
-  "canva_page": 8
+  "canva_page": 8,
+  "description": "Plain-English money terms: how money flows, budgeting, saving, credit, debt and investing basics explained by The Empire."
  },
  {
   "name": "Charity",
   "slug": "charity",
-  "canva_page": 9
+  "canva_page": 9,
+  "description": "Resurrection, Tarell Burrus's non-profit to inspire, lead, teach and give back to those in need. See how to donate items or money."
  },
  {
-  "name": "Let's Do Business",
-  "slug": "let-s-do-business",
-  "canva_page": 10
+  "name": "Empire HQ",
+  "slug": "empire-hq",
+  "canva_page": 10,
+  "description": "Empire HQ, where The Empire does business: Empire Digital finds the leaks in your workflow and fixes them with AI. Got something else in mind? Bring it."
  },
  {
   "name": "Opportunity",
   "slug": "opportunity",
-  "canva_page": 11
+  "canva_page": 11,
+  "description": "Job options from The Empire: a list of remote and work-from-home jobs you can apply for yourself, and what a 9 to 5 really is."
  },
  {
   "name": "Remote Jobs",
   "slug": "remote-jobs",
-  "canva_page": 12
- },
- {
-  "name": "Application Assistance",
-  "slug": "application-assistance",
-  "canva_page": 13
- },
- {
-  "name": "Testimonials",
-  "slug": "testimonials",
-  "canva_page": 14
+  "canva_page": 12,
+  "description": "Remote and work-from-home job openings, from analyst and product manager roles to software engineering, with links to the details."
  },
  {
   "name": "Life Insurance Opportunity",
   "slug": "life-insurance-opportunity",
-  "canva_page": 15
+  "canva_page": 15,
+  "description": "Life insurance agent opportunity: remote or in person, full or part time, commission-based, anywhere in the U.S. Watch and apply."
  },
  {
   "name": "Church",
   "slug": "church",
-  "canva_page": 17
+  "canva_page": 17,
+  "description": "Church at The Empire: a daily prayer for strength, wisdom and guidance, with a weekly Bible study on Telegram."
  },
  {
   "name": "Discipline",
   "slug": "discipline",
-  "canva_page": 18
+  "canva_page": 18,
+  "description": "Who is in control, you or your mind? The Empire's take on discipline, plus a basic daily routine for morning, midday and evening."
  },
  {
   "name": "Blueprint",
   "slug": "blueprint",
-  "canva_page": 19
+  "canva_page": 19,
+  "description": "The Blueprint: motivation is a spark, discipline is the system. Rebuild your daily structure with accountability and ruthless execution."
  },
  {
   "name": "Disclaimers",
   "slug": "disclaimers",
-  "canva_page": 21
+  "canva_page": 21,
+  "description": "Disclaimers and terms for The Empire website: general, financial education and other notices."
  },
  {
   "name": "Empire Merch",
   "slug": "empire-merch",
-  "canva_page": 22
+  "canva_page": 22,
+  "description": "The Empire Store: trackers and templates for to-dos, habits, goals and fitness, plus e-books on financial literacy by Tarell Burrus."
  },
  {
   "name": "Networking",
   "slug": "networking",
-  "canva_page": 23
+  "canva_page": 23,
+  "description": "The Empire networking portal: networking isn't collecting contacts, it's building proximity to money, knowledge and influence."
  },
  {
   "name": "Money",
   "slug": "money",
-  "canva_page": 24
+  "canva_page": 24,
+  "description": "Real money vs. bill money: a lesson from The Empire by Tarell Burrus."
  },
  {
   "name": "Entrepreneurship",
   "slug": "entrepreneurship",
-  "canva_page": 26
+  "canva_page": 26,
+  "description": "Entrepreneurship from The Empire: build a system that sells a product or service instead of trading time for money."
  },
  {
   "name": "Time to Get Rich",
   "slug": "time-to-get-rich",
-  "canva_page": 27
+  "canva_page": 27,
+  "description": "Time to get rich: what entrepreneurship is and how to start building income you own, from The Empire."
  },
  {
   "name": "Time to Get Rich (Part 2)",
   "slug": "time-to-get-rich-part-2",
-  "canva_page": 28
+  "canva_page": 28,
+  "description": "Time to Get Rich, part 2: more from The Empire on building wealth and owning your income."
  },
  {
   "name": "Invest",
   "slug": "invest",
-  "canva_page": 30
+  "canva_page": 30,
+  "description": "Making money is step one; keeping and multiplying it builds wealth. Where to start investing based on your age."
  },
  {
   "name": "Digital Products",
   "slug": "digital-products",
-  "canva_page": 31
+  "canva_page": 31,
+  "description": "Selling digital products: a video guide from The Empire to making money with products you create once and sell online."
  },
  {
   "name": "AI Business",
   "slug": "ai-business",
-  "canva_page": 32
+  "canva_page": 32,
+  "description": "AI business: a video guide from The Empire to making money with artificial intelligence."
  },
  {
   "name": "Affiliate Marketing",
   "slug": "affiliate-marketing",
-  "canva_page": 33
+  "canva_page": 33,
+  "description": "Affiliate marketing: a video guide from The Empire to earning commissions by recommending products."
  },
  {
   "name": "Digital real estate",
   "slug": "digital-real-estate",
-  "canva_page": 34
+  "canva_page": 34,
+  "description": "Digital real estate: a video guide from The Empire to owning online assets that earn."
  },
  {
   "name": "Gym",
   "slug": "gym",
-  "canva_page": 35
+  "canva_page": 35,
+  "description": "Empire Combat, the physical division: the 100 gauntlet, workouts for chest, arms, legs, core, back and full body, and boxing."
  },
  {
   "name": "Chest",
   "slug": "chest",
-  "canva_page": 36
+  "canva_page": 36,
+  "description": "Chest workouts from the Empire gym: video playlists for building your chest at home or in the gym."
  },
  {
   "name": "Arms",
   "slug": "arms",
-  "canva_page": 37
+  "canva_page": 37,
+  "description": "Arm workouts from the Empire gym: videos to build your arms at home or in the gym."
  },
  {
   "name": "Back",
   "slug": "back",
-  "canva_page": 38
+  "canva_page": 38,
+  "description": "Back workouts from the Empire gym: videos to build a stronger back at home or in the gym."
  },
  {
   "name": "Core",
   "slug": "core",
-  "canva_page": 39
+  "canva_page": 39,
+  "description": "Core workouts from the Empire gym: a video playlist to strengthen your abs and core."
  },
  {
   "name": "Legs",
   "slug": "legs",
-  "canva_page": 40
+  "canva_page": 40,
+  "description": "Leg workouts from the Empire gym: videos for men and women, at home or in the gym."
  },
  {
   "name": "Full body",
   "slug": "full-body",
-  "canva_page": 41
+  "canva_page": 41,
+  "description": "Full-body workouts from the Empire gym: videos for men and women, at home or in the gym."
  },
  {
   "name": "Boxing",
   "slug": "boxing",
-  "canva_page": 42
+  "canva_page": 42,
+  "description": "Boxing from the Empire gym: a video playlist of boxing fundamentals and training."
  },
  {
   "name": "Deals",
   "slug": "deals",
-  "canva_page": 43
+  "canva_page": 43,
+  "description": "Empire Deals: promo codes for big discounts on everyday products, from fans and lights to earbuds and home goods."
  },
  {
   "name": "Marketplace",
   "slug": "marketplace",
-  "canva_page": 44
+  "canva_page": 44,
+  "description": "The Empire Marketplace from Tarell Burrus."
  },
  {
-  "name": "Consulting",
-  "slug": "consulting",
-  "canva_page": 45
+  "name": "Empire Digital",
+  "slug": "empire-digital",
+  "canva_page": 45,
+  "description": "Empire Digital goes through your entire workflow, finds the leaks costing you time and money, and fixes them with AI. We run our own Empire on it."
+ },
+ {
+  "name": "Miscellaneous",
+  "slug": "miscellaneous",
+  "canva_page": null,
+  "description": "Bring ambition to life. If you can picture it, bring it to The Empire: we can build almost anything. Your dreams, my reality. Let's make it happen."
  }
 ]

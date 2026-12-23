@@ -18,7 +18,8 @@ const files = want.length ? want : all;
 const failed = [], notRun = []; // exit 77 = it needs something this machine doesn't have; it says what, and never counts as passed
 for (const f of files) {
   if (!fs.existsSync(path.join(dir, f))) { console.error(`NO SUCH TEST: ${f}`); failed.push(f); continue; }
-  const r = spawnSync(process.execPath, [path.join(dir, f)], { env: { DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', ...process.env }, encoding: 'utf8', timeout: 180000 });
+  const longer = (fs.readFileSync(path.join(dir, f), 'utf8').match(/^\/\/ RUNNER LIMIT: (\d+) s$/m) || [])[1]; // a long browser test says so itself
+  const r = spawnSync(process.execPath, [path.join(dir, f)], { env: { DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test', ...process.env }, encoding: 'utf8', timeout: (Number(longer) || 180) * 1000 });
   if (r.status === 77) { notRun.push(f); console.log(`NOT RUN ${f}: ${String(r.stdout || '').trim().split('\n').pop()}`); continue; }
   const ok = r.status === 0;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${f}`);

@@ -4,6 +4,13 @@ import json, re, os, html, shutil, difflib
 OUT = os.environ.get('OUT', 'site')
 W = 1366.0
 pages = json.load(open('pages.json'))
+# Each page's own search / share description (worker #486): kept in the live site's pages.json.
+_DESC_FILE = os.environ.get('DESC_FILE', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'site-empire', 'pages.json'))
+try:
+    DESCS = {d['slug']: d.get('description') for d in json.load(open(_DESC_FILE))}
+except Exception:
+    DESCS = {}
+DEFAULT_DESC = 'Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.'
 plan = json.load(open('media_plan.json'))
 HAVE = {os.path.splitext(f)[0]: f for f in os.listdir('web')}
 HAVE.update({os.path.splitext(f)[0]: f for f in os.listdir('vid')})
@@ -20,13 +27,23 @@ FONT = {
 GFONTS = 'family=Cinzel:wght@400;700&family=Cinzel+Decorative:wght@700&family=Abril+Fatface&family=Shrikhand&family=Black+Ops+One&family=Arimo:wght@400;700&family=Be+Vietnam+Pro:wght@400;700&family=Tiro+Bangla&family=Great+Vibes&family=Playfair+Display:wght@400;700&family=Anton&family=Montserrat:wght@400;800&family=Michroma&family=Special+Elite&family=Inter:wght@400;700'
 
 # Nice names + slugs
-NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': "Let's Do Business", 'deals': 'Deals', 'marketplace': 'Marketplace',
+NAMES = {'The Empire': 'Home', 'Menu': 'Menu', 'Lets Do Business': 'Empire HQ', 'consulting': 'Empire Digital', 'Consulting': 'Empire Digital', 'deals': 'Deals', 'marketplace': 'Marketplace',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
          'Financial terms': 'Financial Terms', 'Application assistance': 'Application Assistance', 'Life Insurance opportunity': 'Life Insurance Opportunity'}
 
 
+# Pages that are written but switched off for now: nothing links to them or lists them, and
+# search engines are told to skip them (owner, 2026-12-22: the Marketplace page).
+HIDDEN = {'marketplace'}
+# Pages he took off the site (owner, 2026-12-22, job #522): never written again. Empire HQ, Empire Digital and Miscellaneous
+# were rewritten by hand here, so after a rebuild keep the repo's own empire-hq / empire-digital / miscellaneous files,
+# and opportunity too (its application-assistance half was taken out by hand).
+GONE = {'application-assistance', 'testimonials'}
+HAND = {'Miscellaneous': 'miscellaneous.html'}  # written by hand, not in his Canva design; All pages lists it all the same
+
+
 def slugify(t):
-    return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
+    return re.sub(r'[^a-z0-9]+', '-', re.sub(r"['’]", '', t.lower())).strip('-')
 
 
 seen = {}
@@ -40,6 +57,7 @@ for p in pages:
         slug += '-2'
     seen[name] = slug
     p['name'], p['slug'] = name, slug
+pages = [p for p in pages if p['slug'] not in GONE]
 BY_PID = {p['pid']: p for p in pages if p['pid']}
 PAGE_FOR = {}
 for p in pages:
@@ -49,20 +67,20 @@ for p in pages:
 ALIAS = {'the blueprint': 'Blueprint', 'blueprint': 'Blueprint', 'job acquisition': 'Remote Jobs', 'job\nacquisition': 'Remote Jobs',
          'donate to charity': 'Charity', 'i want to donate to charity': 'Charity', 'empire store': 'Empire Merch', 'empire\nstore': 'Empire Merch',
          'empire merchandise': 'Empire Merch', 'networking center': 'Networking', 'networking\ncenter': 'Networking', 'networking': 'Networking',
-         'financial literacy': 'Financial Literacy', 'we teach financial literacy': 'Financial Literacy', 'services': 'Consulting',
+         'financial literacy': 'Financial Literacy', 'we teach financial literacy': 'Financial Literacy', 'services': 'Empire Digital',
          'deals': 'Deals', 'gym': 'Gym', 'church': 'Church', 'discipline': 'Discipline', 'motivation': 'Motivation', 'money': 'Money',
-         'opportunity': 'Opportunity', "lets do business": "Let's Do Business", 'business': "Let's Do Business", 'heavenly father': 'Church',
+         'opportunity': 'Opportunity', "lets do business": 'Empire HQ', 'business': 'Empire HQ', 'heavenly father': 'Church',
          'i want to make  money': 'Money', 'i want to make money': 'Money', 'i want to level up mentaly': 'Motivation',
          'i want to level up my life': 'Discipline', 'i want to network': 'Networking', 'i want to start a business': 'Entrepreneurship',
-         'i want to learn about money': 'Financial Literacy', 'im looking for a service': 'Consulting', 'use the blueprint': 'Blueprint',
+         'i want to learn about money': 'Financial Literacy', 'im looking for a service': 'Empire Digital', 'use the blueprint': 'Blueprint',
          'tour the empire': 'Empire Map', 'tour': 'Empire Map', 'empire map': 'Empire Map', 'map': 'Empire Map', 'home': 'Home',
          'inspiration': 'Motivation', 'upgrade your life': 'Discipline', 'programs': 'Blueprint', 'stores': 'Empire Merch',
          'resurrection': 'Church', 'legal': 'Disclaimers', 'terms & conditions': 'Disclaimers', 'invest': 'Invest',
-         'entrepreneurship': 'Entrepreneurship', 'testimonials': 'Testimonials', 'remote jobs': 'Remote Jobs', 'consulting': 'Consulting',
+         'entrepreneurship': 'Entrepreneurship', 'remote jobs': 'Remote Jobs', 'consulting': 'Empire Digital',
          'chest': 'Chest', 'arms': 'Arms', 'back': 'Back', 'core': 'Core', 'legs': 'Legs', 'full body': 'Full body', 'boxing': 'Boxing',
          'digital products': 'Digital Products', 'ai business': 'AI Business', 'affiliate marketing': 'Affiliate Marketing',
-         'digital real estate': 'Digital real estate', 'marketplace': 'Marketplace', 'time to get rich': 'Time to Get Rich',
-         'financial terms': 'Financial Terms', 'application assistance': 'Application Assistance', 'life insurance': 'Life Insurance Opportunity',
+         'digital real estate': 'Digital real estate', 'time to get rich': 'Time to Get Rich',
+         'financial terms': 'Financial Terms', 'life insurance': 'Life Insurance Opportunity',
          'charity': 'Charity', 'tarell burrus': 'Home'}
 FORMS = re.compile(r'^(contact me|apply here|rsvp( here)?|reserve your seat|secure your seat|set up auto apply\??|subscribe.*|book (a )?call.*|get started)$', re.I)
 
@@ -332,9 +350,10 @@ def page_html(p):
     else:
         body = ''.join(section_html(s, p, i == 0) for i, s in enumerate(secs))
     title = 'The Empire — Tarell Burrus' if p['slug'] == 'index' else f"{p['name']} — The Empire"
+    desc = DESCS.get(p['slug']) or DEFAULT_DESC
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(title)}</title><meta name="description" content="Welcome to The Empire — Tarell Burrus. Praise God | Get Money | Knowledge is Everything.">
-<link rel="icon" href="media/MAG_nndPcYQ.webp"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="The Empire"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="__SITE__/{'' if p['slug'] == 'index' else p['slug']}"><meta property="og:image" content="__SITE__/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Empire — Tarell Burrus"><meta name="twitter:card" content="summary_large_image">{'<meta name="robots" content="noindex">' if p['slug'] in HIDDEN else ''}
+<link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?{GFONTS}&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head>
 <body class="pg-{p['slug']}">{nav_html(p)}<main>{body}</main>{FOOT}<script src="app.js"></script></body></html>'''
 
@@ -346,19 +365,21 @@ def map_html(p):
             if e['type'] == 'text' and e['size'] > 15:
                 t = re.sub(r'\s+', ' ', e['text']).strip()
                 q = page_link(e['text'])
+                if q and q['slug'] in ('empire-hq', 'empire-digital'):
+                    t = q['name']  # his design still has the old names (Services, Consulting, Lets do business)
                 if q and q is not p and t not in [l[0] for l in labels]:
                     labels.append((t, q))
     cards = ''.join(f'<a class="card" href="{href(q)}"><span>{esc(t)}</span></a>' for t, q in labels)
     return f'<section class="hero-map"><div class="inner"><h1 class="display">Empire Map</h1><p class="lede">Pick where you want to go.</p><div class="cards">{cards}</div></div></section>'
 
 
-GROUPS = [('Start here', ['Home', 'Empire Map', 'Testimonials']),
+GROUPS = [('Start here', ['Home', 'Empire Map']),
           ('Mind & spirit', ['Motivation', 'Discipline', 'Church', 'Charity']),
           ('Money', ['Financial Literacy', 'Financial Terms', 'Money', 'Invest', 'Time to Get Rich', 'Time to Get Rich (Part 2)', 'Blueprint']),
-          ('Business', ["Let's Do Business", 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Consulting', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
-          ('Jobs', ['Remote Jobs', 'Application Assistance']),
+          ('Business', ['Empire HQ', 'Empire Digital', 'Miscellaneous', 'Entrepreneurship', 'Digital Products', 'AI Business', 'Affiliate Marketing', 'Digital real estate', 'Opportunity', 'Life Insurance Opportunity', 'Networking']),
+          ('Jobs', ['Remote Jobs']),
           ('Gym', ['Gym', 'Chest', 'Arms', 'Back', 'Core', 'Legs', 'Full body', 'Boxing']),
-          ('Shop', ['Empire Merch', 'Deals', 'Marketplace']),
+          ('Shop', ['Empire Merch', 'Deals']),
           ('Legal', ['Disclaimers'])]
 
 
@@ -372,8 +393,10 @@ def menu_html():
             if q:
                 used.add(q['slug'])
                 links.append(f'<a href="{href(q)}">{esc(n)}</a>')
+            elif n in HAND:
+                links.append(f'<a href="{HAND[n]}">{esc(n)}</a>')
         out.append(f'<div class="grp"><h3>{g}</h3>{"".join(links)}</div>')
-    left = [x for x in pages if x['slug'] not in used and x['name'] != 'Menu']
+    left = [x for x in pages if x['slug'] not in used and x['name'] != 'Menu' and x['slug'] not in HIDDEN]
     if left:
         out.append('<div class="grp"><h3>More</h3>' + ''.join(f'<a href="{href(x)}">{esc(x["name"])}</a>' for x in left) + '</div>')
     return f'<section class="hero-map"><div class="inner"><h1 class="display">Menu</h1><div class="groups">{"".join(out)}</div></div></section>'
@@ -384,5 +407,5 @@ for p in pages:
     open(f"{OUT}/{p['slug']}.html", 'w').write(page_html(p))
 shutil.copy('style.css', f'{OUT}/style.css')
 shutil.copy('app.js', f'{OUT}/app.js')
-json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page']} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
+json.dump([{'name': p['name'], 'slug': p['slug'], 'canva_page': p['canva_page'], 'description': DESCS.get(p['slug']) or DEFAULT_DESC} for p in pages], open(f'{OUT}/pages.json', 'w'), indent=1)
 print('wrote', len(pages), 'pages to', OUT)
