@@ -21,9 +21,10 @@ assert.ok(!/Every verse is quoted from the King James/.test(html), 'no claim tha
 assert.match(html, /Wear the vision before the world sees it\./);
 // Job #528 (owner, 2026-12-22), on every page and in every file of the site, so a page added later is held to it too: no email address
 // of his, one Instagram (blessedvisionary1), the year 2024 typed in and never worked out from today's date.
-const EMAIL = /[A-Za-z0-9._%+-]+(?:@|&#64;|%40)[A-Za-z0-9-]+\.[A-Za-z]{2,}/, pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
-assert.deepStrictEqual(pages.sort(), ['checkout.html', 'index.html', 'product.html']);
-assert.ok(EMAIL.test('a@b.co') && !EMAIL.test('Instagram · @blessedvisionary1') && !EMAIL.test('type="email" name="email"'), 'a handle or an email box is not an address');
+const EMAIL = /[A-Za-z0-9._%+-]+(?:@|&#64;|%40)(?!example\.)(?![A-Za-z0-9.-]*\.(?:png|jpe?g|webp|svg|js|css)\b)[A-Za-z][A-Za-z0-9-]*\.[A-Za-z]{2,}/, pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
+for (const f of ['checkout.html', 'index.html', 'product.html']) assert.ok(pages.includes(f), f);
+for (const t of ['a@b.co', 'mailto:some.one@gmail.com', 'x&#64;gmail.com']) assert.ok(EMAIL.test(t), t);
+for (const t of ['Instagram · @blessedvisionary1', 'type="email" name="email"', 'logo@2x.png', 'lib@3.min.js', 'photo@large.webp', 'you@example.com']) assert.ok(!EMAIL.test(t), `${t} is not his address`);
 for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js|css|json|md|svg|txt|xml)$/.test(x))) {
   const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
   assert.ok(!EMAIL.test(t) && !/(?:href="|href=')mailto:/i.test(t), `${f}: no email address`);
@@ -36,7 +37,8 @@ for (const f of pages) {
   assert.ok(ig.length >= 1 && ig.every((u) => u === 'https://www.instagram.com/blessedvisionary1/'), `${f}: the new Instagram everywhere: ${ig}`);
   assert.match(foot, /instagram\.com\/blessedvisionary1\//, `${f}: Instagram in the footer`);
   assert.match(foot, /<p class="small">© 2024 Blessed Visionary\. All rights reserved\.<\/p>/, `${f}: © 2024`);
-  assert.deepStrictEqual([...new Set(shown.match(/\b(?:19|20)\d\d\b/g))], ['2024'], `${f}: no other year on the page`);
+  // Only a copyright or "since / est." year is the site's year: "2000 push-ups" in a story is fine.
+  assert.deepStrictEqual([...new Set([...shown.matchAll(/(?:©|&copy;|copyright|\best\.?|\bsince)\s*((?:19|20)\d\d)/gi)].map((m) => m[1]))], ['2024'], `${f}: no other year for the site`);
   assert.ok(!/<(a|p|li)\b[^>]*>\s*<\/\1>/.test(foot), `${f}: nothing empty left in the footer`);
 }
 assert.match(html, />Instagram · @blessedvisionary1<\/a>/);
