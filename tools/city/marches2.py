@@ -365,12 +365,45 @@ def mr_glass():
 def mr_burntree(): M = Lz(); return done(tree(M, 17, 6.2, .30, 'char', .8, 2), 'a burnt tree', dir=(-.5, -1, .1))
 
 
+def brickstack(M, cx, cy, seed):
+    """hearth and chimney, brick by brick in running bond: a breast 1.84 m wide with an arched hearth, shoulders stepping in, a flue of four walls, its top broken away and leaning"""
+    R = random.Random(seed); B, mort = [], []; h, L, w = .080, .23, .11; hy = .52
+    def course(hx, dy, z, j, front=None, cut=None):
+        """one ring of bricks round a rectangle; each corner turned by the next course; front(x) = open there; cut(x, y) = fallen from there"""
+        for s in (-1, 1):
+            for along, half, off in ((0, hx, dy - w / 2), (1, dy, hx - w / 2)):
+                a, b = (-half, half) if (j + along) % 2 else (-half + w, half - w); n = max(1, round((b - a) / L)); q = (b - a) / n
+                sh = 0
+                for k in range(n):
+                    t = a + (k + .5) * q; x, y = (t, s * off) if not along else (s * off, t)
+                    if not along and s < 0 and front and front(x, q): continue
+                    if cut and cut(x, y): continue
+                    size = (q - .011, w, h - .011) if not along else (w, q - .011, h - .011)
+                    B.append(((cx + x + R.gauss(0, .0022), cy + y + R.gauss(0, .0022), z + h / 2), size, Matrix.Rotation(R.gauss(0, .007), 3, 'Z')))
+    top = lambda x, y: 5.35 + .55 * x + .35 * y + .16 * math.sin(x * 9 + 1) + .1 * math.sin(y * 13); z, j = 0, 0
+    while z < 6.0:
+        if z < 2.05: hx = .92
+        else: hx = max(.46, .92 - .046 * int((z - 2.05) / h + 1))       # shoulders: each course set in by a finger
+        r = .46; op = (lambda x, q, zz=z: abs(x) < (r if zz < .72 else math.sqrt(max(0, r * r - (zz + h / 2 - .72) ** 2)) + .10)) if z < 1.24 else None
+        course(hx, hy, z, j, op, (lambda x, y, zz=z: zz + R.gauss(0, .03) > top(x, y)) if z > 4.6 else None); mort.append((z, hx, op)); z += h; j += 1
+    a0 = 11; arch = [((cx + .515 * math.cos(math.pi * (k + .5) / a0), cy - hy + w / 2 - .012, .72 + .515 * math.sin(math.pi * (k + .5) / a0)), (.21, w + .03, math.pi * .515 / a0 - .012), Matrix.Rotation(-math.pi * (k + .5) / a0, 3, 'Y')) for k in range(a0)]
+    V, Fc = [], []; prof = [(z_, hx_) for z_, hx_, _ in mort if z_ < 5.0]                      # the mortar the bricks stand in, a finger behind their faces
+    for z_, hx_ in prof: V += [(cx + sx * (hx_ - .014), cy + sy * (hy - .014), z_ + .04) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for k in range(len(prof) - 1):
+        for e in range(4):
+            if e == 0 and prof[k][0] < 1.24: continue
+            a, b = 4 * k + e, 4 * k + (e + 1) % 4; Fc.append((a, b, b + 4, a + 4))
+    P = [stones(M, 'brickb', B + arch, seed, .006, 1.1), skin(M, 'cinder', V, Fc, 1.1)]
+    P += [box(M, 'cinder', (1.66, .10, 1.26), (cx, cy + hy - .20, .63), .01, 1), box(M, 'cinder', (1.0, .9, .05), (cx, cy - .05, .03), .01, 1)] + [box(M, 'cinder', (.05, .9, 1.24), (cx + s * .60, cy, .62), .008, 1) for s in (-1, 1)] + [box(M, 'ash', (2.1, .62, .14), (cx, cy - hy - .24, .07), .03, 2), box(M, 'ash', (2.04, .26, .11), (cx, cy - hy - .06, 1.42), .02, 2)]
+    return P
+
+
 def mr_burnthouse():
     """a house of Cinderholt: only the brick chimney and hearth stood; the frame is charcoal"""
     M = Lz(); P = []; W, D = 6.6, 5.4; R = random.Random(7); P += [stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.2, .9, 3, 1.2), .5, .5, .26, lambda x, z: abs(x + .4) < .6, 3), 3), at(stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.5, 1.1, 6, 1.2), .5, .5, .26, None, 4), 4), (0, D, 0))] + [at(stones(M, 'ash', courses(-D / 2 + .25, D / 2 - .25, ragged(1.4, 1.2, 8 + s, 1.2), .5, .5, .26, None, 6 + s), 6 + s), (s * (W / 2 - .25), D / 2, 0), RZ(90)) for s in (-1, 1)]
     for x, y, h, l in ((-W / 2 + .3, .1, 3.1, .1), (W / 2 - .3, .1, 2.2, -.1), (-W / 2 + .3, D - .1, 2.7, .05), (W / 2 - .3, D - .1, 3.3, 0), (0, D - .1, 1.8, .2)): P.append(beam(M, (x, y, -.1), (x + l, y + l, h), .22))
     P += [beam(M, (-W / 2 + .3, .1, 3.05), (.6, D * .4, .25), .20), beam(M, (W / 2 - .3, D - .1, 3.2), (-W / 2 + .4, D - .1, 2.7), .20), beam(M, (.4, D - .2, 2.9), (1.4, 1.0, .2), .17), beam(M, (-1.8, 3.8, .2), (1.2, 2.4, .32), .19), beam(M, (-2.2, 1.4, .15), (-.6, 3.6, .25), .16)]
-    P += [stones(M, 'brickb', [((c[0] + 1.8, c[1], c[2]), q, T) for c, q, T in courses(-.85, .85, lambda x: 2.1 if abs(x) > .48 else 5.6, 1.0, .36, .17, lambda x, z: abs(x) < .5 and z < 1.0, 9, 0, D - .8)], 9, .016, 1.1), at(fallen(M, 'cinder', 40, 2.4, 1.9, 5, (.40, .26, .16)), (-.3, D / 2, 0))] + [at(boulder(M, 'molten', (.07, .06, .03), k, 2, .4), (R.gauss(-.3, 1.0), D / 2 + R.gauss(0, .8), .26)) for k in range(12)]
+    P += brickstack(M, 1.8, D - .75, 7) + [at(fallen(M, 'brickb', 34, 1.0, .8, 8, (.23, .11, .072)), (1.7, D - 1.7, 0)), at(fallen(M, 'cinder', 40, 2.4, 1.9, 5, (.40, .26, .16)), (-.3, D / 2, 0))] + [at(boulder(M, 'molten', (.07, .06, .03), k, 2, .4), (R.gauss(-.3, 1.0), D / 2 + R.gauss(0, .8), .26)) for k in range(12)]
     return done([at(o, (0, -D / 2, 0)) for o in P], 'a burnt house', dir=(-.55, -1, .5))
 
 
@@ -443,7 +476,7 @@ def candle(M, p, n=5, seed=1):
 
 def bay(seed, shelf=(1, 1), light=False):
     def f():
-        M = Lz(); P = [flags_ for flags_ in []]; P = [flags(M, -2.02, 2.02, -2.0, 2.0, seed), ribvault(M, -2.0, 2.0)]
+        M = Lz(); P = [flags_ for flags_ in []]; P = [flags(M, -2.02, 2.02, -2.0, 2.0, seed), box(M, 'blkd', (4.1, 4.0, .04), (0, 0, -.045), 0, 1, uv=.7), ribvault(M, -2.0, 2.0)]
         for s, on in zip((-1, 1), shelf): P += niches(M, s, -2.0, 2.0, seed + 3 * s) if on else [at(stones(M, 'blkd', courses(-2, 2, lambda x: 2.24, .6, .62, .36, None, seed + s), seed + s, .025), (s * 2.32, 0, 0), RZ(90))]
         P += [arc(M, 'blk', 0, 2.1, 4.0, 1.6, .5, .34, 17, -1.98, 1, seed)] + [stones(M, 'blk', [((s * 2.0, -1.98, .36 * k + .18), (.36, .5, .345), None) for k in range(6)], seed + 9, .025) for s in (-1, 1)]
         if light: P += candle(M, (-1.72, .9, 0), 7, 3) + candle(M, (1.74, -.9, 0), 5, 5)
@@ -456,7 +489,7 @@ mr_oss, mr_oss_b, mr_oss_c = bay(3, (1, 1)), bay(8, (0, 1), True), bay(12, (1, 0
 
 def mr_oss_cross():
     """where passages meet: 8 m square, a groined vault on four piers, open on all four sides (mr_oss_plug closes one)"""
-    M = Lz(); P = []; P.append(flags(M, -4, 4, -4, 4, 5)); zs, H, w = 2.1, 1.6, 2.0
+    M = Lz(); P = []; P += [flags(M, -4, 4, -4, 4, 5), box(M, 'blkd', (8, 8, .04), (0, 0, -.045), 0, 1, uv=.7)]; zs, H, w = 2.1, 1.6, 2.0
     for a in (-1, 1):
         for b in (-1, 1):
             P += [stones(M, 'blkd', [((a * (2.0 + .5 + 1.0 * i), b * (2.0 + .5 + 1.0 * j), .20 + .40 * k), (.985, .985, .388), None) for i in (0, 1) for j in (0, 1) for k in range(12) if i == 0 or j == 0 or k > 9], 3 + a + b, .03), stones(M, 'blk', [((a * 2.02, b * 2.02, .36 * k + .18), (.44, .44, .345), Matrix.Rotation(math.pi / 4, 3, 'Z')) for k in range(6)], 4 + a * b, .03)]
@@ -519,22 +552,27 @@ def mr_oss_hall():
             if abs(math.atan2(math.sin(a + math.pi / 2), math.cos(a + math.pi / 2))) < math.asin(2.05 / R1) and j < 9: continue
             B.append(((math.cos(a) * (R1 + .3), math.sin(a) * (R1 + .3), .21 + .42 * j), (.6, TAU * (R1 + .3) / m - .012, .408), Matrix.Rotation(a, 3, 'Z')))
     P.append(stones(M, 'blkd', B, 4, .025))
+    # the bed the floor is laid in and the core of the wall behind its face, so a joint is dark mortar and not a hole
+    P += [turned(M, 'blkd', [(0, -.022), (R1 + .5, -.022)], (0, 0, 0), None, 48)]; ga = math.asin(2.05 / R1); cn = 60; ca = [-math.pi / 2 + ga + (TAU - 2 * ga) * i / cn for i in range(cn + 1)]
+    P.append(skin(M, 'blkd', [(math.cos(a) * (R1 + .035), math.sin(a) * (R1 + .035), z) for z in (0, 4.35) for a in ca], [(i, i + cn + 1, i + cn + 2, i + 1) for i in range(cn)], .7))
     for k in range(n):
         a = TAU * (k + .5) / n; c = (math.cos(a) * R0, math.sin(a) * R0, 0); rot = RZ(math.degrees(a) + 90)
         P += move([stones(M, 'blk', [((0, 0, .32), (1.3, 1.3, .64), None)], k, .05), turned(M, 'blk', [(.52, .64), (.56, .72), (.50, .82), (.42, .90), (.40, 3.3), (.44, 3.36), (.42, 3.42), (.62, 3.86), (.70, 3.9), (.70, 4.1), (0, 4.1)], (0, 0, 0), None, 14)] + (candle(M, (.0, -.78, 0), 6, k) if k % 2 else []), c, rot)
-        a2 = a + TAU / n / 2; w = 2 * R0 * math.sin(math.pi / n) - .9; P += move([arc(M, 'blk', 0, 4.1, w, 1.5, .8, .40, 13, 0, 1, k)], (math.cos(a2) * R0 * .985, math.sin(a2) * R0 * .985, 0), RZ(math.degrees(a2) + 90))
+        a2 = a + TAU / n / 2; w = 2 * R0 * math.sin(math.pi / n) - .9; ht = 1.5; rr = (ht * ht + (w / 2) ** 2) / w if ht > w / 2 else w / 2; top = lambda x: 4.1 + math.sqrt(max(0, (rr + .2) ** 2 - (abs(x) + rr - w / 2) ** 2)); hw = R0 * math.sin(math.pi / n) + .05
+        sx = [-hw + 2 * hw * i / 24 for i in range(25)]; sp = [skin(M, 'blkd', [(x, y, z) for x in sx for z in (min(5.72, top(x)), 5.75)], [((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) if y < 0 else (2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)) for i in range(24)], .7) for y in (-.3, .3)]   # the wall over each arch, both faces
+        P += move(sp + [arc(M, 'blk', 0, 4.1, w, 1.5, .8, .40, 13, 0, 1, k)], (math.cos(a2) * R0 * .985, math.sin(a2) * R0 * .985, 0), RZ(math.degrees(a2) + 90))
     V, Fc, m, q = [], [], 64, 14                                        # the ring aisle's vault and the dome over the middle, seen from below
     for j in range(9):
         t = math.pi * j / 8
         for i in range(m): a = TAU * i / m; r = (R0 + R1) / 2 + math.cos(t) * (R1 - R0 + .8) / 2; V.append((math.cos(a) * r, math.sin(a) * r, 4.2 + math.sin(t) * 1.4))
     for j in range(8):
-        for i in range(m): a, b = j * m + i, j * m + (i + 1) % m; Fc.append((a, b, b + m, a + m))
+        for i in range(m): a, b = j * m + i, j * m + (i + 1) % m; Fc.append((a, a + m, b + m, b))
     b0 = len(V)
     for j in range(q + 1):
         t = math.pi / 2 * j / q
         for i in range(m): a = TAU * i / m; r = (R0 - .2) * math.cos(t) * (1 - .015 * (i % 4 == 0)) + .001; V.append((math.cos(a) * r, math.sin(a) * r, 5.7 + math.sin(t) * 5.2))
     for j in range(q):
-        for i in range(m): a, b = b0 + j * m + i, b0 + j * m + (i + 1) % m; Fc.append((a, b, b + m, a + m))
+        for i in range(m): a, b = b0 + j * m + i, b0 + j * m + (i + 1) % m; Fc.append((a, a + m, b + m, b))
     P += [skin(M, 'blkd', V, Fc, .7), turned(M, 'blkd', [(R0 - .22, 5.2), (R0 - .30, 5.6), (R0 - .15, 5.75)], (0, 0, 0), None, 64)]
     P += [limb(M, 'blk', [(math.cos(a) * (R0 - .3) * math.cos(t), math.sin(a) * (R0 - .3) * math.cos(t), 5.65 + math.sin(t) * 5.12) for t in [math.pi / 2 * i / 12 for i in range(13)]], [.15] * 13, 6, 0, 1) for a in [TAU * k / 8 for k in range(8)]] + [turned(M, 'blk', [(0, 10.4), (.6, 10.5), (.8, 10.8)], (0, 0, 0), None, 20)]
     for k in range(9):                                                   # bones heaped along the foot of the ring wall

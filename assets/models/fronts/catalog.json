@@ -8568,13 +8568,13 @@
     "lod": "mr_burnthouse_lod.glb",
     "size": [
       6.803,
-      5.828,
+      5.871,
       6.05
     ],
-    "triangles": 12356,
-    "lodTriangles": 2718,
-    "bytes": 2689604,
-    "lodBytes": 351880,
+    "triangles": 66364,
+    "lodTriangles": 14600,
+    "bytes": 6171776,
+    "lodBytes": 1276048,
     "description": "a burnt house",
     "anchors": {
       "origin": [
@@ -9165,10 +9165,10 @@
       4.523,
       4.27
     ],
-    "triangles": 21724,
-    "lodTriangles": 4779,
-    "bytes": 2825892,
-    "lodBytes": 381100,
+    "triangles": 21736,
+    "lodTriangles": 4781,
+    "bytes": 2826540,
+    "lodBytes": 381260,
     "description": "a bay of the Ossuary",
     "anchors": {
       "origin": [
@@ -9187,10 +9187,10 @@
       4.523,
       4.271
     ],
-    "triangles": 14180,
-    "lodTriangles": 3118,
-    "bytes": 2619284,
-    "lodBytes": 379500,
+    "triangles": 14192,
+    "lodTriangles": 3122,
+    "bytes": 2619932,
+    "lodBytes": 379812,
     "description": "a bay of the Ossuary",
     "anchors": {
       "origin": [
@@ -9209,10 +9209,10 @@
       4.525,
       4.275
     ],
-    "triangles": 12464,
-    "lodTriangles": 2741,
-    "bytes": 2568828,
-    "lodBytes": 351576,
+    "triangles": 12476,
+    "lodTriangles": 2743,
+    "bytes": 2569476,
+    "lodBytes": 351736,
     "description": "a bay of the Ossuary",
     "anchors": {
       "origin": [
@@ -9231,10 +9231,10 @@
       5.029,
       8.032
     ],
-    "triangles": 20364,
-    "lodTriangles": 4480,
-    "bytes": 2558052,
-    "lodBytes": 441864,
+    "triangles": 20376,
+    "lodTriangles": 4482,
+    "bytes": 2558700,
+    "lodBytes": 442064,
     "description": "where the passages meet",
     "anchors": {
       "origin": [
@@ -9275,10 +9275,10 @@
       11.135,
       26.44
     ],
-    "triangles": 196180,
-    "lodTriangles": 43159,
-    "bytes": 9584220,
-    "lodBytes": 2275744,
+    "triangles": 197884,
+    "lodTriangles": 43533,
+    "bytes": 9685332,
+    "lodBytes": 2302184,
     "description": "the Charnel Hall",
     "anchors": {
       "origin": [

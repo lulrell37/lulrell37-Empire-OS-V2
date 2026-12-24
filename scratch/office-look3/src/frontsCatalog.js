@@ -6669,7 +6669,7 @@ export const FRONTS_GLB={
   "lod": "assets/models/fronts/mr_burnthouse_lod.glb",
   "size": [
    6.803,
-   5.828,
+   5.871,
    6.05
   ],
   "anchors": {
@@ -6679,7 +6679,7 @@ export const FRONTS_GLB={
     -0.0136
    ]
   },
-  "tris": 12356
+  "tris": 66364
  },
  "mr_burntree": {
   "url": "assets/models/fronts/mr_burntree.glb",
@@ -7138,7 +7138,7 @@ export const FRONTS_GLB={
     -0.1258
    ]
   },
-  "tris": 21724
+  "tris": 21736
  },
  "mr_oss_b": {
   "url": "assets/models/fronts/mr_oss_b.glb",
@@ -7155,7 +7155,7 @@ export const FRONTS_GLB={
     -0.1262
    ]
   },
-  "tris": 14180
+  "tris": 14192
  },
  "mr_oss_c": {
   "url": "assets/models/fronts/mr_oss_c.glb",
@@ -7172,7 +7172,7 @@ export const FRONTS_GLB={
     -0.1207
    ]
   },
-  "tris": 12464
+  "tris": 12476
  },
  "mr_oss_cross": {
   "url": "assets/models/fronts/mr_oss_cross.glb",
@@ -7189,7 +7189,7 @@ export const FRONTS_GLB={
     -0.0004
    ]
   },
-  "tris": 20364
+  "tris": 20376
  },
  "mr_oss_door": {
   "url": "assets/models/fronts/mr_oss_door.glb",
@@ -7223,7 +7223,7 @@ export const FRONTS_GLB={
     -0.002
    ]
   },
-  "tris": 196180
+  "tris": 197884
  },
  "mr_oss_plug": {
   "url": "assets/models/fronts/mr_oss_plug.glb",

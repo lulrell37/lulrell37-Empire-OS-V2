@@ -5,7 +5,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const b=await launch({w:640,h:360,port:9563});if(process.env.SHOTS)fs.mkdirSync('out/marches',{recursive:true});
 ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t='+(process.env.T||'9.5')+'&capture=1&stream=1'),'page loads '+b.errors.join(' | '));
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,Q=g.quester(),wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.04)=>{for(let i=0;i<n;i++){g.step(dt);Q.after(dt);if(i%10===9)await wait(4);}};
-  const until=async(f,s=30,dt=.04)=>{for(let i=0;i<s/dt;i++){if(f())return true;g.step(dt);Q.after(dt);if(i%8===7)await wait(5);}return !!f();},click=async t=>{const e=[...document.querySelectorAll('#dlg button')].find(q=>q.textContent.includes(t));if(!e)return false;e.click();await run(2);return true;};
+  const until=async(f,s=30,dt=.04)=>{const t=performance.now();while(performance.now()-t<s*1000){if(f())return true;g.step(dt);Q.after(dt);await wait(8);}return !!f();},click=async t=>{const e=[...document.querySelectorAll('#dlg button')].find(q=>q.textContent.includes(t));if(!e)return false;e.click();await run(2);return true;};
   const bone=(f,n)=>{const r=f.userData.rigged,o=r&&r.active&&r.active.root.getObjectByName(n);return o?o.getWorldPosition(new g.THREE.Vector3()):null;},go=(x,z,yaw)=>{Q.reset({x,z,yaw});};
   const out=await(async()=>{${js}})();return JSON.stringify(out===undefined?null:out);})()`));
 const shot=async n=>{if(process.env.SHOTS){await b.ev('{const c=document.querySelector("#questui .card");if(c){c.style.transition="none";c.style.opacity=0;}window.__game.render&&window.__game.render(.05);}1');await b.shot('out/marches/'+n+'.jpg');}};

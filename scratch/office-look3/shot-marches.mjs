@@ -1,11 +1,10 @@
 // node shot-marches.mjs : clean pictures of the Marches for him (out/marches-pics/). q=low. ONLY=horse,eel some of them; H=21 another hour.
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {SITES} from './src/marchesPlan.js';const D='out/marches-pics';fs.mkdirSync(D,{recursive:true});
 const only=process.env.ONLY&&process.env.ONLY.split(',');
-const OW=[[0,0],[0,2,0,0,2,1]];
 // name: where he stands, the camera (dx,h,dz from the site's middle), what it looks at (dx,h,dz)
 const S=(k,cam,to,him)=>({k,x:SITES[k].x,z:SITES[k].z,cam,to,him});
 // other places by their own numbers: [name, him x,z, camera x,h,z, target x,h,z] (heights over the ground there)
-const EXTRA=[['gate-back',[1040,-2925],[1034,2.2,-2938,1042,5,-2895]],['gate-wide',[1040,-2935],[1010,6,-2965,1042,6,-2890]],['oss-hall',[560,-4034],[556,2.2,-4030,561,2.6,-4046]],['oss-way',OW[0],OW[1]]].map(([k,at,c])=>({k,at,c}));
+const EXTRA=[['gate-back',[1040,-2925],[1034,2.2,-2938,1042,5,-2895]],['gate-wide',[1040,-2935],[1010,6,-2965,1042,6,-2890]],['oss-hall',[560,-4034],[556,2.2,-4030,561,2.6,-4046]],['oss-way',[540,-4000],[545.5,1.9,-3999.3,532,1.3,-4000.2]],['oss-cross',[524,-3976],[525.2,1.8,-3970.6,524,1.4,-3984]],['oss-up',[560,-4034],[560,1.7,-4031,560,7,-4042]]].map(([k,at,c])=>({k,at,c}));
 const L=[{k:'horse',ride:1},{k:'gallop',ride:2},S('eel',[24,4.5,26],[-2,2,-4],[14,18]),S('sunken',[22,4,18],[0,4,0],[14,12]),S('ring',[24,5,22],[0,1.5,0],[14,14]),S('toll',[20,3,24],[0,8,0],[12,15]),S('last',[26,5,22],[0,2,0],[16,14]),S('mere',[44,6,40],[0,1,0],[34,30]),S('pass',[-24,4,20],[0,4,0],[-15,12]),S('holt',[26,5,22],[0,2.5,0],[16,14]),S('foundry',[-32,6,24],[0,5,0],[-21,16]),S('floor',[-26,6,20],[0,2,0],[-16,12]),...EXTRA];
 const b=await launch({w:1100,h:620,port:9574}),J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,Q=g.quester(),H=Q.steed,wait=ms=>new Promise(r=>setTimeout(r,ms)),secs=async(s,f=()=>false,dt=.04)=>{const t=performance.now();while(performance.now()-t<s*1000&&!f()){g.step(dt);if(Q.on)Q.after(dt);await wait(10);}return f();};const o=await(async()=>{${js}})();return JSON.stringify(o===undefined?null:o);})()`));
 const snap=async(n,c)=>{await b.ev(`(async()=>{window.__shotCam=${JSON.stringify(c)};for(let i=0;i<8;i++){window.__game.render(i?.2:.016,true);await new Promise(r=>setTimeout(r,120));}return 1;})()`);await b.shot(`${D}/${n}.png`);console.log('saved',n);};

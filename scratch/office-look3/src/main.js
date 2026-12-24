@@ -126,7 +126,7 @@ function rigUp(f,key,o={}){if(!f||f.userData.rigged||f.userData.rigWanted)return
 setInterval(()=>{if(anims&&!rigBusy&&rigQ.some(([f])=>drawnNow(f)))rigNext();},1000);
 async function rigNext(){if(rigBusy)return;rigBusy=true;for(;;){const i=rigQ.findIndex(([f])=>f.userData.dropped||f.userData.rigged||drawnNow(f));if(i<0)break;const [f,key,o]=rigQ.splice(i,1)[0];if(f.userData.rigged||f.userData.dropped)continue;
   try{const g=o.gender||GENDER[key]||'m',colors={};if(o.skin)colors.skin=o.skin;if(o.hair)colors.hair=o.hair;
-    const b=await new SimBody(lookSpec({id:'npc-'+key,gender:g,stage:'adult',look:{...(o.base?{base:o.base}:g==='m'?{base:'deandre'}:{}),colors,body:o.body||{},...(o.clothes?{clothes:o.clothes}:{})}}),anims).init();
+    const b=await new SimBody(lookSpec({id:'npc-'+key,gender:g,stage:'adult',look:{...(o.base?{base:o.base}:g==='m'?{base:'deandre'}:o.clothes?{base:'elisa'}:{}),colors,body:o.body||{},...(o.clothes?{clothes:o.clothes}:{})}}),anims).init();
     if(f.userData.dropped){b.dispose&&b.dispose();continue;}b.lodOnly=mobile;attachBody(f,b);}catch(e){console.warn('body failed',key,e&&e.message);}}
   rigBusy=false;}
 if(anims){for(const id of ORDER){const f=office.figs[id],p=PERSONAS[id];if(f&&!RIGGED.includes(id))rigUp(f,id,{skin:p.skin,hair:p.hair});}

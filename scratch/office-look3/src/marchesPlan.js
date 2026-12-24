@@ -113,7 +113,7 @@ put('mr_crypt',SITES.abbey.x-9,SITES.abbey.z-23.5,0,[[0,-1.9,2,1.9]]);export con
  for(let i=0;i<16;i++){const a=(i+.5)/16*PI*2;OSSPIERS.push([OSS.hall.x+Math.cos(a)*9.4,OSS.hall.z+Math.sin(a)*9.4]);}}
 export const marchItems=()=>O;
 // the candles down there: where the light comes from [x, y, z, how strong, how far]
-export const LAMPS=[...OSS.cross.map(([x,z])=>[x+1.5,.95,z+1.5,8,12]),...[[552.6,-4046],[567.8,-4045],[551.4,-4036.5],[568.6,-4035.5]].map(([x,z])=>[x+(560-x)*.12,1.5,z+(-4040-z)*.12,13,17])];
+export const LAMPS=[...OSS.cross.map(([x,z])=>[x+1.1,1.35,z+1.1,9,14]),...O.filter(o=>o.id==='mr_oss_b').map(o=>[o.x,1.25,o.z,7,12]),...[[552.6,-4046],[567.8,-4045],[551.4,-4036.5],[568.6,-4035.5]].map(([x,z])=>[x+(560-x)*.12,1.5,z+(-4040-z)*.12,13,17])];
 // ---- lit braziers: where he rests, and where he wakes when he falls. [id, x, z, name]
 export const BRAZIERS=[['postern',1046.5,-2915.5,'The postern gate'],['village',974,-3012,'Drowned Hallow'],['cross',1057.5,-3105.5,'The hanged bell'],['quarry',1160.5,-3040.5,'The quarry'],['abbey',929,-3136.5,'The abbey door'],['pit',1133.5,-3174.5,'Above the Bell Pit'],['fort',1045.4,-3247,'Before Thornhold'],
   ['eel',704,-3073,'Eelwater'],['sunken',573,-3003,'The Sunken Chapel'],['ring',574,-3185,'Before the Drowned Ring'],['toll',1047,-3411,'The Toll Tower'],['last',811,-3500,'Lastlight'],['mere',1001,-3561,'The shore of the Glass Mere'],['pass',1318,-3550,'The Closed Pass'],

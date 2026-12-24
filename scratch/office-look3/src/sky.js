@@ -157,7 +157,7 @@ export class Sky{
   setOutdoor(on){this.outdoor=on;if(this.precip)this.precip.visible=false;}
   // rain streaks / snowflakes in a box that travels with the camera (outdoors only)
   precipTick(dt,cam){const w=this.wxNow,amt=Math.max(w.rain,w.snow);
-    if(!this.outdoor||amt<=0){if(this.precip)this.precip.visible=false;return;}
+    if(!this.outdoor||this.under||amt<=0){if(this.precip)this.precip.visible=false;return;}
     const snow=w.snow>w.rain,N=Math.round((this.mobile?1800:4200)*amt);
     if(!this.precip||this.precip.userData.snow!==snow||this.precip.userData.n!==N){if(this.precip){this.scene.remove(this.precip);this.precip.geometry.dispose();this.precip.material.dispose();}
       const g=new THREE.BufferGeometry(),pos=new Float32Array(N*(snow?3:6)),R=rng(9);
@@ -170,7 +170,7 @@ export class Sky{
       if(a[i]>35)a[i]-=70;else if(a[i]<-35)a[i]+=70;if(!snow){a[i+3]=a[i];}}
     p.geometry.attributes.position.needsUpdate=true;p.position.set(Math.round(cam.position.x),cam.position.y-20,Math.round(cam.position.z));p.visible=true;}
   update(dt,focus,renderCam){if(this.real&&this.auto)this.set(etHour());else if(this.auto)this.set(this.hour+dt*this.speed);
-    if(this.wxNow.storm&&this.outdoor){if(this.flash>0)this.flash=Math.max(0,this.flash-dt*4);else if(Math.random()<dt/9)this.flash=1;}else this.flash=0;
+    if(this.wxNow.storm&&this.outdoor&&!this.under){if(this.flash>0)this.flash=Math.max(0,this.flash-dt*4);else if(Math.random()<dt/9)this.flash=1;}else this.flash=0;
     this.precipTick(dt,renderCam);
     this.dome.position.copy(renderCam.position);
     this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();
