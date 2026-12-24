@@ -50,8 +50,8 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
     var caveP=cave;out.places.cave={id:'cave',name:'The Batcave',...cave,mode:'cave',persona:'batman'};}const cave=caveP;
   out.navs={cave:cave.nav};
   // Batman also stands at the batcomputer when you are down there
-  const bm2=makeFigure({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});   // his suit is hung on him by caveSuits.js
-  shared.actor({id:'batman_cave',persona:'batman',name:'BATMAN',role:'Tactical Strategist',place:'cave',mode:'cave',fig:bm2,x:cave.bat.x,z:cave.bat.z,yaw:Math.PI-.35,color:'#4A4A8A',lines:actors.find(a=>a.id==='batman').lines});
+  const bm2=makeFigure({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',big:true});   // his suit is hung on him by caveSuits.js
+  shared.actor({id:'batman_cave',persona:'batman',name:'BATMAN',role:'',place:'cave',mode:'cave',fig:bm2,x:cave.bat.x,z:cave.bat.z,yaw:Math.PI-.35,color:'#4A4A8A',lines:actors.find(a=>a.id==='batman').lines});
   // ---- fast travel spots (a doorstep outside each place) and the things you tap to go up / down
   out.GOTO={chapel:{mode:'city',...out.places.chapel.doorstep},wayne:{mode:'city',...out.places.wayne.doorstep},latveria:{mode:'city',...out.places.latveria.doorstep}};
   out.interactables=mode=>mode==='cave'?[{k:'caveup',x:cave.pad.x,z:cave.pad.z,r:3.4,go:[cave.padGo.x,cave.padGo.z]}]:[];

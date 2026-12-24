@@ -421,7 +421,7 @@ export class LifeUI {
     const ids = [...(this.ORDER || []).filter((id) => this.PERSONAS[id]), ...Object.values(this.life.contacts()).filter((c) => c && c.persona).map((c) => c.persona), ...(this.life.s.player === 'tarell' ? CHAT_PERSONAS : [])];
     return [...new Set(ids)].filter((id) => CHAT_PERSONAS.includes(id) || this.PERSONAS[id]).map((id) => {
       const p = this.PERSONAS[id], met = this.life.contacts()['persona:' + id];
-      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: p ? p.role : (met && met.role) || (ROSTER[id] && ROSTER[id].role) || '', color: p ? p.color : (ROSTER[id] && ROSTER[id].color) || '#9fc3e6', met: met && met.met };
+      return { id: 'persona:' + id, persona: id, name: p ? p.name : NAMES[id] || (met && met.name) || id, role: id === 'batman' ? '' : p ? p.role : (met && met.role) || (ROSTER[id] && ROSTER[id].role) || '', color: p ? p.color : (ROSTER[id] && ROSTER[id].color) || '#9fc3e6', met: met && met.met };
     });
   }
   aboutLine(c) { return [c.gender === 'female' ? 'Woman' : c.gender === 'male' ? 'Man' : '', c.age ? c.age : '', c.job].filter(Boolean).join(', ') + (c.met && c.met.where ? ' · met in ' + c.met.where : ''); }

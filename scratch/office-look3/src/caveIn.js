@@ -33,7 +33,7 @@ export const USE=[   // [what, name, u, v, stand u, stand v, half w, half d, hei
   ['bcbag','The heavy bag',-12.9,12.9,-12.9,11.6,.3,.3,2.1],['bcrings','The rings',-14.5,12.9,-14.5,11.6,.5,.3,2.4],['bcstaff','The staves',-28.8,17.7,-27.2,17.7,.4,1,2],['bcmed','The table where he gets stitched up',-17.8,-18.4,-16.4,-16.4,1.1,1.1,1.4],['bclab','The chemist’s bench',-24.6,-18.6,-23.5,-17.0,1.2,.6,1.5],
   ['bctroph','What he kept',19.2,22.8,17.0,19.4,2.2,1.4,5.6],['bctroph','The tyrannosaur',-14.2,-2.6,-11.6,1.6,1.8,2.6,4.6],['bcjet','The jet',PAD[0],PAD[1],22.6,-5.6,2.2,2.2,2.2],['bcwater','The black water',-6.6,-.2,-8.2,-.2,.5,2.4,1.1]];
 // where whoever has come back to be patched up and catch their breath stands (caveSuits.js): by the table, on the mats, by the bench
-export const RESTERS=[[-15.6,-15.9,-2.6],[-10.2,8.0,-1.9],[1.4,21.2,.5]];
+export const RESTERS=[[-15.6,-15.9,-2.6],[-8.6,5.9,-1.0],[1.4,21.2,.5]];
 export function layCave(nav){for(let j=0;j<CAVE_H;j++)for(let i=0;i<CAVE_W;i++)if(!caveOpen(i,j)){const x=nav.x0+(i+.5)*CAVE_CELL,z=nav.z0+(j+.5)*CAVE_CELL;nav.block(x-.02,z-.02,x+.02,z+.02,0);}
   const b=(u0,v0,u1,v1)=>nav.block(MID.u+u0,MID.v+v0,MID.u+u1,MID.v+v1,0);
   for(const [,u,v,yaw,h] of PIECES)if(h){const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),w=h[0]*c+h[1]*s,d=h[0]*s+h[1]*c;b(u-w,v-d,u+w,v+d);}
@@ -121,4 +121,4 @@ export function buildCaveIn(c,CAVE,hooks){const nav=c.mkNav(CAVE.x0,CAVE.z0,CAVE
   // behind the stone there is only more stone: where the near wall is cut away to see him, it is black, not sky
   {const s=new THREE.Mesh(new THREE.SphereGeometry(95,24,14),new THREE.MeshBasicMaterial({color:0x040506,side:THREE.BackSide,fog:false}));s.position.set(x(4),6,z(0));s.userData.keepWhole=s.userData.noMerge=true;G.add(s);}
   const w=([u,v])=>({x:x(u),z:z(v)});
-  return {nav,spawn:w(LIFT.spawn),pad:w(LIFT.pad),padGo:w(LIFT.go),computer:w(CONSOLE.go),bat:w(CONSOLE.bat),cases:CASES.map(k=>({id:k.id,x:x(k.u),z:z(k.v),yaw:k.yaw})),rest:RESTERS.map(([u,v,yaw])=>({x:x(u),z:z(v),yaw}))};}
+  return {nav,spawn:w(LIFT.spawn),pad:w(LIFT.pad),padGo:w(LIFT.go),computer:w(CONSOLE.go),bat:w(CONSOLE.bat),mats:w([-13.6,9.4]),cases:CASES.map(k=>({id:k.id,x:x(k.u),z:z(k.v),yaw:k.yaw})),rest:RESTERS.map(([u,v,yaw])=>({x:x(u),z:z(v),yaw}))};}

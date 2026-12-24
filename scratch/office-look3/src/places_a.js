@@ -40,9 +40,9 @@ export function buildWayne(c){const {K,nav,sprite}=c,Gv=K.b('gravel'),X=356,Z=-7
   return {doorstep:{x:356,z:Z+19.9}};}
 // who lives there (wayneIn.js spots)
 export function buildWaynePeople(c){const {person,actor}=c;
-  const bm=person({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
+  const bm=person({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
   Object.assign(bm.userData.look,{base:'wm_bruce',skin:null,hair:null,body:{height:1.05},clothes:{}});
-  actor({id:'batman',name:'BATMAN',role:'Tactical Strategist',place:'wayne',at:['wayne','batman'],fig:bm,color:'#4A4A8A',
+  actor({id:'batman',name:'BATMAN',role:'',place:'wayne',at:['wayne','batman'],fig:bm,color:'#4A4A8A',
     lines:{hi:'Mr. Burrus. Three moves ahead. Keep up.',a:'Plan first. Act once. Never twice for the same mistake.',b:'The clock opens the way down. Not everyone gets to see what is under this house.'}});
   for(const p of WAYNE_FOLK){const f=person({shirt:p.top,pants:p.low,skin:p.skin,hair:p.hair,hairLong:p.g==='f',label:p.name,labelColor:'#cfc6e6',sub:p.sub});Object.assign(f.userData.look,{base:p.base,body:p.body,clothes:{},skin:null,hair:null});   // their own bodies, in their own clothes (tools/characters: wm_*)
     actor({id:p.id,name:p.name,role:p.role,place:'wayne',at:['wayne',p.id],fig:f,color:p.top,gender:p.g==='f'?'female':'male',kid:p.kid,lines:p.lines});}}

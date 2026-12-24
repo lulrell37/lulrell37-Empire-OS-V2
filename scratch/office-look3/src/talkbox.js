@@ -28,7 +28,7 @@ export const ROSTER = {
   haven: { name: 'H.A.V.E.N.', role: 'Personal Doctor & Wellness', color: '#F0F0F0' },
   aisha: { name: 'A.I.S.H.A.', role: 'Legal Counsel', color: '#7B2FBE' },
   abraham: { name: 'ABRAHAM', role: 'Pastor & Spiritual Advisor', color: '#C89B3C' },
-  batman: { name: 'BATMAN', role: 'Tactical Strategist', color: '#4A4A8A' },
+  batman: { name: 'BATMAN', role: '', color: '#4A4A8A' },
   doom: { name: 'DOOM', role: 'Monarch of Latveria', color: '#3F6B3A' },
   andrew: { name: 'ANDREW', role: 'Accountability & Growth', color: '#5A5A5A' },
   pen: { name: 'P.E.N.', role: 'Prompt Writer', color: '#8E7CC3' },

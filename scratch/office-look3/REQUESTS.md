@@ -946,3 +946,13 @@ For the parked J.A.R.V.I.S. plan (found 2026-12-23): on the workspace, /home/run
 Then (same night): "we use jackie as our person or one of our personas, you would just code them in". So: our own 3D characters (Jackie first, S.E.L.E.N.E., A.R.A.) animated in the ad, their own voices, wearing the shirts; stock clips only for background if at all. Sample = 15 s Blessed Visionary ad with Jackie, right after Latveria unless he says "ad first".
 2026-12-24: he said "ad first". IN PROGRESS NOW, before the rest of Latveria.
 2026-12-24: he put 12 Jackie pictures in Drive Claude code/Jackie (1FOt9eUMp8t1wdmHbJv1RfJMksJT_k76e); 3 saved in private-photos (jackie-face-red, jackie-black-hair, jackie-full-body), ten are over the 10 MB connector limit. Tattoo sleeve is on her LEFT arm (the pictures show it), freckles, light brown/hazel eyes, gold heart necklace.
+
+## SPAR WITH BATMAN; NO TITLE UNDER HIS NAME (owner, 2026-12-24) [DONE 2026-12-24, part of Gotham]
+"let me be able to spar batman too and take off the tactical stratigist title from him".
+
+## HIS GOTHAM OUTFIT (owner, 2026-12-24) [IN PROGRESS, part of Gotham]
+
+- Also (12-24): "thats a sword im holdin on my other hand make sure that gets added. ill send what t looks lik in a little"; "it should attach o my left side not the right like te oicture". The photo is a mirror shot (rear camera): image left = HIS left. So: sword on the LEFT hip, pack on the RIGHT hip, long sleeve and watch on the RIGHT arm, silver zip pocket on the LEFT thigh. [WAITING for the sword picture; everything else goes ahead]
+"i put a picture in drive this is my gotam outfit i should be able to change into. black glasses and a gas mask too. have it in the sui case and i can put it on when i go there"
+- modelled from his photo (photo stays in private-photos/, never committed); black glasses and a gas mask that go on and off; its own case in the Batcave with the
+  family's suits; changed into there and when he goes to Gotham.

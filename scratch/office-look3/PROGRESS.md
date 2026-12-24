@@ -1105,6 +1105,7 @@ rooms `src/wayneIn.js` + `tools/interiors/wayne_in.py` (clock at 10:47, Shakespe
 - Checks: `test-cave-plan`, `test-wayne-plan`, `test-wayne-in` (no browser), `test-wayne-lot` (browser). Never a browser beside a bake.
 
 **Next step: the rest of the Gotham lists in REQUESTS.md section 10, then the apartments, home life, Savage Land, final build.**
+**HOLD (his newest word, 2026-12-24: "actually dont push gotham yet"): NO push and NO publish, even once Gotham is complete, until he says so. This replaces the push order below.** Keep building locally. When he does say push, still no APK:
 **NO APK with that push (his word, 2026-12-24: "mo apk").** Check `build.yml` paths-ignore against the files going up, and put `[skip ci]` in the head commit of the push.
 **HIS ORDER 2026-12-24: "actually after gotham is complete, push what we have the continue".** So: finish the Gotham lists -> all checks -> push to `main` AND publish the city (`server/scripts/publish-city.sh`; a push alone
 changes nothing he sees) -> confirm it is live -> then go on with the apartments. This is his OK for that one push, at that point, not before and not for later work. Before pushing, look at what else is on the branch (`git diff --stat main`): `src/` starts a paid APK build, `server/` needs a redeploy; tell him.
