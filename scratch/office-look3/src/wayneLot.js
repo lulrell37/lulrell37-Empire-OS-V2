@@ -7,8 +7,8 @@ export const WAYNE_DOOR={at:at(0,14.9),go:at(0,19.9),yaw:0,back:at(0,-14.9),back
 export const GRAVES={at:at(-33,-33),go:at(-33,-29.6)};
 const TER=14.68+5.2;
 export const WAYNE_ITEMS=(()=>{const o=[],put=(id,x,z,yaw=0,y=0)=>o.push([id,x,z,yaw,y]);
-  put('wy_west',0,0);put('wy_east',0,0);put('wy_porch',0,0);put('wy_back',0,-WM.Z,PI);
-  for(const s of [-1,1]){put('wy_stack',s*(WM.X+.1),0,E,13.9);for(const z of [-7.34,7.34])put('wy_stack',s*10.6,z,0,17.3);}
+  put('wy_west',0,0);put('wy_east',0,0);put('wy_tower',0,0);put('wy_turret',0,0);put('wy_turret',0,0,PI);put('wy_porch',0,0);put('wy_back',0,-WM.Z,PI);
+  for(const s of [-1,1]){put('wy_stack',s*(WM.X+.1),0,E,13.9);for(const z of [-7.34,7.34])put('wy_stack',(z>0&&s>0?17.2:s*10.6),z,0,19.3);}
   // the garden terrace along the back, its steps in the middle
   for(let i=-4;i<=4;i++)put(i?'wy_terrace':'wy_terrace_mid',i*5.2,-TER,PI);for(const s of [-1,1])put('wy_hedge',s*23.95,-17.2,E),put('wy_urn',s*20.6,-16,0,.8),put('wy_urn',s*4.4,-16,0,.8);
   // the forecourt: the fountain the drive goes round, yews and urns by the house, hedges down both sides, a stag each side of the way in
@@ -27,12 +27,12 @@ export const wayneItems=()=>WAYNE_ITEMS.map(([id,x,z,yaw,y])=>({id,x:WM.x+x,y,z:
 // what the drive lamps, the porch lantern and the lit bays throw on the ground at night (lampPools.js)
 export const wayneLights=()=>[...wayneItems().filter(i=>i.id==='wy_lamp').map(i=>({x:i.x,y:.05,z:i.z,r:8.5,k:7})),...[[0,16.6,5,6],[-15.4,18.6,5.5,3.2],[15.4,18.6,5.5,3.2]].map(([u,v,r,k])=>({x:WM.x+u,y:u?.05:.95,z:WM.z+v,r,k}))];
 export function layWayne(nav){const b=(x0,z0,x1,z1)=>nav.block(WM.x+x0,WM.z+z0,WM.x+x1,WM.z+z1,0),X=WM.X,Z=WM.Z;
-  b(-X-1,-Z,X+1,Z+.4);b(-4.6,Z,4.6,Z+2.6);b(-4,Z+2,-2.6,Z+4.4);b(2.6,Z+2,4,Z+4.4);for(const s of [-1,1])b(s*15.7-3,Z,s*15.7+3,Z+1.8);
+  b(-X-1,-Z,X+1,Z+.4);b(4.2,Z,11.8,Z+1.8);b(-X-2.4,Z-2.4,-X+2.6,Z+2.4);b(X-2.6,-Z-2.4,X+2.4,-Z+2.4);b(-4.6,Z,4.6,Z+2.6);b(-4,Z+2,-2.6,Z+4.4);b(2.6,Z+2,4,Z+4.4);for(const s of [-1,1])b(s*15.7-3,Z,s*15.7+3,Z+1.8);
   b(-24,-TER-.6,-3,-TER+.7);b(3,-TER-.6,24,-TER+.7);for(const s of [-1,1])b(s*24-.6,-TER,s*24+.6,-Z);
   b(-3.7,26.9,3.7,34.3);for(const s of [-1,1]){b(s*27.4-.6,16,s*27.4+.6,43);b(Math.min(s*8.6,s*28),42,Math.max(s*8.6,s*28),43.2);b(Math.min(s*3.4,s*47),52.8,Math.max(s*3.4,s*47),54);}
   for(const s of [-1,1])for(const z of [-31,-47]){const a=Math.min(s*6.2,s*15),c=Math.max(s*6.2,s*15);b(a,z-5.4,c,z+5.4);}
   b(-37.6,-35.8,-29,-32);
-  return [{x0:WM.x-X,z0:WM.z-Z,x1:WM.x+X,z1:WM.z+Z,h:18}];}
+  return [{x0:WM.x-X,z0:WM.z-Z,x1:WM.x+X,z1:WM.z+Z,h:20}];}
 // who opens: the butler, day or night
 export function wayneLine(hour,known){const late=hour>=23||hour<6;return late?'A light comes along the hall. “Mr. Burrus. One had only just put the kettle on.” Alfred holds the door.'
   :known?'“Mr. Burrus. Do come in, sir.” Alfred takes your coat before you have thought about it.':'The door opens before the third knock. “Mr. Burrus, I believe. Alfred. Master Bruce is in the study, sir.”';}

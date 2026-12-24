@@ -10,5 +10,5 @@ for m in bpy.data.materials:                      # the stone shown at its own c
     e = nt.nodes.new('ShaderNodeEmission'); e.inputs[1].default_value = 3.2; nt.links.new(b.inputs['Base Color'].links[0].from_socket, e.inputs[0]); nt.links.new(e.outputs[0], next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])
 fl = [o for o in S.objects if o.type == 'MESH']; dg = [(o.matrix_world @ v.co).z for o in fl for p in o.data.polygons if o.data.materials[p.material_index].name.startswith('bc_floor') for v in (o.data.vertices[p.vertices[0]],)]; UP = sorted(dg)[len(dg) // 2]; print('floor at', UP)      # the model is kept with its lowest point (the chasm's bed) at 0
 c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(c); S.camera = c; c.data.lens = 20
-for k, (p, t) in enumerate((((-2, 14, 2.2), (0, -22, 6)), ((-20, 16, 3), (27, -14, 1)), ((12, -12, 5), (-26, 10, 3)), ((-6, -8, 9), (24, 16, 0)))):
+for k, (p, t) in enumerate((((-9, 17, 4.5), (6, -14, -3)), ((-15, 3, 4), (24, -12, -4)), ((20, 20, 6), (-6, -14, -1)), ((-18, 13, 2.2), (-23.5, 32, 3)))):
     c.location = (p[0], -p[1], p[2] + UP); d = Vector((t[0], -t[1], t[2] + UP)) - c.location; c.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); S.render.filepath = R + f'/scratch/office-look3/out/fixtures/cave_in{k}.png'; bpy.ops.render.render(write_still=True)

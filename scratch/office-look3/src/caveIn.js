@@ -1,45 +1,47 @@
-// The Batcave (2026-12-24, replaces the box walls and block furniture): what stands where in the cavern, and what moves in it.
+// The Batcave (2026-12-24, replaces the box walls and block furniture): what stands where in the cavern, and what moves in it. Rebuilt the same day to look like the real thing: a gulf over black water, decks and bridges, the stair from the clock, the jet, the boat, the great trophies.
 // The stone is one carved shell (tools/interiors/cave_rock.py, with its own light baked in and its walking map in caveNav.js); the rest is
 // tools/interiors/cave_in.py and the car tools/vehicles/nightcar.py. Plan numbers are u east, v south, metres from the middle of the cave.
 import * as THREE from 'three';
-import {place} from './estateProps.js';import {cv,CT,rng} from './util.js';import {CAVE_W,CAVE_H,CAVE_CELL,CAVE_ORG,caveOpen} from './caveNav.js';import {GT,BLOCKS,ROGUES} from './gothamPlan.js';
+import {place} from './estateProps.js';import {cv,CT,rng} from './util.js';import {CAVE_W,CAVE_H,CAVE_CELL,CAVE_ORG,caveOpen,RAILS as RAILS_} from './caveNav.js';import {GT,BLOCKS,ROGUES} from './gothamPlan.js';
 const PI=Math.PI,E=PI/2,hyp=Math.hypot;
 export const MID={u:356,v:-78};                          // the plan's middle, in the old builder's numbers (places_a.js CAVE, moved by WAYNE_SHIFT)
-export const LIFT={pad:[-22.5,24.6],go:[-22.5,21.6],spawn:[-22.5,19.4]},CONSOLE={at:[0,-16.4],go:[0,-13.3],bat:[2.0,-13.9]},CAR=[14.5,5];
-const CHASM=[[25.5,-25.5,5.2],[27,-15,6.6],[26.5,-4,5.6],[30,5,3.6]],SHELF=[14.5,5,6.4],WATER=-6.6;   // the same numbers as cave_rock.py
-export const edge=(u,v)=>{let d=1e3;for(let k=0;k<3;k++){const [a,b,r]=CHASM[k],[c,e,s]=CHASM[k+1],x=c-a,y=e-b,t=Math.max(0,Math.min(1,((u-a)*x+(v-b)*y)/(x*x+y*y)));d=Math.min(d,hyp(u-a-x*t,v-b-y*t)-(r+(s-r)*t));}return Math.max(d,SHELF[2]-hyp(u-SHELF[0],v-SHELF[1]));};
+// the stone stair from the study clock: its foot, where one stands to go up, where one arrives
+export const LIFT={pad:[-22.5,23.6],go:[-22.5,21.4],spawn:[-22.5,19.4]},CONSOLE={at:[0,-16.4],go:[0,-13.3],bat:[2.0,-13.9]},CAR=[14.5,5],PAD=[26,-8],COMP=[0,-17.2];
+const WATER=-9;                                          // the same numbers as tools/interiors/cave_plan.py
+const BRIDGES={bcBrWest:[[-15.3,-14.2],[-7.5,-14.2]],bcBrCar:[[4.8,-11.6],[11.7,1.3]],bcBrSouth:[[13.7,9.7],[13.0,17.0]],bcBrOut:[[17.9,7.6],[29.3,15.1]],bcBrPad:[[17.2,1.4],[23.9,-5.4]]};
 // the family's suits, his in the middle; each case looks at the middle of the bay
 export const CASES=['batwoman','batgirl','nightwing','batman','robin','huntress','selina'].map((id,i)=>{const v=-15.4+i*3.5,k=i-3;return {id,u:-28.3+k*k*.10,v,yaw:E+k*.085};});
-// the rail follows the drop down its west side: walk the line .75 m out from the edge, a length every 2.4 m
-export const RAILS=(()=>{const o=[];let u=17,v=-26.6;while(edge(u,v)>.75&&u<30)u+=.05;const step=(u,v,d)=>{const e=.05,gx=(edge(u+e,v)-edge(u-e,v))/(2*e),gz=(edge(u,v+e)-edge(u,v-e))/(2*e),g=hyp(gx,gz)||1;return [u-gz/g*d*-1,v+gx/g*d*-1,gx/g,gz/g];};
-  let sgn=1;{const a=step(u,v,.2);if(a[1]<v)sgn=-1;}
-  for(let n=0;n<40&&u<30.5;n++){const p=[u,v];for(let k=0;k<12;k++){const a=step(u,v,.2*sgn);u=a[0];v=a[1];const c=edge(u,v)-.75,b=step(u,v,0);u-=b[2]*c;v-=b[3]*c;}const m=[(p[0]+u)/2,(p[1]+v)/2];o.push([m[0],m[1],Math.atan2(-(v-p[1]),u-p[0])]);}return o;})();
+export const RAILS=RAILS_.filter(([u,v])=>!(u>31&&v<8));      // one length stands in the wall by the tunnel
 // [catalog key, u, v, yaw, what it takes of the floor (half width, half depth) or 0, height off the floor]
 export const PIECES=[
-  ['bcConsole',CONSOLE.at[0],CONSOLE.at[1],0,0],['bcScreens',0,-22.6,0,0],['bcChair',.1,-14.5,PI+.22,[.35,.35]],
-  ['bcTurn',CAR[0],CAR[1],0,0],['bcCar',CAR[0],CAR[1],.62,0,.05],['bcLift',-22.5,25.6,PI,0],
+  // what is built over the water
+  ['bcDeckComp',COMP[0],COMP[1],0,0,-3.5],['bcDeckPad',PAD[0],PAD[1],0,0,-3.2],...Object.entries(BRIDGES).map(([k,[[a,b],[c,d]]])=>[k,(a+c)/2,(b+d)/2,Math.atan2(-(d-b),c-a),0,-1.42]),
+  ['bcStair',-22.5,28.72,PI,0],['bcDock',-4.15,-2.9,E,0,-10.95],['bcBoat',-.35,-2.6,PI,0,-9.55],['bcPlane',PAD[0],PAD[1],-1.0,0,.02],['bcGrate',34.6,15.5,E,0],
+  ['bcWash',-12.8,23.7,0,0],['bcConsole',CONSOLE.at[0],CONSOLE.at[1],0,0,.02],['bcScreens',0,-22.6,0,0,.02],['bcChair',.1,-14.5,PI+.22,[.35,.35],.02],['bcLetter',5.7,-12.4,-.5,[.2,.2],.02],
+  ['bcTurn',CAR[0],CAR[1],0,0],['bcCar',CAR[0],CAR[1],.989,0,.05],
   ...CASES.map(c=>['bcCase',c.u,c.v,c.yaw,[.8,.8]]),
-  ['bcBench',3.4,24.2,PI,[1.6,.5]],['bcEngine',9.4,20.4,2.2,[.95,.95]],['bcWork',7.0,22.0,2.6,[.4,.4]],['toolchest',.6,24.3,PI,[.5,.4]],
-  ['bcMats',-13.6,9.4,0,0],['bcBag',-13.6,12.9,PI,0],['bcStaves',-28.6,12.2,E,[.3,1]],['wmDummy',-19.2,7.2,2.2,[.4,.4]],
-  ['bcMed',10.6,-17.6,-.5,[1.15,1.15]],['bcLab',-11.2,-20.4,.42,[1.3,.65]],['bcGen',-20.5,-22.4,.35,[1.6,.8]],
-  ['bcClockface',20.4,22.2,PI+.35,[2.1,.6]],['bcFrost',17.0,22.6,PI,[.45,.45]],['bcJack',14.7,21.2,PI+.5,[.5,.5]],['bcScythe',23.2,19.4,-E-.5,[.4,.4]]];
+  ['bcRex',-14.2,-2.6,.45,[1.7,2.5]],['bcPenny',19.2,22.8,-2.55,[2.2,.6]],['bcCard',-5.6,23.4,PI-.2,[1.2,.9]],
+  ['bcBench',3.4,24.2,PI,[1.6,.5]],['bcEngine',8.6,20.6,2.2,[.95,.95]],['bcWork',6.6,22.4,2.6,[.4,.4]],['toolchest',.6,24.3,PI,[.5,.4]],
+  ['bcMats',-13.6,9.4,0,0],['bcBag',-13.6,12.9,PI,0],['bcStaves',-28.8,17.7,E,[.3,1]],['wmDummy',-19.2,7.2,2.2,[.4,.4]],
+  ['bcMed',-17.8,-18.4,.5,[1.15,1.15]],['bcLab',-24.6,-18.6,.62,[1.3,.65]],['bcGen',-20.6,-22.6,.35,[1.6,.8]],
+  ['bcClockface',-29.6,9.6,E,[2.1,.6]],['bcFrost',23.6,18.6,-2.2,[.45,.45]],['bcJack',15.6,25.4,PI+.3,[.5,.5]],['bcScythe',25.2,17.6,-E-.5,[.4,.4]]];
 // what blocks walking besides the stone: posts and curves that aren't one box
-const ROUND=[[CAR[0],CAR[1],3.2]];
-export const WC={x0:-14.4,z0:18.4,x1:-7.4,z1:24.6};      // the washroom, against the south wall (amenities.js fits it out)
+const ROUND=[[CAR[0],CAR[1],3.2],[PAD[0],PAD[1],2.4]];
+export const WC={x0:-16.3,z0:20.8,x1:-9.3,z1:26.6};      // the washroom, against the south wall (amenities.js fits it out)
 export const USE=[   // [what, name, u, v, stand u, stand v, half w, half d, height]
   ['bccomp','The great computer',0,-16.2,...CONSOLE.go,3.2,1.0,1.4],['bcsuit','The suits',CASES[3].u,CASES[3].v,CASES[3].u+1.9,CASES[3].v,.8,8.4,2.6],['bccar','The car',CAR[0],CAR[1],10.2,2.2,2.2,2.2,1.6],['bcbench','The workbench',3.4,24.2,3.4,22.8,1.5,.5,2.2],
-  ['bcbag','The heavy bag',-12.9,12.9,-12.9,11.6,.3,.3,2.1],['bcrings','The rings',-14.5,12.9,-14.5,11.6,.5,.3,2.4],['bcstaff','The staves',-28.6,12.2,-27.2,12.2,.4,1,2],['bcmed','The table where he gets stitched up',10.6,-17.6,8.8,-16.0,1.1,1.1,1.4],['bclab','The chemist’s bench',-11.2,-20.4,-10.4,-18.6,1.2,.6,1.5],
-  ['bctroph','The stopped clock',20.4,22.2,19.4,19.2,2,.6,4],['bcwater','The black water',20.6,-9.4,18.9,-9.4,.5,2.4,1.1]];
+  ['bcbag','The heavy bag',-12.9,12.9,-12.9,11.6,.3,.3,2.1],['bcrings','The rings',-14.5,12.9,-14.5,11.6,.5,.3,2.4],['bcstaff','The staves',-28.8,17.7,-27.2,17.7,.4,1,2],['bcmed','The table where he gets stitched up',-17.8,-18.4,-16.4,-16.4,1.1,1.1,1.4],['bclab','The chemist’s bench',-24.6,-18.6,-23.5,-17.0,1.2,.6,1.5],
+  ['bctroph','What he kept',19.2,22.8,17.0,19.4,2.2,1.4,5.6],['bctroph','The tyrannosaur',-14.2,-2.6,-11.6,1.6,1.8,2.6,4.6],['bcjet','The jet',PAD[0],PAD[1],22.6,-5.6,2.2,2.2,2.2],['bcwater','The black water',-6.6,-.2,-8.2,-.2,.5,2.4,1.1]];
 // where whoever has come back to be patched up and catch their breath stands (caveSuits.js): by the table, on the mats, by the bench
-export const RESTERS=[[8.2,-14.8,2.3],[-10.2,8.0,-1.9],[1.4,21.2,.5]];
+export const RESTERS=[[-15.6,-15.9,-2.6],[-10.2,8.0,-1.9],[1.4,21.2,.5]];
 export function layCave(nav){for(let j=0;j<CAVE_H;j++)for(let i=0;i<CAVE_W;i++)if(!caveOpen(i,j)){const x=nav.x0+(i+.5)*CAVE_CELL,z=nav.z0+(j+.5)*CAVE_CELL;nav.block(x-.02,z-.02,x+.02,z+.02,0);}
   const b=(u0,v0,u1,v1)=>nav.block(MID.u+u0,MID.v+v0,MID.u+u1,MID.v+v1,0);
   for(const [,u,v,yaw,h] of PIECES)if(h){const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),w=h[0]*c+h[1]*s,d=h[0]*s+h[1]*c;b(u-w,v-d,u+w,v+d);}
   for(const [u,v,r] of ROUND)for(let a=-r;a<=r;a+=.5)for(let c=-r;c<=r;c+=.5)if(hyp(a,c)<r)b(u+a-.02,v+c-.02,u+a+.02,v+c+.02);
-  for(const [u,v,yaw] of RAILS)for(let k=-1.2;k<=1.2;k+=.3){const x=u+Math.cos(yaw)*k,z=v-Math.sin(yaw)*k;b(x-.05,z-.05,x+.05,z+.05);}
-  // the desk's five leaves (radius 5.4 about a point south of it), the screens' masts, the lift's cage, the gantry's feet
+  for(const [u,v,yaw,h] of RAILS)for(let k=h?-.6:-1.2;k<=(h?.6:1.2);k+=.3){const x=u+Math.cos(yaw)*k,z=v-Math.sin(yaw)*k;b(x-.05,z-.05,x+.05,z+.05);}
+  // the desk's five leaves (radius 5.4 about a point south of it), the screens' masts, the stair's foot, the gantry's feet
   for(let a=-.78;a<=.78;a+=.05)for(const r of [5.1,5.6])b(Math.sin(a)*r-.1,-11.35-Math.cos(a)*r-.1,Math.sin(a)*r+.1,-11.35-Math.cos(a)*r+.1);
-  b(-7.6,-23.6,7.6,-21.2);b(-24.4,24.0,-20.6,28.4);for(const s of [-1,1])b(-13.6+s*1.9-.2,12.2,-13.6+s*1.9+.2,13.6);b(-13.2,12.6,-12.5,13.3);}
+  b(-7.6,-23.6,7.6,-21.2);b(-24.4,22.6,-20.6,30);for(const s of [-1,1])b(-13.6+s*1.9-.2,12.2,-13.6+s*1.9+.2,13.6);b(-13.2,12.6,-12.5,13.3);}
 
 // ------------------------------------------------------------------------------------------------ what is on the screens
 const INK='#8fe3ff',DIM='rgba(110,190,225,.34)',bg=(g,w,h)=>{g.fillStyle='#03090f';g.fillRect(0,0,w,h);const k=g.createRadialGradient(w/2,h/2,h*.1,w/2,h/2,w*.62);k.addColorStop(0,'rgba(24,80,110,.38)');k.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=k;g.fillRect(0,0,w,h);};
@@ -73,8 +75,12 @@ function fall(){   // the water coming down the cleft: a bowed sheet, streaks ru
   return new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:{value:0}},vertexShader:'varying vec2 w;void main(){w=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 w;uniform float t;${NOISE}void main(){float y=pow(1.-w.y,.7)*9.;float a=n2(vec2(w.x*26.,y*1.3-t*3.1)),b=n2(vec2(w.x*60.+9.,y*2.6-t*4.6)),c=n2(vec2(w.x*7.,y*.5-t*1.6));float s=a*.5+b*.3+c*.45;float e=smoothstep(0.,.22,w.x+.10*(c-.5))*smoothstep(1.,.78,w.x+.10*(b-.5));float k=smoothstep(.38,.95,s)*e*(.55+.45*smoothstep(1.,.86,w.y));gl_FragColor=vec4(mix(vec3(.10,.24,.33),vec3(.72,.90,.98),smoothstep(.5,1.05,s)),k*.88);}`}));}
 function pool(){   // the black water at the bottom: slow rings from the fall, a cold shine
-  const g=new THREE.PlaneGeometry(22,42);g.rotateX(-E);return new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,uniforms:{t:{value:0},f:{value:new THREE.Vector2()}},vertexShader:'varying vec3 p;varying vec3 e;void main(){vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;e=cameraPosition-q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+  const g=new THREE.PlaneGeometry(56,56);g.rotateX(-E);return new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,uniforms:{t:{value:0},f:{value:new THREE.Vector2()}},vertexShader:'varying vec3 p;varying vec3 e;void main(){vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;e=cameraPosition-q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
     fragmentShader:`varying vec3 p;varying vec3 e;uniform float t;uniform vec2 f;${NOISE}void main(){vec2 q=p.xz;float d=length(q-f);float r=sin(d*3.1-t*5.)*exp(-d*.12)*.30;vec2 g=vec2(n2(q*1.4+t*.5)-n2(q*1.4+vec2(.35,0.)+t*.5),n2(q*1.4+t*.5)-n2(q*1.4+vec2(0.,.35)+t*.5))*.8+normalize(q-f+.001)*r*.35;vec3 n=normalize(vec3(g.x,1.,g.y)),v=normalize(e);float k=pow(1.-max(dot(n,v),0.),4.);vec3 h=normalize(v+normalize(vec3(-.5,.6,-.55)));float s=pow(max(dot(n,h),0.),90.);float m=smoothstep(4.6,1.2,d)*(.35+.65*n2(q*3.-t*1.8));gl_FragColor=vec4(vec3(.004,.014,.022)+vec3(.05,.16,.22)*k+vec3(.5,.8,1.)*s*.9+vec3(.55,.74,.82)*m*.75,.97);}`}));}
+function curtain(){   // the sheet of water the car goes out through, thin enough to see the tunnel's lamps in it
+  const g=new THREE.PlaneGeometry(8.8,6.2,14,10),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.10*Math.sin(p.getX(i)*1.7)+.05*Math.sin(p.getX(i)*4.1));
+  return new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:{value:0}},vertexShader:'varying vec2 w;void main(){w=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 w;uniform float t;${NOISE}void main(){float y=pow(1.-w.y,.7)*4.;float a=n2(vec2(w.x*44.,y*1.1-t*3.4)),b=n2(vec2(w.x*110.+9.,y*2.2-t*5.)),c=n2(vec2(w.x*9.,y*.6-t*2.));float s=a*.5+b*.35+c*.35,k=smoothstep(.40,.95,s)*(.35+.65*smoothstep(.0,.10,w.y));k+=.35*smoothstep(.07,.0,w.y)*n2(vec2(w.x*60.,t*7.));gl_FragColor=vec4(mix(vec3(.16,.24,.28),vec3(.86,.92,.94),smoothstep(.5,1.05,s)),k*.62);}`}));}
 function mist(){const [c,g]=cv(64,64),r=g.createRadialGradient(32,32,1,32,32,31);r.addColorStop(0,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);const G=new THREE.Group(),L=[];for(let i=0;i<12;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:CT(c,1),color:0x9cc4d6,transparent:true,depthWrite:false,opacity:0}));G.add(s);L.push([s,i/12,(i*7%12)/12]);}return {G,step(t){for(const [s,a,b] of L){const k=(t*.09+a)%1;s.position.set((b-.5)*5+Math.sin(t*.3+a*9)*.4,k*4.6,(a*5%1-.3)*3);s.scale.setScalar(2.2+k*3.4);s.material.opacity=.20*Math.sin(k*PI);}}};}
 // a bat: a small body, two webbed wings with their fingers and scallops; the wings beat in the shader
 function batGeo(){const P=[],I=[],tri=(...q)=>{const k=P.length/3;for(const v of q)P.push(...v);I.push(k,k+1,k+2);};
@@ -90,17 +96,27 @@ function bats(n=22){const R=rng(77),m=new THREE.MeshLambertMaterial({color:0x171
 // ------------------------------------------------------------------------------------------------ all of it
 // The rock keeps its own dark, and every station has its pool of light on it: worked out in the stone's own shader, so a dozen lamps cost no more than one.
 // u, v, height of the lamp, how far it reaches, colour, strength
-const POOLS=[[.5,-17.5,4.2,8.5,'#4fb6d8',1.9],[-26,-11,2.4,6,'#dfeaf5',1.5],[-26,-1,2.4,6,'#dfeaf5',1.5],[14.5,5,5,8.5,'#cfe2f2',2.0],[5,23.5,3,6.5,'#ffbe78',2.0],[19,22.5,3,6.5,'#ffc58a',1.9],[-13,11,5,8,'#bcd0e4',1.6],[11,-17.8,3,4.5,'#eaf6ff',1.7],[25,-20,3,12,'#5fa8cc',1.5],[33,14,3,9,'#ffb066',1.1],[-22.5,21.5,3,6.5,'#e6eef6',1.6],[-12,-19,2.4,5,'#ff9a5c',.9]];
-function lampsOnRock(m,G){m.color.setScalar(1.0);m.envMapIntensity=.10;const was=m.onBeforeCompile,key=m.customProgramCacheKey(),P=POOLS.map(q=>new THREE.Vector4(MID.u+q[0],q[2],MID.v+q[1],q[3]*.82)),C=POOLS.map(q=>new THREE.Color(q[4]).multiplyScalar(q[5])),at={value:P},col={value:C};G.updateWorldMatrix(true,false);for(const p of P){const v=new THREE.Vector3(p.x,p.y,p.z).applyMatrix4(G.matrixWorld);p.set(v.x,v.y,v.z,p.w);}
-  m.onBeforeCompile=s=>{was.call(m,s);s.uniforms.uPo=at;s.uniforms.uPc=col;const n=POOLS.length;s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uPo[${n}];uniform vec3 uPc[${n}];`)
-    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n{vec3 pn=normalize((vec4(normal,0.)*viewMatrix).xyz),pl=vec3(0.);for(int i=0;i<${n};i++){vec3 d=uPo[i].xyz-vWP;float r=length(d),k=exp(-r*r/(uPo[i].w*uPo[i].w));pl+=uPc[i]*k*(.10+.90*max(dot(pn,d/max(r,.01)),0.));}totalEmissiveRadiance+=diffuseColor.rgb*pl*1.5;}`);};m.customProgramCacheKey=()=>key+'-pools';m.needsUpdate=true;}
+const POOLS=[[.5,-17.5,4.2,10,'#4fb6d8',1.8],[-26,-10,2.6,6.8,'#e6eef6',2.7],[-25.6,1,2.6,6.8,'#e6eef6',2.7],[14.5,5,5,8.5,'#cfe2f2',1.9],[4.5,23.5,3,6.5,'#ffbe78',1.9],[18.5,22.5,3.4,7.5,'#ffc58a',2.1],[-13,10,5,8,'#bcd0e4',1.5],[-20,-19,3,6.5,'#eaf6ff',1.5],[26,-25,0,14,'#5fa8cc',1.6],[34,14,3,9,'#ffb066',1.3],[-22.5,24.5,4.0,7.5,'#ffcf9c',1.5],
+  [26,-8,2.5,8.5,'#cfe2f2',1.6],[-13,-1.5,3.4,7.5,'#ffd9a8',1.6],[-4,-2.5,-5.6,7.5,'#ffb066',1.7],[8,-5,-7,15,'#2fa6b8',1.5],[4,-4,14,9,'#9fc0e0',1.2],[-5.6,21.4,2.8,4.8,'#ffe0b8',1.6],[2.5,-11.5,5.5,6.5,'#a9d4ee',1.3],[10,-2,3,6.5,'#9fc4dc',1.2]];
+// the lamps are worked out in each material itself, so sixteen of them cost next to nothing: soft light by distance, the shine of steel and paint, and
+// an edge of light so a black thing stands off a black wall. They die away in metres, so a material used elsewhere too is none the wiser.
+function lamps(G){G.updateWorldMatrix(true,false);const n=POOLS.length,P=POOLS.map(q=>{const v=new THREE.Vector3(MID.u+q[0],q[2],MID.v+q[1]).applyMatrix4(G.matrixWorld);return new THREE.Vector4(v.x,v.y,v.z,q[3]*.82);}),C=POOLS.map(q=>new THREE.Color(q[4]).multiplyScalar(q[5])),done=new WeakSet();
+  return (m,k)=>{if(!m||!m.isMeshStandardMaterial||done.has(m))return;done.add(m);const was=m.onBeforeCompile,key=m.customProgramCacheKey(),K={value:k};
+    m.onBeforeCompile=function(s,r){was.call(m,s,r);s.uniforms.uPo={value:P};s.uniforms.uPc={value:C};s.uniforms.uPk=K;
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCv;').replace('#include <project_vertex>','#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvCv=(modelMatrix*q).xyz;}');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uPo[${n}];uniform vec3 uPc[${n}];uniform float uPk;varying vec3 vCv;`)
+        .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\nif(vCv.y<-30.){vec3 pn=normalize((vec4(normal,0.)*viewMatrix).xyz),pv=normalize(cameraPosition-vCv),pl=vec3(0.),ps=vec3(0.);float ro=clamp(roughnessFactor,.16,1.),pe=min(2./(ro*ro*ro*ro),220.),po=(pe+8.)*.04,nv=max(dot(pn,pv),0.),rim=pow(1.-nv,3.5);
+          for(int i=0;i<${n};i++){vec3 d=uPo[i].xyz-vCv;float r=length(d),k=exp(-r*r/(uPo[i].w*uPo[i].w));if(k<.004)continue;d/=max(r,.01);float nl=max(dot(pn,d),0.);pl+=uPc[i]*k*(.12+.88*nl);ps+=uPc[i]*k*(po*pow(max(dot(pn,normalize(d+pv)),0.),pe)*nl+rim*.5*(1.-ro*.6));}
+          vec3 f0=mix(vec3(.05),diffuseColor.rgb,metalnessFactor);totalEmissiveRadiance+=(diffuseColor.rgb*pl*(1.-.6*metalnessFactor)+(f0+rim*.12*(1.-f0))*ps)*uPk;}`);};m.customProgramCacheKey=()=>key+'-cavelamps';m.needsUpdate=true;};}
 // c: {gCave, mkNav, anim, tags, sprite, mode()}; hooks.city() = the Gotham he plays in (gothamSim.js City), for the screens
-export function buildCaveIn(c,CAVE,hooks){const nav=c.mkNav(CAVE.x0,CAVE.z0,CAVE_W,CAVE_H,CAVE_CELL),G=c.gCave,x=u=>MID.u+u,z=v=>MID.v+v;layCave(nav);
-  const [a,b,d]=CAVE_ORG;place(G,'bcRock',x(-a),-b,z(-d),0).then(o=>{if(!o)return;const done=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.userData.keepWhole=true;if(!done.has(m.material)){done.add(m.material);lampsOnRock(m.material,G);}}});});
+export function buildCaveIn(c,CAVE,hooks){const nav=c.mkNav(CAVE.x0,CAVE.z0,CAVE_W,CAVE_H,CAVE_CELL),G=c.gCave,lit=lamps(G),x=u=>MID.u+u,z=v=>MID.v+v;layCave(nav);
+  const [a,b,d]=CAVE_ORG;place(G,'bcRock',x(-a),-b,z(-d),0).then(o=>{if(!o)return;o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.userData.keepWhole=true;m.material.color.setScalar(1.0);m.material.envMapIntensity=.10;lit(m.material,2.3);}});});
   let S=null;for(const [k,u,v,yaw,,y=0] of PIECES){const p=place(G,k,x(u),y,z(v),yaw);if(k==='bcScreens')p.then(o=>{if(!o||S)return;const g=new THREE.Group();g.position.copy(o.children[0].position);o.add(g);S=screens(g);});}
-  for(const [u,v,yaw] of RAILS)place(G,'bcRail',x(u),0,z(v),yaw);
-  const F=fall(),W=pool(),mi=mist(),B=bats(),FX=[25,-20.4];F.position.set(x(FX[0]),0,z(FX[1]-1.6));W.position.set(x(27),WATER,z(-10));mi.G.position.set(x(FX[0]),WATER+.3,z(FX[1]+1.6));B.o.position.set(x(0),0,z(0));G.add(F,W,mi.G,B.o);
-  const at=new THREE.Vector3();c.anim.push((dt,t)=>{if(!G.visible)return;F.material.uniforms.t.value=W.material.uniforms.t.value=t;W.getWorldPosition(at);W.material.uniforms.f.value.set(at.x-27+FX[0],at.z+10+FX[1]+1.4);mi.step(t);B.step(t);
+  for(const [u,v,yaw,h] of RAILS)place(G,'bcRail',x(u),0,z(v),yaw).then(o=>{if(h&&o)for(const q of o.children)q.scale.x*=.5;});
+  const F=fall(),W=pool(),mi=mist(),B=bats(),K=curtain(),FX=[26,-25.2];F.position.set(x(FX[0]),0,z(FX[1]-1.6));W.position.set(x(12),WATER,z(-9));K.position.set(x(34.6),3.0,z(15.5));K.rotation.y=-E;mi.G.position.set(x(FX[0]),WATER+.3,z(FX[1]+1.6));B.o.position.set(x(0),0,z(0));G.add(F,W,mi.G,B.o,K);
+  const at=new THREE.Vector3();let sw=0;c.anim.push((dt,t)=>{if(!G.visible)return;if((sw-=dt)<=0){sw=.4;G.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))lit(m,2.6);});}K.material.uniforms.t.value=F.material.uniforms.t.value=W.material.uniforms.t.value=t;W.getWorldPosition(at);W.material.uniforms.f.value.set(at.x-12+FX[0],at.z+9+FX[1]+1.4);mi.step(t);B.step(t);
     if(S){const C=hooks&&hooks.city?hooks.city():null;for(const s of S){s.left-=dt;if(s.left>0)continue;s.left=s.every;s.p(s.g,s.c.width,s.c.height,t,C);s.tx.needsUpdate=true;break;}}});
+  // behind the stone there is only more stone: where the near wall is cut away to see him, it is black, not sky
+  {const s=new THREE.Mesh(new THREE.SphereGeometry(95,24,14),new THREE.MeshBasicMaterial({color:0x040506,side:THREE.BackSide,fog:false}));s.position.set(x(4),6,z(0));s.userData.keepWhole=s.userData.noMerge=true;G.add(s);}
   const w=([u,v])=>({x:x(u),z:z(v)});
   return {nav,spawn:w(LIFT.spawn),pad:w(LIFT.pad),padGo:w(LIFT.go),computer:w(CONSOLE.go),bat:w(CONSOLE.bat),cases:CASES.map(k=>({id:k.id,x:x(k.u),z:z(k.v),yaw:k.yaw})),rest:RESTERS.map(([u,v,yaw])=>({x:x(u),z:z(v),yaw}))};}

@@ -41,7 +41,7 @@ export function waynePlan(){const [H,HU]=WAYNE_H,r=(id,name,x0,z0,x1,z1,floor,wa
     G.over_('wmChand',0,6.2,-1.9);
     // the study: his desk, a wall of books, his parents' portrait over the fire, the clock
     G.set(-7.5,-10.6,'w').p('wmClock',0,.36);blk(-7.95,-10.6,.85,1.1);use('wmclock','The grandfather clock',-7.95,-10.6,-9.4,-10.6,.8,1.1,2.6);
-    put('unPdesk',-12.0,-10.2,PI,0);blk(-12.0,-10.2,2.15,1.1);put('alamp',-11.2,-10.2,0,.8);put('unWing',-12,-11.7,0);blk(-12,-11.75,.9,.85);use('pc',"Bruce's desk",-12,-10.2,-12,-8.8,2.1,1.1,1.2);
+    put('unPdesk',-12.0,-10.2,PI,0);blk(-12.0,-10.2,2.15,1.1);put('alamp',-11.2,-10.2,0,.8);put('wmShakes',-12.72,-10.32,-.35,.8);put('unWing',-12,-11.7,0);blk(-12,-11.75,.9,.85);use('pc',"Bruce's desk",-12,-10.2,-12,-8.8,2.1,1.1,1.2);
     {const s=G.set(-15.8,-11.6,'e');s.p('wmFireS',0,.42);s.b(-1.15,0,1.15,.85);s.p('wmPortrait',0,.15,0,1.62);s.use('mlread','The study fire',0,.4,0,1.6,[-1.1,0,1.1,.85],0,3.2);}
     put('unChester',-11.2,-7.1,PI);blk(-11.2,-7.1,2.15,.95);use('nap','Leather sofa',-11.2,-7.1,-11.2,-8.1,2.1,.9,.9);put('ciRug',-11.8,-8.6);{const s=G.set(-14.4,-4.6,'n');s.p('unBookwall',-.72,.57);s.b(-2.27,0,.83,1.1);}G.over_('wmLight',-11.6,-9.4,1.25);
     // the library: books to the ceiling, a ladder, the globe, a table to read at

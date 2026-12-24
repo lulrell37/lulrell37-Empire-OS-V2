@@ -20,7 +20,7 @@ try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E
  ok(w.mode==='home'&&w.home==='wayne','he knocks and Alfred lets him in '+JSON.stringify(w));ok(w.hid,'the outside steps aside while he is in');
  const k=await J(`const P=g.P,H=g.homes.wayne,n=H.floors[0].nav,u=g.interactables().find(i=>i.use==='wmclock'),pa=u&&n.path(P.x,P.z,u.go[0],u.go[1]);if(!u)return {};P.x=u.go[0];P.z=u.go[1];P.path=null;await steps(4);g.act('use',u);for(const t0=performance.now();(P.mode!=='cave'||g.busy)&&performance.now()-t0<40000;){g.step(1/30);await wait(12);}
    const nav=g.places.navFor('cave');return {walk:!!pa,mode:P.mode,x:P.x,z:P.z,ok:nav.at(P.x,P.z),pc:!!nav.path(P.x,P.z,2260,-187.3)}`);
- ok(k.walk&&k.mode==='cave'&&k.ok&&k.pc,'the study clock at 11:24, down into the cave, and on to the computer '+JSON.stringify(k));
+ ok(k.walk&&k.mode==='cave'&&k.ok&&k.pc,'the study clock at 10:47, down into the cave, and on to the computer '+JSON.stringify(k));
  const up=await J(`const P=g.P;g.act('caveup',g.interactables().find(i=>i.k==='caveup'));for(const t0=performance.now();(P.mode!=='home'||g.busy)&&performance.now()-t0<40000;){g.step(1/30);await wait(12);}return {mode:P.mode,home:P.home,x:P.x,z:P.z,on:g.homes.wayne.floors[0].nav.at(P.x,P.z)}`);
  ok(up.home==='wayne'&&up.on,'back up behind the clock '+JSON.stringify(up));
  const ga=await J(`const P=g.P,u=g.interactables().find(i=>i.use==='dnback');P.x=u.go[0];P.z=u.go[1];P.path=null;await steps(4);g.act('use',u);for(const t0=performance.now();(P.mode!=='city'||g.busy)&&performance.now()-t0<40000;){g.step(1/30);await wait(12);}await steps(6);return {mode:P.mode,x:P.x,z:P.z,y:g.yFor('city',P.x,P.z),out:!!g.world.nav.path(P.x,P.z,2260,-148)}`);

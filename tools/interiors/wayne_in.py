@@ -2,7 +2,7 @@
 middle (hanging pieces: their lowest point; wall pieces: their back at +Y).
     .tools/blender.sh -b -t 3 --python tools/interiors/wayne_in.py -- wm_fire wm_clock ...
 """
-import os, sys, math, random
+import re, os, sys, math, random
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import castle_in as I
@@ -212,7 +212,7 @@ def wm_lamp_b():
 
 # ------------------------------------------------------------------------------------------ the study
 def wm_clock():
-    """the grandfather clock that is a door: 1.1 wide, 2.65 high, a moon dial, brass weights and a pendulum behind glass; the hands at 11:24. Back at y .36"""
+    """the grandfather clock that is a door: 1.1 wide, 2.65 high, a moon dial, brass weights and a pendulum behind glass; the hands at 10:47, the hour he lost them. Back at y .36"""
     M, P = Lz(), []
     P += [box(M, 'wal', (1.1, .72, .10), (0, 0, .05), .02, 2), box(M, 'wal', (1.0, .64, .52), (0, .02, .36), .01, 1)] + panel(M, 'wal', .86, .44, 0, -.335, .14, .04, .06) + cornice(M, 'wal', .98, .62, .62, .08, .03, .02)
     P += [box(M, 'wal', (.80, .02, 1.02), (0, .30, 1.21), 0, 1), box(M, 'ink', (.62, .01, .98), (0, .285, 1.21), 0, 1)] + [box(M, 'wal', (.12, .5, 1.02), (s * .34, .05, 1.21), .008, 1) for s in (-1, 1)] + [turned(M, 'wal', [(0, .70), (.042, .70), (.042, .75), (.028, .79), (.03, 1.3), (.026, 1.62), (.042, 1.66), (.042, 1.71), (0, 1.71)], (s * .37, -.235, 0), None, 20) for s in (-1, 1)]
@@ -225,13 +225,42 @@ def wm_clock():
     dy = -.245; P += [box(M, 'brs', (.62, .012, .60), (0, dy, 2.12), .004, 1), at(C.lathe('df', [(0, 0), (.262, 0), (.262, .006), (0, .006)], segs=60, mat=M['dial']), (0, dy - .006, 2.10), RX(90)), at(C.lathe('dr', [(.262, 0), (.285, 0), (.28, .012), (.262, .01)], segs=60, mat=M['brs'], cap=False), (0, dy - .006, 2.10), RX(90)), at(C.lathe('mn', [(0, 0), (.095, 0), (.095, .004), (0, .004)], segs=40, mat=M['moon']), (0, dy - .012, 2.21), RX(90)), at(C.lathe('mo', [(0, 0), (.032, 0), (.028, .006), (0, .008)], segs=24, mat=M['dial']), (.028, dy - .016, 2.225), RX(90))] + [turned(M, 'brs', [(0, 0), (.005, 0), (0, .003)], (x, dy - .016, 2.21 + z), RX(90), 6) for x, z in ((-.05, .03), (-.03, -.03), (-.062, -.005), (.0, .06), (.06, -.035))]
     for k in range(60):
         a = TAU * k / 60; r0, r1, w = (.176, .222, .013) if k % 5 == 0 else (.236, .246, .0025); P.append(at(box(M, 'ink', (w, .002, r1 - r0), (0, 0, (r0 + r1) / 2), 0, 1), (0, dy - .0135, 2.10), RY(math.degrees(a))))
-    for ang, L, w in ((30 * 11.4, .145, .012), (6 * 24, .212, .008)): P += [at(C.loft('hd', [[(-w * .5, 0, -.03), (w * .5, 0, -.03)], [(-w * .5, 0, L * .55), (w * .5, 0, L * .55)], [(-w * 1.6, 0, L * .72), (w * 1.6, 0, L * .72)], [(-.0008, 0, L), (.0008, 0, L)]], M['ink'], closed=False, smooth=False), (0, dy - .02, 2.10), RY(ang))]
+    for ang, L, w in ((30 * (10 + 47 / 60), .145, .012), (6 * 47, .212, .008)): P += [at(C.loft('hd', [[(-w * .5, 0, -.03), (w * .5, 0, -.03)], [(-w * .5, 0, L * .55), (w * .5, 0, L * .55)], [(-w * 1.6, 0, L * .72), (w * 1.6, 0, L * .72)], [(-.0008, 0, L), (.0008, 0, L)]], M['ink'], closed=False, smooth=False), (0, dy - .02, 2.10), RY(ang))]
     P[-1:] = P[-1:]; [C.solidify(o, .003) for o in P[-2:]]
     P += [turned(M, 'brs', [(0, 0), (.014, 0), (.01, .008), (0, .01)], (0, dy - .02, 2.10), RX(90), 14), box(M, 'gls', (.62, .005, .60), (0, -.272, 2.12), 0, 1)] + [box(M, 'wal', (.68, .03, .035), (0, -.27, z), .006, 1) for z in (1.815, 2.43)] + [box(M, 'wal', (.035, .03, .62), (s * .325, -.27, 2.12), .006, 1) for s in (-1, 1)]
     P += cornice(M, 'wal', .96, .58, 2.46, .08, .05, .05)
     for s in (-1, 1): P += [C.tube('pd', [(s * .5, -.24, 2.545), (s * .36, -.24, 2.57), (s * .2, -.24, 2.66), (s * .10, -.24, 2.70), (s * .085, -.24, 2.655)], radius=.024, mat=M['wal'], res=8, bevel_res=3), turned(M, 'brs', [(0, 0), (.018, 0), (.012, .01), (0, .014)], (s * .095, -.262, 2.672), RX(90), 14), C.loft('pf', [[(s * x, y, z0), (s * x, y, z1)] for y in (-.24,) for x, z0, z1 in ((.5, 2.53, 2.545), (.36, 2.53, 2.57), (.2, 2.53, 2.65), (.1, 2.53, 2.69))], M['wal'], closed=False)]; C.solidify(P[-1], .02)
     P += [turned(M, 'wal', [(0, 2.53), (.035, 2.53), (.03, 2.57), (.05, 2.6), (.02, 2.65), (0, 2.65)], (0, -.23, 0), None, 18), turned(M, 'brs', [(0, 0), (.02, .01), (.03, .04), (.015, .075), (.02, .085), (0, .14)], (0, -.23, 2.645), None, 18)]
     return E(P, 'the grandfather clock', dir=(-.45, -1, .1))
+
+
+def wm_shakes():
+    """the marble bust of Shakespeare on the study desk, .56 high: the high forehead, long side hair, moustache and beard, a plain wide collar; a brass seam at the neck where it opens"""
+    import bpy
+    M, P = Lz(), []; R = random.Random(1616); had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', 'characters', 'wm_alfred.glb')); new = [o for o in bpy.data.objects if o not in had]
+    for o in new: print('part', o.name, o.type, len(o.data.vertices) if o.type == 'MESH' else '')
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); bodies = [o for o in new if o.type == 'MESH' and not re.search('hair|brow|lash|eye|teeth|tongue|cloth|shoe|suit|shirt|jacket|tie|glass|trouser|coat|moust|beard', (o.name + ' ' + ' '.join(m.name for m in o.data.materials if m)).lower())]
+    src = max(bodies, key=lambda o: max((o.matrix_world @ v.co).z for v in o.data.vertices) * 10 + len(o.data.vertices) / 1e5); mw = src.matrix_world.copy(); pts = [mw @ v.co for v in src.data.vertices]; top = max(p.z for p in pts)
+    faces = [tuple(f.vertices) for f in src.data.polygons if min(pts[i].z for i in f.vertices) > top - .315]; keep = sorted({i for f in faces for i in f}); ix = {v: k for k, v in enumerate(keep)}; S = 1.24
+    hd = [pts[i] for i in keep if pts[i].z > top - .2]; cx = sum(p.x for p in hd) / len(hd); cy = (min(p.y for p in hd) + max(p.y for p in hd)) / 2; T = .555; L_ = lambda p: ((p.x - cx) * S, (p.y - cy) * S, T - (top - p.z) * S)
+    o = C.mesh_obj('head', [L_(pts[i]) for i in keep], [tuple(ix[i] for i in f) for f in faces], M['whm']); C.weld(o, 1e-5) if hasattr(C, 'weld') else None; [setattr(f, 'use_smooth', True) for f in o.data.polygons]; C.uv_box(o, 3.0); P.append(o)
+    for q in new: bpy.data.objects.remove(q)
+    vs = [v.co for v in o.data.vertices]; yf = lambda x, z, d=.012: min([v.y for v in vs if abs(v.x - x) < d and abs(v.z - z) < d] or [-.1]); H = T - .285   # H: the chin, about
+    ey = [Vector(v) for v in vs if v.z > T - .15 * S and v.y < -.05]; hw = max(abs(v.x) for v in vs if v.z > T - .12)
+    lock = lambda pts, r: P.append(C.tube('lk', pts, radius=r, mat=M['whm'], res=8, bevel_res=2, taper=[.5, 1., 1., .8, .15][:len(pts)]))
+    for q in (-1, 1):                                                                        # his hair: none over the brow, long at the sides, curling under at the collar
+        for k in range(26):
+            t = k / 25; a = math.radians(8 + 150 * t); z0 = T - .085 + .02 * math.sin(3 * t) - R.uniform(0, .012); x, y = q * hw * .97 * math.cos(a - math.pi / 2 * 0) if False else q * hw * 1.0 * math.sin(math.radians(62 + 118 * t)), -.115 * math.cos(math.radians(62 + 118 * t)); z1 = T - .275 - .02 * R.random()
+            lock([(x * .93, y * .93, z0), (x * 1.09, y * 1.09, z0 - .045), (x * 1.16, y * 1.14, z0 - .10 + .008 * R.random()), (x * 1.13, y * 1.12, z1), (x * 1.0, y * 1.02, z1 - .006)], .0145)
+    m0 = T - .225 * S * .80
+    for q in (-1, 1):                                                                        # moustache and beard
+        for k in range(7): z = m0 - .004 * k; y = yf(q * .012, z) - .003; lock([(q * .004, y - .002, z), (q * .016, yf(q * .016, z) - .005, z - .002), (q * .030, yf(q * .03, z) - .004, z - .010), (q * .042, yf(q * .04, z - .01) - .003, z - .018 + .002 * k)], .0042)
+    for k in range(34): x = R.uniform(-.026, .026); z = m0 - .045 - .012 * (1 - abs(x) / .03) + R.uniform(-.006, .004); y = yf(x, z) - .002; lock([(x, y, z), (x * .9, y - .007, z - .018), (x * .6, y - .006, z - .040), (x * .25, y + .002, z - .058)], .0052)
+    # the collar, the shoulders cut off square, the turned foot
+    n = 40; ell = lambda a, b, z, y=0: [(a * math.cos(TAU * j / n), y + b * math.sin(TAU * j / n), z) for j in range(n)]
+    P += [C.loft('dbl', [ell(.09, .075, .085, .01), ell(.155, .095, .115, .01), ell(.198, .108, .165, .01), ell(.188, .104, .20, .01), ell(.135, .092, .232, .01), ell(.076, .076, .248, .01)], M['whm'], cap_start=True, uv=3.), C.loft('col', [ell(.074, .076, .262, .008), ell(.105, .100, .254, .004), ell(.142, .124, .226, .0), ell(.146, .128, .222, .0), ell(.139, .121, .220, .0)], M['whm'], uv=3.)]
+    P += [turned(M, 'whm', [(0, .018), (.085, .018), (.088, .030), (.055, .042), (.048, .062), (.060, .078), (.088, .088), (0, .088)], (0, .005, 0), None, 40), box(M, 'blm', (.19, .19, .02), (0, .005, .010), .004, 2), at(C.lathe('rg', [(.073, -.003), (.0765, 0), (.073, .003)], segs=40, mat=M['brs'], cap=False), (0, .008, .264))] + [turned(M, 'whm', [(0, 0), (.006, .001), (.004, .004), (0, .005)], (0, -.098 - .003 * k, .205 - .022 * k), RX(90), 12) for k in range(4)]
+    return E(P, 'a bust of Shakespeare', dir=(-.55, -1, .12))
 
 
 def wm_fire_s():
