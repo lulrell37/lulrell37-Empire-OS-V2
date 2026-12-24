@@ -95,6 +95,174 @@ def hw_g_robin():
 
 
 # ---------------------------------------------------------------- the crews
+# ---- his own (owner, 2026-12-24): a plain black cap over his hair, black glasses, and a half-face gas mask that sits under them so all three go on together
+F.Lazy.MAKE.update({'mecap': lambda: C.pbr('hw_me_cap', asset='Fabric069', tint=(.045, .045, .048), mix=.96, rough=.95, normal=1.), 'melens': lambda: flat('hw_me_lens', (.008, .008, .010), .07), 'meframe': lambda: flat('hw_me_frame', (.014, .014, .015), .38),
+                    'merub': lambda: C.pbr('hw_me_rubber', asset='Leather026', tint=(.040, .040, .042), mix=.95, rough=.8, rough_bias=.2, normal=.5), 'mecan': lambda: flat('hw_me_can', (.030, .031, .032), .52), 'meband': lambda: C.pbr('hw_me_band', asset='Fabric030', tint=(.05, .05, .05), mix=.95, rough=.95)})
+def sheetof(M, m, rows, thick=.003, bev=0):
+    o = C.loft('sh', [[cv(*p) for p in r] for r in rows], M[m], closed=False, smooth=True); C.uv_box(o, .2); C.solidify(o, thick); return C.apply_mods(o)
+def hw_g_me_cap():
+    M = Lz(); P = []; edge = lambda a: 1.692 - .012 * math.cos(a); TOP = 1.806
+    def cap(a, u):                                    # a dome: up the sides, over, to the button
+        e = on(1.690, a, .022); t = u * math.pi / 2; k = max(0, math.cos(t)) ** .80; y0 = edge(a); n = .010 * K.noise.noise(Vector((math.sin(a) * 4, math.cos(a) * 4, u * 5))) * math.sin(math.pi * u); return Vector((e.x * (k + n), y0 + (TOP - y0) * math.sin(t) ** .92, ZC - .004 + (e.z - ZC + .004) * (k + n)))
+    o = C.loft('cap', [[cv(*cap(TAU * j / 96, i / 26)) for j in range(97)] for i in range(27)], M['mecap'], closed=False, cap_end=True); C.uv_box(o, .2); C.solidify(o, .0022); P.append(C.apply_mods(o))
+    for k in range(6): P.append(C.tube('sm', [cv(*(cap(TAU * k / 6, u / 14) + (cap(TAU * k / 6, u / 14) - Vector((0, 1.69, ZC))).normalized() * .0006)) for u in range(15)], radius=.0011, mat=M['mecap'], res=4, bevel_res=1))
+    P += [C.tube('ed', [cv(*cap(TAU * j / 60, 0)) for j in range(60)], radius=.0022, mat=M['mecap'], res=2, bevel_res=2, closed=True)]
+    top = cap(0, 1); b = C.lathe('bt', [(0, .0055), (.005, .0048), (.0078, .002), (.0078, -.002)], 24, M['mecap']); b.data.transform(Matrix.Translation(cv(0, top.y + .0005, -.085))); P.append(b)
+    for k in range(6):                                # eyelets
+        a = TAU * (k + .5) / 6; p, q = cap(a, .52), cap(a, .54); d = (p - Vector((0, 1.70, ZC))).normalized(); P.append(C.tube('ey', [cv(*(p + d * .0008 + Vector((math.cos(a), 0, -math.sin(a))) * .0034 * math.cos(t) + (q - p).normalized() * .0034 * math.sin(t))) for t in [TAU * i / 12 for i in range(12)]], radius=.0009, mat=M['mecap'], res=2, bevel_res=1, closed=True))
+    R = []                                            # the bill: curved across, dipping a little to the front
+    for i in range(41):
+        w = -1 + 2 * i / 40; a = w * 1.08; root = cap(a, .012); out = (1 - abs(w) ** 2.6) ** .62 if abs(w) < 1 else 0; R.append([root + Vector((math.sin(a) * .012 * k * out, (-.013 * k * k - .004 * k - .016 * w * w * k) * out, .074 * out * k)) for k in [j / 10 for j in range(11)]])
+    P.append(sheetof(M, 'mecap', R, .0034)); [P.append(C.tube('st', [cv(*(r[j] + Vector((0, .0022, 0)))) for r in R[4:-4]], radius=.0005, mat=M['meband'], res=2, bevel_res=1)) for j in (3, 5, 7, 9)]
+    return K.done(P, 'a black baseball cap', **A_)
+def hw_g_me_glasses():
+    M = Lz(); P = []; Y0 = 1.6385; base = lambda y, a, l: Vector(((.0915 + l * .55) * math.sin(a), y, ZC + (.103 + l) * math.cos(a) + .06 * (y - Y0)))
+    for s in (-1, 1):
+        def lens(t, k, lift): c, q = math.cos(t), math.sin(t); u = .0300 * k * math.copysign(abs(c) ** .72, c); v = .0185 * k * math.copysign(abs(q) ** .72, q) * (1 + .10 * c); return base(Y0 + v, s * (.375 + u / .100), lift)
+        rows = [[(lambda A, B, q: A.lerp(B, q) + Vector((0, 0, .0016 * (1 - (2 * q - 1) ** 2))))(lens(math.pi - t, 1, .0245), lens(t, 1, .0245), i / 20) for i in range(21)] for t in [-1.50 + 3.0 * j / 28 for j in range(29)]]
+        o = C.loft('ls', [[cv(*p) for p in r] for r in rows], M['melens'], closed=False); P.append(o)
+        P.append(C.tube('fr', [cv(*lens(TAU * j / 48, 1.02, .0245)) for j in range(48)], radius=.0026, mat=M['meframe'], res=2, bevel_res=3, closed=True))
+        T = [base(Y0 + .008 - .004 * u, s * (.70 + 1.05 * u), .0235 - .008 * u) for u in [i / 12 for i in range(13)]]; T += [T[-1] + Vector((0, -.010, -.010)), T[-1] + Vector((0, -.026, -.016))]
+        o = C.loft('tm', [[cv(p.x, p.y + h * (.0052 - .0018 * i / 14), p.z) for h in (-1, 0, 1)] for i, p in enumerate(T)], M['meframe'], closed=False); C.solidify(o, .0030); P.append(C.apply_mods(o))
+        P.append(C.tube('np', [cv(*base(Y0 - .003, s * .085, .023)), cv(*base(Y0 - .010, s * .105, .014))], radius=.0020, mat=M['meframe'], res=3, bevel_res=2))
+    P.append(C.tube('br', [cv(*base(Y0 + .007 + .002 * math.cos(a * 12), a, .0255)) for a in (-.09, -.045, 0, .045, .09)], radius=.0028, mat=M['meframe'], res=4, bevel_res=3)); return K.done(P, 'black glasses', **A_)
+def se(hw, hh, n=4.5, N=48): return [(hw * math.copysign(abs(math.cos(t)) ** (2 / n), math.cos(t)), hh * math.copysign(abs(math.sin(t)) ** (2 / n), math.sin(t))) for t in [TAU * i / N for i in range(N)]]
+def hw_g_me_gas():
+    """his own mask, from his picture (2026-12-24): a peaked rubber face, a raised panel down the nose to a round valve, two plastic arms bowed round it, and a big boxy
+    cartridge on each side with a window in its end; straps with their tails left loose"""
+    M = Lz(); P = []; AM = 1.02; W3 = lambda *p: cv(*p)
+    top = lambda a: 1.6235 - .043 * (1 - math.exp(-(a / .34) ** 2)); bot = lambda a: 1.520 + .030 * (abs(a) / AM) ** 2
+    def sf(a, y, ex=0): snout = math.exp(-(a / .36) ** 2) * math.exp(-((y - 1.558) / .036) ** 2); return on(y, a, .0185 + .020 * snout + .011 * math.exp(-(a / .17) ** 2) * max(0, min(1, (y - 1.53) / .09)) + ex)
+    def sh(a, u, ex=0): e = min(1, 4 * min(u, 1 - u)); e2 = min(1, 5 * (1 - abs(a) / AM)); return sf(a, bot(a) + (top(a) - bot(a)) * u, ex - .006 * (1 - min(e, e2)))
+    P.append(sheetof(M, 'merub', [[sh(-AM + 2 * AM * i / 64, j / 30) for i in range(65)] for j in range(31)], .0030))
+    rim = [sh(-AM + 2 * AM * i / 40, 0) for i in range(41)] + [sh(AM, j / 8) for j in range(1, 8)] + [sh(AM - 2 * AM * i / 40, 1) for i in range(41)] + [sh(-AM, 1 - j / 8) for j in range(1, 8)]; P.append(C.tube('rm', [cv(*p) for p in rim], radius=.0028, mat=M['merub'], res=2, bevel_res=3, closed=True))
+    pan = [(1.6100, .055), (1.6085, .075), (1.6000, .115), (1.5900, .165), (1.5815, .205)]                       # the panel down the nose, proud of the rubber, and the bead round it
+    P.append(sheetof(M, 'mecan', [[sf(w * (-1 + i / 6), y, .0032 - .0008 * abs(-1 + i / 6)) for i in range(13)] for y, w in pan], .0030))
+    out = [sf(-w * 1.12, y, .0022) for y, w in pan[::-1]] + [sf(w * 1.12, y, .0022) for y, w in pan]; P.append(C.tube('pb', [cv(*p) for p in out], radius=.0013, mat=M['merub'], res=4, bevel_res=2, smooth_path=False))
+    def fr(c, d): d = Vector(d).normalized(); u = (Vector((0, 1, 0)) - d * d.y).normalized(); return Vector(c), d, u, u.cross(d)
+    def body(F_, prof, m, N=48, start=False, end=True, sm=True):          # rounded boxes along an axis: (how far out, half across, half high, squareness)
+        c, d, u, v = F_; o = C.loft('cb', [[cv(*(c + d * t + v * p + u * q)) for p, q in se(hw, hh, n, N)] for t, hw, hh, n in prof], M[m], cap_start=start, cap_end=end, smooth=sm); P.append(o); return o
+    def turn(prof, F_, m, n=48): o = C.lathe('tn', prof, n, M[m]); o.data.transform(Matrix.Translation(cv(*F_[0])) @ Vector(cv(*F_[1])).to_track_quat('Z', 'Y').to_matrix().to_4x4()); P.append(o)
+    V_ = fr(sf(0, 1.5560, -.001), (0, -.16, 1)); body(V_, [(-.010, .0215, .0225, 5), (.0025, .0215, .0225, 5), (.0040, .0206, .0216, 5), (.0043, .0190, .0200, 5)], 'merub')                                  # the valve
+    turn([(.0188, .003), (.0188, .0078), (.0182, .0086), (.0172, .0086), (.0168, .0078), (.0168, .0052), (.0160, .0050), (.0156, .0076), (.0148, .0084), (0, .0086)], V_, 'mecan')
+    for t in range(4):
+        a = TAU * (t + .5) / 4; c, d, u, v = V_; q = c + d * .0082 + (v * math.cos(a) + u * math.sin(a)) * .0168; b = C.rbox('cl', (.0050, .0022, .0026), (0, 0, 0), M['mecan'], .0005, 2)
+        b.data.transform(Matrix.Translation(cv(*q)) @ Matrix((Vector(cv(*(v * math.cos(a) + u * math.sin(a)))), Vector(cv(*(u * math.cos(a) - v * math.sin(a)))), Vector(cv(*d)))).transposed().to_4x4()); P.append(b)
+    def ribbon(pts, w, m, th=.0018):                                      # pts: (point, across) -> a flat strip
+        P.append(sheetof(M, m, [[p + a * h * w / 2 for h in (-1, -.5, 0, .5, 1)] for p, a in pts], th))
+    def path(L, ex, n=28):                                                # (a, y) corners -> a smooth line laid over the face
+        R = []; m = len(L) - 1
+        for i in range(n + 1):
+            t = i / n * m; j = min(int(t), m - 1); f = t - j; p0, p1, p2, p3 = [L[max(0, min(m, j + e))] for e in (-1, 0, 1, 2)]; R.append([.5 * (2 * p1[q] + (p2[q] - p0[q]) * f + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * f * f + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * f ** 3) for q in (0, 1)])
+        S = [sf(a, y, ex) for a, y in R]; O = []
+        for i, p in enumerate(S): t = (S[min(n, i + 1)] - S[max(0, i - 1)]).normalized(); N = (p - Vector((0, p.y, ZC))).normalized(); O.append((p, N.cross(t).normalized()))
+        return O
+    def buckle(p, along, face, w, m='mecan'):                            # a ladder buckle: a frame and two bars
+        along = along.normalized(); face = (face - along * face.dot(along)).normalized(); ac = face.cross(along); R = Matrix((Vector(cv(*ac)), Vector(cv(*along)), Vector(cv(*face)))).transposed().to_4x4()
+        for sz, at_ in (((w + .006, .0028, .0032), (0, -.0075, 0)), ((w + .006, .0028, .0032), (0, .0075, 0)), ((w + .006, .0024, .0030), (0, .0005, .0008)), ((.0028, .0175, .0032), (-(w + .0035) / 2, 0, 0)), ((.0028, .0175, .0032), ((w + .0035) / 2, 0, 0))): b = C.rbox('bk', sz, (0, 0, 0), M[m], .0006, 2); b.data.transform(Matrix.Translation(cv(*p)) @ R @ Matrix.Translation(at_)); P.append(b)
+    for s in (-1, 1):
+        Y = path([(s * .70, 1.6135), (s * .56, 1.6075), (s * .40, 1.5960), (s * .305, 1.5780), (s * .290, 1.5580), (s * .32, 1.5400), (s * .46, 1.5230), (s * .66, 1.5130), (s * .84, 1.5090)], .0050, 40); ribbon(Y, .0085, 'mecan', .0034)           # the arm that bows round the valve
+        q = Y[11][0]; N = (q - Vector((0, q.y, ZC))).normalized(); turn([(.0052, -.002), (.0052, .0030), (.0044, .0040), (.0036, .0040), (.0034, .0026), (.0018, .0026), (.0016, .0040), (0, .0042)], fr(q, N), 'mecan', 28)                          # its stud
+        for w_, y0, y1, a0, hw in ((.0135, 1.6110, 1.704, .60, 1), (.0135, 1.5085, 1.535, .90, 0)):               # straps: over the crown, round the neck
+            Q = []; n = 34
+            for i in range(n + 1): t = i / n; a = a0 + (math.pi - a0) * t; y = y0 + (y1 - y0) * (min(1, t * 1.25) ** (.85 if hw else 1)); Q.append(on(y, s * a, .0170 + (.010 if hw else .004) * min(1, t * 3)))
+            ribbon([(p, (p - Vector((0, p.y, ZC))).normalized().cross(Q[min(n, i + 1)] - Q[max(0, i - 1)]).normalized()) for i, p in enumerate(Q)], w_, 'meband', .0016)
+            p = Q[2]; N = (p - Vector((0, p.y, ZC))).normalized(); T = (Q[3] - Q[1]).normalized(); buckle(p + N * .0022, T, N, w_); ac = N.cross(T).normalized(); L = [p + N * .003]
+            for i in range(1, 10): u = i / 9; L.append(p + N * (.003 + .012 * u - .004 * math.sin(u * 5)) + T * ((.030 if hw else .034) * u) + Vector((0, (.010 if hw else -.014) * u * u, 0)))                                                       # the loose tail
+            ribbon([(z, (ac + T * .10 * i / 9).normalized()) for i, z in enumerate(L)], w_ * .96, 'meband', .0014)
+        A = fr(sf(s * .70, 1.5600, -.004), (s * .90, -.10, .43))         # the cartridge
+        body(A, [(-.012, .0225, .0265, 3), (.0090, .0225, .0265, 3), (.0100, .0268, .0310, 3.6), (.0180, .0272, .0315, 3.8), (.0188, .0258, .0302, 3.8), (.0205, .0258, .0302, 3.8), (.0214, .0290, .0335, 4), (.0360, .0296, .0342, 4.2), (.0370, .0286, .0332, 4.2), (.0385, .0284, .0330, 4.2), (.0480, .0272, .0318, 4.4), (.0540, .0252, .0298, 4.4), (.0578, .0222, .0268, 4.4), (.0590, .0190, .0238, 4.4), (.0592, .0134, .0186, 5), (.0586, .0126, .0178, 5), (.0545, .0122, .0174, 5)], 'mecan', 64, end=False)
+        body(A, [(.0540, .0126, .0178, 5), (.0545, .0124, .0176, 5), (.0546, .0002, .0002, 2)], 'mefilt', 64)
+        c, d, u, v = A
+        for j in range(-3, 4): P.append(C.tube('gv', [cv(*(c + d * .0552 + u * (j * .0046) + v * x)) for x in (-.0116, 0, .0116)], radius=.0007, mat=M['mecan'], res=2, bevel_res=1))
+        for j in (-1, 0, 1): P.append(C.tube('gh', [cv(*(c + d * .0552 + v * (j * .0062) + u * x)) for x in (-.0165, 0, .0165)], radius=.0006, mat=M['mecan'], res=2, bevel_res=1))
+    return K.done(P, 'his gas mask: two boxy cartridges and a round valve', **A_)
+
+
+# his sword, from his two pictures: straight, black all along, six-sided, no guard; a gold collar, TB cut in the blade, a red moon on the grip. Grip at the origin, length up z,
+# edge toward -y like every blade here (harness.py). MOUTH = where scabbard meets grip
+F.Lazy.MAKE.update({'mebar': lambda: flat('hw_me_lacquer', (.0165, .0175, .0195), .36), 'meblade': lambda: flat('hw_me_blade', (.20, .205, .225), .17, metal=1.), 'meedge': lambda: flat('hw_me_edge', (.72, .73, .75), .30, metal=1.), 'megold': lambda: flat('hw_me_gold', (.80, .54, .17), .26, metal=1.),
+                    'mered': lambda: flat('hw_me_red', (.50, .055, .025), .5), 'mered2': lambda: flat('hw_me_red2', (.060, .016, .014), .5), 'mecut': lambda: flat('hw_me_cut', (.86, .87, .88), .45), 'menail': lambda: flat('hw_me_nail', (.42, .22, .14), .38), 'mefilt': lambda: flat('hw_me_filter', (.42, .43, .42), .8)})
+MOUTH, TIP, BUTT = .070, .806, -.184
+HEXA = [(.0050, .0215), (.0125, .0150), (.0128, .0145), (.0128, -.0085), (.0125, -.0092), (.0066, -.0205), (.0050, -.0215)]; HEXA = HEXA + [(-x, y) for x, y in HEXA[::-1]]
+def bar_(M, z0, z1, e0, e1):
+    """a length of the black bar; e0 / e1 = that end is finished with a rounded edge, not cut square"""
+    n = 6; S = []; r = .009
+    if e0: S += [(z0 + r * (1 - math.cos(u * math.pi / 2)) * 1., 1 - .42 * (1 - math.sin(u * math.pi / 2))) for u in [i / n for i in range(n)]]
+    S += [(z0 + (r if e0 else 0), 1), (z1 - (r if e1 else 0), 1)]
+    if e1: S += [(z1 - r * (1 - math.cos(u * math.pi / 2)), 1 - .42 * (1 - math.sin(u * math.pi / 2))) for u in [i / n for i in range(n)][::-1]]
+    o = C.loft('bar', [[(x * (1 - (1 - k) * .8), y * k, z) for x, y in HEXA] for z, k in S], M['mebar'], cap_start=True, cap_end=True, smooth=False); m = o.modifiers.new('b', 'BEVEL'); m.width = .0007; m.segments = 2; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(25); return C.apply_mods(o)
+def moon(M, z):
+    """the red moon and the dark shape biting into it, on both faces: the horns point at the blade"""
+    P = []; r = .0104; y0 = .0030
+    for s in (-1, 1):
+        x = s * .01295
+        c = lambda R, cz, a0, a1, n=30: [(cz + R * math.cos(a0 + (a1 - a0) * i / n), y0 + R * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+        b = 1.95; k = r * math.cos(b); hy = r * math.sin(b); bu = .0004; R2 = (hy ** 2 + (bu - k) ** 2) / (2 * (bu - k)); cz = bu - R2; g = math.atan2(hy, k - cz)       # outer arc round the pommel side, inner arc back
+        outer = [(z - u, v) for u, v in c(r, 0, -b, b)]; inner = [(z - u, v) for u, v in c(R2, cz, g, -g)]; n = len(outer); V = [(x, v, u) for u, v in outer + inner]; me = bpy.data.meshes.new('mn'); me.from_pydata(V, [], [((i, i + 1, 2 * n - 2 - i, 2 * n - 1 - i) if s > 0 else (2 * n - 1 - i, 2 * n - 2 - i, i + 1, i)) for i in range(n - 1)]); me.materials.append(M['mered']); o = bpy.data.objects.new('mn', me); bpy.context.collection.objects.link(o); P.append(o)
+        P.append(C.tube('ar', [(x, y0 + v, z + u) for u, v in ((.0040, .0034), (.0092, .0034), (.0092, .0050), (.0128, 0), (.0092, -.0050), (.0092, -.0034), (.0040, -.0034))], radius=.00028, mat=M['mered2'], res=1, bevel_res=1, smooth_path=False))
+    return P
+def pins(M, zs): return [at(turned(M, 'mecut', [(.0012, 0), (.0010, .0003), (0, .0004)], (0, 0, 0), None, 12), (s * .0128, .002, z), RY(90 * s)) for s in (-1, 1) for z in zs]
+def grip_(M): return [bar_(M, BUTT, MOUTH, True, False)] + moon(M, -.030) + pins(M, (.026, -.098))
+def saya_(M): return [bar_(M, MOUTH + .0006, TIP, False, True)]
+def blade_(M):
+    P = []; z0 = MOUTH + .027; L = TIP - .012 - z0; sp, ed, th = .0142, -.0142, .0031; N = 60
+    rows = []
+    for i in range(N + 1):
+        u = i / N; z = z0 + L * (u if u < .5 else .5 + (u - .5)); q = max(0, (z - (z0 + L - .052)) / .052); e = sp + (ed - sp) * math.sqrt(max(0, 1 - q ** 2.1)); e = min(e, sp - .0002); ri = sp + (e - sp) * .70; k = 1 if q < .8 else max(.05, 1 - (q - .8) / .2); rows.append((z, e, ri, th * k))
+    for s in (-1, 1):
+        for m, F_ in (('meblade', lambda r: [(s * r[3] * .80, sp, r[0]), (s * r[3], r[2], r[0])]), ('meedge', lambda r: [(s * r[3], r[2], r[0]), (0, r[1], r[0])])):
+            V = [p for r in rows for p in F_(r)]; me = bpy.data.meshes.new('bl'); me.from_pydata(V, [], [((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) if s < 0 else (2 * i + 2, 2 * i + 3, 2 * i + 1, 2 * i)) for i in range(N)]); me.materials.append(M[m]); o = bpy.data.objects.new('bl', me); bpy.context.collection.objects.link(o); P.append(o)
+    V = [p for r in rows for p in ((-r[3] * .80, sp, r[0]), (r[3] * .80, sp, r[0]))]; me = bpy.data.meshes.new('sp'); me.from_pydata(V, [], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)][::1]); me.materials.append(M['meblade']); o = bpy.data.objects.new('sp', me); bpy.context.collection.objects.link(o); P.append(o)
+    h = C.loft('hb', [[(x * k, y * j, z) for x, y in ((.0062, .0168), (.0062, -.0120), (.0030, -.0168), (-.0030, -.0168), (-.0062, -.0120), (-.0062, .0168))] for z, k, j in ((MOUTH - .002, 1, 1), (z0 - .001, .94, .97), (z0, .80, .95))], M['megold'], cap_end=True, smooth=False); m = h.modifiers.new('b', 'BEVEL'); m.width = .0006; m.segments = 2; P.append(C.apply_mods(h))
+    # TB, read with the point to the left and the edge down, as it lies in his picture
+    H = .0062; X = th * .90 + .00022; r_ = .00036; zc = z0 + .020
+    for s in (1,):
+        t = lambda pts: P.append(C.tube('tb', [(s * X, .0062 + b * H, zc - a * H) for a, b in pts], radius=r_, mat=M['mecut'], res=6, bevel_res=1, smooth_path=len(pts) > 4))
+        t([(-.62, 1), (.12, 1)]); t([(-.62, 1), (-.62, .82)]); t([(.12, 1), (.12, .82)]); t([(-.25, 1), (-.25, 0)]); t([(-.40, 0), (-.10, 0)])
+        t([(.50, 0), (.50, 1)]); t([(.40, 1), (.80, 1)]); t([(.40, 0), (.84, 0)]); t([(.80, 1), (.96, .94), (1.02, .77), (.96, .60), (.80, .53)]); t([(.50, .53), (.80, .53)]); t([(.80, .53), (1.0, .46), (1.08, .27), (1.0, .07), (.84, 0)])
+    return P
+def hw_g_me_sword(): M = Lz(); return K.done(grip_(M) + blade_(M), 'his sword, drawn', dir=(-1, -.25, .1))
+def hw_g_me_fist():
+    """his own bare hand closed on a grip (the body's open hand is one stiff piece). As harness.py fist(): arm out along +x, palm down, thumb forward. Worn in his own skin (harness.js)"""
+    M = Lz(); F.Lazy.MAKE.setdefault('meskin', lambda: flat('hw_me_skin', (.25, .11, .05), .55)); P = []
+    el = lambda secs, n=32: P.append(C.loft('g', [[cv(x + sk * math.sin(t), y + b * math.sin(t), z + a * math.cos(t)) for t in [TAU * i / n for i in range(n)]] for x, y, z, b, a, sk in secs], M['meskin'], cap_start=True, cap_end=True))
+    el([(.5915, 1.400, -.051, .0040, .0050, 0), (.5935, 1.400, -.050, .0120, .0145, 0), (.598, 1.401, -.047, .0180, .0215, 0), (.605, 1.402, -.043, .0215, .0258, 0), (.614, 1.403, -.040, .0228, .0285, 0), (.626, 1.406, -.037, .0230, .0320, 0), (.648, 1.409, -.042, .0215, .0355, 0), (.672, 1.410, -.047, .0190, .0400, 0), (.700, 1.409, -.049, .0160, .0425, 0), (.728, 1.406, -.050, .0140, .0425, 0), (.744, 1.402, -.050, .0110, .0410, 0)])
+    def bone(a, b, r0, r1, bulge=0):                                     # one length of finger, a little fuller at its ends
+        a, b = Vector(cv(*a)), Vector(cv(*b)); d = (b - a).normalized(); q = d.to_track_quat('Z', 'Y').to_matrix(); L = (b - a).length; S = []
+        for i in range(13): u = i / 12; e = -.9 * r0 + (L + .9 * r0 + .9 * r1) * u; w = max(0, min(1, e / L)); r = (r0 + (r1 - r0) * w) * (1 - bulge * math.sin(math.pi * w)); cap = 1 if 0 <= e <= L else math.sqrt(max(.02, 1 - ((abs(min(e, 0)) if e < 0 else e - L) / (r0 if e < 0 else r1)) ** 2)); S.append([tuple(a + d * e + q @ Vector((r * cap * math.cos(t), r * cap * math.sin(t), 0))) for t in [TAU * j / 18 for j in range(18)]])
+        P.append(C.loft('fb', S, M['meskin'], cap_start=True, cap_end=True))
+    ball = lambda c, r: bone(c, (c[0] + .0004, c[1], c[2]), r, r)
+    for f in range(4):                                                   # little finger to forefinger
+        z = -.050 + (-.0325 + .0217 * f); r = (.0086, .0097, .0101, .0098)[f]; L = (-.006, -.001, .0015, -.001)[f]; dy = (-.004, 0, .001, 0)[f]
+        J = [(.738 + L, 1.405 + dy, z), (.7600 + L, 1.384, z), (.7450 + L * .5, 1.3595, z), (.7175, 1.3595, z + .0006)]
+        bone(J[0], J[1], r * 1.08, r * 1.02, .06); bone(J[1], J[2], r * 1.02, r * .96, .06); bone(J[2], J[3], r * .96, r * .84, .04); ball((J[0][0] - .001, J[0][1] + .0032, z), r * 1.02)                    # and its knuckle
+        bone((.660, 1.4175, -.046 + (z + .046) * .55), (.735 + L, 1.4085 + dy, z), .0040, .0050)                         # the tendon behind it
+    bone((.640, 1.394, -.018), (.676, 1.392, .0010), .0165, .0140); bone((.676, 1.392, .0010), (.7080, 1.3745, .0010), .0128, .0112, .05); bone((.7080, 1.3745, .0010), (.7360, 1.3600, -.0075), .0110, .0092, .02)      # the thumb over them
+    bone((.640, 1.388, -.070), (.700, 1.390, -.086), .0150, .0125)       # the heel of the hand
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in P]; bpy.context.view_layer.objects.active = P[0]; bpy.ops.object.join(); o = P[0]
+    for kind, kw in (('REMESH', dict(mode='VOXEL', voxel_size=.0013)), ('SMOOTH', dict(factor=.5, iterations=5)), ('DECIMATE', dict(ratio=.20))):
+        m = o.modifiers.new('m', kind); [setattr(m, k, v) for k, v in kw.items()]
+    o = C.apply_mods(o); o.data.materials.clear(); o.data.materials.append(M['meskin']); [setattr(p, 'use_smooth', True) for p in o.data.polygons]; out = [o]
+    n = Vector((-.25, -.30, 1)).normalized(); c = Vector((.7275, 1.3655, .0005)); out.append(at(turned(M, 'menail', [(.0052, -.001), (.0050, .0006), (.0030, .0012), (0, .0014)], (0, 0, 0), None, 20), (0, 0, 0))); out[-1].data.transform(Matrix.Translation(cv(*c)) @ Vector(cv(*n)).to_track_quat('Z', 'Y').to_matrix().to_4x4()) 
+    return K.done(out, 'his hand, closed', dir=(.3, -1, .5))
+
+
+# on his left hip, edge up, the grip forward where his right hand finds it
+def hip_():
+    t = Vector((.055, .87, -.47)).normalized(); e = Vector((0, 0, 1)); e = (e - t * e.dot(t)).normalized(); y = -e; x = y.cross(t); return Matrix.Translation((.2290, .130, 1.000)) @ Matrix((x, y, t)).transposed().to_4x4() @ Matrix.Translation((0, 0, -.215))
+def onhip(P): X = hip_(); [o.data.transform(o.matrix_world.copy()) or setattr(o, 'matrix_world', Matrix.Identity(4)) for o in P]; [o.data.transform(X) for o in P]; return P
+def hw_g_me_hilt(): M = Lz(); return K.done(onhip(grip_(M)), 'the grip, home in the scabbard', dir=(1, -.3, .1))
+def hw_g_me_saya():
+    """the scabbard, and the two loops that hold it to his belt"""
+    M = Lz(); P = onhip(saya_(M)); X = hip_()
+    for z in (.150, .275):
+        ring = [(x * 1.16, y * 1.07) for x, y in HEXA]; o = C.loft('lp', [[tuple(X @ Vector((x, y, z + w))) for x, y in ring + ring[:1]] for w in (-.011, -.0055, 0, .0055, .011)], M['meband'], closed=False, smooth=False); C.uv_box(o, .2); C.solidify(o, .0016, 1); P.append(C.apply_mods(o))
+        q = X @ Vector((-.0150, -.0120, z)); a = Vector((.196, q.y + .004, 1.062)); m_ = (q + a) / 2 + Vector((.006, 0, 0)); side = (X.to_3x3() @ Vector((0, 0, 1))).normalized(); o = C.loft('hg', [[tuple(p + side * w * k) for w in (-.011, 0, .011)] for p, k in ((X @ Vector((-.0152, .010, z)), 1), (q, 1), (m_, 1), (a, 1), (a + Vector((-.012, 0, .004)), 1))], M['meband'], closed=False); C.uv_box(o, .2); C.solidify(o, .0018); P.append(C.apply_mods(o))
+        b = C.rbox('sn', (.004, .013, .013), (0, 0, 0), M['mecan'], .0015, 2); b.data.transform(Matrix.Translation(m_ + Vector((.0022, 0, 0)))); P.append(b)
+    return K.done(P, 'the scabbard on his left hip', dir=(1, -.3, .1))
+
+
 def hw_g_bala(): M = Lz(); return K.done([skull(M, 'cloth', cut=eyes)], 'a balaclava', **A_)
 def hw_g_rag():
     """the Tatterdemalions: a sewn rag face, one button and one cross, a grin that goes too far up one side"""

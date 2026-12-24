@@ -4284,6 +4284,125 @@ export const FRONTS_GLB={
   },
   "tris": 19754
  },
+ "hw_g_me_cap": {
+  "url": "assets/models/fronts/hw_g_me_cap.glb",
+  "lod": "assets/models/fronts/hw_g_me_cap_lod.glb",
+  "size": [
+   0.222,
+   0.149,
+   0.322
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.6628,
+    0.0556
+   ]
+  },
+  "tris": 22656
+ },
+ "hw_g_me_fist": {
+  "url": "assets/models/fronts/hw_g_me_fist.glb",
+  "lod": "assets/models/fronts/hw_g_me_fist_lod.glb",
+  "size": [
+   0.186,
+   0.08,
+   0.113
+  ],
+  "anchors": {
+   "origin": [
+    -0.6782,
+    -1.3501,
+    0.0417
+   ]
+  },
+  "tris": 20300
+ },
+ "hw_g_me_gas": {
+  "url": "assets/models/fronts/hw_g_me_gas.glb",
+  "lod": "assets/models/fronts/hw_g_me_gas_lod.glb",
+  "size": [
+   0.234,
+   0.215,
+   0.276
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.496,
+    0.0768
+   ]
+  },
+  "tris": 27836
+ },
+ "hw_g_me_glasses": {
+  "url": "assets/models/fronts/hw_g_me_glasses.glb",
+  "lod": "assets/models/fronts/hw_g_me_glasses_lod.glb",
+  "size": [
+   0.202,
+   0.047,
+   0.169
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    -1.6131,
+    0.0375
+   ]
+  },
+  "tris": 6888
+ },
+ "hw_g_me_hilt": {
+  "url": "assets/models/fronts/hw_g_me_hilt.glb",
+  "lod": "assets/models/fronts/hw_g_me_hilt_lod.glb",
+  "size": [
+   0.04,
+   0.155,
+   0.241
+  ],
+  "anchors": {
+   "origin": [
+    -0.214,
+    -1.0501,
+    -0.1074
+   ]
+  },
+  "tris": 952
+ },
+ "hw_g_me_saya": {
+  "url": "assets/models/fronts/hw_g_me_saya.glb",
+  "lod": "assets/models/fronts/hw_g_me_saya_lod.glb",
+  "size": [
+   0.091,
+   0.383,
+   0.664
+  ],
+  "anchors": {
+   "origin": [
+    -0.2286,
+    -0.7038,
+    0.3246
+   ]
+  },
+  "tris": 1416
+ },
+ "hw_g_me_sword": {
+  "url": "assets/models/fronts/hw_g_me_sword.glb",
+  "lod": "assets/models/fronts/hw_g_me_sword_lod.glb",
+  "size": [
+   0.026,
+   0.978,
+   0.043
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.184,
+    0
+   ]
+  },
+  "tris": 2494
+ },
  "hw_g_pell": {
   "url": "assets/models/fronts/hw_g_pell.glb",
   "lod": "assets/models/fronts/hw_g_pell_lod.glb",
@@ -9101,16 +9220,16 @@ export const FRONTS_GLB={
   "size": [
    9.46,
    6.33,
-   4.03
+   4.215
   ],
   "anchors": {
    "origin": [
     0,
     0.2,
-    1.1848
+    1.0923
    ]
   },
-  "tris": 81408
+  "tris": 81648
  },
  "wy_graves": {
   "url": "assets/models/fronts/wy_graves.glb",

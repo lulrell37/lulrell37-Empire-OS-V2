@@ -5531,6 +5531,160 @@
     },
     "_none": 0
   },
+  "hw_g_me_cap": {
+    "file": "hw_g_me_cap.glb",
+    "lod": "hw_g_me_cap_lod.glb",
+    "size": [
+      0.222,
+      0.149,
+      0.322
+    ],
+    "triangles": 22656,
+    "lodTriangles": 4983,
+    "bytes": 2651596,
+    "lodBytes": 188184,
+    "description": "a black baseball cap",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.6628,
+        0.0556
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_fist": {
+    "file": "hw_g_me_fist.glb",
+    "lod": "hw_g_me_fist_lod.glb",
+    "size": [
+      0.18,
+      0.08,
+      0.113
+    ],
+    "triangles": 19552,
+    "lodTriangles": 4300,
+    "bytes": 656576,
+    "lodBytes": 245344,
+    "description": "his hand, closed",
+    "anchors": {
+      "origin": [
+        -0.6814,
+        -1.3501,
+        0.0417
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_gas": {
+    "file": "hw_g_me_gas.glb",
+    "lod": "hw_g_me_gas_lod.glb",
+    "size": [
+      0.234,
+      0.215,
+      0.276
+    ],
+    "triangles": 27836,
+    "lodTriangles": 6123,
+    "bytes": 2421200,
+    "lodBytes": 263508,
+    "description": "his gas mask: two boxy cartridges and a round valve",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.496,
+        0.0768
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_glasses": {
+    "file": "hw_g_me_glasses.glb",
+    "lod": "hw_g_me_glasses_lod.glb",
+    "size": [
+      0.202,
+      0.047,
+      0.169
+    ],
+    "triangles": 6888,
+    "lodTriangles": 1514,
+    "bytes": 223744,
+    "lodBytes": 58276,
+    "description": "black glasses",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.6131,
+        0.0375
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_hilt": {
+    "file": "hw_g_me_hilt.glb",
+    "lod": "hw_g_me_hilt_lod.glb",
+    "size": [
+      0.04,
+      0.155,
+      0.241
+    ],
+    "triangles": 952,
+    "lodTriangles": 209,
+    "bytes": 42512,
+    "lodBytes": 15432,
+    "description": "the grip, home in the scabbard",
+    "anchors": {
+      "origin": [
+        -0.214,
+        -1.0501,
+        -0.1074
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_saya": {
+    "file": "hw_g_me_saya.glb",
+    "lod": "hw_g_me_saya_lod.glb",
+    "size": [
+      0.091,
+      0.383,
+      0.664
+    ],
+    "triangles": 1416,
+    "lodTriangles": 310,
+    "bytes": 1301372,
+    "lodBytes": 51052,
+    "description": "the scabbard on his left hip",
+    "anchors": {
+      "origin": [
+        -0.2286,
+        -0.7038,
+        0.3246
+      ]
+    },
+    "_none": 0
+  },
+  "hw_g_me_sword": {
+    "file": "hw_g_me_sword.glb",
+    "lod": "hw_g_me_sword_lod.glb",
+    "size": [
+      0.026,
+      0.978,
+      0.043
+    ],
+    "triangles": 2494,
+    "lodTriangles": 548,
+    "bytes": 104676,
+    "lodBytes": 34036,
+    "description": "his sword, drawn",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.184,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
   "hw_g_pell": {
     "file": "hw_g_pell.glb",
     "lod": "hw_g_pell_lod.glb",

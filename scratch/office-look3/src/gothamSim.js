@@ -35,7 +35,7 @@ export const RANKS=[[0,'A stranger in a mask'],[12,'Somebody the police have not
 export const rank=rep=>{let r=0;for(let i=0;i<RANKS.length;i++)if((rep||0)>=RANKS[i][0])r=i;return {i:r,name:RANKS[r][1],next:RANKS[r+1]?RANKS[r+1][0]:null};};
 // ---- his record here (person.gotham): the same shape the fighting uses, with nothing worn but the suit he builds
 export const newGotham=()=>({...newRecord(),crowns:0,weapon:'fists',shield:null,weapons:{fists:0},shields:{},armour:{helm:null,chest:['suit',0],gauntlets:['suit',0],greaves:['suit',0],cape:null},sets:{suit:1},mats:{ore:0,star:0,ember:0},flasks:3,rep:0,cases:0,late:0,rogues:{},shift:0});
-export const PARTS={chest:'Vest',gauntlets:'Gloves',greaves:'Boots',fists:'Knuckles',baton:'Batons'};
+export const PARTS={chest:'Vest',gauntlets:'Gloves',greaves:'Boots',fists:'Knuckles',baton:'Batons',katana:'Sword'};
 export const partCost=l=>l>=6?null:Math.round(22*Math.pow(1.62,l));
 export function improve(r,k){const a=PARTS[k]&&(k in r.armour?r.armour[k]&&r.armour[k][1]:r.weapons[k]),c=a==null?null:partCost(a);if(c==null||r.crowns<c)return false;r.crowns-=c;if(k in r.armour)r.armour[k][1]++;else r.weapons[k]++;return true;}
 const HOUR=3600e3;

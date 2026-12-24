@@ -1104,6 +1104,9 @@ rooms `src/wayneIn.js` + `tools/interiors/wayne_in.py` (clock at 10:47, Shakespe
 - The cave's lamps are in each material's shader (`lamps()` in caveIn.js). The suits and the people hang in the OUTER cave group, so the pass runs over `G.parent`; worn things get a lower strength (1.5) or black turns silver.
 - Checks: `test-cave-plan`, `test-wayne-plan`, `test-wayne-in` (no browser), `test-wayne-lot` (browser). Never a browser beside a bake.
 
+**His own Gotham outfit, gas mask and sword: DONE 2026-12-24 (not pushed, not published).** Clothes `tools/characters/fit_gotham.py`, cap / glasses / mask / sword / closed hand `tools/city/gotham_gear.py`, choices `src/ownFit.js`, worn by `src/harness.js`
+(`under()` leaves out the skin beneath the cloth, `fists()` swaps the open hand for a closed one while the sword is out), case past the clock in the cave (`OWN_CASE`). Sword on the left hip, drawn in the right hand when enemies are near.
+Check: `PART=cave|home|city node test-own-fit.mjs`, one at a time (two areas in one run pass the memory guard). Not checked in one run for that reason: driving out of Gotham with it on (the same rule, `ownTick`, is checked from a fresh start).
 **Next step: the rest of the Gotham lists in REQUESTS.md section 10, then the apartments, home life, Savage Land, final build.**
 **HOLD (his newest word, 2026-12-24: "actually dont push gotham yet"): NO push and NO publish, even once Gotham is complete, until he says so. This replaces the push order below.** Keep building locally. When he does say push, still no APK:
 **NO APK with that push (his word, 2026-12-24: "mo apk").** Check `build.yml` paths-ignore against the files going up, and put `[skip ci]` in the head commit of the push.

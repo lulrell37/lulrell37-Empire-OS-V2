@@ -57,13 +57,13 @@ export function clipAt(m,t){for(const [n,s,v=1] of m.seq){const L=s/v;if(t<L)ret
 // ---- what he carries. dmg base; reach from his middle; str/dex/foc = what it grows with; heft slows the swing
 export const WEAPONS={longsword:{name:'Longsword',dmg:34,reach:1.85,str:.6,dex:.6,heft:1},greatsword:{name:'Greatsword',dmg:52,reach:2.35,str:1.15,dex:.2,heft:1.22,two:1,lvl:4},
   spear:{name:'Winged spear',dmg:31,reach:2.65,str:.35,dex:.85,heft:1.02,narrow:.6,lvl:3},axe:{name:'Bearded axe',dmg:41,reach:1.65,str:1.0,dex:.25,heft:1.1,poise:1.35,lvl:2},gauntlet:{name:"Doom's gauntlet",dmg:26,reach:1.45,str:.3,dex:.3,foc:.9,heft:.88,lvl:8},
-  fists:{name:'Bare hands',dmg:27,reach:1.35,str:.7,dex:.6,heft:1,two:1,set:'fists',town:1},baton:{name:'Batons',dmg:33,reach:1.6,str:.5,dex:.8,heft:.92,two:1,set:'baton',town:1,lvl:4}};
+  fists:{name:'Bare hands',dmg:27,reach:1.35,str:.7,dex:.6,heft:1,two:1,set:'fists',town:1},baton:{name:'Batons',dmg:33,reach:1.6,str:.5,dex:.8,heft:.92,two:1,set:'baton',town:1,lvl:4},katana:{name:'His sword',dmg:37,reach:1.8,str:.45,dex:.95,heft:.92,two:1,set:'katana',town:1}};
 // the Savage Land's, made by hand
 const stone=(name,dmg,reach,o={})=>({name,dmg,reach,str:.6,dex:.5,heft:1,two:1,town:1,wild:1,...o});
 Object.assign(WEAPONS,{stoneaxe:stone('Stone axe',22,1.6,{tool:'axe'}),stonepick:stone('Stone pick',21,1.6,{tool:'pick',heft:1.08}),ironaxe:stone('Iron axe',34,1.65,{tool:'axe',power:2}),ironpick:stone('Iron pick',33,1.65,{tool:'pick',power:2,heft:1.05}),
   flintspear:stone('Flint spear',29,2.55,{narrow:.6,dex:.8,str:.4}),ironspear:stone('Iron spear',42,2.6,{narrow:.6,dex:.8,str:.4}),club:stone('Knotted club',17,1.65,{sleep:26,poise:1.3,str:.9}),torch:stone('Torch',14,1.5,{light:1}),bow:stone('Hunting bow',30,1.5,{set:'bow',dex:1.1,str:.2}),longbow:stone('Horn bow',44,1.5,{set:'bow',dex:1.1,str:.25})});
 // what the buttons do with each kind of weapon
-const HANDS={sword:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'cast'},fists:{light:'p1',heavy:'k1',dash:'pdash',crit:'pcrit',cast:'throw'},baton:{light:'l1',heavy:'k1',dash:'pdash',crit:'crit',cast:'throw'},bow:{light:'shot',heavy:'draw',dash:'shot',crit:'pcrit',cast:'throw'}};
+const HANDS={sword:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'cast'},fists:{light:'p1',heavy:'k1',dash:'pdash',crit:'pcrit',cast:'throw'},katana:{light:'l1',heavy:'h1',dash:'dash',crit:'crit',cast:'throw'},baton:{light:'l1',heavy:'k1',dash:'pdash',crit:'crit',cast:'throw'},bow:{light:'shot',heavy:'draw',dash:'shot',crit:'pcrit',cast:'throw'}};
 export const SHIELDS={kite:{name:'Kite shield',hold:.86,sp:.75},heater:{name:'Heater shield',hold:.78,sp:.65},tower:{name:'Tower shield',hold:.97,sp:.85,lvl:5}};
 // armour: five pieces, each with its own defence and weight; +n on each from the forge
 export const PIECES={helm:{def:4,kg:4},chest:{def:10,kg:12},gauntlets:{def:3,kg:3},greaves:{def:5,kg:6},cape:{def:1,kg:1}};

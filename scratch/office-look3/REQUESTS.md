@@ -950,7 +950,7 @@ Then (same night): "we use jackie as our person or one of our personas, you woul
 ## SPAR WITH BATMAN; NO TITLE UNDER HIS NAME (owner, 2026-12-24) [DONE 2026-12-24, part of Gotham]
 "let me be able to spar batman too and take off the tactical stratigist title from him".
 
-## HIS GOTHAM OUTFIT (owner, 2026-12-24) [IN PROGRESS, part of Gotham]
+## HIS GOTHAM OUTFIT (owner, 2026-12-24) [DONE 2026-12-24, sword and mask from his photos included, part of Gotham]
 
 - Also (12-24): "thats a sword im holdin on my other hand make sure that gets added. ill send what t looks lik in a little"; "it should attach o my left side not the right like te oicture". The photo is a mirror shot (rear camera): image left = HIS left. So: sword on the LEFT hip, pack on the RIGHT hip, long sleeve and watch on the RIGHT arm, silver zip pocket on the LEFT thigh. [WAITING for the sword picture; everything else goes ahead]
 "i put a picture in drive this is my gotam outfit i should be able to change into. black glasses and a gas mask too. have it in the sui case and i can put it on when i go there"

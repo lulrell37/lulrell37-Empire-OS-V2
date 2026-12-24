@@ -11,6 +11,8 @@ const WATER=-9;                                          // the same numbers as 
 const BRIDGES={bcBrWest:[[-15.3,-14.2],[-7.5,-14.2]],bcBrCar:[[4.8,-11.6],[11.7,1.3]],bcBrSouth:[[13.7,9.7],[13.0,17.0]],bcBrOut:[[17.9,7.6],[29.3,15.1]],bcBrPad:[[17.2,1.4],[23.9,-5.4]]};
 // the family's suits, his in the middle; each case looks at the middle of the bay
 export const CASES=['batwoman','batgirl','nightwing','batman','robin','huntress','selina'].map((id,i)=>{const v=-15.4+i*3.5,k=i-3;return {id,u:-28.3+k*k*.10,v,yaw:E+k*.085};});
+// and one more, past the stopped clock: his own (ownFit.js)
+export const OWN_CASE={id:'own',u:-26.4,v:14.2,yaw:E+.22};
 export const RAILS=RAILS_.filter(([u,v])=>!(u>31&&v<8));      // one length stands in the wall by the tunnel
 // [catalog key, u, v, yaw, what it takes of the floor (half width, half depth) or 0, height off the floor]
 export const PIECES=[
@@ -19,7 +21,7 @@ export const PIECES=[
   ['bcStair',-22.5,28.72,PI,0],['bcDock',-4.15,-2.9,E,0,-10.95],['bcBoat',-.35,-2.6,PI,0,-9.55],['bcPlane',PAD[0],PAD[1],-1.0,0,.02],['bcGrate',34.6,15.5,E,0],
   ['bcWash',-12.8,23.7,0,0],['bcConsole',CONSOLE.at[0],CONSOLE.at[1],0,0,.02],['bcScreens',0,-22.6,0,0,.02],['bcChair',.1,-14.5,PI+.22,[.35,.35],.02],['bcLetter',5.7,-12.4,-.5,[.2,.2],.02],
   ['bcTurn',CAR[0],CAR[1],0,0],['bcCar',CAR[0],CAR[1],.989,0,.05],
-  ...CASES.map(c=>['bcCase',c.u,c.v,c.yaw,[.8,.8]]),
+  ...[...CASES,OWN_CASE].map(c=>['bcCase',c.u,c.v,c.yaw,[.8,.8]]),
   ['bcRex',-14.2,-2.6,.45,[1.7,2.5]],['bcPenny',19.2,22.8,-2.55,[2.2,.6]],['bcCard',-5.6,23.4,PI-.2,[1.2,.9]],
   ['bcBench',3.4,24.2,PI,[1.6,.5]],['bcEngine',8.6,20.6,2.2,[.95,.95]],['bcWork',6.6,22.4,2.6,[.4,.4]],['toolchest',.6,24.3,PI,[.5,.4]],
   ['bcMats',-13.6,9.4,0,0],['bcBag',-13.6,12.9,PI,0],['bcStaves',-28.8,17.7,E,[.3,1]],['wmDummy',-19.2,7.2,2.2,[.4,.4]],
@@ -29,7 +31,7 @@ export const PIECES=[
 const ROUND=[[CAR[0],CAR[1],3.2],[PAD[0],PAD[1],2.4]];
 export const WC={x0:-16.3,z0:20.8,x1:-9.3,z1:26.6};      // the washroom, against the south wall (amenities.js fits it out)
 export const USE=[   // [what, name, u, v, stand u, stand v, half w, half d, height]
-  ['bccomp','The great computer',0,-16.2,...CONSOLE.go,3.2,1.0,1.4],['bcsuit','The suits',CASES[3].u,CASES[3].v,CASES[3].u+1.9,CASES[3].v,.8,8.4,2.6],['bccar','The car',CAR[0],CAR[1],10.2,2.2,2.2,2.2,1.6],['bcbench','The workbench',3.4,24.2,3.4,22.8,1.5,.5,2.2],
+  ['bccomp','The great computer',0,-16.2,...CONSOLE.go,3.2,1.0,1.4],['bcsuit','The suits',CASES[3].u,CASES[3].v,CASES[3].u+1.9,CASES[3].v,.8,8.4,2.6],['bcown','Your own case',OWN_CASE.u,OWN_CASE.v,OWN_CASE.u+1.8,OWN_CASE.v-.4,.8,.8,2.6],['bccar','The car',CAR[0],CAR[1],10.2,2.2,2.2,2.2,1.6],['bcbench','The workbench',3.4,24.2,3.4,22.8,1.5,.5,2.2],
   ['bcbag','The heavy bag',-12.9,12.9,-12.9,11.6,.3,.3,2.1],['bcrings','The rings',-14.5,12.9,-14.5,11.6,.5,.3,2.4],['bcstaff','The staves',-28.8,17.7,-27.2,17.7,.4,1,2],['bcmed','The table where he gets stitched up',-17.8,-18.4,-16.4,-16.4,1.1,1.1,1.4],['bclab','The chemist’s bench',-24.6,-18.6,-23.5,-17.0,1.2,.6,1.5],
   ['bctroph','What he kept',19.2,22.8,17.0,19.4,2.2,1.4,5.6],['bctroph','The tyrannosaur',-14.2,-2.6,-11.6,1.6,1.8,2.6,4.6],['bcjet','The jet',PAD[0],PAD[1],22.6,-5.6,2.2,2.2,2.2],['bcwater','The black water',-6.6,-.2,-8.2,-.2,.5,2.4,1.1]];
 // where whoever has come back to be patched up and catch their breath stands (caveSuits.js): by the table, on the mats, by the bench
@@ -121,4 +123,4 @@ export function buildCaveIn(c,CAVE,hooks){const nav=c.mkNav(CAVE.x0,CAVE.z0,CAVE
   // behind the stone there is only more stone: where the near wall is cut away to see him, it is black, not sky
   {const s=new THREE.Mesh(new THREE.SphereGeometry(95,24,14),new THREE.MeshBasicMaterial({color:0x040506,side:THREE.BackSide,fog:false}));s.position.set(x(4),6,z(0));s.userData.keepWhole=s.userData.noMerge=true;G.add(s);}
   const w=([u,v])=>({x:x(u),z:z(v)});
-  return {nav,spawn:w(LIFT.spawn),pad:w(LIFT.pad),padGo:w(LIFT.go),computer:w(CONSOLE.go),bat:w(CONSOLE.bat),mats:w([-13.6,9.4]),cases:CASES.map(k=>({id:k.id,x:x(k.u),z:z(k.v),yaw:k.yaw})),rest:RESTERS.map(([u,v,yaw])=>({x:x(u),z:z(v),yaw}))};}
+  return {nav,spawn:w(LIFT.spawn),pad:w(LIFT.pad),padGo:w(LIFT.go),computer:w(CONSOLE.go),bat:w(CONSOLE.bat),mats:w([-13.6,9.4]),cases:[...CASES,OWN_CASE].map(k=>({id:k.id,x:x(k.u),z:z(k.v),yaw:k.yaw})),rest:RESTERS.map(([u,v,yaw])=>({x:x(u),z:z(v),yaw}))};}
