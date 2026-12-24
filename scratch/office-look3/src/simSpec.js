@@ -23,6 +23,9 @@ export const BASES = {
   // people of the story with bodies of their own (tools/characters/characters.json): drawn like anyone, never offered in Create a Sim
   wm_alfred: { name: 'Alfred', sex: 'm', npc: true }, wm_bruce: { name: 'Bruce', sex: 'm', npc: true }, wm_selina: { name: 'Selina', sex: 'f', npc: true },
   wm_damian: { name: 'Damian', sex: 'm', child: true, npc: true }, wm_helena: { name: 'Helena', sex: 'f', npc: true }, wm_cass: { name: 'Cassandra', sex: 'f', npc: true },
+  // the same seven in their suits (tools/characters/suit.py)
+  wb_bruce: { name: 'Batman', sex: 'm', npc: true }, wb_selina: { name: 'Selina', sex: 'f', npc: true }, wb_helena: { name: 'Huntress', sex: 'f', npc: true }, wb_damian: { name: 'Robin', sex: 'm', child: true, npc: true },
+  wb_cass: { name: 'Batgirl', sex: 'f', npc: true }, wb_kate: { name: 'Batwoman', sex: 'f', npc: true }, wb_dick: { name: 'Nightwing', sex: 'm', npc: true },
   wm_dick: { name: 'Dick', sex: 'm', npc: true }, wm_kate: { name: 'Kate', sex: 'f', npc: true },
 };
 export const ANY_IDS = Object.keys(BASES), BASE_IDS = ANY_IDS.filter(k => !BASES[k].npc);

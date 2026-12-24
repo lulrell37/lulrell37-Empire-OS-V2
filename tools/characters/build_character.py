@@ -25,7 +25,8 @@ ARGS = sys.argv[sys.argv.index("--") + 1:]
 CID, OUT = ARGS[0], ARGS[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-SPEC = json.load(open(os.path.join(HERE, "characters.json")))[CID]
+_ALL = json.load(open(os.path.join(HERE, "characters.json"))); SPEC = _ALL[CID]
+if SPEC.get("suitOf"): SPEC = {**_ALL[SPEC["suitOf"]], "clothes": [], **SPEC}   # someone who already has a body, in their suit (suit.py)
 UAL = os.path.join(REPO, "assets", "models", "personaBodyFemale.glb")
 DATA = LS.get_user_data(".") if False else None
 
@@ -466,6 +467,12 @@ def bbox(o):
 def fit_and_skin(h, parts):
     # helper geometry stays until every asset is fitted (eyes / shoes reference it)
     joints = {}; act(h)
+    # the WHOLE body's box, before the feet hidden inside shoes are cut away: measured from the ankles up, somebody in shoes came out a tenth too tall
+    whole = None
+    if "body" in h.vertex_groups:
+        gi = h.vertex_groups["body"].index
+        P = [h.matrix_world @ v.co for v in h.data.vertices if any(g.group == gi and g.weight > .5 for g in v.groups)]
+        if P: whole = (mathutils.Vector([min(p[i] for p in P) for i in range(3)]), mathutils.Vector([max(p[i] for p in P) for i in range(3)]))
     for m in list(h.modifiers):
         if m.type == 'MASK':
             bpy.ops.object.modifier_apply(modifier=m.name)
@@ -493,12 +500,12 @@ def fit_and_skin(h, parts):
     bpy.context.view_layer.objects.active = h
     bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    bmin, bmax = bbox(h)
+    bmin, bmax = whole or bbox(h)
     sc = (rmax.z - rmin.z) / (bmax.z - bmin.z) * hmult
     for o in parts:
         o.scale = (sc, sc, sc)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    bmin, bmax = bbox(h)
+    bmin, bmax = (whole[0] * sc, whole[1] * sc) if whole else bbox(h)
     off = mathutils.Vector(((rmin.x + rmax.x)/2 - (bmin.x + bmax.x)/2, (rmin.y + rmax.y)/2 - (bmin.y + bmax.y)/2, rmin.z - bmin.z))
     for o in parts:
         o.location = off
@@ -560,6 +567,8 @@ if os.environ.get("CHAR_LIB"):  # imported by another builder (build_ara_v2.py):
 else:
   h, parts = build()
   arm = fit_and_skin(h, parts)
+  if SPEC.get("suit"):
+      sys.path.insert(0, HERE); import suit; parts.append(suit.wear(h, arm, SPEC["suit"], CID))
   os.makedirs(OUT, exist_ok=True)
   if "--blend" in ARGS:
       bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, CID + ".blend"))

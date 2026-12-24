@@ -184,12 +184,14 @@ CR = []
 for i in range(len(NL) + 1):
     p = NL[i % len(NL)]; o_ = V((p.x, p.y - NC.y, 0)).normalized(); CR.append([p + o_ * a + Z_ * b for a, b, Z_ in [(-.0035, .004, V((0, 0, 1))), (-.001, .0085, V((0, 0, 1))), (.004, .0080, V((0, 0, 1))), (.010, .001, V((0, 0, 1))), (.017, -.0065, V((0, 0, 1)))]])
 print('[fit] neck', len(NL), [[round(c, 3) for c in NL[k % len(NL)]] for k in (0, 9, 18, 27)], 'middle', round(NC.y, 3), 'skin', [[round(c, 3) for c in v.co] for v in BODY.data.vertices if abs(v.co.x) < .006 and 1.40 < v.co.z < 1.48][:6]); seat(sheet('collar', CR, 'jersey', .0022), lambda p, n: .60 + .10 * math.sin(math.atan2(p.y - NC.y, p.x) * 150), WT, .05)
-# ---- the long sleeve, on the right arm only: tight, a second skin with its own small creases at the elbow
+# ---- long sleeves, on both arms (his word, 2026-12-24: "both my arms should have sleeves"): tight, a second skin with its own small creases at the elbow
 def tight(p, n):
-    k = sm(-.36, -.43, p.x) * sm(-.56, -.49, p.x); return n * (.0042 + .0026 * k * (1 - abs(n3(p.x * 46, p.y * 9, p.z * 9)) * 2.4) + .0012 * (1 - abs(n3(p.x * 70, p.y * 7, p.z * 7)) * 2.4) * sm(-.5, -.59, p.x))
-SLEEVE = grown(BODY, 'sleeve', 'jersey', keep=lambda c: c.x < -.232 and c.z > 1.2, cut=((-.626, .024, 1.404), (-.79, -.61, 0)), hem=3, move=tight, sub=1); seat(SLEEVE, lambda p, n: .5 * (1 + .3 * n3(p.x * 40, p.y * 9, p.z * 9)) + .25 * max(0, n3(p.x * 16, p.y * 30, p.z * 30) - .1)); None
-# its cuff is turned in on itself (part of the sleeve, so it can't come away from it)
-turned_in(SLEEVE, lambda c: c.x < -.5, V((-.79, -.61, 0)).normalized(), ((.0012, -.0016), (-.0030, .0004), (-.0040, .0140)), True)
+    x = -abs(p.x); k = sm(-.36, -.43, x) * sm(-.56, -.49, x); return n * (.0042 + .0026 * k * (1 - abs(n3(p.x * 46, p.y * 9, p.z * 9)) * 2.4) + .0012 * (1 - abs(n3(p.x * 70, p.y * 7, p.z * 7)) * 2.4) * sm(-.5, -.59, x))
+def sleeve(e):
+    ax = V((.79 * e, -.61, 0)).normalized(); o = grown(BODY, 'sleeve', 'jersey', keep=lambda c: c.x * e > .232 and c.z > 1.2, cut=((.626 * e, .024, 1.404), tuple(ax)), hem=3, move=tight, sub=1)
+    seat(o, lambda p, n: .5 * (1 + .3 * n3(p.x * 40, p.y * 9, p.z * 9)) + .25 * max(0, n3(p.x * 16, p.y * 30, p.z * 30) - .1))
+    turned_in(o, lambda c: c.x * e > .5, ax, ((.0012, -.0016), (-.0030, .0004), (-.0040, .0140)), True); return o      # its cuff is turned in on itself
+SLEEVE = sleeve(-1); sleeve(1)
 TS = tree(SHIRT); TB = tree(BODY)
 
 # ---- ribbons laid round the body: a slice through him, seen from its own middle

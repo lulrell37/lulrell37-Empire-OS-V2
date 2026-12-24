@@ -1708,5 +1708,12 @@
     "rough": 0.3
    }
   ]
- }
+ },
+  "wb_bruce": {"suitOf": "wm_bruce", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.055, 0.057, 0.064], "top": [0.1, 0.105, 0.115], "low": [0.075, 0.078, 0.085]}},
+  "wb_selina": {"suitOf": "wm_selina", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.03, 0.03, 0.034], "top": [0.045, 0.045, 0.05], "low": [0.045, 0.045, 0.05], "rough": 0.42}},
+  "wb_helena": {"suitOf": "wm_helena", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.06, 0.03, 0.085], "top": [0.12, 0.055, 0.18], "low": [0.05, 0.04, 0.065]}},
+  "wb_damian": {"suitOf": "wm_damian", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.12, 0.018, 0.02], "top": [0.34, 0.03, 0.035], "low": [0.03, 0.13, 0.055], "loose": 8}},
+  "wb_cass": {"suitOf": "wm_cass", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.035, 0.036, 0.042], "top": [0.06, 0.062, 0.075], "low": [0.05, 0.052, 0.06]}},
+  "wb_kate": {"suitOf": "wm_kate", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.11, 0.016, 0.02], "top": [0.06, 0.06, 0.07], "low": [0.05, 0.05, 0.057]}},
+  "wb_dick": {"suitOf": "wm_dick", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.03, 0.036, 0.055], "top": [0.05, 0.065, 0.11], "low": [0.045, 0.055, 0.085]}}
 }
