@@ -1556,7 +1556,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   ].filter(Boolean).join('\n\n');
   // Whatever he already decided on this topic travels with the hand-off (owner, 2026-12-07).
   const handed = await require('./decidedSoFar').attach(message, `${asked ? `${asked}\n` : ''}${String(message).slice(0, 800)}`, { persona: id, also: [from] }).catch(() => message);
-  const messages = [{ role: 'user', content: handed + require('./followThrough').linkHint(`${asked ? `${asked}\n` : ''}${message}`) }];
+  const messages = [{ role: 'user', content: handed + require('./followThrough').linkHint(`${asked ? `${asked}\n` : ''}${message}`) + require('./sentFiles').forRelay(asked, message) }];
   // Sonnet or Opus by how hard the ask is (server/modelPick.js); undefined for non-Claude personas and J.A.R.V.I.S.
   const relayModel = require('./modelPick').forPersona(id, message);
   // Room for a long note or several in one go.
