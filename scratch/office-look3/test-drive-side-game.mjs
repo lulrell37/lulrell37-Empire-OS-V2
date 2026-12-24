@@ -6,7 +6,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const W=640,H=360;const b=await launch({w:W,h:H,port:9487});
 const dog=setInterval(()=>{if(os.freemem()<1.2e9){console.log('FAIL memory watchdog: under 1.2 GB free, stopping');b.close();process.exit(2);}},1000);dog.unref();
 const E=b.ev;const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));const steps=async(n,dt=.1)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(5);}};
-  const go=async id=>{g.travel(id);for(let i=0;i<80&&(g.busy||g.P.mode==='x');i++){g.step(.1);await wait(60);}await steps(5);};
+  const go=async id=>{g.travel(id);for(let i=0;i<400&&(g.busy||g.P.mode==='x');i++){g.step(.1);await wait(60);}await steps(5);};
   const dl=()=>{const d=document.getElementById('dlg');return d.style.display==='block'?[...d.querySelectorAll('.opts button')].map(b=>b.textContent):null;};
   const click=t=>{const b=[...document.querySelectorAll('#dlg .opts button')].find(b=>b.textContent.includes(t));if(b)b.click();return !!b;};
   const out=await (async()=>{${js}})();return JSON.stringify(out);})()`));

@@ -21,7 +21,7 @@ ok(await J(`return !!document.getElementById('bLife')`),'⭐ Life button in the 
 await E(`document.getElementById('bLife').click();document.querySelector('#simP [data-t="family"]').click();1`);
 const famMe=await J(`return [...document.querySelectorAll('#simP .pc')].map(e=>e.dataset.id)`);
 ok(famMe.includes('tarell')&&!['dion','elisa','dina','dino'].some(id=>famMe.includes(id)),"playing Mr. Burrus, the tree has none of Dion's family: "+famMe.join(','));
-await JA(`g.switchPlayer('dion');for(let i=0;i<60&&g.life.s.player!=='dion';i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.switchPlayer('dion');for(let i=0;i<400&&(g.life.s.player!=='dion'||g.busy);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 await E(`document.getElementById('bLife').click();document.querySelector('#simP [data-t="family"]').click();1`);
 let fam=await J(`return [...document.querySelectorAll('#simP .pc b')].map(e=>e.textContent)`);
 ok(['Dion','Elisa','Dina','DeAndre','Dino','S.T.E.P.H.A.N.I.E.'].every(n=>fam.some(f=>f.includes(n))),'playing Dion, the tree shows Dion, Elisa, Dina, DeAndre, Dino, Stephanie: '+fam.join(', '));
@@ -34,13 +34,13 @@ for(const t of ['goals','job','street','hero','home','settings']){await E(`docum
 await E(`document.querySelector('#simP [data-do="aging"][data-v="auto"]').click();1`);ok(await J('return g.sim.s.settings.aging')==='auto','aging switch: automatic');
 await E(`document.querySelector('#simP [data-do="aging"][data-v="manual"]').click();1`);ok(await J('return g.sim.s.settings.aging')==='manual','aging switch: back to manual');
 await E(`document.querySelector('#simP [data-x]').click();1`);
-await JA(`g.switchPlayer('tarell');for(let i=0;i<60&&g.life.s.player!=='tarell';i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.switchPlayer('tarell');for(let i=0;i<400&&(g.life.s.player!=='tarell'||g.busy);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 await E(`document.getElementById('bLife').click();1`);
 await E(`document.querySelector('#simP [data-t="job"]').click();document.querySelector('#simP [data-do="apply"][data-v="office"]').click();1`);ok(await J('return g.sim.job()&&g.sim.job().career')==='office','apply for a job from the panel');
 await E(`document.querySelector('#simP [data-x]').click();1`);
 // ---- Dion's house: his family lives there on their own bodies
-await JA(`g.travel('dion');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
-await JA(`g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.travel('dion');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.enterHome('dion');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 await JA(`for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,50));}return 1`);
 const mem=await J(`return g.play.members.map(m=>({id:m.id,vis:m.fig.visible,body:!!m.body,missing:!!m.missing,fl:m.fl||0,top:g.homeById('dion').viewFloor,scale:m.body?m.body.group.scale.x:0,inside:m.inside}))`);
 console.log('  ',JSON.stringify(mem));
@@ -62,7 +62,7 @@ ok(kidOpts.some(o=>/homework/i.test(o)),'raising options on a child (homework)')
 await shot('dion-house');
 await E(`document.getElementById('dlg').style.display='none';1`);
 // ---- the car: parked in front of his penthouse tower (downtown) on open ground, drive it, park it (the spot is saved)
-await JA(`g.travel('home');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.travel('home');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 const spot=await J(`const s=g.play.car.spot();return {...s,nav:g.world.nav.at(s.x,s.z),area:g.areaAt(s.x,s.z)}`);
 ok(spot.nav&&spot.area==='city','car parked on open ground downtown in front of his tower '+JSON.stringify(spot));
 // one car since 2026-12-18 (owner: "unify the cars"): the life sim's car is the one drive.js drives (g.drive)
@@ -95,7 +95,7 @@ ok(mg.kept&&mg.job&&mg.same,'another device\'s life is joined in, not overwritte
 const rom=await J(`const L=g.life,r=L.rel('npc:Test');r.friend=40;r.romance=40;return g.play.socialExtra({id:'npc:Test',name:'Test',gender:'female'}).opts.map(o=>o.label)`);
 ok(rom.some(o=>/date/i.test(o)),'romance step offered once there is a spark: '+rom.join(', '));
 // ---- Batman patrol markers
-await JA(`g.travel('city');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA(`g.travel('city');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 const pt=await J(`const r=g.sim.startPatrol(22);g.play.setPatrol(r.crimes);return {ok:r.ok,n:g.play.crimeMarks.length,inCity:g.play.crimeMarks.every(m=>g.areaAt(m.x,m.z)==='city'&&g.world.nav.at(m.x,m.z))}`);
 ok(pt.ok&&pt.n>=2&&pt.inCity,'patrol: crime markers on walkable ground in the city ('+pt.n+')');
 const st=await JA(`const m=g.play.crimeMarks[0];g.P.x=m.x;g.P.z=m.z;for(let i=0;i<40;i++){g.step(.1);await new Promise(r=>setTimeout(r,30));}return {left:g.play.crimeMarks.length,stops:g.sim.heroOf().stops+(g.sim.s.log.slice(-1)[0]||{}).text}`);
@@ -136,7 +136,7 @@ const tp=await JA(`const sp=g.play.spots.find(s=>s.id==='street:corner');g.P.x=s
   g.tap(p.x,p.y);for(let i=0;i<120&&document.getElementById('dlg').style.display!=='block';i++){g.step(.1);await new Promise(r=>setTimeout(r,15));}const d=document.getElementById('dlg');const r={open:d.style.display==='block',who:d.querySelector('.who')&&d.querySelector('.who').textContent};d.style.display='none';return r;`);
 ok(tp.open&&/CORNER/.test(tp.who),'tapping a sign on screen opens it: '+tp.who);
 // ---- a baby born at home: a bassinet in his house; aged up to a toddler: a rigged body with a child's bigger head
-const kid=await JA(`const r=g.sim.newKid([g.life.s.player],'Ava','f','test');g.enterHome(g.life.s.player==='dion'?'dion':'tarell');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
+const kid=await JA(`const r=g.sim.newKid([g.life.s.player],'Ava','f','test');g.enterHome(g.life.s.player==='dion'?'dion':'tarell');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
   for(let i=0;i<20;i++)g.step(.1);const m=g.play.members.find(x=>x.id===r.id);let bass=false;m&&m.fig.traverse(o=>{if(o.name==='bassinet')bass=true;});
   const pk=g.play.pickables().some(p=>p.p===m);const raise=g.play.socialExtra({id:r.id,name:'Ava'}).opts.map(o=>o.label);return {id:r.id,kind:m&&m.kind,vis:m&&m.fig.visible,bass,pk,raise,home:g.P.home}`);
 console.log('  ',JSON.stringify(kid));
@@ -150,8 +150,8 @@ console.log('  ',JSON.stringify(tod));
 ok(tod.stage==='toddler'&&tod.kind==='body'&&tod.body&&tod.scale<.6&&tod.head>1.2,'aged up: a toddler on a photo-built body, small, with a bigger head');
 await shot('toddler');
 // ---- pregnancy shows: Elisa expecting in Dion's house has a bump in her top's own material
-const pg=await JA(`g.leaveHome&&g.leaveHome();g.sim.s.pregnancies.push({mother:'elisa',father:'dion',start:Date.now()-864e5,due:Date.now()+864e5,ready:false});g.travel('dion');for(let i=0;i<80&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
-  g.enterHome('dion');for(let i=0;i<40&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}const m=g.play.members.find(x=>x.id==='elisa');m.fl=g.homeById('dion').viewFloor;g.P.x=m.x;g.P.z=m.z+2;for(let i=0;i<20;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}
+const pg=await JA(`g.leaveHome&&g.leaveHome();g.sim.s.pregnancies.push({mother:'elisa',father:'dion',start:Date.now()-864e5,due:Date.now()+864e5,ready:false});g.travel('dion');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}
+  g.enterHome('dion');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}const m=g.play.members.find(x=>x.id==='elisa');m.fl=g.homeById('dion').viewFloor;g.P.x=m.x;g.P.z=m.z+2;for(let i=0;i<20;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}
   let bump=null,hb=null;m.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump')bump={vis:o.visible,r:o.scale.x,mat:o.material.name};});const dm=g.play.members.find(x=>x.id==='dina');dm.body.active.root.traverse(o=>{if(o.name==='pregnancy-bump'&&o.visible)hb=1;});
   return {bump,dinaBump:hb}`);
 console.log('  ',JSON.stringify(pg));

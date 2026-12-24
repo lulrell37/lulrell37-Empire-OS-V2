@@ -4093,14 +4093,14 @@
     "file": "gt_isle.glb",
     "lod": "gt_isle_lod.glb",
     "size": [
-      104.284,
-      6.606,
-      90.596
+      102.625,
+      6.999,
+      88.209
     ],
-    "triangles": 4016,
-    "lodTriangles": 883,
-    "bytes": 1394452,
-    "lodBytes": 134280,
+    "triangles": 56480,
+    "lodTriangles": 12424,
+    "bytes": 2715948,
+    "lodBytes": 536920,
     "description": "Gotham: the asylum rock",
     "anchors": {
       "origin": [

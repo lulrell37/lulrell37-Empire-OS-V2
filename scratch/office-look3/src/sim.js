@@ -65,13 +65,13 @@ const CANON = [
   { id: 'stephanie', name: 'S.T.E.P.H.A.N.I.E.', gender: 'f', stage: 'youngadult', persona: 'stephanie', home: 'mansion', body: 'stephanie', last: 'Lyman', parents: ['elisa', 'mook'] },
   // Dec 11 canon (worker #405-408's family.js): Malaysia is her girlfriend, living with her in the mansion
   { id: 'malaysia', name: 'Malaysia', gender: 'f', stage: 'youngadult', home: 'mansion' },
-  // The rest of the two families (his notes of 2026-12-17; in the game's family from 2026-12-22). No home yet, so they are on the family
-  // tree and in how people feel about each other, but nobody walks around without the face he wants: that is the people stage.
-  { id: 'koby', name: 'Koby', last: 'Lyman', gender: 'm', stage: 'adult', sibs: ['dion'] },
-  { id: 'india', name: 'India', gender: 'f', stage: 'youngadult' },
+  // The rest of the two families (his notes of 2026-12-17; in the game's family from 2026-12-22). Koby's four have their apartment since 2026-12-24;
+  // nobody of these walks around without the face he wants (FACELESS): that is the people stage.
+  { id: 'koby', name: 'Koby', last: 'Lyman', gender: 'm', stage: 'adult', home: 'apt_koby', sibs: ['dion'] },
+  { id: 'india', name: 'India', gender: 'f', stage: 'youngadult', home: 'apt_koby' },
   // India's little sister, 18, lives with them (owner, 2026-12-22). Imani is a placeholder name he can change.
-  { id: 'imani', name: 'Imani', gender: 'f', stage: 'teen', day: 5.4, sibs: ['india'] },
-  { id: 'isaiah', name: 'Isaiah', last: 'Lyman', gender: 'm', stage: 'toddler', parents: ['koby', 'india'] },
+  { id: 'imani', name: 'Imani', gender: 'f', stage: 'teen', day: 5.4, home: 'apt_koby', sibs: ['india'] },
+  { id: 'isaiah', name: 'Isaiah', last: 'Lyman', gender: 'm', stage: 'toddler', home: 'apt_koby', parents: ['koby', 'india'] },
   { id: 'mook', name: 'Marcus "Mook" Reynolds', last: 'Reynolds', gender: 'm', stage: 'adult' },
   { id: 'denise', name: 'Denise Carter', last: 'Carter', gender: 'f', stage: 'adult' },
   { id: 'kiana', name: 'Kiana', last: 'Carter', gender: 'f', stage: 'youngadult', parents: ['denise'] },
@@ -122,9 +122,10 @@ export function lookSpec(p) {
 const CANON_BONDS = [['dion', 'elisa', 'married'], ['dion', 'dina', 'married'], ['elisa', 'dina', 'steady'], ['stephanie', 'malaysia', 'steady'], ['deandre', 'kiara', 'steady'], ['koby', 'india', 'steady']];
 // Households, like The Sims (owner, 2026-12-17): who lives together, by `home`. Names for the canon homes; a household he makes
 // gets its own entry in s.households.
-export const HOUSEHOLD_NAMES = { tarell: 'The Burrus household', dion: "Dion's household", apt_deandre: "DeAndre's household", mansion: "S.T.E.P.H.A.N.I.E.'s household" };
-const HOUSEHOLD_ORDER = ['tarell', 'dion', 'apt_deandre', 'mansion'];
-export const CANON_V = 5;
+export const HOUSEHOLD_NAMES = { tarell: 'The Burrus household', dion: "Dion's household", apt_deandre: "DeAndre's household", apt_koby: "Koby's household", mansion: "S.T.E.P.H.A.N.I.E.'s household" };
+const HOUSEHOLD_ORDER = ['tarell', 'dion', 'apt_deandre', 'apt_koby', 'mansion'];
+export const FACELESS = new Set(['koby', 'india', 'imani', 'isaiah', 'mook', 'denise', 'kiana']);
+export const CANON_V = 6;
 export const BOND_STAGES = ['none', 'dating', 'steady', 'engaged', 'married'];
 const BOND_LABEL = { none: '', dating: 'Dating', steady: 'Going steady', engaged: 'Engaged', married: 'Married' };
 
@@ -279,6 +280,8 @@ export function ensureSim(s, now = Date.now()) {
   if ((Number(s.canonV) || 1) < 4) { const t = out.people.tarell; if (t && (!t.name || t.name === 'Mr. Burrus' || t.name === 'Tarell')) { t.name = 'Tarell Burrus'; t.first = 'Tarell'; t.last = 'Burrus'; } }
   // canon 5 (2026-12-22): the Lymans, Koby's family, Mook, and Kiara's twin and mom are on the tree; Stephanie holds a doctorate
   if ((Number(s.canonV) || 1) < 5) for (const c of CANON) { const p = out.people[c.id]; if (!p) continue; if (c.last && !p.last) p.last = c.last; if (c.parents) p.parents = [...new Set([...p.parents, ...c.parents])].slice(0, 2); }
+  // canon 6 (2026-12-24): Koby, India, Imani and Isaiah live in their apartment downtown; whoever has moved somewhere since stays there
+  if ((Number(s.canonV) || 1) < 6) for (const id of ['koby', 'india', 'imani', 'isaiah']) { const p = out.people[id]; if (p && !p.home) p.home = 'apt_koby'; }
   out.study = s.study && typeof s.study === 'object' && !Array.isArray(s.study) ? { ...s.study } : {};
   if (!out.study.stephanie) out.study.stephanie = { ...b.study.stephanie };
   out.canonV = Math.max(Number(s.canonV) || 1, CANON_V);

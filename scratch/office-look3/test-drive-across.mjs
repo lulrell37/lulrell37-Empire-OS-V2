@@ -7,7 +7,7 @@ const b=await launch({w:480,h:270,port:9508});
 const availMB=()=>{try{const m=/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo','utf8'));return m?+m[1]/1024:os.freemem()/1048576;}catch(e){return os.freemem()/1048576;}};   // available, not just free: cache counts as room
 const dog=setInterval(()=>{if(availMB()<(+process.env.LOOK3_GUARD_MB||1000)){console.log('FAIL memory watchdog');b.close();process.exit(2);}},1000);dog.unref();
 const E=b.ev;const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));const steps=async(n,dt=.1)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(5);}};
-  const go=async id=>{g.travel(id);for(let i=0;i<80&&g.busy;i++){g.step(.1);await wait(60);}await steps(5);};
+  const go=async id=>{g.travel(id);for(let i=0;i<400&&g.busy;i++){g.step(.1);await wait(60);}await steps(5);};
   const out=await (async()=>{${js}})();return JSON.stringify(out);})()`));
 try{
 {const o=await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=13&capture=1&stream=1&still=1');ok(o,'page loads '+b.errors.join(' | '));}

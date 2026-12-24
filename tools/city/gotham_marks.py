@@ -366,20 +366,30 @@ def gt_icehouse():
 # ------------------------------------------------------------------------------------------------ out in the bay
 def gt_isle():
     """a hump of black rock, flat on top, 92 x 80 m; its top 4.4 m over its foot"""
-    M = Lz(); n, H_ = 72, 4.4; rings = []; V3 = Vector
-    for f, z in ((1.10, -1.4), (1.04, -.1), (1.0, 1.2), (.985, 2.6), (.965, 3.7), (.95, H_ - .1), (.93, H_), (.7, H_), (.35, H_), (.02, H_)):
-        r = []
-        for i in range(n): a = TAU * i / n; b = K.noise.noise(V3((math.cos(a) * 2.2, math.sin(a) * 2.2, z * .5 if z < H_ - .2 else 3))) * (.10 if .9 < f else 0) + K.noise.noise(V3((math.cos(a) * 9, math.sin(a) * 9, z))) * (.045 if f > .94 else 0); r.append(((f + b) * 46 * math.cos(a), (f + b) * 40 * math.sin(a), z))
-        rings.append(r)
-    P = [C.loft('is', rings, M['rock'], closed=True, smooth=False, uv=.25)]; q = random.Random(7)
+    # weathered, not cut: the edge wanders in coves and points, the face is split by gullies and stepped along its beds, and it is smooth shaded
+    M = Lz(); n, H_ = 240, 4.4; rings = []; V3 = Vector; N = K.noise.noise
+    def edge(a, z):
+        c, d = math.cos(a), math.sin(a); face = 1 - max(0, (z - 3.6) / .8)
+        cove = N(V3((c * 2.2, d * 2.2, 3))) * .08 + N(V3((c * 5.5, d * 5.5, 7))) * .035
+        gully = -abs(N(V3((c * 13, d * 13, z * .12 + 11)))) * .05 * face
+        bed = (abs(((z + N(V3((c * 4, d * 4, 1))) * .9) * 1.15) % 1 - .5) - .25) * .022 * face
+        return cove + gully + bed + (N(V3((c * 46, d * 40, z * 1.7))) * .013 + N(V3((c * 100, d * 90, z * 3.8))) * .006) * face
+    for k in range(23):
+        z = -1.4 + k * (H_ + 1.4) / 22; t = max(0, z / H_); f = 1.10 - .135 * t ** .8 - (.025 * max(0, (t - .86) / .14) ** 2)
+        rings.append([((f + edge(TAU * i / n, z)) * 46 * math.cos(TAU * i / n), (f + edge(TAU * i / n, z)) * 40 * math.sin(TAU * i / n), z) for i in range(n)])
+    for f, w in ((.91, .5), (.86, .15), (.7, 0), (.35, 0), (.02, 0)): rings.append([((f + edge(TAU * i / n, H_) * w) * 46 * math.cos(TAU * i / n), (f + edge(TAU * i / n, H_) * w) * 40 * math.sin(TAU * i / n), H_) for i in range(n)])
+    P = [C.loft('is', rings, M['rock'], closed=True, smooth=True, uv=.25)]; q = random.Random(7)
     for k in range(34): a = q.random() * TAU; s = q.uniform(.8, 2.8); o = K.boulder(M, 'rock', s, k) if False else rockk(M, s, k); P.append(at(o, (46 * 1.05 * math.cos(a), 40 * 1.05 * math.sin(a), q.uniform(-.3, .9))))
     return P, 'Gotham: the asylum rock', *KP(), {'dir': (.6, -1, .5)}
 
 
 def rockk(M, s, seed):
     import bmesh
-    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2, radius=1); q = random.Random(seed); f = [q.uniform(.7, 1.3) for _ in range(3)]
-    for v in b.verts: n = 1 + K.noise.noise(v.co * 1.3 + Vector((seed, 0, 0))) * .7; v.co = Vector((v.co.x * f[0], v.co.y * f[1], v.co.z * f[2] * .7)) * n * s
+    b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=4, radius=1); q = random.Random(seed); f = [q.uniform(.7, 1.3) for _ in range(3)]; N = K.noise.noise; o3 = Vector((seed * 3.1, 0, 0))
+    for v in b.verts:
+        c = v.co.copy(); r = 1 + N(c * 1.3 + o3) * .6 - abs(N(c * 2.6 + o3)) * .28 + N(c * 7 + o3) * .07 + N(c * 17 + o3) * .025
+        v.co = Vector((c.x * f[0], c.y * f[1], c.z * f[2] * .7)) * r * s
+    for p in b.faces: p.smooth = True
     me = bpy.data.meshes.new('rk'); b.to_mesh(me); b.free(); o = C.link(bpy.data.objects.new('rk', me)); o.data.materials.append(M['rock']); C.uv_box(o, 2.4); return o
 
 

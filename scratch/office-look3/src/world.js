@@ -13,7 +13,7 @@ const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND
 import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
-import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay} from './venueSites.js';
+import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
 import {buildGotham} from './gotham.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
@@ -202,11 +202,14 @@ export function buildWorld(scene,mobile,quality=1){
   // every other building stands on a lot along a road (lots.js), its front to the street, turned to it on a curve. onLot builds it at
   // the origin with the old builder and moves the new geometry onto the lot (positions, normals), so facades keep their life-size UVs.
   const ALL=()=>[...Object.values(B),...Object.values(FAR),...Object.values(FB),...Object.values(FBF),...Object.values(S),shop,flat,lamps,lampHeads];
-  function onLot(l,build){const all=ALL(),mark=all.map(b=>b.p.length);const nb=nav.block,nl=out.lots.length;nav.block=()=>{};
+  function onLot(l,build,keep=()=>true){const all=ALL(),full=all.map(b=>[b.p.length,b.n.length,b.u.length,b.c.length,b.i.length]),jobs=out.kitJobs.length,mark=all.map(b=>b.p.length);const nb=nav.block,nl=out.lots.length;nav.block=()=>{};
     const c=Math.cos(l.yaw),s=Math.sin(l.yaw);XF=(x,z)=>[l.cx+x*c+z*s,l.cz-x*s+z*c];
     try{build();}finally{nav.block=nb;XF=(x,z)=>[x,z];out.lots.length=nl;}
     all.forEach((b,k)=>{for(let i=mark[k];i<b.p.length;i+=3){const x=b.p[i],z=b.p[i+2],nx=b.n[i],nz=b.n[i+2];b.p[i]=l.cx+x*c+z*s;b.p[i+2]=l.cz-x*s+z*c;b.n[i]=nx*c+nz*s;b.n[i+2]=-nx*s+nz*c;}});
-    navObb(l,.15);const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);return {x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs)};}
+    const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);const bb={x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs)};
+    // the four apartment buildings' ground (aptSites.js): what the old lot drew is taken back out, so the rest of the city stays exactly as it was
+    if(!keep(bb)){all.forEach((b,k)=>['p','n','u','c','i'].forEach((q,j)=>{b[q].length=full[k][j];}));out.kitJobs.length=jobs;return null;}
+    navObb(l,.15);return bb;}
   function navObb(l,pad){nav.turned(l.cx,l.cz,l.w/2+pad,l.d/2+pad,l.yaw);}
   const occ=makeOcc();out.occ=occ;
   for(const [a,b,c,d] of [[6,-44,44,-6],[-44,-44,-6,-6],[56,-94,94,-56]])reserve(occ,a,b,c,d);
@@ -224,7 +227,8 @@ export function buildWorld(scene,mobile,quality=1){
   out.cityLots=cityLots;
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
-    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true));out.lots.push({...bb,h:H,obb:l});}
+    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b));if(bb)out.lots.push({...bb,h:H,obb:l});}
+  for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);}
   // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
   // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
 

@@ -2,6 +2,7 @@
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
+import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
 import {repairCost} from './crashCore.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
 import {CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
@@ -138,6 +139,8 @@ export class LifePlay {
   syncHousehold() {
     if (!this.anims) return;
     const s = this.sim, want = new Set(s.household());
+    // an apartment's people are there while it is (aptHome.js builds it when he goes in)
+    for (const p of Object.values(s.s.people)) if (APTS[p.home] && this.homes[p.home] && p.id !== s.me && !p.persona && !FACELESS.has(p.id)) want.add(p.id);
     for (const m of this.members.slice()) {
       const p = s.person(m.id), kind = p && p.stage === 'baby' ? 'baby' : 'body';
       if (!want.has(m.id) || m.kind !== kind || (p && m.home !== p.home)) { this.g.remove(m.fig); this.members = this.members.filter((x) => x !== m); }
@@ -149,7 +152,7 @@ export class LifePlay {
       const fig = new THREE.Group(); fig.name = 'family-' + id;
       const lab = this.labelSprite(String(p.name).toUpperCase().slice(0, 24), COLOR[id] || (p.gender === 'f' ? '#ffc2da' : '#a8d8ff'), '', .5); lab.position.y = 2.1; fig.add(lab);
       const n = this.members.filter((m) => m.home === p.home).length;
-      const hn = h.floors ? h.floors[0].nav : h.nav; const start = (kind === 'baby' ? hn.nearest(h.ox + 3.2 + n * .2, h.oz + 2.4, 12) : hn.nearest(h.ox + (n - 1.5) * 1.6, h.oz - 1, 12)) || [h.ox, h.oz];
+      const hn = h.floors ? h.floors[APTS[p.home] ? 1 : 0].nav : h.nav; const start = (kind === 'baby' ? hn.nearest(h.ox + 3.2 + n * .2, h.oz + 2.4, 12) : hn.nearest(h.ox + (n - 1.5) * 1.6, h.oz - 1, 12)) || [h.ox, h.oz];
       const kidRole = () => { const ps = p.parents.map((x) => s.name(x)).filter(Boolean); return (p.gender === 'f' ? 'Daughter' : 'Son') + (ps.length ? ' of ' + ps.join(' and ') : ''); };
       const m = { id, kind, home: p.home, fig, lab, x: start[0], z: start[1], yaw: Math.PI, path: null, wait: 1 + Math.random() * 4, body: null, inside: true, name: p.name, role: ROLE[id] || kidRole(),
         lines: canon ? LINES[id] : KID_LINES[p.stage] || KID_LINES.grown, family: true, mode: 'home', speed: 1.1 };
@@ -188,7 +191,7 @@ export class LifePlay {
       const st = STAGES.find((x) => x.id === p.stage) || STAGES[4];
       if (!LINES[m.id]) m.lines = KID_LINES[p.stage] || KID_LINES.grown;
       const outside = m.kind !== 'baby' && day && ['child', 'teen'].includes(p.stage) && p.home === 'dion' && !h.live;
-      const fl = h.floors && h.live && m.kind !== 'baby' ? (m.fl ?? (m.fl = [...m.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3)) : 0;   // a big house (Dion's): everyone about it, a floor each; the others live on the ground floor
+      const fl0 = h.floors && h.live && m.kind !== 'baby' ? (m.fl ?? (m.fl = [...m.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3)) : 0, fl = APTS[m.home] ? 1 : fl0;   // a big house (Dion's): everyone about it, a floor each; the others live on the ground floor
       const hNav = h.floors ? h.floors[fl].nav : h.nav, hY = h.floors ? h.floors[fl].y : 0;
       const nav = outside ? this.world.nav : hNav;
       if (outside !== !m.inside) { m.inside = !outside; m.path = null; const sp = outside ? nav.nearest(64 + (m.id.length % 2 ? -3 : 3), 157, 10) : nav.nearest(h.ox, h.oz, 12); if (sp) { m.x = sp[0]; m.z = sp[1]; } }

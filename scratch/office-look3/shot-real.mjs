@@ -1,0 +1,8 @@
+// node shot-real.mjs cave|pier : pictures with the camera the game itself uses (cave stair, turned all round), and the Gotham pier from the quay. out/real/
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/real',{recursive:true});const W=process.argv[2]||'cave';
+const b=await launch({w:800,h:450,port:9597}),J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await(async()=>{${s}})()??null);})()`));
+try{await b.open(pageUrl()+'?q=low&t=22&capture=1&stream=1');await b.ev('window.__game.pause(true);1');
+const go=id=>J(`for(let i=0;i<400;i++){if(g.travel('${id}'))break;g.step(.1);await wait(20);}for(let i=0;i<600&&(g.busy||i<40);i++){g.step(.05);await wait(30);}return [P.mode,g.area,P.x,P.z]`);
+if(W==='cave'){console.log(await go('cave'));for(const [n,x,z] of [['foot',-22.5,21.4],['back',-19,17]])for(let k=0;k<4;k++){await J(`P.x=2260+(${x});P.z=-174+(${z});P.path=null;g.cam.yaw=${k}*Math.PI/2+.4;for(let i=0;i<30;i++){g.step(.05);g.render(.05,true);await wait(40);}return 1`);await b.shot(`out/real/cave-${n}${k}.png`);}}
+else{console.log(await go('gothcity'));for(const [n,c] of [['quay',[1935,5,775,1965,1,820]],['ramp',[1960,2.3,788,1960,.8,812]],['far',[1900,12,780,1980,0,840]],['isle',[1757,4,520,1700,3,470]],['isle2',[1790,9,430,1700,0,470]]]){await J(`P.x=${c[0]};P.z=${c[2]};window.__shotCam=[${c}];for(let i=0;i<60;i++){g.step(.03);if(i%3===0)g.render(.03,true);await wait(60);}g.render(.02,true);return 1`);await b.shot(`out/real/${n}.png`);}}
+console.log('errors',b.errors.slice(0,3));}catch(e){console.log('FAIL',String(e).slice(0,300));}finally{b.close();}process.exit(0);

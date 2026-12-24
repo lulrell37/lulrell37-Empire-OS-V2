@@ -206,6 +206,8 @@ Object.assign(USES, {
   dnbar: { name: 'The bar', menu: '🥃 Fix a drink', verb: 'Fixing a drink', fx: { fun: 10, hunger: 3, bladder: -8 }, mins: 6, play: { act: 'use', then: 'drink' }, secs: 4.2 },
   // S.T.E.P.H.A.N.I.E.'s house and lab (stephIn.js, labIn.js); the venue ones are answered by main.js stephAct
   stcase: { name: 'The bookcase', verb: 'Looking along the shelves', venue: true }, stlift: { name: 'The elevator', verb: 'In the elevator', venue: true }, stback: { name: 'Out to the garden', verb: 'Heading out', venue: true }, stcore: { name: 'The core', verb: 'At the core', venue: true },
+  // the city apartments' elevator (aptPlans.js; main.js aptLift)
+  aplift: { name: 'Elevator', verb: 'In the elevator', venue: true },
   // Jackie's hillside house (jackieIn.js); the pool door is answered by main.js jackieAct
   jkpool: { name: 'Out to the pool', verb: 'Heading out', venue: true }, jkcrib: { name: 'The crib', menu: '🍼 Look in on the baby', verb: 'Looking in on the baby', fx: { social: 8, fun: 6 }, mins: 6, play: { act: 'lookaround' }, secs: 3.4 },
   stholo: { name: 'The hologram table', menu: '🗺 Turn the hills over', verb: 'Turning the hills over with one finger', fx: { fun: 14 }, skill: ['logic', 0.06], mins: 10, play: { act: 'use' }, secs: 3.8 },
