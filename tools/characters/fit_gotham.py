@@ -25,7 +25,7 @@ n3 = lambda x, y, z: noise.noise(V((x, y, z)))
 M = {
     'jersey': C.pbr('me_jersey', asset='Fabric030', size=512, tint=(.105, .107, .115), mix=.95, rough=.95, normal=.5), 'drill': C.pbr('me_drill', asset='Fabric069', size=512, tint=(.33, .325, .32), mix=.95, rough=.96, normal=.9),
     'nylon': C.pbr('me_nylon', asset='Fabric030', size=512, tint=(.15, .15, .152), mix=.96, rough=.82, normal=1.3), 'web': C.pbr('me_web', asset='Fabric026', size=512, tint=(.17, .17, .17), mix=.95, rough=.8, normal=1.3),
-    'boot': C.pbr('me_boot', asset='Leather026', size=512, tint=(.30, .28, .255), mix=.93, rough=.93, rough_bias=.34, normal=.9), 'rubber': C.pbr('me_rubber', color=(.05, .05, .05), rough=.8), 'poly': C.pbr('me_poly', color=(.045, .045, .048), rough=.42),
+    'boot': C.pbr('me_boot', asset='Leather026', size=512, tint=(.30, .28, .255), mix=.93, rough=.93, rough_bias=.34, normal=.9), 'glove': C.pbr('me_glove', asset='Leather026', size=512, tint=(.06, .06, .063), mix=.95, rough=.95, rough_bias=.30, normal=1.0), 'rubber': C.pbr('me_rubber', color=(.05, .05, .05), rough=.8), 'poly': C.pbr('me_poly', color=(.045, .045, .048), rough=.42),
     'steel': C.pbr('me_steel', color=(.62, .62, .63), rough=.32, metal=.95), 'gun': C.pbr('me_gun', color=(.10, .10, .11), rough=.38, metal=.85), 'tag': C.pbr('me_tag', color=(.34, .34, .33), rough=.9)}
 PARTS = []
 
@@ -329,6 +329,29 @@ for s in (-1, 1):
     for L in ([(12, 36), (13, 34), (13, 32)],): pass
     for zi, a, b in ((12, 14, 26), (12, 46, 58)): seat(C.tube('ws', [mirror(P_(zi + round(2.5 * math.sin((t - a) / (b - a) * math.pi)), t) + nrm(zi, t) * .0006, s) for t in range(a, b + 1)], radius=.0009, mat=M['boot'], res=3, bevel_res=1), hard(.6), W)
 
+# ---- black gloves (owner, 2026-12-24: "black gloves"), grown from his own hands: thin leather, a padded bar over the knuckles, a strap at the wrist.
+# the cuff goes up under the end of the sleeve (harness.js leaves the skin of the hand out, and closes the glove round the sword)
+ALONG = lambda p: .79 * abs(p.x) - .61 * p.y          # how far down the arm, the way harness.js measures it
+def glove(e):
+    o = grown(BODY, 'glove', 'glove', keep=lambda c: c.x * e > .4 and c.z > 1.2 and ALONG(c) > .462, sub=1, hem=3, move=lambda p, n: V((0, 0, 0)))
+    b = bmesh.new(); b.from_mesh(o.data)
+    for _ in range(3): bmesh.ops.smooth_vert(b, verts=[v for v in b.verts if not v.is_boundary], factor=.45, use_axis_x=True, use_axis_y=True, use_axis_z=True)          # no nails and no skin creases through leather
+    b.to_mesh(o.data); b.free(); me = o.data; me.update(); N = [v.normal.copy() for v in me.vertices]; P = [v.co.copy() for v in me.vertices]; tip = max(ALONG(p) for p in P)
+    print('[fit] glove', e, len(P), 'points, wrist to tip', round(tip - .462, 3)); kn = .462 + (tip - .462) * .64                     # the knuckles stand a little past half way down it
+    for v, p, n in zip(me.vertices, P, N):
+        t = ALONG(p); bar = sm(.55, .85, n.z) * (sm(kn - .017, kn - .011, t) - sm(kn + .008, kn + .014, t)); fold = n3(p.x * 70, p.y * 70, p.z * 70) * .0006 + n3(p.x * 24, p.y * 24, p.z * 24) * .0009 * (1 - sm(kn, tip, t))
+        v.co = p + n * (.0021 + .0042 * bar + fold)
+    me.update(); return seat(o, lambda p, n: .74 + .5 * n3(p.x * 36, p.y * 36, p.z * 36) + .22 * n3(p.x * 110, p.y * 110, p.z * 110))
+GLOVES = {e: glove(e) for e in (-1, 1)}
+for e in (-1, 1):
+    GT = tree(GLOVES[e]); ga = V((.79 * e, -.61, 0)).normalized(); g2 = Z; g1 = ga.cross(Z).normalized(); gm = V((.612 * e, .031, 1.404)) + ga * .030; q0 = [hit(GT, gm + d * .2, -d, .2)[0] for d in (g1, -g1, Z, -Z)]
+    if all(q0): gm = V((gm.x, (q0[0].y + q0[1].y) / 2, (q0[2].z + q0[3].z) / 2)); band(GT, gm, g1, g2, .021, .0019, 'web', .0006, n=72, wt=(lambda h: lambda p: h)({'hand_' + ('l' if e > 0 else 'r'): .8, 'lowerarm_' + ('l' if e > 0 else 'r'): .2}), shade=lambda p, n: .42, name='gstrap', uv=.08)
+    else: print('[fit] no wrist found for the strap', e)
+    sd = V((.61 * e, .79, 0)); hc = V((.612 * e, .031, 1.404))                       # raised seams down the back of the hand, from the strap to the knuckle bar
+    for c in (-.020, .002, .024):
+        L = [hit(GT, hc + ga * (.072 + .110 * k / 14) + sd * c * (.60 + .55 * k / 14) + Z * .15, -Z, .3)[0] for k in range(15)]; L = [q + Z * .0004 for q in L if q]
+        if len(L) > 8: seat(C.tube('gseam', L, radius=.0011, mat=M['glove'], res=3, bevel_res=2), lambda p, n: .55, (lambda b: lambda p: {b: 1})('hand_' + ('l' if e > 0 else 'r')))
+
 # ---- the watch, on the right wrist over the end of the sleeve
 SL = tree(SLEEVE, BODY); wm = V((-.612, .031, 1.404)); wa = V((-.79, -.61, 0)).normalized(); e2 = Z; e1 = wa.cross(Z).normalized(); wrist = lambda p: {'hand_r': .45, 'lowerarm_r': .55}
 q0 = [hit(SL, wm + d * .2, -d, .2)[0] for d in (e1, -e1, Z, -Z)]; wm = V((wm.x, (q0[0].y + q0[1].y) / 2, (q0[2].z + q0[3].z) / 2)); band(SL, wm, e1, e2, .020, .0032, 'boot', .0010, n=72, wt=wrist, shade=lambda p, n: .34, name='strap', uv=.08)
@@ -430,5 +453,8 @@ if 'preview' in sys.argv:
         if k.type == 'MESH' and k is not o and (k.name.startswith('clothes_') or k.name.startswith('Ico')): k.hide_render = True
     C.PREVIEW_DIR = os.path.join(ROOT, 'scratch/office-look3/out/fit'); os.makedirs(C.PREVIEW_DIR, exist_ok=True)
     o.data.transform(Matrix.Translation((0, 0, 0)))
-    print('TRIS', C.tri_count(o)); V_ = (('front', (.0, -1, .05), 1.0, (0, 0, 0)), ('left', (.8, -.7, .1), 1.0, (0, 0, 0)), ('right', (-.8, -.7, .1), 1.0, (0, 0, 0)), ('back', (.2, 1, .1), 1.0, (0, 0, 0)), ('bag', (-.25, -1, .1), .42, (0, 0, .55)), ('hips', (-.45, -1, .1), .42, (0, 0, .15)), ('shins', (.35, -1, .1), .42, (0, 0, -.35)), ('boots', (.5, -1, .55), .30, (0, -.05, -.66)))
-    for nm, dr, zo, of in [v for v in V_ if v[0] in ('front', 'bag', 'boots', 'right')]: C.render_preview(o, nm, {'dir': dr, 'zoom': zo, 'offset': of}, 560, 14)
+    print('TRIS', C.tri_count(o)); V_ = (('front', (.0, -1, .05), 1.0, (0, 0, 0)), ('left', (.8, -.7, .1), 1.0, (0, 0, 0)), ('right', (-.8, -.7, .1), 1.0, (0, 0, 0)), ('back', (.2, 1, .1), 1.0, (0, 0, 0)), ('bag', (-.25, -1, .1), .42, (0, 0, .55)), ('hips', (-.45, -1, .1), .42, (0, 0, .15)), ('shins', (.35, -1, .1), .42, (0, 0, -.35)), ('boots', (.5, -1, .55), .30, (0, -.05, -.66)), ('gloveL', (.25, -.35, 1), .25, (.70, -.05, .52)), ('gloveR', (-.25, -.35, 1), .25, (-.70, -.05, .52)))
+    if os.environ.get('VIEWS', '').startswith('glove'):
+        for k in bpy.data.objects:
+            if k.name.startswith('body'): k.hide_render = True      # the game leaves out the skin under them
+    for nm, dr, zo, of in [v for v in V_ if v[0] in (os.environ.get('VIEWS') or 'front,bag,boots,right').split(',')]: C.render_preview(o, nm, {'dir': dr, 'zoom': zo, 'offset': of}, 560, 14)
