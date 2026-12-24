@@ -158,6 +158,7 @@ export class Merge{
   watchLoose(...gs){for(const g of gs)if(g&&!this.loose.includes(g))this.loose.push(g);}
   okLoose(m){const t=m.material,g=m.geometry;if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.isBatchedMesh||Array.isArray(t)||t.transparent||!t.visible||this.failed.has(m))return false;
     if(!g||!g.attributes.position||m.renderOrder!==0||m.customDepthMaterial||m.userData.noMerge||g.drawRange.start!==0||g.drawRange.count!==Infinity||Object.keys(g.morphAttributes).length||m.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return false;
+    if(!m.userData.mg&&t.side===THREE.FrontSide&&m.matrixWorld.determinant()<0)return false;   // a mirrored piece: drawn with others, its faces would point inward
     return !!(m.layers.mask===1||m.userData.mg);}
   // pieces painted with several materials, not cut yet (or painted again since)
   split(g){const L=[];g.traverse(m=>{if(m.isMesh&&Array.isArray(m.material)&&!m.isInstancedMesh&&!m.isSkinnedMesh&&m.geometry.groups.length&&!m.userData.noMerge&&!m.customDepthMaterial&&m.renderOrder===0&&m.userData.mgCut!==m.material)L.push(m);});return L;}

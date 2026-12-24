@@ -983,6 +983,10 @@ def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=No
         dm = lod.modifiers.new('dec', 'DECIMATE')
         dm.ratio = tris * 0.24 / lt
         lod = apply_mods(lod)
+    wn = lod.modifiers.new('wn', 'WEIGHTED_NORMAL')      # big flat faces stay flat: thinning bends their shading
+    wn.keep_sharp = True
+    wn.weight = 100
+    lod = apply_mods(lod)
     if specks:
         lod = join([lod, specks], name + '_lod')
     lt = tri_count(lod)

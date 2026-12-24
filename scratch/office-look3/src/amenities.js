@@ -337,7 +337,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   for (const g of Object.values(groups)) scene.add(g);
   const spots = [];
   // rooms inside the estates match them (2026-12-12)
-  const OVER = { chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
+  const OVER = { cave: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: .55, metalness: .5 })) }, chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
   const area = (name, nav, group, y = 0, fn) => { const P = new Parts(); const k = kit(P, nav, spots, name, { inst: office.inst, group, y }); fn(k); P.flush(group, y, OVER[name]); };
 
   // ---- homes: bathroom in the front-left corner (toilet, sink, shower); the kitchen gets a fridge and a stove

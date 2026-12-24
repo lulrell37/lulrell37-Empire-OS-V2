@@ -22,14 +22,14 @@ export const PIECES=[
   ['bcBench',3.4,24.2,PI,[1.6,.5]],['bcEngine',9.4,20.4,2.2,[.95,.95]],['bcWork',7.0,22.0,2.6,[.4,.4]],['toolchest',.6,24.3,PI,[.5,.4]],
   ['bcMats',-13.6,9.4,0,0],['bcBag',-13.6,12.9,PI,0],['bcStaves',-28.6,12.2,E,[.3,1]],['wmDummy',-19.2,7.2,2.2,[.4,.4]],
   ['bcMed',10.6,-17.6,-.5,[1.15,1.15]],['bcLab',-11.2,-20.4,.42,[1.3,.65]],['bcGen',-20.5,-22.4,.35,[1.6,.8]],
-  ['bcClockface',21.4,24.6,PI+.35,[2.1,.6]],['bcFrost',17.4,24.9,PI,[.45,.45]],['bcJack',14.9,23.0,PI+.5,[.5,.5]],['bcScythe',24.6,21.3,-E-.5,[.4,.4]]];
+  ['bcClockface',20.4,22.2,PI+.35,[2.1,.6]],['bcFrost',17.0,22.6,PI,[.45,.45]],['bcJack',14.7,21.2,PI+.5,[.5,.5]],['bcScythe',23.2,19.4,-E-.5,[.4,.4]]];
 // what blocks walking besides the stone: posts and curves that aren't one box
 const ROUND=[[CAR[0],CAR[1],3.2]];
 export const WC={x0:-14.4,z0:18.4,x1:-7.4,z1:24.6};      // the washroom, against the south wall (amenities.js fits it out)
 export const USE=[   // [what, name, u, v, stand u, stand v, half w, half d, height]
   ['bccomp','The great computer',0,-16.2,...CONSOLE.go,3.2,1.0,1.4],['bcsuit','The suits',CASES[3].u,CASES[3].v,CASES[3].u+1.9,CASES[3].v,.8,8.4,2.6],['bccar','The car',CAR[0],CAR[1],10.2,2.2,2.2,2.2,1.6],['bcbench','The workbench',3.4,24.2,3.4,22.8,1.5,.5,2.2],
   ['bcbag','The heavy bag',-12.9,12.9,-12.9,11.6,.3,.3,2.1],['bcrings','The rings',-14.5,12.9,-14.5,11.6,.5,.3,2.4],['bcstaff','The staves',-28.6,12.2,-27.2,12.2,.4,1,2],['bcmed','The table where he gets stitched up',10.6,-17.6,8.8,-16.0,1.1,1.1,1.4],['bclab','The chemist’s bench',-11.2,-20.4,-10.4,-18.6,1.2,.6,1.5],
-  ['bctroph','The stopped clock',21.4,24.6,20.4,21.6,2,.6,4],['bcwater','The black water',20.6,-9.4,18.9,-9.4,.5,2.4,1.1]];
+  ['bctroph','The stopped clock',20.4,22.2,19.4,19.2,2,.6,4],['bcwater','The black water',20.6,-9.4,18.9,-9.4,.5,2.4,1.1]];
 // where whoever has come back to be patched up and catch their breath stands (caveSuits.js): by the table, on the mats, by the bench
 export const RESTERS=[[8.2,-14.8,2.3],[-10.2,8.0,-1.9],[1.4,21.2,.5]];
 export function layCave(nav){for(let j=0;j<CAVE_H;j++)for(let i=0;i<CAVE_W;i++)if(!caveOpen(i,j)){const x=nav.x0+(i+.5)*CAVE_CELL,z=nav.z0+(j+.5)*CAVE_CELL;nav.block(x-.02,z-.02,x+.02,z+.02,0);}
@@ -88,12 +88,18 @@ function bats(n=22){const R=rng(77),m=new THREE.MeshLambertMaterial({color:0x171
   return {o,step(t){u.value=t;L.forEach((b,i)=>{at(b,t+.08);v.copy(p);at(b,t);e.set(-Math.atan2(v.y-p.y,.08*b.r*Math.abs(b.s)),Math.atan2(v.x-p.x,v.z-p.z),b.s*1.3);M.compose(p,q.setFromEuler(e),v.setScalar(b.k));o.setMatrixAt(i,M);});o.instanceMatrix.needsUpdate=true;}};}
 
 // ------------------------------------------------------------------------------------------------ all of it
+// The rock keeps its own dark, and every station has its pool of light on it: worked out in the stone's own shader, so a dozen lamps cost no more than one.
+// u, v, height of the lamp, how far it reaches, colour, strength
+const POOLS=[[.5,-17.5,4.2,8.5,'#4fb6d8',1.9],[-26,-11,2.4,6,'#dfeaf5',1.5],[-26,-1,2.4,6,'#dfeaf5',1.5],[14.5,5,5,8.5,'#cfe2f2',2.0],[5,23.5,3,6.5,'#ffbe78',2.0],[19,22.5,3,6.5,'#ffc58a',1.9],[-13,11,5,8,'#bcd0e4',1.6],[11,-17.8,3,4.5,'#eaf6ff',1.7],[25,-20,3,12,'#5fa8cc',1.5],[33,14,3,9,'#ffb066',1.1],[-22.5,21.5,3,6.5,'#e6eef6',1.6],[-12,-19,2.4,5,'#ff9a5c',.9]];
+function lampsOnRock(m,G){m.color.setScalar(1.0);m.envMapIntensity=.10;const was=m.onBeforeCompile,key=m.customProgramCacheKey(),P=POOLS.map(q=>new THREE.Vector4(MID.u+q[0],q[2],MID.v+q[1],q[3]*.82)),C=POOLS.map(q=>new THREE.Color(q[4]).multiplyScalar(q[5])),at={value:P},col={value:C};G.updateWorldMatrix(true,false);for(const p of P){const v=new THREE.Vector3(p.x,p.y,p.z).applyMatrix4(G.matrixWorld);p.set(v.x,v.y,v.z,p.w);}
+  m.onBeforeCompile=s=>{was.call(m,s);s.uniforms.uPo=at;s.uniforms.uPc=col;const n=POOLS.length;s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uPo[${n}];uniform vec3 uPc[${n}];`)
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n{vec3 pn=normalize((vec4(normal,0.)*viewMatrix).xyz),pl=vec3(0.);for(int i=0;i<${n};i++){vec3 d=uPo[i].xyz-vWP;float r=length(d),k=exp(-r*r/(uPo[i].w*uPo[i].w));pl+=uPc[i]*k*(.10+.90*max(dot(pn,d/max(r,.01)),0.));}totalEmissiveRadiance+=diffuseColor.rgb*pl*1.5;}`);};m.customProgramCacheKey=()=>key+'-pools';m.needsUpdate=true;}
 // c: {gCave, mkNav, anim, tags, sprite, mode()}; hooks.city() = the Gotham he plays in (gothamSim.js City), for the screens
 export function buildCaveIn(c,CAVE,hooks){const nav=c.mkNav(CAVE.x0,CAVE.z0,CAVE_W,CAVE_H,CAVE_CELL),G=c.gCave,x=u=>MID.u+u,z=v=>MID.v+v;layCave(nav);
-  const [a,b,d]=CAVE_ORG;place(G,'bcRock',x(-a),-b,z(-d),0).then(o=>{if(!o)return;const done=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.userData.keepWhole=true;if(!done.has(m.material)){done.add(m.material);m.material.color.setScalar(2.3);m.material.envMapIntensity=.25;}}});});
+  const [a,b,d]=CAVE_ORG;place(G,'bcRock',x(-a),-b,z(-d),0).then(o=>{if(!o)return;const done=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false;m.userData.keepWhole=true;if(!done.has(m.material)){done.add(m.material);lampsOnRock(m.material,G);}}});});
   let S=null;for(const [k,u,v,yaw,,y=0] of PIECES){const p=place(G,k,x(u),y,z(v),yaw);if(k==='bcScreens')p.then(o=>{if(!o||S)return;const g=new THREE.Group();g.position.copy(o.children[0].position);o.add(g);S=screens(g);});}
   for(const [u,v,yaw] of RAILS)place(G,'bcRail',x(u),0,z(v),yaw);
-  const F=fall(),W=pool(),mi=mist(),B=bats(),FX=[26,-29.6];F.position.set(x(FX[0]),0,z(FX[1]-1.6));W.position.set(x(27),WATER,z(-10));mi.G.position.set(x(FX[0]),WATER+.3,z(FX[1]+1.6));B.o.position.set(x(0),0,z(0));G.add(F,W,mi.G,B.o);
+  const F=fall(),W=pool(),mi=mist(),B=bats(),FX=[25,-20.4];F.position.set(x(FX[0]),0,z(FX[1]-1.6));W.position.set(x(27),WATER,z(-10));mi.G.position.set(x(FX[0]),WATER+.3,z(FX[1]+1.6));B.o.position.set(x(0),0,z(0));G.add(F,W,mi.G,B.o);
   const at=new THREE.Vector3();c.anim.push((dt,t)=>{if(!G.visible)return;F.material.uniforms.t.value=W.material.uniforms.t.value=t;W.getWorldPosition(at);W.material.uniforms.f.value.set(at.x-27+FX[0],at.z+10+FX[1]+1.4);mi.step(t);B.step(t);
     if(S){const C=hooks&&hooks.city?hooks.city():null;for(const s of S){s.left-=dt;if(s.left>0)continue;s.left=s.every;s.p(s.g,s.c.width,s.c.height,t,C);s.tx.needsUpdate=true;break;}}});
   const w=([u,v])=>({x:x(u),z:z(v)});

@@ -80,7 +80,7 @@ SCREENS = [(0, 0, 3.55, 4.6, 2.5, 0), (-4.15, -.62, 3.35, 2.9, 1.75, 17), (4.15,
 def bc_screens():
     """the wall of screens: eight, hung on two black masts and a bowed truss"""
     M, P, q = Lz(), [], Q(5)
-    for x, y, z, w, h, t in SCREENS: P += move(frame(M, w, h), (x, y, z), RZ(-t) @ RX(4 if z > 5 else 0))
+    for x, y, z, w, h, t in SCREENS: P += move(frame(M, w, h), (x, y, z), RZ(t) @ RX(4 if z > 5 else 0))
     for s in (-1, 1):
         P += [box(M, 'blk', (.34, .42, 6.9), (s * 2.42, .95, 3.45), .03, 2), box(M, 'gun', (.9, .9, .10), (s * 2.42, .95, .05), .02, 2)] + [box(M, 'gun', (.38, .06, .05), (s * 2.42, .72, .5 + .55 * k), .01, 1) for k in range(12)] + [bolt(M, s * 2.42 + a * .36, .95 + b * .36, .10, None, .028) for a in (-1, 1) for b in (-1, 1)]
         P += [pipe(M, 'gun', [(s * 2.42, .95, z0), (s * x, y + .30, z1)], .055) for z0, x, y, z1 in ((3.0, .9, 0, 3.3), (4.4, .9, 0, 4.2), (2.6, 4.15, -.62, 3.0), (4.6, 4.15, -.62, 3.8), (5.4, 2.75, .1, 5.5), (6.4, .9, .22, 5.8))]

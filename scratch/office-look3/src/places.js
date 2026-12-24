@@ -65,7 +65,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
   const underAt=(mode,P)=>mode==='cave'?'cave':mode==='home'&&homes[P.home]&&homes[P.home].under?'lab':null;   // where no sun reaches
   // after sky.update each frame: underground = no sun, dim; inside a building = a warm lamp near the player
   out.light=(sky,mode,P)=>{const z=out.zone(mode,P.x,P.z),down=underAt(mode,P),under=!!down;sky.sunL.visible=!under;if(under){sky.hemi.intensity=down==='lab'?.8:1.25;sky.hemi.color.set(down==='lab'?0xd8e8ff:0x9aa8d8);}
-    const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:mode==='cave'?[1,0x8ad0ff,300]:[0,0xffffff,0];
+    const y=(under?LY:0)+4.5;const warm=z==='chapel'?[1,0xffd9a0,90]:mode==='cave'?[1,0x8ad0ff,150]:[0,0xffffff,0];
     rig[0].position.set(P.x,y,P.z);rig[0].color.setHex(warm[1]);rig[0].intensity=warm[0]*warm[2]*(mobile?1.2:1);rig[1].position.set(P.x+5,y,P.z-6);rig[1].color.setHex(warm[1]);rig[1].intensity=warm[0]*warm[2]*.45;
     // or, out on a floodlit court at night (tennisPlay.js), one over each player
     const f=out.flood,n=sky.s&&sky.s.night||0;if(f&&!warm[0]&&n>.02)rig.forEach((l,i)=>{const q=f[i];l.position.set(q[0],q[1],q[2]);l.color.setHex(0xf4f6ff);l.intensity=115*n;});};
