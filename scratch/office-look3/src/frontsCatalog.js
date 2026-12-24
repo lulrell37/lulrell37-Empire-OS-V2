@@ -9031,18 +9031,18 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/wy_back.glb",
   "lod": "assets/models/fronts/wy_back_lod.glb",
   "size": [
-   6.98,
-   17.61,
-   1.62
+   7.54,
+   19.664,
+   1.75
   ],
   "anchors": {
    "origin": [
     0,
     0.4,
-    -0.29
+    -0.225
    ]
   },
-  "tris": 8068
+  "tris": 9334
  },
  "wy_cone": {
   "url": "assets/models/fronts/wy_cone.glb",
@@ -9065,18 +9065,18 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/wy_east.glb",
   "lod": "assets/models/fronts/wy_east_lod.glb",
   "size": [
-   25.18,
-   20.91,
-   31.32
+   25.35,
+   23.626,
+   32.02
   ],
   "anchors": {
    "origin": [
-    -12.59,
+    -12.675,
     0.4,
-    -0.61
+    -0.26
    ]
   },
-  "tris": 61313
+  "tris": 63026
  },
  "wy_fountain": {
   "url": "assets/models/fronts/wy_fountain.glb",
@@ -9110,7 +9110,7 @@ export const FRONTS_GLB={
     1.1848
    ]
   },
-  "tris": 79916
+  "tris": 81408
  },
  "wy_graves": {
   "url": "assets/models/fronts/wy_graves.glb",
@@ -9167,8 +9167,8 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/wy_porch.glb",
   "lod": "assets/models/fronts/wy_porch_lod.glb",
   "size": [
-   8.953,
-   21.4,
+   8.896,
+   24.4,
    6.08
   ],
   "anchors": {
@@ -9178,7 +9178,7 @@ export const FRONTS_GLB={
     -16.02
    ]
   },
-  "tris": 39418
+  "tris": 39106
  },
  "wy_stack": {
   "url": "assets/models/fronts/wy_stack.glb",
@@ -9248,6 +9248,40 @@ export const FRONTS_GLB={
   },
   "tris": 8976
  },
+ "wy_tower": {
+  "url": "assets/models/fronts/wy_tower.glb",
+  "lod": "assets/models/fronts/wy_tower_lod.glb",
+  "size": [
+   9.695,
+   36.508,
+   9.695
+  ],
+  "anchors": {
+   "origin": [
+    -8.1301,
+    0.4,
+    -11.8499
+   ]
+  },
+  "tris": 49528
+ },
+ "wy_turret": {
+  "url": "assets/models/fronts/wy_turret.glb",
+  "lod": "assets/models/fronts/wy_turret_lod.glb",
+  "size": [
+   6.18,
+   28.438,
+   6.18
+  ],
+  "anchors": {
+   "origin": [
+    23.93,
+    0.4,
+    -14.33
+   ]
+  },
+  "tris": 7965
+ },
  "wy_urn": {
   "url": "assets/models/fronts/wy_urn.glb",
   "lod": "assets/models/fronts/wy_urn_lod.glb",
@@ -9269,35 +9303,35 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/wy_wall.glb",
   "lod": "assets/models/fronts/wy_wall_lod.glb",
   "size": [
-   6.5,
+   6.501,
    3.74,
    1
   ],
   "anchors": {
    "origin": [
-    0.25,
+    0.2496,
     0.4,
     0
    ]
   },
-  "tris": 322
+  "tris": 25688
  },
  "wy_west": {
   "url": "assets/models/fronts/wy_west.glb",
   "lod": "assets/models/fronts/wy_west_lod.glb",
   "size": [
-   25.369,
-   20.91,
-   31.32
+   25.539,
+   23.626,
+   32.02
   ],
   "anchors": {
    "origin": [
-    12.4955,
+    12.5805,
     0.4,
-    -0.61
+    -0.26
    ]
   },
-  "tris": 61313
+  "tris": 68105
  },
  "xarm": {
   "url": "assets/models/fronts/xarm.glb",

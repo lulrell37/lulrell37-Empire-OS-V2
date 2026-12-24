@@ -2,7 +2,7 @@
 // dress form; and Batman himself at the computer in his. Built only once he is down there, near ones in full detail. What the cave has to say is here too.
 import * as THREE from 'three';
 import {Harness} from './harness.js';import {FAMILY,SCHEME,rank} from './gothamSim.js';import {ROGUES} from './gothamPlan.js';
-const FORM=new THREE.MeshStandardMaterial({color:0x0b0c0e,roughness:.82,metalness:0});
+const FORM=new THREE.MeshStandardMaterial({color:0x07080a,roughness:.82,metalness:0});
 const WHO={batman:'batman',selina:'selina',robin:'robin',batgirl:'batgirl',huntress:'huntress',nightwing:'nightwing',batwoman:'batwoman'};
 const REST={selina:'“Nine lives. I am being careful with the rest.”',huntress:'“It is a scratch. I have papers to mark in the morning.”',robin:'“I had him. I want that written down.”',batgirl:'She lifts two fingers. She is fine. She goes back to her breathing.',batwoman:'“Ten minutes. Then I am going back out.”',nightwing:'“You should see the other four.”'};
 const dress=W=>W.g==='f'?{clothes_punkduck_lace_up_blouse:{color:W.top},clothes_punkduck_female_tight_jeans:{color:W.low},clothes_toigo_flats:{color:'#17130f'}}:{clothes_elvs_male_logo_tshirt1:{color:W.top},clothes_punkduck_male_classic_jeans:{color:W.low},clothes_punkduck_tennis_shoes:{color:'#17130f'}};

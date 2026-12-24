@@ -11581,20 +11581,20 @@
     "file": "wy_back.glb",
     "lod": "wy_back_lod.glb",
     "size": [
-      6.98,
-      17.61,
-      1.62
+      7.54,
+      19.664,
+      1.75
     ],
-    "triangles": 8068,
-    "lodTriangles": 1773,
-    "bytes": 767884,
-    "lodBytes": 183296,
+    "triangles": 9334,
+    "lodTriangles": 2053,
+    "bytes": 729924,
+    "lodBytes": 173692,
     "description": "Wayne Manor: the garden door",
     "anchors": {
       "origin": [
         0.0,
         0.4,
-        -0.29
+        -0.225
       ]
     },
     "_none": 0
@@ -11625,20 +11625,20 @@
     "file": "wy_east.glb",
     "lod": "wy_east_lod.glb",
     "size": [
-      25.18,
-      20.91,
-      31.32
+      25.35,
+      23.626,
+      32.02
     ],
-    "triangles": 61313,
-    "lodTriangles": 13487,
-    "bytes": 2654720,
-    "lodBytes": 811908,
+    "triangles": 63026,
+    "lodTriangles": 13865,
+    "bytes": 3430268,
+    "lodBytes": 747112,
     "description": "Wayne Manor: the east half",
     "anchors": {
       "origin": [
-        -12.59,
+        -12.675,
         0.4,
-        -0.61
+        -0.26
       ]
     },
     "_none": 0
@@ -11653,8 +11653,8 @@
     ],
     "triangles": 35964,
     "lodTriangles": 7912,
-    "bytes": 1250836,
-    "lodBytes": 237028,
+    "bytes": 1210812,
+    "lodBytes": 231052,
     "description": "the forecourt fountain",
     "anchors": {
       "origin": [
@@ -11671,18 +11671,18 @@
     "size": [
       9.46,
       6.33,
-      4.03
+      4.215
     ],
-    "triangles": 79916,
-    "lodTriangles": 17578,
-    "bytes": 2492384,
-    "lodBytes": 675544,
+    "triangles": 81648,
+    "lodTriangles": 17960,
+    "bytes": 3464972,
+    "lodBytes": 689024,
     "description": "the gates of Wayne Manor",
     "anchors": {
       "origin": [
         0.0,
         0.2,
-        1.1848
+        1.0923
       ]
     },
     "_none": 0
@@ -11697,8 +11697,8 @@
     ],
     "triangles": 20356,
     "lodTriangles": 4478,
-    "bytes": 1380708,
-    "lodBytes": 284952,
+    "bytes": 1340684,
+    "lodBytes": 278976,
     "description": "Bruce's mother and father",
     "anchors": {
       "origin": [
@@ -11741,8 +11741,8 @@
     ],
     "triangles": 1452,
     "lodTriangles": 319,
-    "bytes": 384452,
-    "lodBytes": 49396,
+    "bytes": 360776,
+    "lodBytes": 46020,
     "description": "a drive lamp",
     "anchors": {
       "origin": [
@@ -11757,14 +11757,14 @@
     "file": "wy_porch.glb",
     "lod": "wy_porch_lod.glb",
     "size": [
-      8.953,
-      21.4,
+      8.896,
+      24.4,
       6.08
     ],
-    "triangles": 39418,
-    "lodTriangles": 8663,
-    "bytes": 1919680,
-    "lodBytes": 550996,
+    "triangles": 39106,
+    "lodTriangles": 8593,
+    "bytes": 1867768,
+    "lodBytes": 508140,
     "description": "Wayne Manor: the porch",
     "anchors": {
       "origin": [
@@ -11785,8 +11785,8 @@
     ],
     "triangles": 6288,
     "lodTriangles": 1382,
-    "bytes": 757292,
-    "lodBytes": 216912,
+    "bytes": 1655964,
+    "lodBytes": 196280,
     "description": "a cluster of old chimneys",
     "anchors": {
       "origin": [
@@ -11807,8 +11807,8 @@
     ],
     "triangles": 30564,
     "lodTriangles": 6722,
-    "bytes": 1107292,
-    "lodBytes": 242184,
+    "bytes": 1083620,
+    "lodBytes": 238808,
     "description": "a couched stag in stone",
     "anchors": {
       "origin": [
@@ -11829,8 +11829,8 @@
     ],
     "triangles": 27708,
     "lodTriangles": 6095,
-    "bytes": 1660724,
-    "lodBytes": 384732,
+    "bytes": 2612864,
+    "lodBytes": 375332,
     "description": "the garden terrace",
     "anchors": {
       "origin": [
@@ -11851,14 +11851,58 @@
     ],
     "triangles": 8976,
     "lodTriangles": 1974,
-    "bytes": 796400,
-    "lodBytes": 139328,
+    "bytes": 772728,
+    "lodBytes": 135952,
     "description": "the terrace steps",
     "anchors": {
       "origin": [
         0.0,
         0.075,
         1.765
+      ]
+    },
+    "_none": 0
+  },
+  "wy_tower": {
+    "file": "wy_tower.glb",
+    "lod": "wy_tower_lod.glb",
+    "size": [
+      9.695,
+      36.508,
+      9.695
+    ],
+    "triangles": 49528,
+    "lodTriangles": 10896,
+    "bytes": 2438696,
+    "lodBytes": 708880,
+    "description": "Wayne Manor: the great tower",
+    "anchors": {
+      "origin": [
+        -8.1301,
+        0.4,
+        -11.8499
+      ]
+    },
+    "_none": 0
+  },
+  "wy_turret": {
+    "file": "wy_turret.glb",
+    "lod": "wy_turret_lod.glb",
+    "size": [
+      6.18,
+      28.438,
+      6.18
+    ],
+    "triangles": 7965,
+    "lodTriangles": 1752,
+    "bytes": 1811240,
+    "lodBytes": 182624,
+    "description": "Wayne Manor: the round turret",
+    "anchors": {
+      "origin": [
+        23.93,
+        0.4,
+        -14.33
       ]
     },
     "_none": 0
@@ -11873,8 +11917,8 @@
     ],
     "triangles": 4196,
     "lodTriangles": 923,
-    "bytes": 464112,
-    "lodBytes": 68492,
+    "bytes": 440440,
+    "lodBytes": 65116,
     "description": "a planted urn",
     "anchors": {
       "origin": [
@@ -11889,18 +11933,18 @@
     "file": "wy_wall.glb",
     "lod": "wy_wall_lod.glb",
     "size": [
-      6.5,
+      6.501,
       3.74,
       1.0
     ],
-    "triangles": 322,
-    "lodTriangles": 70,
-    "bytes": 366576,
-    "lodBytes": 75332,
+    "triangles": 25688,
+    "lodTriangles": 5650,
+    "bytes": 1199384,
+    "lodBytes": 331296,
     "description": "the park wall",
     "anchors": {
       "origin": [
-        0.25,
+        0.2496,
         0.4,
         -0.0
       ]
@@ -11911,20 +11955,20 @@
     "file": "wy_west.glb",
     "lod": "wy_west_lod.glb",
     "size": [
-      25.369,
-      20.91,
-      31.32
+      25.539,
+      23.626,
+      32.02
     ],
-    "triangles": 61313,
-    "lodTriangles": 13487,
-    "bytes": 2653492,
-    "lodBytes": 807328,
+    "triangles": 68105,
+    "lodTriangles": 14982,
+    "bytes": 2487552,
+    "lodBytes": 777992,
     "description": "Wayne Manor: the west half",
     "anchors": {
       "origin": [
-        12.4955,
+        12.5805,
         0.4,
-        -0.61
+        -0.26
       ]
     },
     "_none": 0

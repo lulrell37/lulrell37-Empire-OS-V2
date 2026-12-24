@@ -885,7 +885,7 @@ His words: "Also give aisha an apartment in the city too. Take her out the offic
 Only MOVED on 2026-12-22, never rebuilt; wrongly told him they were done. Batcave (`places_a.js` buildCave) is still box rock walls, cone stalagmites, a box Batmobile, plain
 suit cases, and the sky shows over it. The manor (`estates.js`) is one hall with no other rooms, block hedges and lamps, a fairy-tale castle roof. Pictures: `shot-wayne.mjs`.
 
-## THE MANOR AND THE BATCAVE LIKE THE ACTUAL ONES (owner, 2026-12-24) [IN PROGRESS, before apartments]
+## THE MANOR AND THE BATCAVE LIKE THE ACTUAL ONES (owner, 2026-12-24) [REBUILT, not published; pictures in Drive; his look awaited]
 "the manor and batcave need to be like the actual manor and batcave. look up what you need." This replaces "our own design" for these two places (models are still built by us, no copied files).
 Looked up (Wikipedia Batcave / Wayne Manor, dc.com trophies, ifanboy history; pictures of the comics' house and of the houses in the films):
 - Manor: Gothic, grey stone, sharp straight gables, a big square battlemented tower, a round turret with a cone roof, tall chimneys, mullioned windows, a rough stone wall round the grounds, gate piers with

@@ -16,10 +16,11 @@ FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'
 def words():
     """the lettering of the coin, white on black, N x N"""
     N = PA.N; k = N / 1000; T = []
-    w = 'IN GOD WE TRUST'; R = 416; a = -math.pi / 2 - .62
-    for i, c in enumerate(w): t = a + 1.24 * i / (len(w) - 1); T.append((c, 500 + R * math.cos(t), 500 + R * math.sin(t), math.degrees(t) + 90, 62))
-    for i, c in enumerate('LIBERTY'): T.append((c, 92 + i * 27, 574, 0, 40))
-    for i, c in enumerate('1947'): T.append((c, 742 + i * 40, 664, 0, 60))
+    W = dict(zip('INGODWETRUSLBY ', (.47, .91, .85, .87, .87, 1.12, .76, .74, .83, .87, .72, .70, .84, .71, .42)))      # how wide each letter is, so none touches the next
+    def line(w, z, gap): x, o = 0, []; [(o.append((c, (x := x + W.get(c, .70) * z + gap) - (W.get(c, .70) * z + gap) / 2))) for c in w]; return [(c, q - x / 2) for c, q in o]
+    for c, q in line('IN GOD WE TRUST', 54, 8): t = -math.pi / 2 + q / 410; T.append((c, 500 + 410 * math.cos(t), 500 + 410 * math.sin(t), math.degrees(t) + 90, 54))
+    for c, q in line('LIBERTY', 33, 3): T.append((c, 166 + q, 574, 0, 33))
+    for c, q in line('1947', 56, 5): T.append((c, 802 + q, 664, 0, 56))
     s = ''.join('<text transform="translate(%.1f %.1f) rotate(%.1f)" font-family="DejaVu Serif" font-weight="bold" font-size="%d" text-anchor="middle" dominant-baseline="central" fill="#fff">%s</text>' % (x, y, r, z, c) for c, x, y, r, z in T)
     svg = '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 1000 1000"><rect width="1000" height="1000"/>%s</svg>' % (N, N, s)
     q = subprocess.run(['magick', 'svg:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'], input=svg.encode(), capture_output=True, check=True).stdout
@@ -31,7 +32,7 @@ def coin_maps():
     H = np.where(r < .462, H / max(1e-6, H.max()), 0); H = np.maximum(H, .34 * PA.blur(L, 1.4) + .10 * PA.blur(L, 4))
     q = np.random.default_rng(3); n = lambda s: (lambda a: (a - a.mean()) / a.std())(PA.blur(q.standard_normal((N, N)).astype(np.float32), s))
     dirt = np.clip(PA.blur(H, 9) - H, 0, 1); high = np.clip(H - PA.blur(H, 14), 0, 1); big = n(60) * .5 + n(18) * .5
-    base = np.array([.40, .165, .075]); dark = np.array([.085, .038, .024]); worn = np.array([.72, .36, .20]); green = np.array([.13, .22, .17])
+    base = np.array([.43, .245, .150]); dark = np.array([.10, .062, .042]); worn = np.array([.80, .54, .37]); green = np.array([.13, .22, .17])
     m = np.clip(dirt * 7 + .16 + .10 * big, 0, 1)[..., None]; c = base * (1 - m) + dark * m; w = np.clip(high * 5, 0, 1)[..., None]; c = c * (1 - .7 * w) + worn * .7 * w
     g = (np.clip(big - .9, 0, 1) * np.clip(dirt * 9 + .2, 0, 1))[..., None]; c = c * (1 - g) + green * g
     rough = np.clip(.34 + .30 * m[..., 0] - .10 * w[..., 0] + .03 * n(3), .2, .85); f = lambda a: a[::-1]
@@ -55,7 +56,8 @@ def bc_penny():
         o = C.mesh_obj('coin', Q, F_, mt, True); uv = o.data.uv_layers.new(name='UVMap') if not o.data.uv_layers else o.data.uv_layers[0]
         for l in o.data.loops: x, y, _ = A[l.vertex_index]; uv.data[l.index].uv = (x / R * .5 + .5, y / R * .5 + .5) if front else (.13 + .04 * x / R, .30 + .04 * y / R)
         return o
-    rim = turned(M, 'cop', [(R * .955, -(T / 2 - .05)), (R * .962, -(T / 2 - .01)), (R * .975, -T / 2), (R * .99, -T / 2 + .012), (R, -T / 2 + .05), (R, T / 2 - .05), (R * .99, T / 2 - .012), (R * .975, T / 2), (R * .962, T / 2 - .01), (R * .955, T / 2 - .05)], (0, 0, 0), None, 144)
+    M['coinrim'] = C.pbr('bc_coinrim', asset='Metal049A', tint=(.60, .36, .23), rough=.34, metal=1., normal=.3, size=512)
+    rim = turned(M, 'coinrim', [(R * .955, -(T / 2 - .05)), (R * .962, -(T / 2 - .01)), (R * .975, -T / 2), (R * .99, -T / 2 + .012), (R, -T / 2 + .05), (R, T / 2 - .05), (R * .99, T / 2 - .012), (R * .975, T / 2), (R * .962, T / 2 - .01), (R * .955, T / 2 - .05)], (0, 0, 0), None, 144)
     P += [side(True), side(False), at(rim, (0, 0, cz), RX(90))]
     # the cradle: two bent steel saddles, feet bolted to the rock, rubber under the copper, two lamps on the floor looking up at it
     for y in (-.42, .42):

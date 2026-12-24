@@ -1097,4 +1097,14 @@ Checks passing today, one at a time: `test-marches`, `test-march-horse`, `test-m
 Fixed on the way: women fighters, shop staff and Gotham's women were given clothes their body doesn't have (they fell back to the body's own); plates follow each body's own shoe sole; fighters past 30 m could be left standing arms-out;
 no rain or snow underground or indoors; the cape lies over the back skirt.
 Seen and left: the front skirt stands out stiff in a deep crouch; Ossian's cape is a flat board; `computeBoundingBox … NaN` warned once in the castle-door test, not seen again when looked for.
-**Next step: Gotham 100% (order item 3): Wayne Manor and the Batcave rebuilt, then the Gotham lists in REQUESTS.md section 10.**
+**Wayne Manor and the Batcave like the actual ones: REBUILT 2026-12-24 (not pushed, not published).** House: `tools/city/wayne.py` (gothic stone, tower, two cone turrets, gates with WAYNE / MANOR), lot `src/wayneLot.js`,
+rooms `src/wayneIn.js` + `tools/interiors/wayne_in.py` (clock at 10:47, Shakespeare's bust). Cave: numbers `tools/interiors/cave_plan.py`, rock `cave_rock.py` (writes `src/caveNav.js`), decks `cave_decks.py`, trophies `cave_finds.py`, game side `src/caveIn.js`, `caveSuits.js`.
+- `surf/castle_wayne/` (dark 1024 copy of the castle stone) is not in git; the recipe is in a comment in `wayne.py`.
+- After a bake: `bash try.sh interior|fronts <prefix>` puts the new models in `dist/city` (js-build alone only swaps code). Pictures: `bash shots.sh <out.jpg> <columns> <names>` (names in `shot-wayne.mjs`), about 90 s.
+- The cave's lamps are in each material's shader (`lamps()` in caveIn.js). The suits and the people hang in the OUTER cave group, so the pass runs over `G.parent`; worn things get a lower strength (1.5) or black turns silver.
+- Checks: `test-cave-plan`, `test-wayne-plan`, `test-wayne-in` (no browser), `test-wayne-lot` (browser). Never a browser beside a bake.
+
+**Next step: the rest of the Gotham lists in REQUESTS.md section 10, then the apartments, home life, Savage Land, final build.**
+**NO APK with that push (his word, 2026-12-24: "mo apk").** Check `build.yml` paths-ignore against the files going up, and put `[skip ci]` in the head commit of the push.
+**HIS ORDER 2026-12-24: "actually after gotham is complete, push what we have the continue".** So: finish the Gotham lists -> all checks -> push to `main` AND publish the city (`server/scripts/publish-city.sh`; a push alone
+changes nothing he sees) -> confirm it is live -> then go on with the apartments. This is his OK for that one push, at that point, not before and not for later work. Before pushing, look at what else is on the branch (`git diff --stat main`): `src/` starts a paid APK build, `server/` needs a redeploy; tell him.

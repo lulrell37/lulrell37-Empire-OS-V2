@@ -245,17 +245,40 @@ def wm_shakes():
     hd = [pts[i] for i in keep if pts[i].z > top - .2]; cx = sum(p.x for p in hd) / len(hd); cy = (min(p.y for p in hd) + max(p.y for p in hd)) / 2; T = .555; L_ = lambda p: ((p.x - cx) * S, (p.y - cy) * S, T - (top - p.z) * S)
     o = C.mesh_obj('head', [L_(pts[i]) for i in keep], [tuple(ix[i] for i in f) for f in faces], M['whm']); C.weld(o, 1e-5) if hasattr(C, 'weld') else None; [setattr(f, 'use_smooth', True) for f in o.data.polygons]; C.uv_box(o, 3.0); P.append(o)
     for q in new: bpy.data.objects.remove(q)
-    vs = [v.co for v in o.data.vertices]; yf = lambda x, z, d=.012: min([v.y for v in vs if abs(v.x - x) < d and abs(v.z - z) < d] or [-.1]); H = T - .285   # H: the chin, about
-    ey = [Vector(v) for v in vs if v.z > T - .15 * S and v.y < -.05]; hw = max(abs(v.x) for v in vs if v.z > T - .12)
-    lock = lambda pts, r: P.append(C.tube('lk', pts, radius=r, mat=M['whm'], res=8, bevel_res=2, taper=[.5, 1., 1., .8, .15][:len(pts)]))
-    for q in (-1, 1):                                                                        # his hair: none over the brow, long at the sides, curling under at the collar
-        for k in range(26):
-            t = k / 25; a = math.radians(8 + 150 * t); z0 = T - .085 + .02 * math.sin(3 * t) - R.uniform(0, .012); x, y = q * hw * .97 * math.cos(a - math.pi / 2 * 0) if False else q * hw * 1.0 * math.sin(math.radians(62 + 118 * t)), -.115 * math.cos(math.radians(62 + 118 * t)); z1 = T - .275 - .02 * R.random()
-            lock([(x * .93, y * .93, z0), (x * 1.09, y * 1.09, z0 - .045), (x * 1.16, y * 1.14, z0 - .10 + .008 * R.random()), (x * 1.13, y * 1.12, z1), (x * 1.0, y * 1.02, z1 - .006)], .0145)
-    m0 = T - .225 * S * .80
-    for q in (-1, 1):                                                                        # moustache and beard
-        for k in range(7): z = m0 - .004 * k; y = yf(q * .012, z) - .003; lock([(q * .004, y - .002, z), (q * .016, yf(q * .016, z) - .005, z - .002), (q * .030, yf(q * .03, z) - .004, z - .010), (q * .042, yf(q * .04, z - .01) - .003, z - .018 + .002 * k)], .0042)
-    for k in range(34): x = R.uniform(-.026, .026); z = m0 - .045 - .012 * (1 - abs(x) / .03) + R.uniform(-.006, .004); y = yf(x, z) - .002; lock([(x, y, z), (x * .9, y - .007, z - .018), (x * .6, y - .006, z - .040), (x * .25, y + .002, z - .058)], .0052)
+    # the face's own surface, felt from the front and from the side, so nothing floats off it (2026-12-24)
+    from mathutils.bvhtree import BVHTree
+    vs = [v.co.copy() for v in o.data.vertices]; tree = BVHTree.FromPolygons(vs, [tuple(f.vertices) for f in o.data.polygons])
+    def yf(x, z): h = tree.ray_cast(Vector((x, -.5, z)), Vector((0, 1, 0))); return h[0].y if h[0] else -.09
+    def rad(a, z): d = Vector((math.sin(a), -math.cos(a), 0)); h = tree.ray_cast(Vector((0, 0, z)) + d * .4, -d); return (h[0].xy.length if h[0] else .085)
+    prof = [(T - .13 - .002 * k, yf(0, T - .13 - .002 * k)) for k in range(80)]; nose = min((q for q in prof if q[0] > T - .215), key=lambda q: q[1]); sub = max((q for q in prof if nose[0] - .034 < q[0] < nose[0] - .006), key=lambda q: q[1]); m0 = sub[0] - .003; mouth = sub[0] - .021; print('nose', nose, 'lip', sub)
+    from collections import Counter
+    ec = Counter(tuple(sorted(k)) for f in o.data.polygons for k in f.edge_keys); rim = {i for k, n in ec.items() if n == 1 for i in k}; eyes = [vs[i] for i in rim if vs[i].z > nose[0] + .012 and vs[i].y < -.02 and abs(vs[i].x) > .010]
+    for q in (-1, 1):                                                                        # the eyes: carved blank, as in marble
+        e = [v for v in eyes if v.x * q > 0]; print('eye', q, len(e))
+        if e:
+            x0, x1 = min(v.x for v in e), max(v.x for v in e); c = Vector(((x0 + x1) / 2, min(v.y for v in e), sum(v.z for v in e) / len(e))); r = max(.0155, (x1 - x0) * .56)
+            P.append(at(turned(M, 'whm', [(r * math.sin(math.pi * k / 16), -r * math.cos(math.pi * k / 16)) for k in range(17)], (0, 0, 0), None, 28), (c.x, c.y + r * .97, c.z)))
+    def lock(pts, r, tp=None): P.append(C.tube('lk', pts, radius=r, mat=M['whm'], res=6, bevel_res=2, taper=tp or [.35, .9, 1., .9, .6, .1][:len(pts)]))
+    def hair(a, t, zt, zb, ph): z = zt + (zb - zt) * t; w = .024 * math.sin(6.4 * t + ph) * (.25 + t); return rad(a, max(z, T - .20)) + .005 + .022 * math.sin(math.pi * min(1, t * .62)), a + w, z
+    G_ = [[hair(math.radians(76 + 208 * i / 47), j / 9, T - .088 + .030 * math.sin(abs(math.radians(76 + 208 * i / 47)) - 1.3) if i < 24 else T - .088 + .030 * math.sin(math.tau - math.radians(76 + 208 * i / 47) - 1.3), T - .274, 0.) for j in range(10)] for i in range(48)]
+    P.append(C.loft('hb', [[((r_ - (.020 if j in (0, 9) else .003)) * math.sin(a), -(r_ - (.020 if j in (0, 9) else .003)) * math.cos(a), z) for j, (r_, a, z) in enumerate(c)] for c in G_], M['whm'], closed=False, uv=3.))      # the mass of it under the locks
+    for q in (-1, 1):                                                                        # his hair: none over the brow, two layers of long waved locks from the temples round the back, curling under at the collar
+        for ly, (n, r) in enumerate(((40, .0110), (52, .0076))):
+            for k in range(n):
+                a = q * math.radians(74 + 106 * (k + R.uniform(-.25, .25)) / (n - 1)); zt = T - .075 + .030 * math.sin(abs(a) - 1.3) - R.uniform(0, .02) - .012 * ly; zb = T - .272 - R.uniform(0, .018); ph = 1.6 * math.sin(4 * a) + R.uniform(-.25, .25); pts = []
+                for j in range(6):
+                    t = j / 5; z = zt + (zb - zt) * t; w = .034 * math.sin(6.4 * t + ph) * (.3 + t); rr = rad(a, max(z, T - .20)) + (.005 + .022 * math.sin(math.pi * min(1, t * .62)) + .004 * ly) * (1 if j else .1) - (.014 if j == 5 else 0); pts.append((rr * math.sin(a + w), -rr * math.cos(a + w), z))
+                lock(pts, r * R.uniform(.85, 1.15))
+    for q in (-1, 1):                                                                        # moustache: fine hairs out from under the nose, turned down past the corners of the mouth, then up at the tip
+        for k in range(16):
+            f = k / 15; pts = []
+            for j in range(6): t = j / 5; x = q * (.002 + (.030 + .008 * f) * t); z = m0 - .010 * f * (1 - .3 * t) - .010 * t ** 1.6 + (.004 * max(0, t - .75) * 4 * (1 - f)); pts.append((x, yf(x, z) - .0016 - .0018 * math.sin(math.pi * min(1, t + .15)), z))
+            lock(pts, .00195, [.6, 1., 1., .9, .6, .12])
+    zc = mouth - .012
+    for k in range(90):                                                                      # the small beard: from under the lip over the chin, drawn to a point
+        x = R.uniform(-1, 1); top_ = zc - .010 * x * x * -1 * 0 - .006 * abs(x) - R.uniform(0, .022); pts = []
+        for j in range(5): t = j / 4; xx = x * .021 * (1 - .72 * t ** 1.3); z = top_ - (.052 - .012 * abs(x)) * t; pts.append((xx, min(yf(xx, max(z, zc - .030)), yf(0, zc - .024) + .010) - .0018 - .004 * math.sin(math.pi * t) * (1 - abs(x) * .5), z))
+        lock(pts, .0023, [.5, 1., 1., .7, .12])
     # the collar, the shoulders cut off square, the turned foot
     n = 40; ell = lambda a, b, z, y=0: [(a * math.cos(TAU * j / n), y + b * math.sin(TAU * j / n), z) for j in range(n)]
     P += [C.loft('dbl', [ell(.09, .075, .085, .01), ell(.155, .095, .115, .01), ell(.198, .108, .165, .01), ell(.188, .104, .20, .01), ell(.135, .092, .232, .01), ell(.076, .076, .248, .01)], M['whm'], cap_start=True, uv=3.), C.loft('col', [ell(.074, .076, .262, .008), ell(.105, .100, .254, .004), ell(.142, .124, .226, .0), ell(.146, .128, .222, .0), ell(.139, .121, .220, .0)], M['whm'], uv=3.)]

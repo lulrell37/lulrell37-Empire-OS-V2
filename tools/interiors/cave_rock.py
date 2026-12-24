@@ -42,7 +42,8 @@ def spikes():
     for k in range(60):                                          # growing by the walls, never on the open floor
         a = q.random() * math.tau; d = q.uniform(.93, 1.02); u, v = A * d * math.cos(a), B * d * math.sin(a)
         if (abs(v - TUN[0]) < 7 and u > 20) or (abs(u + 22.5) < 5 and v > 15) or float(land(np.float64(u), np.float64(v))) < 1.2: continue
-        S.append((u, v, q.uniform(.35, .95), q.uniform(.8, 3.6), 'up'))
+        p = (u, v, q.uniform(.35, .95), q.uniform(.8, 3.6), 'up')
+        if math.hypot(u - 18.2, v - 21.6) > 4.6: S.append(p)            # none in front of the penny
     return S + [(-15.5, -23.5, 1.25, 0, 'col'), (15.5, -24.5, 1.45, 0, 'col'), (-30.5, 14.5, 1.1, 0, 'col'), (11.5, 26.5, 1.2, 0, 'col'), (-6.5, 27.2, .9, 0, 'col')]
 
 
