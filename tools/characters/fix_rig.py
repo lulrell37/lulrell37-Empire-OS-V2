@@ -6,6 +6,7 @@
 import bpy, sys, bmesh
 from mathutils import kdtree
 IN, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+OWN = "--own-weights" in sys.argv   # built with the body's own weights ("weights": "mh"): leg wear already follows the legs
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=IN)
 for o in [o for o in bpy.data.objects if o.type == 'MESH' and not o.vertex_groups]:
@@ -41,7 +42,7 @@ LOWER = 0.5 * HMAX   # only the legs and feet take the body's weights (tops keep
 # clothes etc follow the body
 for o in list(bpy.data.objects):
     # only leg wear (pants, shoes...) follows the body's legs: a skirt hem between the legs would split into shreds when each vertex picks a different leg
-    if o.type != 'MESH' or o is body or not any(k in o.name.lower() for k in ('pant', 'trouser', 'jean', 'legging', 'shoe', 'boot', 'flat', 'heel', 'sneaker', 'sock', 'short', 'uggs', 'ugg')): continue
+    if OWN or o.type != 'MESH' or o is body or not any(k in o.name.lower() for k in ('pant', 'trouser', 'jean', 'legging', 'shoe', 'boot', 'flat', 'heel', 'sneaker', 'sock', 'short', 'uggs', 'ugg')): continue
     bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
     kd = kdtree.KDTree(len(bm.verts))
     for v in bm.verts: kd.insert(body.matrix_world @ v.co, v.index)
@@ -122,4 +123,4 @@ for o in bpy.data.objects:
     if o.type in ('MESH', 'ARMATURE'): o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=False, export_skins=True,
                           export_apply=False, export_image_format='AUTO', export_image_quality=88, export_yup=True,
-                          export_vertex_color='ACTIVE')  # A.R.A. v2 carries her makeup as vertex colour; others have none
+                          export_vertex_color='ACTIVE', export_extras=OWN)  # A.R.A. v2 carries her makeup as vertex colour; others have none

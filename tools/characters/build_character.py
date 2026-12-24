@@ -96,7 +96,7 @@ def find_mhmat(folder, prefer=None):
         return os.path.join(folder, prefer + ".mhmat")
     return os.path.join(folder, sorted(names)[0]) if names else None
 
-def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=None, spec=0.3, max_px=1024, flat=False, opacity=None):
+def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=None, spec=0.3, max_px=1024, flat=False, opacity=None, recolor=None):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = rough
@@ -117,6 +117,11 @@ def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=N
         img = bpy.data.images.load(tex); img.name = os.path.basename(tex)
         if max(img.size) > max_px:
             r = max_px / max(img.size); img.scale(int(img.size[0]*r), int(img.size[1]*r))
+        if recolor:
+            recolor_image(img, recolor)
+            img.name = CID + "_" + img.name   # the game shares pictures by name: a dyed one must never stand in for the plain one, or another person's
+            if alpha:
+                img.pack(); img.filepath_raw = "//" + img.name   # else the _lod copy, scaled down later, goes back to the undyed file on disk
         if not alpha:
             j = os.path.join(bpy.app.tempdir, os.path.splitext(img.name)[0] + "_%d.jpg" % len(bpy.data.images))
             img.file_format = 'JPEG'; img.filepath_raw = j; img.save(); img.reload()
@@ -139,11 +144,104 @@ def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=N
     mat.use_backface_culling = not alpha
     return mat
 
+def recolor_image(img, rules):
+    # "recolor": [{"from": [r,g,b], "tol": t, "to": [r,g,b]}, ...]  dyes one cloth of a garment (0-255 screen colours): every pixel within
+    # `tol` of `from` takes the new colour and keeps its own light and dark, so the weave stays and the shirt, tie and buttons on the
+    # same picture are left alone. No "from" = the whole picture (hair).
+    import numpy as np
+    w, h = img.size; px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(-1, 4)
+    src = px[:, :3].copy(); lum = src @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    for r in rules:
+        to = np.array(r["to"], dtype=np.float32) / 255
+        if "grey" in r:   # every colourless pixel up to that brightness (flecked cloth), leaving the white shirt and the coloured tie
+            m = (src.max(1) - src.min(1) < r.get("sat", 0.14)) & (lum < r["grey"] / 255)
+        elif "from" in r:
+            m = np.linalg.norm(src - np.array(r["from"], dtype=np.float32) / 255, axis=1) < r.get("tol", 40) / 255
+        else:
+            m = px[:, 3] > 0.05
+        if not m.any():
+            raise RuntimeError("recolor: nothing in %s is near %s" % (img.name, r.get("from")))
+        k = np.clip(lum[m] / max(float(lum[m].mean()), 1e-3), 0.35, 2.2) ** r.get("contrast", 1.0)
+        px[m, :3] = np.clip(to[None, :] * k[:, None], 0, 1)
+        print("RECOLOR", img.name, r["to"], "%.1f%%" % (100 * m.mean()))
+    img.pixels.foreach_set(px.ravel()); img.update()
+
 def set_mat(obj, mat):
     obj.data.materials.clear(); obj.data.materials.append(mat)
 
+# ---------------------------------------------------------------- the body's own joint weights ("weights": "mh", 2026-12-24)
+# By default every vertex takes the weights of the nearest point of the game's mannequin. A body broader or heavier than it (Bruce's
+# shoulders) then has upper-arm cloth that belongs to the collar bone: the arm goes down and a puffed ball stays up at the shoulder.
+# "mh" uses MakeHuman's own weights, painted for this very mesh with the same bone names, and garments take them through their fit.
+RIG = None
+def own_rig(h):
+    global RIG
+    RIG = HS.add_builtin_rig(h, "game_engine")
+    return RIG
+
+def own_weights(h, o, path):
+    from bl_ext.user_default.mpfb.entities.clothes.mhclo import Mhclo
+    from bl_ext.user_default.mpfb.services.clothesservice import ClothesService
+    m = Mhclo(); m.load(path)
+    if len(m.verts) != len(o.data.vertices):
+        raise RuntimeError("weights: %s has %d vertices, its fit %d" % (o.name, len(o.data.vertices), len(m.verts)))
+    ClothesService.interpolate_weights(h, o, RIG, m)
+
+def match_rest(parts, ual):
+    # Turn the legs and arms so they point exactly the way the game skeleton's do at rest: a clip only turns bones from there, so a
+    # body built with its feet apart stood with its feet apart for ever (and its hands inside its trousers). Feet stay flat.
+    def head(a, n):
+        b = a.pose.bones[n]; return a.matrix_world @ b.head
+    def up():
+        bpy.context.view_layer.update()
+    act(RIG); inv = RIG.matrix_world.inverted()
+    feet = {s: RIG.pose.bones["foot_" + s].matrix.to_quaternion() for s in "lr"}
+    for s in "lr":
+        for n, c in (("thigh", "calf"), ("calf", "foot"), ("upperarm", "lowerarm"), ("lowerarm", "hand"), ("hand", "middle_01")):
+            up(); a, b = n + "_" + s, c + "_" + s
+            cur = (head(RIG, b) - head(RIG, a)).normalized(); tgt = (head(ual, b) - head(ual, a)).normalized()
+            q = cur.rotation_difference(tgt); p = head(RIG, a)
+            T = mathutils.Matrix.Translation
+            pb = RIG.pose.bones[a]
+            pb.matrix = inv @ T(p) @ q.to_matrix().to_4x4() @ T(-p) @ RIG.matrix_world @ pb.matrix
+            print("REST %s %.1f deg" % (a, math.degrees(q.angle)))
+        # the palm turns with the mannequin's too (measured across the knuckles); the forearm takes half the turn, as a real one does
+        up(); ax = (head(RIG, "middle_01_" + s) - head(RIG, "hand_" + s)).normalized()
+        flat = lambda v: (v - ax * v.dot(ax)).normalized()
+        u = flat(head(RIG, "pinky_01_" + s) - head(RIG, "index_01_" + s)); v = flat(head(ual, "pinky_01_" + s) - head(ual, "index_01_" + s))
+        roll = math.atan2(u.cross(v).dot(ax), u.dot(v)); print("REST palm_%s %.1f deg" % (s, math.degrees(roll)))
+        for n in ("lowerarm_" + s, "hand_" + s):
+            up(); p = head(RIG, n); axn = ax if n[0] == "h" else (head(RIG, "hand_" + s) - p).normalized()
+            pb = RIG.pose.bones[n]; T = mathutils.Matrix.Translation
+            pb.matrix = inv @ T(p) @ mathutils.Matrix.Rotation(roll / 2, 4, axn) @ T(-p) @ RIG.matrix_world @ pb.matrix
+        up(); pb = RIG.pose.bones["foot_" + s]
+        pb.matrix = mathutils.Matrix.Translation(pb.matrix.to_translation()) @ feet[s].to_matrix().to_4x4()
+    up()
+    for o in parts:
+        act(o)
+        for m in [m for m in o.modifiers if m.type == 'ARMATURE']:
+            o.modifiers.remove(m)
+        m = o.modifiers.new("rest", 'ARMATURE'); m.object = RIG
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    return {b.name: head(RIG, b.name) for b in RIG.pose.bones}
+
+def fit_joints(arm, joints):
+    # Every joint of the game's skeleton goes inside this body's own limb (as A.R.A.'s are, ara_hq/to_game.py): positions only, so every
+    # clip still plays; the pelvis and the root stay, the clips key those. The body is marked "fitted" so the game leaves the joints alone.
+    joints = {("Head" if k == "head" else k): v for k, v in joints.items() if k not in ("Root", "pelvis")}
+    act(arm); bpy.ops.object.mode_set(mode='EDIT'); eb = arm.data.edit_bones; inv = arm.matrix_world.inverted()
+    for b in eb: b.use_connect = False
+    was = [(b.name, b.head.copy(), b.tail.copy(), b.roll, b.parent.name if b.parent else "") for b in eb]; shift = {}; far = 0
+    for n, hd, tl, ro, par in was:   # parents first; a joint with none of its own (finger tips) moves with its parent
+        shift[n] = inv @ joints[n] - hd if n in joints else (shift.get(par) or mathutils.Vector()) if n not in ("root", "pelvis") else mathutils.Vector()
+    for n, hd, tl, ro, par in was:
+        b = eb[n]; b.head = hd + shift[n]; b.tail = tl + shift[n]; b.roll = ro
+        d = (arm.matrix_world.to_3x3() @ shift[n]).length
+        if n[-2:] != "_r" and n in ("thigh_l", "calf_l", "foot_l", "spine_03", "Head", "upperarm_l", "hand_l"): print("JOINT %s moved %.1f cm" % (n, d * 100))
+    bpy.ops.object.mode_set(mode='OBJECT')
+
 # ---------------------------------------------------------------- assets
-def add_asset(h, sub, name, kind, tint=None, alpha=False, mat_name=None, rough=0.6, spec=0.3, flat=False, mat_key=None, opacity=None):
+def add_asset(h, sub, name, kind, tint=None, alpha=False, mat_name=None, rough=0.6, spec=0.3, flat=False, mat_key=None, opacity=None, recolor=None):
     path = asset_dir(sub, name)
     o = HS.add_mhclo_asset(path, h, asset_type=kind, subdiv_levels=0, set_up_rigging=False)
     mh = find_mhmat(os.path.dirname(path), mat_name)
@@ -151,8 +249,10 @@ def add_asset(h, sub, name, kind, tint=None, alpha=False, mat_name=None, rough=0
         import glob
         c = [f for f in glob.glob(os.path.join(os.path.dirname(path), '**', '*.mhmat'), recursive=True) if mat_key in f]
         mh = c[0] if c else mh
-    set_mat(o, make_material(sub + "_" + name, mh, tint=tint, alpha=alpha, rough=rough, spec=spec, flat=flat, opacity=opacity))
+    set_mat(o, make_material(sub + "_" + name, mh, tint=tint, alpha=alpha, rough=rough, spec=spec, flat=flat, opacity=opacity, recolor=recolor))
     o.name = sub + "_" + name
+    if RIG:
+        own_weights(h, o, path)
     return o
 
 def build():
@@ -163,6 +263,8 @@ def build():
     skin_dir = os.path.dirname(AS.find_asset_absolute_path(s["skin"] + ".mhmat", asset_subdir="skins"))
     set_mat(h, make_material("skin", os.path.join(skin_dir, s["skin"] + ".mhmat"), tint=s.get("skinTint"), rough=0.55, spec=0.35, max_px=4096))  # full res for the close-up copy; the _lod copy is cut to 512 at export
     # make-up / lips are part of the photo's look (A.I.S.H.A.'s red lipstick etc.) via the skin choice
+    if s.get("weights") == "mh":
+        own_rig(h)
     parts = [h]
     eye = add_asset(h, "eyes", "low-poly", "Eyes")
     emat = AS.find_asset_absolute_path(s.get("eyes", "brown") + ".mhmat", asset_subdir="eyes")
@@ -170,11 +272,11 @@ def build():
     parts.append(add_asset(h, "eyebrows", s.get("brows", "eyebrow001"), "Eyebrows", tint=s.get("browTint", (0.05, 0.03, 0.02)), alpha=True))
     parts.append(add_asset(h, "eyelashes", s.get("lashes", "eyelashes01"), "Eyelashes", alpha=True))
     if s.get("hair"):
-        parts.append(add_asset(h, "hair", s["hair"], "Hair", tint=s.get("hairTint"), alpha=True, rough=0.45, mat_key=s.get("hairMat")))
+        parts.append(add_asset(h, "hair", s["hair"], "Hair", tint=s.get("hairTint"), alpha=True, rough=s.get("hairRough", 0.45), mat_key=s.get("hairMat"), recolor=[{"to": s["hairColor"]}] if s.get("hairColor") else None))
     body_span(h)   # measured before any garment hides skin (shoes hide the soles), as body_span's own note says
     for c in s.get("clothes", []):
         o = add_asset(h, "clothes", c["name"], "Clothes", tint=c.get("tint"), mat_name=c.get("mat"),
-                      alpha=c.get("alpha", False), rough=c.get("rough", 0.7), flat=c.get("flat", False), opacity=c.get("opacity"))
+                      alpha=c.get("alpha", False), rough=c.get("rough", 0.7), flat=c.get("flat", False), opacity=c.get("opacity"), recolor=c.get("recolor"))
         shape_garment(h, o, c, s)
         z0, z1 = body_span(h); ws = [(o.matrix_world @ v.co).z for v in o.data.vertices]
         if ws:
@@ -206,7 +308,7 @@ def _in_group(h, vg):
 
 def shape_garment(h, o, c, s):
     import time; _t = time.time()
-    if not any(k in c for k in ("keep", "bodyKeep", "bodyKeepX", "bodyHide", "skinTop", "tuck")):
+    if not any(k in c for k in ("keep", "bodyKeep", "bodyKeepX", "bodyHide", "skinTop", "tuck", "waist")):
         return
     import bmesh
     bpy.context.view_layer.update()   # a just-added asset's matrix_world is stale until the scene updates
@@ -260,6 +362,10 @@ def shape_garment(h, o, c, s):
         bad = [v for v in bm.verts if not (lo <= (mw @ v.co).z <= hi)]
         bmesh.ops.delete(bm, geom=bad, context='VERTS')
         bm.to_mesh(o.data); bm.free(); o.data.update()
+    if "waist" in c:
+        # "waist": [full, free, gap]  trousers under a loose jumper: from `free` up to `full` the waistband closes onto the body, so it
+        # stays inside the jumper instead of showing through it (the reverse of "tuck")
+        tuck_garment(h, o, c["waist"], z0, H, up=True)
     if "tuck" in c:
         tuck_garment(h, o, c["tuck"], z0, H)
     if "skinTop" in c:
@@ -316,16 +422,18 @@ def hide_under(h, o, lo, hi, margin):
 #                         pull fades to nothing at `free`. The garment's cut hem then sits inside the tight skirt drawn over it
 #                         (before, a loose shirt cut at the waist flared out over the skirt as a ragged frill), and the shirt
 #                         follows the waist into the hips the way a tucked, fitted shirt does.
-def tuck_garment(h, o, tk, z0, H):
+def tuck_garment(h, o, tk, z0, H, up=False):
     from mathutils import kdtree
     full, free, gap = z0 + tk[0] * H, z0 + tk[1] * H, tk[2]
-    if free <= full:
+    if (free <= full) != up:
         raise RuntimeError("tuck: free (%s) must be above full (%s)" % (tk[1], tk[0]))
     bpy.context.view_layer.update()
     hw, hn = h.matrix_world, h.matrix_world.to_3x3()
     # only the body's torso band can receive a tucked shirt (never an arm or a hand: the T-pose arms are out at the sides)
     pts = [(hw @ v.co, (hn @ v.normal).normalized()) for v in h.data.vertices]
-    band = [i for i, (p, n) in enumerate(pts) if full - 0.15 * H <= p.z <= free + 0.05 * H and abs(p.x) < 0.11 * H]
+    lo, hi = min(full, free), max(full, free) + (0.08 * H if up else 0)
+    skin = 13380 if up else len(pts)   # MakeHuman's own skin comes first; its helper shapes (tights, skirt) after it stand off the body
+    band = [i for i, (p, n) in enumerate(pts) if i < skin and lo - 0.15 * H <= p.z <= hi + 0.05 * H and abs(p.x) < 0.11 * H]
     if not band:
         return 0
     kd = kdtree.KDTree(len(band))
@@ -335,9 +443,9 @@ def tuck_garment(h, o, tk, z0, H):
     ow = o.matrix_world; oi = ow.inverted(); moved = 0
     for v in o.data.vertices:
         p = ow @ v.co
-        if p.z >= free:
+        if (p.z <= free) if up else (p.z >= free):
             continue
-        t = 1.0 if p.z <= full else (free - p.z) / (free - full)
+        t = 1.0 if ((p.z >= full) if up else (p.z <= full)) else (free - p.z) / (free - full)
         t = t * t * (3 - 2 * t)
         q, k, _ = kd.find(p)
         bp, bn = pts[band[k]]
@@ -357,11 +465,15 @@ def bbox(o):
 
 def fit_and_skin(h, parts):
     # helper geometry stays until every asset is fitted (eyes / shoes reference it)
-    act(h)
+    joints = {}; act(h)
     for m in list(h.modifiers):
         if m.type == 'MASK':
             bpy.ops.object.modifier_apply(modifier=m.name)
-    h.vertex_groups.clear()
+    if RIG:
+        for g in [g for g in h.vertex_groups if g.name not in RIG.data.bones]:
+            h.vertex_groups.remove(g)
+    else:
+        h.vertex_groups.clear()
     # load the game's own rig + body as the weight reference
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=UAL)
@@ -371,6 +483,8 @@ def fit_and_skin(h, parts):
     for o in new:
         if o.type not in ('ARMATURE',) and o is not ref:
             bpy.data.objects.remove(o)
+    if RIG:
+        bpy.context.view_layer.update(); joints = match_rest(parts, arm)
     rmin, rmax = bbox(ref)
     bmin, bmax = bbox(h)
     hmult = SPEC.get("height", 1.0)
@@ -389,21 +503,33 @@ def fit_and_skin(h, parts):
     for o in parts:
         o.location = off
     bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+    if RIG:
+        fit_joints(arm, {k: v * sc + off for k, v in joints.items()}); h["fitted"] = 1
     # weights: nearest face of the game's own body, per vertex
     for o in parts:
         act(o)
-        for vg in ref.vertex_groups:
-            o.vertex_groups.new(name=vg.name)
-        m = o.modifiers.new("dt", 'DATA_TRANSFER')
-        m.object = ref; m.use_vert_data = True; m.data_types_verts = {'VGROUP_WEIGHTS'}
-        m.vert_mapping = 'POLYINTERP_NEAREST'
-        bpy.ops.object.datalayout_transfer(modifier=m.name)
-        bpy.ops.object.modifier_apply(modifier=m.name)
+        if RIG:
+            for a, b in (("head", "Head"), ("Root", "root")):
+                if a in o.vertex_groups: o.vertex_groups[a].name = b
+            for vg in ref.vertex_groups:
+                if vg.name not in o.vertex_groups: o.vertex_groups.new(name=vg.name)
+            bare = [v.index for v in o.data.vertices if not any(g.weight > 1e-4 for g in v.groups)]
+            if bare: raise RuntimeError("weights: %d vertices of %s follow no bone" % (len(bare), o.name))
+        else:
+            for vg in ref.vertex_groups:
+                o.vertex_groups.new(name=vg.name)
+            m = o.modifiers.new("dt", 'DATA_TRANSFER')
+            m.object = ref; m.use_vert_data = True; m.data_types_verts = {'VGROUP_WEIGHTS'}
+            m.vert_mapping = 'POLYINTERP_NEAREST'
+            bpy.ops.object.datalayout_transfer(modifier=m.name)
+            bpy.ops.object.modifier_apply(modifier=m.name)
         bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
         bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
         o.parent = arm
         am = o.modifiers.new("Armature", 'ARMATURE'); am.object = arm
     bpy.data.objects.remove(ref)
+    if RIG:
+        bpy.data.objects.remove(RIG)
     return arm
 
 def export(arm, parts, path, lod):
@@ -427,7 +553,7 @@ def export(arm, parts, path, lod):
                 r = 512 / max(img.size); img.scale(int(img.size[0]*r), int(img.size[1]*r))
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
                               export_animations=False, export_skins=True, export_apply=False,
-                              export_image_format='AUTO', export_image_quality=88, export_yup=True, export_cameras=False, export_lights=False)
+                              export_image_format='AUTO', export_image_quality=88, export_yup=True, export_cameras=False, export_lights=False, export_extras=bool(RIG))
 
 if os.environ.get("CHAR_LIB"):  # imported by another builder (build_ara_v2.py): functions only
     pass

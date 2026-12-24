@@ -885,6 +885,14 @@ His words: "Also give aisha an apartment in the city too. Take her out the offic
 Only MOVED on 2026-12-22, never rebuilt; wrongly told him they were done. Batcave (`places_a.js` buildCave) is still box rock walls, cone stalagmites, a box Batmobile, plain
 suit cases, and the sky shows over it. The manor (`estates.js`) is one hall with no other rooms, block hedges and lamps, a fairy-tale castle roof. Pictures: `shot-wayne.mjs`.
 
+## THE MANOR AND THE BATCAVE LIKE THE ACTUAL ONES (owner, 2026-12-24) [IN PROGRESS, before apartments]
+"the manor and batcave need to be like the actual manor and batcave. look up what you need." This replaces "our own design" for these two places (models are still built by us, no copied files).
+Looked up (Wikipedia Batcave / Wayne Manor, dc.com trophies, ifanboy history; pictures of the comics' house and of the houses in the films):
+- Manor: Gothic, grey stone, sharp straight gables, a big square battlemented tower, a round turret with a cone roof, tall chimneys, mullioned windows, a rough stone wall round the grounds, gate piers with
+  the WAYNE name; inside the two-storey hall with its gallery, the study with the grandfather clock (10:47, the time his parents died), portrait of Thomas and Martha, the piano, a bust of Shakespeare.
+- Cave: stairs cut in the rock down from the clock; decks and bridges over deep water; the computer on its own raised deck; the car on a turntable over the drop, out through the waterfall; suits in glass;
+  Robin's case ("A GOOD SOLDIER"); the full size mechanical T-rex, the giant penny, the giant Joker card; lab, medical bay, gym, workshop; the river dock and boat, the plane; bats, stalactites.
+
 ## The city apartments: four different buildings, all fancy (owner, 2026-12-23) [TO DO]
 "Dont have them all in the sam building but they all can have fancy apartments": A.R.A., A.I.S.H.A., Koby (India, Isaiah), DeAndre (Kiara, Amara). Each in its OWN building in the city
 (own lobby, look and view), every one a fancy apartment, each to its owner's taste.
