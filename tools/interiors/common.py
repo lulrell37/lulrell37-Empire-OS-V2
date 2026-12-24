@@ -904,6 +904,36 @@ def blender_to_gltf(p):
     return [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
 
 
+# small loose things a decimator eats first (a window box went to a bare brown plank from across the street, 2026-12-24): material -> (keep one face in n, grow it by)
+SPECKS = {}
+
+
+def _take_specks(lod):
+    """Lift the SPECKS faces out of the plain copy, thinned and grown to cover as much; they go back after it is decimated."""
+    want = {i: SPECKS[s.material.name.split('.')[0]] for i, s in enumerate(lod.material_slots) if s.material and s.material.name.split('.')[0] in SPECKS}
+    if not want:
+        return None
+    sp = dup(lod, 'specks')
+    for ob, mine in ((lod, False), (sp, True)):
+        bm = bmesh.new(); bm.from_mesh(ob.data); seen, drop = {}, []
+        for f in bm.faces:
+            w = want.get(f.material_index)
+            if not mine:
+                if w: drop.append(f)
+                continue
+            if not w: drop.append(f); continue
+            k = seen[f.material_index] = seen.get(f.material_index, -1) + 1
+            if k % w[0]: drop.append(f)
+        bmesh.ops.delete(bm, geom=drop, context='FACES')
+        if mine:
+            bmesh.ops.split_edges(bm, edges=bm.edges[:])
+            for f in bm.faces:
+                c, g = f.calc_center_median(), want[f.material_index][1]
+                for v in f.verts: v.co = c + (v.co - c) * g
+        bm.to_mesh(ob.data); bm.free(); ob.data.update()
+    return sp
+
+
 def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=None, cam=None):
     """Join, export full + LOD, render preview, update the catalog."""
     if os.environ.get('DEBUG_TRIS'):
@@ -942,6 +972,7 @@ def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=No
         preview = render_preview(ob, name, cam)
     # LOD
     lod = dup(ob, name + '_lod')
+    specks = _take_specks(lod)
     dm = lod.modifiers.new('dec', 'DECIMATE')
     dm.ratio = lod_ratio
     dm.use_collapse_triangulate = True
@@ -952,7 +983,9 @@ def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=No
         dm = lod.modifiers.new('dec', 'DECIMATE')
         dm.ratio = tris * 0.24 / lt
         lod = apply_mods(lod)
-        lt = tri_count(lod)
+    if specks:
+        lod = join([lod, specks], name + '_lod')
+    lt = tri_count(lod)
     _scale_images(512, 256)
     lodp = os.path.join(OUT_DIR, name + '_lod.glb')
     lsz = export_glb(lod, lodp, quality=75)

@@ -24,6 +24,9 @@ if not os.path.isdir(SURF):
     SURF = '/home/runner/workspace/scratch/office-look3/assets/city/surf'
 SERIF = '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'
 
+# a window box keeps its bloom on the plain copy too
+C.SPECKS.update({'lat_geranium': (9, 3.0), 'lat_geranium_pink': (9, 3.0), 'planter_leaf': (7, 2.5), 'shrub_leaf_lite': (7, 2.5)})
+
 
 def surf(name, d, **k):
     p = os.path.join(SURF, d)
@@ -661,7 +664,18 @@ def lat_oriel():
     P.append(box(M, 'dressed', (W + 0.24, 0.24, 0.2), (0, -0.08, 3.4), 0.03, 2))
     # the oriel at the right-hand corner: a corbelled round bay with six windows in three rows, a bell-shaped copper roof
     ox, oy, r = x1 - 0.55, -0.15, 1.35
-    P.append(turned(M, 'dressed', [(0.05, 2.1), (0.25, 2.3), (0.35, 2.5), (0.62, 2.65), (0.72, 2.9), (1.05, 3.05), (1.15, 3.3), (r + 0.06, 3.4), (r + 0.06, 3.62), (r, 3.66)], (ox, oy, 0), segs=28))
+    # its corbel: a carved drop, then five courses each stepping out over the last, eight scrolled consoles under the top slab
+    P.append(turned(M, 'dressed', [(0.0, 1.86), (0.06, 1.88), (0.085, 1.95), (0.06, 2.02), (0.05, 2.05), (0.13, 2.09), (0.17, 2.17), (0.16, 2.26), (0.10, 2.31)], (ox, oy, 0), segs=20))
+    for z, a0, a1, h in ((2.30, 0.20, 0.40, 0.21), (2.51, 0.44, 0.63, 0.21), (2.72, 0.67, 0.86, 0.21), (2.93, 0.90, 1.08, 0.20)):
+        P.append(turned(M, 'dressed', [(0.0, z)] + [(a0 + (a1 - a0) * math.sin(t), z + (h - 0.055) * (1 - math.cos(t))) for t in [math.pi / 2 * k / 7 for k in range(8)]], (ox, oy, 0), segs=40))
+        P.append(turned(M, 'dressed', [(0.0, z + h - 0.055), (a1 + 0.035, z + h - 0.055), (a1 + 0.035, z + h), (0.0, z + h)], (ox, oy, 0), segs=40))
+    P.append(turned(M, 'dressed', [(0.0, 3.13), (1.02, 3.13), (1.02, 3.40), (0.0, 3.40)], (ox, oy, 0), segs=40))
+    for k in range(12):
+        a = math.radians(-195 + 30 * k)
+        c = C.loft('con', [[(sx * 0.065, -(0.98 + d), z) for sx, d in ((-1, 0), (1, 0), (1, q), (-1, q))] for z, q in ((3.13, 0.05), (3.17, 0.13), (3.23, 0.17), (3.28, 0.24), (3.33, 0.37), (3.40, 0.39))], M['dressed'], smooth=False)
+        P.append(at(c, (ox, oy, 0), RZ(math.degrees(a) + 90)))
+    P.append(turned(M, 'dressed', [(0.0, 3.40), (r + 0.10, 3.40), (r + 0.10, 3.50), (0.0, 3.50)], (ox, oy, 0), segs=48))
+    P.append(turned(M, 'dressed', [(0.0, 3.50), (r + 0.055, 3.50), (r + 0.03, 3.55), (r + 0.045, 3.60), (r, 3.66), (0.0, 3.66)], (ox, oy, 0), segs=48))
     n = 12
     for z0, z1 in ((3.66, 6.1), (6.1, 8.5), (8.5, 10.7)):
         for k in range(n):

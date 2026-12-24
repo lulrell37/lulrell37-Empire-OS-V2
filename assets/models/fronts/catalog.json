@@ -6411,9 +6411,9 @@
       12.1
     ],
     "triangles": 27927,
-    "lodTriangles": 6143,
+    "lodTriangles": 5822,
     "bytes": 1736172,
-    "lodBytes": 583640,
+    "lodBytes": 582788,
     "description": "Latveria: arcaded house on the square",
     "anchors": {
       "origin": [
@@ -6421,8 +6421,7 @@
         0.0,
         5.483
       ]
-    },
-    "imp": "lat_arcade_imp.glb"
+    }
   },
   "lat_barn": {
     "file": "lat_barn.glb",
@@ -6454,9 +6453,9 @@
       12.268
     ],
     "triangles": 38225,
-    "lodTriangles": 8409,
+    "lodTriangles": 8168,
     "bytes": 2090020,
-    "lodBytes": 741528,
+    "lodBytes": 729100,
     "description": "Latveria: baroque townhouse",
     "anchors": {
       "origin": [
@@ -6464,8 +6463,7 @@
         0.0,
         5.0747
       ]
-    },
-    "imp": "lat_baroque_imp.glb"
+    }
   },
   "lat_barrels": {
     "file": "lat_barrels.glb",
@@ -6728,10 +6726,10 @@
       16.396,
       12.508
     ],
-    "triangles": 33123,
-    "lodTriangles": 7287,
-    "bytes": 1929556,
-    "lodBytes": 631904,
+    "triangles": 37175,
+    "lodTriangles": 7936,
+    "bytes": 2014804,
+    "lodBytes": 669992,
     "description": "Latveria: corner oriel house",
     "anchors": {
       "origin": [
@@ -6739,8 +6737,7 @@
         0.0,
         4.4542
       ]
-    },
-    "imp": "lat_oriel_imp.glb"
+    }
   },
   "lat_rock": {
     "file": "lat_rock.glb",
@@ -6899,9 +6896,9 @@
       12.833
     ],
     "triangles": 34558,
-    "lodTriangles": 7602,
+    "lodTriangles": 7049,
     "bytes": 2094848,
-    "lodBytes": 635620,
+    "lodBytes": 616968,
     "description": "Latveria: oak-framed merchant house",
     "anchors": {
       "origin": [
@@ -6909,8 +6906,7 @@
         0.0,
         4.3667
       ]
-    },
-    "imp": "lat_timber_imp.glb"
+    }
   },
   "lat_wall": {
     "file": "lat_wall.glb",

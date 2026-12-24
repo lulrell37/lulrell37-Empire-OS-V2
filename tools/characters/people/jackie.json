@@ -1,0 +1,270 @@
+{
+ "name": "Jackie",
+ "look": "owner's pictures 2026-12-24 (Drive Claude code/Jackie): warm tan skin with freckles, hazel almond eyes with a small wing, full arched brows, full lips, sculpted cheekbones and a tapered chin; long burgundy-red curls with darker roots, middle part; curvy figure; black-and-grey flower sleeve tattoo on her LEFT arm; thin gold chain with a heart. Black leggings, black boots. In the ad: Blessed Visionary Doves Fly tee",
+ "macro": {
+  "gender": 0.0,
+  "age": 0.46,
+  "muscle": 0.4,
+  "weight": 0.68,
+  "height": 0.48,
+  "proportions": 0.9,
+  "cupsize": 0.68,
+  "firmness": 0.8,
+  "caucasian": 0.6,
+  "asian": 0.1,
+  "african": 0.3
+ },
+ "targets": {
+  "torso/measure-shoulder-dist-decr": 0.35,
+  "breast/breast-trans-up": 0.4,
+  "breast/breast-dist-decr": 0.3,
+  "torso/measure-waist-circ-decr": 0.75,
+  "torso/measure-hips-circ-incr": 0.4,
+  "hip/hip-scale-horiz-incr": 0.15,
+  "hip/hip-scale-depth-incr": 0.2,
+  "buttocks/buttocks-volume-incr": 0.9,
+  "stomach/stomach-tone-incr": 0.7,
+  "legs/l-upperleg-fat-incr": 0.9,
+  "legs/r-upperleg-fat-incr": 0.9,
+  "legs/measure-thigh-circ-incr": 0.75,
+  "legs/l-lowerleg-fat-incr": 0.35,
+  "legs/r-lowerleg-fat-incr": 0.35,
+  "head/head-oval": 0.7,
+  "head/head-fat-decr": 0.25,
+  "head/head-scale-horiz-decr": 0.65,
+  "head/head-invertedtriangular": 0.55,
+  "head/head-scale-vert-incr": 0,
+  "chin/chin-width-decr": 0.6,
+  "chin/chin-prominent-incr": 0.15,
+  "chin/chin-bones-decr": 0.35,
+  "cheek/l-cheek-bones-incr": 0.5,
+  "cheek/r-cheek-bones-incr": 0.5,
+  "cheek/l-cheek-volume-decr": 0.1,
+  "cheek/r-cheek-volume-decr": 0.1,
+  "mouth/mouth-lowerlip-volume-incr": 0.6,
+  "mouth/mouth-upperlip-volume-incr": 0.6,
+  "mouth/mouth-lowerlip-height-incr": 0.3,
+  "mouth/mouth-upperlip-height-incr": 0.25,
+  "mouth/mouth-cupidsbow-incr": 0.5,
+  "mouth/mouth-scale-horiz-incr": 0.75,
+  "mouth/mouth-trans-forward": 0.1,
+  "nose/nose-scale-horiz-decr": 0.05,
+  "nose/nose-point-width-decr": 0,
+  "nose/nose-hump-decr": 0.4,
+  "nose/nose-width1-decr": 0.15,
+  "nose/nose-width2-decr": 0.1,
+  "nose/nose-nostrils-width-decr": 0,
+  "nose/nose-point-up": 0.15,
+  "eyebrows/eyebrows-angle-up": 0.2,
+  "eyebrows/eyebrows-trans-up": 0,
+  "eyes/l-eye-scale-incr": 0.75,
+  "eyes/r-eye-scale-incr": 0.75,
+  "eyes/l-eye-corner2-up": 0.8,
+  "eyes/r-eye-corner2-up": 0.8,
+  "eyes/l-eye-corner1-down": 0.15,
+  "eyes/r-eye-corner1-down": 0.15,
+  "eyes/l-eye-height2-decr": 0.4,
+  "eyes/r-eye-height2-decr": 0.4,
+  "eyes/l-eye-eyefold-down": 0.45,
+  "eyes/r-eye-eyefold-down": 0.45,
+  "neck/neck-double-decr": 0.5,
+  "eyes/l-eye-height1-decr": 0.15,
+  "eyes/r-eye-height1-decr": 0.15,
+  "eyes/l-eye-height3-decr": 0.2,
+  "eyes/r-eye-height3-decr": 0.2,
+  "nose/nose-scale-vert-decr": 0.3,
+  "chin/chin-height-decr": 0.75,
+  "eyes/l-eye-trans-out": 0.25,
+  "eyes/r-eye-trans-out": 0.25,
+  "chin/chin-jaw-drop-decr": 0.5,
+  "mouth/mouth-trans-up": 0.6
+ },
+ "brows": "eyebrow010",
+ "lashes": "eyelashes04",
+ "teeth": "teeth_base",
+ "expression": {
+  "eye-left-closure": 0.2,
+  "eye-right-closure": 0.2
+ },
+ "expression_set": "caucasian",
+ "skin": {
+  "asset": "young_caucasian_female2",
+  "tint": [
+   0.7,
+   0.47,
+   0.34
+  ],
+  "lips": [
+   0.46,
+   0.235,
+   0.2
+  ],
+  "nails": [
+   0.9,
+   0.7,
+   0.68
+  ],
+  "SSS strength": 0.13,
+  "Roughness": 0.42,
+  "lip_rough": 0.28,
+  "lip_coat": 0.3,
+  "lip_pore": 0.12,
+  "shown": [
+   0.42,
+   0.24,
+   0.15
+  ]
+ },
+ "eyes": {
+  "IrisMajorColor": [
+   0.27,
+   0.2,
+   0.09,
+   1
+  ],
+  "IrisMinorColor": [
+   0.15,
+   0.1,
+   0.04,
+   1
+  ],
+  "IrisSection4Color": [
+   0.03,
+   0.022,
+   0.012,
+   1
+  ],
+  "EyeWhiteColor": [
+   0.92,
+   0.9,
+   0.87,
+   1
+  ],
+  "PupilSize": 0.36
+ },
+ "hair": {
+  "style": "long",
+  "length": 0.56,
+  "part": 0.0,
+  "wave": 0.0105,
+  "wavelen": 0.04,
+  "hairline": 0.058,
+  "hairline_drop": 8.5,
+  "strands": 36000,
+  "rgb": [
+   0.03,
+   0.008,
+   0.009
+  ],
+  "color": [
+   0.085,
+   0.0025,
+   0.008
+  ],
+  "root": [
+   0.012,
+   0.003,
+   0.004
+  ],
+  "curl_from": 0.045,
+  "points": 64,
+  "lift": 0.7,
+  "clump": 0.78,
+  "crown": 0.012,
+  "behind": 0.65
+ },
+ "pose": {
+  "arm_out": 0.28,
+  "shoulder_drop": 0.28,
+  "fore": 0.12,
+  "foot": 30,
+  "sole": 0.03,
+  "leg": 0.0,
+  "shin": 0.0
+ },
+ "wear": [
+  {
+   "kind": "tee",
+   "color": [
+    0.006,
+    0.006,
+    0.0065
+   ],
+   "print": "doves_fly.png",
+   "print_w": 0.34,
+   "print_ratio": 1.171,
+   "print_top": 0.07,
+   "neck": -0.02
+  },
+  {
+   "kind": "leggings",
+   "color": [
+    0.006,
+    0.006,
+    0.007
+   ]
+  },
+  {
+   "kind": "boots",
+   "color": [
+    0.008,
+    0.008,
+    0.009
+   ]
+  },
+  {
+   "kind": "necklace",
+   "drop": 0.07
+  }
+ ],
+ "makeup": {
+  "smoke": [
+   0.13,
+   0.06,
+   0.04
+  ],
+  "smoke_k": 0.75,
+  "wing": 0.9,
+  "lower": 0,
+  "brow": [
+   0.02,
+   0.011,
+   0.009
+  ],
+  "brow_k": 0.9,
+  "brow_z": -0.003,
+  "brow_flat": 0.9,
+  "brow_full": 0.98,
+  "contour": [
+   0.25,
+   0.12,
+   0.075
+  ],
+  "contour_k": 0.28,
+  "blush": [
+   0.52,
+   0.2,
+   0.15
+  ],
+  "lipline": [
+   0.24,
+   0.1,
+   0.08
+  ],
+  "lip_k": 0.55,
+  "glow": [
+   0.85,
+   0.6,
+   0.42
+  ],
+  "glow_k": 0.22,
+  "nails": [
+   0.85,
+   0.6,
+   0.6
+  ],
+  "nail_len": 0.012,
+  "freckles": 2.0,
+  "brow_paint_only": 1
+ }
+}

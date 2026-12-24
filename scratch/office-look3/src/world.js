@@ -36,7 +36,7 @@ export const MARINA=(()=>{const x0=Math.max(...BRIDGES.map(b=>b.x+b.hw))+10;let 
 export let NET=null;
 export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MARINA.dockX1)return MARINA.deck;for(const b of BRIDGES){const dx=Math.abs(x-b.x);if(dx<b.hw&&z>BRIDGE_SPAN.z0&&z<BRIDGE_SPAN.z1){return bridgeY(z)+(b.model==='causeway'&&dx>6.25?.15:0);}}   // the causeway's sidewalks stand a kerb above its road
   if(x<-240&&x>-780&&z>104&&z<318)return airportY(x,z);if(x<-925&&x>-1150&&z>-90&&z<112)return westgateY(x,z);if(x<-325&&x>-525&&z>-262&&z<-92)return universityY(x,z);if(x>888&&x<1152&&z>108&&z<404)return portY(x,z);if(x>GT.box[0]&&x<GT.box[2]&&z>GT.box[1]&&z<GT.box[3])return gothamY(x,z);if(x>SV.box[0]&&x<SV.box[2]&&z>SV.box[1]&&z<SV.box[3])return savageY(x,z);if(z>1400)return x>EB.box[0]&&x<EB.box[2]?beachY(x,z):0;if(x>FT.box[0]&&x<FT.box[2]&&z>FT.box[1]&&z<FT.box[3])return fortY(x,z);if(x>LK.box[0]&&x<LK.box[2]&&z>LK.box[1]&&z<LK.box[3])return lakesideY(x,z);
-  if(z<-2895&&x>830&&x<1250)return marchY(x,z);if(x>LVW[0]&&x<LVW[2]&&z>LVW[1]&&z<LVW[3])return latvY(x,z);
+  if(z<-2895&&x>440&&x<1640)return marchY(x,z);if(x>LVW[0]&&x<LVW[2]&&z>LVW[1]&&z<LVW[3])return latvY(x,z);
   if(x>-1040&&x<-972&&z>-870&&z<-802){const y=dionY(x,z);if(y!=null)return y;}
   if(x>-1051&&x<-1008&&z>-1128&&z<-1088){const y=jackieY(x,z);if(y!=null)return y;}
   if(x>-1083&&x<-1039&&z>-597&&z<-556){const y=clubY(x,z);if(y!=null)return y;}

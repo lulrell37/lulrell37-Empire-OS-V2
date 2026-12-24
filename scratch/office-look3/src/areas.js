@@ -41,7 +41,7 @@ export const AREAS={
   // out to sea, by boat off the end of Empire Pier (2026-12-23, savagePlan.js): walked only in savagePlay.js
   savage:    {name:'The Savage Land',sub:'Nobody is coming. Pick up a stone',box:[2230,2060,3070,2700],entry:{x:2329,z:2440,yaw:Math.PI/2},color:'#6fbf5a'},
   // beyond the castle's back wall (2026-12-23, marchesPlan.js): walked only in questPlay.js, in by the postern
-  marches:   {name:'The Marches',   sub:'Drowned Hallow · the quarry · the abbey · Thornhold',box:[830,-3330,1250,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
+  marches:   {name:'The Marches',   sub:'The Weeping Fen · the White Reach · the Cinder Waste · Thornhold',box:[440,-4080,1640,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
   latveria:  {name:'Latveria',      sub:'Doomstadt · King\'s Square · Castle Doom',box:[690,-2750,1190,-2140],entry:{x:940,z:-2178,yaw:Math.PI},  color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
