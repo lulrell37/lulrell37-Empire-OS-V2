@@ -50,7 +50,7 @@ export function flamingoPlan(){const H=3.86,U2=4.2,HU=2.95,X=14,Z=11,B=7.75,W='#
     // the baths: a tub under the wall, basin, toilet
     for(const [x0,x1,z0,z1,q] of [[1.7,4.6,c1,4.3,1],[-X,-11,c1,4.3,-1],[11,X,c1,4.3,1],[-X,-11,-4.2,c0,-1],[11,X,-4.2,c0,1]]){const far=z0>0?z1:z0,ff=z0>0?'n':'s',nr=z0>0?z0:z1;F.tub((x0+x1)/2+q*.3,far,ff);F.toilet(q>0?x1:x0,z0>0?2.2:-2.2,q>0?'w':'e');F.sink(q>0?x1-.6:x0+.6,nr,z0>0?'s':'n');}
     art('fdFan',0,c1,'n',1.25);for(const x of [-9.6,9.6]){art('unPaint'+(x<0?2:3),x,c1,'n',1.1);}for(const [x,z,f] of [[-12.4,c0,'s'],[2.4,c0,'s'],[12,c0,'s']])art('unPaint1',x,z,f,1.1);wall('console',-10.6,c0,'s',1.3,.45);
-    F.set(-1.6,-7,'w').p('unPaint4',0,.05,0,1.1);put('fdTorch',-2.0,-10.5);blk(-2,-10.5,.42,.42);put('fdSofa',-3.0,-10.4,0);blk(-3.0,-10.4,2.0,1.0);
+    F.set(-1.6,-7,'w').p('unPaint4',0,.05,0,1.1);put('fdTorch',-2.0,-10.5);blk(-2,-10.5,.42,.42);put('fdChair',-3.2,-10.35,.15);blk(-3.2,-10.35,.8,.8);
     for(const x of [-.55,1.3])wall('shelves3',x,-Z,'s',1.1,.55);wall('unWash',3.2,-3.4,'w',.7,.78);wall('unWash',3.2,-4.2,'w',.7,.78);}
   const mk=(R,op,Fl,h,y,s=[])=>{const {walls:w,lost}=walls(R,op);for(const q of w)for(const k of q.open||[])if(k.kind==='pass'&&y===0)k.h=3.1;return [{y,h,rooms:R,walls:w,stairs:s,items:Fl.items,blocks:Fl.blocks,uses:Fl.uses},lost];},[f0,l0]=mk(g,go,G,H,0,[st]),[f1,l1]=mk(u,uo,F,HU,U2);
   return {cell:.25,floors:[f0,f1],lost:[...l0,...l1],name:'flamingo',title:'The Flamingo',spawn:[0,9.6,0],door:[0,10.9,0,0,-.9],rail:'#d9c9a8'};}

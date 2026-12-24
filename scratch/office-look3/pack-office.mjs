@@ -2,6 +2,7 @@
 // Textures (owner 2026-12-12: 415's office looked flat and blurry next to look test 2's): the room surfaces (floor, walls,
 // carpet) and the big pieces you see up close stay at look test 2's full 1024 px; small props go to 512. Run
 // `node fetch-office-assets.mjs` first. The two photo skies (assets/ph/hdri) light the office the way look test 2 did (sky.js).
+import {ANY_IDS} from './src/simSpec.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 import {CAT} from './src/officeCatalog.js';
 // Full size (look test 2's 1024 px) for the room surfaces and the big furniture; everything else 512.
@@ -17,7 +18,9 @@ export function packOffice(){
   for(const n of['wood_floor_deck','plaster_grey_04','concrete_floor_02'])for(const k of['Diffuse','nor_gl','Rough'])files.add(`assets/ph/tex/${n}_${k}.jpg`);
   for(const k of['day','night'])files.add(`assets/ph/hdri/${k}.hdr`);
   // photo-built characters (full + lighter copy) and the shared animation library; ?lean=1 build skips the full-detail copies
-  const CH=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4','elisa','dina','deandre','dino','atlas','sim_ara','fit_gotham'];   // + Dion's family (2026-12-13), A.T.L.A.S. (2026-12-18)
+  const CH=[...new Set(['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4','elisa','dina','deandre','dino','atlas','sim_ara','fit_gotham',
+    // everybody the game can put on somebody (simSpec.js BASES): the manor family and their suits were left out of a full build, 2026-12-24
+    ...ANY_IDS.map(id=>id==='ara'?'sim_ara':id)])];   // + Dion's family (2026-12-13), A.T.L.A.S. (2026-12-18)
   files.add('../../assets/models/officeWorker.glb');files.add('../../assets/models/socialAnims.glb');files.add('../../assets/models/combatAnims.glb');files.add('../../assets/models/walkBack.glb');for(const c of CH){files.add(`../../assets/models/characters/${c}_lod.glb`);if(!process.env.LEAN)files.add(`../../assets/models/characters/${c}.glb`);}
   const tmp=fs.mkdtempSync('/tmp/pack-office-');const pack={};let bytes=0;
   for(const f of files){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (run node fetch-office-assets.mjs)');

@@ -77,6 +77,7 @@ for (const k of ['bed', 'pc', 'fridge', 'stove', 'nap', 'tv', 'sink']) ok(action
 ok(actionsFor('bed').join() === 'sleep,bednap,bedrelax', 'bed: sleep, nap, relax');
 ok(actionsFor('fridge').includes('snack') && actionsFor('stove').includes('stove') && actionsFor('stove').includes('cooksnack'), 'fridge and stove: eat, cook, snack');
 ok(actionsFor('sink').includes('mirror'), 'the sink offers its mirror');
-for (const [k, list] of Object.entries(ACTIONS)) for (const u of list) { const x = USES[u]; ok(x && x.menu && x.fx && Object.keys(x.fx).length, `${k} → ${u} changes his needs`); }
+// a class (venue) and a birthday cake have no needs of their own: main.js runs the class, the slice he eats is what feeds him
+for (const [k, list] of Object.entries(ACTIONS)) for (const u of list) { const x = USES[u]; ok(x && x.menu && (x.fx && Object.keys(x.fx).length || x.venue || x.cake), `${k} → ${u} changes his needs`); }
 ok(actionsFor('nothing').length === 0, 'an unknown thing offers nothing (no empty menu)');
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);
