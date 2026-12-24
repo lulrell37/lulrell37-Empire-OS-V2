@@ -1,14 +1,20 @@
-// node shot-wayne.mjs : pictures of Wayne Manor and the Batcave for him (out/wayne/). q=low, small window.
-import {launch,pageUrl} from './lib.mjs';
-const T=process.env.T||'16.5',only=process.env.ONLY;const b=await launch({w:1100,h:620,port:9509}),E=b.ev;
-const go=id=>E(`(async()=>{const g=window.__game,w=ms=>new Promise(r=>setTimeout(r,ms));let r=false;for(let i=0;i<40&&!r;i++){r=g.travel('${id}');if(!r)for(let k=0;k<10;k++)g.step(.1);await w(20);}for(let i=0;i<120;i++){g.step(.1);if(i%6===5)await w(40);}return JSON.stringify([g.P.mode,g.P.x,g.P.y,g.P.z,g.busy]);})()`);
-const shot=async(n,c)=>{if(only&&!n.includes(only))return;await E(`(async()=>{const g=window.__game;window.__shotCam=${JSON.stringify(c)};for(let i=0;i<14;i++){g.step(.05);await new Promise(r=>setTimeout(r,60));}g.render(.016,true);})()`);await b.shot(`out/wayne/${n}.png`);console.log('saved',n);};
+// node shot-wayne.mjs : pictures of Wayne Manor (outside, its rooms) and the Batcave for him (out/wayne/). q=low, small window. ONLY=cave, ONLY=in, ONLY=out, ONLY=hall…; W=1100
+import {launch,pageUrl} from './lib.mjs';import {mkdirSync} from 'fs';import {waynePlan} from './src/wayneIn.js';mkdirSync('out/wayne',{recursive:true});
+const T=process.env.T||'16.5',only=process.env.ONLY||'',W=+(process.env.W||1100);const b=await launch({w:W,h:Math.round(W*.5625),port:9509}),E=b.ev;
+const ROOMS=[['hall',0,[.92,.94],[.3,.1]],['study',0,[.9,.92],[.3,.2]],['lib',0,[.9,.93],[.2,.1]],['draw',0,[.94,.9],[.2,.3]],['ante',0,[.9,.92],[.2,.2]],['dine',0,[.05,.92],[.8,.3]],['bill',0,[.92,.92],[.2,.2]],['kit',0,[.92,.94],[.2,.2]],['pantry',0,[.1,.9],[.8,.3]],['garden',0,[.94,.9],[.2,.3]],
+  ['gal',1,[.96,.6],[.1,.4]],['main',1,[.94,.92],[.2,.2]],['mbath',1,[.92,.9],[.2,.2]],['dress',1,[.9,.92],[.2,.2]],['robin',1,[.92,.92],[.2,.2]],['hel',1,[.08,.92],[.8,.2]],['train',1,[.95,.9],[.2,.3]],['gu1',1,[.92,.92],[.2,.2]],['alf',1,[.08,.92],[.8,.2]]];
+const OUT=[['front',[-30,7,52,2,8,0]],['drive',[4,2.4,46,-1,7.5,0]],['door',[-6,2.6,26,1,5,14]],['above',[50,34,44,0,4,-8]],['terrace',[-22,3.4,-36,4,5.5,-12]],['garden',[14,2.6,-52,-4,7,-12]]];
+const CAVE=[['whole',[-24,8,20,8,2,-10]],['computer',[5.5,3.0,-8.2,-.6,3.0,-21]],['desk',[-3.2,2.3,-12.2,2.2,2.4,-22]],['bruce',[.2,1.9,-10.9,2.2,1.35,-14.4]],['suits',[-19.5,2.6,2.8,-28.6,1.5,-5.6]],['his-suit',[-25.2,1.75,-4.4,-28.3,1.5,-5]],['car',[7.6,2.4,10.6,15.2,.9,4]],['chasm',[13.5,4.4,-20.5,27,-2,2]],['bench',[-1.6,2.6,16.4,5.6,1.1,24]],['training',[-20.5,2.5,16.6,-12.6,1.3,10.6]],['patched',[4.6,2.2,-10.8,11,1.0,-17.8]],['trophies',[14.6,2.5,17.6,22.4,1.9,25]]];
+const want=(g,n)=>!only||g===only||n===only;
+const go=id=>E(`(async()=>{const g=window.__game,w=ms=>new Promise(r=>setTimeout(r,ms));let r=false;for(let i=0;i<40&&!r;i++){r=g.travel('${id}');if(!r)for(let k=0;k<10;k++)g.step(.1);await w(20);}for(let i=0;i<140;i++){g.step(.1);if(i%5===4)await w(60);}return JSON.stringify([g.P.mode,g.P.x,g.P.y,g.P.z,g.busy]);})()`);
+const shot=async(n,c,n2=16)=>{await E(`(async()=>{const g=window.__game;window.__shotCam=${JSON.stringify(c)};for(let i=0;i<${n2};i++){g.step(.05);g.render(.05,true);await new Promise(r=>setTimeout(r,90));}g.render(.016,true);})()`);await b.shot(`out/wayne/${n}.png`);console.log('saved',n);};
 try{await b.open(pageUrl()+`?q=low&capture=1&stream=1&t=${T}`);await E('window.__game.pause(true);1');
 await E(`{const s=document.createElement('style');s.textContent='body *{visibility:hidden!important}canvas#'+(document.querySelector('canvas').id||'c')+'{visibility:visible!important}';document.head.append(s);}1`);
-console.log(await go('wayne'));const X=2260,Z=-155;
-await shot('manor-1-front',[X-24,8,Z+42,X,7,Z-8]);await shot('manor-2-above',[X+48,34,Z+40,X,3,Z-14]);await shot('manor-3-door',[X-7,2.6,Z+15,X,4.5,Z]);
-await E(`(()=>{const g=window.__game;g.P.x=2260;g.P.z=-164;g.P.path=null;for(let i=0;i<30;i++)g.step(.05);})()`);
-await shot('manor-4-hall',[X,3.2,Z-2,X,2.6,Z-24]);await shot('manor-5-hall-side',[X+20,3.6,Z-5,X-12,1.2,Z-18]);
-const c=JSON.parse(await go('cave'));console.log(c);const y=c[2];
-await shot('cave-1-computer',[X+6,y+3.6,-176,X,y+2.6,-196]);await shot('cave-2-wide',[2228,y+9,-146,2266,y+1,-182]);await shot('cave-3-other-way',[2290,y+7,-196,2250,y+1,-165]);
-console.log('errors',b.errors.slice(0,3));}finally{b.close();}
+const X=2260,Z=-170;
+if(OUT.some(q=>want('out',q[0]))){console.log(await go('wayne'));for(const [n,c] of OUT)if(want('out',n)){if(n==='terrace'||n==='garden')await E(`(()=>{const g=window.__game;g.P.x=2260;g.P.z=-193;g.P.path=null;})()`);await shot('out-'+n,[X+c[0],c[1],Z+c[2],X+c[3],c[4],Z+c[5]],24);}}
+if(ROOMS.some(q=>want('in',q[0]))){await go('wayne');await E(`(async()=>{const g=window.__game,w=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<30&&g.busy;i++){g.step(.1);await w(30);}g.enterHome('wayne');for(let i=0;i<120;i++){g.step(.1);if(i%4===3)await w(70);}})()`);const plan=waynePlan();
+  for(const [id,f,at,to] of ROOMS)if(want('in',id)){const r=plan.floors[f].rooms.find(q=>q.id===id);if(!r){console.log('no room',id);continue;}const px=k=>r.x0+(r.x1-r.x0)*k,pz=k=>r.z0+(r.z1-r.z0)*k,y=.9+plan.floors[f].y;
+    await E(`(()=>{const g=window.__game,h=g.homes.wayne,s=h.floors[${f}].nav.nearest(${X+px(.5)},${Z+pz(.5)},9);if(h.show)h.show(${f});if(s){g.P.x=s[0];g.P.z=s[1];}g.P.y=${y};g.P.path=null;})()`);await shot('in-'+id,[X+px(at[0]),y+(id==='hall'?4.4:2.35),Z+pz(at[1]),X+px(to[0]),y+(id==='hall'?1.8:1.0),Z+pz(to[1])],18);}}
+if(CAVE.some(q=>want('cave',q[0]))){const c=JSON.parse(await go('cave')),y=c[2];console.log(c);await E(`(()=>{const C=window.__game.gotham&&window.__game.gotham();if(C)C.life().fam[4].rest=C.life().fam[2].rest=200;})()`);await E(`(async()=>{const g=window.__game;for(let i=0;i<60;i++){g.step(.05);g.render(.05,true);await new Promise(r=>setTimeout(r,80));}})()`);
+  for(const [n,q] of CAVE)if(want('cave',n))await shot('cave-'+n,[X+q[0],y+q[1],-174+q[2],X+q[3],y+q[4],-174+q[5]],20);}
+console.log('errors',b.errors.slice(0,5));}finally{b.close();}

@@ -20,8 +20,12 @@ export const BASES = {
   // Dion's family's photo bodies (2026-12-17): the first men (DeAndre a young adult, Dino a boy), so a man he creates is built
   // on a man's body, not a woman's or a child's. Same 65-bone rig and bind pose as the rest.
   elisa: { name: 'Elisa', sex: 'f' }, dina: { name: 'Dina', sex: 'f' }, deandre: { name: 'DeAndre', sex: 'm' }, dino: { name: 'Dino', sex: 'm', child: true },
+  // people of the story with bodies of their own (tools/characters/characters.json): drawn like anyone, never offered in Create a Sim
+  wm_alfred: { name: 'Alfred', sex: 'm', npc: true }, wm_bruce: { name: 'Bruce', sex: 'm', npc: true }, wm_selina: { name: 'Selina', sex: 'f', npc: true },
+  wm_damian: { name: 'Damian', sex: 'm', child: true, npc: true }, wm_helena: { name: 'Helena', sex: 'f', npc: true }, wm_cass: { name: 'Cassandra', sex: 'f', npc: true },
+  wm_dick: { name: 'Dick', sex: 'm', npc: true }, wm_kate: { name: 'Kate', sex: 'f', npc: true },
 };
-export const BASE_IDS = Object.keys(BASES);
+export const ANY_IDS = Object.keys(BASES), BASE_IDS = ANY_IDS.filter(k => !BASES[k].npc);
 
 // [key, label, min, max, default, group] — bone sliders (lengths and overall size; live). Wide on purpose (J.A.R.V.I.S. for Mr.
 // Burrus, 2026-12-17: "full slider range ... no caps like vanilla Sims"): the limits are only where the rig stops looking human.
@@ -100,7 +104,7 @@ export const newId = () => 'sim-' + Date.now().toString(36) + Math.random().toSt
 export const FIT_MAX = 0.04; // metres a borrowed layer can be pushed out
 
 export function blankSpec(base = 'resident1', name = '') {
-  const b = BASE_IDS.includes(base) ? base : 'resident1';
+  const b = ANY_IDS.includes(base) ? base : 'resident1';
   return normalizeSpec({ id: newId(), name: name || 'New Sim', base: b, face: b, hair: b, body: {}, colors: {}, clothes: {}, layers: [], created: Date.now(), edited: Date.now() });
 }
 
@@ -112,9 +116,9 @@ export function normalizeSpec(s) {
   if (!/^sim-[\w-]{3,56}$/.test(id)) return null;
   const edited = Number(s.edited) || 0;
   if (s.deleted) return { id, deleted: true, edited };
-  const base = BASE_IDS.includes(s.base) ? s.base : 'resident1';
-  const face = BASE_IDS.includes(s.face) ? s.face : base;
-  const hair = s.hair === 'none' || BASE_IDS.includes(s.hair) ? s.hair : base;
+  const base = ANY_IDS.includes(s.base) ? s.base : 'resident1';
+  const face = ANY_IDS.includes(s.face) ? s.face : base;
+  const hair = s.hair === 'none' || ANY_IDS.includes(s.hair) ? s.hair : base;
   const body = {};
   for (const [k, , a, b2, d] of SLIDERS) { if (!allowed(base, k)) continue; const v = clampN(s.body && s.body[k], a, b2, d); if (v !== d) body[k] = Math.round(v * 1000) / 1000; }
   const colors = {};
@@ -127,7 +131,7 @@ export function normalizeSpec(s) {
   }
   const layers = [];
   if (Array.isArray(s.layers)) for (const l of s.layers) {
-    if (!l || typeof l !== 'object' || !BASE_IDS.includes(l.from) || !MESH.test(String(l.mesh || ''))) continue;
+    if (!l || typeof l !== 'object' || !ANY_IDS.includes(l.from) || !MESH.test(String(l.mesh || ''))) continue;
     const o = { from: l.from, mesh: String(l.mesh) }; const c = hex(l.color); if (c) o.color = c;
     const fit = clampN(l.fit, 0, FIT_MAX, 0); if (fit) o.fit = Math.round(fit * 10000) / 10000;
     layers.push(o);

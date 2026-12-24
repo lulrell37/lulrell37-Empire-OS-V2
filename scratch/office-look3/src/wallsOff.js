@@ -9,11 +9,9 @@ const rect=(x0,z0,x1,z1,h,roof)=>({cx:(x0+x1)/2,cz:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1
 // meshes (upper storeys, roof) that lift off whole, and parts that stand clear of the house (the chapel's tower and porch)
 export const ESTATES={
   chapel:{x0:255-826,z0:15-460,x1:277-826,z1:45-460,eave:7.5,out:3.4,in:.7,hi:'_hc',more:[[246.6-826,7-460,255.6-826,16-460],[262-826,8-460,270-826,12-460]]},   // on its own lot (places_a.js CHAPEL_SHIFT)
-  wayne:{x0:331+1904,z0:-89-96,x1:381+1904,z1:-59-96,eave:12.6,   /* above Gotham since 2026-12-22 (places_a.js WAYNE_SHIFT) */out:4.6,in:.7,hi:'_hi'},
   keep:{x0:521+400,z0:-151-2500,x1:559+400,z1:-121-2500,eave:18,out:4.6,in:.7,hi:''}};
-// the castle's curtain wall, and underground: the cave's rock ring (the lab is a home, interior.js)
+// the castle's curtain wall
 const CURTAIN={x0:489+400,z0:-163-2500,x1:591+400,z1:-95-2500,out:8.5,in:5};
-const CAVE={x0:320+1904,z0:-110-96,x1:392+1904,z1:-46-96};   /* under Wayne Manor, moved with it */
 export function ring(e,h){const {x0,z0,x1,z1}=e,o=e.out,i=e.in;
   // `out`: the way the wall faces. In cutaway it drops whole while the camera is on that side of it (textures.js setLots)
   return [[rect(x0-o,z0-o,x1+o,z0+i,h),[0,-1]],[rect(x0-o,z1-i,x1+o,z1+o,h),[0,1]],[rect(x0-o,z0+i,x0+i,z1-i,h),[-1,0]],[rect(x1-i,z0+i,x1+o,z1-i,h),[1,0]]].map(([b,out])=>({...b,out}));}
@@ -23,8 +21,7 @@ export const MAX=20,REACH=42;
 // what drops where he stands. mode 0 up / 1 cutaway / 2 down. -> {boxes, strips: how many of them are estate walls (furniture standing
 // against those stays whole), lift: the suffix that lifts off, dropped: the lots the camera no longer has to keep clear of}
 export function wallsFor({place,zone,x,z,mode,y=0,lots=[],extra=[]}){const none={boxes:[],strips:0,lift:'',dropped:[]};
-  if(place==='cave'){if(!mode)return none;const b=ring({...CAVE,out:6,in:8.8},y+LOW);
-    return {boxes:b,strips:b.length,lift:'',dropped:[]};}
+  if(place==='cave')return none;   // the cavern is a shell seen only from inside: its near side is never in the way (caveIn.js)
   if(place!=='city')return none;
   const E=ESTATES[zone];if(E){const b=mode?estate(E):[];return {boxes:b,strips:b.length,lift:E.hi,dropped:[]};}   // inside: its roof is always off
   if(mode<2)return none;   // out on the street: buildings stay solid until he drops them (owner, 2026-12-12)

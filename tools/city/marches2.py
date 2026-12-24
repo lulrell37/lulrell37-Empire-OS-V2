@@ -495,14 +495,19 @@ def mr_oss_cross():
             P += [stones(M, 'blkd', [((a * (2.0 + .5 + 1.0 * i), b * (2.0 + .5 + 1.0 * j), .20 + .40 * k), (.985, .985, .388), None) for i in (0, 1) for j in (0, 1) for k in range(12) if i == 0 or j == 0 or k > 9], 3 + a + b, .03), stones(M, 'blk', [((a * 2.02, b * 2.02, .36 * k + .18), (.44, .44, .345), Matrix.Rotation(math.pi / 4, 3, 'Z')) for k in range(6)], 4 + a * b, .03)]
     V, Fc, n = [], [], 28                                               # the vault: two barrels cut into each other
     zz = lambda x, y: zs + H * math.sqrt(max(0, 1 - min(1, (min(abs(x), abs(y)) / w)) ** 2))
+    ck = lambda i: (lambda c: c if abs(c) >= w else w * math.sin(c / w * math.pi / 2))(-4 + 8 * i / (n * 2))   # finer where the vault springs
     for j in range(n * 2 + 1):
-        for i in range(n * 2 + 1): x, y = -4 + 8 * i / (n * 2), -4 + 8 * j / (n * 2); V.append((x, y, zz(x, y) if min(abs(x), abs(y)) <= w else 4.4))
+        for i in range(n * 2 + 1): x, y = ck(i), ck(j); V.append((x, y, zz(x, y) if min(abs(x), abs(y)) <= w else 4.4))
     N = n * 2 + 1
     for j in range(n * 2):
         for i in range(n * 2):
             x, y = -4 + 8 * (i + .5) / (n * 2), -4 + 8 * (j + .5) / (n * 2)
             if min(abs(x), abs(y)) < w: a = j * N + i; Fc.append((a, a + N, a + N + 1, a + 1))
-    P.append(skin(M, 'blkd', V, Fc, .7))
+    vt = C.mesh_obj('vt', V, Fc, M['blkd'], True); L = (vt.data.uv_layers[0] if vt.data.uv_layers else vt.data.uv_layers.new(name='UVMap')).data; arc_ = lambda t: 1.8 * math.asin(max(-1, min(1, t / w)))
+    for p in vt.data.polygons:                                          # the stones laid round each barrel at their true size
+        cx = sum(V[k][0] for k in p.vertices) / 4; cy = sum(V[k][1] for k in p.vertices) / 4; ax = abs(cx) < abs(cy)
+        for li in p.loop_indices: v = V[vt.data.loops[li].vertex_index]; L[li].uv = (v[1] * .7, arc_(v[0]) * .7) if ax else (v[0] * .7, arc_(v[1]) * .7)
+    P.append(vt)
     for s in (-1, 1): Q = [(s * t, t, zz(t, t) - .07) for t in [-2 + 4 * i / 20 for i in range(21)]]; P.append(limb(M, 'blk', Q, [.11] * 21, 6, 0, 2))
     P += [turned(M, 'blk', [(0, 3.40), (.18, 3.44), (.24, 3.56), (.2, 3.68)], (0, 0, 0), None, 16)] + [arc(M, 'blk', 0, 2.1, 4.0, 1.6, .5, .34, 17, 0, 1, 3)] * 0
     for a, b in ((-1, -1), (1, 1)): P += candle(M, (a * 1.72, b * 1.72, 0), 8, 4 + a)

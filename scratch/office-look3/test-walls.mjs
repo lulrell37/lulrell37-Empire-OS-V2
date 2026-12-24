@@ -2,9 +2,9 @@
 import {wallsFor,inBox,ESTATES,MAX} from './src/wallsOff.js';import {launch} from './lib.mjs';
 const PART=+process.argv[2]||0;if(!PART){const {spawnSync}=await import('child_process');let bad=0;for(const n of [1,2,3,4,5])bad|=spawnSync('node',['test-walls.mjs',n],{stdio:'inherit'}).status;process.exit(bad?1:0);}
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-for(const [z,x0,z0] of [['wayne',356+1904,-70-96],['keep',940,-2636],['chapel',266-826,33-460]])for(const m of [1,2]){const w=wallsFor({place:'city',zone:z,x:x0,z:z0,mode:m}),E=ESTATES[z];
+for(const [z,x0,z0] of [['keep',940,-2636],['chapel',266-826,33-460]])for(const m of [1,2]){const w=wallsFor({place:'city',zone:z,x:x0,z:z0,mode:m}),E=ESTATES[z];
   const walls=w.boxes.filter(b=>!b.roof);ok(walls.length>=4&&[[E.x0,z0],[E.x1,z0],[x0,E.z0],[x0,E.z1]].every(([x,q])=>walls.some(b=>inBox(b,x,q)))&&!walls.some(b=>inBox(b,x0,z0))&&w.boxes.some(b=>b.roof&&b.h>=7),`${z}, mode ${m}: all four walls and the roof, never the middle of the room`);}
-for(const p of ['cave'])ok(wallsFor({place:p,mode:2,y:-60}).boxes.every(b=>Math.abs(b.h+59.65)<1e-6),p+': cut at its own floor, 60 m down');
+ok(!wallsFor({place:'cave',mode:2,y:-60}).boxes.length,'cave: nothing to cut, the cavern is seen from inside only');
 const lots=Array.from({length:60},(_,i)=>({x0:i*12,x1:i*12+10,z0:5,z1:15,h:30}));
 {const w=wallsFor({place:'city',x:5,z:0,mode:2,lots});ok(w.boxes.length&&w.boxes.length<=MAX&&inBox(w.boxes[0],5,10)&&w.dropped.length===w.boxes.length,'street, walls down: the buildings round him, nearest first');
  ok(!wallsFor({place:'city',x:5,z:0,mode:1,lots}).boxes.length,'street, cutaway: buildings stay solid');}
@@ -24,6 +24,6 @@ await go('mansion');s=await J(`g.P.path=null;return {miss:${btns},area:g.areaAt(
 await J(`g.act('steph',g.interactables().find(i=>i.k==='steph'));return 1`);await adv(6);ok(await E('window.__game.P.mode==="city"&&/Knock/.test(document.getElementById("dlg").innerText)'),'her door is shut: he has to knock');
 await E(`[...document.querySelectorAll('#dlg button')].find(b=>/Leave/.test(b.textContent))?.click();1`);await adv(6);ok(await E('window.__game.P.mode==="city"'),'leaving it leaves him outside');
 }
-for(const id of {1:[],2:['wayne','cave'],3:['home','chapel','tower'],4:['lab'],5:['latveria']}[PART]){await go(id);await J(`g.WALLS.set(2,true);return 1`);await adv(6);s=await J(`return {miss:${btns},mode:g.P.mode,n:g.walls().boxes.length,w:g.CUT?g.CUT.uWall.value:null}`);ok(!s.miss.length,`${id} (${s.mode}): every button is there ${s.miss}`);if(id!=='latveria'&&id!=='lab')ok(s.n>0,`${id}: walls drop (${s.n})`);await shot(id+'-down');}
+for(const id of {1:[],2:['wayne','cave'],3:['home','chapel','tower'],4:['lab'],5:['latveria']}[PART]){await go(id);await J(`g.WALLS.set(2,true);return 1`);await adv(6);s=await J(`return {miss:${btns},mode:g.P.mode,n:g.walls().boxes.length,w:g.CUT?g.CUT.uWall.value:null}`);ok(!s.miss.length,`${id} (${s.mode}): every button is there ${s.miss}`);if(id!=='latveria'&&id!=='lab'&&id!=='wayne')ok(s.n>0,`${id}: walls drop (${s.n})`);await shot(id+'-down');}
 if(PART===3){await J(`g.setMode('office');const e=g.office.elev.go;g.P.x=e[0]-2;g.P.z=e[1];g.P.path=null;g.snapCam();return 1`);await adv(8);s=await J(`return {miss:${btns},w:g.CUT.uWall.value,f:g.CUT.uFloor.value}`);ok(!s.miss.length&&s.w===2&&s.f>10,`the office: every button, its walls drop at its own floor (${s.f})`);await shot('office-down');}
 console.log(fails?fails+' FAILED':'ALL PASS');await b.close();process.exit(fails?1:0);

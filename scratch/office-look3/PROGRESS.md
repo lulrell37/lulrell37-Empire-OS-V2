@@ -1088,3 +1088,13 @@ Nothing is pushed or published: it all goes in the big push, on his word. Separa
 4. Apartments. 5. Home life: autonomy setting, a queue per household member, family meals. 6. Savage Land redone (T-rex legs and feet, raptor). (Apartments and home life BEFORE Savage Land.)
 7. Full build and final check. DO NOT push or publish until he says so, even if everything is finished.
 Other new people and mod shops stay on hold. Pictures of every finished piece to Drive "Claude code".
+
+## State, 2026-12-24 morning (this session: the one before was cut off 04:35 UTC)
+**Why it was cut off:** the machine restarted 19 s after a Blender bake began. Memory is the likely cause, not proven. Since then every bake goes through `/home/runner/workspace/.tools/blender.sh`
+(waits for room, one at a time, stopped before the machine runs out) by `.tools/game-checks/bake.sh`, memory is logged every few seconds (`.tools/mem.log`), and an in-game browser test never runs beside a bake.
+**The Marches, bigger: built.** Five lands walked with no loading (Drowned Hallow and the fen, the Holt and foundry, the snow, the Ossuary underground), the horse, four new bosses (Maren, Ysolt, Brannoc, Ossian), Castle Doom behind the postern.
+Checks passing today, one at a time: `test-marches`, `test-march-horse`, `test-march-bosses.mjs <two names>`, `test-marches-plan`, `test-combat-sim`, `test-latveria-plan`, `test-latveria-lot`, `test-latveria-folk walk|bow`, `test-walk-back`.
+Fixed on the way: women fighters, shop staff and Gotham's women were given clothes their body doesn't have (they fell back to the body's own); plates follow each body's own shoe sole; fighters past 30 m could be left standing arms-out;
+no rain or snow underground or indoors; the cape lies over the back skirt.
+Seen and left: the front skirt stands out stiff in a deep crouch; Ossian's cape is a flat board; `computeBoundingBox … NaN` warned once in the castle-door test, not seen again when looked for.
+**Next step: Gotham 100% (order item 3): Wayne Manor and the Batcave rebuilt, then the Gotham lists in REQUESTS.md section 10.**

@@ -958,5 +958,618 @@
     "flat": true
    }
   ]
+ },
+ "wm_alfred": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Alfred",
+  "note": "Wayne Manor: the butler, about seventy, lean and straight-backed, silver hair, black bow-tie suit",
+  "macro": {
+   "gender": 1,
+   "age": 0.86,
+   "muscle": 0.42,
+   "weight": 0.42,
+   "height": 0.6,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-rectangular": 0.5,
+   "head/head-scale-vert-incr": 0.25,
+   "nose/nose-curve-convex": 0.45,
+   "nose/nose-scale-vert-incr": 0.3,
+   "chin/chin-prominent-incr": 0.3,
+   "forehead/forehead-scale-vert-incr": 0.3
+  },
+  "skin": "old_caucasian_male",
+  "eyes": "blue",
+  "hair": "short04",
+  "hairTint": [
+   2.6,
+   2.6,
+   2.65
+  ],
+  "browTint": [
+   0.45,
+   0.44,
+   0.43
+  ],
+  "brows": "eyebrow006",
+  "clothes": [
+   {
+    "name": "toigo_suit_with_jacket_and_bowtie",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.2,
+     0.2,
+     0.215
+    ]
+   },
+   {
+    "name": "shoes02",
+    "tint": [
+     0.12,
+     0.12,
+     0.12
+    ]
+   }
+  ]
+ },
+ "wm_bruce": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Bruce",
+  "note": "Wayne Manor: Bruce at home, mid forties, very broad, black hair, navy double-breasted suit",
+  "macro": {
+   "gender": 1,
+   "age": 0.62,
+   "muscle": 0.92,
+   "weight": 0.58,
+   "height": 0.74,
+   "proportions": 0.75,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-square": 0.45,
+   "chin/chin-width-incr": 0.45,
+   "chin/chin-cleft-incr": 0.5,
+   "chin/chin-prominent-incr": 0.35,
+   "eyebrows/eyebrows-trans-down": 0.35,
+   "neck/neck-scale-horiz-incr": 0.25
+  },
+  "skin": "middleage_caucasian_male",
+  "eyes": "blue",
+  "hair": "short02",
+  "hairTint": [
+   0.1,
+   0.09,
+   0.09
+  ],
+  "browTint": [
+   0.04,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow008",
+  "clothes": [
+   {
+    "name": "toigo_male_double-breasted_suit",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.42,
+     0.44,
+     0.52
+    ]
+   },
+   {
+    "name": "shoes02",
+    "tint": [
+     0.14,
+     0.1,
+     0.08
+    ]
+   }
+  ]
+ },
+ "wm_selina": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Selina",
+  "note": "Wayne Manor: Selina, late thirties, dancer build, short black bob, black evening gown",
+  "macro": {
+   "gender": 0,
+   "age": 0.56,
+   "muscle": 0.62,
+   "weight": 0.42,
+   "height": 0.6,
+   "proportions": 0.8,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "cheek/l-cheek-bones-incr": 0.6,
+   "cheek/r-cheek-bones-incr": 0.6,
+   "chin/chin-triangle": 0.4,
+   "eyebrows/eyebrows-angle-up": 0.4,
+   "mouth/mouth-lowerlip-volume-incr": 0.4,
+   "mouth/mouth-upperlip-volume-incr": 0.3,
+   "hip/hip-scale-horiz-incr": 0.25
+  },
+  "skin": "young_caucasian_female2",
+  "eyes": "green",
+  "hair": "toigo_inverted_bob",
+  "hairTint": [
+   0.09,
+   0.08,
+   0.085
+  ],
+  "browTint": [
+   0.035,
+   0.03,
+   0.03
+  ],
+  "brows": "eyebrow010",
+  "clothes": [
+   {
+    "name": "toigo_halter_dress_with_fluted_skirt",
+    "tint": [
+     0.045,
+     0.045,
+     0.055
+    ],
+    "flat": true,
+    "rough": 0.3
+   },
+   {
+    "name": "toigo_ballet_flats",
+    "tint": [
+     0.05,
+     0.05,
+     0.05
+    ],
+    "flat": true,
+    "rough": 0.3
+   }
+  ]
+ },
+ "wm_damian": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Damian",
+  "note": "Wayne Manor: Damian, about 13, slim young male body scaled by the game like the other boys, dark sweater and wool trousers",
+  "macro": {
+   "gender": 1,
+   "age": 0.36,
+   "muscle": 0.5,
+   "weight": 0.38,
+   "height": 0.5,
+   "african": 0,
+   "asian": 0.45,
+   "caucasian": 0.55
+  },
+  "targets": {
+   "eyebrows/eyebrows-angle-down": 0.4,
+   "chin/chin-prominent-incr": 0.2
+  },
+  "skin": "young_caucasian_male",
+  "skinTint": [
+   0.86,
+   0.72,
+   0.62
+  ],
+  "eyes": "green",
+  "hair": "short03",
+  "hairTint": [
+   0.1,
+   0.09,
+   0.09
+  ],
+  "browTint": [
+   0.04,
+   0.03,
+   0.03
+  ],
+  "clothes": [
+   {
+    "name": "toigo_fisherman_sweater",
+    "tint": [
+     0.42,
+     0.42,
+     0.42
+    ],
+    "bodyKeepX": 0.115,
+    "rough": 0.95
+   },
+   {
+    "name": "toigo_wool_pants",
+    "tint": [
+     0.45,
+     0.45,
+     0.5
+    ]
+   },
+   {
+    "name": "toigo_ankle_boots_male",
+    "tint": [
+     0.3,
+     0.27,
+     0.25
+    ],
+    "rough": 0.5
+   }
+  ]
+ },
+ "wm_helena": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Helena",
+  "note": "Wayne Manor: Helena, schoolteacher in her twenties, long dark hair tied back, plum jacket and skirt",
+  "macro": {
+   "gender": 0,
+   "age": 0.5,
+   "muscle": 0.6,
+   "weight": 0.5,
+   "height": 0.66,
+   "proportions": 0.65,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-oval": 0.4,
+   "nose/nose-scale-vert-incr": 0.2,
+   "chin/chin-prominent-incr": 0.2
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.93,
+   0.85,
+   0.78
+  ],
+  "eyes": "brown",
+  "hair": "ponytail01",
+  "hairTint": [
+   0.26,
+   0.18,
+   0.14
+  ],
+  "browTint": [
+   0.07,
+   0.05,
+   0.04
+  ],
+  "brows": "eyebrow003",
+  "clothes": [
+   {
+    "name": "toigo_female_suit_2",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.62,
+     0.4,
+     0.68
+    ]
+   },
+   {
+    "name": "toigo_ankle_boots_female",
+    "tint": [
+     0.08,
+     0.07,
+     0.07
+    ],
+    "flat": true,
+    "rough": 0.35
+   }
+  ]
+ },
+ "wm_cass": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Cassandra",
+  "note": "Wayne Manor: Cassandra, early twenties, small and very strong, short black hair, charcoal sweater and trousers",
+  "macro": {
+   "gender": 0,
+   "age": 0.46,
+   "muscle": 0.78,
+   "weight": 0.42,
+   "height": 0.42,
+   "proportions": 0.55,
+   "african": 0,
+   "asian": 0.9,
+   "caucasian": 0.1
+  },
+  "targets": {
+   "head/head-round": 0.25
+  },
+  "skin": "young_asian_female",
+  "eyes": "brown",
+  "hair": "toigo_blunt_bob_with_bangs",
+  "hairTint": [
+   0.1,
+   0.1,
+   0.11
+  ],
+  "browTint": [
+   0.04,
+   0.04,
+   0.04
+  ],
+  "clothes": [
+   {
+    "name": "toigo_fisherman_sweater",
+    "tint": [
+     0.2,
+     0.2,
+     0.23
+    ],
+    "flat": true,
+    "bodyKeepX": 0.115,
+    "rough": 0.95
+   },
+   {
+    "name": "toigo_wool_pants",
+    "tint": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   {
+    "name": "toigo_ankle_boots_female",
+    "tint": [
+     0.06,
+     0.06,
+     0.06
+    ],
+    "flat": true,
+    "rough": 0.4
+   }
+  ]
+ },
+ "wm_dick": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Dick",
+  "note": "Wayne Manor: Dick, late twenties, acrobat, black hair, slate suit",
+  "macro": {
+   "gender": 1,
+   "age": 0.5,
+   "muscle": 0.82,
+   "weight": 0.44,
+   "height": 0.62,
+   "proportions": 0.85,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-oval": 0.3,
+   "chin/chin-triangle": 0.2,
+   "mouth/mouth-angles-up": 0.3
+  },
+  "skin": "young_caucasian_male2",
+  "eyes": "blue",
+  "hair": "cortu_short_messy_hair",
+  "hairTint": [
+   0.13,
+   0.12,
+   0.14
+  ],
+  "browTint": [
+   0.04,
+   0.035,
+   0.035
+  ],
+  "brows": "eyebrow002",
+  "clothes": [
+   {
+    "name": "toigo_male_suit_3",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.62,
+     0.68,
+     0.85
+    ]
+   },
+   {
+    "name": "shoes02",
+    "tint": [
+     0.12,
+     0.12,
+     0.13
+    ]
+   }
+  ]
+ },
+ "wm_kate": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Kate",
+  "note": "Wayne Manor: Kate, early thirties, former officer, pale, cropped red hair, black double-breasted suit",
+  "macro": {
+   "gender": 0,
+   "age": 0.54,
+   "muscle": 0.8,
+   "weight": 0.46,
+   "height": 0.7,
+   "proportions": 0.7,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "cheek/l-cheek-bones-incr": 0.4,
+   "cheek/r-cheek-bones-incr": 0.4,
+   "chin/chin-width-incr": 0.2
+  },
+  "skin": "young_caucasian_female2",
+  "skinTint": [
+   1.0,
+   0.96,
+   0.95
+  ],
+  "eyes": "green",
+  "hair": "toigo_inverted_bob",
+  "hairTint": [
+   0.95,
+   0.22,
+   0.13
+  ],
+  "browTint": [
+   0.3,
+   0.1,
+   0.06
+  ],
+  "brows": "eyebrow010",
+  "clothes": [
+   {
+    "name": "toigo_female_double-breasted_suit",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.3,
+     0.3,
+     0.33
+    ]
+   },
+   {
+    "name": "toigo_ankle_boots_female",
+    "tint": [
+     0.05,
+     0.05,
+     0.05
+    ],
+    "flat": true,
+    "rough": 0.3
+   }
+  ]
+ },
+ "wm_sitter_m": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Thomas",
+  "note": "sat for the portrait over the study fire (tools/interiors/portrait.py); not in the game",
+  "macro": {
+   "gender": 1,
+   "age": 0.6,
+   "muscle": 0.6,
+   "weight": 0.5,
+   "height": 0.7,
+   "proportions": 0.75,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-rectangular": 0.35,
+   "chin/chin-prominent-incr": 0.35,
+   "chin/chin-cleft-incr": 0.4,
+   "nose/nose-scale-vert-incr": 0.2
+  },
+  "skin": "middleage_caucasian_male",
+  "eyes": "blue",
+  "hair": "short04",
+  "hairTint": [
+   0.3,
+   0.24,
+   0.2
+  ],
+  "browTint": [
+   0.1,
+   0.08,
+   0.06
+  ],
+  "brows": "eyebrow008",
+  "clothes": [
+   {
+    "name": "toigo_suit_with_jacket_and_bowtie",
+    "bodyKeepX": 0.115,
+    "rough": 0.82,
+    "tint": [
+     0.13,
+     0.13,
+     0.14
+    ]
+   },
+   {
+    "name": "shoes02",
+    "tint": [
+     0.12,
+     0.12,
+     0.12
+    ]
+   }
+  ]
+ },
+ "wm_sitter_f": {
+  "photo": null,
+  "who": "gotham",
+  "name": "Martha",
+  "note": "sat for the portrait over the study fire (tools/interiors/portrait.py); not in the game",
+  "macro": {
+   "gender": 0,
+   "age": 0.58,
+   "muscle": 0.45,
+   "weight": 0.46,
+   "height": 0.55,
+   "proportions": 0.65,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-oval": 0.5,
+   "cheek/l-cheek-bones-incr": 0.35,
+   "cheek/r-cheek-bones-incr": 0.35,
+   "eyebrows/eyebrows-angle-up": 0.2
+  },
+  "skin": "young_caucasian_female",
+  "skinTint": [
+   0.93,
+   0.85,
+   0.78
+  ],
+  "eyes": "brown",
+  "hair": "ponytail01",
+  "hairTint": [
+   0.42,
+   0.27,
+   0.17
+  ],
+  "browTint": [
+   0.12,
+   0.08,
+   0.05
+  ],
+  "brows": "eyebrow003",
+  "clothes": [
+   {
+    "name": "toigo_halter_dress_with_fluted_skirt",
+    "tint": [
+     0.3,
+     0.035,
+     0.06
+    ],
+    "flat": true,
+    "rough": 0.45
+   },
+   {
+    "name": "toigo_ballet_flats",
+    "tint": [
+     0.1,
+     0.03,
+     0.04
+    ],
+    "flat": true,
+    "rough": 0.3
+   }
+  ]
  }
 }

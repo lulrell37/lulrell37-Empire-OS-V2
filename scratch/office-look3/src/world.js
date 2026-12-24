@@ -7,7 +7,7 @@ import {facade,surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
-import {buildNet,TYPES,onRoad} from './roads.js';
+import {buildNet,TYPES,onRoad} from './roads.js';import {wayneY} from './wayneLot.js';
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
 import {FacadeKit} from './facadeKit.js';
@@ -41,6 +41,7 @@ export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MAR
   if(x>-1051&&x<-1008&&z>-1128&&z<-1088){const y=jackieY(x,z);if(y!=null)return y;}
   if(x>-1083&&x<-1039&&z>-597&&z<-556){const y=clubY(x,z);if(y!=null)return y;}
   if(x>-1022&&x<-960&&z>-733&&z<-629){const y=stephY(x,z);if(y!=null)return y;}
+  if(x>2236&&x<2284&&z>-192&&z<-184){const y=wayneY(x,z);if(y!=null)return y;}
   if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
   if(NET&&((x>-200&&x<200&&z>-200&&z<77.4)||(x>MIDTOWN_LAND[0]&&x<MIDTOWN_LAND[2]&&z>MIDTOWN_LAND[1]&&z<MIDTOWN_LAND[3]))&&!onRoad(NET,x,z))return LAND_Y;return hillY(x,z);}
 const v=(a,b,c)=>[a,b,c];

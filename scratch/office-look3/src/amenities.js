@@ -2,6 +2,7 @@
 // mimic real life"). Homes (his place, Dion's house), the office break room, Wayne Manor, the mansion and Castle Doom have
 // kitchens; the chapel, the Batcave and the lab have a restroom only; the city has public restrooms and food stands.
 // Every fixture is a place you can walk to and use (life.js needs). Built from simple boxes, merged per material.
+import {USE,WC,MID} from './caveIn.js';
 import {STANDS} from './fronts.js';
 import * as THREE from 'three';
 import { cutaway } from './textures.js';
@@ -174,6 +175,12 @@ Object.assign(USES, {
   unview: { name: 'The gallery', menu: '👀 Look down over the reading hall', verb: 'Looking over the rail', fx: { fun: 8, energy: 2 }, mins: 5, play: { act: 'lookaround' }, secs: 3.2 },
   // Dion's mansion (dionIn.js); the venue ones are answered by main.js dionAct
   // Castle Doom (doomPlay.js)
+  // Wayne Manor (wayneIn.js), answered by main.js wayneAct
+  bccomp: { name: 'The great computer', menu: '🖥 Read the screens', verb: 'Reading the screens', venue: true }, bccar: { name: 'The car', menu: '🏎 Look the car over', verb: 'Looking the car over', venue: true }, bcsuit: { name: 'The suits', menu: '🦇 Look at the suits', verb: 'Looking at the suits', venue: true },
+  bcbench: { name: 'The workbench', menu: '🔧 Work on the gauntlet', verb: 'Bent over the gauntlet', fx: { fun: 10, energy: -5 }, skill: ['mechanical', 0.16], mins: 40, play: { act: 'use' }, secs: 4 }, bclab: { name: 'The chemist’s bench', menu: '⚗️ Run the sample', verb: 'Running the sample', fx: { fun: 8, energy: -4 }, skill: ['science', 0.16], mins: 40, play: { act: 'use' }, secs: 4 },
+  bcbag: { name: 'The heavy bag', menu: '🥊 Hit the bag', verb: 'Working the bag', fx: { fun: 9, energy: -12, hygiene: -10 }, skill: ['fitness', 0.18], mins: 30, play: { act: 'use' }, secs: 4.4 }, bcrings: { name: 'The rings', menu: '💪 Pull yourself up', verb: 'On the rings', fx: { fun: 7, energy: -13, hygiene: -9 }, skill: ['fitness', 0.2], mins: 25, play: { act: 'use' }, secs: 4.2 }, bcstaff: { name: 'The staves', menu: '🥋 Drill with a staff', verb: 'Drilling with a staff', fx: { fun: 10, energy: -10, hygiene: -7 }, skill: ['fitness', 0.16], mins: 30, play: { act: 'use' }, secs: 4.4 },
+  bcmed: { name: 'The table where he gets stitched up', menu: '🩹 Lie down and be patched up', verb: 'Getting patched up', fx: { energy: 22, hygiene: 6 }, mins: 40, play: { act: 'use' }, secs: 4 }, bctroph: { name: 'The stopped clock', menu: '🕰 Look at what he kept', verb: 'Looking at what he kept', venue: true }, bcwater: { name: 'The black water', menu: '🌊 Look over the rail', verb: 'Listening to the water', fx: { fun: 6, energy: 6 }, moodlet: 'relaxed', mins: 10, play: { act: 'lookaround' }, secs: 4 },
+  wmclock: { name: 'The grandfather clock', menu: '🕰 Set the hands to 11:24', verb: 'Turning the hands', venue: true },
   dmthrone: { name: 'The throne', menu: '👑 An audience with Doom', verb: 'Before the throne', venue: true }, dmmap: { name: 'The war table', menu: '🗺 Your standing in Latveria', verb: 'Reading the table', venue: true }, dmboard: { name: 'The mission board', menu: '📜 Read the board', verb: 'Reading the board', venue: true }, dmforge: { name: 'The forge', menu: '⚒ Work the forge', verb: 'At the forge', venue: true }, dmanvil: { name: 'The anvil', menu: '⚒ Work the forge', verb: 'At the anvil', venue: true }, dmarms: { name: 'The weapon rack', menu: '⚔️ Choose a weapon', verb: 'Choosing a weapon', venue: true }, dmarmour: { name: 'Armour', menu: '🛡 Choose your armour', verb: 'Choosing armour', venue: true }, dmfeast: { name: 'The banquet table', menu: '🍷 Take your place', verb: 'Taking a place', venue: true }, dmdesk: { name: 'Doom\'s desk', menu: '✨ Ask for a lesson', verb: 'Asking for a lesson', venue: true }, dmlesson: { name: 'The books', menu: '✨ A lesson with Doom', verb: 'Sitting down to learn', venue: true }, dmtime: { name: 'The time platform', menu: '🌀 The time platform', verb: 'At the platform', venue: true }, dmchess: { name: 'The chess table', menu: '♟ Play Doom at chess', verb: 'Sitting down to chess', venue: true },
   dmfire: { name: 'The great fire', menu: '🔥 Stand by the fire', verb: 'Warming up', fx: { energy: 10, fun: 6 }, moodlet: 'relaxed', mins: 15, play: { act: 'lookaround' }, secs: 4 }, dmbooks: { name: 'The library shelves', menu: '📖 Take down a book', verb: 'Reading a book older than your country', fx: { fun: 12, energy: 3 }, skill: ['logic', 0.1], mins: 35, play: { act: 'use' }, secs: 4 },
   dmlab: { name: 'The bench', menu: '⚗️ Work at the bench', verb: 'Working at the bench', fx: { fun: 10, energy: -5 }, skill: ['science', 0.16], mins: 40, play: { act: 'use' }, secs: 4 }, dmbed: { name: "Doom's bed", menu: '👀 Look at it', verb: 'Thinking better of it', fx: { fun: 3 }, mins: 2, play: { act: 'lookaround' }, secs: 2.4 }, dmview: { name: 'The long gallery', menu: '🖼 Look down the gallery', verb: 'Looking at the kings of Latveria', fx: { fun: 10 }, mins: 10, play: { act: 'lookaround' }, secs: 4 },
@@ -329,8 +336,8 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   for (const id of Object.keys(homes)) groups['home:' + id] = new THREE.Group();
   for (const g of Object.values(groups)) scene.add(g);
   const spots = [];
-  // rooms inside the estates match them (2026-12-12): dark oak in Wayne Manor, grey stone in Castle Doom
-  const OVER = { wayne: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0x6e4a30, roughness: .55 })) }, chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
+  // rooms inside the estates match them (2026-12-12)
+  const OVER = { chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
   const area = (name, nav, group, y = 0, fn) => { const P = new Parts(); const k = kit(P, nav, spots, name, { inst: office.inst, group, y }); fn(k); P.flush(group, y, OVER[name]); };
 
   // ---- homes: bathroom in the front-left corner (toilet, sink, shower); the kitchen gets a fridge and a stove
@@ -353,14 +360,6 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     k.toilet(X - 13.3, Z + 8.2, 'e'); k.toilet(X - 11.2, Z + 8.2, 'w'); k.sink(X - 13.4, Z + 5.4, 'e');
     k.fridge(X + 8.6, Z + 3.1, 'w'); k.spot('coffee', X + 4.8, Z + 3.2, X + 4.8, Z + 4.4, 'Coffee machine', [X + 4.3, 0, Z + 2.7, X + 5.3, 1.6, Z + 3.7]);
   });
-  // ---- Wayne Manor: kitchen in the south-west corner, bathroom in the south-east
-  { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // above Gotham since 2026-12-22
-  area('wayne', world.nav, groups.city, 0, (k) => {
-    bathroom(k, { x0: 331.3 + dx, z0: -66 + dz, x1: 343 + dx, z1: -59.4 + dz, door: { side: 'n', at: 340.5 + dx }, open: ['w', 's'] });
-    k.counter(331.4 + dx, -60.4 + dz, 338 + dx, -59.5 + dz); k.stove(335.4 + dx, -60.95 + dz, 'n'); k.fridge(332 + dx, -64.6 + dz, 'e'); k.counter(331.4 + dx, -63.8 + dz, 332.3 + dx, -61.2 + dz);
-    bathroom(k, { x0: 371.5 + dx, z0: -66 + dz, x1: 380.7 + dx, z1: -59.4 + dz, door: { side: 'n', at: 373 + dx }, open: ['e', 's'] });
-    k.toilet(380 + dx, -61 + dz, 'w'); k.sink(377.6 + dx, -59.95 + dz, 'n'); k.shower(378.9 + dx, -65.9 + dz, 380.6 + dx, -64.2 + dz, 'w');
-  }); }
   // ---- the chapel: a small restroom in the front-left corner
   { const { dx, dz } = places.CHAPEL_SHIFT || { dx: 0, dz: 0 };   // the chapel's own lot (places_a.js CHAPEL_SHIFT)
     area('chapel', world.nav, groups.city, 0, (k) => {
@@ -370,8 +369,10 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   // ---- the Batcave: a locker-room restroom by the training area (cave floor is LY; own nav)
   { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
   area('cave', places.navFor('cave'), groups.cave, LY, (k) => {
-    bathroom(k, { x0: 344 + dx, z0: -67 + dz, x1: 352 + dx, z1: -60 + dz, door: { side: 's', at: 348 + dx } });
-    k.toilet(345 + dx, -66.2 + dz, 's'); k.toilet(347.2 + dx, -66.2 + dz, 's'); k.sink(351.2 + dx, -64 + dz, 'w'); k.shower(349.6 + dx, -66.9 + dz, 351.9 + dx, -65.4 + dz, 's');
+    const X = MID.u + dx, Z = MID.v + dz, w = { x0: X + WC.x0, z0: Z + WC.z0, x1: X + WC.x1, z1: Z + WC.z1 };
+    bathroom(k, { ...w, door: { side: 'n', at: (w.x0 + w.x1) / 2 } });
+    k.toilet(w.x0 + 1, w.z1 - .8, 'n'); k.toilet(w.x0 + 3.1, w.z1 - .8, 'n'); k.sink(w.x0 + .75, w.z0 + 2.2, 'e'); k.shower(w.x1 - 2.4, w.z1 - 1.6, w.x1 - .1, w.z1 - .1, 'n');
+    for (const [use, name, u, v, gu, gv, hw, hd, h] of USE) k.spot(use, X + u, Z + v, X + gu, Z + gv, name, [X + u - hw, 0, Z + v - hd, X + u + hw, h, Z + v + hd]);
   }); }
   // ---- the city: public restrooms + food stands (tower plaza, the park)
   area('city', world.nav, groups.city, 0, (k) => {

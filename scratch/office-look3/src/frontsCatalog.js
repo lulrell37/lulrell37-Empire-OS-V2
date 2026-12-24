@@ -7129,33 +7129,33 @@ export const FRONTS_GLB={
   "size": [
    5.78,
    4.523,
-   4.27
+   4.272
   ],
   "anchors": {
    "origin": [
     0,
     0.2105,
-    -0.1258
+    -0.1247
    ]
   },
-  "tris": 21736
+  "tris": 21868
  },
  "mr_oss_b": {
   "url": "assets/models/fronts/mr_oss_b.glb",
   "lod": "assets/models/fronts/mr_oss_b_lod.glb",
   "size": [
    5.601,
-   4.523,
+   4.522,
    4.271
   ],
   "anchors": {
    "origin": [
     -0.0894,
-    0.2107,
+    0.2102,
     -0.1262
    ]
   },
-  "tris": 14192
+  "tris": 14456
  },
  "mr_oss_c": {
   "url": "assets/models/fronts/mr_oss_c.glb",
@@ -9026,6 +9026,278 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 3768
+ },
+ "wy_back": {
+  "url": "assets/models/fronts/wy_back.glb",
+  "lod": "assets/models/fronts/wy_back_lod.glb",
+  "size": [
+   6.98,
+   17.61,
+   1.62
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.4,
+    -0.29
+   ]
+  },
+  "tris": 8068
+ },
+ "wy_cone": {
+  "url": "assets/models/fronts/wy_cone.glb",
+  "lod": "assets/models/fronts/wy_cone_lod.glb",
+  "size": [
+   2.059,
+   3.244,
+   2.07
+  ],
+  "anchors": {
+   "origin": [
+    0.02,
+    0,
+    0.0026
+   ]
+  },
+  "tris": 14660
+ },
+ "wy_east": {
+  "url": "assets/models/fronts/wy_east.glb",
+  "lod": "assets/models/fronts/wy_east_lod.glb",
+  "size": [
+   25.18,
+   20.91,
+   31.32
+  ],
+  "anchors": {
+   "origin": [
+    -12.59,
+    0.4,
+    -0.61
+   ]
+  },
+  "tris": 61313
+ },
+ "wy_fountain": {
+  "url": "assets/models/fronts/wy_fountain.glb",
+  "lod": "assets/models/fronts/wy_fountain_lod.glb",
+  "size": [
+   8.5,
+   4.45,
+   8.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 35964
+ },
+ "wy_gate": {
+  "url": "assets/models/fronts/wy_gate.glb",
+  "lod": "assets/models/fronts/wy_gate_lod.glb",
+  "size": [
+   9.46,
+   6.33,
+   4.03
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.2,
+    1.1848
+   ]
+  },
+  "tris": 79916
+ },
+ "wy_graves": {
+  "url": "assets/models/fronts/wy_graves.glb",
+  "lod": "assets/models/fronts/wy_graves_lod.glb",
+  "size": [
+   2.79,
+   1.3,
+   2.215
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.03,
+    -0.9375
+   ]
+  },
+  "tris": 20356
+ },
+ "wy_hedge": {
+  "url": "assets/models/fronts/wy_hedge.glb",
+  "lod": "assets/models/fronts/wy_hedge_lod.glb",
+  "size": [
+   4.242,
+   1.929,
+   1.227
+  ],
+  "anchors": {
+   "origin": [
+    0.0073,
+    0.096,
+    0.0061
+   ]
+  },
+  "tris": 15220
+ },
+ "wy_lamp": {
+  "url": "assets/models/fronts/wy_lamp.glb",
+  "lod": "assets/models/fronts/wy_lamp_lod.glb",
+  "size": [
+   0.82,
+   4.05,
+   0.72
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1452
+ },
+ "wy_porch": {
+  "url": "assets/models/fronts/wy_porch.glb",
+  "lod": "assets/models/fronts/wy_porch_lod.glb",
+  "size": [
+   8.953,
+   21.4,
+   6.08
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.4,
+    -16.02
+   ]
+  },
+  "tris": 39418
+ },
+ "wy_stack": {
+  "url": "assets/models/fronts/wy_stack.glb",
+  "lod": "assets/models/fronts/wy_stack_lod.glb",
+  "size": [
+   2.9,
+   6.64,
+   1.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    1,
+    0
+   ]
+  },
+  "tris": 6288
+ },
+ "wy_stag": {
+  "url": "assets/models/fronts/wy_stag.glb",
+  "lod": "assets/models/fronts/wy_stag_lod.glb",
+  "size": [
+   0.778,
+   1.623,
+   1.433
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    -0.0564
+   ]
+  },
+  "tris": 30564
+ },
+ "wy_terrace": {
+  "url": "assets/models/fronts/wy_terrace.glb",
+  "lod": "assets/models/fronts/wy_terrace_lod.glb",
+  "size": [
+   5.621,
+   2.29,
+   6.143
+  ],
+  "anchors": {
+   "origin": [
+    0.0694,
+    0.35,
+    2.2213
+   ]
+  },
+  "tris": 27708
+ },
+ "wy_terrace_mid": {
+  "url": "assets/models/fronts/wy_terrace_mid.glb",
+  "lod": "assets/models/fronts/wy_terrace_mid_lod.glb",
+  "size": [
+   5.353,
+   2.414,
+   7.07
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.075,
+    1.765
+   ]
+  },
+  "tris": 8976
+ },
+ "wy_urn": {
+  "url": "assets/models/fronts/wy_urn.glb",
+  "lod": "assets/models/fronts/wy_urn_lod.glb",
+  "size": [
+   0.953,
+   1.939,
+   0.871
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0.0265
+   ]
+  },
+  "tris": 4196
+ },
+ "wy_wall": {
+  "url": "assets/models/fronts/wy_wall.glb",
+  "lod": "assets/models/fronts/wy_wall_lod.glb",
+  "size": [
+   6.5,
+   3.74,
+   1
+  ],
+  "anchors": {
+   "origin": [
+    0.25,
+    0.4,
+    0
+   ]
+  },
+  "tris": 322
+ },
+ "wy_west": {
+  "url": "assets/models/fronts/wy_west.glb",
+  "lod": "assets/models/fronts/wy_west_lod.glb",
+  "size": [
+   25.369,
+   20.91,
+   31.32
+  ],
+  "anchors": {
+   "origin": [
+    12.4955,
+    0.4,
+    -0.61
+   ]
+  },
+  "tris": 61313
  },
  "xarm": {
   "url": "assets/models/fronts/xarm.glb",

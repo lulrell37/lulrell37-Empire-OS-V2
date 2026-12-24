@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import {hang} from './estateProps.js';import {answers,line} from './visit.js';
 // out: +1 = outside is +z of the door, -1 = outside is -z. lives: who has the key
-export const DOORS=[
-  {id:'wayne',name:'Wayne Manor',x:356+1904,z:-59-96,out:1,w:4,h:4.6,model:'dWayne',hosts:[['batman','batman']],lives:['batman']}];
+// Wayne Manor is a home too since 2026-12-24 (wayneHome.js, its own front door): no walk-in estate is left behind a door
+export const DOORS=[];
 export const STOP=1.7,FAR=16,JAMB=.14;
 export const depth=(d,z)=>(z-d.z)*d.out;   // metres outside the door line; negative = inside
 export class Knock{

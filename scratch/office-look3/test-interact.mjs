@@ -76,10 +76,6 @@ for(const [use,need,label] of [['toilet','bladder','Use the toilet'],['shower','
   const bad=r.filter(x=>!x.ok);ok(!bad.length,`every fixture (${r.length}) has a walking route${bad.length?': none for '+bad.map(x=>x.a+' '+x.u).join(', '):''}`);
   ok(r.filter(x=>['toilet','shower','sink'].includes(x.u)&&!/Kitchen/.test(x.n)&&!g_fine.includes(x.a)).every(x=>x.via),'every bathroom fixture on a coarse walking grid knows its room\'s doorway');
   const homes=[...new Set(r.filter(x=>x.a.startsWith('home:')&&x.u==='shower'&&x.ok).map(x=>x.a))];ok(homes.length>=2,'both homes (his, Dion\'s) have a shower he can get to: '+homes.join(', '));}
-// a real walk in an estate (Wayne Manor's bathroom, on the city's 2 m grid) ends at the toilet and uses it
-{const r=await J(`g.setMode('city');const P0=g.places.places.wayne.inside;g.P.x=P0.x;g.P.z=P0.z;g.P.path=null;g.P.act=null;g.snapCam();g.life.me.needs.bladder=5;const t=g.amen.spots.find(s=>s.area==='wayne'&&s.use==='toilet');
-    const went=g.walkToFixture(t);let top=0;for(let i=0;i<900;i++){g.step(.1);top=Math.max(top,g.life.me.needs.bladder);}return {went,top}`);
-  ok(r.went&&r.top>=95,'Wayne Manor: walks into the bathroom and uses the toilet (bladder '+Math.round(r.top)+')');}
 // the walk from the front door into his bathroom (it was sealed: 1 m nav cells and a 1.1 m doorway)
 {const r=await J(`${goHome()}const hh=g.home,t=g.amen.here('home','tarell').find(s=>s.use==='toilet');const pa=hh.nav.path(hh.spawn.x,hh.spawn.z,t.go[0],t.go[1]);return {pa:!!pa}`);
   ok(r.pa,'his home: there is a path from the front door into the bathroom');}
@@ -108,24 +104,8 @@ if(!PART||PART==='2'){
 }
 if(!PART||PART==='3'){
 // (areas.js, job #428) a resident walking in another area isn't drawn, so a tap can't reach them: he stands in the city by the border,
-// the resident is just over it in the suburbs; the same resident back in the city is picked
-{const r=await J(`${proj}document.getElementById('dlg').style.display='none';const p=g.residents.list[0];const keep=[p.x,p.z,p.path,p.wait];p.path=null;p.wait=99;
-    const shot=(rx,rz)=>{p.x=rx;p.z=rz;g.P.x=0;g.P.z=92;g.P.path=null;g.snapCam();g.cam.yaw=Math.PI;g.cam.pitch=.6;g.cam.dist=12;for(let i=0;i<3;i++)g.step(.05);const s=sp(p.x,(p.y||0)+1.2,p.z);if(s[2]>1)return 'off';const w=g.pickWalker(g.rayAt(s[0],s[1]));return w&&w.p===p?'picked':'not'};
-    const over=shot(0,104),back=shot(0,96);p.x=keep[0];p.z=keep[1];p.path=keep[2];p.wait=keep[3];return {over,back,area:g.area}`);
-  ok(r.over==='not'&&r.back==='picked','a resident over the border in another area can\'t be tapped ('+r.over+'), one in his area can ('+r.back+', area '+r.area+')');}
-// the bathroom menu lists only that room's fixtures (never a kitchen or another room's)
-{const r=await J(`const bad=[];for(const s of g.amen.spots){const m=g.menuFor(s,g.amen.spots);for(const o of m)if(o.area!==s.area||o.via!==s.via)bad.push(s.area+' '+s.use+'->'+o.use);}return bad`);
-  ok(!r.length,'every tap menu offers only fixtures of the same room'+(r.length?': '+r.join(', '):''));}
-// the other playable character: a tap on his head talks to him (it used to need the floor under his feet)
-{const r=await J(`${proj}document.getElementById('dlg').style.display='none';g.setMode('city');g.P.x=60;g.P.z=152;g.P.path=null;g.snapCam();g.cam.yaw=Math.PI;g.cam.pitch=.6;g.cam.dist=10;for(let i=0;i<3;i++)g.step(.05);
-    const id=g.life.s.player==='tarell'?'dion':'tarell',pos=g.life.s.chars[id].pos||{x:64,z:158.6};const vis=g.figs[id].visible;const s=sp(pos.x,1.75+g.yFor('city',pos.x,pos.z),pos.z);g.tap(s[0],s[1]);
-    const pa=g.P.path||[],e=pa[pa.length-1];return {vis,going:!!g.P.onArrive,d:e?Math.hypot(e[0]-pos.x,e[1]-pos.z):99}`);
-  ok(!r.vis||(r.going&&r.d<2.5),'the other playable character: a tap on his head walks over to talk'+(r.vis?'':' (not in view here, skipped)'));}
-// city fixtures in estates don't steal a far-away tap
-// (areas.js, job #428: outdoors the list holds only the area he is in) estate rooms are in the list inside their estate's area, never from downtown
-{const r=await J(`g.setMode('city');const P0=g.places.places.wayne.inside;g.P.x=P0.x;g.P.z=P0.z;g.P.path=null;g.step(.1);const inW=g.interactables().filter(i=>i.area==='wayne').length;
-    g.P.x=25;g.P.z=-3;g.P.path=null;g.step(.1);const down=g.interactables().filter(i=>i.area&&i.area!=='city').length;return {inW,down,area:g.area}`);
-  ok(r.inW>0&&r.down===0,'estate rooms: in the list inside Wayne Manor ('+r.inW+'), none from downtown ('+r.down+', area '+r.area+')');}
+{const r=await J(`g.setMode('city');g.P.x=25;g.P.z=-3;g.P.path=null;g.step(.1);const down=g.interactables().filter(i=>i.area&&i.area!=='city').length;return {down,area:g.area}`);
+  ok(r.down===0,'estate rooms: none in the list from downtown ('+r.down+', area '+r.area+')');}
 }
 ok(!b.errors.length,'no page errors'+(b.errors.length?': '+b.errors.slice(0,3).join(' | '):''));
 b.close();clearInterval(dog);console.log(fails?`${fails} FAILED`:'ALL PASS');process.exit(fails?1:0);

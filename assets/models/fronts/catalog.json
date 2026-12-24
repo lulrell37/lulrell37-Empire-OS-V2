@@ -9163,18 +9163,18 @@
     "size": [
       5.78,
       4.523,
-      4.27
+      4.272
     ],
-    "triangles": 21736,
-    "lodTriangles": 4781,
-    "bytes": 2826540,
-    "lodBytes": 381260,
+    "triangles": 21868,
+    "lodTriangles": 4809,
+    "bytes": 2834244,
+    "lodBytes": 383424,
     "description": "a bay of the Ossuary",
     "anchors": {
       "origin": [
         0.0,
         0.2105,
-        -0.1258
+        -0.1247
       ]
     },
     "_none": 0
@@ -9184,18 +9184,18 @@
     "lod": "mr_oss_b_lod.glb",
     "size": [
       5.601,
-      4.523,
+      4.522,
       4.271
     ],
-    "triangles": 14192,
-    "lodTriangles": 3122,
-    "bytes": 2619932,
-    "lodBytes": 379812,
+    "triangles": 14456,
+    "lodTriangles": 3180,
+    "bytes": 2635340,
+    "lodBytes": 384364,
     "description": "a bay of the Ossuary",
     "anchors": {
       "origin": [
         -0.0894,
-        0.2107,
+        0.2102,
         -0.1262
       ]
     },
@@ -9233,8 +9233,8 @@
     ],
     "triangles": 20376,
     "lodTriangles": 4482,
-    "bytes": 2558700,
-    "lodBytes": 442064,
+    "bytes": 2394056,
+    "lodBytes": 430576,
     "description": "where the passages meet",
     "anchors": {
       "origin": [
@@ -11576,6 +11576,358 @@
         0
       ]
     }
+  },
+  "wy_back": {
+    "file": "wy_back.glb",
+    "lod": "wy_back_lod.glb",
+    "size": [
+      6.98,
+      17.61,
+      1.62
+    ],
+    "triangles": 8068,
+    "lodTriangles": 1773,
+    "bytes": 767884,
+    "lodBytes": 183296,
+    "description": "Wayne Manor: the garden door",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.4,
+        -0.29
+      ]
+    },
+    "_none": 0
+  },
+  "wy_cone": {
+    "file": "wy_cone.glb",
+    "lod": "wy_cone_lod.glb",
+    "size": [
+      2.059,
+      3.244,
+      2.07
+    ],
+    "triangles": 14660,
+    "lodTriangles": 3225,
+    "bytes": 1195220,
+    "lodBytes": 180672,
+    "description": "a clipped yew",
+    "anchors": {
+      "origin": [
+        0.02,
+        0.0,
+        0.0026
+      ]
+    },
+    "_none": 0
+  },
+  "wy_east": {
+    "file": "wy_east.glb",
+    "lod": "wy_east_lod.glb",
+    "size": [
+      25.18,
+      20.91,
+      31.32
+    ],
+    "triangles": 61313,
+    "lodTriangles": 13487,
+    "bytes": 2654720,
+    "lodBytes": 811908,
+    "description": "Wayne Manor: the east half",
+    "anchors": {
+      "origin": [
+        -12.59,
+        0.4,
+        -0.61
+      ]
+    },
+    "_none": 0
+  },
+  "wy_fountain": {
+    "file": "wy_fountain.glb",
+    "lod": "wy_fountain_lod.glb",
+    "size": [
+      8.5,
+      4.45,
+      8.5
+    ],
+    "triangles": 35964,
+    "lodTriangles": 7912,
+    "bytes": 1250836,
+    "lodBytes": 237028,
+    "description": "the forecourt fountain",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "wy_gate": {
+    "file": "wy_gate.glb",
+    "lod": "wy_gate_lod.glb",
+    "size": [
+      9.46,
+      6.33,
+      4.03
+    ],
+    "triangles": 79916,
+    "lodTriangles": 17578,
+    "bytes": 2492384,
+    "lodBytes": 675544,
+    "description": "the gates of Wayne Manor",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2,
+        1.1848
+      ]
+    },
+    "_none": 0
+  },
+  "wy_graves": {
+    "file": "wy_graves.glb",
+    "lod": "wy_graves_lod.glb",
+    "size": [
+      2.79,
+      1.3,
+      2.215
+    ],
+    "triangles": 20356,
+    "lodTriangles": 4478,
+    "bytes": 1380708,
+    "lodBytes": 284952,
+    "description": "Bruce's mother and father",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.03,
+        -0.9375
+      ]
+    },
+    "_none": 0
+  },
+  "wy_hedge": {
+    "file": "wy_hedge.glb",
+    "lod": "wy_hedge_lod.glb",
+    "size": [
+      4.242,
+      1.929,
+      1.227
+    ],
+    "triangles": 15220,
+    "lodTriangles": 3348,
+    "bytes": 703036,
+    "lodBytes": 158524,
+    "description": "clipped yew hedge",
+    "anchors": {
+      "origin": [
+        0.0073,
+        0.096,
+        0.0061
+      ]
+    },
+    "_none": 0
+  },
+  "wy_lamp": {
+    "file": "wy_lamp.glb",
+    "lod": "wy_lamp_lod.glb",
+    "size": [
+      0.82,
+      4.05,
+      0.72
+    ],
+    "triangles": 1452,
+    "lodTriangles": 319,
+    "bytes": 384452,
+    "lodBytes": 49396,
+    "description": "a drive lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "_none": 0
+  },
+  "wy_porch": {
+    "file": "wy_porch.glb",
+    "lod": "wy_porch_lod.glb",
+    "size": [
+      8.953,
+      21.4,
+      6.08
+    ],
+    "triangles": 39418,
+    "lodTriangles": 8663,
+    "bytes": 1919680,
+    "lodBytes": 550996,
+    "description": "Wayne Manor: the porch",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.4,
+        -16.02
+      ]
+    },
+    "_none": 0
+  },
+  "wy_stack": {
+    "file": "wy_stack.glb",
+    "lod": "wy_stack_lod.glb",
+    "size": [
+      2.9,
+      6.64,
+      1.5
+    ],
+    "triangles": 6288,
+    "lodTriangles": 1382,
+    "bytes": 757292,
+    "lodBytes": 216912,
+    "description": "a cluster of old chimneys",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.0,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "wy_stag": {
+    "file": "wy_stag.glb",
+    "lod": "wy_stag_lod.glb",
+    "size": [
+      0.778,
+      1.623,
+      1.433
+    ],
+    "triangles": 30564,
+    "lodTriangles": 6722,
+    "bytes": 1107292,
+    "lodBytes": 242184,
+    "description": "a couched stag in stone",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        -0.0564
+      ]
+    },
+    "_none": 0
+  },
+  "wy_terrace": {
+    "file": "wy_terrace.glb",
+    "lod": "wy_terrace_lod.glb",
+    "size": [
+      5.621,
+      2.29,
+      6.143
+    ],
+    "triangles": 27708,
+    "lodTriangles": 6095,
+    "bytes": 1660724,
+    "lodBytes": 384732,
+    "description": "the garden terrace",
+    "anchors": {
+      "origin": [
+        0.0694,
+        0.35,
+        2.2213
+      ]
+    },
+    "_none": 0
+  },
+  "wy_terrace_mid": {
+    "file": "wy_terrace_mid.glb",
+    "lod": "wy_terrace_mid_lod.glb",
+    "size": [
+      5.353,
+      2.414,
+      7.07
+    ],
+    "triangles": 8976,
+    "lodTriangles": 1974,
+    "bytes": 796400,
+    "lodBytes": 139328,
+    "description": "the terrace steps",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.075,
+        1.765
+      ]
+    },
+    "_none": 0
+  },
+  "wy_urn": {
+    "file": "wy_urn.glb",
+    "lod": "wy_urn_lod.glb",
+    "size": [
+      0.953,
+      1.939,
+      0.871
+    ],
+    "triangles": 4196,
+    "lodTriangles": 923,
+    "bytes": 464112,
+    "lodBytes": 68492,
+    "description": "a planted urn",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        0.0265
+      ]
+    },
+    "_none": 0
+  },
+  "wy_wall": {
+    "file": "wy_wall.glb",
+    "lod": "wy_wall_lod.glb",
+    "size": [
+      6.5,
+      3.74,
+      1.0
+    ],
+    "triangles": 322,
+    "lodTriangles": 70,
+    "bytes": 366576,
+    "lodBytes": 75332,
+    "description": "the park wall",
+    "anchors": {
+      "origin": [
+        0.25,
+        0.4,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "wy_west": {
+    "file": "wy_west.glb",
+    "lod": "wy_west_lod.glb",
+    "size": [
+      25.369,
+      20.91,
+      31.32
+    ],
+    "triangles": 61313,
+    "lodTriangles": 13487,
+    "bytes": 2653492,
+    "lodBytes": 807328,
+    "description": "Wayne Manor: the west half",
+    "anchors": {
+      "origin": [
+        12.4955,
+        0.4,
+        -0.61
+      ]
+    },
+    "_none": 0
   },
   "xarm": {
     "file": "xarm.glb",

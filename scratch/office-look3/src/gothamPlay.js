@@ -8,7 +8,7 @@ const PI=Math.PI,hyp=Math.hypot,cl=(v,a,b)=>v<a?a:v>b?b:v,V=(x=0,y=0,z=0)=>new T
 const HARD=['chest','fauld','spaulder','arm','vambrace','tasset','cuisse','greave','sabaton','belt'],SKINS=['#8d5f42','#c79a78','#6b4630','#b07e5c','#d9b08c','#7a5238'];
 const HEADS={jack:'g_rag',riddle:'g_mark',fear:'g_sack',boss:'g_cap',green:'g_straw',brute:'g_cap',cold:'g_ice'},ARMS={batter:'g_bat',pitcher:'g_bottle'},TOPS={jack:['#5a2f56','#6b5a22','#7a2320','#2f4a3a'],riddle:['#1f3b2b','#26332c'],fear:['#7d7a6c','#6b6a60'],boss:['#26262c','#332a28'],green:['#33452c','#3f4a2a'],brute:['#3a4048','#4a3b30'],cold:['#5c6f7c','#6d7f8a'],plain:['#2b2f36','#3b2f2a','#2f3a33','#41392f']};
 // what each of them has on. Men off the street have a mask or nothing, and what they swing
-const W={};
+export const W={};
 for(const c of [...Object.keys(CREW),'plain'])for(const k of ['thug','batter','pitcher','bruiser'])for(let v=0;v<2;v++){const n=k.length+v*3+c.length;W[`${k}:${c}:${v}`]={move:'brawl',skin:SKINS[n%6],hair:'#15110e',top:TOPS[c][n%TOPS[c].length],low:['#1e2126','#2a2622','#23262b'][n%3],wide:k==='bruiser',wear:{helm:c==='plain'?(v?'g_bala':'g_cap'):HEADS[c],look:c,parts:k==='bruiser'?['glove','vambrace','belt']:['glove'],r:k==='batter'&&(v||c==='brute')?'g_pipe':ARMS[k]||null}};}
 Object.assign(W,{
   jack:{skin:'#c9b7a2',top:'#4b2a4a',low:'#5c4a1e',wear:{helm:'g_jack',look:'jack',parts:['glove','spaulder','belt','skirtf','skirtb'],r:'g_cane'}},riddle:{skin:'#c79a78',top:'#1c3426',low:'#16201a',wear:{helm:'g_exam',look:'riddle',parts:['glove','cape','belt'],r:'g_rule'}},

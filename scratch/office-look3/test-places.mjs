@@ -19,33 +19,22 @@ for(const id of ['spock','alien','clone_blue','clone_green'])ok(at(id)&&at(id).p
 // colours straight from the app's persona file
 const src=fs.readFileSync('../../src/personas/personas.js','utf8');for(const [id,aid] of [['abraham','abraham'],['batman','batman'],['doom','doom']]){const m=src.match(new RegExp(`${id}:\\{id:'${id}'[^]*?color:'(#[0-9A-Fa-f]{6})'`));ok(m&&m[1].toLowerCase()===at(aid).color.toLowerCase(),`${id} colour ${at(aid).color} = app ${m&&m[1]}`);}
 // ---- 2 every ground-level place can be walked to from the plaza, and its person reached
-for(const [pid,actor] of [['chapel','abraham'],['wayne','batman'],['mansion','stephanie_home']]){
+for(const [pid,actor] of [['chapel','abraham'],['mansion','stephanie_home']]){
   const r=await J(`const p=g.places.places['${pid}'],a=g.places.byId('${actor}'),n=g.world.nav;const d=p.doorstep,en=g.AREAS[g.areaAt(d.x,d.z)].entry;return {doorOpen:n.at(d.x,d.z),toDoor:!!n.path(en.x,en.z,d.x,d.z),inOpen:n.at(p.inside.x,p.inside.z),toInside:!!n.path(d.x,d.z,p.inside.x,p.inside.z),actorOpen:n.at(a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz)),toActor:!!n.path(d.x,d.z,a.x,a.z)||[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5],[0,2.5],[2.5,0],[-2.5,0],[0,-2.5]].some(([dx,dz])=>n.at(a.x+dx,a.z+dz)&&!!n.path(d.x,d.z,a.x+dx,a.z+dz))}`);
   ok(r.doorOpen&&r.toDoor,`${pid}: doorstep is open ground and there is a walking route from its area's entrance`);ok(r.inOpen&&r.toInside,`${pid}: you can walk in through the door to the inside`);ok(r.actorOpen&&r.toActor,`${pid}: ${actor} can be walked up to (on open floor or right next to them)`);}
-// real walk: from the plaza to Wayne Manor's door, with the game stepping, takes a sensible time
-await J(`g.P.x=2260;g.P.z=-148;g.P.path=null;g.snapCam();return 1`);   // Gotham Heights' entrance (2026-12-22)
-const walked=await J(`const d=g.places.places.wayne.doorstep;g.walkTo(d.x,d.z);let t=0;for(let i=0;i<3000&&g.P.path;i++){g.step(.1);t+=.1}return {t,x:g.P.x,z:g.P.z,left:!!g.P.path}`);
-ok(!walked.left&&Math.hypot(walked.x-2260,walked.z+152)<2,`actually walks from the Gotham Heights entrance to Wayne Manor's front door (${walked.t.toFixed(0)} s)`);
 // ---- 3 Latveria is set apart from the city, and is a real town + castle
 const lat=await J(`const e=g.AREAS.latveria.entry,H=g.homeById('keep');return {far:-e.z-200,home:H&&H.name,zone:g.places.zone('city',940,-2636)}`);
 ok(lat.far>1500&&lat.home==='castle'&&!lat.zone,`Latveria is its own country, ${lat.far} m north of the city's edge, beyond the range (${JSON.stringify(lat)})`);
 const latMesh=await J(`let tris=0;g.places.gCity.traverse(o=>{if(o.isMesh&&o.geometry.index)tris+=o.geometry.index.count/3});return {tris}`);ok(latMesh.tris>3000,`the new places are built, not empty (${latMesh.tris|0} triangles at ground level)`);
-// ---- 4 inside a building the roof lifts so you can see in; outside it comes back
-await J(`g.P.x=2260;g.P.z=-162;g.P.path=null;g.snapCam();for(let i=0;i<3;i++)g.step(.1);return 1`);
-if(await J(`return !!g.places.roofs.roof_wayne`)){ // Wayne Manor is an estate now (estates.js, its own building and roof)
-ok(!(await J(`return g.places.roofs.roof_wayne.visible`)),'inside Wayne Manor its roof lifts away');
-await J(`g.P.x=2260;g.P.z=-116;g.P.path=null;for(let i=0;i<3;i++)g.step(.1);return 1`);ok(await J(`return g.places.roofs.roof_wayne.visible`),'back outside, the roof is back');}else console.log('SKIP the old Wayne Manor roof check: the manor is an estate model now');
-// ---- 5 Wayne Manor -> clock -> Batcave: walk to the clock and use it, then Batman is there, and back up
-await J(`const p=g.places.places.wayne;g.P.x=p.inside.x;g.P.z=p.inside.z;g.P.path=null;g.snapCam();return 1`);
-const clock=await J(`const it=g.interactables().find(i=>i.k==='clock');return {it,reach:!!g.world.nav.path(g.P.x,g.P.z,it.go[0],it.go[1]),open:g.world.nav.at(it.go[0],it.go[1])}`);ok(clock.it&&clock.reach&&clock.open,'the grandfather clock can be walked to inside the manor');
-await J(`const it=g.interactables().find(i=>i.k==='clock');g.walkTo(it.go[0],it.go[1],()=>g.act('clock'));return 1`);
+// ---- 5 the Batcave and back up (the house itself, the knock and the clock: test-wayne-lot.mjs)
+await J(`g.enterCave();return 1`);
 for(let i=0;i<40&&(await E('window.__game.P.mode!=="cave"'));i++)await adv(5);
-ok((await E('window.__game.P.mode'))==='cave','using the clock takes him down to the Batcave');await adv(10);
+ok((await E('window.__game.P.mode'))==='cave','the clock takes him down to the Batcave');await adv(10);
 const cv=await J(`const c=g.places.places.cave,n=g.places.navFor('cave'),a=g.places.byId('batman_cave');return {ground:g.world.ground.visible,floor:g.P.y,pad:!!n.path(g.P.x,g.P.z,c.pad.x,c.pad.z),open:n.at(a.x,a.z),toBat:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible,cells:n.walk.reduce((s,v)=>s+v,0)*4,w:n.w*2,h:n.h*2}`);
 ok(!cv.ground&&cv.floor===-60,'underground: the ground is hidden and the floor is 60 m down');ok(cv.open&&cv.toBat&&cv.vis,'Batman stands at the batcomputer and can be walked up to');ok(cv.cells>1500,`the Batcave is a big walkable cavern (${cv.cells|0} m² open of ${cv.w*cv.h})`);
 await J(`const it=g.interactables().find(i=>i.k==='caveup');g.walkTo(it.go[0],it.go[1],()=>g.act('caveup'));return 1`);
-for(let i=0;i<40&&(await E('window.__game.P.mode!=="city"'));i++)await adv(5);
-ok((await E('window.__game.P.mode'))==='city'&&(await E('window.__game.world.ground.visible')),'the glowing pad takes him back up to the manor and the ground returns');
+for(let i=0;i<40&&(await E('window.__game.P.mode!=="home"'));i++)await adv(5);
+ok((await E('window.__game.P.home'))==='wayne','the glowing pad takes him back up into the manor');
 // ---- 6 the lab under her house (the way down behind the bookcase is played in test-steph-game.mjs)
 await J(`g.travel('lab');return 1`);for(let i=0;i<60&&(await E('window.__game.busy||window.__game.P.home!=="lab"'));i++)await adv(3);await adv(10);
 const lab=await J(`const n=g.homes.lab.nav;const res={};for(const id of ['spock','alien','clone_blue','clone_green','stephanie_lab']){const a=g.places.byId(id);res[id]={open:n.at(a.x,a.z),path:!!n.path(g.P.x,g.P.z,a.x,a.z),vis:a.group.visible}}

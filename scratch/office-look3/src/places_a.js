@@ -1,10 +1,9 @@
 // Abraham's chapel, Wayne Manor (hall) and the Batcave under it.
-import * as THREE from 'three';
+import {layWayne} from './wayneLot.js';import * as THREE from 'three';
 import {col,cv,CT,Nav,rng,cyl} from './util.js';
 import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
-import {wayneExterior,wayneInterior} from './estates.js';
 import {chapelExterior,chapelInterior} from './estates2.js';
-import {place,tint} from './estateProps.js';
+import {place,tint} from './estateProps.js';import {buildCaveIn} from './caveIn.js';
 
 export const LY=-60;
 export const CHAPEL={X0:255,X1:277,Z0:15,Z1:45,door:266};   // where its builders lay it out (their own frame)
@@ -32,66 +31,37 @@ export function buildChapel(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,
     lines:{hi:'Peace be with you, Mr. Burrus. Come in, sit a while.',a:'Start with what you can control today, and give the rest to God.',b:'The quiet here is the point. Nobody rushes you in this room.'}});
   return {doorstep:{x:266,z:11},inside:{x:266,z:33}};}
 
-export function buildWayne(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,door}=WAYNE;const Wc=K.b('wconc'),Sd=K.b('solid'),Mb=K.b('marble'),E=K.b('emit'),Wd=K.b('wood'),St=K.b('stone');
-  // limestone shell (the hall inside is unchanged); the house around it is estates.js (Elizabethan prodigy house, 2026-12-12)
-  shell(K.b('ashlar'),nav,X0,Z0,X1,Z1,12.6,'#f2ead8',{s:[door,4,4.6]},{tile:2.6});
-  wayneExterior(c,WAYNE);
-  for(const [x,z] of[[326,-52],[386,-52],[326,-30],[386,-30],[336,-18],[376,-18]])tree(K,nav,x,z,1.15,'#3f7a3a');
-  for(const z of[-58,-46,-34,-22]){for(const x of[349,363]){box(Sd,x-.1,0,z-.1,x+.1,3.6,z+.1,'#2d3036');box(E,x-.3,3.6,z-.3,x+.3,4.1,z+.3,'#ffe6a8');}}
-  // ---- the hall: estates.js (2026-12-12, real furniture and materials) ----
-  wayneInterior(c,WAYNE);
-  c.tags.push(sprite('🕰 THE CLOCK',373.3,3.6,-86,'#9fe8ff',.8));
-  c.tags.push(sprite('WAYNE MANOR',356,12.5,Z1+7,'#d8d0f0',.8));
+// Wayne Manor: the house, gates, terrace and gardens are Blender models (wayneLot.js, drawn by fronts.js); its rooms are wayneIn.js and the
+// people in them buildWaynePeople. Here: the gravel, the garden paths and what blocks walking.
+export function buildWayne(c){const {K,nav,sprite}=c,Gv=K.b('gravel'),X=356,Z=-74,g='#b4aa98',f=(x0,z0,x1,z1,y=.03)=>floorQ(Gv,X+x0,Z+z0,X+x1,Z+z1,y,g,3);
+  f(-27,14.4,27,42.4);f(-6.6,42.4,6.6,72);f(-3,-52.6,3,-19.8);f(-24,-25.4,24,-20.8,.028);f(-16.4,-41.4,16.4,-36.6,.028);f(-34.6,-32,-24,-24.4,.026);
+  layWayne({block:(x0,z0,x1,z1,v)=>nav.block(x0-WAYNE_SHIFT.dx,z0-WAYNE_SHIFT.dz,x1-WAYNE_SHIFT.dx,z1-WAYNE_SHIFT.dz,v)});
+  c.tags.push(sprite('WAYNE MANOR',356,21,Z+17,'#d8d0f0',1));
+  return {doorstep:{x:356,z:Z+19.9}};}
+// who lives there (wayneIn.js spots)
+export function buildWaynePeople(c){const {person,actor}=c;
   const bm=person({shirt:'#4A4A8A',pants:'#1a1a24',skin:'#d9b08c',hair:'#0b0b12',label:'BATMAN',labelColor:'#b8b8ff',sub:'Tactical Strategist',big:true});deco.cape(bm,'#12121a',1.2);deco.cowl(bm,'#0b0b12');deco.bat(bm);
-  actor({id:'batman',name:'BATMAN',role:'Tactical Strategist',place:'wayne',mode:'city',fig:bm,x:364,z:-74,yaw:0,color:'#4A4A8A',
+  Object.assign(bm.userData.look,{base:'wm_bruce',skin:null,hair:null,body:{height:1.05},clothes:{}});
+  actor({id:'batman',name:'BATMAN',role:'Tactical Strategist',place:'wayne',at:['wayne','batman'],fig:bm,color:'#4A4A8A',
     lines:{hi:'Mr. Burrus. Three moves ahead. Keep up.',a:'Plan first. Act once. Never twice for the same mistake.',b:'The clock opens the way down. Not everyone gets to see what is under this house.'}});
-  return {doorstep:{x:356,z:-56},inside:{x:356,z:-70},clock:{x:373.3,z:-84.6}};}
+  for(const p of WAYNE_FOLK){const f=person({shirt:p.top,pants:p.low,skin:p.skin,hair:p.hair,hairLong:p.g==='f',label:p.name,labelColor:'#cfc6e6',sub:p.sub});Object.assign(f.userData.look,{base:p.base,body:p.body,clothes:{},skin:null,hair:null});   // their own bodies, in their own clothes (tools/characters: wm_*)
+    actor({id:p.id,name:p.name,role:p.role,place:'wayne',at:['wayne',p.id],fig:f,color:p.top,gender:p.g==='f'?'female':'male',kid:p.kid,lines:p.lines});}}
+export const WAYNE_FOLK=[
+  {id:'alfred',base:'wm_alfred',body:{height:1.02},name:'ALFRED',g:'m',top:'#17181c',low:'#1c1d22',skin:'#e6c0a0',hair:'#b9b6b0',sub:'Butler',role:'Butler · has run this house for forty years',h:1.0,
+    lines:{hi:'“Good to see you, sir. Tea, or something with a little more conviction?”',a:'“The usual, sir. Master Bruce has not slept, Miss Cassandra is on the roof, and dinner is at eight whether anyone attends or not.”',b:'“Only that the study clock runs slow. One has to set it by hand. Eleven twenty-four, if you were curious.”'}},
+  {id:'selina',base:'wm_selina',body:{height:1.0},name:'SELINA',g:'f',top:'#1b1b22',low:'#1b1b22',skin:'#e0b596',hair:'#17110c',sub:'Catwoman',role:'Lady of the house · Catwoman after dark',h:1.0,
+    lines:{hi:'“Mr. Burrus. You came in by the front door. How refreshing.”',a:'“He broods, I shop, Alfred disapproves of both. It is a very happy home.”',b:'“If anything small and expensive goes missing downtown tonight, you and I had supper.”'}},
+  {id:'damian',base:'wm_damian',body:{height:.88},name:'DAMIAN',g:'m',top:'#5a1f24',low:'#22242a',skin:'#c98f68',hair:'#17110c',sub:'Robin',role:'The youngest · Robin',h:.88,kid:true,
+    lines:{hi:'“You again. Pennyworth said I must be civil. This is me being civil.”',a:'“Blade work. Forty minutes, then the staves, then Latin. Father does it in thirty.”',b:'“I have named the cow in the paddock. You may not know what.”'}},
+  {id:'helena',base:'wm_helena',body:{height:1.01},name:'HELENA',g:'f',top:'#4a2a55',low:'#1f2026',skin:'#d9b08c',hair:'#2b1b10',sub:'Huntress',role:'Schoolteacher by day · Huntress by night',h:1.0,
+    lines:{hi:'“Tarell. Mind the bolts on the bench, some of those are sharp.”',a:'“Marking essays until nine. After that I teach a different class of people a different class of lesson.”',b:'“Ask the family along when you go out on patrol. We cover more roofs than he admits.”'}},
+  {id:'cass',base:'wm_cass',body:{height:.95},name:'CASSANDRA',g:'f',top:'#24242a',low:'#1f2026',skin:'#d2a987',hair:'#121214',sub:'Batgirl',role:'Adopted, and entirely his daughter · Batgirl',h:.95,
+    lines:{hi:'She looks you over, once, and nods. “Good shoulder now. Last week, bad.”',a:'“Reading. Alfred gives me a book, I give him a day off.” She thinks. “He does not take the day.”',b:'“You telegraph the left.” She taps your arm where it starts. “Here. Come upstairs, I will show you.”'}},
+  {id:'dick',base:'wm_dick',body:{height:1.01},name:'DICK',g:'m',top:'#2c3850',low:'#2c3850',skin:'#cfa07c',hair:'#0e0c0c',sub:'Nightwing',role:'The eldest · Nightwing',h:1.01,
+    lines:{hi:'“There he is. Grab a cue, I need somebody to beat who will not brood about it.”',a:'“Home for supper. If I miss two in a row Alfred sends a casserole. By courier.”',b:'“He taught us all to fall. I am the only one who enjoys it.”'}},
+  {id:'kate',base:'wm_kate',body:{height:1.02},name:'KATE',g:'f',top:'#1d1d21',low:'#1d1d21',skin:'#e0bfa6',hair:'#7a1410',sub:'Batwoman',role:'Bruce’s cousin · Batwoman',h:1.02,
+    lines:{hi:'“Mr. Burrus. Stand easy.”',a:'“Borrowing his library. He files by date of crime. I am putting it right, one shelf at a time.”',b:'“I do not take orders from my cousin. I take his coffee, his roof and, on Thursdays, his car.”'}}];
 
 // ---------------- the Batcave (own nav, floor at y = LY) ----------------
-export function buildCave(c){const {K,sprite,person,actor,mkNav}=c;const nav=mkNav(CAVE.x0,CAVE.z0,36,32,2);const R=rng(77);
-  const Rk=K.b('rock'),Dk=K.b('dark'),Sd=K.b('solid'),E=K.b('emit'),G=K.b('glass');
-  floorQ(Rk,CAVE.x0+2,CAVE.z0+2,CAVE.x1-2,CAVE.z1-2,0,'#d8d8ea',8);
-  // rock walls: tall irregular blocks along all four edges (nav-blocked ring four metres deep)
-  nav.block(CAVE.x0,CAVE.z0,CAVE.x1,CAVE.z0+5,0);nav.block(CAVE.x0,CAVE.z1-5,CAVE.x1,CAVE.z1,0);nav.block(CAVE.x0,CAVE.z0,CAVE.x0+5,CAVE.z1,0);nav.block(CAVE.x1-5,CAVE.z0,CAVE.x1,CAVE.z1,0);
-  const rock=(x,z,w,d,h,j)=>tbox(Rk,x-w/2,0,z-d/2,x+w/2,h,z+d/2,'#cfcade',5);
-  for(let x=CAVE.x0+2;x<CAVE.x1;x+=4.5){rock(x,CAVE.z0+2.5+R()*1.8,5.5,5+R()*3,9+R()*8);rock(x,CAVE.z1-2.5-R()*1.8,5.5,5+R()*3,8+R()*7);}
-  for(let z=CAVE.z0+6;z<CAVE.z1-4;z+=4.5){rock(CAVE.x0+2.5+R()*1.8,z,5+R()*3,5.5,9+R()*8);rock(CAVE.x1-2.5-R()*1.8,z,5+R()*3,5.5,8+R()*7);}
-  for(let i=0;i<26;i++){const x=CAVE.x0+7+R()*(CAVE.x1-CAVE.x0-14),z=CAVE.z0+7+R()*(CAVE.z1-CAVE.z0-14);if(R()<.5)cone(Rk,x,z,.5+R()*.7,0,1+R()*2.5,6,'#7d7a88');}  // stalagmites
-  // glowing floor strips + platforms
-  for(const z of[-100,-88,-76,-64])box(E,326,.02,z,386,.07,z+.25,'#3ad0ff');
-  tbox(Dk,340,0,-104,372,.5,-94,'#ffffff',4);                                          // computer platform
-  // batcomputer: huge screen + consoles
-  const [sc,g]=cv(768,192);g.fillStyle='#04131f';g.fillRect(0,0,768,192);g.strokeStyle='#27d9ff';g.lineWidth=2;for(let i=0;i<14;i++){g.beginPath();g.moveTo(20+i*54,8);g.lineTo(20+i*54,184);g.stroke();}for(let j=0;j<4;j++){g.beginPath();g.moveTo(8,30+j*46);g.lineTo(760,30+j*46);g.stroke();}
-  g.fillStyle='#ffcc33';for(let i=0;i<9;i++)g.fillRect(40+R()*680,20+R()*150,14,10);g.fillStyle='#ff4a4a';g.beginPath();g.arc(380,96,18,0,7);g.fill();g.font='bold 20px monospace';g.fillStyle='#27d9ff';g.fillText('GOTHAM · THREAT MAP',24,28);
-  const scr=new THREE.Mesh(new THREE.PlaneGeometry(30,7.5),new THREE.MeshBasicMaterial({map:CT(sc,2),toneMapped:false}));scr.position.set(356,5.5,CAVE.z0+5.6);c.gCave.add(scr);
-  box(Sd,336,0,CAVE.z0+5,376,.8,CAVE.z0+5.8,'#2a2c34');
-  // the Batcomputer's work stations (owner, 2026-12-13: no more box consoles): steel desks on the platform, two monitors, a keyboard and a
-  // desk chair each, facing the big screen; real models (estateCatalog.js), streamed like the estates' furniture
-  for(const x of[344,352,360,368]){const G=c.gCave,y=.5;place(G,'desk',x,y,-99.4,0,{w:2.0});
-    for(const dx of[-.45,.45])place(G,'monitor',x+dx,y+.79,-99.7,0,{h:.5});place(G,'kbd',x,y+.79,-99.15,0);tint(place(G,'deskChair',x,y,-98.2,0),{carpet:'#1c1d22'});}
-  // a workshop by the Batmobile: a workbench with electronics, a tool chest, a tool cart, shelving and a storage cart
-  // (east of the restroom, amenities.js 344..352 x -67..-60, and west of the Batmobile's turntable)
-  { const G=c.gCave,z=-61;place(G,'scart',354.4,0,z,0);place(G,'desk',357.2,0,z,0,{w:2.0});place(G,'pcb',356.8,.79,z-.1,.2);place(G,'meter',357.7,.79,z-.2,0);
-    place(G,'dlamp',356.2,.79,z-.3,0);place(G,'toolchest',360.2,0,z+.2,0);place(G,'tcart',362.6,0,z-.2,0);place(G,'shelves3',365.2,0,z+.4,0);
-    nav.block(353.4,z-.9,366,z+.9,0);}   // the cave nav is a 2 m grid: this is one row of cells
-  nav.block(341,-101,371.6,-96.8,0);
-  // the Batmobile on a turntable
-  { const bx=372,bz=-72;floorQ(E,bx-5,bz-5,bx+5,bz+5,.05,'#12384a',100);
-    box(Sd,bx-3.2,.3,bz-1.2,bx+3.2,1.1,bz+1.2,'#0c0c12');box(Sd,bx-1.2,1.1,bz-.9,bx+1.3,1.7,bz+.9,'#14141c');box(E,bx-1.1,1.2,bz-.8,bx+1.2,1.6,bz+.8,'#1a3a4a');
-    box(Sd,bx-3.9,.5,bz-.3,bx-3.2,1.6,bz+.3,'#0c0c12');box(Sd,bx-3.9,1.6,bz-1.9,bx-3.2,2.6,bz-1.1,'#0c0c12');box(Sd,bx-3.9,1.6,bz+1.1,bx-3.2,2.6,bz+1.9,'#0c0c12');box(Sd,bx+2.4,.3,bz-1.5,bx+3.3,.9,bz+1.5,'#16161e');
-    for(const [wx,wz] of[[-2,-1.3],[-2,1.3],[2,-1.3],[2,1.3]])cyl(Sd,bx+wx,bz+wz,.55,0,.5,10,col('#15151a'),1,1,1);
-    box(E,bx+3.2,.55,bz-1.1,bx+3.3,.8,bz-.5,'#ff3a3a');box(E,bx+3.2,.55,bz+.5,bx+3.3,.8,bz+1.1,'#ff3a3a');nav.block(bx-4.2,bz-2.4,bx+3.6,bz+2.4,0);}
-  // suit cases on the west wall
-  for(const z of[-96,-90,-84,-78]){box(Sd,327,0,z-1.3,330,.6,z+1.3,'#2a2c34');box(G,327.2,.6,z-1.2,329.8,5,z+1.2,'#a8e0ff');box(Sd,328.2,.6,z-.4,328.8,4.4,z+.4,'#101018');box(E,328,4.4,z-.5,329,4.8,z+.5,'#3ad0ff');nav.block(326.9,z-1.3,330.1,z+1.3,0);}
-  // water pool + giant penny + signal
-  floorQ(G,366,-56,388,-50,.1,'#3a8fd0',100);nav.block(366,-56,388,-50,0);
-  { const penny=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.7,28),new THREE.MeshStandardMaterial({color:0xb9703a,metalness:.7,roughness:.35}));penny.rotation.z=Math.PI/2;penny.position.set(386,3.6,-93);penny.rotation.y=.4;c.gCave.add(penny);box(Sd,384.6,0,-95,387.6,.5,-91,'#2a2c34');nav.block(384.5,-95.5,388,-90.5,0);
-    const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.4,5,26,16,1,true),new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(380,13,-62);c.gCave.add(beam);box(Sd,378.4,0,-63.6,381.6,1.1,-60.4,'#23252d');nav.block(378.2,-63.8,381.8,-60.2,0);c.anim.push(dt=>{beam.rotation.y+=dt*.3;});}
-  // training dummy + lift pad back up to the manor
-  box(Sd,338,0,-80,342,.4,-76,'#3a3a44');box(Sd,339.6,.4,-78.4,340.4,2.6,-77.6,'#6a4a2a');nav.block(337.9,-80.1,342.1,-75.9,0);
-  const pad=new THREE.Mesh(new THREE.CylinderGeometry(3,3,.25,24),new THREE.MeshBasicMaterial({color:0x35d0ff,toneMapped:false}));pad.position.set(334,.12,-56);c.gCave.add(pad);c.anim.push((dt,t)=>{pad.material.color.setHSL(.53,1,.45+Math.sin(t*3)*.12);});
-  c.tags.push(sprite('▲ UP TO THE MANOR',334,5,-56,'#9fe8ff',1,c.gCave));c.tags.push(sprite('BATCAVE',356,10,-102,'#b8b8ff',1.4,c.gCave));
-  // bats
-  const bats=[];for(let i=0;i<12;i++){const b=new THREE.Mesh(new THREE.ConeGeometry(.3,.5,3),new THREE.MeshBasicMaterial({color:0x0a0a10}));b.scale.set(2.2,.4,1);c.gCave.add(b);bats.push({b,r:8+R()*22,y:9+R()*7,ph:R()*6,sp:.4+R()*.5,cx:356+(R()-.5)*14,cz:-76+(R()-.5)*14});}
-  c.anim.push((dt,t)=>{for(const o of bats){const a=o.ph+t*o.sp;o.b.position.set(o.cx+Math.cos(a)*o.r,o.y+Math.sin(t*3+o.ph)*.6,o.cz+Math.sin(a)*o.r*.6);o.b.rotation.y=-a;o.b.rotation.z=Math.sin(t*14+o.ph)*.5;}});
-  return {nav,spawn:{x:334,z:-61},pad:{x:334,z:-56},computer:{x:356,z:-95}};}
+// the cavern, everything in it and what moves: caveIn.js
+export const buildCave=c=>buildCaveIn(c,CAVE,c.hooks);
