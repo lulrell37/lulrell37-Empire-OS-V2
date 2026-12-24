@@ -476,7 +476,7 @@ def candle(M, p, n=5, seed=1):
 
 def bay(seed, shelf=(1, 1), light=False):
     def f():
-        M = Lz(); P = [flags_ for flags_ in []]; P = [flags(M, -2.02, 2.02, -2.0, 2.0, seed), box(M, 'blkd', (4.1, 4.0, .04), (0, 0, -.045), 0, 1, uv=.7), ribvault(M, -2.0, 2.0)]
+        M = Lz(); P = [flags_ for flags_ in []]; P = [flags(M, -2.2, 2.2, -2.0, 2.0, seed), box(M, 'blkd', (4.7, 4.0, .04), (0, 0, -.095), 0, 1, uv=.7), ribvault(M, -2.0, 2.0)]
         for s, on in zip((-1, 1), shelf): P += niches(M, s, -2.0, 2.0, seed + 3 * s) if on else [at(stones(M, 'blkd', courses(-2, 2, lambda x: 2.24, .6, .62, .36, None, seed + s), seed + s, .025), (s * 2.32, 0, 0), RZ(90))]
         P += [arc(M, 'blk', 0, 2.1, 4.0, 1.6, .5, .34, 17, -1.98, 1, seed)] + [stones(M, 'blk', [((s * 2.0, -1.98, .36 * k + .18), (.36, .5, .345), None) for k in range(6)], seed + 9, .025) for s in (-1, 1)]
         if light: P += candle(M, (-1.72, .9, 0), 7, 3) + candle(M, (1.74, -.9, 0), 5, 5)
@@ -489,7 +489,7 @@ mr_oss, mr_oss_b, mr_oss_c = bay(3, (1, 1)), bay(8, (0, 1), True), bay(12, (1, 0
 
 def mr_oss_cross():
     """where passages meet: 8 m square, a groined vault on four piers, open on all four sides (mr_oss_plug closes one)"""
-    M = Lz(); P = []; P += [flags(M, -4, 4, -4, 4, 5), box(M, 'blkd', (8, 8, .04), (0, 0, -.045), 0, 1, uv=.7)]; zs, H, w = 2.1, 1.6, 2.0
+    M = Lz(); P = []; P += [flags(M, -4, 4, -4, 4, 5), box(M, 'blkd', (8, 8, .04), (0, 0, -.095), 0, 1, uv=.7)]; zs, H, w = 2.1, 1.6, 2.0
     for a in (-1, 1):
         for b in (-1, 1):
             P += [stones(M, 'blkd', [((a * (2.0 + .5 + 1.0 * i), b * (2.0 + .5 + 1.0 * j), .20 + .40 * k), (.985, .985, .388), None) for i in (0, 1) for j in (0, 1) for k in range(12) if i == 0 or j == 0 or k > 9], 3 + a + b, .03), stones(M, 'blk', [((a * 2.02, b * 2.02, .36 * k + .18), (.44, .44, .345), Matrix.Rotation(math.pi / 4, 3, 'Z')) for k in range(6)], 4 + a * b, .03)]
