@@ -6657,9 +6657,9 @@ export const FRONTS_GLB={
   ],
   "anchors": {
    "origin": [
-    -0.0008,
-    -1.6084,
-    -1.32
+    0,
+    0,
+    0
    ]
   },
   "tris": 5208
@@ -7354,9 +7354,9 @@ export const FRONTS_GLB={
   ],
   "anchors": {
    "origin": [
-    0.0003,
-    -0.6885,
-    -0.0242
+    0,
+    0,
+    0
    ]
   },
   "tris": 30720

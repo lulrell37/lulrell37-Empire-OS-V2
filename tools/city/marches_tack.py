@@ -18,6 +18,11 @@ cv = lambda x, y, z: Vector((x, -z, y))
 TREE = None
 
 
+def worn(*a, **k):
+    """finished exactly where it was drawn on the horse: not centred, not stood on the floor"""
+    r = list(done(*a, **k)); r[3] = {'_keep_origin': True, '_keep_z': True}; return tuple(r)
+
+
 def horse():
     global TREE
     if TREE: return TREE
@@ -126,7 +131,7 @@ def mr_saddle():
     for i in range(25): x = (i / 24 - .5) * .62; r = .072 * (1 + .05 * noise.noise(Vector((x * 9, 1, 2)))) * (1 - .10 * (abs(x) > .29)); y = h - .19 * (x / .31) ** 2 * .55; R.append([Vector((x, -zc + math.cos(a) * r, y + math.sin(a) * r * .95 + .004 * math.sin(a * 3 + x * 20))) for a in [TAU * q / 22 for q in range(22)]])
     P.append(C.loft('roll', R, M['wool'], cap_start=True, cap_end=True))
     for x in (-.16, .16): y = h - .19 * (x / .31) ** 2 * .55; P.append(ribbon(M, 'strap', [Vector((x, -zc + math.cos(a) * .077, y + math.sin(a) * .075)) for a in [TAU * q / 26 for q in range(26)]], [Vector((0, math.cos(a), math.sin(a))) for a in [TAU * q / 26 for q in range(26)]], .024, .005, True))
-    return done(P, 'the war saddle', dir=(.9, -.6, .35))
+    return worn(P, 'the war saddle', dir=(.9, -.6, .35))
 
 
 def mr_bridle():
@@ -147,7 +152,7 @@ def mr_bridle():
     c = hit(E(.345, -.062), (1, 0, 0), .010, .5); P.append(pipe(M, 'steel', [Vector((x * c.x, c.y, c.z)) for x in (-1, -.5, 0, .5, 1)], .006))                                        # the mouthpiece
     f = hit(E(.105, 0), (0, cs, -sn), .010, .5); n = cv(0, cs, -sn); P.append(at(turned(M, 'brass', [(0, .010), (.016, .008), (.030, .002), (.031, -.003)], (0, 0, 0), None, 24), f, Vector((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4()))      # a disc on his forehead
     print('BIT', [round(q, 4) for q in (c.x, c.z, -c.y)])
-    return done(P, 'the bridle', dir=(.8, -.8, .2))
+    return worn(P, 'the bridle', dir=(.8, -.8, .2))
 
 
 BUILDERS = dict(mr_saddle=mr_saddle, mr_bridle=mr_bridle)

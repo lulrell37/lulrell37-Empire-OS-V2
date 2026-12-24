@@ -8550,17 +8550,18 @@
     ],
     "triangles": 5208,
     "lodTriangles": 1145,
-    "bytes": 887464,
-    "lodBytes": 104748,
+    "bytes": 887776,
+    "lodBytes": 104504,
     "description": "the bridle",
     "anchors": {
       "origin": [
-        -0.0008,
-        -1.6084,
-        -1.32
+        0,
+        0,
+        0
       ]
     },
-    "_none": 0
+    "mountedAt": 1.608,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "mr_burnthouse": {
     "file": "mr_burnthouse.glb",
@@ -9452,17 +9453,18 @@
     ],
     "triangles": 30720,
     "lodTriangles": 6758,
-    "bytes": 2062600,
-    "lodBytes": 396140,
+    "bytes": 2062904,
+    "lodBytes": 395896,
     "description": "the war saddle",
     "anchors": {
       "origin": [
-        0.0003,
-        -0.6885,
-        -0.0242
+        0,
+        0,
+        0
       ]
     },
-    "_none": 0
+    "mountedAt": 0.689,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "mr_sally": {
     "file": "mr_sally.glb",
