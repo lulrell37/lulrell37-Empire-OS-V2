@@ -35,7 +35,13 @@ export class Marches{
     for(let x=X0+3;x<X1;x+=6.4)for(let z=Z0+3;z<Z1-12;z+=6.4){const u=x+(hash(x,z,1)-.5)*5.6,v=z+(hash(x,z,2)-.5)*5.6,e=Math.min(u-X0,X1-u,v-Z0),in_=e>9;if(in_&&(fbm(u/34,v/34,81)<.57||roadD(u,v)<7||Object.values(SITES).some(S=>Math.hypot(u-S.x,v-S.z)<S.r+5)))continue;if(in_&&hash(x,z,3)<.35)continue;put(u,v,Math.floor(hash(x,z,4)*9));}
     for(const n in L)cardSet(this.scene,n,L[n],'marches');}
   // mountains on every side but the castle's: three ranges, each paler
-  far(){const mat=surface('rock',{envMapIntensity:.15,fog:true});for(const [k,r,h] of [[0,265,64],[1,390,128],[2,560,230]]){const n=110,P=[],C=[],U=[],I=[],cx=(X0+X1)/2,cz=(Z0+Z1)/2,snow=col('#e8ecef'),rock=col('#6f7470');for(let j=0;j<=9;j++)for(let i=0;i<=n;i++){const a=PI*(.93+1.14*i/n)*1-0,q=j/9,R=r+q*r*.42,x=cx+Math.cos(a)*R*1.05,z=cz+Math.sin(a)*R,c=.45+.95*fbm(i*.19+k*9,k*3.3,61+k),y=-6+h*c*Math.sin(Math.min(1,q*1.25)*PI/2)*(.8+.5*fbm(x/42,z/42,66+k))*(q>.8?1-(q-.8)*1.6:1);P.push(x,y,z);U.push(a*R/17,y/17);const t=rock.clone().lerp(snow,sm((y-h*.72)/(h*.3)));C.push(t.r,t.g,t.b);if(i<n&&j<9){const b=j*(n+1)+i;I.push(b,b+n+1,b+1,b+1,b+n+1,b+n+2);}}
+  // the mountains keep their rock and snow through the mist: thick at their feet, thinning up the slopes, tinted by the sky behind (they were flat grey shapes, 2026-12-24)
+  far(){const mat=surface('rock',{envMapIntensity:.15,fog:true}),was=mat.onBeforeCompile;mat.onBeforeCompile=(s,q)=>{if(was)was.call(mat,s,q);s.uniforms.uHor=HOR;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vFarY;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFarY=position.y;');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uHor;varying float vFarY;').replace('#include <fog_fragment>',`#ifdef USE_FOG
+float up=smoothstep(4.,95.,vFarY),ff=clamp(1.-exp(-vFogDepth*vFogDepth*3.4e-6),.34,.80);ff=mix(min(1.,ff+.50),ff,up);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,uHor,.25+.6*up),ff);
+#endif
+`);};mat.customProgramCacheKey=()=>'marches-far';
+    for(const [k,r,h] of [[0,265,64],[1,390,128],[2,560,230]]){const n=110,P=[],C=[],U=[],I=[],cx=(X0+X1)/2,cz=(Z0+Z1)/2,snow=col('#e8ecef'),rock=col('#6f7470');for(let j=0;j<=9;j++)for(let i=0;i<=n;i++){const a=PI*(.93+1.14*i/n)*1-0,q=j/9,R=r+q*r*.42,x=cx+Math.cos(a)*R*1.05,z=cz+Math.sin(a)*R,c=.45+.95*fbm(i*.19+k*9,k*3.3,61+k),y=-6+h*c*Math.sin(Math.min(1,q*1.25)*PI/2)*(.8+.5*fbm(x/42,z/42,66+k))*(q>.8?1-(q-.8)*1.6:1);P.push(x,y,z);U.push(a*R/17,y/17);const t=rock.clone().lerp(snow,sm((y-h*.72)/(h*.3)));C.push(t.r,t.g,t.b);if(i<n&&j<9){const b=j*(n+1)+i;I.push(b,b+n+1,b+1,b+1,b+n+1,b+n+2);}}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();const m=fix(new THREE.Mesh(g,mat),'range');mat.side=THREE.DoubleSide;this.scene.add(m);}}
   // real blades, in tufts, on a grid that follows him: what grows at a place is always the same
   grass(){const V=[],N=[],C=[],I=[],n=17;for(let k=0;k<n;k++){const a=hash(k,1,7)*PI*2,r=hash(k,2,7)*.17,h=.24+hash(k,3,7)*.36,l=.10+hash(k,4,7)*.22,w=.0065+hash(k,5,7)*.005,ca=Math.cos(a),sa=Math.sin(a),b0=V.length/3,S=4;for(let i=0;i<=S;i++){const t=i/S,q=r+l*t*t,y=h*t*(1-.18*t),ww=w*(1-t*.93);for(const s of [-1,1]){V.push(ca*q-sa*ww*s,y,sa*q+ca*ww*s);N.push(ca*.4,.9,sa*.4);const g=.42+.58*t;C.push(g*1.0,g*.93,g*.68);}if(i<S){const b=b0+i*2;I.push(b,b+1,b+2,b+1,b+3,b+2);}}}
@@ -55,6 +61,7 @@ export class Marches{
     this.ash.position.set(x-18,marchY(x,z)-.5,z-18);for(const s of this.mist){const o=s.userData.o,u=x-45+((o[0]-x+this.t*.5)%90+90)%90,v=z-45+((o[1]-z)%90+90)%90;s.position.set(u,marchY(u,v)+1.1+Math.sin(this.t*.13+o[2])*.3,v);s.visible=v<Z1-6;}}
 }
 // how the sky is there (sky.js after its own work): the sun behind cloud, the air thick and green-grey, darker the nearer a boss is
-export function grade(scene,sky,k=1){const f=scene.fog;f.color.lerp(TMP.set(sky.s&&sky.s.night>.5?0x0a0f0e:0x66706a),.72*k);f.density=.0074+.004*k;if(sky.sunL)sky.sunL.intensity*=1-.42*k;if(sky.hemi)sky.hemi.intensity*=1-.22*k;}
+const HOR={value:new THREE.Color(0x8a8a90)};
+export function grade(scene,sky,k=1){const f=scene.fog;if(sky.s&&sky.s.hor)HOR.value.copy(sky.s.hor).multiplyScalar(.82);f.color.lerp(TMP.set(sky.s&&sky.s.night>.5?0x0a0f0e:0x66706a),.72*k);f.density=.0074+.004*k;if(sky.sunL)sky.sunL.intensity*=1-.42*k;if(sky.hemi)sky.hemi.intensity*=1-.22*k;}
 const TMP=new THREE.Color();
 export {marchItems};

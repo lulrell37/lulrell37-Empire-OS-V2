@@ -8,7 +8,7 @@ import numpy as np, time
 from mathutils.bvhtree import BVHTree
 SRC = ARGV[0] if ARGV else "s3_wear"; DST = ARGV[1] if len(ARGV) > 1 else "s4_hair"
 H = dict(style="long", length=.47, part=0.0, wave=.011, wavelen=.085, strands=46000, melanin=1.0, redness=.15, baby=0, hairline=.06, seed=11); H.update(SPEC.get("hair", {}))
-load(SRC); T0 = time.time(); random.seed(H["seed"]); rng = np.random.default_rng(H["seed"]); NP = 32
+load(SRC); T0 = time.time(); random.seed(H["seed"]); rng = np.random.default_rng(H["seed"]); NP = int(H.get("points", 32)); K = NP / 32          # curls need more points along each lock
 def say(*a): print(f"HAIR [{time.time()-T0:5.1f}s]", *a)
 body = obj("body"); rig = obj("rig")
 for m in body.modifiers: m.show_viewport = m.type == 'ARMATURE'
@@ -23,7 +23,7 @@ eyes_o = next(o for o in bpy.data.objects if o.name.startswith("eyes")); ez = np
 # skin and clothes together, for hair that hangs
 vs, fs = [V(p) for p in P], [f for f in polys if all(P[i, 2] > low for i in f)]
 for o in bpy.data.objects:
-    if o.type == 'MESH' and o.name.startswith(("dress", "collar", "shirt", "top")):
+    if o.type == 'MESH' and o.name.startswith(("dress", "collar", "shirt", "top", "tee")):
         me = o.evaluated_get(dg).data; b0 = len(vs); vs += [o.matrix_world @ v.co for v in me.vertices]; fs += [tuple(i + b0 for i in p.vertices) for p in me.polygons]
 ALL = BVHTree.FromPolygons(vs, fs)
 HL0 = EYEZ + H["hairline"]; DROP = H.get("hairline_drop", 6.6); HL = lambda x: HL0 - DROP * np.minimum(np.abs(x), .078) ** 2     # the hairline: rounded, lower at the temples
@@ -122,21 +122,27 @@ if H["style"] == "updo":
 else:
     STEP = H["length"] / (NP - 1); LIFT = H.get("lift", 1.0)
     def down_lock(r, ln=1.0, tight=0.0):
-        p = np.array(r); sx = 1. if p[0] >= H["part"] else -1.; lift = (.0035 + .0075 * rng.random()) * LIFT * (1 - tight * .5); d = np.array([sx * 1., .25 + .5 * max(0, (p[1] - cy) / .08), .05]); back = p[1] > cy + .01 or rng.random() < .3; pts = [p.copy()]; N = 60; st = H["length"] * ln / N; s = 0
+        p = np.array(r); sx = 1. if p[0] >= H["part"] else -1.; lift = (.0035 + .0075 * rng.random()) * LIFT * (1 - tight * .5); d = np.array([sx * 1., .25 + .5 * max(0, (p[1] - cy) / .08), .05]); back = p[1] > cy + .01 or rng.random() < H.get("behind", .3); bk = 2. if back and "behind" in H and p[1] < cy + .03 else 1.; pts = [p.copy()]; N = 60; st = H["length"] * ln / N; s = 0
         for k in range(N):
-            s += st; g = min(1, s / .09); want = np.array([sx * .55 * (1 - g), (.3 if back else .10) * (1 - g) + (.45 if back else -.5) * (1 if .14 < s < .27 else 0), -1.]); want /= np.linalg.norm(want); d = d * .78 + want * .22; d /= np.linalg.norm(d)
-            q = push(p + d * st, lift * min(1, (k + 1) / 5) + (.008 if s > .2 else 0), HEAD if s < .1 else ALL)
+            s += st; g = min(1, s / .09); want = np.array([sx * .55 * (1 - g), (.3 * bk if back else .10) * (1 - g) + (.45 * bk if back else -.5) * (1 if .14 < s < .27 else 0), -1.]); want /= np.linalg.norm(want); d = d * .78 + want * .22; d /= np.linalg.norm(d)
+            q = push(p + d * st, H.get("crown", 0) * math.sin(math.pi * min(1, s / .13)) ** .7 + lift * min(1, (k + 1) / 5) + (.008 if s > .2 else 0), HEAD if s < .1 else ALL)
+            if H.get("crown") and s < .24:                      # lifted at the roots, never flying off the head
+                loc, nn, fi, dd = HEAD.find_nearest(V(q), .3); cap = .022
+                if loc is not None and dd > cap: q = np.array(loc) + (q - np.array(loc)) * (cap / dd)
             if q[2] < HL0 - .004 and q[2] > EYEZ - .13 and q[1] < cy - .005: q[0] = sx * max(abs(q[0]), .073 - .012 * max(0, (EYEZ - .06 - q[2]) / .07))      # the face stays clear
             if q[2] < EYEZ - .12:
                 o_ = abs(q[0]) - (.112 + .02 * lift / .013)
                 if o_ > 0: q[0] -= sx * o_ * .4
+                if H.get("behind"): q[0] = sx * min(abs(q[0]), .150)      # down her back and front, never out along the shoulders
                 q = push(q, lift + .009, ALL)                # over the clothes, never in them
             dd = q - p; d = dd / (np.linalg.norm(dd) + 1e-9); p = q; pts.append(p.copy())
         p = np.array(pts); L = np.r_[0, np.linalg.norm(np.diff(p, axis=0), axis=1).cumsum()]; u = np.linspace(0, 1, NP) ** 1.25 * L[-1]; p = np.stack([np.interp(u, L, p[:, k]) for k in range(3)], 1); p = smooth(p, 3)
-        a = u / H["wavelen"] * 2 * np.pi + rng.normal(0, .5) + sx * .6; am = H["wave"] * np.clip((u - .10) / .12, 0, 1) * rng.uniform(.75, 1.2); p[:, 0] += np.sin(a) * am; p[:, 1] += np.cos(a) * am * .7
-        return np.array([push(q, .004 if k < 10 else .011, HEAD if k < 10 else ALL) if k else q for k, q in enumerate(p)])
+        a = u / H["wavelen"] * 2 * np.pi + rng.normal(0, .5) + sx * .6; am = H["wave"] * np.clip((u - H.get("curl_from", .10)) / .12, 0, 1) * rng.uniform(.75, 1.2); p[:, 0] += np.sin(a) * am; p[:, 1] += np.cos(a) * am * .7
+        return np.array([push(q, .004 if k < 10 * K else .011, HEAD if k < 10 * K else ALL) if k else q for k, q in enumerate(p)])
     for r in spread(430): lock(down_lock(r, rng.uniform(.86, 1)), .0105 * (1 - .55 * np.clip(T - .7, 0, 1) / .3))
     for r in edge + partl: lock(down_lock(r, rng.uniform(.8, .96), 1.), .0085 * (1 - .55 * np.clip(T - .7, 0, 1) / .3))
+if H["style"] != "updo": LOCK = [l for l in LOCK if not ((np.abs(l["p"][:, 0]) < .058) & (l["p"][:, 1] < cy - .01) & (l["p"][:, 2] < EYEZ - .06) & (l["p"][:, 2] > EYEZ - .26)).any()]      # none across her face or throat
+if H.get("crown"): LOCK = [l for l in LOCK if np.abs(l["p"][:, 0]).max() < .185 and l["p"][:, 2].max() < top + .024 and l["p"][-1, 2] < EYEZ - H["length"] * .45]      # and none caught on a shoulder or flying off the top
 say("locks", len(LOCK), {k: sum(l["kind"] == k for l in LOCK) for k in ("scalp", "bun", "hang")})
 # ---- strands
 S_, CNT, RAD = [], [], []
@@ -145,10 +151,11 @@ def emit(X, r0=.00006, r1=.000022):
 G = [l for l in LOCK if l["kind"] == "scalp"]; GP = np.stack([l["p"] for l in G]); N = int(H["strands"]); R = np.concatenate([roots(N - 6000), np.concatenate([np.array(edge + partl)[rng.integers(0, len(edge + partl), 6000)] + rng.normal(0, .0022, (6000, 3))])])
 R = np.array([np.array(HEAD.find_nearest(V(q))[0]) for q in R]); R = R[hairy(R + [0, 0, .0006])]; N = len(R); D = np.empty(N, int); side = np.where(R[:, 0] >= H["part"], 1, -1); gs = np.where(GP[:, 0, 0] >= H["part"], 1, -1)
 for i in range(0, N, 2000): D[i:i + 2000] = (((R[i:i + 2000, None] - GP[None, :, 0]) ** 2).sum(-1) + (side[i:i + 2000, None] != gs[None]) * 9.).argmin(1)
-t = T[None, :, None]; pos = GP[D] + (R - GP[D, 0])[:, None] * (1 - .55 * np.minimum(1, t * 1.4)); pos += rng.normal(0, .0026, (N, 1, 3)) * np.minimum(1, t * 3) + rng.normal(0, .0009, (N, NP, 3)) * t * .5
+t = T[None, :, None]; pos = GP[D] + (R - GP[D, 0])[:, None] * (1 - H.get("clump", .55) * np.minimum(1, t * 1.4)); pos += rng.normal(0, .0026, (N, 1, 3)) * np.minimum(1, t * 3) + rng.normal(0, .0009, (N, NP, 3)) * t * .5
 if H["style"] != "updo": pos[:, :, :2] += rng.normal(0, .006, (N, 1, 2)) * np.clip(t - .75, 0, 1) * 4
+if H["style"] != "updo": ok = ~((np.abs(pos[:, :, 0]) < .055) & (pos[:, :, 1] < cy - .01) & (pos[:, :, 2] < EYEZ - .06) & (pos[:, :, 2] > EYEZ - .26)).any(1); pos = pos[ok]; N = len(pos)
 for i in range(N):
-    for k in range(1, NP, 2 if i % 2 else 3): pos[i, k] = push(pos[i, k], .0012, HEAD if k < 12 or H["style"] == "updo" else ALL)
+    for k in range(1, NP, 2 if i % 2 else 3): pos[i, k] = push(pos[i, k], .0012, HEAD if k < 12 * K or H["style"] == "updo" else ALL)
 pos[:, 1:-1] = pos[:, 1:-1] * .5 + (pos[:, :-2] + pos[:, 2:]) * .25; emit(pos)
 for l in LOCK:                                               # bun and hanging locks: strands in a flat bundle that twists a little
     if not l["n"]: continue
@@ -176,6 +183,8 @@ if "radius" not in hd.attributes: hd.attributes.new("radius", 'FLOAT', 'POINT')
 hd.attributes["radius"].data.foreach_set("value", np.concatenate(RAD).astype(np.float32)); hair = bpy.data.objects.new("hair", hd); link(hair)
 m = bpy.data.materials.new("hair"); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"]); hb = nt.nodes.new("ShaderNodeBsdfHairPrincipled"); hb.parametrization = 'MELANIN'
 for k, v in {"Melanin": H["melanin"], "Melanin Redness": H["redness"], "IOR": H.get("ior", 1.36), "Roughness": .26, "Radial Roughness": .4, "Random Roughness": .15, "Random Color": .06}.items(): hb.inputs[k].default_value = v
+if H.get("color"):                                           # dyed: her own colour, darker for the first few centimetres
+    hb.parametrization = 'COLOR'; hi = nt.nodes.new("ShaderNodeHairInfo"); rp = nt.nodes.new("ShaderNodeValToRGB"); rp.color_ramp.elements[0].color = (*H.get("root", H["color"]), 1); rp.color_ramp.elements[0].position = .02; rp.color_ramp.elements[1].color = (*H["color"], 1); rp.color_ramp.elements[1].position = H.get("root_to", .17); nt.links.new(hi.outputs["Intercept"], rp.inputs[0]); nt.links.new(rp.outputs[0], hb.inputs["Color"])
 nt.links.new(hb.outputs[0], nt.nodes["Material Output"].inputs["Surface"]); hd.materials.append(m)
 if H["style"] == "updo":                                     # the dark inside of the bun: nothing shows through it
     bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=tuple(BUN - [0, 0, .006])); c = bpy.context.object; c.name = "haircore"; c.scale = tuple(BR * [.46, .46, .5]); act(c); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); smooth_shade(c); c.data.materials.append(principled("haircore", (.006, .004, .003), rough=.95, **{"Specular IOR Level": .05}))

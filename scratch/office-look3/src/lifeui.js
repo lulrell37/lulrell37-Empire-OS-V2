@@ -16,6 +16,7 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
+import { NOTICE } from './scripture.js';
 import { stick } from './stick.js';
 import {NEEDS, PLAYABLE} from './life.js';
 import {inApp, openRoute, openUrl, SITE, listen, stopListening} from './app.js';
@@ -792,7 +793,7 @@ export class LifeUI {
       <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
       <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a character</button>
-      <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div>`;
+      <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
     if (inApp()) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
     const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };

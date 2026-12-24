@@ -52,15 +52,18 @@ export async function loadGLB(path){
 export const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;};
 // The social and everyday acts (anim.js; pack-social-anims.mjs): the same convention, so they load the same way. If they can't
 // load, the walking / sitting / talking clips still do (the acts then simply don't play) and the reason is logged.
+export const BACK_PATH='../../assets/models/walkBack.glb';
 export const SOCIAL_PATH='../../assets/models/socialAnims.glb';
 export const loadAnims=async()=>{let base=(await loadGLB(ANIM_PATH)).animations.map(fixPos),social=[];
   try{const g=await loadGLB(SOCIAL_PATH);social=g.animations.map(fixPos);
     // the first library's own swim clips stand on a floor (a metre too high); the pack's lie in the water, so those are the ones used
     base=base.filter(c=>!/Swim_/.test(c.name)||!social.some(s=>s.name===c.name));setLibrary({clips:[...base,...social],skeleton:g.scene});}
   catch(e){console.warn('social animations failed',e&&e.message);}
+  // stepping back (S on the keyboard): one clip of its own (pack-walk-back.mjs), so the fight library isn't loaded for it
+  try{social.push(...(await loadGLB(BACK_PATH)).animations.map(fixPos));}catch(e){console.warn('walk-back clip failed',e&&e.message);}
   return [...base,...social];};
 
-const CLIP={walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
+const CLIP={back:'Walk_Bwd_Loop',walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
   sitIdle:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',sitIn:'Sitting_Enter',sitOut:'Sitting_Exit',interact:'Interact',dance:'Dance_Loop',punch:'Punch_Cross',hit:'Hit_Chest',hitHead:'Hit_Head',kneel:'Fixing_Kneeling'};
 const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_ax=new THREE.Vector3(),_I=new THREE.Quaternion();
 // world rotation r laid onto one bone (the rest of the chain follows)
@@ -112,7 +115,7 @@ export class RiggedBody{
   _tick0(m,dt){unturn(m);if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
-    m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)));   // arms hang and swing against the legs
+    m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)+w(CLIP.back)));   // arms hang and swing against the legs
     const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
     const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
     m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,0,SIT_FWD*seated);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
@@ -175,6 +178,7 @@ export class RiggedBody{
     else if(!want&&(s.phase==='sit'||s.phase==='sitIn')){s.phase='sitOut';this._play(m,CLIP.sitOut,{loop:false,fade:.15});s.hold=(this._clip(CLIP.sitOut)||{duration:1}).duration;}
     if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);this._tick(m,dt);return;}}
     if(s.phase==='sit'){this._play(m,p.typing?CLIP.sitTalk:CLIP.sitIdle,{fade:.35});}
+    else if(p.moving&&p.back){const own=!!this._clip(CLIP.back);this._play(m,own?CLIP.back:CLIP.walk,{fade:.22,scale:(own?1:-1)*Math.max(.7,Math.min(1.7,(p.speed||2)/1.25))});}
     else if(p.moving){const sp=p.speed||2.4;this._play(m,sp>5?CLIP.jog:(this.casual?CLIP.walkCasual:CLIP.walk),{fade:.25,scale:Math.max(.6,Math.min(1.6,sp/WALK_SPEED))});}
     else if(p.gesture&&p.gesture.clip&&CLIP[p.gesture.clip])this._play(m,CLIP[p.gesture.clip],{fade:.25,scale:p.gesture.clipScale||1});
     else if(p.talk)this._play(m,CLIP.talk,{fade:.3});

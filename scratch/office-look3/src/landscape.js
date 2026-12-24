@@ -7,7 +7,7 @@
 //   - avenues: trees in rows along the private drives.
 // The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
 // every time. Pure placement; trees.js draws.
-import {wayCut,wayDist} from './highways.js';import {bayDist} from './bayPlan.js';import {LINES as RAILS} from './port.js';import {riverGap} from './river.js';import {TOWN_KEEP} from './latveriaTown.js';
+import {wayCut,wayDist} from './highways.js';import {bayDist} from './bayPlan.js';import {LINES as RAILS} from './port.js';import {riverGap} from './river.js';import {riverPass} from './latveriaLand.js';
 import * as THREE from 'three';
 import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
 
@@ -25,7 +25,7 @@ export const EDGES={
   port:[[868,18,1240,108,'x',24],[1152,60,1236,352,'z',22],[706,196,790,322,'z',21]],   // the port: the bay on the south, the Beltway on the west; a wooded hill the railway goes into
   lakeside:[[-972,430,-884,800,'z',30],[-512,430,-430,800,'z',28],[-972,752,-430,832,'x',34],[-972,404,-430,480,'x',22]],   // Lake Serene's hollow: wooded hills all round, a gap for the road
   fort:[[1040,-1500,1136,-1010,'z',30],[1524,-1500,1620,-1010,'z',34],[1040,-1500,1620,-1404,'x',36],[1040,-1100,1620,-1010,'x',26]],   // Fort Empire's bowl in the northern woods, a gap for the road
-  latveria:[[756,-2836,862,-2350,'z',62],[1038,-2836,1144,-2350,'z',62],[756,-2850,1144,-2728,'x',78],[756,-2452,1144,-2350,'x',46]],   // the valley Doom's town lies in
+  latveria:[[602,-2850,722,-2030,'z',74],[1158,-2850,1290,-2030,'z',74],[602,-2852,1290,-2718,'x',86],[602,-2172,1290,-2030,'x',52]],   // the valley Doom's country lies in (2026-12-24)
 };
 // what grows where: [species, share, height from, to]
 const MEADOW=[['oak_live',.42,8,12.5],['tree_small_02',.30,6,9.5],['pine_stone',.11,10.5,14.5],['jacaranda_tree',.07,6.5,8.5],['cypress_italian',.10,8,12]];
@@ -47,7 +47,7 @@ export const WOODS={
   port:{mix:MEADOW},
   lakeside:{mix:LAKE},
   fort:{mix:NORTH},
-  latveria:{mix:ALPINE,box:[866,-2726,1034,-2452],keep:[[880,-2676,1000,-2586],...TOWN_KEEP],step:7.6,open:.30},
+  latveria:{mix:ALPINE},   // latveria.js plants its own
 };
 // country seen past an area's edge, drawn only from there: [box, mix, step, share left open, kept clear]
 const COAST=[['palm_coconut',.20,8,12],['palm_royal',.10,10,14],['oak_live',.34,8,12],['pine_stone',.16,10,14],['tree_small_02',.20,6,9]];
@@ -61,7 +61,7 @@ const fbm=(x,z,k=0)=>noise(x,z,k)*.55+noise(x*2.1,z*2.1,k+1)*.29+noise(x*4.3,z*4
 // height of a ridge at a point: a hill across its width, its crest rising and falling along it, spurs and gullies down the sides
 export function ridgeY([x0,z0,x1,z1,along,H=34],x,z,area=null){const u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0),c=along==='x'?v:u,a=along==='x'?x:z;if(c<=0||c>=1)return -.2;
   const crest=.46+.62*fbm(a/74,along==='x'?z0:x0,31),wob=c+.16*(fbm(x/38,z/38,37)-.5)*Math.sin(Math.PI*c);
-  const p=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,wob)))),1.15);return Math.max(-.2,p*crest*H*(.80+.42*fbm(x/21,z/21,41))*riverGap(x,z)*wayCut(x,z,area)*portGap(x,z,area)*(area==='port'?Math.min(1,Math.min(a-(along==='x'?x0:z0),(along==='x'?x1:z1)-a)/34)**.8:1)-.2);}   // the port's hills come down at their ends
+  const p=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,wob)))),1.15);return Math.max(-.2,p*crest*H*(.80+.42*fbm(x/21,z/21,41))*riverGap(x,z)*(area==='latveria'?riverPass(x,z):1)*wayCut(x,z,area)*portGap(x,z,area)*(area==='port'?Math.min(1,Math.min(a-(along==='x'?x0:z0),(along==='x'?x1:z1)-a)/34)**.8:1)-.2);}   // the port's hills come down at their ends
 // open to the bay, and a cutting for the railway up to its tunnel
 function portGap(x,z,area){if(area!=='port')return 1;const b=Math.max(0,Math.min(1,(bayDist(x,z)-4)/34));let k=b*b*(3-2*b);if(x>758){const d=Math.abs(z-RAILS[0][0][1]),t=Math.max(0,Math.min(1,(d-3.4)/11));k*=t*t*(3-2*t);}return k;}
 export function buildEdges(scene){const out={};

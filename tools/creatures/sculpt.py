@@ -23,7 +23,7 @@ def catmull(P, n):
 # ---- noise over many points at once
 _p = np.random.default_rng(11).permutation(512); _p = np.concatenate([_p, _p]); _g = np.random.default_rng(5).normal(size=(512, 3)); _g /= np.linalg.norm(_g, axis=1)[:, None]
 def perlin(P):
-    P = np.asarray(P, float); i = np.floor(P).astype(int); f = P - i; u = f * f * f * (f * (f * 6 - 15) + 10); i &= 255; r = 0.
+    P = np.asarray(P, float); i = np.floor(P).astype(int); f = P - i; u = f * f * f * (f * (f * 6 - 15) + 10); i = (i + 128) & 255; r = 0.
     for a in (0, 1):
         for b in (0, 1):
             for c in (0, 1):

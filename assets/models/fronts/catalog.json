@@ -6421,6 +6421,28 @@
         0.0,
         5.483
       ]
+    },
+    "imp": "lat_arcade_imp.glb"
+  },
+  "lat_barn": {
+    "file": "lat_barn.glb",
+    "lod": "lat_barn_lod.glb",
+    "size": [
+      10.345,
+      9.173,
+      16.234
+    ],
+    "triangles": 30904,
+    "lodTriangles": 6798,
+    "bytes": 2148204,
+    "lodBytes": 571708,
+    "description": "Latveria: a barn",
+    "anchors": {
+      "origin": [
+        0.0013,
+        0.005,
+        6.2403
+      ]
     }
   },
   "lat_baroque": {
@@ -6442,7 +6464,8 @@
         0.0,
         5.0747
       ]
-    }
+    },
+    "imp": "lat_baroque_imp.glb"
   },
   "lat_barrels": {
     "file": "lat_barrels.glb",
@@ -6462,6 +6485,27 @@
         -0.374,
         0.0,
         -0.1491
+      ]
+    }
+  },
+  "lat_bridge": {
+    "file": "lat_bridge.glb",
+    "lod": "lat_bridge_lod.glb",
+    "size": [
+      12.2,
+      8.147,
+      36.72
+    ],
+    "triangles": 12552,
+    "lodTriangles": 2760,
+    "bytes": 1171396,
+    "lodBytes": 326084,
+    "description": "Latveria: the stone bridge",
+    "anchors": {
+      "origin": [
+        0.0,
+        3.2,
+        -0.0
       ]
     }
   },
@@ -6508,6 +6552,90 @@
     },
     "_none": 0
   },
+  "lat_chapel": {
+    "file": "lat_chapel.glb",
+    "lod": "lat_chapel_lod.glb",
+    "size": [
+      15.77,
+      19.28,
+      17.45
+    ],
+    "triangles": 25706,
+    "lodTriangles": 5655,
+    "bytes": 2197292,
+    "lodBytes": 490228,
+    "description": "Latveria: the hill chapel",
+    "anchors": {
+      "origin": [
+        0.3232,
+        0.03,
+        7.675
+      ]
+    }
+  },
+  "lat_colossus": {
+    "file": "lat_colossus.glb",
+    "lod": "lat_colossus_lod.glb",
+    "size": [
+      18.4,
+      36.162,
+      18.4
+    ],
+    "triangles": 337896,
+    "lodTriangles": 74337,
+    "bytes": 8337232,
+    "lodBytes": 2001632,
+    "description": "Latveria: the Colossus of Doom",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_farm": {
+    "file": "lat_farm.glb",
+    "lod": "lat_farm_lod.glb",
+    "size": [
+      14.197,
+      8.872,
+      11.058
+    ],
+    "triangles": 26528,
+    "lodTriangles": 5836,
+    "bytes": 1786012,
+    "lodBytes": 596368,
+    "description": "Latveria: a farmhouse",
+    "anchors": {
+      "origin": [
+        -0.0086,
+        0.02,
+        3.3142
+      ]
+    }
+  },
+  "lat_fence": {
+    "file": "lat_fence.glb",
+    "lod": "lat_fence_lod.glb",
+    "size": [
+      4.141,
+      1.5,
+      0.173
+    ],
+    "triangles": 352,
+    "lodTriangles": 76,
+    "bytes": 582252,
+    "lodBytes": 40556,
+    "description": "Latveria: rail fence",
+    "anchors": {
+      "origin": [
+        -0.0,
+        0.25,
+        -0.0208
+      ]
+    }
+  },
   "lat_fountain": {
     "file": "lat_fountain.glb",
     "lod": "lat_fountain_lod.glb",
@@ -6526,6 +6654,48 @@
         0,
         0,
         0
+      ]
+    }
+  },
+  "lat_gate": {
+    "file": "lat_gate.glb",
+    "lod": "lat_gate_lod.glb",
+    "size": [
+      13.311,
+      27.45,
+      10.312
+    ],
+    "triangles": 46626,
+    "lodTriangles": 10257,
+    "bytes": 2524624,
+    "lodBytes": 875300,
+    "description": "Latveria: city gate",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0,
+        4.0
+      ]
+    }
+  },
+  "lat_hayrick": {
+    "file": "lat_hayrick.glb",
+    "lod": "lat_hayrick_lod.glb",
+    "size": [
+      3.382,
+      4.129,
+      3.376
+    ],
+    "triangles": 2060,
+    "lodTriangles": 453,
+    "bytes": 680908,
+    "lodBytes": 68528,
+    "description": "Latveria: a hayrick",
+    "anchors": {
+      "origin": [
+        0.0054,
+        0.0289,
+        -0.0096
       ]
     }
   },
@@ -6569,7 +6739,8 @@
         0.0,
         4.4542
       ]
-    }
+    },
+    "imp": "lat_oriel_imp.glb"
   },
   "lat_rock": {
     "file": "lat_rock.glb",
@@ -6610,6 +6781,27 @@
         0.019,
         0.5699,
         0.0643
+      ]
+    }
+  },
+  "lat_sails": {
+    "file": "lat_sails.glb",
+    "lod": "lat_sails_lod.glb",
+    "size": [
+      16.6,
+      16.6,
+      1.248
+    ],
+    "triangles": 5888,
+    "lodTriangles": 1295,
+    "bytes": 1816008,
+    "lodBytes": 205232,
+    "description": "Latveria: the windmill's sails",
+    "anchors": {
+      "origin": [
+        0.0,
+        8.3,
+        -0.2039
       ]
     }
   },
@@ -6695,7 +6887,8 @@
         0.0,
         4.0672
       ]
-    }
+    },
+    "imp": "lat_tavern_imp.glb"
   },
   "lat_timber": {
     "file": "lat_timber.glb",
@@ -6715,6 +6908,70 @@
         0.0022,
         0.0,
         4.3667
+      ]
+    },
+    "imp": "lat_timber_imp.glb"
+  },
+  "lat_wall": {
+    "file": "lat_wall.glb",
+    "lod": "lat_wall_lod.glb",
+    "size": [
+      8.057,
+      10.493,
+      3.716
+    ],
+    "triangles": 6068,
+    "lodTriangles": 1334,
+    "bytes": 1215000,
+    "lodBytes": 251396,
+    "description": "Latveria: city wall, one bay",
+    "anchors": {
+      "origin": [
+        -0.0286,
+        0.0,
+        1.1079
+      ]
+    }
+  },
+  "lat_walltower": {
+    "file": "lat_walltower.glb",
+    "lod": "lat_walltower_lod.glb",
+    "size": [
+      11.1,
+      25.4,
+      11.1
+    ],
+    "triangles": 9640,
+    "lodTriangles": 2119,
+    "bytes": 1014684,
+    "lodBytes": 225608,
+    "description": "Latveria: round wall tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "lat_watermill": {
+    "file": "lat_watermill.glb",
+    "lod": "lat_watermill_lod.glb",
+    "size": [
+      12.137,
+      16.223,
+      13.394
+    ],
+    "triangles": 30370,
+    "lodTriangles": 6681,
+    "bytes": 2062864,
+    "lodBytes": 710920,
+    "description": "Latveria: the watermill",
+    "anchors": {
+      "origin": [
+        1.0316,
+        3.35,
+        4.5868
       ]
     }
   },
@@ -6736,6 +6993,48 @@
         -0.035,
         -0.0025,
         -0.0
+      ]
+    }
+  },
+  "lat_wheel": {
+    "file": "lat_wheel.glb",
+    "lod": "lat_wheel_lod.glb",
+    "size": [
+      3.0,
+      4.8,
+      4.8
+    ],
+    "triangles": 2776,
+    "lodTriangles": 610,
+    "bytes": 661348,
+    "lodBytes": 65364,
+    "description": "Latveria: the watermill's wheel",
+    "anchors": {
+      "origin": [
+        0.0,
+        2.4,
+        -0.0
+      ]
+    }
+  },
+  "lat_windmill": {
+    "file": "lat_windmill.glb",
+    "lod": "lat_windmill_lod.glb",
+    "size": [
+      10.25,
+      15.711,
+      11.851
+    ],
+    "triangles": 13982,
+    "lodTriangles": 3075,
+    "bytes": 1916188,
+    "lodBytes": 401856,
+    "description": "Latveria: the windmill",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0113,
+        0.8003
       ]
     }
   },
@@ -7322,6 +7621,94 @@
     },
     "_none": 0
   },
+  "mr_bible_l": {
+    "file": "mr_bible_l.glb",
+    "lod": "mr_bible_l_lod.glb",
+    "size": [
+      0.09,
+      0.031,
+      0.242
+    ],
+    "triangles": 1436,
+    "lodTriangles": 314,
+    "bytes": 447196,
+    "lodBytes": 27768,
+    "description": "half of his Bible: black calf, gilt edges",
+    "anchors": {
+      "origin": [
+        0.0448,
+        0.0295,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "mr_bible_leaf": {
+    "file": "mr_bible_leaf.glb",
+    "lod": "mr_bible_leaf_lod.glb",
+    "size": [
+      0.081,
+      0.004,
+      0.224
+    ],
+    "triangles": 48,
+    "lodTriangles": 10,
+    "bytes": 2408,
+    "lodBytes": 1700,
+    "description": "a leaf of it",
+    "anchors": {
+      "origin": [
+        -0.0405,
+        0.0,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "mr_bible_r": {
+    "file": "mr_bible_r.glb",
+    "lod": "mr_bible_r_lod.glb",
+    "size": [
+      0.09,
+      0.031,
+      0.242
+    ],
+    "triangles": 1348,
+    "lodTriangles": 295,
+    "bytes": 444556,
+    "lodBytes": 27376,
+    "description": "half of his Bible: black calf, gilt edges",
+    "anchors": {
+      "origin": [
+        -0.0448,
+        0.0295,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
+  "mr_bible_spine": {
+    "file": "mr_bible_spine.glb",
+    "lod": "mr_bible_spine_lod.glb",
+    "size": [
+      0.054,
+      0.058,
+      0.301
+    ],
+    "triangles": 298,
+    "lodTriangles": 64,
+    "bytes": 405960,
+    "lodBytes": 17036,
+    "description": "its spine and ribbon",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.056,
+        -0.0315
+      ]
+    },
+    "_none": 0
+  },
   "mr_blocks": {
     "file": "mr_blocks.glb",
     "lod": "mr_blocks_lod.glb",
@@ -7450,6 +7837,28 @@
         0.3662,
         0.0609,
         -0.4372
+      ]
+    },
+    "_none": 0
+  },
+  "mr_chariot": {
+    "file": "mr_chariot.glb",
+    "lod": "mr_chariot_lod.glb",
+    "size": [
+      1.86,
+      1.673,
+      3.727
+    ],
+    "triangles": 7776,
+    "lodTriangles": 1709,
+    "bytes": 784828,
+    "lodBytes": 85672,
+    "description": "a chariot",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.012,
+        -1.1917
       ]
     },
     "_none": 0

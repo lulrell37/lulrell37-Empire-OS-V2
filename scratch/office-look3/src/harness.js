@@ -11,7 +11,7 @@ export const GRIP=V(.722,1.384,-.05);           // the middle of a closed fist i
 export const PIECE={helm:[],chest:['chest','fauld','spaulder','arm'],gauntlets:['vambrace','gauntlet'],greaves:['tasset','cuisse','greave','sabaton'],cape:['cape']};
 // the look of each set: [metal, how rough, trim, cloth]
 export const LOOK={hide:['#8a6a48',.9,'#4e3520','#7a5b3c'],bone:['#d8ccb0',.7,'#d8ccb0','#4e3520'],cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,'#2c2e31','#40383a'],ash:['#2b2927',.62,'#7a3a1c','#2c2422'],bell:['#8b6a35',.38,'#3c4038','#4b4a34'],crown:['#d2a94c',.25,'#e6e8ea','#1d5a38'],
-  levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],brute:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430'],
+  levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],quarry:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430'],
   // Gotham (gothamPlay.js): the suits are dull hard rubber, not plate
   suit:['#1b1d20',.62,'#2c2f33','#121315'],bat:['#22252a',.6,'#6a5520','#0c0d10'],cat:['#121215',.42,'#3a3b40','#101014'],hunt:['#2c1f38',.58,'#8c8f96','#3a2350'],robin:['#5a1519',.55,'#1f3a24','#1c2f20'],batg:['#15161a',.55,'#8a6d22','#0d0e11'],batw:['#17171a',.5,'#7c1218','#5c0d14'],wing:['#15181f',.5,'#1f5fa8','#10131a'],
   plain:['#2b2c2e',.7,'#232324','#26272a'],jack:['#4b2a4a',.7,'#8a6a1e','#6d5a3a'],riddle:['#1d3a2a',.6,'#a4803a','#16241c'],fear:['#4c4636',.8,'#5b5648','#8f8264'],boss:['#26242a',.6,'#a4803a','#2a2a31'],green:['#2d3b28',.8,'#4a3d25','#33482c'],brute:['#3b3a38',.7,'#4c4a46','#2c3038'],cold:['#56646e',.5,'#8fb6c9','#73848f']};
@@ -28,6 +28,22 @@ const SOFT={hide:['sv_hide_light','sv_hide','sv_hide','sv_hide_light'],bone:['sv
 const softMats=()=>donors||(donors=Promise.all(['sv_saddle_l','hw_longbow'].map(id=>{const g=FRONTS_GLB[id];return g?loadParts(g.lod||g.url).then(ps=>{for(const p of ps)donor.set(p.mat.name.split('.')[0],p.mat);}):0;})).catch(e=>{donors=null;console.warn('harness soft',e&&e.message);}));
 function soft(src,role,look,id){const n=SOFT[look][role===0?(/^(chest|helm)/.test(id)?0:1):role],d=donor.get(n);if(!d)return null;const k='soft-'+n+(role===3?'-c':'');if(mats.has(k))return mats.get(k);const m=d.clone();if(role===3)m.side=THREE.DoubleSide;mats.set(k,m);return m;}
 function metal(src,look,paint,id=''){const n=src.name.split('.')[0],role=n==='hw_metal'?0:n==='hw_trim'?2:/tabard|velvet|mr_cloth/.test(n)?3:n==='hw_hood'?3:-1;if(role<0)return src;if(SOFT[look]){const q=soft(src,role,look,id);if(q)return q;}const L=LOOK[look]||LOOK.iron,c=role===0&&paint?paint:L[role],k=n+c+L[1];if(mats.has(k))return mats.get(k);const m=src.clone();m.color.set(c);if(role===0||role===2){m.metalness=.92;m.roughness=role?L[1]+.06:L[1];if(m.map)m.map=null;m.envMapIntensity=1.25;}else m.side=THREE.DoubleSide;mats.set(k,m);return m;}
+// the cross cut into the steel and laid with gold (owner, 2026-12-17: "engrave the cross"): on the breastplate, and on the cap of each shoulder. Drawn in the
+// plate's own metres, so it sits where a chisel put it: a groove that turns the light, a dark edge, gilding in the floor of it.
+const ENG={chest:{up:.075,h:.088,w:.058,y:.055},spaulder:{up:.03,h:.046,w:.034,top:1}},engs=new Map(),_b=new THREE.Box3();
+function engraved(m,id,p,far){const E=ENG[id];if(!E||m.metalness<.5)return m;const k=m.uuid+id+(far?1:0);if(engs.has(k))return engs.get(k);p.geo.boundingBox||p.geo.computeBoundingBox();const c=_b.copy(p.geo.boundingBox).applyMatrix4(p.local).getCenter(V());
+  // to the cross's own axes: across, up, out of the plate
+  const A=new THREE.Matrix4();if(E.top)A.set(0,0,1,-c.z, -1,0,0,c.x, 0,1,0,-c.y, 0,0,0,1);else A.makeTranslation(-c.x,-c.y-E.y,-c.z);A.multiply(p.local);const q=m.clone(),u={uEng:{value:A},uEs:{value:new THREE.Vector4(E.h,E.w,E.up*.32,E.h*.105)}};
+  q.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uEng;varying vec3 vEng;').replace('#include <begin_vertex>','#include <begin_vertex>\nvEng=(uEng*vec4(position,1.)).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vEng;uniform vec4 uEs;
+float engArm(vec2 p,float l,float w){float f=w*(1.+.75*smoothstep(l*.55,l,abs(p.y)));return max(abs(p.x)-f,abs(p.y)-l);}
+float engD(){vec2 p=vEng.xy;float d=min(engArm(p,uEs.x,uEs.w),engArm((p-vec2(0.,uEs.z)).yx,uEs.y,uEs.w));return vEng.z>0.?d:1.;}`)
+     .replace('#include <color_fragment>',`#include <color_fragment>
+float eD=engD(),eW=max(fwidth(eD),.0004);float eIn=1.-smoothstep(-eW,eW,eD+.0022),eRim=1.-smoothstep(.0014,.0014+2.*eW,abs(eD+.0006));if(eD<.02){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.60,.22),eIn*.9);diffuseColor.rgb*=1.-.72*eRim;}`)
+     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+if(eD<.02){float eH=.0024*smoothstep(-.0045,.0006,eD);vec3 eX=dFdx(-vViewPosition),eY=dFdy(-vViewPosition),eA=cross(eY,normal),eB=cross(normal,eX);float eT=dot(eX,eA);vec3 eG=sign(eT)*(dFdx(eH)*eA+dFdy(eH)*eB);normal=normalize(abs(eT)*normal-eG);}`);};
+  q.customProgramCacheKey=()=>'engraved';engs.set(k,q);return q;}
 export class Harness{
   constructor(fig){this.fig=fig;this.want=null;this.of=new Map();this.held={};this.sw={f:0,b:0,c:.1};this.t=Math.random()*9;}
   // w: {helm:'cross'|'hood'|'bellhelm'|'thorncrown', parts:['chest',…], look, looks:{chest:'iron'}, paint, r:'longsword', l:'kite'}
@@ -37,7 +53,7 @@ export class Harness{
   // a body has two models (near and far): each is dressed the first time it is shown
   dress(m){const far=m===((this.fig.userData.rigged||{}).models||{}).lod,G=id=>(far&&this.P.get(id+'~far'))||this.P.get(id)||[];const s={all:[],hid:[],small:[],skirt:[],cape:[],m},w=this.want,root=m.root;let sk=null;root.traverse(o=>{if(o.isSkinnedMesh&&!sk)sk=o.skeleton;});if(!sk)return s;const I=n=>sk.bones.findIndex(b=>b.name===n),D=this.measure(root,sk);
     const hang=(id,bone,look,flip,kind)=>{const i=I(bone);if(i<0)return;const base=bone.replace(/_[lr]$/,''),key=REF[base]?base:base+'_l',d=D[key]||V(),g=new THREE.Group();g.matrixAutoUpdate=false;const bind=new THREE.Matrix4();if(flip)bind.makeScale(-1,1,1);bind.multiply(new THREE.Matrix4().makeTranslation(d.x,d.y,d.z));const ft=fit(id);if(ft)bind.multiply(ft);g.matrix.multiplyMatrices(sk.boneInverses[i],bind);g.userData.base=g.matrix.clone();
-      for(const p of G(id)){const q=new THREE.Mesh(p.geo,metal(p.mat,look,w.paint,id));q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
+      for(const p of G(id)){let mt=metal(p.mat,look,w.paint,id);if(w.cross&&/^hw_metal/.test(p.mat.name))mt=engraved(mt,id,p,far);const q=new THREE.Mesh(p.geo,mt);q.matrixAutoUpdate=false;q.matrix.copy(p.local);q.castShadow=true;q.receiveShadow=true;q.frustumCulled=false;g.add(q);}g.name='harness-'+id;sk.bones[i].add(g);s.all.push(g);if(kind)s[kind].push([g,id,d]);return g;};
     const L=id=>(w.looks&&w.looks[id])||w.look;
     for(const id of w.parts||[]){const [b,two]=PART[id]||[];if(!b)continue;for(const e of two?['l','r']:[''])hang(id,e?`${b}_${e}`:b,L(id),e==='r',/^skirt/.test(id)?'skirt':id==='cape'?'cape':null);}
     if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]||SOFT[w.helm]?w.helm:w.look),false);if(!w.hair)root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
@@ -68,4 +84,4 @@ const CHEST=-.20,SHIELD=new Set(['kite','heater','tower','round']),LOOKHELM=h=>[
 function swing(g,a,p){g.matrix.copy(g.userData.base).multiply(_m.makeTranslation(p.x,p.y,p.z)).multiply(_r.makeRotationX(-a)).multiply(_m.makeTranslation(-p.x,-p.y,-p.z));g.matrixWorldNeedsUpdate=true;}
 // what his record says he wears
 export function heroWear(rec){const A=rec.armour,w={parts:['tabard'],looks:{},look:'cross',paint:rec.paint||null,r:rec.weapon==='gauntlet'?null:rec.weapon,l:null};let first=null;for(const p in A)if(A[p]){const set=A[p][0];if(!first)first=set;if(p==='helm'){w.helm=set;w.helmLook=set;continue;}for(const q of PIECE[p]){w.parts.push(q);w.looks[q]=set;}if(p==='chest')w.look=set;}
-  const chest=A.chest&&A.chest[0];if(chest==='cross')w.parts.push('belt','skirtf','skirtb');else w.parts=w.parts.filter(q=>q!=='tabard');if(!w.parts.includes('gauntlet'))w.parts.push('glove');w.rLook='cross';return w;}
+  const chest=A.chest&&A.chest[0];if(chest==='cross')w.parts.push('belt','skirtf','skirtb');else w.parts=w.parts.filter(q=>q!=='tabard');if(!w.parts.includes('gauntlet'))w.parts.push('glove');w.rLook='cross';if(rec.engraved)w.cross=1;return w;}

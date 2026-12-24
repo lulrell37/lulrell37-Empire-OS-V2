@@ -42,7 +42,7 @@ export const AREAS={
   savage:    {name:'The Savage Land',sub:'Nobody is coming. Pick up a stone',box:[2230,2060,3070,2700],entry:{x:2329,z:2440,yaw:Math.PI/2},color:'#6fbf5a'},
   // beyond the castle's back wall (2026-12-23, marchesPlan.js): walked only in questPlay.js, in by the postern
   marches:   {name:'The Marches',   sub:'Drowned Hallow · the quarry · the abbey · Thornhold',box:[830,-3330,1250,-2895],entry:{x:1040,z:-2914,yaw:Math.PI},color:'#9fb08a'},
-  latveria:  {name:'Latveria',      sub:'The town and Doom\'s castle',            box:[850,-2740,1050,-2440],entry:{x:940,z:-2492,yaw:Math.PI},  color:'#8fd18f'},
+  latveria:  {name:'Latveria',      sub:'Doomstadt · King\'s Square · Castle Doom',box:[690,-2750,1190,-2140],entry:{x:940,z:-2178,yaw:Math.PI},  color:'#8fd18f'},
 };
 export const AREA_IDS=Object.keys(AREAS);
 // the area each home is in (main.js fills it from the homes it builds: the penthouse is in the city)
@@ -93,7 +93,7 @@ export const EXITS=[
   {area:'city',to:'beach',x:-196,z:54,go:[-193,54],label:'⇠ EMPIRE BEACH'},
   {area:'beach',to:'city',x:242.5,z:1497,go:[242.6,1500],label:'⇡ EMPIRE CITY'},
   {area:'city',to:'latveria',x:25,z:-194,go:[25,-192.6],label:'⇡ LATVERIA'},   // the Northern Highway leaves here (worldPlan.js)
-  {area:'latveria',to:'city',x:940,z:-2476,go:[940,-2478.5],label:'⇣ EMPIRE CITY'},
+  {area:'latveria',to:'city',x:940,z:-2160,go:[940,-2163],label:'⇣ EMPIRE CITY'},
 ];
 
 // is something heading (hx, hz) going out past this sign (not along the road in front of it)?

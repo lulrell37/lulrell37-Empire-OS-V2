@@ -9,9 +9,9 @@ const meshesNear=(x,z,r)=>`(()=>{const m=[];g.scene.traverse(o=>{if(!o.isMesh)re
   if(Math.hypot(c.x-(${x}),c.z-(${z}))<${r})m.push(o.name);});return m;})()`;
 try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E('window.__game.pause(true);1');
  const go=id=>J(`let r=false;for(let i=0;i<40&&!r;i++){r=g.travel('${id}');if(!r)await steps(10,.1);}for(let i=0;i<80;i++){g.step(.1);if(i%10===9)await wait(20);}return {r:!!r,x:g.P.x,z:g.P.z,mode:g.P.mode,area:g.area}`);
- const t=await go('latveria');ok(t.r&&t.area==='latveria'&&Math.hypot(t.x-940,t.z+2492)<5,'travel puts him at the foot of the main street '+JSON.stringify(t));
+ const t=await go('latveria');ok(t.r&&t.area==='latveria'&&Math.hypot(t.x-940,t.z+2178)<5,'travel puts him at the foot of the main street '+JSON.stringify(t));
  const s=await J(`const pl=g.places,d=pl.actors.find(a=>a.id==='doom'),n=g.world.nav;return {d:[d.x,d.z],zone:pl.zone('city',940,-2636),old:pl.zone('city',540,-136),up:!!n.path(g.P.x,g.P.z,940,-2588),
-   street:n.at(940,-2540),out:!!n.path(940,-2492,940,-2478.5),city:!!n.path(940,-2492,25,-9),trees:g.trees?g.trees.length:null,ms:(()=>{const t=performance.now();for(let i=0;i<20;i++)n.path(25,-9,-100,-150);return (performance.now()-t)/20})()}`);
+   street:n.at(940,-2540),out:!!n.path(940,-2178,940,-2163),city:!!n.path(940,-2178,25,-9),trees:g.trees?g.trees.length:null,ms:(()=>{const t=performance.now();for(let i=0;i<20;i++)n.path(25,-9,-100,-150);return (performance.now()-t)/20})()}`);
  ok(Math.abs(s.d[0]-940)<19&&Math.abs(s.d[1]+2636)<15,'Doom is in his castle '+JSON.stringify(s.d));ok(s.zone!=='keep'&&s.old!=='keep','no walk-through hall is left at either spot');
  ok(s.up&&s.street,'the main street can be walked up to the castle');ok(s.out&&!s.city,'the way out can be reached, and nobody walks to the city');console.log('  a path across downtown takes',s.ms.toFixed(1),'ms');
  const errs0=b.errors.length;   // measuring the drawn meshes below logs errors of its own for geometry the game has already handed to the GPU

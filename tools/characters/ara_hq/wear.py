@@ -531,6 +531,90 @@ def pump_upper(side, sx, skn_pts, prof, heel, ln, n, mat, ank):
     def g(p):                                                # the topline: high at the heel, low along the arch, a low rounded vamp over the toes
         t = (heel.y - p.y) / ln; hi = np.interp(t, (-.1, .04, .16, .34, .58, .70, .77, 1.2), (.058, .058, .047, .031, .027, .034, .09, .09)); return (p.z - zs(p.y)) - hi
     clip(o, g); biggest(o); o.data.materials.append(mat); smooth_shade(o); thick(o, .0012); return o
+
+def arm_dir(sx):
+    s = "L" if sx > 0 else "R"; a = bone(f"upperarm01.{s}"); e = bone(f"lowerarm01.{s}"); return a, e, (e - a).normalized()
+def wear_tee(w):
+    """A heavy cotton T-shirt: hangs from the shoulders and chest, set-in half sleeves, ribbed crew neck, twin-stitched hems, and a chest print (w["print"], a picture laid on from the front)."""
+    nb = bone("neck01"); hem = crotch + w.get("hem", .02); pit = min(arm_dir(1)[0].z, arm_dir(-1)[0].z) - .075; sl = w.get("sleeve", .62)
+    def region(p):
+        if p.z < hem - .03 or p.z > nb.z + .06: return False
+        for sx in (1, -1):
+            a, e, d = arm_dir(sx)
+            if p.x * sx > abs(a.x) and (p - a).dot(d) > (e - a).length * sl + .03: return False
+        return True
+    o = shell("tee", region, skirt_solid(hem - .025, pit, hang=w.get("hang", .22)), ease=w.get("ease", .009), tension=w.get("tension", 40), over=soft_skin(("breast", "spine01", "spine02", "spine03"), 60), over_ease=.011, skip=("finger", "metacarpal", "wrist"))
+    me = o.data; waist = natural_waist()
+    for v, n in [(v, v.normal.copy()) for v in me.vertices]:             # soft drape: pulls from the chest to the waist, a few folds above the hem and at the armpits
+        p = v.co; sd = min(1, abs(p.x) / .12); wob = nse(V((p.x * 6, p.y * 6, p.z * 3))); low = math.exp(-((p.z - waist + .02) / .07) ** 2); d = .0042 * low * math.sin(p.z * 95 + wob * 5 + abs(p.x) * 26) * max(0, .3 + nse(p * 6)) + .0012 * nse(p * 14)
+        for sx in (1, -1):
+            a, e, dr = arm_dir(sx); q = (p - (a + V((-sx * .03, 0, -.075)))).length
+            if q < .09: d += .0036 * (1 - q / .09) * math.sin((p - a).dot(V((sx * .7, 0, -.7))) * 210 + wob * 4)
+        v.co = p + n * d
+    me.update(); cut(o, (0, 0, hem), (0, 0, -1)); up = (bone("head") - nb).normalized()
+    cut(o, nb + up * w.get("neck", -.004), up + V((0, .42, 0)), near=lambda p: abs(p.x) < .1 and p.z > nb.z - .09)
+    for sx in (1, -1): a, e, d = arm_dir(sx); cut(o, a + d * (e - a).length * sl, d, near=lambda p: p.x * sx > .1 and (p - a).dot(d) > .06 and (p - a - d * (p - a).dot(d)).length < .060 and (p - a).dot(d) < (e - a).length * sl + .05)      # only round the arm: a hanging arm points down past the shirt's own side
+    biggest(o); seam(o, (0, 0, hem + .018), (0, 0, 1), lambda p: True, .0006)
+    for sx in (1, -1): a, e, d = arm_dir(sx); seam(o, a + d * ((e - a).length * sl - .018), d, lambda p: p.x * sx > .13 and (p - a - d * (p - a).dot(d)).length < .085, .0006); seam(o, (a.x - sx * .012, 0, 0), (1, 0, sx * .10), lambda p: p.x * sx > .08 and p.z > pit + .02, .0009)
+    # flat picture of the shirt from the front, kept on the cloth as it moves
+    uv = me.uv_layers.new(name="front"); c0 = V((0, 0, nb.z)); W = w.get("print_w", .30); top_ = nb.z - w.get("print_top", .085)
+    for l in me.loops: p = me.vertices[l.vertex_index].co; uv.data[l.index].uv = (.5 + p.x / W, 1 + (p.z - top_) / (W * w.get("print_ratio", 1.0)))
+    m = fabric("tee_cotton", w["color"], rough=.92, weave=1100, sheen=.12, bump=.08); nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    if w.get("print"):
+        im = bpy.data.images.load(os.path.join(WORK, w["print"])); im.pack(); u = nt.nodes.new("ShaderNodeUVMap"); u.uv_map = "front"; t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; t.extension = 'CLIP'; t.interpolation = 'Cubic'; nt.links.new(u.outputs[0], t.inputs[0])
+        ge = nt.nodes.new("ShaderNodeNewGeometry"); sp = nt.nodes.new("ShaderNodeAttribute"); sp.attribute_name = "is_front"; mu = nt.nodes.new("ShaderNodeMath"); mu.operation = 'MULTIPLY'; nt.links.new(t.outputs["Alpha"], mu.inputs[0]); nt.links.new(sp.outputs["Fac"], mu.inputs[1])
+        mx = nt.nodes.new("ShaderNodeMixRGB"); mx.inputs["Color1"].default_value = (*w["color"], 1); nt.links.new(t.outputs["Color"], mx.inputs["Color2"]); nt.links.new(mu.outputs[0], mx.inputs["Fac"]); nt.links.new(mx.outputs[0], b.inputs["Base Color"])
+        at = me.attributes.new("is_front", 'FLOAT', 'POINT'); me.update(); at.data.foreach_set("value", [1. if v.normal.y < .1 else 0. for v in me.vertices])
+    me.materials.append(m); L = loops(o); say("tee openings", [(len(l), [round(c, 2) for c in sum(l, V()) / len(l)]) for l in L]); nk = max(L, key=lambda l: sum(p.z for p in l) / len(l)); thick(o, .0014); smooth_shade(o); GARMENT["tee"] = o
+    # ribbed neckband
+    n = 160; A = smooth_loop(resample(nk, n), 10); c = sum(A, V()) / n; vs, R = [], ((-.004, .0035), (.000, .0050), (.008, .0052), (.017, .0044), (.0185, .0022), (.017, .0006), (.004, .0004))
+    for i, p in enumerate(A):
+        inn = (c + up * .055 - p).normalized()
+        for t, h in R:
+            q = p + inn * t; loc, nn, fi, dd = SKIN.find_nearest(q, .08); nn = nn if loc is not None else -inn; base = loc + nn * max(.0022, (q - loc).dot(nn)) if loc is not None else q; vs.append(base + nn * (h * (.93 + .07 * math.cos(i * math.pi))))
+    k = len(R); fs = [(i * k + j, i * k + j + 1, ((i + 1) % n) * k + j + 1, ((i + 1) % n) * k + j) for i in range(n) for j in range(k - 1)]; mesh_obj("tee_neckband", vs, fs, [fabric("tee_rib", w["color"], rough=.92, weave=1500, sheen=.12, bump=.12)], 1)
+def hide_skin(test):
+    """Skin well under tight cloth is not drawn, so none can show through it."""
+    g = body.vertex_groups.get("shown_skin") or body.vertex_groups.new(name="shown_skin"); fresh = "shown_skin_mask" not in body.modifiers
+    if fresh: g.add(list(range(len(body.data.vertices))), 1., 'REPLACE'); m = body.modifiers.new("shown_skin_mask", 'MASK'); m.vertex_group = "shown_skin"
+    g.remove([i for i in range(len(P)) if skin[i] and test(P[i], i)])
+def second_skin(name, keep, off, mat):
+    """Tight cloth made from her own surface, so it bends exactly as she does."""
+    fs = [f for f in F if all(keep(P[i], i) for i in f)]; use = sorted({i for f in fs for i in f}); ix = {v: k for k, v in enumerate(use)}; N = [V() for _ in P]
+    for f in F:
+        q = (P[f[1]] - P[f[0]]).cross(P[f[2]] - P[f[0]])
+        for i in f: N[i] += q
+    o = mesh_obj(name, [P[i] + N[i].normalized() * off for i in use], [tuple(ix[i] for i in f) for f in fs], [mat]); s = o.modifiers.new("sub", 'SUBSURF'); s.levels = 1; s.render_levels = 2; t = o.modifiers.new("thick", 'SOLIDIFY'); t.thickness = .0012; t.offset = 1; return o
+def wear_leggings(w):
+    wz = natural_waist() + w.get("rise", -.02); an = bone("foot.L").z + .03
+    GARMENT["leggings"] = second_skin("leggings", lambda p, i: an < p.z < wz and not dom[i].startswith(("finger", "metacarpal", "wrist", "lowerarm", "upperarm")), .0038, fabric("leggings_knit", w["color"], rough=.62, sheen=.05, bump=.04)); hide_skin(lambda p, i: an + .02 < p.z < wz - .03 and not dom[i].startswith(("finger", "metacarpal", "wrist", "lowerarm", "upperarm")))
+def wear_boots(w):
+    top_ = bone("foot.L").z + w.get("height", .15); rub = principled("boot_rubber", w["color"], rough=.55, **{"Specular IOR Level": .3})
+    for sx in (1, -1):
+        s = "L" if sx > 0 else "R"; ft = [p for p, d, k in zip(P, dom, skin) if k and p.x * sx > 0 and d.startswith(("foot", "toe"))]; zb = min(p.z for p in ft)
+        o = shell("boot_" + s, lambda p: p.x * sx > 0 and p.z < top_ + .03, ease=.008, tension=30); cut(o, (0, 0, top_), (0, 0, 1)); biggest(o)
+        for v in o.data.vertices: v.co.z = max(v.co.z, zb - .004)
+        o.data.materials.append(leather("boot_leather", w["color"], .42)); thick(o, .003); smooth_shade(o)
+        h = hull([p for p in ft if p.z < zb + .05]); cx, cy_ = sum(p[0] for p in h) / len(h), sum(p[1] for p in h) / len(h); n = 90; ring = smooth_loop(resample([V((p[0], p[1], 0)) for p in h], n), 5); vs = []; prof = ((.010, .012), (.016, .008), (.017, -.004), (.014, -.018), (.016, -.030), (.012, -.034))
+        for r, z in prof:
+            for p in ring: d = (p - V((cx, cy_, 0))).normalized(); vs.append(V((p.x + d.x * r, p.y + d.y * r, zb + z)))
+        fs = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(prof) - 1) for j in range(n)] + [tuple(range(n)), tuple((len(prof) - 1) * n + j for j in range(n))[::-1]]; mesh_obj("boot_sole_" + s, vs, fs, [rub])
+def wear_necklace(w):
+    """A thin gold chain with an open heart, lying on her chest or the shirt."""
+    under = on(GARMENT["tee"]) if "tee" in GARMENT and w.get("over", 1) else None; nb = bone("neck01"); gold = principled("gold", (.83, .55, .2), rough=.2, Metallic=1.0); q = []
+    for i in range(97):
+        a = -math.pi * .5 + math.pi * i / 96; x = math.sin(a) * .062; z = nb.z + .012 - w.get("drop", .075) * math.cos(a) ** 1.5; best = None
+        for t in (SKIN, under):
+            if t is None: continue
+            h = t.ray_cast(V((x, -1, z)), V((0, 1, 0)))
+            if h[0] is not None and (best is None or h[0].y < best.y): best = h[0]
+        q.append((best if best is not None else V((x, nb.y, z))) + V((0, -.0016, 0)))
+    def tube(name, pts, r, cyc):
+        cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 3; sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = cyc
+        for k, p in zip(sp.points, pts): k.co = (*p, 1)
+        o = bpy.data.objects.new(name, cu); link(o); cu.materials.append(gold); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); o = bpy.data.objects.new(name, me); link(o); smooth_shade(o)
+    tube("necklace_chain", q, .0006, False); m_ = q[48]; k = .0052
+    tube("necklace_heart", [m_ + V((k * math.sin(t) ** 3, -.001, k * (.8125 * math.cos(t) - .3125 * math.cos(2 * t) - .125 * math.cos(3 * t) - .0625 * math.cos(4 * t)) - k * .8)) for t in [i * 2 * math.pi / 48 for i in range(48)]], .0009, True)
 for w in SPEC["wear"]: globals()["wear_" + w["kind"]](w)
 for o in bpy.data.objects:   # a triangle count, for the game budget later
     if o.type == 'MESH' and o.name.startswith(("dress", "collar", "cuff", "sock", "shoe", "shirt", "skirt")): print("PIECE", o.name, len(o.data.polygons))

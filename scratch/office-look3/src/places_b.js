@@ -41,7 +41,6 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   const green='#2c6a44',gold='#d4a017',slate='#2d3a38';
   // walls, towers, gatehouse, great hall and Doom's tower: Blender models (castle.js, drawn by fronts.js); the inside is castleIn.js
   const cbox=layCastle(nav);
-  floorQ(K.b('alp'),462,-228,638,48,.012,'#ffffff',4);
   floorQ(Cb,X0+1,Z0+1,X1-1,Z1-1,.02,'#a9aaa6',2.4);
   // courtyard: two doombots at the gate (its well and stalls are the town's models, latveriaTown.js)
   for(const dx of[-4.5,4.5]){const d=makeRobot('#4a5a52',{labelSprite:c.labelSprite,label:'DOOMBOT'});d.scale.setScalar(1.15);d.position.set(gate+dx,0,Z1-3);d.rotation.y=0;c.gCity.add(d);c.guards.push(d);}

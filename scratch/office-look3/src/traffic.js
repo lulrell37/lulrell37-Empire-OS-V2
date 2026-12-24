@@ -167,6 +167,8 @@ export class Traffic{
   // there; never one in a car park's bay.
   // 24 m clear in front of his car and 9 behind, along his own kerb only
   boxesIn(h,p){const s=Math.sin(h[2]||0),c=Math.cos(h[2]||0),x=p.x-h[0],z=p.z-h[1],a=x*s+z*c;return Math.abs(x*c-z*s)<3.4&&a>-9&&a<24;}
+  // the moment he gets in, whatever is still parked in his way out is gone: the view is swinging round behind the car right then
+  letHimOut(h){for(const [id,l] of this.parkedOn){if(String(id).startsWith('lot:'))continue;const out=l.filter(c=>!this.boxesIn(h,c));if(out.length!==l.length)this.parkedOn.set(id,out);}this.parked=[...this.parkedOn.values()].flat();}
   roomForHis(){const was=this.hisWas||[];this.hisWas=(this.his||[]).map(h=>h.slice());
     if(this.hisDriving)return;for(const h of this.hisWas){const put=!was.some(w=>Math.hypot(w[0]-h[0],w[1]-h[1])<40);
       for(const [id,l] of this.parkedOn){if(String(id).startsWith('lot:'))continue;const out=l.filter(c=>!(this.boxesIn(h,c)&&(put||c.vis===false)));if(out.length!==l.length)this.parkedOn.set(id,out);}}}

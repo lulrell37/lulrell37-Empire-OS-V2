@@ -86,6 +86,9 @@ const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JS
       const map=await new THREE.TextureLoader(manager).loadAsync(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
+// an area's tree pictures (16 MB each in memory) are fetched the first time he is there, not for the whole map at the start (2026-12-23)
+let here=null,waiting=[];
+export function treesArea(a){here=a;const now=waiting.filter(w=>w[0]===a);waiting=waiting.filter(w=>w[0]!==a);for(const w of now)w[1]();}
 // one species' cards, a = [x,y,z,height,turn, ...]. Also made on the spot by places drawn on the first visit (marches.js, savage.js): buildTrees has run by then
 export function cardSet(scene,name,a,area=null,edge=true,shadows=false){const n=a.length/5;if(!n)return null;
     const g=new THREE.InstancedBufferGeometry();const card=new THREE.PlaneGeometry(1,1).translate(0,.5,0);
@@ -97,10 +100,10 @@ export function cardSet(scene,name,a,area=null,edge=true,shadows=false){const n=
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,hm,(z0+z1)/2),Math.hypot(x1-x0,z1-z0)/2+hm*3);
     g.boundingBox=new THREE.Box3(new THREE.Vector3(x0-hm*3,-1,z0-hm*3),new THREE.Vector3(x1+hm*3,hm*3,z1+hm*3));
     const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({visible:false}));mesh.name='trees-'+name+(area?'@'+area:'')+(edge?'-ridge':'');mesh.castShadow=shadows&&!edge;mesh.receiveShadow=true;mesh.visible=false;mesh.onBeforeRender=(r,sc,cam)=>{if(cam.isPerspectiveCamera)EYE.value.copy(cam.position);};if(area!==null)mesh.userData.areaFixed=area;scene.add(mesh);
-    matFor(name).then(({m,d})=>{mesh.material=m;mesh.customDepthMaterial=d;mesh.visible=true;}).catch(e=>console.warn('trees failed',name,e&&e.message));return mesh;}
+    const dress=()=>matFor(name).then(({m,d})=>{mesh.material=m;mesh.customDepthMaterial=d;mesh.visible=true;}).catch(e=>console.warn('trees failed',name,e&&e.message));if(area&&here&&area!==here)waiting.push([area,dress]);else dress();return mesh;}
 // areaOf(x, z) (areas.js): one card set per species PER AREA, so an area's trees are drawn only with it; a species' photo atlas is
 // still loaded once and shared by its sets.
-export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],sets=[];
+export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],sets=[];if(areaOf&&!here)here='none yet';
   for(const [name,all] of placed){if(!areaOf){sets.push([name,all,null]);continue;}const by=new Map();
     for(let i=0;i<all.length;i+=5){const k=areaOf(all[i],all[i+2]);let L=by.get(k);if(!L)by.set(k,L=[]);for(let j=0;j<5;j++)L.push(all[i+j]);}
     for(const [k,L] of by)sets.push([name,L,k]);}

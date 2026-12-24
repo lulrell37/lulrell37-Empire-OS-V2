@@ -1077,6 +1077,6 @@ they wait on models loading in real time, and on a busy machine they fail with "
 the city's Lakeside sign stood where he could not walk.
 **1. The Marches, bigger (his order, REQUESTS.md):** several different-looking regions walked with no loading, catacombs / caves / dungeons, a horse to ride and fight from, at least one
 boss a region in any order, more places, braziers, folk and missions. Original enemies, never an ending. Draw one region at a time near him.
-**2. Still missing in Latveria:** sparring with Doom, tours of castle and town, Doombot border patrols, the cross engraved on the armour.
+**2. Latveria's missing pieces: written 2026-12-23, tests queued, not published.** Sparring with Doom (`src/sparPlay.js`, touches not wounds, castle yard; `test-spar.mjs`, `shot-spar.mjs`), walks with Doom through castle and town and the doombots' rounds with choices (`src/tourPlay.js`; `test-tour-sim.mjs` passes, `test-tour.mjs` PART=town|patrol|castle), the cross engraved and gilded on breastplate and shoulders (forge menu, `rec.engraved`, `engraved()` in `src/harness.js`). Villagers do not react to Doom in the town yet. Test control scripts: `/home/runner/workspace/.tools/game-checks/round7.sh` to `round9.sh`.
 **3. Then:** the autonomy setting, a queue for each household member, family meals, and the lists above.
 Nothing is pushed or published: it all goes in the big push, on his word. Separate branch `feature/say-it-and-it-works` (`.wt/say-it`): standing orders, settings and desk notes by voice (server + app), also waiting.

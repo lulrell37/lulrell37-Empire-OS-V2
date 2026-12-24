@@ -6,18 +6,12 @@ import {setCar,carLocked} from './locks.js';
 import {honk,engineSound,carClick} from './horns.js';
 const KEYS={e:'engine',l:'lights',z:'left',x:'haz',c:'right',h:'horn',n:'cruise',j:'doors',g:'hood',k:'lock',v:'view',r:'rev'};
 export const VIEWS=[{name:'Chase view',pitch:.19,dist:8.8},{name:'Close view',pitch:.145,dist:6.4},{name:'Hood view',pitch:.02,dist:8.8,hood:true}];
-const CSS=`#drivePad{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:flex-end;gap:10px;z-index:31;pointer-events:none;-webkit-user-select:none;user-select:none}
-#drivePad .g{display:flex;gap:10px;pointer-events:auto;align-items:flex-end;flex:none}#drivePad button{touch-action:none;-webkit-touch-callout:none}
-#drivePad .g button{width:66px;height:66px;border-radius:33px;font-size:23px;padding:0;background:rgba(12,16,24,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+const CSS=`#drivePad{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;justify-content:center;align-items:flex-end;gap:10px;z-index:31;pointer-events:none;-webkit-user-select:none;user-select:none}
 #drivePad .mid{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;pointer-events:none}
 #drivePad .dash{display:flex;align-items:center;gap:12px;pointer-events:none;padding:9px 16px;border-radius:18px;background:rgba(8,11,17,.86);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #driveSpd{font:800 25px/1 system-ui;font-variant-numeric:tabular-nums;color:#fff;min-width:88px;text-align:right;white-space:nowrap}#driveSpd small{font:700 11px/1 system-ui;color:#93a1b4;margin-left:4px}
 #drivePad .hp{font:700 11px/1.35 system-ui;color:#93a1b4;white-space:nowrap;text-align:left}#drivePad .hp b{display:block;font-size:14px;color:#8fe3ad}#drivePad .hp.mid b{color:#ffd166}#drivePad .hp.low b{color:#ff8a7c}
-/* W A S D drives (owner, 2026-12-23: "wasd is how i want to drive and walk as well as click to go like sims"): the arrows are only for a
-   touch screen with no keyboard, and go for good at the first key he presses */
-@media (hover:hover),(pointer:fine){#drivePad .g{display:none}#drivePad{justify-content:center}}
-body.haskeys #drivePad .g{display:none}body.haskeys #drivePad{justify-content:center}
-@media (max-width:760px){#drivePad .g button{width:60px;height:60px}#drivePad .dash{gap:8px;padding-left:10px}#driveSpd{font-size:21px;min-width:74px}}
+@media (max-width:760px){#drivePad .dash{gap:8px;padding-left:10px}#driveSpd{font-size:21px;min-width:74px}}
 @media (max-width:560px){#drivePad{flex-wrap:wrap}#drivePad .mid{order:-1;width:100%}}
 body.driving :is(#hhbar,#queue,#hint,#levels){display:none!important}
 body.driving #toast{left:50%!important;right:auto!important;bottom:auto!important;top:calc(max(10px,env(safe-area-inset-top)) + 66px)!important;translate:-50% 0;transform-origin:top center!important}`;
@@ -29,13 +23,9 @@ export class CarControls{
   say(s,ms=1300){this.d.h.toast(s,ms);}
   // ---- on screen
   ui(){const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const p=document.createElement('div');p.id='drivePad';
-    p.innerHTML=`<div class="g st"><button data-s="-1" aria-label="Steer left">◀</button><button data-s="1" aria-label="Steer right">▶</button></div><div class="mid">
-      <div class="dash"><div id="driveSpd">0<small>mph</small></div><div class="hp"><b>100%</b>car</div></div></div><div class="g pd"><button data-t="-1" aria-label="Brake, then reverse">▼</button><button data-t="1" aria-label="Gas">▲</button></div>`;
-    document.body.appendChild(p);this.el=p;const D=this.d;
-    const keyed=()=>document.body.classList.add('haskeys');try{if(localStorage.getItem('ec.keys'))keyed();}catch(_){}
-    addEventListener('keydown',e=>{if(e.isTrusted!==false&&/^(w|a|s|d|arrow\w+)$/i.test(e.key)&&!/^(input|textarea)$/i.test((e.target||{}).tagName||'')){keyed();try{localStorage.setItem('ec.keys','1');}catch(_){}}},true);
-    for(const b of p.querySelectorAll('[data-s],[data-t]')){const set=v=>{if(b.dataset.s)D.pad.steer=v*+b.dataset.s;else D.pad.throttle=v*+b.dataset.t;b.style.filter=v?'brightness(1.5)':'';};
-      b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){ }set(1);});for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>set(0));}
+    p.innerHTML=`<div class="mid">
+      <div class="dash"><div id="driveSpd">0<small>mph</small></div><div class="hp"><b>100%</b>car</div></div></div>`;
+    document.body.appendChild(p);this.el=p;   // speed and damage only: W A S D or a tap on the road drives ("i never asked for buttons")
     return p;}
   // a tap on his car while he's in it: everything it does, on the ring (owner, 2026-12-23: "control all functions of car", and "i never
   // asked for buttons": the block of buttons down the side is gone). The keys still work.

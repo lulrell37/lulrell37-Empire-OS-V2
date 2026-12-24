@@ -1,0 +1,12 @@
+// node test-swim-out.mjs : at the beach he taps the sea, swims, and walks out with W A S D alone (2026-12-23 list: "character wont com out of water at the beach")
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};const D=process.env.SHOTS;if(D)fs.mkdirSync(D,{recursive:true});
+const b=await launch({w:900,h:420,port:9583}),E=b.ev;
+const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,key=(k,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{key:k,code:'Key'+k.toUpperCase(),bubbles:true})),wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===0){g.render(dt,true);await wait(10);}}};return JSON.stringify(await(async()=>{${js}})()??null);})()`));
+try{ok(await b.open(pageUrl()+'?q=low&t=13&capture=1&stream=1&at=beach'),'page loads '+b.errors.slice(0,2).join(' | '));await E('window.__game.pause(true);1');
+let r=await J(`let t=g.area==='beach';for(let i=0;i<40&&!t;i++){t=g.travel('beach');if(!t)await run(10,.1);}for(let i=0;i<60;i++){await run(5,.1);await wait(50);if(!g.busy)break;}[P.x,P.z]=g.navFor().nearest(320,1640,30);await run(12);const S=g.swim;const at=[P.x,P.z];let far=0;for(let z=P.z;z<P.z+90;z+=2)if(S.siteAt(P.x,z)){far=z+14;break;}const go=S.go(P.x,far);for(let i=0;i<900&&!(S.on&&!S.hop);i++){g.step(.05);if(i%60===0)await wait(5);}await run(60);return {t,area:g.area,at,far,go,on:!!S.on,z:P.z}`);
+ok(r.on,'he is in the sea '+JSON.stringify(r));if(D)await b.shot(D+'/in.png');
+r=await J(`const S=g.swim,o={z0:P.z};g.cam.loose=false;g.cam.yaw=0;await run(3);const dir=z=>z;let best=null;for(const k of ['w','s']){const z=P.z;key(k,true);await run(8);key(k,false);if(!best||P.z-z<best[1])best=[k,P.z-z];await run(4);}o.k=best[0];key(o.k,true);let i=0;for(;i<900&&S.on;i++){g.step(.05);if(i%60===0)await wait(5);}o.secs=i*.05;o.zEnd=P.z;await run(30);key(o.k,false);await run(20);o.on=!!S.on;o.z=P.z;o.dry=P.swimY==null;o.rot=g.player.rotation.x;o.nav=!!g.navFor().at(P.x,P.z);const a=P.z;key(o.k,true);await run(20);key(o.k,false);o.walks=Math.abs(P.z-a);return o`);
+ok(!r.on&&r.dry&&r.nav&&r.walks>1,'holding one key brings him out of the sea and up the sand '+JSON.stringify(r));if(D)await b.shot(D+'/out.png');
+ok(!b.errors.length,'no errors '+b.errors.slice(0,3).join(' | '));}catch(e){console.log('FAIL',String(e).slice(0,600));fails++;}finally{b.close();}
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

@@ -4967,6 +4967,7 @@ export const FRONTS_GLB={
  "lat_arcade": {
   "url": "assets/models/fronts/lat_arcade.glb",
   "lod": "assets/models/fronts/lat_arcade_lod.glb",
+  "imp": "assets/models/fronts/lat_arcade_imp.glb",
   "size": [
    10.757,
    17.508,
@@ -4979,11 +4980,29 @@ export const FRONTS_GLB={
     5.483
    ]
   },
-  "tris": 24711
+  "tris": 27927
+ },
+ "lat_barn": {
+  "url": "assets/models/fronts/lat_barn.glb",
+  "lod": "assets/models/fronts/lat_barn_lod.glb",
+  "size": [
+   10.345,
+   9.173,
+   16.234
+  ],
+  "anchors": {
+   "origin": [
+    0.0013,
+    0.005,
+    6.2403
+   ]
+  },
+  "tris": 30904
  },
  "lat_baroque": {
   "url": "assets/models/fronts/lat_baroque.glb",
   "lod": "assets/models/fronts/lat_baroque_lod.glb",
+  "imp": "assets/models/fronts/lat_baroque_imp.glb",
   "size": [
    9.134,
    17.7,
@@ -4996,7 +5015,7 @@ export const FRONTS_GLB={
     5.0747
    ]
   },
-  "tris": 35821
+  "tris": 38225
  },
  "lat_barrels": {
   "url": "assets/models/fronts/lat_barrels.glb",
@@ -5014,6 +5033,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 4724
+ },
+ "lat_bridge": {
+  "url": "assets/models/fronts/lat_bridge.glb",
+  "lod": "assets/models/fronts/lat_bridge_lod.glb",
+  "size": [
+   12.2,
+   8.147,
+   36.72
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    3.2,
+    0
+   ]
+  },
+  "tris": 12552
  },
  "lat_cart": {
   "url": "assets/models/fronts/lat_cart.glb",
@@ -5049,6 +5085,74 @@ export const FRONTS_GLB={
   },
   "tris": 48727
  },
+ "lat_chapel": {
+  "url": "assets/models/fronts/lat_chapel.glb",
+  "lod": "assets/models/fronts/lat_chapel_lod.glb",
+  "size": [
+   15.77,
+   19.28,
+   17.45
+  ],
+  "anchors": {
+   "origin": [
+    0.3232,
+    0.03,
+    7.675
+   ]
+  },
+  "tris": 25706
+ },
+ "lat_colossus": {
+  "url": "assets/models/fronts/lat_colossus.glb",
+  "lod": "assets/models/fronts/lat_colossus_lod.glb",
+  "size": [
+   18.4,
+   36.162,
+   18.4
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 337896
+ },
+ "lat_farm": {
+  "url": "assets/models/fronts/lat_farm.glb",
+  "lod": "assets/models/fronts/lat_farm_lod.glb",
+  "size": [
+   14.197,
+   8.872,
+   11.058
+  ],
+  "anchors": {
+   "origin": [
+    -0.0086,
+    0.02,
+    3.3142
+   ]
+  },
+  "tris": 26528
+ },
+ "lat_fence": {
+  "url": "assets/models/fronts/lat_fence.glb",
+  "lod": "assets/models/fronts/lat_fence_lod.glb",
+  "size": [
+   4.141,
+   1.5,
+   0.173
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.25,
+    -0.0208
+   ]
+  },
+  "tris": 352
+ },
  "lat_fountain": {
   "url": "assets/models/fronts/lat_fountain.glb",
   "lod": "assets/models/fronts/lat_fountain_lod.glb",
@@ -5065,6 +5169,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 13520
+ },
+ "lat_gate": {
+  "url": "assets/models/fronts/lat_gate.glb",
+  "lod": "assets/models/fronts/lat_gate_lod.glb",
+  "size": [
+   13.311,
+   27.45,
+   10.312
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    4
+   ]
+  },
+  "tris": 46626
+ },
+ "lat_hayrick": {
+  "url": "assets/models/fronts/lat_hayrick.glb",
+  "lod": "assets/models/fronts/lat_hayrick_lod.glb",
+  "size": [
+   3.382,
+   4.129,
+   3.376
+  ],
+  "anchors": {
+   "origin": [
+    0.0054,
+    0.0289,
+    -0.0096
+   ]
+  },
+  "tris": 2060
  },
  "lat_lamp": {
   "url": "assets/models/fronts/lat_lamp.glb",
@@ -5086,6 +5224,7 @@ export const FRONTS_GLB={
  "lat_oriel": {
   "url": "assets/models/fronts/lat_oriel.glb",
   "lod": "assets/models/fronts/lat_oriel_lod.glb",
+  "imp": "assets/models/fronts/lat_oriel_imp.glb",
   "size": [
    9.267,
    16.396,
@@ -5098,7 +5237,7 @@ export const FRONTS_GLB={
     4.4542
    ]
   },
-  "tris": 30719
+  "tris": 33123
  },
  "lat_rock": {
   "url": "assets/models/fronts/lat_rock.glb",
@@ -5133,6 +5272,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 5120
+ },
+ "lat_sails": {
+  "url": "assets/models/fronts/lat_sails.glb",
+  "lod": "assets/models/fronts/lat_sails_lod.glb",
+  "size": [
+   16.6,
+   16.6,
+   1.248
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    8.3,
+    -0.2039
+   ]
+  },
+  "tris": 5888
  },
  "lat_stall": {
   "url": "assets/models/fronts/lat_stall.glb",
@@ -5188,6 +5344,7 @@ export const FRONTS_GLB={
  "lat_tavern": {
   "url": "assets/models/fronts/lat_tavern.glb",
   "lod": "assets/models/fronts/lat_tavern_lod.glb",
+  "imp": "assets/models/fronts/lat_tavern_imp.glb",
   "size": [
    11.459,
    13.539,
@@ -5200,11 +5357,12 @@ export const FRONTS_GLB={
     4.0672
    ]
   },
-  "tris": 34554
+  "tris": 43162
  },
  "lat_timber": {
   "url": "assets/models/fronts/lat_timber.glb",
   "lod": "assets/models/fronts/lat_timber_lod.glb",
+  "imp": "assets/models/fronts/lat_timber_imp.glb",
   "size": [
    8.683,
    14.99,
@@ -5217,7 +5375,58 @@ export const FRONTS_GLB={
     4.3667
    ]
   },
-  "tris": 29074
+  "tris": 34558
+ },
+ "lat_wall": {
+  "url": "assets/models/fronts/lat_wall.glb",
+  "lod": "assets/models/fronts/lat_wall_lod.glb",
+  "size": [
+   8.057,
+   10.493,
+   3.716
+  ],
+  "anchors": {
+   "origin": [
+    -0.0286,
+    0,
+    1.1079
+   ]
+  },
+  "tris": 6068
+ },
+ "lat_walltower": {
+  "url": "assets/models/fronts/lat_walltower.glb",
+  "lod": "assets/models/fronts/lat_walltower_lod.glb",
+  "size": [
+   11.1,
+   25.4,
+   11.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 9640
+ },
+ "lat_watermill": {
+  "url": "assets/models/fronts/lat_watermill.glb",
+  "lod": "assets/models/fronts/lat_watermill_lod.glb",
+  "size": [
+   12.137,
+   16.223,
+   13.394
+  ],
+  "anchors": {
+   "origin": [
+    1.0316,
+    3.35,
+    4.5868
+   ]
+  },
+  "tris": 30370
  },
  "lat_well": {
   "url": "assets/models/fronts/lat_well.glb",
@@ -5235,6 +5444,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 9718
+ },
+ "lat_wheel": {
+  "url": "assets/models/fronts/lat_wheel.glb",
+  "lod": "assets/models/fronts/lat_wheel_lod.glb",
+  "size": [
+   3,
+   4.8,
+   4.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    2.4,
+    0
+   ]
+  },
+  "tris": 2776
+ },
+ "lat_windmill": {
+  "url": "assets/models/fronts/lat_windmill.glb",
+  "lod": "assets/models/fronts/lat_windmill_lod.glb",
+  "size": [
+   10.25,
+   15.711,
+   11.851
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.0113,
+    0.8003
+   ]
+  },
+  "tris": 13982
  },
  "lifeguard_tower": {
   "url": "assets/models/fronts/lifeguard_tower.glb",
@@ -5695,6 +5938,74 @@ export const FRONTS_GLB={
   },
   "tris": 8931
  },
+ "mr_bible_l": {
+  "url": "assets/models/fronts/mr_bible_l.glb",
+  "lod": "assets/models/fronts/mr_bible_l_lod.glb",
+  "size": [
+   0.09,
+   0.031,
+   0.242
+  ],
+  "anchors": {
+   "origin": [
+    0.0448,
+    0.0295,
+    0
+   ]
+  },
+  "tris": 1436
+ },
+ "mr_bible_leaf": {
+  "url": "assets/models/fronts/mr_bible_leaf.glb",
+  "lod": "assets/models/fronts/mr_bible_leaf_lod.glb",
+  "size": [
+   0.081,
+   0.004,
+   0.224
+  ],
+  "anchors": {
+   "origin": [
+    -0.0405,
+    0,
+    0
+   ]
+  },
+  "tris": 48
+ },
+ "mr_bible_r": {
+  "url": "assets/models/fronts/mr_bible_r.glb",
+  "lod": "assets/models/fronts/mr_bible_r_lod.glb",
+  "size": [
+   0.09,
+   0.031,
+   0.242
+  ],
+  "anchors": {
+   "origin": [
+    -0.0448,
+    0.0295,
+    0
+   ]
+  },
+  "tris": 1348
+ },
+ "mr_bible_spine": {
+  "url": "assets/models/fronts/mr_bible_spine.glb",
+  "lod": "assets/models/fronts/mr_bible_spine_lod.glb",
+  "size": [
+   0.054,
+   0.058,
+   0.301
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.056,
+    -0.0315
+   ]
+  },
+  "tris": 298
+ },
  "mr_blocks": {
   "url": "assets/models/fronts/mr_blocks.glb",
   "lod": "assets/models/fronts/mr_blocks_lod.glb",
@@ -5796,6 +6107,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 3008
+ },
+ "mr_chariot": {
+  "url": "assets/models/fronts/mr_chariot.glb",
+  "lod": "assets/models/fronts/mr_chariot_lod.glb",
+  "size": [
+   1.86,
+   1.673,
+   3.727
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0.012,
+    -1.1917
+   ]
+  },
+  "tris": 7776
  },
  "mr_cliff": {
   "url": "assets/models/fronts/mr_cliff.glb",

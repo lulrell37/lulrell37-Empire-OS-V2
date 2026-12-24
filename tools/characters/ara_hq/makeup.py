@@ -61,6 +61,14 @@ if True:                                           # painted strokes land on thi
 for sx in (1, -1):
     if "brow_z" in SPEC.get("makeup", {}): print("BROWS eye w", round(M[sx]["w"], 4), "cx", round(M[sx]["cx"], 4), "hair brow x", [round(f(p.x * sx for o_ in bpy.data.objects if o_.name.startswith("eyebrows_") for p in world_pts(o_) if p.x * sx > 0), 4) for f in (min, max)])
 LIPW = {v.index: next((g.weight for g in v.groups if g.group == gl), 0.0) for v in me.vertices} if gl is not None else {}
+FRECK = []
+MK = SPEC.get("makeup", {})
+if MK.get("freckles"):
+    rf = random.Random(7); ez_ = (M[1]["c"].z + M[-1]["c"].z) / 2
+    for _ in range(int(150 * MK["freckles"])):
+        x = rf.gauss(0, .030); z = ez_ - .027 + rf.gauss(0, .010) - abs(x) * .10
+        if abs(x) > .062 or z > ez_ - .009: continue
+        FRECK.append((V((x, M[1]["c"].y + .01, z)), rf.uniform(.00035, .0009), rf.uniform(.22, .62)))
 def makeup(p, lip=0.0):
     """Return (r, g, b, a) to lay over the skin at rest point p (object space)."""
     col = V((0, 0, 0)); a = 0.0
@@ -87,7 +95,7 @@ def makeup(p, lip=0.0):
                 hb = V((m["cx"] + sx * 0.016, c.y - 0.006, c.z - 0.022)); over(GLOW, K_GLOW * math.exp(-(((p.x - hb.x) * sx * 0.45 + (p.z - hb.z)) / 0.005) ** 2 - ((p.x - hb.x) / 0.02) ** 2))
                 over(GLOW, 0.7 * K_GLOW * math.exp(-(p.x / 0.0028) ** 2) * sstep(c.z - 0.036, c.z - 0.028, p.z) * sstep(c.z + 0.004, c.z - 0.006, p.z))
             over(BLUSH, 0.22 * math.exp(-((p - ap).length / 0.016) ** 2))
-        if p.y > c.y - 0.002: continue
+        if p.y > c.y - 0.002 + (0.022 if v > 0.012 else 0): continue      # a brow's tail runs back round the side of the face
         # smoky lid: from the lash line up to the crease, deepest at the outer corner, smudged out and up
         crease = 0.0085 + 0.0025 * max(0.0, u)
         if -1.05 < u < 1.5 and -0.001 < v < crease + 0.006:
@@ -128,6 +136,10 @@ def makeup(p, lip=0.0):
             stroke = 0.5 + 0.5 * math.sin(q * 2 * math.pi / 0.0011 + noise.noise(p * 700) * 4)
             inner = sstep(half, half * 0.4, dist)               # solid in the middle, hair strokes toward the edges
             over(BROW, K_BROW * k * (0.45 + 0.55 * sstep(-1.15, -0.45, bu)) * ((0.72 + 0.25 * stroke) * inner + (0.3 + 0.5 * stroke) * (1 - inner)))
+    if FRECK:                                      # freckles over the nose and cheeks, each its own size and strength
+        for q, r, k in FRECK:
+            d2 = (p.x - q.x) ** 2 + (p.z - q.z) ** 2
+            if d2 < r * r * 2.2 and p.y < q.y + .012: over((.20, .085, .045), k * sstep(r * 1.45, r * .5, math.sqrt(d2)))
     # lip line: a slightly darker mauve edge round the lips
     if True:                                       # an even lip pencil that follows the lip's own edge, blended inward
         over(LIPLINE, K_LIP * sstep(0.12, 0.4, lip) * (1 - 0.65 * sstep(0.5, 1.0, lip)))
@@ -136,7 +148,7 @@ def makeup(p, lip=0.0):
         over(LIPLINE, K_LIP * sstep(0.003, 0.0006, d))
     return (col.x, col.y, col.z, a)
 # ---- rasterise the face's triangles in UV space at 4K
-S = 4096
+S = int(os.environ.get("MAKEUP_PX", 4096))      # 2048 for a quick look
 img = np.zeros((S, S, 4), dtype=np.float32)
 uvl = me.uv_layers.active.data
 head = {v.index for v in me.vertices if R[v.index].z > lc.z - 0.07}
@@ -255,4 +267,6 @@ for cl in clusters:
     so = on.modifiers.new("thick", 'SOLIDIFY'); so.thickness = 0.0007; so.offset = -1
     ss = on.modifiers.new("sub", 'SUBSURF'); ss.levels = 1; ss.render_levels = 2; smooth_shade(on); made += 1
 print("NAILS", made)
+if MK.get("brow_paint_only"):                       # her brows are the painted hairs alone
+    for o_ in [o for o in bpy.data.objects if o.name.startswith("eyebrows_")]: bpy.data.objects.remove(o_)
 save(DST)

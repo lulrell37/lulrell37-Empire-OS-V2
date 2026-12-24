@@ -36,7 +36,7 @@ export function packCity(){const files=[];
   // the marina (tools/city/marine.py, Blender): boats, docks, pilings
   for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
   // the river bridges (tools/city/bridge.py, Blender)
-  for(const d of Object.values(FRONTS_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/fronts.py)');models.push(f);}
+  for(const d of Object.values(FRONTS_GLB))for(const f of [d.url,d.lod,d.imp].filter(Boolean)){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/fronts.py)');models.push(f);}
   // the Savage Land's animals (tools/creatures/dinos.py, Blender)
   for(const d of Object.values(CREATURE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/creatures/dinos.py)');models.push(f);}
   for(const d of Object.values(BRIDGE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/bridge.py)');models.push(f);}

@@ -7,9 +7,10 @@ const m=/<script>window\.__PACK=(\{[^]*?\});window\.__PACKINFO=(\{[^]*?\});<\/sc
 const pack=JSON.parse(m[1]),info=JSON.parse(m[2]),files={};
 // characters/<id>: that person's full and far body (assets/models/characters in the repo, named as rigged.js charPath does)
 for(const f of process.argv.slice(2).filter(f=>f.startsWith('characters/')))for(const e of ['','_lod']){const p=`../../assets/models/${f}${e}.glb`;files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
-for(const f of process.argv.slice(2).filter(f=>!f.startsWith('characters/')&&f!=='photos'&&f!=='trees'&&f!=='shop'&&!f.startsWith('surf/')&&!/Anims$/.test(f)))for(const n of fs.readdirSync('assets/models/'+f))if(/\.glb$/.test(n))files[`assets/models/${f}/${n}`]={buf:fs.readFileSync(`assets/models/${f}/${n}`),mime:'model/gltf-binary',ext:'.glb'};
+for(const f of process.argv.slice(2).filter(f=>!f.startsWith('characters/')&&f!=='photos'&&f!=='trees'&&f!=='shop'&&f!=='walkBack'&&!f.startsWith('surf/')&&!/Anims$/.test(f)))for(const n of fs.readdirSync('assets/models/'+f))if(/\.glb$/.test(n))files[`assets/models/${f}/${n}`]={buf:fs.readFileSync(`assets/models/${f}/${n}`),mime:'model/gltf-binary',ext:'.glb'};
 // socialAnims: the animation pack (pack-social-anims.mjs)
 if(process.argv.includes('socialAnims')){const p='../../assets/models/socialAnims.glb';files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
+if(process.argv.includes('walkBack')){const p='../../assets/models/walkBack.glb';files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
 if(process.argv.includes('combatAnims')){const p='../../assets/models/combatAnims.glb';files[p]={buf:fs.readFileSync(p),mime:'model/gltf-binary',ext:'.glb'};}
 // photos: the furniture photos again, at the size each piece needs (sizes.mjs photoCaps)
 if(process.argv.includes('photos')){const {photoCaps}=await import('./sizes.mjs'),{execFile}=await import('child_process');const L=Object.entries(photoCaps()).filter(([f,px])=>px<1024&&pack[f]&&fs.existsSync(f));

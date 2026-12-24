@@ -23,6 +23,7 @@ F.Lazy.MAKE.update({
     'thorn': lambda: C.pbr('mr_thorn', asset='Wood066', tint=(.10, .045, .05), mix=.9, rough=.75, rough_tex=False, normal=1.4),
     'thornt': lambda: flat('mr_thorn_tip', (.20, .07, .05), .5), 'water': lambda: flat('mr_water', (.012, .017, .014), .06), 'cloth': lambda: C.pbr('mr_cloth', asset='Fabric026', tint=(.16, .035, .03), mix=.95, rough=.95, normal=.9),
     'cinder': lambda: C.pbr('mr_cinder', asset='Rock030', tint=(.04, .037, .035), mix=.85, rough=1., normal=1.5), 'orem': lambda: C.pbr('mr_ore', asset='Metal032', tint=(.30, .16, .09), mix=.7, rough=.42, metal=.8, normal=1.4),
+    'calf': lambda: C.pbr('mr_calf', asset='Leather026', tint=(.022, .017, .015), mix=.92, rough=.42, normal=.8), 'gilt': lambda: flat('mr_gilt', (.62, .42, .13), .30, metal=1.), 'page': lambda: flat('mr_page', (.80, .74, .60), .9), 'ribbon': lambda: flat('mr_ribbon', (.30, .015, .02), .5),
     'hide': lambda: C.pbr('mr_leather', asset='Leather026', tint=(.17, .085, .04), mix=.9, rough=.6, normal=.9), 'wax': lambda: flat('mr_wax', (.72, .66, .5), .6), 'fire': lambda: glow('mr_fire', (1., .6, .2), (1., .46, .1), 3.2), 'coal': lambda: glow('mr_coal', (.5, .12, .02), (1., .3, .05), 2.2),
 })
 C.MAX_BYTES = 7 * 1024 * 1024
@@ -499,6 +500,88 @@ def mr_oreheap(): M = Lz(); R = random.Random(2); return done([at(boulder(M, 'or
 def mr_satchel():
     M, P = Lz(), []; P += [C.softbox('sb', (.42, .16, .30), radius=.05, step=.03, mat=M['hide'], loc=(0, 0, .15), deform=C.cushion_deform(top=.02)), C.softbox('fl', (.43, .03, .22), radius=.013, step=.03, mat=M['hide'], loc=(0, -.095, .20)), box(M, 'rust', (.05, .02, .06), (0, -.118, .12), .006, 1), pipe(M, 'hide', [(-.2, 0, .27), (-.3, .1, .1), (-.35, .3, .02), (0, .42, .02), (.35, .3, .02), (.3, .1, .1), (.2, 0, .27)], .014, True)] + [at(turned(M, 'wax', [(0, -.17), (.026, -.17), (.026, .17), (0, .17)], (0, 0, 0), None, 12), (-.1 + .07 * k, .0, .33), RY(80 + 8 * k)) for k in range(3)]
     return done(move(P, (0, 0, .0), RX(-14)), "the courier's satchel", dir=(-.5, -1, .5))
+
+
+# ---------------------------------------------------------------- the Book he carries, and what comes when he calls (src/bible.js, src/faithHost.js)
+def pageblock(M, sx, W=.082, Ht=.226, T=.024):
+    """half the leaves of an open book: x from the gutter out, a soft swell and the dip at the gutter; the top is its own picture (mr_page)"""
+    n, m = 22, 6; top = lambda x: -.0062 * math.exp(-x / .0075) + .0022 * math.sin(min(1, x / W) * math.pi) - .0016 * (x / W) ** 3; V, Fc, U = [], [], []
+    for j in range(m + 1):
+        for i in range(n + 1): x = W * (i / n) ** 1.25; V.append((sx * x, Ht * (.5 - j / m), top(x))); U.append((((i / n) ** 1.25) if sx > 0 else 1 - (i / n) ** 1.25, 1 - j / m))
+    for j in range(m):
+        for i in range(n): a = j * (n + 1) + i; q = (a, a + n + 1, a + n + 2, a + 1); Fc.append(q if sx > 0 else q[::-1])
+    o = C.mesh_obj('pg', V, Fc, M['page'], True); L = (o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')).data
+    for l in o.data.loops: L[l.index].uv = U[l.vertex_index]
+    # the cut edges, gilt, a little hollow along the fore-edge as a rounded book has
+    E, Fe = [], []; ring = [(W * (i / 14) ** 1.25, .5) for i in range(15)] + [(W, .5 - k / 8) for k in range(1, 8)] + [(W * ((14 - i) / 14) ** 1.25, -.5) for i in range(15)]; K = len(ring); D = 7
+    for d in range(D + 1):
+        for x, y in ring: k = d / D; z = top(x) * (1 - k) - T * k; E.append((sx * (x - (.0035 * math.sin(k * math.pi) if abs(x - W) < 1e-6 else 0)), y * Ht, z))
+    for d in range(D):
+        for i in range(K - 1): a = d * K + i; q = (a, a + 1, a + K + 1, a + K); Fe.append(q if sx > 0 else q[::-1])
+    e = skin(M, 'gilt', E, Fe, 9.); return [o, e]
+
+
+def bibleside(sx, front):
+    def f():
+        M = Lz(); W, Ht, T = .0875, .238, .024; P = pageblock(M, sx) + [box(M, 'calf', (W, Ht, .0042), (sx * W / 2, 0, -T - .0021), .0016, 3, uv=5.)]
+        z = -T - .0042
+        if front:   # a plain gilt cross and a ruled border, pressed into the leather
+            P += [box(M, 'gilt', (.0085, .112, .0009), (sx * W / 2, -.002, z - .0002), .0003, 1), box(M, 'gilt', (.052, .0085, .0009), (sx * W / 2, .024, z - .0002), .0003, 1)]
+        for a, b, c, d in ((W - .014, .0011, 0, Ht / 2 - .007), (W - .014, .0011, 0, -Ht / 2 + .007), (.0011, Ht - .014, W / 2 - .007, 0), (.0011, Ht - .014, -W / 2 + .007, 0)): P.append(box(M, 'gilt', (a, b, .0007), (sx * (W / 2 + c), d, z - .0001), .0002, 1))
+        for y in (Ht / 2 - .006, -Ht / 2 + .006): P.append(at(box(M, 'gilt', (.016, .016, .0068), (0, 0, 0), .0012, 2), (sx * (W - .006), y, -T - .0021)))
+        return done(P, "half of his Bible: black calf, gilt edges", dir=(.2, -.8, .9))
+    return f
+
+
+mr_bible_l, mr_bible_r = bibleside(-1, True), bibleside(1, False)
+
+
+def mr_bible_spine():
+    M = Lz(); V, Fc = [], []; w, h, n = .0272, .238, 14
+    for y in (-.5, .5):
+        for r in (1., .84):
+            for i in range(n + 1): a = math.pi * i / n; V.append((-math.cos(a) * w * r, y * h, -math.sin(a) * .0085 * r))
+    k = n + 1
+    for i in range(n): Fc += [(i, i + 1, i + 2 * k + 1, i + 2 * k), (i + k, i + 3 * k, i + 3 * k + 1, i + k + 1), (i, i + k, i + k + 1, i + 1), (i + 2 * k, i + 2 * k + 1, i + 3 * k + 1, i + 3 * k)]
+    P = [skin(M, 'calf', V, Fc, 5., True)] + [box(M, 'gilt', (.036, .0022, .0014), (0, y, -.0085), .0004, 1) for y in (-.085, -.045, .045, .085)]
+    P += [at(skin(M, 'ribbon', [(q + (.0035 if s else -.0035), y, z) for q, y, z in ((0, .118, .001), (.001, .0, .0022), (.0, -.110, .0012), (.004, -.135, -.012), (.001, -.165, -.034), (.005, -.182, -.056)) for s in (0, 1)], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(5)], 9., True), (0, 0, 0))]
+    return done(P, 'its spine and ribbon', dir=(.2, -.8, .9))
+
+
+def mr_bible_leaf():
+    """one leaf, for turning"""
+    M = Lz(); W, Ht = .081, .224; V, Fc, U = [], [], []
+    for j in range(3):
+        for i in range(13): V.append((W * i / 12, Ht * (.5 - j / 2), .004 * math.sin(i / 12 * math.pi))); U.append((i / 12, 1 - j / 2))
+    for j in range(2):
+        for i in range(12): a = j * 13 + i; Fc.append((a, a + 13, a + 14, a + 1))
+    o = C.mesh_obj('lf', V, Fc, M['page'], True); L = (o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')).data
+    for l in o.data.loops: L[l.index].uv = U[l.vertex_index]
+    return done([o], 'a leaf of it', dir=(.2, -.8, .9))
+
+
+def mr_chariot():
+    """a two-wheeled war chariot, light and open behind; the pole runs forward to the yoke. Forward is -Y, the axle under his feet"""
+    M, P = Lz(), []; ax = .66
+    for s in (-1, 1):
+        P += [at(turned(M, 'bronze', [(.60, -.035), (.655, -.038), (.672, -.02), (.672, .02), (.655, .038), (.60, .035), (.588, 0), (.60, -.035)], (0, 0, 0), None, 48), (s * .74, 0, ax), RY(90)), at(turned(M, 'bronze', [(0, -.13), (.05, -.13), (.085, -.09), (.095, -.03), (.095, .03), (.085, .09), (.05, .15), (0, .19)], (0, 0, 0), None, 24), (s * .74, 0, ax), RY(90 * s))]
+        for k in range(8): P.append(at(turned(M, 'beam', [(.026, .07), (.019, .2), (.022, .34), (.017, .46), (.028, .60)], (0, 0, 0), None, 10), (s * .74, 0, ax), RX(k * 45 + 11)))
+        P.append(pipe(M, 'bronze', [(s * .47, .52, 1.12), (s * .50, .40, 1.36), (s * .49, .05, 1.42), (s * .42, -.38, 1.52), (s * .22, -.60, 1.62), (0, -.66, 1.64)], .021, True))
+    P += [pipe(M, 'beam', [(-.80, 0, ax), (.80, 0, ax)], .036), box(M, 'beam', (.98, 1.02, .06), (0, -.02, .78), .015, 2)]
+    # the body: one bent wall, high in front, sweeping down behind, with a sun on it
+    n, m = 40, 8; V, Fc = [], []
+    for w in (0, 1):
+        for i in range(n + 1):
+            a = -math.pi * .5 + (i / n - .5) * math.pi * 1.10; e = abs(i / n - .5) * 2; ht = .80 - .32 * e ** 2.2; r = 1 - .035 * w
+            for j in range(m + 1): t = j / m; V.append((math.cos(a) * (.47 + .03 * t) * r, math.sin(a) * (.56 + .07 * t) * r + .02 + .42 * max(0, e - .82), .80 + ht * t))
+    k = m + 1; B = (n + 1) * k
+    for i in range(n):
+        for j in range(m): a = i * k + j; Fc += [(a, a + k, a + k + 1, a + 1), (B + a, B + a + 1, B + a + k + 1, B + a + k)]
+        a = i * k + m; Fc.append((a, a + k, B + a + k, B + a))
+    P.append(skin(M, 'bronze', V, Fc, 1.2, True)); P.append(at(turned(M, 'gilt', [(0, .03), (.10, .026), (.12, .012), (.15, .014), (.16, 0), (0, 0)], (0, 0, 0), None, 40), (0, -.60, 1.18), RX(90)))
+    for q in range(12): P.append(at(box(M, 'gilt', (.018, .012, .10), (0, 0, .23), .004, 1), (0, -.605, 1.18), RY(q * 30)))
+    P += [pipe(M, 'beam', [(0, .30, .74), (0, -.60, .72), (0, -1.5, .86), (0, -2.5, 1.12), (0, -3.05, 1.20)], .040, True), pipe(M, 'beam', [(-.46, -2.92, 1.10), (-.30, -2.95, 1.26), (0, -2.98, 1.22), (.30, -2.95, 1.26), (.46, -2.92, 1.10)], .032, True)]
+    return done(P, 'a chariot', dir=(-1, -.8, .35))
 
 
 BUILDERS = {k: v for k, v in globals().items() if k.startswith('mr_') and callable(v)}

@@ -1,5 +1,5 @@
 // node shot-latveria.mjs : clean pictures of Latveria for him (out/latveria-pics/). q=low. ONLY=1,4 some of them; H=21 another hour. The town, the castle outside and in, the Marches.
-import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/latveria-pics',{recursive:true});
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {PARK as LP} from './src/latveriaLand.js';const L_PARK=[LP.x,LP.z];fs.mkdirSync('out/latveria-pics',{recursive:true});
 const H=process.env.H||'9.5',tag=process.env.TAG||'',only=process.env.ONLY&&process.env.ONLY.split(','),want=n=>!only||only.includes(n.split('-')[0]);
 const b=await launch({w:+process.env.W||1100,h:+process.env.HH||620,port:9573}),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,Q=g.quester(),P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(Q&&Q.on)Q.after(dt);if(i%6===5)await wait(12);}};
@@ -9,7 +9,10 @@ const snap=async n=>{await b.shot(`out/latveria-pics/${n}${tag}.png`);console.lo
 const cam=(c)=>E(`(async()=>{window.__shotCam=${JSON.stringify(c)};window.__game.scene.traverse(o=>{if(o.isSprite&&o.visible)o.visible=false;});for(let i=0;i<9;i++){window.__game.render(i?.26:.016,true);await new Promise(r=>setTimeout(r,170));}return 1;})()`);
 // [name, where he stands (local town numbers), camera, target]
 const TOWN=[['1-high-street',[541.5,6],[540.6,2.2,10,539.5,6.5,-40]],['2-square',[528,-54],[517,3.4,-51,545,5,-76]],['3-castle-gate',[540,-88],[540,2.6,-68,540,15,-125]],['4-courtyard',[516,-102],[512,2.6,-99,541,12,-124]],
- ['5-above',[540,-60],[486,46,8,545,6,-85]],['6-cathedral',[538,-68],[529,2.4,-83,566,13,-66]],['7-house-close',[538.6,-20],[541.5,1.9,-15,535,4.4,-23]],['8-statue-close',[540,-72],[543.6,2.3,-71.8,540,3.4,-78]]];
+ ['5-above',[540,-60],[486,46,8,545,6,-85]],['6-cathedral',[538,-68],[529,2.4,-83,566,13,-66]],['7-house-close',[538.6,-20],[541.5,1.9,-15,535,4.4,-23]],// the bigger country (2026-12-24)
+ ['31-colossus',[540,112],[539,2.2,132,540,16,84]],['32-kings-square',[540,60],[492,20,46,548,6,88]],['33-river-gate',[540,250],[545,4,256,539.5,8,200]],['34-bridge',[552,262],[566,7,214,536,1,236]],['35-from-the-south',[540,300],[560,58,345,540,0,120]],['36-whole-city',[540,150],[430,120,300,545,0,60]],
+ ['37-street',[540,150],[541,2.1,176,539.5,6,120]],['38-fields',[660,250],[690,16,300,640,0,215]],['39-garden',[L_PARK[0],L_PARK[1]+18],[L_PARK[0]+1,4,L_PARK[1]+15,L_PARK[0],1,L_PARK[1]-4]],
+ ['40-farm',[385,335],[364,9,338,373,2,318]],['41-windmill',[676,280],[677,13,285,664,9,262]],['42-watermill',[430,262],[434,4,229,416,3.5,247]],['43-chapel',[690,312],[682,12,318,707,14,303]],['44-farm-b',[655,310],[662,9,318,640,3,297]]];
 // [name, floor, the use spot he stands at, camera from the spot (dx,y,dz), target]
 const KEEP=[['11-throne-hall',0,[0,2],[0,2.4,12.6,0,3.0,-12]],['12-war-room',0,[-13,10],[-9.2,2.4,13,-14.5,1.2,5]],['13-armoury',0,[-12,-6],[-9.6,2.3,-.6,-14.5,1.5,-12]],['14-banquet',0,[10,4],[9.2,2.3,1.6,13.6,1.4,11]]];
 const WILD=[['21-drowned-hallow',966,-2996,3,966,2,-3022],['22-hanged-bell',1048,-3086,2.6,1060,4,-3099],['23-abbey',926,-3140,3,896,8,-3143],['24-thornhold',1052,-3240,4,1052,10,-3285],['25-bell-pit',1146,-3160,6,1168,0,-3168],['26-road',1038,-2932,2.4,1012,2,-2974]];

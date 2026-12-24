@@ -565,6 +565,12 @@ the robots' own models wait for the hold to lift]
   (longsword, greatsword, spear, axe, shields, Doom-tech gauntlet), weapon skills and enchantments; look carries into the life game
   only if worn.
 
+- [BUILT, being tested] **S walks him backwards instead of turning him round** (owner, 2026-12-23), town and fights (`test-walk-back.mjs`).
+- [NOT STARTED] **Latveria MUCH bigger than it is now** (owner, 2026-12-23: "Also latveria needs to be much bigger than it is now"), town and country round the castle.
+- [NOT STARTED] **Doom's statue is way too small** (owner, 2026-12-23): a colossus over the square, remodelled for that size, not only scaled.
+- [BUILT, being tested] **Doom uses his abilities beside him in the Marches, not when sparring** (owner, 2026-12-23): ray, lightning, force field, shock, hold, blink, jets,
+  a doombot (`src/doomPowers.js` rules, `src/doomFx.js` picture; `test-doom-powers.mjs`, `test-doom-marches.mjs`).
+- Order he gave, 2026-12-23: "then continue with everything too finish lateveria and the marches".
 - [NOT STARTED] **The Marches bigger** (owner, 2026-12-23, asked if it is open world and told what it lacks next to Elden Ring: "lets make it bigger and
   add those things tgat are still missing"): (1) a much larger map, several regions that each look different (not one landscape), still walked
   freely with no loading inside; (2) **catacombs / caves / dungeons** under the ruins; (3) a **horse** to ride and fight from; (4) more **bosses**, at least
@@ -911,3 +917,20 @@ How he wants answers: short, plain, basic ✅/❌ chart only when he asks.
 2026-12-23 GO from him: "yes my jobs always go first, change whatever you need to change". Only J.A.R.V.I.S. gets this setup; he still hands things off through A.R.A. (she passes his exact words, the answer comes back through her). His jobs always first; J.A.R.V.I.S.'s own jobs only when nothing of his waits, and they pause for his. Old way stays until the new one has worked on a real job.
 Awake test 1 (no keep-awake) started 2026-12-23T22:01:59Z: .tools/awake-test/beat.log, one line a minute; a gap = asleep. He closes Replit about an hour. Test 2 = same with the server pinging this workspace's address.
 2026-12-23 5 PM ET: "we dont have time for that right now. lets save this, finish selene and get back to the game." J.A.R.V.I.S. rebuild PARKED until he brings it up: awake test stopped before it ran (rerun .tools/awake-test/beat.sh; ~an hour with Replit closed). Findings: the workspace sleeps when closed and no current Replit setting found to stop it; an always-on 8 GB Replit VM lists at $50/month (check files survive a restart; never buy without his OK). ORDER NOW: finish S.E.L.E.N.E.'s ads, then resume the game.
+2026-12-23 evening: S.E.L.E.N.E.'s ads FINISHED and saved (branch feat/selene-campaigns, 3 commits, db1487ad), NOT pushed: he hasn't said push yet ("save this too, i may need higgsfield then"). He may want Higgsfield for realistic AI video of people (it costs credits: ask before using). Before relying on it live: [AD_VOICES] first (does the server's ElevenLabs key allow listing voices?), then one real voiced video. Logos: white name on transparent, invisible on white. NOW: "continue with the city fixes".
+2026-12-23: "when i said crash i was talking about the car, not the game": his crash reports mean the CAR (breaks when he gets in, hits from feet away, invisible thing after the bike).
+For the parked J.A.R.V.I.S. plan (found 2026-12-23): on the workspace, /home/runner outside /home/runner/workspace is kept in MEMORY (~/.claude, ~/.empire-bin): Claude's conversation and notes there may be lost when the workspace sleeps. One conversation that lasts must be stored under /home/runner/workspace (a copy of this one: .tools/claude-keep/). Same for this machine's memory: big files in /tmp or ~ take RAM from the game tests (Chrome moved to .tools/empire-bin, linked).
+2026-12-23: the next-task list (queue) goes all the way LEFT, above the mini map (it was toward the middle). Asked why only some screenshots show the map (indoors it is hidden).
+2026-12-23: "keep the map on indoors too".
+2026-12-23: car TOP SPEED: leave as it is now (sedan 58, SUV 54, coupe 72 mph); raising it (offered 120 / 110 / 160, with the city loading further ahead and steering / brakes to match) is one of the LAST things, unless he moves it up.
+2026-12-23: "while you wait continue with the rest of the game" (Latveria next, then Gotham).
+2026-12-23: "Now i want you to give me christian poweers fro marches. Look them up also": HIS OWN powers in the Marches, taken from scripture and looked up (not Doom's sorcery). God's power given to him, never magic; he never kneels or bows.
+2026-12-23: "put those powers in a note for me": Drive note "Christian Powers for the Marches" (the agreed list to build from: 10 to use, 3 always on; KJV verses checked). He has them all from the start, stronger with levels; gold and white, never green; he stays standing. Follow his changes to that note.
+2026-12-24: "Can we add an animation where i take out and open the bible before i use the powers": every one of his powers in the Marches starts with him taking out a Bible and opening it, then the power comes. Real modelled book (cover, pages that open), light from the pages. Add to the Drive note.
+2026-12-24: "Niv": his Bible and every verse in the Marches are the NIV, not the King James. Update the Drive note too. Quote only the called verse of each (short), with the publisher's notice.
+
+## S.E.L.E.N.E.'s video ads (owner, 2026-12-24): NOT STARTED, waiting on when
+"thats how we can make our ads, ive seen people have real people in their videos as bystanders you dont need higgsfield". Videos written in code (moving text, graphics, product, music, ElevenLabs voice, MP4) over free stock footage of real people as background (check each clip's licence; never shown as customers or endorsing). First sample offered: a 15-second Blessed Visionary ad.
+Then (same night): "we use jackie as our person or one of our personas, you would just code them in". So: our own 3D characters (Jackie first, S.E.L.E.N.E., A.R.A.) animated in the ad, their own voices, wearing the shirts; stock clips only for background if at all. Sample = 15 s Blessed Visionary ad with Jackie, right after Latveria unless he says "ad first".
+2026-12-24: he said "ad first". IN PROGRESS NOW, before the rest of Latveria.
+2026-12-24: he put 12 Jackie pictures in Drive Claude code/Jackie (1FOt9eUMp8t1wdmHbJv1RfJMksJT_k76e); 3 saved in private-photos (jackie-face-red, jackie-black-hair, jackie-full-body), ten are over the 10 MB connector limit. Tattoo sleeve is on her LEFT arm (the pictures show it), freckles, light brown/hazel eyes, gold heart necklace.

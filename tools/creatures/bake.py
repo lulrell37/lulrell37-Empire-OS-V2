@@ -151,7 +151,10 @@ def run(name):
     weigh(low, R); lap('weighed'); B = {b[0]: b for b in R['bones']}
     for o in [hd] + eyes: C.apply_xform(o)
     for e in eyes: g = e.vertex_groups.new(name='head'); g.add(range(len(e.data.vertices)), 1, 'REPLACE')
-    q = pts(hd); bone = R['hard_bone'](q)
+    q = pts(hd); bone = R['hard_bone'](q) if 'hard_bone' in R else []
+    for n, w in (R['hard_weigh'](q) if 'hard_weigh' in R else {}).items():
+        g = hd.vertex_groups.new(name=n)
+        for v in np.nonzero(np.asarray(w) > .01)[0]: g.add([int(v)], float(w[v]), 'REPLACE')
     for n in set(bone): g = hd.vertex_groups.new(name=n); g.add([int(i) for i in np.nonzero(bone == n)[0]], 1, 'REPLACE')
     for o in [low, hd] + eyes:
         if o.data.uv_layers.active: o.data.uv_layers.active.name = 'UVMap'
