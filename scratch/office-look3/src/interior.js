@@ -403,7 +403,7 @@ function windowRound(g,P,ux,uz,nx,nz,t,at,w,sill,top,RL,RR,op){const hw=w/2,spri
 function opening(g,P,ux,uz,nx,nz,t,at,w,top,RL,RR,door){const U=[ux,0,uz];
   const s0=at-w/2,s1=at+w/2,lin=.018;
   // jamb linings (18 mm boards proud of the plaster by 2 mm each side)
-  const J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]]);
+  const jc=hex((RL&&RL.trim)||(RR&&RR.trim)||'#f6f3ec'),J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]],jc);
   for(const [s,dir] of [[s0,1],[s1,-1]]){const N=[ux*dir,0,uz*dir];J(P(s,0,1.02),P(s,0,-1.02),P(s,top,-1.02),P(s,top,1.02),N);}
   J(P(s0,top,1.02),P(s1,top,1.02),P(s1,top,-1.02),P(s0,top,-1.02),[0,-1,0]);void lin;
   // architraves both faces (a frame open at the bottom: legs and a head with mitred corners)
@@ -444,7 +444,7 @@ let LEAVES=[];
 
 // a window in a solid wall: reveal linings, a frame with a sash and one glazing bar, glass, a stool and apron inside, a sill outside
 function windowIn(g,P,ux,uz,nx,nz,t,at,w,sill,head,RL,RR){const s0=at-w/2,s1=at+w/2;
-  const J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]]);
+  const jc=hex((RL&&RL.trim)||(RR&&RR.trim)||'#f6f3ec'),J=(a,b,c,d,N)=>g.quad('trim',a,b,c,d,N,[[0,0],[1,0],[1,1],[0,1]],jc);
   for(const [s,dir] of [[s0,1],[s1,-1]])J(P(s,sill,1),P(s,sill,-1),P(s,head,-1),P(s,head,1),[ux*dir,0,uz*dir]);
   J(P(s0,head,1),P(s1,head,1),P(s1,head,-1),P(s0,head,-1),[0,-1,0]);J(P(s0,sill,1),P(s1,sill,1),P(s1,sill,-1),P(s0,sill,-1),[0,1,0]);
   // frame + sash in the middle of the wall: 6 cm frame, 5 cm sash, a horizontal glazing bar at 60 %

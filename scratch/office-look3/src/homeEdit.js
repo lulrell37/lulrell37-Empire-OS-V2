@@ -10,7 +10,7 @@ const PI=Math.PI,r2=v=>Math.round(v*100)/100+0,set=s=>new Set(s.split(' '));
 const HUNG=set('xMirR xMirO xTowel xTV hframe1 hframe2 hframe3 frame mirror wclock jkArt1 jkArt2 jkArt3 jkRecords dnRecords dnJerseys dnAcoustic ciHonours stNeonblue stNeongreen lion shield estoc xCurtain mkUp50 mkUp60 mkUp80 mkHood jkHood mkShelf jkBrick xmasWreath gEV gPeg gReel gLetters mlArt1 mlArt2 mlArt3 mlArt4 mlArt5'),
   CEIL=set('xPend pendant hlamp dnChand ciChand chand1 chand2 chand3 lchand fan gBatten'),
   TOP=set('alamp dlamp candles oillamp lantern xBar console2 laptop aclock cvase1 cvase cvase3 cvase4 vase ebooks goblets teaset chess sframe2 pframe ray whale horse bust mclock pillows bowl board kettle jkCoffee mkSet scope vscope chem bunsen meter pcb anthurium'),
-  FLAT=set('xRug xRugO jkRug jkRugpat dnRug ciRug stRugblue stRuggreen gDrain');
+  FLAT=set('xRug xRugO jkRug jkRugpat dnRug ciRug wmRugHall wmRugDraw wmRugBed wmRugG wmRugP stRugblue stRuggreen gDrain');
 export const kindOf=k=>HUNG.has(k)?'wall':CEIL.has(k)?'ceil':FLAT.has(k)?'flat':TOP.has(k)?'top':'floor';
 // the height a new piece hangs at (its lowest point); others hang with their middle at eye height
 const HANG={mkUp50:1.45,mkUp60:1.45,mkUp80:1.45,mkHood:1.45,jkHood:1.5,mkShelf:1.6,xCurtain:0,jkBrick:0,dnAcoustic:.35,xTowel:.95,xTV:1,mirror:0,stNeonblue:1.6,stNeongreen:1.5,ciHonours:.9};

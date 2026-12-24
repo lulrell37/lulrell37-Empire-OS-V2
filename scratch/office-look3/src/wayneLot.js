@@ -24,6 +24,8 @@ export const WAYNE_ITEMS=(()=>{const o=[],put=(id,x,z,yaw=0,y=0)=>o.push([id,x,z
   return o;})();
 export const wayneItems=()=>WAYNE_ITEMS.map(([id,x,z,yaw,y])=>({id,x:WM.x+x,y,z:WM.z+z,yaw}));
 // what he can't walk through, on the city's two-metre map (world coordinates)
+// what the drive lamps, the porch lantern and the lit bays throw on the ground at night (lampPools.js)
+export const wayneLights=()=>[...wayneItems().filter(i=>i.id==='wy_lamp').map(i=>({x:i.x,y:.05,z:i.z,r:8.5,k:7})),...[[0,16.6,5,6],[-15.4,18.6,5.5,3.2],[15.4,18.6,5.5,3.2]].map(([u,v,r,k])=>({x:WM.x+u,y:u?.05:.95,z:WM.z+v,r,k}))];
 export function layWayne(nav){const b=(x0,z0,x1,z1)=>nav.block(WM.x+x0,WM.z+z0,WM.x+x1,WM.z+z1,0),X=WM.X,Z=WM.Z;
   b(-X-1,-Z,X+1,Z+.4);b(-4.6,Z,4.6,Z+2.6);b(-4,Z+2,-2.6,Z+4.4);b(2.6,Z+2,4,Z+4.4);for(const s of [-1,1])b(s*15.7-3,Z,s*15.7+3,Z+1.8);
   b(-24,-TER-.6,-3,-TER+.7);b(3,-TER-.6,24,-TER+.7);for(const s of [-1,1])b(s*24-.6,-TER,s*24+.6,-Z);

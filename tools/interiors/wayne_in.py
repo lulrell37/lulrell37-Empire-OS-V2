@@ -461,6 +461,372 @@ def wm_dummy():
     return E(P, 'the training post', dir=(-.5, -1, .2))
 
 
+# ------------------------------------------------------------------------------------------ the kitchens
+F.Lazy.MAKE.update({
+    'cop': lambda: C.pbr('wm_copper', asset='Metal049A', tint=(.80, .43, .26), rough=.24, metal=1., normal=.25, size=512), 'tinl': lambda: C.pbr('wm_tin', asset='Metal049A', tint=(.62, .61, .58), rough=.4, metal=.9, normal=.3, size=512),
+    'cast': lambda: C.pbr('wm_blacklead', asset='Metal032', tint=(.040, .042, .046), mix=.85, rough=.34, metal=.65, normal=.5, size=512), 'enb': lambda: flat('wm_enamel_green', (.018, .060, .045), .12, coat=1.),
+    'scrb': lambda: C.pbr('wm_scrubbed_pine', asset='Wood049', tint=(.62, .47, .30), mix=.72, rough=.72, normal=.9, size=1024), 'pnt': lambda: C.pbr('wm_painted_sage', asset='Wood049', tint=(.23, .27, .22), mix=.94, rough=.55, normal=.35, size=512),
+    'belf': lambda: flat('wm_fireclay', (.83, .81, .75), .14, coat=.8), 'apr': lambda: flat('wm_apple_green', (.22, .34, .05), .3), 'oni': lambda: flat('wm_onion', (.50, .24, .07), .38), 'herb': lambda: flat('wm_herbs', (.10, .15, .06), .85)})
+
+
+def potp(M, r, h, x, y, z, m='cop', lid=False, two=False, a=0):
+    """a copper pan standing on its base: tin inside, one long iron handle or two brass ears, a lid"""
+    P = [turned(M, m, [(0, 0), (r * .96, 0), (r, .006), (r, h - .004), (r + .004, h), (r - .003, h)], (0, 0, 0), None, 36), turned(M, 'tinl', [(r - .003, h), (r - .005, .006), (0, .005)], (0, 0, 0), None, 36)]
+    if two: P += [C.tube('e', [(s * (r - .002), -.045, h * .7), (s * (r + .035), -.04, h * .74), (s * (r + .035), .04, h * .74), (s * (r - .002), .045, h * .7)], radius=.0065, mat=M['brs'], res=5, bevel_res=2) for s in (-1, 1)]
+    else: P += [C.tube('hd', [(r - .004, 0, h * .72), (r + .06, 0, h * .80), (r + .13 + r * .7, 0, h * .80 + .035)], radius=.0085, mat=M['cast'], res=6, bevel_res=2), box(M, 'cast', (.006, .05, .035), (r + .002, 0, h * .72), .002, 1)]
+    if lid: P += [turned(M, m, [(r + .004, h), (r + .003, h + .006), (r * .7, h + .016), (0, h + .020)], (0, 0, 0), None, 36), turned(M, 'brs', [(0, 0), (.006, 0), (.006, .018), (.016, .026), (.015, .034), (0, .038)], (0, 0, h + .02), None, 14)]
+    return [at(o, (x, y, z), RZ(a)) for o in P]
+
+
+def hungpan(M, r, h, x, y, z, a=0, m='cop'):
+    """the same pan hung up by its handle: its mouth looks sideways, z = the hook"""
+    o = potp(M, r, h, 0, 0, 0, m); L = r + .13 + r * .7; return [at(q, (x, y, z - .012), RZ(a) @ RY(-90) @ Matrix.Translation((-L, 0, -(h * .8 + .035)))) for q in o] + [C.tube('hk', [(x, y, z + .06), (x + .012 * math.cos(math.radians(a)), y + .012 * math.sin(math.radians(a)), z + .02), (x, y, z - .008)], radius=.0035, mat=M['cast'], res=4, bevel_res=1)]
+
+
+def wm_range():
+    """the kitchen's great range: blackleaded iron and bottle green enamel, 2.6 m wide, six oven doors, two domed hotplates, a brass rail, a tiled back with
+    a plate shelf. Back at y .4; 2.0 high"""
+    M, P = Lz(), []; W, D, H = 2.6, .74, .90
+    P += [box(M, 'cast', (W - .06, D - .10, .10), (0, .05, .05), .01, 2), box(M, 'enb', (W, D, H - .14), (0, .02, .10 + (H - .14) / 2), .022, 4), box(M, 'cast', (W + .05, D + .04, .045), (0, .02, H - .018), .012, 3)]
+    f = .02 - D / 2
+    for i, w in enumerate((.60, .60, .60, .60)):
+        x = -.96 + i * .64
+        for z, h in ((.31, .33), (.66, .27)) if i in (1, 2) else ((.46, .64),):
+            P += [box(M, 'enb', (w - .03, .05, h), (x, f - .018, z), .026, 4), box(M, 'cast', (w - .13, .012, h - .10), (x, f - .046, z), .018, 3), box(M, 'enb', (w - .17, .014, h - .14), (x, f - .050, z), .022, 4)]
+            s = -1 if i % 2 else 1; hx = x + s * (w / 2 - .045)
+            P += [turned(M, 'brs', [(0, -.07), (.010, -.07), (.013, -.055), (.0095, -.045), (.0095, .045), (.013, .055), (.010, .07), (0, .07)], (hx, f - .085, z), None, 16)] + [pipe(M, 'brs', [(hx, f - .04, z + k * .05), (hx, f - .085, z + k * .05)], .006) for k in (-1, 1)]
+            P += [turned(M, 'brs', [(0, -.022), (.011, -.022), (.011, .022), (0, .022)], (x - s * (w / 2 - .014), f - .035, z + k * h * .33), None, 12) for k in (-1, 1)]
+    P += [turned(M, 'brs', [(0, 0), (.052, 0), (.055, .006), (.047, .012), (0, .012)], (0, f - .008, .47 + .02), RX(90), 32), turned(M, 'dial', [(0, .0125), (.044, .0125), (0, .0135)], (0, f - .008, .49), RX(90), 32), box(M, 'ink', (.003, .002, .03), (.006, f - .0225, .50), 0, 1)]
+    P += [turned(M, 'brs', [(0, -W / 2 - .02), (.016, -W / 2 - .02), (.020, -W / 2), (.0135, -W / 2 + .02), (.0135, W / 2 - .02), (.020, W / 2), (.016, W / 2 + .02), (0, W / 2 + .02)], (0, f - .11, H - .03), RY(90), 20)] + [pipe(M, 'brs', [(x, f + .01, H - .045), (x, f - .11, H - .03)], .009) for x in (-1.2, -.64, 0, .64, 1.2)]
+    # the top: two hotplates under chrome domes, one lifted; a warming plate and four rings
+    top = H + .005
+    for x, up in ((-.86, 1), (-.28, 0)):
+        P += [turned(M, 'cast', [(0, 0), (.215, 0), (.218, .012), (.205, .018), (0, .018)], (x, -.02, top), None, 48)] + [turned(M, 'soot', [(.045 * k, .0185), (.045 * k + .004, .0192), (.045 * k + .008, .0185)], (x, -.02, top), None, 40) for k in range(1, 5)]
+        d = [turned(M, 'slv', [(.222, 0), (.226, .012), (.222, .035), (.19, .062), (.12, .080), (0, .086)], (0, 0, 0), None, 48), turned(M, 'tinl', [(0, .004), (.21, .004), (.222, 0)], (0, 0, 0), None, 40), C.tube('dh', [(-.05, -.225, .02), (-.05, -.275, .035), (.05, -.275, .035), (.05, -.225, .02)], radius=.009, mat=M['brs'], res=5, bevel_res=2)]
+        P += [at(o, (x, .205, top + .022), RX(-82) @ Matrix.Translation((0, -.225, 0))) for o in d] if up else [at(o, (x, -.02, top + .02), None) for o in d]
+    for x in (.36, .74, 1.12):
+        for y in (-.17, .17): P += [turned(M, 'cast', [(.05, 0), (.12, 0), (.125, .008), (.12, .016), (.05, .012)], (x, y, top), None, 32)] + [at(box(M, 'cast', (.115, .012, .014), (0, 0, 0), .003, 1), (x + .075 * math.cos(math.radians(a)), y + .075 * math.sin(math.radians(a)), top + .018), RZ(a)) for a in (0, 90, 180, 270)]
+    P += potp(M, .15, .20, .36, .17, top + .025, 'cop', True, True) + potp(M, .10, .10, .74, -.17, top + .025, 'cop', False, False, -115) + potp(M, .13, .07, 1.12, .17, top + .025, 'cop', False, False, -160)
+    P += [at(o, (-.86, -.02, top + .018), RZ(35)) for o in [turned(M, 'cop', [(0, 0), (.115, 0), (.125, .02), (.12, .08), (.085, .13), (.05, .145), (.048, .152), (.02, .162), (0, .164)], (0, 0, 0), None, 36), turned(M, 'brs', [(0, 0), (.007, 0), (.016, .014), (0, .028)], (0, 0, .162), None, 12), C.tube('sp', [(.10, 0, .05), (.17, 0, .08), (.19, 0, .125), (.215, 0, .14)], radius=.016, mat=M['cop'], res=6, bevel_res=3), C.tube('kh', [(-.08, 0, .13), (-.075, 0, .22), (0, 0, .255), (.075, 0, .22), (.08, 0, .13)], radius=.0075, mat=M['brs'], res=6, bevel_res=2)]]
+    # the back: cream tiles in a green border, an iron shelf with plates warming
+    q = Q(21); n = 17; tw = (W - .10) / n
+    P += [box(M, 'cast', (W, .03, 1.06), (0, .385, 1.43), .004, 1)]
+    for i in range(n):
+        for j in range(7): b = i in (0, n - 1) or j in (0, 6); P.append(box(M, 'enb' if b else 'belf', (tw - .004, .010, .1435), (-W / 2 + .05 + tw * (i + .5), .365 + q.random() * .0012, .97 + .1475 * j), .003, 2))
+    P += [box(M, 'cast', (W, .26, .022), (0, .26, 1.72), .006, 2)] + [C.tube('br', [(x, .37, 1.50), (x, .33, 1.56), (x, .22, 1.62), (x, .17, 1.70)], radius=.010, mat=M['cast'], res=6, bevel_res=2) for x in (-1.15, -.4, .4, 1.15)] + [pipe(M, 'brs', [(-W / 2 + .02, .135, 1.77), (W / 2 - .02, .135, 1.77)], .006)] + [pipe(M, 'brs', [(x, .135, 1.73), (x, .135, 1.77)], .005) for x in (-1.27, -.42, .42, 1.27)]
+    for k in range(5): P += [turned(M, 'china', [(0, 0), (.07, 0), (.125, .014), (.128, .018), (.07, .006), (0, .006)], (-.95, .25, 1.732 + .008 * k), None, 32)]
+    P += [turned(M, 'china', [(0, 0), (.05, 0), (.09, .05), (.10, .10), (.096, .10), (.045, .01), (0, .01)], (-.55, .25, 1.732 + .022 * k), None, 32) for k in range(3)] + potp(M, .085, .09, .0, .25, 1.732, 'cop', True, False, -100) + potp(M, .11, .13, .5, .25, 1.732, 'cop', True, True) + [turned(M, 'chblu', [(0, 0), (.055, 0), (.06, .02), (.06, .15), (.05, .165), (.052, .175), (0, .18)], (.9 + .15 * k, .25, 1.732), None, 24) for k in range(3)]
+    return E(P, 'the kitchen range', dir=(-.45, -1, .35))
+
+
+def wm_ksink():
+    """a double fireclay sink on brick-red oak stands with fluted drainers, brass taps on a tall pipe. 2.4 wide, back at y .34"""
+    M, P = Lz(), []; W = 2.4
+    for s in (-1, 1):
+        x = s * .385; t = .035
+        P += [box(M, 'belf', (.76, .035, .25), (x, -.30, .77), .014, 4), box(M, 'belf', (.76, .035, .25), (x, .22, .77), .014, 4), box(M, 'belf', (.76, .52, .035), (x, -.04, .66), .010, 2)] + [box(M, 'belf', (.035, .55, .25), (x + k * .3625, -.04, .77), .014, 4) for k in (-1, 1)] + [turned(M, 'brs', [(0, 0), (.032, 0), (.034, .003), (.02, .004), (0, .001)], (x, .02, .678), None, 24)]
+        P += [box(M, 'scrb', (.44, .60, .038), (s * .985, -.02, .885), .008, 2)] + [box(M, 'wal', (.40, .007, .003), (s * .985, -.24 + .075 * k, .9045), .001, 1) for k in range(7)]
+        P += [box(M, 'pnt', (.42, .54, .80), (s * .985, .02, .46), .006, 2)] + [o for o in panel(M, 'pnt', .36, .62, s * .985, -.262, .14, .03, .06)] + [turned(M, 'brs', [(0, 0), (.008, 0), (.007, .014), (.016, .024), (.012, .034), (0, .036)], (s * .82, -.275, .52), RX(90), 14)]
+        P += [box(M, 'pnt', (.79, .02, .55), (x, -.215, .36), .002, 1)] + panel(M, 'pnt', .345, .46, x - .186, -.252, .13, .025, .05) + panel(M, 'pnt', .345, .46, x + .186, -.252, .13, .025, .05) + [turned(M, 'brs', [(0, 0), (.007, 0), (.006, .012), (.014, .02), (.01, .03), (0, .032)], (x + k * .035, -.264, .40), RX(90), 12) for k in (-1, 1)]
+    P += [box(M, 'cast', (W - .06, .50, .08), (0, .03, .04), .004, 1), box(M, 'pnt', (W - .5, .02, .84), (0, .27, .46), .002, 1), box(M, 'scrb', (W, .06, .06), (0, .30, .905), .008, 2)]
+    P += [pipe(M, 'brs', [(-.62, .30, 1.10), (.62, .30, 1.10)], .013)]
+    for s in (-1, 1):
+        x = s * .385; P += [pipe(M, 'brs', [(s * .62, .30, .93), (s * .62, .30, 1.10)], .013), C.tube('tp', [(x, .30, 1.10), (x, .29, 1.25), (x, .20, 1.33), (x, .08, 1.30), (x, .03, 1.20)], radius=.013, mat=M['brs'], res=8, bevel_res=3), turned(M, 'brs', [(0, 0), (.02, 0), (.02, .02), (.015, .024), (0, .024)], (x, .03, 1.182), None, 18)]
+        for k in (-1, 1): P += [turned(M, 'brs', [(0, 0), (.018, 0), (.016, .03), (.009, .035), (.009, .05), (0, .05)], (x + k * .12, .295, 1.10), RX(90), 16)] + [at(turned(M, 'brs', [(0, -.035), (.005, -.036), (.008, -.03), (.004, 0), (.008, .03), (.005, .036), (0, .035)], (0, 0, 0), None, 10), (x + k * .12, .25, 1.10), RY(a)) for a in (0, 90)] + [turned(M, 'belf', [(0, 0), (.009, 0), (0, .004)], (x + k * .12, .243, 1.10), RX(90), 12)]
+    P += [turned(M, 'china', [(0, 0), (.07, 0), (.125, .014), (.128, .018), (.07, .006), (0, .006)], (.93, -.02, .91 + .007 * k), None, 32) for k in range(3)] + [turned(M, 'chblu', [(0, 0), (.04, 0), (.055, .05), (.045, .10), (.05, .15), (.046, .15), (.03, .02), (0, .02)], (-1.06, .08, .905), None, 26), box(M, 'ivl', (.30, .02, .26), (-.385, -.325, .70), .006, 2), box(M, 'burg', (.30, .021, .012), (-.385, -.325, .60), .001, 1)]
+    return E(P, 'the kitchen sinks', dir=(-.4, -1, .5))
+
+
+def wm_icebox():
+    """a refrigerator built as an old oak ice chest: six panelled doors, brass strap hinges and lever latches, 1.5 wide, 2.15 high. Back at y .36"""
+    M, P = Lz(), []; W = 1.5
+    P += [box(M, 'walL', (W, .66, .12), (0, .01, .06), .01, 2), box(M, 'walL', (W - .02, .66, 1.86), (0, .03, 1.05), .012, 2)] + cornice(M, 'walL', W - .02, .62, 1.98, .15, .06, .05)
+    for i, x in enumerate((-.49, 0, .49)):
+        for z, h in ((.50, .72), (1.40, .98)):
+            P += [box(M, 'walL', (.45, .045, h), (x, -.290, z), .008, 3)] + panel(M, 'walL', .45, h, x, -.343, z - h / 2, .034, .075)
+            s = 1 if i < 2 else -1; hx = x + s * .20
+            for k in (-1, 1): zz = z + k * h * .34; P += [box(M, 'brs', (.13, .008, .034), (x - s * .165, -.351, zz), .003, 2), turned(M, 'brs', [(0, -.03), (.010, -.03), (.010, .03), (0, .03)], (x - s * .228, -.345, zz), None, 12)] + [turned(M, 'brz', [(0, 0), (.005, 0), (0, .003)], (x - s * (.125 + .04 * j), -.355, zz), RX(90), 8) for j in range(3)]
+            P += [box(M, 'brs', (.05, .012, .085), (hx, -.353, z), .005, 2), box(M, 'brs', (.022, .02, .15), (hx - s * .004, -.375, z - .03), .008, 3), turned(M, 'brs', [(0, 0), (.014, 0), (.012, .018), (0, .022)], (hx, -.358, z + .02), RX(90), 14)]
+    P += [box(M, 'brs', (.26, .005, .07), (0, -.332, 1.935), .002, 1), turned(M, 'dial', [(0, 0), (.026, 0), (0, .002)], (0, -.336, 1.935), RX(90), 24)]
+    return E(P, 'the ice chest', dir=(-.45, -1, .15))
+
+
+def wm_dresser():
+    """a painted kitchen dresser full of blue and white: 2.5 wide, 2.55 high. Back at y .3"""
+    M, P = Lz(), []; W = 2.5; q = Q(31)
+    P += [box(M, 'pnt', (W - .04, .54, .09), (0, .02, .045), .004, 1), box(M, 'pnt', (W, .56, .76), (0, .02, .47), .006, 2), box(M, 'scrb', (W + .06, .62, .042), (0, 0, .872), .012, 3), box(M, 'pnt', (W - .04, .02, 1.5), (0, .285, 1.64), .002, 1)] + cornice(M, 'pnt', W - .04, .30, 2.38, .16, .07, .14)
+    for i in range(4):
+        x = -W / 2 + .3125 + .625 * i; P += [box(M, 'pnt', (.585, .024, .165), (x, -.266, .745), .008, 3)] + panel(M, 'pnt', .585, .50, x, -.290, .13, .032, .07) + [C.tube('cp', [(x + k - .035, -.278, .745), (x + k - .03, -.305, .737), (x + k + .03, -.305, .737), (x + k + .035, -.278, .745)], radius=.006, mat=M['brs'], res=4, bevel_res=2) for k in (-.15, .15)] + [turned(M, 'brs', [(0, 0), (.007, 0), (.006, .012), (.015, .022), (.011, .032), (0, .034)], (x + (.255 if i % 2 == 0 else -.255), -.289, .42), RX(90), 14)]
+    for x in (-W / 2 + .035, 0, W / 2 - .035): P.append(box(M, 'pnt', (.04, .28, 1.5), (x, .145, 1.64), .004, 1))
+    def plate(x, y, z, r, tilt=-14):
+        o = [turned(M, 'china', [(0, 0), (r * .55, 0), (r * .98, .014), (r, .018), (r * .58, .006), (0, .006)], (0, 0, 0), None, 36), turned(M, 'chblu', [(r * .74, .0115), (r * .86, .0150), (r * .95, .0172), (r * .93, .0178), (r * .74, .0122)], (0, 0, 0), None, 36), turned(M, 'chblu', [(0, .0064), (r * .28, .0064), (r * .30, .0072), (0, .0078)], (0, 0, 0), None, 10)]
+        return [at(k, (x, y, z + r), RX(90 + tilt)) for k in o]
+    for j, z in enumerate((1.36, 1.72, 2.06)):
+        P += [box(M, 'pnt', (W - .06, .26, .022), (0, .15, z), .004, 2), box(M, 'pnt', (W - .06, .012, .03), (0, .022, z + .016), .003, 1)]
+        for s in (-1, 1):
+            n = 4; rr = .125 if j else .15
+            for k in range(n): x = s * (.16 + .30 * k + .0); P += plate(x, .255, z + .012, rr if j < 2 else .115)
+            if j == 1:
+                for k in range(5): x = s * (.20 + .22 * k); P += [turned(M, 'china', [(0, 0), (.022, 0), (.024, .006), (.037, .035), (.041, .062), (.038, .062), (.02, .008), (0, .008)], (x, .085, z + .011), None, 22), turned(M, 'chblu', [(.0395, .048), (.0422, .056), (.0418, .061), (.0398, .058)], (x, .085, z + .011), None, 22), C.tube('ch', [(x + s * .038, .085, z + .064), (x + s * .062, .085, z + .058), (x + s * .058, .085, z + .034), (x + s * .034, .085, z + .034)], radius=.004, mat=M['china'], res=5, bevel_res=1)]
+        # cups on hooks under the shelf
+        if j == 1:
+            for k in range(-5, 6):
+                if k: x = k * .21; P += [C.tube('hk', [(x, .06, z - .011), (x, .06, z - .03), (x, .045, z - .036), (x, .038, z - .024)], radius=.0028, mat=M['brs'], res=4, bevel_res=1), at(turned(M, 'chblu' if k % 2 else 'china', [(0, 0), (.024, 0), (.04, .03), (.043, .068), (.04, .068), (.022, .008), (0, .008)], (0, 0, 0), None, 22), (x, .075, z - .085), RX(68))]
+    P += [turned(M, 'china', [(0, 0), (.075, 0), (.08, .012), (.15, .08), (.17, .13), (.165, .13), (.07, .02), (0, .018)], (-.75, -.05, .893), None, 40), turned(M, 'chblu', [(.158, .10), (.1665, .118), (.1705, .13), (.160, .112)], (-.75, -.05, .893), None, 40)]
+    for k in range(9): a, r = q.random() * TAU, .085 * math.sqrt(q.random()); P.append(at(turned(M, 'apr' if k % 3 else 'app', [(0, .006), (.018, 0), (.036, .022), (.037, .042), (.024, .064), (.008, .062), (0, .055)], (0, 0, 0), None, 18), (-.75 + r * math.cos(a), -.05 + r * math.sin(a), .955 + .035 * (k // 5)), RX(q.uniform(-25, 25)) @ RY(q.uniform(-25, 25))))
+    P += [turned(M, 'belf', [(0, 0), (.075, 0), (.08, .01), (.08, .19), (.07, .205), (.07, .215), (.078, .22), (.06, .245), (.02, .25), (.018, .262), (.024, .272), (0, .282)], (.45 + .20 * k, .03, .893), None, 30, ) for k in range(3)] + [box(M, 'ink', (.07, .003, .03), (.45 + .20 * k, -.0515, 1.0), .001, 1) for k in range(3)]
+    P += [turned(M, 'cop', [(0, 0), (.09, 0), (.10, .03), (.075, .17), (.06, .23), (.075, .27), (.07, .27), (.05, .22), (0, .02)], (0, -.02, .893), None, 32), C.tube('jh', [(.07, -.02, 1.13), (.15, -.02, 1.12), (.15, -.02, 1.02), (.09, -.02, .96)], radius=.008, mat=M['cop'], res=6, bevel_res=2)]
+    return E(P, 'the kitchen dresser', dir=(-.4, -1, .15))
+
+
+def wm_ktable():
+    """the long scrubbed kitchen table with the morning's work on it: 3.0 x 1.15"""
+    M, P = Lz(), []; L, W = 3.0, 1.15; q = Q(8)
+    P += [box(M, 'scrb', (L - .184, W / 5 - .003, .05), (0, -W / 2 + W / 5 * (k + .5), .865), .006, 2) for k in range(5)] + [box(M, 'scrb', (.09, W, .052), (s * (L / 2 - .045), 0, .864), .006, 2) for s in (-1, 1)] + [box(M, 'pnt', (L - .26, .03, .15), (0, s * (W / 2 - .10), .765), .004, 1) for s in (-1, 1)] + [box(M, 'pnt', (.03, W - .22, .15), (s * (L / 2 - .13), 0, .765), .004, 1) for s in (-1, 1)]
+    P += [turned(M, 'pnt', [(0, 0), (.035, 0), (.045, .03), (.03, .07), (.05, .13), (.055, .22), (.038, .42), (.056, .52), (.04, .56), (.058, .60), (.058, .84), (0, .84)], (sx * (L / 2 - .14), sy * (W / 2 - .12), 0), None, 26) for sx in (-1, 1) for sy in (-1, 1)]
+    P += [box(M, 'pnt', (.52, .02, .11), (x, s * (W / 2 - .083), .765), .006, 2) for x in (-.8, .8) for s in (-1, 1)] + [turned(M, 'brs', [(0, 0), (.008, 0), (.007, .014), (.018, .026), (.013, .036), (0, .038)], (x, s * (W / 2 - .073), .765), RX(90 * s * -1), 14) for x in (-.8, .8) for s in (-1, 1)]
+    P += [box(M, 'scrb', (L - .5, W - .36, .03), (0, 0, .20), .005, 1)] + [turned(M, 'belf', [(0, 0), (.13, 0), (.15, .03), (.15, .26), (.13, .31), (.10, .33), (.105, .35), (0, .35)], (x, 0, .215), None, 30) for x in (-.9, -.5)] + [turned(M, 'cop', [(0, 0), (.17, 0), (.24, .10), (.26, .18), (.25, .18), (.16, .02), (0, .02)], (.6, 0, .215), None, 40)]
+    t = .891
+    P += [box(M, 'walL', (.52, .34, .028), (-.85, -.05, t + .014), .008, 3)]
+    b = [C.softbox('lf', (.30, .15, .12), radius=.055, step=.022, mat=M['bread'], loc=(-.90, .0, t + .082))]; P += b + [at(C.softbox('sl', (.022, .14, .11), radius=.009, step=.02, mat=M['ivl']), (-.70 + .04 * k, 0, t + .055 - .012 * k), RY(28 + 22 * k)) for k in range(2)]
+    P += [box(M, 'steel', (.20, .028, .002), (-.80, -.17, t + .030), 0, 1), box(M, 'wal', (.11, .024, .018), (-.955, -.17, t + .036), .006, 2)]
+    P += [turned(M, 'belf', [(0, 0), (.09, 0), (.095, .01), (.17, .10), (.185, .15), (.178, .15), (.085, .02), (0, .018)], (-.18, .10, t), None, 40), turned(M, 'ivl', [(0, .085), (.10, .075), (.155, .068)], (-.18, .10, t), None, 30), C.tube('wsp', [(-.12, .08, t + .07), (.02, .02, t + .17), (.12, -.02, t + .235)], radius=.008, mat=M['scrb'], res=4, bevel_res=2)]
+    P += [at(turned(M, 'scrb', [(0, -.21), (.011, -.21), (.014, -.19), (.010, -.17), (.010, -.155), (.028, -.15), (.028, .15), (.010, .155), (.010, .17), (.014, .19), (.011, .21), (0, .21)], (0, 0, 0), None, 22), (-.16, -.24, t + .028), RZ(12) @ RY(90))]
+    P += [turned(M, 'cop', [(0, 0), (.10, 0), (.105, .008), (.19, .06), (.20, .075), (.19, .073), (.10, .012), (0, .010)], (.45, .05, t), None, 40)]
+    for k in range(8): a, r = TAU * k / 8, (.105 if k < 7 else 0); P.append(at(turned(M, 'oni' if k % 3 else 'apr', [(0, 0), (.022, .003), (.040, .026), (.036, .050), (.012, .064), (.004, .082), (0, .083)], (0, 0, 0), None, 16), (.45 + r * math.cos(a), .05 + r * math.sin(a), t + .028 + (.03 if k == 7 else 0)), RX(q.uniform(-30, 30)) @ RY(q.uniform(-30, 30))))
+    P += [turned(M, 'brs', [(0, 0), (.055, 0), (.05, .012), (.014, .025), (.011, .20), (.018, .22), (0, .24)], (1.05, 0, t), None, 24), box(M, 'brs', (.40, .010, .014), (1.05, 0, t + .21), .003, 1)] + [o for s, dz in ((-1, .075), (1, .085)) for o in [turned(M, 'brs', [(0, 0), (.05, .004), (.085, .02), (.082, .021), (.045, .008), (0, .005)], (1.05 + s * .195, 0, t + dz), None, 30)] + [pipe(M, 'brs', [(1.05 + s * .195, 0, t + .21), (1.05 + s * .195 + .08 * math.cos(a), .08 * math.sin(a), t + dz + .02)], .0018) for a in (0, TAU / 3, TAU * 2 / 3)]]
+    P += [box(M, 'bk1', (.19, .25, .035), (.98, -.34, t + .018), .004, 1), box(M, 'page', (.185, .24, .028), (.984, -.342, t + .018), .001, 1)]
+    return E(P, 'the scrubbed table', dir=(-.5, -1, .55))
+
+
+def wm_copper():
+    """an iron rack of copper pans on four chains, over the table: 2.1 x .7, hangs from z 2.85"""
+    M, P = Lz(), []; z0 = .62; a, b = 1.05, .35
+    ring = [(a * (abs(math.cos(t)) ** .55) * (1 if math.cos(t) >= 0 else -1), b * (abs(math.sin(t)) ** .55) * (1 if math.sin(t) >= 0 else -1), z0) for t in [TAU * k / 40 for k in range(41)]]
+    P += [pipe(M, 'cast', ring, .013), pipe(M, 'cast', [(x, y, z + .10) for x, y, z in ring], .008)] + [box(M, 'cast', (.024, 2 * b, .008), (x, 0, z0), .002, 1) for x in (-.7, -.35, 0, .35, .7)] + [box(M, 'cast', (2 * a, .024, .008), (0, y, z0 - .004), .002, 1) for y in (-.12, .12)] + [pipe(M, 'cast', [(x, y, z), (x, y, z + .1)], .006) for x, y, z in ring[::4]]
+    for x in (-.8, .8):
+        for y in (-.27, .27): P += [at(o, (x, y, 0), None) for o in links(M, 'cast', z0 + .02, 2.78, .024)] + [turned(M, 'cast', [(0, 0), (.035, 0), (.04, .012), (.012, .02), (.012, .05), (0, .07)], (x, y, 2.85), RX(180), 16)]
+    q = Q(17); S = [(.15, .11), (.13, .10), (.115, .09), (.10, .08), (.085, .07), (.07, .06)]
+    for k, (r, h) in enumerate(S): x = -.90 + .335 * k; P += hungpan(M, r, h, x, -b + .01, z0 - .05, 90 + q.uniform(-14, 14))
+    for k, (r, h) in enumerate(((.16, .045), (.14, .04), (.12, .04), (.12, .10), (.10, .085))): x = -.80 + .40 * k; P += hungpan(M, r, h, x, b - .01, z0 - .05, -90 + q.uniform(-14, 14))
+    for x, y, m in ((-.52, .0, 'cop'), (-.14, .02, 'tinl'), (.2, .0, 'brs')): P += [C.tube('hk', [(x, y, z0), (x, y, z0 - .03), (x + .012, y, z0 - .05), (x, y, z0 - .06)], radius=.0035, mat=M['cast'], res=4, bevel_res=1), pipe(M, m, [(x, y, z0 - .06), (x, y, z0 - .34)], .006), turned(M, m, [(0, 0), (.03, .005), (.048, .035), (.045, .036), (.028, .009), (0, .005)], (x + .03, y, z0 - .375), None, 22)]
+    for x in (.55, .84):   # herbs drying
+        for k in range(16): t = q.random() * TAU; P.append(C.tube('hb', [(x, 0, z0 - .03), (x + .02 * math.cos(t), .02 * math.sin(t), z0 - .14), (x + (.045 + .03 * q.random()) * math.cos(t), (.045 + .03 * q.random()) * math.sin(t), z0 - .30 - q.random() * .07)], radius=.0065, mat=M['herb'], res=3, bevel_res=1))
+        P.append(turned(M, 'ivl', [(.013, 0), (.016, .006), (.013, .012)], (x, 0, z0 - .10), None, 12))
+    return E(P, 'copper over the table', dir=(-.5, -1, -.12))
+
+
+# ------------------------------------------------------------------------------------------ carpets
+def _rug(M, name, W, H, field, bord, iv, gold, acc, seed, central=True):
+    """a hand-knotted carpet: scrolling vines and palmettes on a field, a lobed medallion with pendants, corners to match, a wide border between two guards"""
+    import numpy as np
+    def grain(sd, c, k):
+        r = np.random.default_rng(sd); z = c.shape[0]; n = np.kron(r.random((z // 4, z // 4)), np.ones((4, 4))) * .5 + r.random((z, z)) * .5; return np.clip(c * (1 - k / 2 + k * n[..., None]), 0, 1)
+    def tex_rug(nm, w, d, fn, size):
+        o = C.rbox('rug', (w, d, .016), (0, 0, .008), None, bev=.006, segs=3, uv=None); me = o.data; uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
+        for l in me.loops: co = me.vertices[l.vertex_index].co; uv.data[l.index].uv = (co.x / w + .5, co.y / d + .5)
+        me.materials.clear(); me.materials.append(C.pbr(nm, rough=.98, maps={'Color': C.gen_map(nm + '_v1', size, fn)})); return [o]
+    A = lambda c: np.array(c, dtype=np.float32); cF, cB, cI, cG, cA = map(A, (field, bord, iv, gold, acc))
+    def art(u, v):
+        x, y = (u - .5) * W, (v - .5) * H; ax, ay = np.abs(x), np.abs(y); e = np.minimum(W / 2 - ax, H / 2 - ay); c = np.ones(u.shape + (3,), dtype=np.float32) * cF
+        def put(m, q):
+            nonlocal c; c = np.where(m[..., None], q, c)
+        def flower(gx, gy, r, n, a, b, d):
+            rr, th = np.hypot(gx, gy), np.arctan2(gy, gx); put(rr < r * (1 + .22 * np.cos(n * th)), a); put(rr < r * .68 * (1 + .25 * np.cos(n * th)), b); put(rr < r * .30, d)
+        # the field: two families of vines crossing, a palmette where they meet, buds between
+        k = .46
+        for s1 in (1, -1):
+            ph = np.sin(ax / k * math.pi + (0 if s1 > 0 else math.pi)) * .11; t = ((ay + ph) / k) % 1 - .5; put(np.abs(t) < .020, cG)
+            lf = np.abs(((ax / k * 4) % 1) - .5); put((np.abs(np.abs(t) - .075) < .045 * np.sqrt(np.clip(1 - (lf / .36) ** 2, 0, 1))) & (lf < .36), cA)
+        gx, gy = (ax / k) % 1 - .5, (ay / k) % 1 - .5; flower(gx, gy, .17, 8, cI, cB, cG); hx, hy = (ax / k + .5) % 1 - .5, (ay / k + .5) % 1 - .5; flower(hx, hy, .115, 5, cB, cI, cG)
+        if central:
+            S = min(W, H); mx, my = x / (S * .36), y / (S * .30); d, th = np.hypot(mx, my), np.arctan2(my, mx); lob = 1 + .055 * np.abs(np.cos(8 * th)) ** .6
+            for s in (-1, 1):   # the pendants
+                px, py = (x - s * S * .47) / (S * .085), y / (S * .055); pd = np.hypot(px, py) * (1 + .18 * np.clip(s * px, 0, 1)); put(pd < 1.12, cI); put(pd < 1.0, cB); put(pd < .5, cG)
+            for q, col in ((1.045, cI), (1.0, cB), (.76, cI), (.735, cF), (.44, cI), (.415, cB), (.17, cG)): put(d < q * lob, col)
+            pet = np.abs(((th / TAU * 16) % 1) - .5) * 2; put((d > .80) & (d < .97) & (pet < .62 * np.sin(np.clip((d - .80) / .17, 0, 1) * math.pi)), cG); put((d > .83) & (d < .93) & (pet < .26), cI)
+            put((d > .47) & (d < .71) & (pet < .55 * np.sin(np.clip((d - .47) / .24, 0, 1) * math.pi)), cI); put((d > .52) & (d < .66) & (pet < .26), cA); pt = np.abs(((th / TAU * 8) % 1) - .5) * 2; put((d > .20) & (d < .38) & (pt < .5 * np.sin(np.clip((d - .20) / .18, 0, 1) * math.pi)), cI)
+            cx, cy = (W / 2 - .52 - ax) / (S * .27), (H / 2 - .52 - ay) / (S * .23); cd, ct = np.hypot(np.maximum(cx, 0), np.maximum(cy, 0)), np.arctan2(np.maximum(cy, 1e-6), np.maximum(cx, 1e-6)); cl = 1 + .06 * np.abs(np.cos(8 * ct)) ** .6; inn = e > .50
+            for q, col in ((1.05, cI), (1.0, cB), (.62, cI), (.585, cF)): put(inn & (cd < q * cl), col)
+            cp = np.abs(((ct / TAU * 24) % 1) - .5) * 2; put(inn & (cd > .68) & (cd < .94) & (cp < .6 * np.sin(np.clip((cd - .68) / .26, 0, 1) * math.pi)), cG)
+        for lo, hi, col in ((0, .035, cB), (.035, .05, cI), (.05, .115, cA), (.115, .13, cI), (.13, .40, cB), (.40, .415, cI), (.415, .48, cA), (.48, .50, cG)): put((e >= lo) & (e < hi), col)
+        long = (W / 2 - ax) > (H / 2 - ay); s = np.where(long, x, y); Ls = np.where(long, W, H) - .53; n = np.round(Ls / .30); q = Ls / n   # whole flowers from corner to corner
+        g1, g2 = ((s / q + n / 2) % 1) - .5, (e - .265) / q; B = (e > .14) & (e < .39)
+        def putb(m, col): put(B & m, col)
+        putb(np.abs(g2 - .17 * np.sin(TAU * (s / q + n / 2) / 1)) < .035, cG); rr, th = np.hypot(g1, g2), np.arctan2(g2, g1)
+        putb(rr < .33 * (1 + .16 * np.cos(8 * th)), cI); putb(rr < .25 * (1 + .18 * np.cos(8 * th)), cF); putb(rr < .13, cG); putb(rr < .06, cI); g3 = np.abs(g1) - .5; putb(np.hypot(g3 * 1.2, g2 * .75) < .10, cA)
+        for m0, m1 in ((.05, .115), (.415, .48)): mid = (m0 + m1) / 2; z = np.abs(((s / .085) % 1) - .5) + np.abs(e - mid) / .085; put((e > m0) & (e < m1) & (z < .30), cI); put((e > m0) & (e < m1) & (z < .14), cB)
+        ab = 1 + .05 * np.sin(y * 9.0 + 1.3 * np.sin(y * 2.7)) + .03 * np.sin(y * 23)   # the dye runs a little lighter and darker, knot row by knot row
+        return grain(seed, c * (ab * (.95 + .05 * np.sin(y * 520)))[..., None], .26)
+    P = tex_rug(name, W, H, art, 2048); q = Q(seed)
+    for s in (-1, 1):
+        n = int(H / .028); P += [at(box(M, 'ivl', (.075, .011, .004), (0, 0, 0), 0, 1), (s * (W / 2 + .034), -H / 2 + .014 + H * k / n, .004), RZ(q.uniform(-9, 9))) for k in range(n)]
+    return P, 'a hand-knotted carpet', {'origin': (0, 0, 0)}
+
+
+def wm_rug_hall(): return _rug(Lz(), 'wm_rughall', 6.2, 4.4, (.215, .024, .026), (.026, .036, .085), (.62, .54, .40), (.44, .27, .09), (.085, .125, .085), 41)
+def wm_rug_draw(): return _rug(Lz(), 'wm_rugdraw', 5.2, 3.7, (.52, .46, .345), (.070, .135, .115), (.68, .62, .49), (.46, .31, .13), (.33, .105, .085), 42)
+def wm_rug_green(): return _rug(Lz(), 'wm_ruggreen', 3.8, 2.7, (.055, .100, .060), (.36, .30, .20), (.60, .54, .42), (.44, .29, .11), (.24, .045, .040), 44)
+def wm_rug_plum(): return _rug(Lz(), 'wm_rugplum', 3.8, 2.7, (.120, .045, .115), (.050, .045, .085), (.60, .54, .44), (.44, .29, .12), (.10, .15, .12), 45)
+def wm_rug_bed(): return _rug(Lz(), 'wm_rugbed', 5.0, 3.6, (.060, .085, .135), (.30, .265, .20), (.60, .55, .44), (.42, .30, .13), (.20, .045, .045), 43)
+
+
+# ------------------------------------------------------------------------------------------ windows, bathrooms, bedrooms
+F.Lazy.MAKE.update({
+    'vred': lambda: C.pbr('wm_velvet_red', asset='Fabric026', tint=(.23, .022, .030), mix=.95, rough=.82, normal=.22, size=512), 'vgrn': lambda: C.pbr('wm_velvet_green', asset='Fabric026', tint=(.030, .085, .062), mix=.95, rough=.82, normal=.22, size=512),
+    'vblu': lambda: C.pbr('wm_velvet_blue', asset='Fabric026', tint=(.045, .075, .14), mix=.95, rough=.82, normal=.22, size=512), 'vgld': lambda: C.pbr('wm_velvet_gold', asset='Fabric026', tint=(.36, .235, .085), mix=.95, rough=.82, normal=.22, size=512),
+    'lbur': lambda: C.pbr('wm_wool_burgundy', asset='Fabric026', tint=(.20, .020, .030), mix=.95, rough=.95, normal=.5, size=512), 'plum': lambda: C.pbr('wm_plum', asset='Fabric048', tint=(.105, .032, .11), mix=.95, rough=.88, normal=.7, size=512), 'grnw': lambda: C.pbr('wm_green_wool', asset='Fabric048', tint=(.040, .085, .050), mix=.95, rough=.9, normal=.7, size=512),
+    'enw': lambda: flat('wm_enamel_white', (.85, .84, .80), .10, coat=1.), 'enk': lambda: flat('wm_enamel_black', (.020, .021, .024), .14, coat=1.), 'net': lambda: flat('wm_net', (.86, .83, .74), .95, alpha=.42), 'silk': lambda: glow('wm_silk_shade', (.93, .80, .56), (1., .70, .36), .55), 'dsk': lambda: flat('wm_desk_leather', (.035, .10, .060), .5)})
+
+
+def _drape(m, H, fringe='brs'):
+    """a window dressed: a brass pole on two brackets, a swagged pelmet, a heavy velvet curtain drawn back each side, net across the glass. 2.4 wide, its back at y .16"""
+    M, P = Lz(), []; W = 2.40; top = H - .06; tb = 1.12
+    P += [turned(M, 'brs', [(0, -W / 2 - .02), (.017, -W / 2 - .02), (.017, W / 2 + .02), (0, W / 2 + .02)], (0, .02, top), RY(90), 18)] + [turned(M, 'brs', [(0, 0), (.022, .004), (.022, .016), (.012, .026), (.030, .045), (.036, .068), (.028, .092), (.010, .108), (0, .112)], (s * (W / 2 + .015), .02, top), RY(90 * s), 18) for s in (-1, 1)] + [pipe(M, 'brs', [(s * 1.08, .16, top - .03), (s * 1.08, .02, top - .03), (s * 1.08, .02, top - .012)], .009) for s in (-1, 1)]
+    for s in (-1, 1):
+        n = 110; f = lambda i, amp, sh: amp * (math.sin(i * .62 + sh) + .35 * math.sin(i * 1.27 + 1.3 * sh)); rows = []
+        # x0..x1 = the curtain's inner and outer edge at each height; the folds gather where the rope holds it
+        for z, x0, amp in ((top - .015, .34, .024), (top - .30, .35, .036), (top - .9, .42, .042), (2.05, .54, .044), (1.55, .70, .040), (tb + .10, .84, .026), (tb, .87, .020), (tb - .12, .84, .028), (.75, .78, .040), (.35, .75, .046), (.03, .74, .048)):
+            x1 = 1.185 if abs(z - tb) > .2 else 1.16; rows.append([(s * (x0 + (x1 - x0) * i / n), .02 + f(i, amp, z * .35) - (.05 * math.sin(math.pi * i / n) if abs(z - tb) < .15 else 0), z) for i in range(n + 1)])
+        o = C.loft('cu', rows, M[m], closed=False, uv=1.0); C.solidify(o, .008, 0); P.append(o)
+        P.append(C.loft('fr', [[(p[0] - s * .004 * (j == 0), p[1] - .007, p[2]) for p in (r[:3])] for j, r in enumerate(rows)], M['vgld' if fringe == 'brs' else fringe], closed=False, uv=1.0))   # a band down the leading edge
+        P.append(C.tube('rp', [(s * 1.19, .15, tb + .06), (s * 1.17, -.02, tb + .01), (s * 1.02, -.075, tb - .005), (s * .88, -.045, tb), (s * .855, .03, tb + .01), (s * .95, .085, tb + .02), (s * 1.17, .15, tb + .06)], radius=.012, mat=M['vgld'], res=6, bevel_res=3))
+        P += [turned(M, 'vgld', [(0, .10), (.012, .10), (.020, .085), (.020, .07), (.012, .06), (.026, .045), (.034, -.10), (0, -.10)], (s * 1.02, -.095, tb - .13), None, 16), pipe(M, 'vgld', [(s * 1.02, -.085, tb - .01), (s * 1.02, -.095, tb - .04)], .006)]
+    # the pelmet: three swags and a tail each side
+    for k in range(3):
+        a, b = -1.17 + .78 * k, -1.17 + .78 * (k + 1); R = []
+        for j in range(9): v = j / 8; R.append([(a + (b - a) * (.5 + (u / 24 - .5) * (1 - .10 * v)), -.045 - .055 * math.sin(math.pi * u / 24) * (.4 + .6 * v) - .012 * math.sin(j * 2.6), top + .02 - .02 * v - (.44 * v) * math.sin(math.pi * u / 24) ** .8) for u in range(25)])
+        o = C.loft('sw', R, M[m], closed=False, uv=1.0); C.solidify(o, .008, 0); P += [o, C.tube('sf', [(x, y - .006, z - .004) for x, y, z in R[-1][::3]], radius=.011, mat=M['vgld'], res=3, bevel_res=2)]
+    for s in (-1, 1):
+        R = [[(s * (1.205 - w * q / 14), -.055 - .022 * (q % 2) - .02, (top + .02 if j == 0 else top - .30 - .05 * j - .42 * (1 - q / 14) * j / 2)) for q in range(15)] for j, w in ((0, .20), (1, .22), (2, .24))]
+        o = C.loft('tl', R, M[m], closed=False, smooth=False, uv=1.0); C.solidify(o, .007, 0); P.append(o)
+    P.append(C.loft('nt', [[(-.86 + 1.72 * i / 120, .105 + .012 * math.sin(i * .8), z) for i in range(121)] for z in (top - .05, .30)], M['net'], closed=False, uv=1.0))
+    return E(P, 'curtains', dir=(-.35, -1, .05))
+
+
+def wm_drape_red(): return _drape('vred', 4.22)
+def wm_drape_green(): return _drape('vgrn', 4.22)
+def wm_drape_oak(): return _drape('vgld', 4.22, 'vred')
+def wm_up_blue(): return _drape('vblu', 3.42)
+def wm_up_red(): return _drape('vred', 3.42)
+def wm_up_green(): return _drape('vgrn', 3.42)
+
+
+def wm_tub():
+    """a cast-iron roll-top bath on four brass feet, 1.85 x .84, with a brass telephone mixer on two tall pipes. Its back (long side) at y .46"""
+    M, P = Lz(), []; a, b, H = .925, .40, .64; N = 64; fl = .012
+    def ring(k, z, dx=0): return [(dx + a * k * (abs(math.cos(t)) ** .72) * (1 if math.cos(t) >= 0 else -1), b * k * (abs(math.sin(t)) ** .80) * (1 if math.sin(t) >= 0 else -1), z + (.10 * max(0, -math.cos(t)) ** 3 * (z - .16) / .48 if z > .16 else 0)) for t in [TAU * q / N for q in range(N)]]
+    P.append(C.loft('ou', [ring(k, z) for k, z in ((.50, .155), (.66, .165), (.78, .21), (.86, .31), (.905, .43), (.925, .55), (.93, .60))], M['enk'], cap_start=True))
+    P.append(C.loft('ro', [ring(k, z) for k, z in ((.93, .598), (.965, .600), (.995, .612), (1.0, .630), (.985, .648), (.955, .650), (.925, .636), (.90, .60), (.875, .45), (.83, .32), (.74, .235), (.58, .205), (.1, .20))], M['enw'], cap_end=True))
+    P += [turned(M, 'brs', [(0, 0), (.032, 0), (.03, .005), (0, .004)], (.52, 0, .207), None, 24), turned(M, 'brs', [(0, 0), (.036, 0), (.034, .006), (0, .006)], (.745, 0, .50), RY(-80), 24)]
+    for sx in (-1, 1):
+        for sy in (-1, 1): P += [C.tube('ft', [(sx * .60, sy * .235, .170), (sx * .660, sy * .290, .165), (sx * .69, sy * .325, .125), (sx * .685, sy * .315, .06), (sx * .710, sy * .340, .025)], radius=.044, mat=M['brs'], res=8, bevel_res=4, taper=[1.0, 1.15, .75, .65, .9]), turned(M, 'brs', [(0, 0), (.036, 0), (.046, .014), (.040, .034), (.018, .044), (0, .046)], (sx * .715, sy * .345, 0), None, 18)] + [C.tube('tw', [(sx * .705, sy * .335, .035), (sx * (.755 + .006 * k), sy * (.345 + .03 * (k + 1)), .020), (sx * (.768 + .004 * k), sy * (.35 + .036 * (k + 1)), .006)], radius=.011, mat=M['brs'], res=4, bevel_res=2) for k in (-1, 0, 1)]
+    for s in (-1, 1): P += [pipe(M, 'brs', [(s * .085, .445, 0), (s * .085, .445, .80)], .013), turned(M, 'brs', [(0, 0), (.032, 0), (.032, .006), (.018, .016), (0, .016)], (s * .085, .445, 0), None, 20), turned(M, 'brs', [(0, 0), (.02, 0), (.022, .03), (.013, .04), (.013, .05), (0, .05)], (s * .13, .43, .80), RY(90 * s), 16)] + [at(turned(M, 'brs', [(0, -.04), (.006, -.041), (.009, -.034), (.0045, 0), (.009, .034), (.006, .041), (0, .04)], (0, 0, 0), None, 10), (s * .185, .43, .80), RX(q)) for q in (0, 90)]
+    P += [pipe(M, 'brs', [(-.13, .435, .80), (.13, .435, .80)], .018), C.tube('sp', [(0, .43, .80), (0, .39, .815), (0, .34, .80), (0, .315, .745)], radius=.016, mat=M['brs'], res=6, bevel_res=3), pipe(M, 'brs', [(0, .435, .80), (0, .435, .90)], .010), C.tube('cr', [(-.06, .435, .925), (-.03, .435, .90), (.03, .435, .90), (.06, .435, .925)], radius=.006, mat=M['brs'], res=5, bevel_res=2), C.tube('hs', [(-.12, .435, .935), (.09, .435, .935), (.135, .42, .92), (.155, .40, .895)], radius=.011, mat=M['belf'], res=6, bevel_res=3), turned(M, 'brs', [(0, 0), (.014, .002), (.032, .03), (.034, .036), (0, .036)], (.150, .405, .905), RX(35) @ RY(155), 20), C.tube('hz', [(-.12, .435, .935), (-.20, .43, .87), (-.19, .42, .66), (-.09, .43, .60), (-.02, .435, .68), (0, .435, .78)], radius=.007, mat=M['brs'], res=8, bevel_res=2)]
+    P += [box(M, 'walL', (.13, .80, .022), (-.15, 0, .667), .005, 2), box(M, 'ivl', (.07, .10, .032), (-.15, -.12, .694), .012, 3), turned(M, 'cop', [(0, 0), (.03, 0), (.034, .07), (.031, .07), (.027, .004), (0, .004)], (-.15, .14, .678), None, 20)]
+    P.append(C.softbox('tw', (.34, .035, .40), radius=.016, step=.03, mat=M['ivl'], loc=(.30, -.41, .46)))
+    return E(P, 'the roll-top bath', dir=(-.5, -1, .5))
+
+
+def wm_wash():
+    """a mahogany washstand with a marble top, a bowl let into it, brass cross taps, a splash and an oval mirror between two lamps. 1.2 wide, back at y .28"""
+    M, P = Lz(), []; W = 1.2; T = .84
+    P += [box(M, 'whm', (W, .56, .035), (0, 0, T), .010, 3), box(M, 'whm', (W, .022, .20), (0, .268, T + .115), .006, 2), box(M, 'wal', (W - .06, .48, .17), (0, .015, T - .105), .006, 2), box(M, 'wal', (W - .08, .46, .03), (0, .015, .17), .008, 2)] + [turned(M, 'wal', [(0, 0), (.022, 0), (.03, .03), (.018, .06), (.03, .11), (.034, .20), (.024, .36), (.036, .52), (.022, .56), (.036, .60), (.036, .68), (0, .68)], (sx * (W / 2 - .06), .015 + sy * .20, 0), None, 22) for sx in (-1, 1) for sy in (-1, 1)]
+    P += [box(M, 'walL', (.46, .014, .11), (s * .27, -.23, T - .105), .005, 2) for s in (-1, 1)] + [turned(M, 'brs', [(0, 0), (.007, 0), (.006, .012), (.015, .022), (.011, .032), (0, .034)], (s * .27, -.236, T - .105), RX(90), 14) for s in (-1, 1)]
+    P += [turned(M, 'enw', [(.205, .012), (.212, .019), (.205, .023), (.195, .019), (.18, -.03), (.13, -.085), (.05, -.105), (0, -.107)], (0, -.045, T + .012), None, 48), turned(M, 'brs', [(0, 0), (.02, 0), (.018, .004), (0, .003)], (0, -.045, T - .093), None, 18)]
+    P += [C.tube('sp', [(0, .19, T + .015), (0, .19, T + .13), (0, .15, T + .175), (0, .08, T + .165), (0, .06, T + .125)], radius=.011, mat=M['brs'], res=7, bevel_res=3), turned(M, 'brs', [(0, 0), (.026, 0), (.026, .006), (.014, .016), (0, .016)], (0, .19, T + .017), None, 20)]
+    for s in (-1, 1): P += [turned(M, 'brs', [(0, 0), (.024, 0), (.024, .006), (.012, .016), (.012, .05), (.017, .055), (.012, .066), (0, .068)], (s * .13, .19, T + .017), None, 18)] + [at(turned(M, 'brs', [(0, -.036), (.005, -.037), (.008, -.03), (.004, 0), (.008, .03), (.005, .037), (0, .036)], (0, 0, 0), None, 10), (s * .13, .19, T + .076), RZ(q) @ RX(90)) for q in (20, 110)]
+    el = lambda rx, rz, y: [(rx * math.cos(TAU * q / 56), y, 1.50 + rz * math.sin(TAU * q / 56)) for q in range(56)]
+    P += [C.loft('mr', [el(.27, .37, .262)], M['mir'], cap_end=True) if 0 else C.loft('mr', [el(.001, .001, .258), el(.275, .375, .258)], M['mir']), C.loft('mf', [el(rx, rz, y) for rx, rz, y in ((.268, .368, .262), (.268, .368, .238), (.285, .385, .222), (.31, .41, .232), (.325, .425, .255), (.325, .425, .28))], M['wal'])]
+    for s in (-1, 1): P += [turned(M, 'brs', [(0, 0), (.04, 0), (.036, .012), (.012, .02), (0, .022)], (s * .47, .275, 1.46), RX(90), 22), C.tube('ar', [(s * .47, .26, 1.46), (s * .47, .19, 1.44), (s * .47, .16, 1.48), (s * .47, .16, 1.53)], radius=.007, mat=M['brs'], res=6, bevel_res=2), turned(M, 'brs', [(0, 0), (.028, .004), (.032, .014), (0, .016)], (s * .47, .16, 1.525), None, 18), turned(M, 'silk', [(.030, 0), (.055, .03), (.06, .07), (.045, .115), (.030, .13), (.028, .13), (.043, .113), (.057, .07), (.052, .031), (.028, .002)], (s * .47, .16, 1.54), None, 26)]
+    P += [turned(M, 'cop', [(0, 0), (.03, 0), (.034, .075), (.031, .075), (.027, .004), (0, .004)], (-.44, -.05, T + .018), None, 22), box(M, 'ivl', (.075, .05, .022), (.40, -.07, T + .030), .010, 3), box(M, 'enw', (.11, .08, .01), (.40, -.07, T + .023), .004, 2), C.softbox('tl', (.30, .035, .30), radius=.016, step=.03, mat=M['ivl'], loc=(0, -.262, .56)), pipe(M, 'brs', [(-.42, -.255, .715), (.42, -.255, .715)], .007)] + [pipe(M, 'brs', [(s * .42, -.215, .715), (s * .42, -.255, .715)], .007) for s in (-1, 1)]
+    return E(P, 'a marble washstand', dir=(-.45, -1, .25))
+
+
+def wm_wc():
+    """a china pan with a mahogany seat under a high iron cistern, a brass flush pipe, a chain with a china pull. Back at y .37, 2.15 high"""
+    M, P = Lz(), []; N = 44
+    eg = lambda a, b0, b1, y, z: [(a * math.cos(TAU * q / N), y + (b0 if math.sin(TAU * q / N) < 0 else b1) * math.sin(TAU * q / N), z) for q in range(N)]
+    P += [C.loft('pn', [eg(a, f, k, y, z) for a, f, k, y, z in ((.115, .16, .17, .06, 0), (.12, .165, .175, .06, .02), (.095, .13, .15, .06, .06), (.09, .12, .16, .06, .15), (.13, .19, .17, .02, .26), (.178, .255, .19, -.02, .36), (.185, .265, .195, -.02, .395), (.18, .26, .19, -.02, .405), (.145, .215, .15, -.02, .400), (.13, .19, .13, -.02, .33), (.06, .08, .07, 0, .22), (.01, .01, .01, 0, .21))], M['enw'], cap_start=True), C.loft('st', [eg(a, f, k, -.02, z) for a, f, k, z in ((.125, .19, .13, .408), (.19, .27, .205, .408), (.196, .277, .21, .418), (.19, .27, .205, .430), (.13, .195, .135, .430), (.122, .186, .126, .418), (.125, .19, .13, .408))], M['walL'])]
+    P += [at(C.loft('ld', [eg(a, f, k, -.02, z) for a, f, k, z in ((.01, .01, .01, 0), (.19, .27, .20, 0), (.196, .277, .207, .009), (.19, .27, .20, .018), (.01, .01, .01, .020))], M['walL']), (0, .222, .46), RX(-97) @ Matrix.Translation((0, -.185, 0)))] + [turned(M, 'brs', [(0, -.03), (.012, -.03), (.012, .03), (0, .03)], (s * .075, .178, .428), RY(90), 14) for s in (-1, 1)]
+    P += [box(M, 'enw', (.50, .19, .30), (0, .265, 1.94), .018, 4), box(M, 'walL', (.54, .23, .028), (0, .255, 2.105), .008, 3), box(M, 'enw', (.30, .006, .12), (0, .168, 1.94), .012, 3)] + [o for s in (-1, 1) for o in [C.tube('bk', [(s * .19, .355, 1.62), (s * .19, .34, 1.72), (s * .19, .25, 1.76), (s * .19, .19, 1.785)], radius=.011, mat=M['brs'], res=6, bevel_res=3), pipe(M, 'brs', [(s * .19, .355, 1.60), (s * .19, .355, 1.79)], .010)]]
+    P += [C.tube('fp', [(0, .27, 1.80), (0, .30, 1.70), (0, .315, 1.5), (0, .315, .52), (0, .27, .40), (0, .17, .36)], radius=.019, mat=M['brs'], res=8, bevel_res=4), turned(M, 'brs', [(0, 0), (.032, 0), (.032, .025), (0, .025)], (0, .315, 1.1), None, 18), turned(M, 'brs', [(0, 0), (.032, 0), (.032, .03), (0, .03)], (0, .27, 1.765), None, 18)]
+    P += [pipe(M, 'brs', [(.25, .235, 2.03), (.31, .235, 2.03), (.33, .235, 2.005)], .006)] + [at(o, (.33, .235, 0), None) for o in links(M, 'brs', 1.36, 2.0, .010)] + [turned(M, 'belf', [(0, 0), (.012, .004), (.017, .03), (.011, .07), (.013, .10), (.007, .112), (0, .114)], (.33, .235, 1.25), None, 18)]
+    return E(P, 'the water closet', dir=(-.6, -1, .3))
+
+
+def wm_shower():
+    """a brass needle shower: three curved hoops of pipe under a rose the size of a plate, on a marble tray, a glass screen each side. 1.3 x 1.0, back at y .5"""
+    M, P = Lz(), []; P += [box(M, 'whm', (1.3, 1.0, .07), (0, 0, .035), .012, 3), box(M, 'blm', (1.14, .84, .006), (0, 0, .071), .002, 1), turned(M, 'brs', [(0, 0), (.055, 0), (.052, .004), (0, .004)], (0, 0, .075), None, 28)]
+    for s in (-1, 1): P += [pipe(M, 'brs', [(s * .30, .42, .07), (s * .30, .42, 2.05)], .016), box(M, 'gls', (.010, .92, 1.95), (s * .625, 0, 1.05), .002, 1)] + [pipe(M, 'brs', [(s * .625, y, .07), (s * .625, y, 2.04)], .010) for y in (-.46, .46)] + [pipe(M, 'brs', [(s * .625, -.46, 2.04), (s * .625, .46, 2.04)], .010)] + [turned(M, 'brs', [(0, 0), (.035, 0), (.035, .006), (.02, .016), (0, .016)], (s * .30, .42, .07), None, 20)]
+    for z in (.55, .90, 1.25, 1.60): P.append(C.tube('hp', [(-.30, .42, z), (-.42, .22, z), (-.40, -.02, z), (-.30, -.16, z)], radius=.012, mat=M['brs'], res=8, bevel_res=3)); P.append(C.tube('hp', [(.30, .42, z), (.42, .22, z), (.40, -.02, z), (.30, -.16, z)], radius=.012, mat=M['brs'], res=8, bevel_res=3)); P.append(pipe(M, 'brs', [(-.30, .42, z), (.30, .42, z)], .011)); P += [turned(M, 'brs', [(0, 0), (.014, 0), (.014, .012), (0, .016)], (s * .405, .12, z), RY(-90 * s), 12) for s in (-1, 1)]
+    P += [C.tube('tp', [(-.30, .42, 2.05), (-.30, .42, 2.16), (-.2, .36, 2.24), (0, .30, 2.26), (.2, .36, 2.24), (.30, .42, 2.16), (.30, .42, 2.05)], radius=.015, mat=M['brs'], res=8, bevel_res=3), C.tube('ta', [(0, .30, 2.26), (0, .15, 2.29), (0, .02, 2.27), (0, 0, 2.20)], radius=.014, mat=M['brs'], res=8, bevel_res=3), turned(M, 'brs', [(0, 0), (.15, 0), (.155, .012), (.14, .028), (.05, .045), (.02, .07), (0, .07)], (0, 0, 2.13), None, 44)]
+    P += [box(M, 'brs', (.34, .03, .10), (0, .415, 1.08), .012, 3)] + [o for x in (-.11, .11) for o in [turned(M, 'brs', [(0, 0), (.02, 0), (.018, .03), (.03, .034), (.03, .042), (0, .044)], (x, .40, 1.08), RX(90), 20), turned(M, 'belf', [(0, 0), (.018, 0), (0, .004)], (x, .356, 1.08), RX(90), 16)]] + [pipe(M, 'brs', [(-.625, -.46, 2.04), (.625, -.46, 2.04)], .010)]
+    return E(P, 'the needle shower', dir=(-.4, -1, .25))
+
+
+def wm_night():
+    """a small walnut bedside cabinet: a brass lamp with a pleated silk shade, two books, a glass of water. .52 wide, back at y .22"""
+    M, P = Lz(), []; T = .66
+    P += [box(M, 'wal', (.52, .43, .024), (0, 0, T), .009, 3), box(M, 'wal', (.46, .38, .20), (0, .01, T - .115), .005, 1), box(M, 'wal', (.46, .38, .022), (0, .01, .20), .006, 2), box(M, 'walL', (.41, .014, .14), (0, -.186, T - .115), .006, 2), turned(M, 'brs', [(0, 0), (.007, 0), (.006, .012), (.014, .022), (.010, .032), (0, .034)], (0, -.192, T - .115), RX(90), 14)] + [turned(M, 'wal', [(0, 0), (.011, 0), (.016, .05), (.021, .16), (.013, .19), (.021, .23), (.017, .40), (.021, .46), (0, .46)], (sx * .21, .01 + sy * .17, 0), None, 16) for sx in (-1, 1) for sy in (-1, 1)]
+    P += [turned(M, 'brs', [(0, 0), (.065, 0), (.068, .008), (.05, .018), (.016, .03), (.012, .05), (.026, .08), (.03, .11), (.02, .15), (.010, .17), (.009, .27), (0, .27)], (-.06, .06, T + .012), None, 30)]
+    n = 72; R = [[((r * (1 + .018 * (q % 2))) * math.cos(TAU * q / n) - .06, (r * (1 + .018 * (q % 2))) * math.sin(TAU * q / n) + .06, T + z) for q in range(n)] for r, z in ((.155, .255), (.085, .44))]; P += [C.loft('sh', R, M['silk'], smooth=False), C.loft('si', [[(-.06 + (x + .06) * .975, .06 + (y - .06) * .975, z) for x, y, z in r] for r in R[::-1]], M['silk'], smooth=False), turned(M, 'brs', [(0, 0), (.007, 0), (.010, .012), (0, .022)], (-.06, .06, T + .445), None, 12)]
+    P += [box(M, 'burg', (.13, .19, .026), (.15, -.04, T + .026), .003, 1), box(M, 'navy', (.12, .17, .022), (.155, -.045, T + .051), .003, 1), turned(M, 'gls', [(0, 0), (.028, 0), (.032, .10), (.030, .10), (.026, .006), (0, .006)], (-.17, -.13, T + .012), None, 22)]
+    return E(P, 'a bedside cabinet', dir=(-.5, -1, .35))
+
+
+def _sleigh(m, m2):
+    """a mahogany sleigh bed, 2.0 x 2.45: scrolled head and foot, quilted cover, folded blanket. Head at +Y 1.24"""
+    M, P = Lz(), []; W = 1.86
+    def scroll(y, s, H):   # a panel that leans out and rolls over at the top
+        pr = [(y + s * .00, .10), (y + s * .015, .40), (y + s * .05, H * .72), (y + s * .10, H - .10)]; c = (y + s * .135, H - .07); pr += [(c[0] + .058 * math.cos(t) * -s, c[1] + .058 * math.sin(t)) for t in [math.pi * k / 12 * 1.05 for k in range(1, 20)]]
+        o = C.loft('sc', [[(-W / 2, a, b) for a, b in pr], [(W / 2, a, b) for a, b in pr]], M['wal'], closed=False, uv=1.0); C.solidify(o, .055, 0); r = [o]
+        for sx in (-1, 1): q = C.loft('se', [[(sx * W / 2 - .035, a, b) for a, b in pr], [(sx * W / 2 + .035, a, b) for a, b in pr]], M['wal'], closed=False, uv=1.0); C.solidify(q, .085, 0); r += [q, turned(M, 'brs', [(0, 0), (.030, 0), (.026, .008), (.010, .012), (0, .014)], (sx * (W / 2 + .034), c[0], c[1]), RY(90 * sx), 20)]
+        return r
+    P += scroll(1.05, 1, 1.22) + scroll(-1.03, -1, .86) + [box(M, 'wal', (.045, 2.05, .24), (s * (W / 2 - .02), .01, .31), .010, 3) for s in (-1, 1)] + [turned(M, 'wal', [(0, 0), (.035, 0), (.05, .03), (.05, .07), (.035, .10), (0, .11)], (sx * (W / 2 - .02), y, 0), None, 20) for sx in (-1, 1) for y in (-1.02, 1.04)]
+    P += [C.softbox('mt', (W - .10, 1.98, .28), radius=.08, step=.08, mat=M['ivl'], loc=(0, .0, .50)), C.softbox('qv', (W - .03, 1.48, .15), radius=.07, step=.035, mat=M[m], loc=(0, -.24, .635), deform=C.cushion_deform(top=.03)), C.softbox('fo', (W - .04, .30, .09), radius=.04, step=.05, mat=M['ivl'], loc=(0, .47, .69)), C.softbox('th', (W + .0, .46, .07), radius=.03, step=.05, mat=M[m2], loc=(0, -.68, .725))]
+    for y, zs, d in ((-1.03, (.22, .60), -1), (1.05, (.80, 1.04), -1)):   # a moulding let into the foot and the head
+        g = (lambda z: .008 + .039 * (z - .22) / .38) if y < 0 else (lambda z: .015 + .085 * max(0, z - .40) / .72); q = [(a, y + d * .034 + (-1 if y < 0 else 1) * g(z), z) for a, z in ((-.74, zs[0]), (.74, zs[0]), (.74, zs[1]), (-.74, zs[1]))]
+        P += [pipe(M, 'walL', [q[k], q[(k + 1) % 4]], .011) for k in range(4)] + [turned(M, 'brs', [(0, 0), (.022, 0), (.018, .008), (0, .011)], (0, y + d * .034 + (-1 if y < 0 else 1) * g(sum(zs) / 2), sum(zs) / 2), RX(90), 20)]
+    for s in (-1, 1): P += [at(C.softbox('p1', (.78, .46, .18), radius=.08, step=.05, mat=M['ivl'], deform=C.pillow_deform(puff=1.0)), (s * .43, .84, .76), RX(24)), at(C.softbox('p2', (.70, .40, .16), radius=.07, step=.05, mat=M[m2], deform=C.pillow_deform(puff=1.0)), (s * .41, .66, .79), RX(34))]
+    return E(P, 'a sleigh bed', dir=(-.6, -1, .4))
+
+
+def wm_bed_green(): return _sleigh('grnw', 'lbur')
+def wm_bed_plum(): return _sleigh('plum', 'ivl')
+def wm_bed_navy(): return _sleigh('navy', 'tweed')
+
+
+def wm_bureau():
+    """a walnut writing desk with a leather top, a green-shaded lamp, letters, books, and its captain's chair drawn up. 1.5 wide; the desk's back at y .5, chair in front"""
+    M, P = Lz(), []; W, T, y0 = 1.5, .765, .16
+    P += [box(M, 'wal', (W, .68, .036), (0, y0, T), .011, 3), box(M, 'dsk', (W - .20, .50, .003), (0, y0, T + .0185), .001, 1), box(M, 'wal', (W - .08, .60, .12), (0, y0 + .01, T - .078), .005, 1)] + [box(M, 'wal', (.38, .60, .56), (s * (W / 2 - .235), y0 + .01, .42), .005, 1) for s in (-1, 1)] + [box(M, 'wal', (.42, .64, .07), (s * (W / 2 - .235), y0 + .01, .105), .010, 2) for s in (-1, 1)] + [turned(M, 'wal', [(0, 0), (.028, 0), (.034, .03), (.025, .07), (0, .07)], (s * (W / 2 - .235) + a * .15, y0 + .01 + b * .24, 0), None, 16) for s in (-1, 1) for a in (-1, 1) for b in (-1, 1)]
+    f = y0 - .295
+    for s in (-1, 1):
+        x = s * (W / 2 - .235)
+        for z, h in ((.605, .15), (.435, .16), (.245, .18)): P += [box(M, 'walL', (.34, .014, h), (x, f, z), .006, 2), C.tube('h', [(x - .05, f - .008, z), (x - .045, f - .030, z - .008), (x + .045, f - .030, z - .008), (x + .05, f - .008, z)], radius=.005, mat=M['brs'], res=5, bevel_res=2)]
+    P += [box(M, 'walL', (.56, .014, .085), (0, f + .0, T - .078), .005, 2), turned(M, 'brs', [(0, 0), (.007, 0), (.006, .012), (.014, .022), (.010, .032), (0, .034)], (0, f - .006, T - .078), RX(90), 14)]
+    t = T + .02; P += [turned(M, 'brs', [(0, 0), (.075, 0), (.078, .010), (.05, .02), (.014, .032), (.010, .06), (.010, .27), (.016, .28), (0, .30)], (.48, y0 + .16, t - .002), None, 28), C.loft('gs', [[(.48 - .13 + .26 * k / 1, y0 + .115 + .075 * math.cos(a), t + .285 + .06 * math.sin(a)) for a in [math.pi * q / 14 for q in range(15)]] for k in (0, 1)], M['lampg'], closed=False), pipe(M, 'bulbw', [(.40, y0 + .115, t + .30), (.56, y0 + .115, t + .30)], .012)]
+    C.solidify(P[-2], .005, 0)
+    P += [box(M, 'page', (.22, .30, .004), (-.02, y0 - .06, t + .002), .001, 1), at(box(M, 'page', (.20, .28, .003), (0, 0, 0), .001, 1), (.03, y0 - .03, t + .006), RZ(12)), at(turned(M, 'ink', [(0, 0), (.004, .01), (.005, .10), (.003, .14), (0, .145)], (0, 0, 0), None, 10), (.13, y0 - .11, t + .008), RZ(30) @ RY(90)), turned(M, 'gls', [(0, 0), (.026, 0), (.03, .025), (.014, .04), (.016, .05), (0, .05)], (.24, y0 + .16, t), None, 18)]
+    z = t
+    for k, (m, w, d, h) in enumerate((('bk1', .17, .24, .034), ('bk5', .16, .22, .028), ('navy', .15, .21, .03))): P.append(at(box(M, m, (w, d, h), (0, 0, 0), .004, 1), (-.52, y0 + .08, z + h / 2), RZ(4 - 7 * k))); z += h
+    # the captain's chair
+    cy = -.46; P += [C.softbox('se', (.50, .46, .07), radius=.03, step=.04, mat=M['burg'], loc=(0, cy, .465), deform=C.cushion_deform(top=.02)), box(M, 'wal', (.54, .50, .04), (0, cy, .42), .014, 3)] + [turned(M, 'wal', [(0, 0), (.016, 0), (.018, .08), (.026, .16), (.016, .20), (.026, .26), (.02, .40), (0, .41)], (sx * .22, cy + sy * .19, 0), None, 16) for sx in (-1, 1) for sy in (-1, 1)]
+    arc = [(.29 * math.cos(t), cy - .02 + .27 * math.sin(t)) for t in [math.pi * (-.02 - .96 * k / 16) for k in range(17)]]; P += [C.tube('rl', [(x, y, .76 + .05 * math.sin(math.pi * k / 16) ** 2) for k, (x, y) in enumerate(arc)], radius=.024, mat=M['wal'], res=4, bevel_res=4)] + [turned(M, 'wal', [(0, 0), (.009, 0), (.015, .10), (.009, .16), (.013, .22), (.008, .34), (0, .34)], (x * .93, (y - cy) * .92 + cy, .435), None, 12) for x, y in arc[1:-1:2]]
+    return E(P, 'a writing desk', dir=(-.55, -1, .5))
+
+
+def wm_bows():
+    """Helena's: three crossbows on a walnut board with brass pegs, a quiver of bolts. 1.5 x 1.15, hung; back at y .09, its lowest point z 0"""
+    M, P = Lz(), []; P += [box(M, 'wal', (1.5, .035, 1.15), (0, .072, .575), .010, 2)] + panel(M, 'wal', 1.5, 1.15, 0, .030, 0, .026, .06)
+    for k, (z, w) in enumerate(((.92, .62), (.60, .72), (.28, .62))):
+        y = -.015; L = .92; x0 = -.42
+        P += [C.loft('st', [[(x, y + b * wy, z + dz + a * h) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))] for x, h, wy, dz in ((x0, .085, .032, -.012), (x0 + .18, .055, .034, 0), (x0 + .30, .040, .036, .004), (x0 + .5, .036, .036, .006), (x0 + L, .030, .034, .008))], M['walL'], cap_start=True, cap_end=True, smooth=False), box(M, 'steel', (.5, .010, .008), (x0 + .62, y, z + .027), .002, 1), C.tube('tg', [(x0 + .30, y, z - .015), (x0 + .32, y, z - .055), (x0 + .40, y, z - .058), (x0 + .43, y, z - .012)], radius=.004, mat=M['brs'], res=5, bevel_res=2), box(M, 'brs', (.05, .040, .030), (x0 + .38, y, z + .022), .005, 2)]
+        bx = x0 + L - .03; P += [C.tube('lb', [(bx - .13, y - .004, z + s * .15), (bx - .04, y - .002, z + s * .10), (bx, y, z + s * .03), (bx, y, z)], radius=.011, mat=M['cast'], res=6, bevel_res=3, taper=[.45, .8, 1.1, 1.2]) for s in (-1, 1)] + [pipe(M, 'ivl', [(bx - .13, y - .02, z - .15), (x0 + .41, y - .02, z + .03), (bx - .13, y - .02, z + .15)], .0022)] + [C.tube('pg', [(x, .055, z - .03), (x, -.035, z - .034), (x, -.045, z - .010)], radius=.007, mat=M['brs'], res=5, bevel_res=2) for x in (x0 + .22, x0 + .70)]
+    return E(P, 'crossbows', dir=(-.35, -1, .1))
+
+
 BUILDERS = {k: v for k, v in globals().items() if k.startswith('wm_') and callable(v)}
 if __name__ == '__main__':
     C.run(BUILDERS)
