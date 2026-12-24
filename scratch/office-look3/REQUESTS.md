@@ -893,6 +893,10 @@ Looked up (Wikipedia Batcave / Wayne Manor, dc.com trophies, ifanboy history; pi
 - Cave: stairs cut in the rock down from the clock; decks and bridges over deep water; the computer on its own raised deck; the car on a turntable over the drop, out through the waterfall; suits in glass;
   Robin's case ("A GOOD SOLDIER"); the full size mechanical T-rex, the giant penny, the giant Joker card; lab, medical bay, gym, workshop; the river dock and boat, the plane; bats, stalactites.
 
+### Added by him while the cave was being rebuilt (2026-12-24)
+- [x] **Chess with Doom: he controls his own moves** (done 2026-12-24, not published) ("when i play chess with doom i want to be able to control my moves"). Tap the piece itself, drag it, or arrow keys + Enter; he picks what a pawn becomes.
+- **Every film / TV batsuit (1992-2022, Justice League too), wearable from the case: NOT built.** Those are other people's copyrighted designs and we do not copy them; he was told. He does not want original suits in their place (2026-12-24: "i didnt ask for original suits"), so do not make any. The suits already in the cave stay as they are.
+
 ## The city apartments: four different buildings, all fancy (owner, 2026-12-23) [TO DO]
 "Dont have them all in the sam building but they all can have fancy apartments": A.R.A., A.I.S.H.A., Koby (India, Isaiah), DeAndre (Kiara, Amara). Each in its OWN building in the city
 (own lobby, look and view), every one a fancy apartment, each to its owner's taste.

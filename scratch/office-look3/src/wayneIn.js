@@ -54,7 +54,7 @@ export function waynePlan(){const [H,HU]=WAYNE_H,r=(id,name,x0,z0,x1,z1,floor,wa
     // the drawing room: two sofas at a marble fire, a chess table in the bay, commodes and pictures
     {const s=G.set(-15.8,1.4,'s');s.p('wmFireM',0,.45);s.b(-1.35,0,1.35,.9);s.p('mirror',0,.08,0,1.5);s.use('mlread','The drawing room fire',0,.4,0,1.8,[-1.3,0,1.3,.9],0,1.4);}
     put('wmRugDraw',-15.8,5.4);for(const [x,a] of [[-18.0,E],[-13.6,-E]]){put('sofa',x,5.4,a);blk(x,5.4,1.05,2.4);}use('nap','A drawing room sofa',-13.6,5.4,-14.8,5.4,1,2.3,1.2);put('gtable',-15.8,5.4);blk(-15.8,5.4,1.3,1.3);put('teaset',-15.8,5.4,0,.5);
-    put('rtable2',-20.8,11.2);put('chess',-20.8,11.2,0,.76);for(const s of [-1,1]){put('armchair',-20.8+s*1.05,11.2,-s*E);}blk(-20.8,11.2,2.9,1.0);use('dmchess','The chess table',-20.8,11.2,-20.8,12.4,1,1,1);
+    put('rtable2',-20.8,11.2);put('chess',-20.8,11.2,0,.76);for(const s of [-1,1]){put('armchair',-20.8+s*1.05,11.2,-s*E);}blk(-20.8,11.2,2.9,1.0);use('mlchess','The chess table',-20.8,11.2,-20.8,12.4,1,1,1);
     for(const [x,a] of [[-12.6,.5],[-10.2,-.5]]){put('armchair',x,11.0,a);blk(x,11,.95,.95);}put('gtable',-11.4,12.3);blk(-11.4,12.3,1.3,1.3);use('hwait','A chair in the bay',-10.2,11,-10.0,9.8,.9,.9,1.1);G.set(-X,7.8,'e').p('commode',0,.28);blk(-X+.5,7.8,.65,1.05);put('bust',-X+.5,7.8,E,1.0);art('unPaint2',-7.5,4.4,'w',1.7);art('unPaint4',-7.5,12.2,'w',1.7);pot(-23.3,13.6);pot(-8.3,13.6);
     G.over_('wmChandS',-15.8,6.6,2.3);
     // the garden hall: stone benches, palms, the way out to the terrace

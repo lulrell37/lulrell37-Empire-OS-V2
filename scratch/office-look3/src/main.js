@@ -1229,6 +1229,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
   if(hb&&hb.on&&hb.drag&&ptrs.size>1){hb.drag=null;if(hb.held)hb.let();hb.draw0=hb.draw1=hb.pull=null;hb.marks();}   // a second finger is the camera
   if(hb&&hb.on&&ptrs.size===1&&!(e.pointerType==='mouse'&&(e.button||e.shiftKey))&&hb.down(e.clientX,e.clientY)){drag={hb:true};prevDown=null;return;}
+  if(doomP&&doomP.on){if(ptrs.size===1&&!(e.pointerType==='mouse'&&e.button))doomP.down(e.clientX,e.clientY);else doomP.drop();}   // the chess table: a piece goes where the finger takes it
   if(ptrs.size===1){// owner, 2026-12-13: "1 click hold to drag, double click hold to rotate camera" (mouse or finger); right / middle / shift-drag turn too
   const now=performance.now(),dbl=prevDown&&now-prevDown.t<380&&Math.hypot(e.clientX-prevDown.x,e.clientY-prevDown.y)<36;prevDown=dbl?null:{t:now,x:e.clientX,y:e.clientY};
   const turn=dbl||(e.pointerType==='mouse'&&(e.button===1||e.button===2||e.shiftKey));const pid=turn?null:pickPersona(e.clientX,e.clientY);drag={pid,turn};if(e.button===1)e.preventDefault();}else{drag=null;const [a,b]=[...ptrs.values()];two.start(Math.hypot(a.x-b.x,a.y-b.y),Math.atan2(b.y-a.y,b.x-a.x),(a.y+b.y)/2);}});
@@ -1236,12 +1237,13 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p){i
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;
     const r=two.move(d,an,my);if(r.zoom!==1)zoomBy(r.zoom);cam.yaw+=r.turn;if(r.tilt)cam.pitch=clamp(cam.pitch+r.tilt*.0045,.2,1.38);return;}
+  if(doomP&&doomP.on&&ptrs.size===1&&doomP.move(e.clientX,e.clientY))return;
   if(!p.moved||!drag)return;
   if(drag.hb)return hb.drag1(e.clientX,e.clientY);
   if(drag.pid&&P.mode==='office'&&AI[drag.pid].state!=='follow'){const a=AI[drag.pid];if(a.state!=='held'){a.state='held';a.sit=false;a.path=null;a.act='Being moved';selectPersona(drag.pid);}const h=planeHit(e.clientX,e.clientY,OFFY);if(h){const x=clamp(h.x,11.6,38.4),z=clamp(h.z,-34.4,-17.6),n=office.nav.at(x,z)?[x,z]:office.nav.nearest(x,z,8);if(n){a.x=n[0];a.z=n[1];}}}
   else if(drag.turn||fights()){cam.yaw-=dx*.0065;cam.pitch=clamp(cam.pitch+dy*.0045,.2,1.38);}
   else panBy(dx,dy);});
-const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);if(drag&&drag.hb){drag=null;if(e.type==='pointercancel'){hb.drag=null;hb.let();}else if(hb.drag)hb.up(p.x,p.y);return;}
+const up=e=>{const p=ptrs.get(e.pointerId);if(!p)return;ptrs.delete(e.pointerId);if(doomP&&doomP.on){if(e.type==='pointercancel')doomP.drop();else if(doomP.up(p.x,p.y)){drag=null;return;}}if(drag&&drag.hb){drag=null;if(e.type==='pointercancel'){hb.drag=null;hb.let();}else if(hb.drag)hb.up(p.x,p.y);return;}
   if(drag&&drag.pid&&AI[drag.pid].state==='held'){const a=AI[drag.pid];const nn=office.nav.nearest(a.x,a.z,8);if(nn){a.x=nn[0];a.z=nn[1];}a.state='idle';a.wait=6;a.act='Standing around, wondering why';a.path=null;status(PERSONAS[a.id].name+' dropped. They will head back soon.');}
   else if(!p.moved&&ptrs.size===0)handleTap(p.x,p.y);if(ptrs.size===0)drag=null;if(ptrs.size<2)two.end();};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
