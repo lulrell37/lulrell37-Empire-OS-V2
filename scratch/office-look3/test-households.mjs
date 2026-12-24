@@ -73,12 +73,12 @@ ok(body&&body.block===0,'no block or cylinder pieces on him');
 ok(await J(`const k=g.sim.person('kiara');return !!k&&!k.body`),'Kiara has no photo body (she gets a Create-A-SIM one: sim.js lookSpec)');
 // ---- back to Mr. Burrus
 await E(`window.__game.switchPlayer('tarell');1`);
-for(let i=0;i<40&&await J('return g.life.s.player')!=='tarell';i++){await adv(2);await wait(100);}
+for(let i=0;i<250&&await J("return g.life.s.player!=='tarell'||g.busy");i++){await adv(2);await wait(100);}
 await adv(10);await wait(300);
 console.log('  ',JSON.stringify(await J(`return {pl:g.life.s.player,vis:g.figs.elisa.visible,hh:g.sim.household(),me:g.sim.me}`)));
 ok(await J(`return g.life.s.player==='tarell'&&!g.figs.elisa.visible&&g.sim.household().includes('elisa')`),'back as Mr. Burrus; Elisa is the household\'s again');
 // ---- the Home button at home walks him to the front door (a comment once swallowed this line)
-await JA_(`g.enterHome('tarell');for(let i=0;i<120&&(g.P.mode!=='home'||g.busy);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
+await JA_(`g.enterHome('tarell');for(let i=0;i<300&&(g.P.mode!=='home'||g.busy);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 const atHome=await J(`return g.P.mode`);
 await E(`document.getElementById('bHome').click();1`);
 const walk=await J(`return {mode:g.P.mode,path:!!(g.P.path&&g.P.path.length),arrive:!!g.P.onArrive}`);

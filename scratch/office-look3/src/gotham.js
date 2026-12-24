@@ -42,8 +42,10 @@ const paintW=g=>{g.setAttribute('color',new THREE.Float32BufferAttribute(new Flo
 const pileGeo=()=>paintW(new THREE.LatheGeometry([[0,0],[1,0],[1.03,.4],[.98,.7],[.97,.96],[.8,1],[0,1.005]].map(p=>new THREE.Vector2(...p)),12));
 // the pier: boards laid across, a few of them gone, kerb timbers, rails on turned posts, rows of piles with cross-braces
 function pier(scene){const P=GT.pier,B=new Batch(),dk=col('#5a5046'),dirt=col('#443c34');const y=z=>PIER_Y*Math.min(1,(z-P.z0)/6);
-  for(let z=P.z0;z<P.z1;z+=.3){const k=Math.round((z-P.z0)/.3),n=8,w=(P.x1-P.x0)/n;for(let i=0;i<n;i++){if(h(k,i,41)<.012&&z>P.z0+4)continue;const off=(k%2)*w*.4,x0=Math.max(P.x0,P.x0+i*w-off+.01),x1=i===n-1?P.x1:P.x0+(i+1)*w-off-.01,c=dk.clone().multiplyScalar(.7+h(k,i,42)*.6),d=(h(k,i,43)-.5)*.012,a=y(z)+d,b=y(z+.3)+d;
-      B.quad([x0,a,z+.275],[x1,a,z+.275],[x1,b,z+.004],[x0,b,z+.004],0,1,0,x0/2.4,k*.13,x1/2.4,k*.13+.12,c);if(i<1||k%4===0)B.quad([x0,a-.07,z+.275],[x1,a-.07,z+.275],[x1,a,z+.275],[x0,a,z+.275],0,0,1,x0/2.4,0,x1/2.4,.03,dirt);}}
+  for(let z=P.z0;z<P.z1;z+=.3){const k=Math.round((z-P.z0)/.3),n=8,w=(P.x1-P.x0)/n;for(let i=0;i<n;i++){if(h(k,i,41)<.012&&z>P.z0+4)continue;const off=(k%2)*w*.4,x0=Math.max(P.x0,P.x0+i*w-off+.01),x1=i===n-1?P.x1:P.x0+(i+1)*w-off-.01,c=dk.clone().multiplyScalar(.84+h(k,i,42)*.32),d=(h(k,i,43)-.5)*.012,a=y(z)+d,b=y(z+.3)+d;
+      B.quad([x0,a,z+.275],[x1,a,z+.275],[x1,b,z+.004],[x0,b,z+.004],0,1,0,x0/2.4,k*.13,x1/2.4,k*.13+.12,c);
+      B.quad([x0,a-.02,z+.306],[x1,a-.02,z+.306],[x1,a-.02,z+.274],[x0,a-.02,z+.274],0,1,0,x0/2.4,k*.13,x1/2.4,k*.13+.014,c.clone().multiplyScalar(.66));   // the joint between two boards: shaded wood, not a slot down to black (that broke into stripes from a distance)
+     if(i<1||k%4===0)B.quad([x0,a-.07,z+.275],[x1,a-.07,z+.275],[x1,a,z+.275],[x0,a,z+.275],0,0,1,x0/2.4,0,x1/2.4,.03,dirt);}}
   const mat=wet('deck',.8,.42,.7);const m=fix(new THREE.Mesh(B.geo(),mat),'pierdeck');m.receiveShadow=true;scene.add(m);
   const U=new Batch();U.quad([P.x0,PIER_Y-.42,P.z0+6],[P.x1,PIER_Y-.42,P.z0+6],[P.x1,PIER_Y-.42,P.z1],[P.x0,PIER_Y-.42,P.z1],0,1,0,0,0,40,16,col('#0c0b0a'));const u=fix(new THREE.Mesh(U.geo(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})),'under');scene.add(u);
   const posts=[],pil=[],bar=[];const edge=[[P.x0,P.z0+4,P.x0,P.z1],[P.x0,P.z1,P.x1,P.z1],[P.x1,P.z1,P.x1,P.z0+4]];for(const [a,b,c,d] of edge){const l=Math.hypot(c-a,d-b),n=Math.round(l/2.2);for(let i=0;i<=n;i++)posts.push([a+(c-a)*i/n,b+(d-b)*i/n]);for(const r of [.12,.55,1.02])bar.push([a,b,c,d,r]);}

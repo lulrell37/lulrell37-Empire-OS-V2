@@ -93,8 +93,8 @@ r=await J(`g.ui.closePhone();g.ui.notes=[];g.ui.renderBadge();g.toast('Hunger: y
 ok(r.n===1&&r.badge==='1','an alert lands on the phone with an unread count on the 📱 button');
 ok(r.buzz&&r.glow,'the 📱 button buzzes and glows');
 ok(!/Hunger/.test(r.txt),'nothing of the alert shows on the game screen');
-r=await J(`g.status('Walking over to Dee…');const t=document.getElementById('toast');const rc=t.getBoundingClientRect();return {txt:t.textContent,op:t.style.opacity,left:rc.left,bottom:innerHeight-rc.bottom,cx:rc.left+rc.width/2,w:innerWidth,n:g.ui.notes.length}`);
-ok(r.txt==='Walking over to Dee…'&&r.op==='1'&&r.left<20&&r.bottom<40&&r.cx<r.w*.5&&r.n===1,'an action in progress is a short line at the bottom left (not the middle, not a phone alert) '+JSON.stringify(r));
+r=await J(`g.status('Walking over to Dee…');const t=document.getElementById('toast');const rc=t.getBoundingClientRect();return {txt:t.textContent,op:t.style.opacity,left:rc.left,bottom:innerHeight-rc.bottom,cx:rc.left+rc.width/2,w:innerWidth,n:g.ui.notes.length,mm:document.querySelector('#mm .mr').getBoundingClientRect().right,hh:innerHeight-document.querySelector('#hhbar').getBoundingClientRect().top}`);
+ok(r.txt==='Walking over to Dee…'&&r.op==='1'&&r.left>=r.mm-1&&r.left<r.mm+30&&r.bottom<=r.hh+16&&r.cx<r.w*.5&&r.n===1,'an action in progress is a short line low on the left, beside the mini map and just over his household (not the middle, not a phone alert) '+JSON.stringify(r));
 // the server feed (desks, Telegram, his phone) goes to the phone too
 await J(`localStorage.setItem('empire-feed-since','0');g.ui.feedSince=0;return 1`);
 feed=[{id:'f1',t:Date.now(),source:'telegram',title:'Mom',text:'call me'},{id:'f2',t:Date.now(),source:'sentinel',title:'Sentinel',text:'ElevenLabs low'}];

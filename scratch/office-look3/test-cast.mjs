@@ -10,8 +10,8 @@ for(const id of ['ara','atlas','talon','scout','batman','selina','damian','doom'
 const nb=(L.find(e=>/^nb_/.test(e[0]))||[])[0];await J(`g.life.save=()=>{};return 1`);
 const PART={1:['ara','selina','batman','tarell'],2:['doom','alien','npc:3',nb,'amara','tarell']}[process.argv[2]||1];
 for(const id of PART){const r=await J(`const t0=Date.now();g.switchPlayer(${JSON.stringify(id)});
-  for(let i=0;i<150&&(g.life.s.player!==${JSON.stringify(id)}||g.busy||!(g.player.userData.rigged||g.player.children.length>1));i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<4;i++)g.step(.05);
-  const e=g.cast.map.get(${JSON.stringify(id)}),P=g.P,p=g.player;return {who:g.life.s.player,body:!!p.userData.rigged||p.children.length>1,rig:!!p.userData.rigged,seen:p.visible,mode:P.mode,area:g.area,at:[Math.round(P.x),Math.round(P.z)],away:!e||!e.figs||e.figs.every(f=>f.scale.x<.01),ms:Date.now()-t0}`).catch(e=>({err:e.message.slice(0,300)}));
+  const has=f=>{let n=0;f.traverseVisible(o=>{if(o.isMesh)n+=o.geometry.attributes.position.count;});return n;};for(let i=0;i<150&&(g.life.s.player!==${JSON.stringify(id)}||g.busy||has(g.player)<500);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}for(let i=0;i<4;i++)g.step(.05);
+  const e=g.cast.map.get(${JSON.stringify(id)}),P=g.P,p=g.player;return {who:g.life.s.player,body:has(p)>=500,verts:has(p),rig:!!p.userData.rigged,seen:p.visible,mode:P.mode,area:g.area,at:[Math.round(P.x),Math.round(P.z)],away:!e||!e.figs||e.figs.every(f=>f.scale.x<.01),ms:Date.now()-t0}`).catch(e=>({err:e.message.slice(0,300)}));
   if(process.env.SHOTS){await J(`g.cam.dist=5;for(let i=0;i<25;i++)g.step(.1);g.render(.05,true);return 1`);await b.shot('out/cast-'+id.replace(':','_')+'.jpg');}
   ok(r.who===id&&r.body&&r.seen&&r.away,'playing '+id+': '+JSON.stringify(r));}
 ok(await J(`return g.cast.hidden.length===0&&g.cast.map.get('ara').figs.every(f=>f.scale.x>.5)`),'back to himself: everyone is in their place again');
