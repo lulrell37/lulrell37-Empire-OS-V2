@@ -399,7 +399,7 @@ the robots' own models wait for the hold to lift]
   outcome of fainting), no building.
 - [NOT STARTED] **Schools**: elementary, middle, high (college later): classrooms, gym, cafeteria, library, fields, buses,
   school days, grades, homework, report cards, clubs, prom, teacher / principal careers, kids enrolled by age.
-- [NOT STARTED] **Gotham** as its own area (dark gothic city, rain ~70%, gargoyles, art-deco towers, steam, alleys, docks, asylum
+- [DONE 2026-12-24] **Gotham** as its own area (dark gothic city, rain ~70%, gargoyles, art-deco towers, steam, alleys, docks, asylum
   island, chemical plant, old amusement park), **Wayne Manor and the Batcave moved to its outskirts**, the Batman story running
   there. Today Wayne Manor and the Batcave are in Empire Hills (`areas.js`); "Gotham" is only names in the patrol ranks / threat map
   (`sideCore.js`, `places_a.js`).
@@ -583,10 +583,10 @@ the robots' own models wait for the hold to lift]
 
 - [DONE] (earlier) Batman crime patrols beside him, hero ranks, Batmobile workshop in the cave (`side.js`, `sideCore.js`,
   `places_a.js`).
-- [NOT STARTED] Gotham area (see Areas) with Wayne Manor on its outskirts.
-- [NOT STARTED] **Original villains** (chaos-clown anarchist, riddling puzzle-master, fear-gas scientist, mob boss, plant
+- [DONE 2026-12-24] Gotham area with Wayne Manor on its outskirts (`gotham.js`, `gothamPlan.js`, `wayneLot.js`). Small fixes left: PROGRESS "Next step".
+- [PARTLY: villains, lairs, crews, schemes and boss fights are in (`gothamSim.js`, `gothamPlay.js`); their clothes wait for the outfits pass] **Original villains** (chaos-clown anarchist, riddling puzzle-master, fear-gas scientist, mob boss, plant
   eco-terrorist, brute, cold-tech villain…) each with a lair, henchmen, boss fight and escapes.
-- [NOT STARTED] **Bat-family and Gotham life**: Alfred (butler), Selina married to Bruce, daughter Helena (Huntress), Damian
+- [DONE 2026-12-24; suit polish waits for the outfits pass] **Bat-family and Gotham life**: Alfred (butler), Selina married to Bruce, daughter Helena (Huntress), Damian
   (Robin), Cassandra (Batgirl), Batwoman, Nightwing; our own suits modelled in Blender; the family fully autonomous; Gotham dark
   all the time with crime happening on its own constantly.
 
