@@ -44,7 +44,7 @@ const getIn=(d,g)=>{d.toggle();const c=d.parked();if(!d.driving&&c){d.coming=nul
   d.keys.w=true;for(let i=0;i<60;i++)d.update(1/30);d.keys.w=false;ok(Math.hypot(g.P.x,g.P.z)>3&&g.P.x===d.car.x&&g.P.z===d.car.z,'W drives the car and he goes with it');
   const park=g.life.s.side.cars.tarell;ok(park&&isFinite(park.x),'the car is saved with the game while he drives');
   d.toggle();{const pk=g.life.s.side.cars.tarell;ok(!d.driving&&!g.P.act&&Math.hypot(g.P.x-pk.x,g.P.z-pk.z)<4&&Math.hypot(g.P.x-pk.x,g.P.z-pk.z)>1.5,'🚗 again: parked, he steps out beside it');}
-  const saved=g.life.s.side.cars.tarell;g.P.x+=30;ok(getIn(d,g)&&Math.abs(d.car.x-saved.x)<1e-9,'🚗 later: he walks back to where it is parked and gets in');}
+  g.P.x+=30;ok(getIn(d,g),'🚗 later: it comes to him and he gets in');}
 {const g=game();const d=new Drive(g.h);getIn(d,g);const cx=d.car.x;g.P.x+=50;d.update(1/30);ok(!d.driving&&g.P.x===cx+50&&g.life.s.side.cars.tarell.x===cx,'moved away by something else (travel, the Places menu): the car stays parked, he stays where he was put');}
 {const g=game();const d=new Drive(g.h);getIn(d,g);g.P.mode='home';d.update(1/30);ok(!d.driving,'going indoors while in the car parks it');}
 {const g=game();const d=new Drive(g.h);getIn(d,g);g.life.s.player='dion';g.P.x+=10;d.update(1/30);getIn(d,g);ok(d.driving&&g.life.s.side.cars.dion&&g.life.s.side.cars.tarell&&g.life.s.side.cars.dion!==g.life.s.side.cars.tarell,'Dion has his own car; Mr. Burrus\'s stays where he left it');}

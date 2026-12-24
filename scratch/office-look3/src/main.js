@@ -21,7 +21,7 @@ import * as stream from './stream.js';import {startKtx,sweepPhotos,lean} from '.
 import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {CREW} from './crew.js';import {TalkBox,ROSTER} from './talkbox.js';
 import {Walkers,tablet,tabletHold,holdTablet} from './walkers.js';import {pickByRay,pickPeople,routeTo} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
-import {AREAS,AREA_IDS,areaAt,areaNear,areaOfPos,AreaSplit,DRAWN,areasRound,APART,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
+import {AREAS,AREA_IDS,areaAt,areaNear,areaOfPos,AreaSplit,DRAWN,areasRound,boxDist,APART,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
 import {WorldMap} from './worldMap.js';import {AreaMap} from './areaMap.js';import {MiniMap} from './miniMap.js';import {SparPlay,YARD} from './sparPlay.js';import {LatveriaFolk} from './latveriaFolk.js';import {TourPlay} from './tourPlay.js';import * as PLAN from './worldPlan.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
 import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {LabScene} from './labScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard,bodySpec} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
@@ -167,8 +167,12 @@ setInterval(()=>sweepPhotos(renderer,scene),4000);
 function setArea(a,now=true){if(!a||a===area)return;if(gplay&&area==='gothcity')gplay.away();const was=area;area=a;crowd.area=cars.area=a;if(residents)residents.area=a;sky.setGloom(a==='gothcity'||a==='gotham');if(a==='gothcity')world.gotham.bind(fronts);stream.setArea(a);
   showAreas(now||was==null);}
 // what is drawn round him: the place he is in and its neighbours. now = behind a loading screen, else they come a piece at a time while he moves
-function showAreas(now=false){const p=P.mode==='city'?P:null,ids=p?(cam.fly&&!APART.has(area)?[...new Set([area,...areasRound(cam.px,cam.pz,areaNear(cam.px,cam.pz),SHOW_R)])]:areasRound(p.x,p.z,area,SHOW_R)):[area,...[...DRAWN].filter(x=>x!==area&&!now)];
-  if(!now&&ids.length===DRAWN.size&&ids.every(x=>DRAWN.has(x)))return;split.set(area,ids,now);treesArea(area);for(const m of [street,marina,fronts,neon,pools,bridges,horizon])m.setArea(area);split.sweep();}
+const LAND={savage:()=>savager().prepare(),marches:()=>quester().prepare()};   // the two lands far off are made the first time he goes there, or looks
+function showAreas(now=false){const ids=new Set([area]),add=(x,z)=>{for(const id of AREA_IDS)if(boxDist(id,x,z)<(DRAWN.has(id)?SHOW_R*1.25:SHOW_R))ids.add(id);};
+  if(P.mode==='city'&&!(cam.loose&&!APART.has(area)&&Math.hypot(cam.px-P.x,cam.pz-P.z)>1500))for(const a of areasRound(P.x,P.z,area,SHOW_R))ids.add(a);else if(!now&&!cam.loose)for(const a of DRAWN)ids.add(a);
+  if(cam.loose&&view()==='city'){add(cam.px,cam.pz);for(const a in LAND)if(a!==area&&ids.has(a)&&!LAND[a].asked){LAND[a].asked=true;LAND[a]().catch(e=>{LAND[a].asked=false;console.warn('land failed',e&&e.message);});}}
+  showIds([...ids],now);}
+function showIds(ids,now){if(!now&&ids.length===DRAWN.size&&ids.every(x=>DRAWN.has(x)))return;split.set(area,ids,now);treesArea(area);for(const m of [street,marina,fronts,neon,pools,bridges,horizon])m.setArea(area);split.sweep();}
 function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;indoorSet(m);apronShown(m);}
 // the airport's gates look out on real aeroplanes: they are building-layer pieces (airportPlan.js apronView), so inside the terminal that one layer stays on
 // (a mansion that is open to its own lot, Dion's: his terrace, the water, the court on the roof are that layer too, and the ground outside stays as it is)
@@ -329,19 +333,26 @@ const cam={yaw:0,pitch:.95,dist:34,tx:25,ty:1,tz:-3,min:2.5,max:150,sx:25,sy:1,s
 // the estates' buildings too (chapel, Wayne Manor, the mansion, the keep), roofs included: the camera keeps clear of them
 const camClear=new CamClear();let camLots=null;const CAM_LOTS=()=>camLots&&camLots.n===world.lots.length?camLots:(camLots=[...world.lots,...PLACE_LOTS],camLots.n=world.lots.length,camLots);
 // every zoom goes through here. Held in by a building, zooming in starts from where the camera really is, not from where it would like to be
-// The camera is his (owner, 2026-12-24: "i should be able to go anywhere with the camera"). The moment he turns, tilts, zooms or drags it, it carries on from exactly what is on
-// screen and no building moves it; only walking on for a while without touching it lets it find its own way round walls again. Free camera (V, or R3 on the controller): the move
-// keys or left stick fly the view anywhere in the place he is in, E / Q or the d-pad up and down.
-const PMIN=-1.1,PMAX=1.5;cam.w=1;cam.ph=0;cam.fly=false;cam.mineT=-9;
-function mine(){cam.mineT=t;if(cam.mine||drive&&drive.driving||P.mode!=='city')return;cam.mine=true;if(cam.w>.01&&cam.shown!=null&&cam.shown<cam.dist-.05){cam.wish=cam.dist;cam.dist=cam.zd=cam.shown;cam.wishTo=cam.dist;}if(cam.w>.01&&cam.shownP!=null)cam.pitch=cam.shownP;cam.w=0;}
+// The camera has no barriers (owner, 2026-12-24: "the camera fix is being able to go wherever on the map, no barrier"): dragged, it goes anywhere on the whole map, out of any
+// house or the office, over the sea, the Marches and the Savage Land, and what is under it is drawn. Once he has touched it no building moves it. Walking on, or ◎, brings it
+// back. Nothing else about the camera was asked for: no new keys, no new modes. Free camera (V, or R3) is as it was.
+const PMIN=-1.1,PMAX=1.5;cam.w=1;cam.ph=0;cam.fly=false;cam.out=false;cam.mineT=-9;
+const view=()=>cam.out?'city':P.mode;   // what the camera is looking at: he may be indoors while it is outside
+function mine(){cam.mineT=t;if(cam.mine||P.mode!=='city')return;cam.mine=true;if(cam.w>.01&&cam.shown!=null&&cam.shown<cam.dist-.05){cam.wish=cam.dist;cam.dist=cam.zd=cam.shown;cam.wishTo=cam.dist;}if(cam.w>.01&&cam.shownP!=null)cam.pitch=cam.shownP;cam.w=0;}
 function turnBy(dy,dp){mine();cam.yaw+=dy;cam.pitch=clamp(cam.pitch+dp,PMIN,PMAX);}
 function loosen(){if(cam.loose)return;mine();cam.loose=true;cam.px=cam.tx;cam.pz=cam.tz;cam.ph=0;}
-// how far it may go: the whole of the place he is in, and all round and over a house or the office
-function holdView(ox,oz){if(P.mode==='city'){cam.px=clamp(cam.px,-2550,2950);cam.pz=clamp(cam.pz,-2800,1900);const A=areaAt(cam.px,cam.pz)||area;if(A!==area&&(APART.has?APART.has(A)||APART.has(area):APART.includes(A)||APART.includes(area))){cam.px=ox;cam.pz=oz;}}   // the whole map, wherever he stands; only the two lands that are not on it stay to themselves
-  else if(P.mode==='home'&&home.bounds){const [x0,z0,x1,z1]=home.bounds();cam.px=clamp(cam.px,x0-12,x1+12);cam.pz=clamp(cam.pz,z0-12,z1+12);}else{cam.px=clamp(cam.px,P.x-60,P.x+60);cam.pz=clamp(cam.pz,P.z-60,P.z+60);}}
-function flyBy(lx,ly,up,fast,dt){if(!lx&&!ly&&!up)return;loosen();const v=Math.max(7,cam.dist*.85)*(fast?2.6:1)*dt,s=Math.sin(cam.yaw),c=Math.cos(cam.yaw),ox=cam.px,oz=cam.pz;cam.px+=(c*lx+s*ly)*v;cam.pz+=(-s*lx+c*ly)*v;cam.ph=clamp(cam.ph+up*v*.7,P.mode==='city'?-30:-3,P.mode==='city'?320:30);holdView(ox,oz);}
+// how far it may go: the whole map. Past the walls of a house or the office it is outside, over the front door
+const MAPBOX=AREA_IDS.reduce((m,id)=>{const b=AREAS[id].box;return [Math.min(m[0],b[0]),Math.min(m[1],b[1]),Math.max(m[2],b[2]),Math.max(m[3],b[3])];},[-2550,-2800,2950,1900]);
+function holdView(){if(view()!=='city'&&!(hb&&hb.on)&&!busy){const [x0,z0,x1,z1]=P.mode==='home'&&home.bounds?home.bounds():[P.x-32,P.z-32,P.x+32,P.z+32];
+    if(cam.px<x0-9||cam.px>x1+9||cam.pz<z0-9||cam.pz>z1+9)lookOut();}
+  if(view()==='city'){cam.px=clamp(cam.px,MAPBOX[0]-300,MAPBOX[2]+300);cam.pz=clamp(cam.pz,MAPBOX[1]-300,MAPBOX[3]+300);}}
+function outside(on){sky.setOutdoor(on||P.mode==='city');sky.setInterior(!on&&P.mode==='office');amen.setMode(on?'city':P.mode,P.home);places.setMode(on?'city':P.mode);
+  if(P.mode==='home'&&home){for(const o of home.meshes)o.visible=!on;for(const l of home.lights)l.visible=!on;if(home.inside)home.inside(!on);}cityShown(on?'city':P.mode);}
+function lookOut(){const d=doorNow()||P;cam.out=true;cam.ph=0;cam.px=cam.sx=d.x;cam.pz=cam.sz=d.z;cam.sy=cam.ty=groundY(d.x,d.z)+1;cam.dist=cam.zd=Math.max(cam.dist,30);outside(true);showAreas();status('Outside. ◎ brings the camera back in.',2200);}
+function lookIn(){if(!cam.out)return;cam.out=false;outside(false);showAreas();cam.dist=cam.zd=P.mode==='home'?14:26;cam.tx=P.x;cam.tz=P.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
+function flyBy(lx,ly,up,fast,dt){if(!lx&&!ly&&!up)return;loosen();const v=Math.max(7,cam.dist*.85)*(fast?2.6:1)*dt,s=Math.sin(cam.yaw),c=Math.cos(cam.yaw);cam.px+=(c*lx+s*ly)*v;cam.pz+=(-s*lx+c*ly)*v;cam.ph=clamp(cam.ph+up*v*.7,view()==='city'?-30:-3,view()==='city'?320:30);holdView();}
 function setFly(on){if(on&&(busy||drive.driving||fights()||playing()||(hb&&hb.on)))return;if(on){loosen();cam.fly=true;P.path=null;status('🎥 Free camera. Move keys or left stick to go anywhere, E and Q or ↑ ↓ for height. V or R3 to come back.',5200);}else{follow0();status('Back to him.',1200);}}
-function zoomBy(f){mine();const at=f<1&&cam.shown!=null&&cam.shown<cam.dist-.3?cam.shown:cam.dist;if(at!==cam.dist)cam.zd=at;cam.dist=clamp(at*f,cam.min,P.mode==='city'&&!(drive&&drive.driving)?620:cam.max);camClear.release();}
+function zoomBy(f){mine();const at=f<1&&cam.shown!=null&&cam.shown<cam.dist-.3?cam.shown:cam.dist;if(at!==cam.dist)cam.zd=at;cam.dist=clamp(at*f,cam.min,view()==='city'&&!(drive&&drive.driving)?620:cam.max);camClear.release();}
 function placeCamera(dt,snap){if(window.__shotCam){const c=window.__shotCam;camera.position.set(c[0],c[1],c[2]);camera.lookAt(c[3],c[4],c[5]);return;}   // pictures only (photo scripts)
 if(fights()&&fights().eye(dt))return;if(labScene.on&&labScene.eye(dt)){CUT.uOn.value=0;CUT.uWall.value=0;return;}
 const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.sy)*k;cam.sz+=(cam.tz-cam.sz)*k;
@@ -352,21 +363,21 @@ const k=snap?1:1-Math.exp(-7*dt);cam.sx+=(cam.tx-cam.sx)*k;cam.sy+=(cam.ty-cam.s
   // Out in the city buildings stay solid (owner, 2026-12-12: "when I go behind stuff whatever is supposed to cover me turns
   // see-through, I don't like that"): the camera comes in front of whatever is between it and him instead. Inside a walk-in
   // place (chapel, Wayne Manor, the keep) the cutaway stays, the way The Sims drops the walls.
-  const inside=P.mode==='city'&&places.zone('city',P.x,P.z)==='chapel';
+  const inside=!cam.out&&view()==='city'&&places.zone('city',P.x,P.z)==='chapel';
   // the chapel roof (the *_hc meshes) lifts off while he is inside it
   // (and the villa's upper storey _hv, the chapel's roof _hc); one suffix per building so the others stay whole in the distance
   { const suf=wallsNow(dt,inside?places.zone('city',P.x,P.z):null).lift;if(suf!==cam.hiOff){cam.hiOff=suf;scene.traverse(o=>{if(o.isMesh&&/^place-.*_h[ivc]$/.test(o.name))o.visible=!suf||!o.name.endsWith(suf);});}}
   // camClear.js: smooth all the way round, and turning never moves it back out by itself
-  if(P.mode==='city'&&!inside){const ox=cam.tx-(cam.px0??cam.tx),oz=cam.tz-(cam.pz0??cam.tz),mv=P.moving||!!(drive&&drive.driving&&drive.car&&Math.abs(drive.car.v)>.5)||ox*ox+oz*oz>1e-6;cam.px0=cam.tx;cam.pz0=cam.tz;
-    const gone=wallsW.dropped,r=camClear.step(dt,gone.length?CAM_LOTS().filter(l=>!gone.some(g=>g===l||(g.x0===l.x0&&g.z0===l.z0))):CAM_LOTS(),cam.sx,cam.sy,cam.sz,cam.yaw,pitch,dist,{snap,moving:mv,low:!!(drive&&drive.driving)}),car=!!(drive&&drive.driving);if(car)cam.mine=false;else if(cam.mine&&!cam.loose&&P.moving&&t-cam.mineT>3){cam.mine=false;if(cam.wish&&cam.dist===cam.wishTo)cam.dist=cam.wish;cam.wish=0;}
+  if(view()==='city'&&!inside){const ox=cam.tx-(cam.px0??cam.tx),oz=cam.tz-(cam.pz0??cam.tz),mv=P.moving||!!(drive&&drive.driving&&drive.car&&Math.abs(drive.car.v)>.5)||ox*ox+oz*oz>1e-6;cam.px0=cam.tx;cam.pz0=cam.tz;
+    const gone=wallsW.dropped,r=camClear.step(dt,gone.length?CAM_LOTS().filter(l=>!gone.some(g=>g===l||(g.x0===l.x0&&g.z0===l.z0))):CAM_LOTS(),cam.sx,cam.sy,cam.sz,cam.yaw,pitch,dist,{snap,moving:mv,low:!!(drive&&drive.driving)}),car=!!(drive&&drive.driving);if(car&&!drive.held&&!cam.loose)cam.mine=false;
     cam.w=cam.mine||cam.loose?0:snap||car?1:cam.w+(1-cam.w)*(1-Math.exp(-1.6*dt));const w=cam.w;if(w>0&&(r.dist<dist-.001||r.pitch>pitch+.001)){dist+=(r.dist-dist)*w;pitch+=(r.pitch-pitch)*w;calc();}cam.shown=dist;cam.shownP=pitch;}else{camClear.reset();cam.shown=cam.shownP=null;}
   // never under the ground: held just over it, the view looks up instead, so he can see the tops of the towers
-  let up=0;{const f=P.mode==='city'?groundY(cx,cz)+.45:pitch<.15?floorY()+.45:-1e9;if(cy<f){up=Math.max(0,f-cy);cy=f;}}
-  if(typeof drive!=='undefined'&&drive.hoodCam&&P.mode==='city'){const c=drive.car,s=Math.sin(c.yaw),q=Math.cos(c.yaw),y=groundY(c.x,c.z)+1.24;camera.position.set(c.x+s*.42,y,c.z+q*.42);camera.lookAt(c.x+s*.42-Math.sin(cam.yaw)*10,y+.1-Math.sin(cam.pitch)*10,c.z+q*.42-Math.cos(cam.yaw)*10);return;}
-  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9)+up,cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(P.mode==='home'&&!home.cutaway)||(P.mode==='city'&&!inside)?0:1;setLots(wallsW,WALLS?WALLS.mode:1,camera.position);setWallMap(P.mode==='home'&&home.wallMap?home.wallMap():P.mode==='office'&&office.wallMap?office.wallMap():null,P.mode==='home'?home.ox:0,P.mode==='home'?home.oz:0);if(P.mode==='home'&&home.view)home.view(camera.position.y);
+  let up=0;{const f=view()==='city'?groundY(cx,cz)+.45:pitch<.15?floorY()+.45:-1e9;if(cy<f){up=Math.max(0,f-cy);cy=f;}}
+  if(typeof drive!=='undefined'&&drive.hoodCam&&view()==='city'){const c=drive.car,s=Math.sin(c.yaw),q=Math.cos(c.yaw),y=groundY(c.x,c.z)+1.24;camera.position.set(c.x+s*.42,y,c.z+q*.42);camera.lookAt(c.x+s*.42-Math.sin(cam.yaw)*10,y+.1-Math.sin(cam.pitch)*10,c.z+q*.42-Math.cos(cam.yaw)*10);return;}
+  camera.position.set(cx,cy,cz);camera.lookAt(cam.sx,cam.sy+(cam.sy>20?.4:.9)+up,cam.sz);CUT.uA.value.copy(camera.position);CUT.uB.value.set(cam.sx,cam.sy+.4,cam.sz);CUT.uOn.value=(view()==='home'&&!home.cutaway)||(view()==='city'&&!inside)?0:1;setLots(wallsW,WALLS?WALLS.mode:1,camera.position);setWallMap(view()==='home'&&home.wallMap?home.wallMap():view()==='office'&&office.wallMap?office.wallMap():null,view()==='home'?home.ox:0,view()==='home'?home.oz:0);if(view()==='home'&&home.view)home.view(camera.position.y);
   // inside a home the walls follow the walls button (Sims up / cutaway / down) and nothing else is dithered away
-  if(P.mode==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=labScene.on?0:WALLS?WALLS.mode:1;CUT.uFloor.value=viewY();const kb=home.keepBoxes?home.keepBoxes():[];
-    CUT.uKeep.value.forEach((v,i)=>{const b=kb[i];if(b)v.set(b[0],b[1],b[2],b[3]);else v.set(0,0,0,0);});}else{const m=WALLS?WALLS.mode:1;CUT.uWall.value=P.mode==='city'&&!inside&&m<2?0:m;CUT.uFloor.value=baseY();CUT.uKeep.value.forEach(v=>v.set(0,0,0,0));}}
+  if(view()==='home'&&home.cutaway){CUT.uOn.value=0;CUT.uWall.value=labScene.on?0:WALLS?WALLS.mode:1;CUT.uFloor.value=viewY();const kb=home.keepBoxes?home.keepBoxes():[];
+    CUT.uKeep.value.forEach((v,i)=>{const b=kb[i];if(b)v.set(b[0],b[1],b[2],b[3]);else v.set(0,0,0,0);});}else{const m=WALLS?WALLS.mode:1;CUT.uWall.value=view()==='city'&&!inside&&m<2?0:m;CUT.uFloor.value=baseY();CUT.uKeep.value.forEach(v=>v.set(0,0,0,0));}}
 // at someone's front door: low and close behind him; null = back to how he had it
 let doorCam=null;function doorView(d){if(d){if(!doorCam)doorCam={pitch:cam.pitch,dist:cam.dist};cam.loose=false;cam.yaw=d.out>0?.35:Math.PI+.35;cam.pitch=.3;cam.dist=9;camClear.reset();}else if(doorCam){cam.pitch=doorCam.pitch;cam.dist=doorCam.dist;doorCam=null;}}
 // the walls that are down where he is (wallsOff.js); looked at again a few times a second, or at once when he changes place or presses the button
@@ -935,7 +946,7 @@ function act(k,it){if(k==='exit'&&it.to==='savage')return toSavage();if(k==='lak
 const APP_OF={stephanie_lab:'lab'};
 function openPlace(key){const r=ROUTES[key];if(!r)return;if(openRoute(r.route,r.params))status('Opening '+r.what+'…',1800);else status(r.name+' opens '+r.what+' — that works inside the Empire OS app.',4200);}
 let boardFocus=0;var hb=null;
-function handleTap(px,py){if(hb&&hb.on)return hb.tap(px,py);if(fights())return;if(busy||socialBusy||(play&&play.car.driving)||(tennis&&tennis.on))return;if(pie.open){pie.close();return;}closeDialogue(false);if(swim.on)return swimTap(px,py);if(lake&&lake.on){const h=planeHit(px,py,-1.2);if(h&&lake.tap(h.x,h.z)){ring.position.set(h.x,-1.14,h.z);ring.material.opacity=1;ring.scale.setScalar(1);}return;}if(fort&&fort.on)return;if(beach&&beach.on)return;if(doomP&&doomP.on)return doomP.tap(px,py);if(hoops&&hoops.on&&hoops.bar)return;if(golf&&golf.on&&(golf.bar||golf.sw||golf.fly))return;
+function handleTap(px,py){if(cam.out){status('◎ brings the camera back to him.',1800);return;}if(hb&&hb.on)return hb.tap(px,py);if(fights())return;if(busy||socialBusy||(play&&play.car.driving)||(tennis&&tennis.on))return;if(pie.open){pie.close();return;}closeDialogue(false);if(swim.on)return swimTap(px,py);if(lake&&lake.on){const h=planeHit(px,py,-1.2);if(h&&lake.tap(h.x,h.z)){ring.position.set(h.x,-1.14,h.z);ring.material.opacity=1;ring.scale.setScalar(1);}return;}if(fort&&fort.on)return;if(beach&&beach.on)return;if(doomP&&doomP.on)return doomP.tap(px,py);if(hoops&&hoops.on&&hoops.bar)return;if(golf&&golf.on&&(golf.bar||golf.sw||golf.fly))return;
   if(build&&build.tap(px,py))return;
   const pid=pickPersona(px,py);if(pid){selectPersona(pid);return;}
   const act0=pickActor(px,py);if(act0){talkToActor(act0);return;}
@@ -1092,7 +1103,7 @@ function personaMenu(id){const a=AI[id],p=PERSONAS[id];{const d={who:`${p.name} 
 let t=0,busy=false;
 const timers=[];function later(fn,ms){timers.push({at:t+ms/1000,fn});}
 const pie=new Pie(document.body);let socialBusy=null,stand=null;   // the pie menus and the social scene in progress (below)
-function setMode(m){closeDialogue();endSocial();releasePartner();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;if(h.inside)h.inside(v);}amen.setMode(m,P.home);
+function setMode(m){cam.out=false;cam.fly=false;closeDialogue();endSocial();releasePartner();cam.loose=false;sky.setOutdoor(m==='city');if(talk)talk.close();P.mode=m;sky.setInterior(m==='office');hint();const off=m==='office',hm=m==='home';for(const [hid,h] of Object.entries(homes)){const v=hm&&hid===P.home;for(const o of h.meshes)o.visible=v;for(const l of h.lights)l.visible=v;if(h.inside)h.inside(v);}amen.setMode(m,P.home);
   places.setMode(m);cityShown(m);if(off)cam.dist=26;if(m==='city')cam.dist=34;if(hm)cam.dist=14;if(m==='cave')cam.dist=30;}
 function rideUp(){if(busy)return;closeDialogue();busy=true;status('Elevator going up…',3200);P.path=null;
   // 0-1.4s: camera rises along the tower, fade at 1.5s, switch, then zoom into the office
@@ -1273,16 +1284,16 @@ function climbStep(dt){const C=P.climb;let left=(C.i<C.pts.length-2&&C.i>0?1.25:
   if(C.i>=C.pts.length-1){const then=C.then;P.climb=null;P.climbY=null;home.setFloor(C.to);const nn=home.nav.nearest(P.x,P.z,6);if(nn){P.x=nn[0];P.z=nn[1];}busy=false;status(C.up?'Upstairs.':'Downstairs.',1400);if(then)then();}}
 function leaveHome(){if(busy)return;if(home.exit){busy=true;fadeTo(1,500);later(()=>{setMode('city');const e=home.exit;P.x=e.x;P.z=e.z;P.yaw=e.yaw||0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);return;}
   busy=true;fadeTo(1,500);later(()=>{setMode('city');const dn=P.home==='dion';P.x=dn?DION_HOUSE.door[0]:HOUSE.door[0];P.z=dn?DION_HOUSE.door[1]-2.6:HOUSE.door[1]+2.4;P.yaw=dn?Math.PI:0;P.path=null;snapCam();fadeTo(0,600);busy=false;},650);}
-function snapCam(){cam.loose=false;cam.fly=false;cam.mine=false;cam.w=1;cam.wish=0;cam.ph=0;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
+function snapCam(){lookIn();cam.loose=false;cam.fly=false;cam.mine=false;cam.w=1;cam.wish=0;cam.ph=0;const t=P;cam.tx=t.x;cam.tz=t.z;cam.ty=baseY()+1;cam.sx=cam.tx;cam.sy=cam.ty;cam.sz=cam.tz;}
 
 // ---- input
 const ptrs=new Map();let drag=null,downAt=0,prevDown=null;const two=new TwoFingers();
 // Free camera (owner, 2026-12-13: "I don't like how the camera is locked on me, I should be able to go wherever with the
 // camera"): one finger drags the view around (the camera stops following him until ◎ or a new place), two fingers pinch to
 // zoom, twist to turn and slide up/down to tilt; with a mouse, left-drag moves, right-drag turns. cam.px/pz = where it looks.
-function panBy(dx,dy){loosen();const k=cam.dist*.0021,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),ox=cam.px,oz=cam.pz;
-  cam.px+=(-cy*dx-sy*dy)*k;cam.pz+=(sy*dx-cy*dy)*k;if(hb&&hb.on)return hb.bound();holdView(ox,oz);}
-function follow0(){cam.loose=false;cam.fly=false;cam.mine=false;if(cam.wish&&cam.dist===cam.wishTo)cam.dist=cam.wish;cam.wish=0;if(cam.pitch<.2)cam.pitch=.35;camClear.release();if(P.mode==='home'&&home.setView)home.setView(null);}
+function panBy(dx,dy){loosen();const k=cam.dist*.0021,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);
+  cam.px+=(-cy*dx-sy*dy)*k;cam.pz+=(sy*dx-cy*dy)*k;if(hb&&hb.on)return hb.bound();holdView();}
+function follow0(){lookIn();cam.loose=false;cam.fly=false;cam.mine=false;if(cam.wish&&cam.dist===cam.wishTo)cam.dist=cam.wish;cam.wish=0;if(cam.pitch<.2)cam.pitch=.35;camClear.release();if(P.mode==='home'&&home.setView)home.setView(null);}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{try{canvas.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});downAt=performance.now();
   if(hb&&hb.on&&hb.drag&&ptrs.size>1){hb.drag=null;if(hb.held)hb.let();hb.draw0=hb.draw1=hb.pull=null;hb.marks();}   // a second finger is the camera
@@ -1664,7 +1675,7 @@ addEventListener('keydown',e=>{const k=WALKK[e.code];if(!k||e.ctrlKey||e.metaKey
 addEventListener('keyup',e=>{const k=WALKK[e.code];if(k)wasd[k]=false;});addEventListener('blur',()=>{for(const k in wasd)wasd[k]=false;});
 const flyK={};addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((e.target&&e.target.tagName)||'')||(e.target&&e.target.isContentEditable)||pie.open||dlgOpen||padLayers().some(shown))return;if(e.code==='KeyV'&&!e.repeat)setFly(!cam.fly);else if(cam.fly&&(e.code==='KeyE'||e.code==='KeyQ')){flyK[e.code]=1;e.stopImmediatePropagation();}else if(cam.fly&&e.code==='Escape'&&!e.repeat){setFly(false);e.stopImmediatePropagation();}},true);addEventListener('keyup',e=>{delete flyK[e.code];});addEventListener('blur',()=>{delete flyK.KeyE;delete flyK.KeyQ;});
 function wasdStep(dt){const lx=(wasd.r?1:0)-(wasd.l?1:0),ly=(wasd.d?1:0)-(wasd.u?1:0);if(cam.fly){if(!cam.loose)cam.fly=false;else if(!padLayers().some(shown))flyBy(lx,ly,(flyK.KeyE?1:0)-(flyK.KeyQ?1:0),wasd.s,dt);return;}if(!lx&&!ly||busy||drive.driving||(hb&&hb.on)||(lake&&lake.on)||(fort&&fort.on)||(beach&&beach.on)||(tennis&&tennis.on)||(doomP&&doomP.on)||fights()||padLayers().some(shown))return;
-  cam.loose=false;const L=Math.hypot(lx,ly),x=P.x,z=P.z;padWalk(lx/L,ly/L,!wasd.s,dt,ly>0);}
+  if(cam.loose)follow0();const L=Math.hypot(lx,ly),x=P.x,z=P.z;padWalk(lx/L,ly/L,!wasd.s,dt,ly>0);}
 function padUse(){if(lake&&lake.on){lake.press();later(()=>lake.release(),lake.pw?700:260);return;}if(fort&&fort.on)return fort.press();if(beach&&beach.on){beach.press();later(()=>beach.release(),beach.mode==='toss'?430:beach.mode==='volley'?700:560);return;}if(doomP&&doomP.on){doomP.press();later(()=>doomP.release(),500);return;}if(tennis&&tennis.on)return tennis.press();let best=null,bd=2.8;for(const it of interactables()){const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<bd){bd=d;best=it;}}
   if(best&&!(drive.beside(2.8)&&bd>1.6))return hitThing(best);if(drive.beside())return drive.toggle();if(P.mode==='city'&&crowd&&crowd.list){let n=null,nd=2.6;for(const q of crowd.list){if(q.hidden)continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<nd){nd=d;n=q;}}if(n)return talkToNpc(n);}
   status('Nothing to use here. Walk up to something or someone and press ✕.',2200);}
@@ -1682,8 +1693,10 @@ const gamepad=new Gamepad({game:()=>{const G=playing();return G&&!G.fight?G:null
 // the street cars are only placed and drawn where the camera can see them (people.js update): a third of them, most of the time
 const _carM=new THREE.Matrix4(),_carF=new THREE.Frustum();
 // building: time stands still. Only the view, what streams in round it and the controller go on
-function buildStep(dt){t+=dt;clock.t=t;gamepad.update(dt);streamT-=dt;if(streamT<=0){streamT=.25;if(P.mode==='city'&&!busy)showAreas();propDetail(camera);stream.near(P.x,P.z);stream.near(cam.px,cam.pz);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);}cam.tx=cam.px;cam.tz=cam.pz;cam.ty=viewY()+.6;lvSync();}
+function buildStep(dt){t+=dt;clock.t=t;gamepad.update(dt);streamT-=dt;if(streamT<=0){streamT=.25;if(view()==='city'&&!busy)showAreas();propDetail(camera);stream.near(P.x,P.z);stream.near(cam.px,cam.pz);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);}cam.tx=cam.px;cam.tz=cam.pz;cam.ty=viewY()+.6;lvSync();}
 let clockWas='';
+function looseEye(){cam.tx=cam.px;cam.tz=cam.pz;const far=view()==='city'?clamp((Math.hypot(cam.px-P.x,cam.pz-P.z)-60)/160,0,1):0,own=view()!=='city'?floorY():cam.out?groundY(cam.px,cam.pz):P.y;cam.ty=(cam.out||!far?own:lerp(own,Math.max(0,groundY(cam.px,cam.pz)),far))+1+cam.ph;
+  const at=areaAt(cam.px,cam.pz),Q=at==='savage'?wild:at==='marches'?quest:null;if(Q&&Q.land&&Q.land.built&&view()==='city'&&!Q.on)Q.land.update(1/60,cam.px,cam.pz,sky.s?sky.s.night:0);}   // near him at his height, far off at the height of the land there
 function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void gamepad.update(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);}doer.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
@@ -1691,7 +1704,7 @@ function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void game
   if(P.mode==='city'){inKey='';outAt=outAt||{};outAt.x=P.x;outAt.z=P.z;}drive.update(dt);side.update(dt);labScene.update(dt);miniMap.update(dt);   // his car (drive.js) and patrols / lab experiments (side.js)
   if(drive.driving&&!cars.sim.hisDriving&&drive.car)cars.sim.letHimOut([drive.car.x,drive.car.z,drive.car.yaw]);cars.sim.hisDriving=!!drive.driving;cars.sim.his=drive.owners().map(id=>drive.raw(id)).filter(c=>c&&isFinite(c.x)&&!c.garage).map(c=>[c.x,c.z,c.yaw||0]);   // nobody parks him in
   if(!cars.sim.where)cars.sim.where=()=>{const h=P.mode==='city'&&drive.body();return P.mode==='city'?[P,h&&h.o]:[];};
-  streamT-=dt;if(streamT<=0){streamT=.25;if(P.mode==='city'&&!busy)showAreas();indoorTick();propDetail(camera);if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.lakeHomes&&area==='lakeside')world.lakeHomes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);pools.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
+  streamT-=dt;if(streamT<=0){streamT=.25;if(view()==='city'&&!busy)showAreas();indoorTick();propDetail(camera);if(build)build.tick();if(world.homes)world.homes.update(camera.position.x,camera.position.z);if(world.lakeHomes&&area==='lakeside')world.lakeHomes.update(camera.position.x,camera.position.z);if(world.facadeKit)world.facadeKit.update(camera.position.x,camera.position.z);cars.view(camera.position.x,camera.position.z);street.view(camera.position.x,camera.position.z);street.update();marina.view(camera.position.x,camera.position.z);fronts.view(camera.position.x,camera.position.z);neon.view(camera.position.x,camera.position.z);pools.view(camera.position.x,camera.position.z);neon.update();bridges.view(camera.position.x,camera.position.z);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);stream.update([[P.x,P.z],[camera.position.x,camera.position.z]],.25);sweepT=(sweepT||0)+1;if(sweepT%4===0)split.sweep();}for(let i=timers.length-1;i>=0;i--){if(timers[i].at<=t){const f=timers[i].fn;timers.splice(i,1);f();}}
   $('hint').style.display=(selected||dlgOpen)?'none':'block';life.tick(sky.hour,dt);P.speed=life.me.needs.energy<15?3.5:4.6;life.me.pos=herePos();if(resumeRef)resumeRef.tick(dt);wasdStep(dt);updatePlayer(dt);if(knock&&knock.step(dt)){P.moving=false;player.position.set(P.x,P.y+(P.lift||0),P.z);}talkHold.tick(P,talkOn(),dt);if(dlgOpen&&talkHold.active){const hp=talkHold.pos();if(hp&&Math.hypot(hp[0]-P.x,hp[1]-P.z)>8)closeDialogue();}updateOther(dt);updateStand(dt);ui.tick(dt);play.update(dt,t);updatePersonas(dt);if(P.mode==='city'){crowd.update(dt,t);if(residents)residents.update(dt,camera,groundY);}if(simPeople)simPeople.update(dt,camera,{area,mode:P.mode,home:P.home});lodFigures();if(P.mode==='city'){// the traffic knows the clock, him (on foot or in his car) and the people walking near the road
     tidyT-=dt;if(tidyT<=0){tidyT=2;drive.tidy();}
     const T=cars.sim;T.hour=sky.hour;T.blockers.length=0;const hb=crashStep(dt);if(!drive.driving)T.blockers.push({x:P.x,z:P.z,r:.5,walk:true});
@@ -1704,7 +1717,7 @@ function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void game
   if(chatFocus){cam.tx=chatFocus.x();cam.tz=chatFocus.z();cam.dist=Math.min(cam.dist,11);}   // speaking: the persona in frame
   // he moved the camera: it stays put, at HIS height (owner, 2026-12-19: "buildings should never have my camera going up and down…
   // it needs to stay at my character level"; it used to jump to the roof of whatever building it was over, heightAt)
-  else if(cam.loose){cam.tx=cam.px;cam.tz=cam.pz;cam.ty=(P.mode==='city'?P.y:floorY())+1+cam.ph;}
+  else if(cam.loose)looseEye();
   else if(!selected||P.mode!=='office'){cam.tx=P.x;cam.tz=P.z;cam.ty=(offFloor(viewFl())?viewY():P.y)+1;}else{const a=AI[selected];cam.tx=a.x;cam.tz=a.z;cam.ty=OFFY+1;}
   if(selected&&(P.mode==='office'||AI[selected].state==='follow')){const a=AI[selected];selRing.position.set(a.x,(a.state==='follow'?a.y:OFFY)+.1,a.z);}
   if(boardFocus>0){boardFocus-=dt;cam.tx=office.boardPos.x;cam.tz=office.boardPos.z;cam.ty=OFFY+1.8;cam.dist=Math.min(cam.dist,12);if(boardFocus<=0)recenter();}
@@ -1825,7 +1838,7 @@ function onHisCar(px,py){const c=drive.car;if(!c)return false;const s=Math.sin(c
   const mx=Math.max(4,(44-(x1-x0))/2),my=Math.max(4,(44-(y1-y0))/2);return px>x0-mx&&px<x1+mx&&py>y0-my&&py<y1+my;}
 {const tap0=handleTap;handleTap=(px,py)=>{if(onScreen(px,py))return;if(drive.driving&&!busy){closeDialogue(false);if(onHisCar(px,py)){pie.onClose=null;pie.show({x:px,y:py,title:'Your car',items:drive.ctl.menu()},it=>drive.ctl.pick(it.key));return;}drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
 // Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
-{const od=openDialogue;openDialogue=(d,onPick)=>od(side.dress(d),op=>side.pick(op)?{text:'',opts:[]}:onPick(op));}
+{const od=openDialogue;openDialogue=(d,onPick)=>od(side.dress(d),Object.assign(op=>side.pick(op)?{text:'',opts:[]}:onPick(op),{social:onPick&&onPick.social}));}
 let resumeRef=null;
 await life.load().catch(e=>console.warn('life load failed',e&&e.message));
 play.loaded();

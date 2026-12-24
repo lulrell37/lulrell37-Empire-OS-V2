@@ -956,3 +956,20 @@ Then (same night): "we use jackie as our person or one of our personas, you woul
 "i put a picture in drive this is my gotam outfit i should be able to change into. black glasses and a gas mask too. have it in the sui case and i can put it on when i go there"
 - modelled from his photo (photo stays in private-photos/, never committed); black glasses and a gas mask that go on and off; its own case in the Batcave with the
   family's suits; changed into there and when he goes to Gotham.
+
+## PLAYING THE LIVE GAME: HIS LIST (owner, 2026-12-24) [built and saved here, NOT published: needs his push]
+His words, then what was done. Publish only on a new yes. "mo apk": no APK for any of it.
+- "take off the on screen fight mechanics… im am going to control everthing fro my keyboard or controler": no fight buttons anywhere (`test-no-buttons.mjs`).
+- "i should be able to go anywhere with the camera": free camera (V, R3) flies over the whole map, places are drawn round it (`holdView`, `showAreas`, `test-cam-game.mjs`).
+- "still very laggy… i need everything we can do about lag done": still.js, ktx.js photos dropped once uploaded, packed interiors; Phone › Settings › Test how smooth it runs keeps the proof.
+- "wen i press car… it needs to get delivered to the nearest road": the car comes, he walks to it and gets in himself.
+- "why am i teleporting there. i should be abke to drive on the highway. no cutscense": no loading between places (only the Savage Land's boat and the Marches).
+- "no barriers on the grass", "No barriers at all": `land.js`; only water and real buildings stop him. Canyon Bridge to the houses on the far hills.
+- "if ii dont turn engine off when i get out car it should stay on": it does, lights too.
+- "player should not be able to walk throu car or other objects": `test-solid.mjs`.
+- "there should be no play as other charcaterr button in pie menu"; "i shouldent have to click social just to get to the real pie menu": both gone.
+- "reapir car doesnt work, says i only have $500… when i hae more": the game spends its own game cash, never his real wallet or bank; it says so now and his game card can pay the rest.
+- "game just randomly had a loading screen": the edge signs' trigger is gone; if the tablet runs out of memory the restart log now says where.
+- "every caracter shoud be playabel in my house holds. seperate from who ive played and evry person in the game": two lists in Households.
+- "what are these random staffs… the stck out the ground and say locations": the travel signs and job sign posts are gone (jobs are in the Life panel; only the Savage Land boat keeps its sign).
+- "gotahm waypoint not showing on mini map it says ti go somwhere else": one gold line the whole way by the real roads, pin on the place (`areaMap.js` country, `miniMap.js`, `test-waypoint.mjs`). Bay Road is new: there was no road to Gotham.

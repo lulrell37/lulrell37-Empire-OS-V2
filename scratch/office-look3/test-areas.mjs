@@ -1,6 +1,6 @@
 // node test-areas.mjs : the world is separate areas, Sims style (owner, 2026-12-13). Each area loads and is drawn alone (nothing of another
 // area drawn, its streamed zones not loaded), nothing can be walked between areas, and travel is a loading screen that puts him at the
-// destination's entrance and round-trips back. Light check only (AGENTS.md rule 5): ?q=low, a small window, state through window.__game,
+// destination's entrance and round-trips back. Since 2026-12-24 the land between them is open and a place's neighbours are drawn with it. Light check only (AGENTS.md rule 5): ?q=low, a small window, state through window.__game,
 // and a memory watchdog that kills the browser if it ever grows past WATCH_MB. SHOTS=1 also saves a small screenshot of each area.
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execSync} from 'child_process';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
@@ -21,18 +21,17 @@ await E('window.__game.pause(true);1');
 const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,university,port,lakeside,fort,beach,gothcity,savage,marches,latveria','seventeen areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
-let s=await shown();ok(s.area===S0&&s.v[S0]&&['city','suburbs','empirewood','chapel','latveria'].every(a=>a===S0||!s.v[a]),'starts in '+S0+' with only it drawn '+JSON.stringify(s.v));
+let s=await shown();ok(s.area===S0&&s.v[S0]&&['chapel','latveria','gotham','beach'].every(a=>a===S0||!s.v[a]),'starts in '+S0+', the far places not drawn '+JSON.stringify(s.v));
 const counts=await J(`const c={};for(const a of Object.keys(g.AREAS))c[a]=g.split.count(a);return c`);
 // the Savage Land and the Marches are walked in their own play modules, which build them when he gets there (test-savage.mjs, test-marches.mjs)
 const OWN=['savage','marches'];
 for(const a of IDS)if(!OWN.includes(a))ok(counts[a]>5,`${a} has its own meshes (${counts[a]})`);
 // nothing visible on screen belongs to another area: every visible mesh in the scene is in the current area or shared
-const leak=a=>J(`const bad=[];const box=new g.scene.children[0].constructor();g.scene.updateMatrixWorld(true);g.scene.traverseVisible(o=>{if(!o.isMesh||o.userData.areaShared)return;let p=o,ar=null;while(p){if(p.userData&&p.userData.isAreaSub){ar=p.userData.area;break;}p=p.parent;}if(ar&&ar!=='${a}')bad.push(o.name||o.type);});return bad.slice(0,5)`);
-ok((await leak(S0)).length===0,'no mesh of another area is drawn in '+S0);
 // the shared world (ground, river, far skyline) is not in any area; the city's own buildings are
-// ---- 2 nothing can be walked between areas
-const walks=await J(`const n=g.world.nav;const P=[[25,-3],[64,142.6],[-560,-449],[-1026,-761],[940,-2178],[2260,-148]];const r=[];for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++)if(i!==j)r.push(!!n.path(P[i][0],P[i][1],P[j][0],P[j][1]));return r`);
-ok(walks.every(x=>!x),'no walking route between any two areas (nav walls on every border)');
+// ---- 2 the way between areas
+// one open country (owner, 2026-12-24: "No barriers at all"): on foot or by road there is a way from anywhere to anywhere
+const walks=await J(`const m=g.miniMap,P=[[64,142.6],[-560,-449],[-1026,-761],[940,-2178],[2260,-148],[1070,239.8]],r=[];g.P.mode='city';for(const [x,z] of P){m.set({x,z,name:'t'});for(let i=0;i<4000&&!m.line&&!m.none;i++)m.update(.016);r.push(!!m.line);}m.clear();return r`);
+ok(walks.every(x=>x),'a way from downtown to every other place, nothing shut '+JSON.stringify(walks));
 const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
 for(const [k,v] of entries)if(!OWN.includes(k))ok(v,`${k}: its entrance is on open ground`);
 const exits=await J(`const n=g.world.nav;return g.TRAVEL&&window.__game.interactables?null:null`);
@@ -51,8 +50,7 @@ const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotha
 for(const id of TRIP){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
-  ok(v.length===1&&v[0]===id,`${id}: only ${id} is drawn (${v.join(',')})`);
-  ok((await leak(id)).length===0,`${id}: no mesh of another area drawn`);
+  {const near=await J(`return [...g.DRAWN]`);ok(v.includes(id)&&v.every(a=>near.includes(a))&&v.length<=5,`${id}: it and only its neighbours are drawn (${v.join(',')})`);}
   for(const o of IDS)if(o!==id){const n=await zonesLoaded(o);if(n)console.log(`  note: ${o} zones still loaded in ${id}: ${n} (unload after the 3 s grace)`);}
   if(process.env.SHOTS){await E('window.__game.render(.016,true);1');await b.shot(`out/area-${id}.png`);
     await E('(()=>{const g=window.__game;g.cam.dist=150;g.cam.pitch=.32;g.step(.016);g.render(.016,true);return 1})()');await b.shot(`out/area-${id}-wide.png`);await E('(()=>{const g=window.__game;g.cam.dist=34;g.cam.pitch=.95;return 1})()');}}
@@ -72,13 +70,10 @@ if(on('dion')){
 // the other playable character is only drawn in his own area
 await go('empirewood');const dv=await J(`return {dion:g.figs.dion.visible}`);ok(dv.dion,'Dion (at his house) is drawn in Empire Hills');
 await go('city');ok(!(await J(`return g.figs.dion.visible`)),'Dion is not drawn in the city');
-// edge signs take him on to the next area
-const ex=await J(`return g.interactables().filter(i=>i.k==='exit').map(i=>({to:i.to,go:i.go.join(),open:g.world.nav.at(i.go[0],i.go[1])}))`);
-ok(ex.length>=2&&ex.every(e=>e.open),'the city has edge signs on open ground: '+ex.map(e=>e.to+(e.open?'':' BLOCKED at '+e.go)).join(', '));
-const other=await J(`return g.interactables().filter(i=>g.areaAt(i.x,i.z)!==g.area).length`);ok(other===0,'only this area\'s doors and signs can be tapped');
-await J(`const e=g.interactables().find(i=>i.k==='exit'&&i.to==='suburbs');g.walkTo(e.go[0],e.go[1],()=>g.act('exit',e));return 1`);
-await JA(`for(let i=0;i<800&&g.area==='city';i++){g.step(.1);if(g.busy)await new Promise(r=>setTimeout(r,30));}for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
-{const w=await J(`return {hp:g.health&&g.health.of?g.health.of(g.P):null,P:{hp:g.P.hp,down:g.P.downT,fly:!!g.P.fly},x:+g.P.x.toFixed(1),z:+g.P.z.toFixed(1),path:(g.P.path||[]).length}`);ok((await at()).area==='suburbs','walking onto the bridge sign travels to the suburbs '+JSON.stringify(w));}
+// no travel signs (owner, 2026-12-24: "the stick out the ground and say locations"), and crossing the bridge on foot loads nothing and moves nobody
+ok(!(await J(`return g.interactables().filter(i=>i.k==='exit').length`)),'no travel signs in the city');
+const w=await JA(`const el=document.getElementById('areaLoad');let load=0,jump=0;g.setMode('city');const n=g.world.nav,a=n.nearest(0,60,12),c=n.nearest(0,130,12);g.P.x=a[0];g.P.z=a[1];g.step(.05);g.P.path=null;g.walkTo(c[0],c[1],()=>{});let lx=g.P.x,lz=g.P.z;for(let i=0;i<900&&g.P.path&&g.P.path.length;i++){g.step(.05);jump=Math.max(jump,Math.hypot(g.P.x-lx,g.P.z-lz));lx=g.P.x;lz=g.P.z;if(getComputedStyle(el).display!=='none')load++;if(i%40===0)await new Promise(r=>setTimeout(r,5));}return {area:g.area,load,jump:+jump.toFixed(2),z:Math.round(g.P.z)}`);
+ok(w.area==='suburbs'&&!w.load&&w.jump<1.5,'over the bridge on foot into the suburbs: no loading screen, no jump '+JSON.stringify(w));
 }
 if(on('cave')){
 // back home and in: the Batcave is under Wayne Manor above Gotham (2026-12-22), the lab under the mansion in Empire Hills
@@ -90,7 +85,7 @@ ok(['tower','home','wayne','chapel','latveria'].every(k=>mp.includes(k)),'the ph
 const was=(await at()).area;await E(`document.querySelector('#phone [data-go="latveria"]').click();1`);await adv(1);
 ok((await at()).area===was&&await E(`!!(window.__game.miniMap.way&&/Latveria/i.test(window.__game.miniMap.way.name))`),'tapping Latveria on the phone\'s Map sets a waypoint and moves nobody');
 // a stranger stranded on a border wall is moved off it (else they'd stand there for good)
-ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.nearest(p.x,p.z,2))`),'no one in the street crowd starts on a border wall');
+ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.nearest(p.x,p.z,2))`),'everyone in the street crowd starts on open ground');
 }
 if(on('twice')){
 // travel can't start twice at once, and a failure never leaves the game locked

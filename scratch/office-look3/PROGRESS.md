@@ -3,6 +3,8 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
+**The newest "Next step" is the LAST section of this file (2026-12-24 evening).**
+
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
@@ -1125,3 +1127,26 @@ A full `build.mjs` had been leaving out the manor family and their suits (`pack-
 **NO APK with that push (his word, 2026-12-24: "mo apk").** Check `build.yml` paths-ignore against the files going up, and put `[skip ci]` in the head commit of the push.
 **HIS ORDER 2026-12-24: "actually after gotham is complete, push what we have the continue".** So: finish the Gotham lists -> all checks -> push to `main` AND publish the city (`server/scripts/publish-city.sh`; a push alone
 changes nothing he sees) -> confirm it is live -> then go on with the apartments. This is his OK for that one push, at that point, not before and not for later work. Before pushing, look at what else is on the branch (`git diff --stat main`): `src/` starts a paid APK build, `server/` needs a redeploy; tell him.
+
+
+## Next step (current, 2026-12-24 evening; he said "save here, well continue later")
+
+**Nothing since the 12:03 PM publish is live.** Everything below is committed on this machine only (branch `fix/jarvis-ara-reliability`). Push and publish need a new yes from him. No APK.
+His list and quotes: REQUESTS.md, "PLAYING THE LIVE GAME: HIS LIST (owner, 2026-12-24)".
+
+**Rule learned today:** do only what he asked. He asked for a camera with no barrier; I added new keys, fight / car modes and more zoom, he stopped me and said "yes remove the extras, just the no barrier camera". They are removed.
+
+Done, not live: travel signs and job signs gone; waypoint line the whole way, Bay Road to Gotham; "Social…" first step gone (the side-job wrapper round `openDialogue` was dropping `onPick.social`); car repair wording; engine stays on; solid cars; everyone in Households; no on-screen fight buttons.
+
+1. **No-barrier camera** (`src/main.js`: `showAreas`, `holdView`, `lookOut` / `lookIn`, `looseEye`). Dragging goes anywhere, out of houses and the office, over the Marches and the Savage Land, and what is under it is drawn; touched once, no building moves it. V / R3, the keys and the zoom are as they were. `node test-cam-map.mjs foot` ALL PASS on this code. `map1`, `map2`, `corners`, `in 1`, `in 2` have NOT passed on this code: the earlier run failed because the test moved the camera before the drag began (NaN); the test now uses a real drag and was stopped mid-run. Run them, then rerun `test-cam-game.mjs`.
+2. Tests: `./run-all.sh "name.mjs" …` runs them one at a time into `out/all.txt`. Passed today: crash-game, cast 1, gamepad, wasd (the last two before the camera change). Failing or open:
+   - `test-social.mjs`: rerun, the fix was checked by hand only.
+   - `test-minimap.mjs`: the waypoint line is worked out over many frames now; the test waits only 20. Fix the test.
+   - `test-cast.mjs 2`: playing **doom** and **alien**: the body never came (body false). Not looked into; may be a real bug.
+   - `test-households.mjs`: "back as Mr. Burrus" and "🏠 Home walks to the front door" fail. Not looked into.
+   - `test-areas.mjs`: rewritten for the open map, never run.
+   - Not run: garage, resume, phone, life, contacts, solid, no-buttons water, gotham, savage, marches, lakeside, beach, fort, castle-game, faith-game, march-horse, spar, bat-spar, golf-game, tennis-game, crew, drive-across, drive-side-game.
+3. Fort Empire Road, driving "back" from (1143,-1238): the car gets stuck at the start; gate at (1180,-1236). Test placement or a real block, not known.
+4. Look at Jackie's, the castle and the lab inside again. More lag work if there is any left.
+5. Tell him plainly what is done, then ask for the push on its own line.
+6. Then the older list: Blackmere rock bake (`tools/city/gotham_marks.py`, uncommitted on purpose), pier boards shimmer, the black patch at the Batcave stair, villains' lairs, city apartments, home life, Savage Land, final build.
