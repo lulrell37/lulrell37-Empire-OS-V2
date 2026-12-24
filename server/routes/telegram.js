@@ -81,7 +81,7 @@ async function handleUpdate(personaId, bot, update) {
     const gc = require('../groupChat');
     if (await gc.setGroup(msg.chat)) await bot.sendMessage(msg.chat.id, `This is the Empire group now, Mr. Burrus. Every hand-off between the team shows up here as it happens. Talk to me here, name anyone to bring them in, or say "everyone" for the whole team.`, { log: false, voice: false }).catch(() => {});
   }
-  if (msg.media_group_id && mediaOf(msg)) return queueAlbum(personaId, bot, msg);
+  if (msg.media_group_id && (mediaOf(msg) || require('../sentFiles').isDoc(msg))) return queueAlbum(personaId, bot, msg);
   return handleMessages(personaId, bot, [msg]);
 }
 
@@ -264,7 +264,8 @@ async function handleMessages(personaId, bot, msgs) {
     return deliver(muted ? `${t}\n\n${muted}` : t);
   };
 
-  const voice = msg.voice || msg.audio;
+  const files = require('../sentFiles');
+  const voice = msg.voice || msg.audio || (msg.document && /^audio\//.test(msg.document.mime_type || '') ? msg.document : null);
   let text = typeof msg.text === 'string' ? msg.text.trim() : '';
   if (msgs.some(mediaOf)) {
     await bot.sendChatAction(chatId, msgs.some((m) => (mediaOf(m) || {}).kind === 'video') ? 'upload_video' : 'upload_photo');
@@ -276,6 +277,12 @@ async function handleMessages(personaId, bot, msgs) {
       await deliver(`Couldn't get a look at that: ${e.message}`);
       return;
     }
+  } else if (msgs.some(files.isDoc)) {
+    // A document (PDF, Word, Excel…): read, after his own words (server/sentFiles.js). It used to be dropped without a word.
+    await bot.sendChatAction(chatId, 'typing');
+    const got = await files.take(bot, msgs, personaId);
+    if (!got.block) { await deliver(`I couldn't read ${got.bad.length > 1 ? 'those files' : 'that file'}. ${got.bad.join('. ')}.`); if (!got.caption) return; }
+    text = [got.caption, got.block].filter(Boolean).join('\n\n');
   } else if (voice) {
     await bot.sendChatAction(chatId, 'typing');
     try {
@@ -320,11 +327,11 @@ async function handleMessages(personaId, bot, msgs) {
   }
 
   // He used Telegram's reply on an earlier message: tell the persona which one.
-  text = await withReplyContext(msg, personaId, text);
+  text = `${await withReplyContext(msg, personaId, text)}${files.pointer(msg.text)}`;
 
   // The same words sent twice inside ~90 s (a doubled voice note, a double tap) are answered once (server/turnQueue.js).
   const inGroupChat = require('../groupChat').isGroupChat(msg.chat);
-  if (!inGroupChat && !msgs.some(mediaOf) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
+  if (!inGroupChat && !msgs.some(mediaOf) && !msgs.some(files.isDoc) && require('../turnQueue').isRepeat(personaId, text)) { console.log(`tg ${personaId}: repeat of his last message, answered once`); return; }
   require('../newestWord').hear(text, personaId); // whatever is running hears it now, before any queue
   // Every reply goes out as both a voice note and text, however he wrote in.
   await bot.sendChatAction(chatId, 'record_voice');
@@ -481,4 +488,5 @@ async function araFromApp(text) {
 }
 module.exports.araFromApp = araFromApp;
 module.exports._araAwareTurn = araAwareTurn;
+module.exports._handleMessages = handleMessages;
 module.exports._setTurnFn = (f) => { turnFn = f || runPersonaTurn; };
