@@ -14,7 +14,7 @@ export const FAITH={
   power:{n:9,icon:'✝️',name:'Power over the Enemy',ref:'Luke 10:19',verse:'“I have given you authority… to overcome all the power of the enemy…”',does:'The dead and the cursed back away, weaker.',fp:22,cd:22},
   chariots:{n:10,icon:'🐎',name:'Chariots of Fire',ref:'2 Kings 6:17',verse:'“…the hills full of horses and chariots of fire…”',does:'They ride round you and through the enemy.',fp:44,cd:90}};
 export const ORDER=Object.keys(FAITH);
-const CURSED=new Set(['husk','hexer','aldric','warden','thorn']),BURNS=new Set(['fire','firework','storm']);
+const CURSED=new Set(['husk','hexer','aldric','warden','thorn','drowned','bogwitch','frozen','charred','ember','bones','bonepriest','ossguard','maren','brannoc','ysolt','ossian']),BURNS=new Set(['fire','ember','firework','storm']);
 export const LAST={shield:9,strength:13,wings:15,power:8,chariots:7},HOST_R=7.5,WAY=[14,2.8];
 export const cursed=e=>!!e&&(CURSED.has(e.kind)||!!(e.F&&e.F.cursed));
 // all of it is his from the start; it grows with him

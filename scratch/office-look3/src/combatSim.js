@@ -2,7 +2,7 @@
 // up in Latveria you gain new upgrades for armor and things"). Pure rules, no drawing: questPlay.js puts bodies on it, test-combat-sim.mjs plays it.
 // A fight is a list of fighters on flat numbers (x, z, yaw; forward = (sin yaw, cos yaw)). Each move is a real clip of the animation library with the
 // moment its blade is live, so what is seen is what hits. Nothing is ever lost for good: falling wakes him at the last brazier.
-import {powers,loose,shock,keepUp} from './doomPowers.js';import {ask,pour,keep,temper,fireproof,cower} from './faithPowers.js';
+import {WIDER,WIDER_MOVES,WIDER_SETS,WIDER_ARMS,widerTrick} from './marchFoes.js';import {powers,loose,shock,keepUp} from './doomPowers.js';import {ask,pour,keep,temper,fireproof,cower} from './faithPowers.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+PI)%(2*PI);return (a<0?a+2*PI:a)-PI;};
 // ---- moves: clips one after another [name, seconds, speed]; hit = when the blade is live, in seconds; go = metres forward over the swing
 export const MOVES={
@@ -96,6 +96,8 @@ export const FOES={
   aldric:{boss:1,name:'Aldric, the Ashen Castellan',title:'He held the abbey after everyone he held it for was gone.',hp:1750,dmg:50,poise:210,speed:2.7,see:26,xp:620,crowns:[160,220],reach:2.5,scale:1.12,look:'aldric',rest:[.7,1.7],phase:.5,moves:[['s12',4,0,3.0],['big',3,0,3.2],['lunge',3,3.6,7],['spin',2,0,2.8]],rage:[['slam',4,2,5]]},
   warden:{boss:1,name:'The Bell Warden',title:'Under the hill, something still rings the hours.',hp:3100,dmg:66,poise:330,speed:2.1,see:26,xp:980,crowns:[240,330],reach:2.9,scale:1.42,look:'warden',rest:[1,2.1],phase:.55,moves:[['big',5,0,3.6],['slam',4,1.5,5.5],['spin',2,0,3.4]],rage:[['lunge',4,4,8]]},
   thorn:{boss:1,name:'Mother Thorn',title:'The old fortress grew over her. She let it.',hp:3300,dmg:62,poise:230,speed:3.0,see:30,xp:1300,crowns:[300,420],reach:2.2,scale:1.06,look:'thorn',rest:[.6,1.4],keep:[0,7],phase:.5,moves:[['bolt',5,4,20],['s12',4,0,2.8],['lunge',3,3.4,7.4],['spin',2,0,2.6]],rage:[['volley',5,3,20]]}};
+// the wider Marches (marchFoes.js): the fen, the White Reach, the burnt country, the Ossuary, and a master for each
+Object.assign(MOVES,WIDER_MOVES);Object.assign(SETS,WIDER_SETS);Object.assign(WEAPONS,WIDER_ARMS);Object.assign(FOES,WIDER);
 // ---- Gotham's (gothamSim.js): the rogues' crews, seven rogues of our own, and the family beside him
 const man=(o)=>({hp:100,dmg:20,poise:30,speed:2.7,see:13,xp:22,crowns:[3,8],reach:1.35,look:'thug',rest:[.8,2],...o});
 Object.assign(FOES,{
@@ -179,7 +181,7 @@ export class Fight{
     if(m.go&&t0<m.open&&f.m!=='die'){const A=m.hit?[Math.max(0,m.hit[0]-.25),m.hit[1]]:[0,Math.min(L,m.open)],T=A[1]-A[0],d=m.go*Math.max(0,Math.min(A[1],t)-Math.max(A[0],t0))/T*(f.scale||1);
       const tgt=f.hero?f.lock:f.tgt;let g=d;if(m.hit&&tgt&&!m.safe){const gap=this.dist(f,tgt)-f.R-tgt.R-.55;g=Math.min(d,Math.max(0,gap));}this.move(f,Math.sin(f.dir)*g,Math.cos(f.dir)*g);}
     if(m.hit&&t<m.hit[0]*.8){const tgt=f.hero?f.lock:f.tgt;if(tgt&&tgt.hp>0){this.turn(f,Math.atan2(tgt.x-f.x,tgt.z-f.z),dt*(f.hero?9:f.boss?3.2:2.6));f.dir=f.yaw;}}
-    for(const [w,i] of [[m.hit,0],[m.hit2,1]])if(w&&t>=w[0]&&t0<=w[1]){const reach=(m.ring?m.ring:f.w.reach)*(f.scale||1);for(const e of this.f){const key=e.id+':'+i;if(e.side===f.side||e.hp<=0||f.hitIds.includes(key))continue;const d=this.dist(f,e)-e.R;if(d>reach)continue;if(Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))>m.arc*(f.w.narrow||1)&&d>.5)continue;f.hitIds.push(key);this.strike(f,e,m);if(f.m==='stagger'||f.hp<=0)return;}}
+    for(const [w,i] of [[m.hit,0],[m.hit2,1]])if(w&&t>=w[0]&&t0<=w[1]){const reach=(m.ring?m.ring:f.w.reach)*(f.scale||1)+(m.ring?0:f.tall||0);for(const e of this.f){const key=e.id+':'+i;if(e.side===f.side||e.hp<=0||f.hitIds.includes(key))continue;const d=this.dist(f,e)-e.R;if(d>reach)continue;if(Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))>m.arc*(f.w.narrow||1)&&d>.5)continue;f.hitIds.push(key);this.strike(f,e,m);if(f.m==='stagger'||f.hp<=0)return;}}
     if(m.ring&&t>=m.hit[0]&&t0<m.hit[0])this.say('slam',{f});
     if(m.shoot&&t>=m.shoot&&t0<m.shoot){if(f.show)f.show=0;else if(f.grace)pour(this,f);else if(f.spell)loose(this,f);else if(f.m!=='dcast')this.shoot(f,m);}
     if(m.heal&&t>=m.heal&&t0<m.heal){f.flasks--;const h=f.max*.46;f.hp=Math.min(f.max,f.hp+h);this.say('heal',{f,h:Math.round(h)});}
@@ -192,7 +194,7 @@ export class Fight{
       if(h.life)for(const e of in_){if(h.slow)e.slowT=.25;if(h.grab&&!e.held){e.held=1;e.slowT=1.3;}if(h.dot&&!fireproof(e,h)&&!(e.m&&MOVES[e.m].safe)){e.hp=Math.max(e.hero?1:0,e.hp-h.dot*dt);if(e.hero)this.say('burn',{f:e,h});}}
       return h.t<h.wait+h.life;});}
   // what each of Gotham's rogues does that nobody else does
-  trick(f,T){const R=()=>this.rnd(),k=f.F.trick,a0=R()*2*PI,far=f.raged?1.35:1;this.say('trick',{f,trick:k});
+  trick(f,T){const R=()=>this.rnd(),k=f.F.trick,a0=R()*2*PI,far=f.raged?1.35:1;this.say('trick',{f,trick:k});if(widerTrick(k,f,T,R,far,(x,z,o)=>this.lay(f,x,z,o)))return;
     if(k==='fireworks')for(let i=0;i<Math.round(5*far);i++){const a=a0+i*2.4,r=i?1.6+R()*3.4:0;this.lay(f,T.x+Math.sin(a)*r,T.z+Math.cos(a)*r,{r:1.6,wait:.95+i*.17,dmg:.75,kind:'firework'});}
     else if(k==='question'){const h=f.home,n=6,safe=Math.floor(R()*n);for(let i=0;i<n;i++)if(i!==safe){const a=i/n*2*PI;this.lay(f,h[0]+Math.sin(a)*4.6,h[1]+Math.cos(a)*4.6,{r:2.7,wait:f.raged?1.5:2.0,dmg:1.15,kind:'question',poise:40});}this.lay(null,h[0]+Math.sin(safe/n*2*PI)*4.6,h[1]+Math.cos(safe/n*2*PI)*4.6,{side:f.side,r:2.7,wait:f.raged?1.5:2.0,dmg:0,kind:'answer'});}
     else if(k==='gas')for(let i=0;i<Math.round(3*far);i++){const a=a0+i*2.1,r=i?3+R()*2:0;this.lay(f,T.x+Math.sin(a)*r,T.z+Math.cos(a)*r,{r:2.4,wait:.8,life:7,dmg:0,dot:7,kind:'gas'});}
@@ -227,5 +229,5 @@ export class Fight{
   walkTo(f,x,z,dt,k=1){const p=this.path?this.path(f,x,z):null,tx=p?p[0]:x,tz=p?p[1]:z,a=Math.atan2(tx-f.x,tz-f.z);if(!f.tgt)this.turn(f,a,dt*4);const v=f.speed*k*dt;const ox=f.x,oz=f.z;this.move(f,Math.sin(a)*v,Math.cos(a)*v);if(Math.hypot(f.x-ox,f.z-oz)<v*.2){f.slide=(f.slide||1);this.move(f,Math.cos(a)*f.slide*v,-Math.sin(a)*f.slide*v);if(this.rnd()<dt*.8)f.slide*=-1;}}
 }
 // ---- what a win brings
-export function loot(rec,f,rnd=Math.random){const F=f.F,n=c=>Math.round(c[0]+(c[1]-c[0])*rnd()),o={xp:F.xp,crowns:F.crowns?n(F.crowns):0,mats:{}};if(f.boss){o.mats={ore:4,star:2,ember:1};const s=Object.entries(SETS).find(([,v])=>v.boss===f.kind);if(s&&!rec.sets[s[0]])o.set=s[0];rec.bosses[f.kind]=(rec.bosses[f.kind]||0)+1;}else if(rnd()<.34)o.mats.ore=1;else if(rnd()<.07)o.mats.star=1;
+export function loot(rec,f,rnd=Math.random){const F=f.F,n=c=>Math.round(c[0]+(c[1]-c[0])*rnd()),o={xp:F.xp,crowns:F.crowns?n(F.crowns):0,mats:{}};if(f.boss){o.mats={ore:4,star:2,ember:1};const s=Object.entries(SETS).find(([,v])=>v.boss===f.kind);if(s&&!rec.sets[s[0]])o.set=s[0];const w=Object.keys(WEAPONS).find(k=>WEAPONS[k].boss===f.kind);if(w&&rec.weapons[w]==null){rec.weapons[w]=0;o.arm=w;}rec.bosses[f.kind]=(rec.bosses[f.kind]||0)+1;}else if(rnd()<.34)o.mats.ore=1;else if(rnd()<.07)o.mats.star=1;
   rec.crowns+=o.crowns;for(const m in o.mats)rec.mats[m]=(rec.mats[m]||0)+o.mats[m];if(o.set)rec.sets[o.set]=1;o.up=gain(rec,o.xp);return o;}

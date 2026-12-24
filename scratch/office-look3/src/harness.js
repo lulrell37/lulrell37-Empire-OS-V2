@@ -5,13 +5,19 @@ import {FRONTS_GLB} from './frontsCatalog.js';import {loadParts} from './homeMod
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v;
 // the middle of the flesh on each bone in the bind pose, of the man the plates were cut to [x (his left), y, z]
 const REF={spine_03:[0,1.362,-.144],pelvis:[0,.975,-.138],Head:[0,1.657,-.099],upperarm_l:[.261,1.349,-.148],lowerarm_l:[.506,1.387,-.111],thigh_l:[.114,.753,-.136],calf_l:[.179,.291,-.142],foot_l:[.231,-.036,-.078]};
-const PART={chest:['spine_03'],tabard:['spine_03'],belt:['pelvis'],fauld:['pelvis'],skirtf:['pelvis'],skirtb:['pelvis'],cape:['spine_03'],spaulder:['upperarm',2],arm:['upperarm',2],vambrace:['lowerarm',2],gauntlet:['hand',2],glove:['hand',2],tasset:['thigh',2],cuisse:['thigh',2],greave:['calf',2],sabaton:['foot',2]};
+const PART={chest:['spine_03'],tabard:['spine_03'],belt:['pelvis'],fauld:['pelvis'],skirtf:['pelvis'],skirtb:['pelvis'],cape:['spine_03'],spaulder:['upperarm',2],arm:['upperarm',2],vambrace:['lowerarm',2],gauntlet:['hand',2],glove:['hand',2],tasset:['thigh',2],cuisse:['thigh',2],greave:['calf',2],sabaton:['foot',2],
+  // the Ossuary's dead (tools/city/marches_gear.py): bones hung on the bones, the man himself not shown (`bare`)
+  b_ribs:['spine_03'],b_hips:['pelvis'],b_arm:['upperarm',2],b_fore:['lowerarm',2],b_hand:['hand',2],b_thigh:['thigh',2],b_shin:['calf',2],b_foot:['foot',2],m_bonecrown:['Head']};
+export const BONES=['b_ribs','b_hips','b_arm','b_fore','b_hand','b_thigh','b_shin','b_foot'];
 export const GRIP=V(.722,1.384,-.05);           // the middle of a closed fist in the bind pose; the hilt runs along z there
 // what each piece of armour is made of (combatSim.js PIECES)
 export const PIECE={helm:[],chest:['chest','fauld','spaulder','arm'],gauntlets:['vambrace','gauntlet'],greaves:['tasset','cuisse','greave','sabaton'],cape:['cape']};
 // the look of each set: [metal, how rough, trim, cloth]
 export const LOOK={hide:['#8a6a48',.9,'#4e3520','#7a5b3c'],bone:['#d8ccb0',.7,'#d8ccb0','#4e3520'],cross:['#c9ced4',.24,'#c69a45','#e9e4d8'],iron:['#4a4d52',.5,'#2c2e31','#40383a'],ash:['#2b2927',.62,'#7a3a1c','#2c2422'],bell:['#8b6a35',.38,'#3c4038','#4b4a34'],crown:['#d2a94c',.25,'#e6e8ea','#1d5a38'],
   levy:['#4b4640',.72,'#33302c','#4a4036'],spear:['#555a5e',.55,'#3a352e','#5a2a24'],quarry:['#5b5049',.75,'#3d332b','#5b4a36'],aldric:['#3a3633',.5,'#8c4a1f','#1f1a18'],warden:['#5f6a4e',.5,'#2f3a30','#2a2f28'],doom:['#6f7a74',.3,'#c69a45','#1f5c3a'],thorn:['#4a2a2c',.6,'#6b2f2a','#3a1a20'],hexer:['#3b3436',.6,'#5a3038','#2a2430'],
+  // the wider Marches: the four masters' plate, and the rest of them
+  marrow:['#a79a7c',.5,'#8a6a2c','#2b2622'],tide:['#7f8f8a',.34,'#5c6a4a','#24352f'],forge:['#3d3532',.52,'#8a4a22','#241a16'],glass:['#aebfca',.2,'#dfe9ef','#8fa6b4'],drowned:['#3e463e',.8,'#2c3329','#2c3a30'],reed:['#6a5c3a',.85,'#4a3f28','#5a5232'],toll:['#5c6268',.5,'#7a5a2a','#3c3f4a'],
+  frost:['#8d9aa3',.55,'#6d7a84','#5c6872'],ogre:['#6a5a48',.9,'#3a3026','#57483a'],char:['#2a2422',.85,'#1e1917','#1d1816'],cinder:['#3b3430',.6,'#7a4422','#33231b'],emberp:['#2f2725',.7,'#8a4a1e','#4a1f14'],grave:['#5e5a50',.72,'#4a3c22','#37322b'],
   // Gotham (gothamPlay.js): the suits are dull hard rubber, not plate
   suit:['#1b1d20',.62,'#2c2f33','#121315'],bat:['#22252a',.6,'#6a5520','#0c0d10'],cat:['#121215',.42,'#3a3b40','#101014'],hunt:['#2c1f38',.58,'#8c8f96','#3a2350'],robin:['#5a1519',.55,'#1f3a24','#1c2f20'],batg:['#15161a',.55,'#8a6d22','#0d0e11'],batw:['#17171a',.5,'#7c1218','#5c0d14'],wing:['#15181f',.5,'#1f5fa8','#10131a'],
   plain:['#2b2c2e',.7,'#232324','#26272a'],jack:['#4b2a4a',.7,'#8a6a1e','#6d5a3a'],riddle:['#1d3a2a',.6,'#a4803a','#16241c'],fear:['#4c4636',.8,'#5b5648','#8f8264'],boss:['#26242a',.6,'#a4803a','#2a2a31'],green:['#2d3b28',.8,'#4a3d25','#33482c'],brute:['#3b3a38',.7,'#4c4a46','#2c3038'],cold:['#56646e',.5,'#8fb6c9','#73848f']};
@@ -57,6 +63,7 @@ export class Harness{
     const L=id=>(w.looks&&w.looks[id])||w.look;
     for(const id of w.parts||[]){const [b,two]=PART[id]||[];if(!b)continue;for(const e of two?['l','r']:[''])hang(id,e?`${b}_${e}`:b,L(id),e==='r',/^skirt/.test(id)?'skirt':id==='cape'?'cape':null);}
     if(w.helm){hang(LOOKHELM(w.helm),'Head',w.helmLook||(LOOK[w.helm]||SOFT[w.helm]?w.helm:w.look),false);if(!w.hair)root.traverse(o=>{if((o.isSkinnedMesh||o.isGroup)&&/^hair_/.test(o.name)&&o.visible){o.visible=false;s.hid.push(o);}});}
+    if(w.bare)root.traverse(o=>{if(o.isSkinnedMesh&&o.visible){o.visible=false;s.hid.push(o);}});
     // the open hand folds away inside the closed one
     if((w.parts||[]).some(p=>p==='gauntlet'||p==='glove'))for(const e of ['l','r']){const b=sk.bones[I('hand_'+e)];if(!b)continue;s.small.push(b);const k=.34;b.scale.setScalar(k);for(const g of b.children)if(g.name==='harness-gauntlet'||g.name==='harness-glove'){g.matrix.premultiply(new THREE.Matrix4().makeScale(1/k,1/k,1/k));}}
     const inHand=(id,e)=>{const i=I('hand_'+e),b=sk.bones[i];if(!b)return null;const g=new THREE.Group();g.matrixAutoUpdate=false;const k=b.scale.x||1,sg=e==='l'?1:-1,B=e==='l'&&SHIELD.has(id)?new THREE.Matrix4().makeBasis(V(-1,0,0),V(0,0,1),V(0,1,0)).setPosition(GRIP.x-.05,GRIP.y+.035,GRIP.z):new THREE.Matrix4().makeBasis(V(0,sg,0),V(0,0,1),V(sg,0,0)).setPosition(sg*GRIP.x,GRIP.y,GRIP.z);
@@ -79,7 +86,7 @@ export class Harness{
   // where the blade is now: hilt and point, in the world
   edge(len=.95){const s=this.now,g=s&&s.r;if(!g)return null;g.updateWorldMatrix(true,false);return [V(0,.1,0).applyMatrix4(g.matrixWorld),V(0,len,0).applyMatrix4(g.matrixWorld)];}
 }
-const CHEST=-.20,SHIELD=new Set(['kite','heater','tower','round']),LOOKHELM=h=>['cross','iron','ash','bell','crown','bone'].includes(h)?'helm_'+h:h,_m=new THREE.Matrix4(),_r=new THREE.Matrix4();
+const HELMOF={marrow:'m_marrow',tide:'m_tide',forge:'m_forge',glass:'m_glass'},CHEST=-.20,SHIELD=new Set(['kite','heater','tower','round']),LOOKHELM=h=>HELMOF[h]?HELMOF[h]:['cross','iron','ash','bell','crown','bone'].includes(h)?'helm_'+h:h,_m=new THREE.Matrix4(),_r=new THREE.Matrix4();
 // turn a hung piece about the body's side-to-side axis through a point of the bind pose
 function swing(g,a,p){g.matrix.copy(g.userData.base).multiply(_m.makeTranslation(p.x,p.y,p.z)).multiply(_r.makeRotationX(-a)).multiply(_m.makeTranslation(-p.x,-p.y,-p.z));g.matrixWorldNeedsUpdate=true;}
 // what his record says he wears

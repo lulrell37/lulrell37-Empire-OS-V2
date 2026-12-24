@@ -4,6 +4,7 @@ east, and the Ossuary under the Ashen Abbey. Same stone, same hand as marches.py
 Fronts face -Y (the game's +Z), origin on the ground in the middle.
 """
 import os, sys, math, random
+import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import marches as M1
@@ -82,7 +83,7 @@ def mr_reeds(): M = Lz(); return done(reeds(M, 110, 1.15, 1.9, 3), 'a stand of r
 
 def mr_plank():
     """four metres of causeway: boards on crossbeams on piles driven in the mud, a rail down one side, half gone. Runs along Y"""
-    M, P = Lz(), []; R = random.Random(2); P += planks(M, 'wet', -1.05, 1.05, -2.02, 2.02, .33, .27, 4, .05, .05)
+    M = Lz(); P = []; R = random.Random(2); P += planks(M, 'wet', -1.05, 1.05, -2.02, 2.02, .33, .27, 4, .05, .05)
     for y in (-1.5, .1, 1.6):
         P.append(beam(M, (-1.25, y, .20), (1.25, y + .05, .21), .17, 'wet'))
         for s in (-1, 1): P.append(limb(M, 'wet', [(s * 1.05 + R.gauss(0, .04), y, -1.6), (s * 1.08, y, -.4), (s * 1.12, y + .02, .42 + .10 * R.random() + (.66 if s < 0 and y != .1 else 0))], [.10, .095, .085], 9, .08, 3))
@@ -174,7 +175,7 @@ def mr_sunken():
     """what stands of the sunken chapel: a gable with a round window, two bays of wall going down into the water"""
     M, P = Lz(), []; rose = lambda x, z: math.hypot(x, z - 5.3) < 1.12; door = lambda x, z: abs(x) < 1.0 and z < 2.5; g = lambda x: 9.2 - abs(x) * 1.42
     P += [stones(M, 'algae', courses(-4.1, 4.1, lambda x: min(g(x), ragged(8.9, 2.2, 5)(x)), .95, .74, .40, lambda x, z: rose(x, z) or door(x, z) or (abs(x) < 1.0 - (z - 2.5) * .8 and 2.5 <= z < 3.6), 7), 7, .035), arc(M, 'blk', 0, 2.4, 2.0, 1.3, 1.06, .32, 13, -.02, 1, 4)]
-    P += [at(turned(M, 'blk', [(1.02, -.10), (1.26, -.14), (1.32, .0), (1.26, .10), (1.06, .10), (1.02, -.10)], (0, -.44, 5.3), RX(90), 40))] + [at(box(M, 'blk', (.11, .16, 1.05), (0, 0, .52), .02, 1), (0, -.40, 5.3), RY(a)) for a in (8, 68, 128, 188, 308)]
+    P += [turned(M, 'blk', [(1.02, -.10), (1.26, -.14), (1.32, .0), (1.26, .10), (1.06, .10), (1.02, -.10)], (0, -.44, 5.3), RX(90), 40)] + [at(box(M, 'blk', (.11, .16, 1.05), (0, 0, .52), .02, 1), (0, -.40, 5.3), RY(a)) for a in (8, 68, 128, 188, 308)]
     for s in (-1, 1): P += [at(stones(M, 'algae', courses(-3.6, 3.6, lambda x, s=s: max(.4, 4.6 - (x * s * -1 + 3.6) * (.52 + .1 * s) + .5 * noise.noise(Vector((x, s, 2)))), .8, .7, .38, lambda x, z: abs(abs(x) - 1.7) < .4 and 1.4 < z < 3.3, 11 + s), 11 + s, .035), (s * 3.75, 4.0, 0), RZ(90)), at(stones(M, 'algae', courses(-.55, .55, ragged(4.4, 1.2, 4 + s), 1.2, .6, .42, None, 5), 5, .04), (s * 4.55, -.1, 0))]
     return done(P + [at(fallen(M, 'algae', 20, 2.4, 1.6, 6), (1.2, 3.2, -.1)), at(fallen(M, 'algae', 10, 1.4, .8, 9), (-2.4, -1.5, -.1))], 'the sunken chapel', dir=(-.5, -1, .25))
 
@@ -242,15 +243,52 @@ def mr_wagon():
     return done(P, 'a wagon the snow kept', dir=(-.8, -1, .45))
 
 
+def blanket(M, objs, x0, y0, x1, y1, deep=.16, step=.09, lee=(.25, 1.), bank=.42, reach=1.1):
+    """snow that has come down on these things: lying on what is level, slid off what is steep, banked against the foot of them and feathering out over the ground"""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    V, Fc = [], []
+    for o in objs: b = len(V); V += [o.matrix_world @ v.co for v in o.data.vertices]; Fc += [tuple(b + i for i in p.vertices) for p in o.data.polygons]
+    T = BVHTree.FromPolygons(V, Fc); nx, ny = int((x1 - x0) / step) + 1, int((y1 - y0) / step) + 1; top = np.full((ny, nx), 0.); on = np.zeros((ny, nx)); lev = np.ones((ny, nx))
+    for j in range(ny):
+        for i in range(nx):
+            h = T.ray_cast(Vector((x0 + i * step, y0 + j * step, 20)), Vector((0, 0, -1)))
+            if h[0] is not None and h[0].z > 0: top[j, i] = h[0].z; on[j, i] = 1; lev[j, i] = max(0, min(1, (abs(h[1].z) - .50) / .28))
+    def blur(A, n):
+        for _ in range(n): B = np.pad(A, 1, mode='edge'); A = (B[1:-1, 1:-1] * 4 + (B[:-2, 1:-1] + B[2:, 1:-1] + B[1:-1, :-2] + B[1:-1, 2:]) * 2 + B[:-2, :-2] + B[2:, 2:] + B[:-2, 2:] + B[2:, :-2]) / 16
+        return A
+    L = blur(lev, 3); near = blur(on, int((reach / step) ** 2 * .5)); sx, sy = int(lee[0] / step * .5), int(lee[1] / step * .5); wind = np.roll(np.roll(near, sy, 0), sx, 1); S = np.zeros((ny, nx))
+    for j in range(ny):
+        for i in range(nx):
+            x, y = x0 + i * step, y0 + j * step; w = noise.noise(Vector((x * .9, y * .9, 3))) * .5 + noise.noise(Vector((x * 2.6, y * 2.6, 9))) * .2
+            S[j, i] = blur_t(top, i, j) + deep * (1.1 + w) * L[j, i] - .16 * (1 - L[j, i]) if on[j, i] else bank * min(1, (near[j, i] * .75 + wind[j, i] * .75) * 1.5) * (1 + w * .7) - .15
+    S = blur(S, 2); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    for j in range(ny):
+        for i in range(nx):
+            if on[j, i]: continue
+            x, y = x0 + i * step, y0 + j * step; r = math.hypot((x - cx) / (x1 - cx), (y - cy) / (y1 - cy)); a = math.atan2(y - cy, x - cx); r += .16 * noise.noise(Vector((math.cos(a) * 1.6, math.sin(a) * 1.6, 7))) + .05 * noise.noise(Vector((x * 2.2, y * 2.2, 1))); S[j, i] -= .55 * max(0, r - .62) ** 1.5
+    keep = (S > np.where(on > 0, top - .07, -.12)); VV = [(x0 + i * step, y0 + j * step, float(S[j, i])) for j in range(ny) for i in range(nx)]; FF = []
+    for j in range(ny - 1):
+        for i in range(nx - 1):
+            if keep[j:j + 2, i:i + 2].any(): a = j * nx + i; FF.append((a, a + 1, a + nx + 1, a + nx))
+    u = sorted({i for f in FF for i in f}); ix = {v: k for k, v in enumerate(u)}
+    return skin(M, 'snow', [VV[i] for i in u], [tuple(ix[i] for i in f) for f in FF], .5, True)
+
+
+def blur_t(A, i, j): return float(A[max(0, j - 1):j + 2, max(0, i - 1):i + 2].mean() * .5 + A[j, i] * .5)
+
+
 def mr_iceblock():
     """slabs of lake ice thrown up on edge"""
     M, P = Lz(), []; R = random.Random(9)
     for k in range(9):
         n = 6; Q = [(math.cos(TAU * i / n + R.gauss(0, .25)) * (.6 + R.random() * .8), math.sin(TAU * i / n) * (.5 + R.random() * .6)) for i in range(n)]; t = .16 + .16 * R.random(); o = C.loft('ic', [[(x * g, y * g, z) for x, y in Q] for z, g in ((-t, .95), (-t * .4, 1.02), (t * .7, 1.), (t, .93))], M['ice'], cap_end=True, smooth=False); a = R.random() * TAU; P.append(at(o, (math.cos(a) * 1.5 * R.random(), math.sin(a) * 1.0 * R.random(), .2 + .55 * R.random()), RZ(R.random() * 360) @ RX(25 + 55 * R.random())))
-    return done(P + [at(drift(M, 2.2, 1.5, .34, 3), (0, 0, -.05))], 'thrown-up ice', dir=(-.5, -1, .4))
+    bpy.context.view_layer.update(); return done(P + [blanket(M, P, -2.7, -2.1, 2.7, 2.1, .06, .1, (.2, .7), .34, .9)], 'thrown-up ice', dir=(-.5, -1, .4))
 
 
-def mr_snowrock(): M = Lz(); return done([at(boulder(M, 'rock', (2.1, 1.7, 1.6), 21, 4), (0, 0, .2)), at(boulder(M, 'rock', (1.1, .9, .8), 5, 3), (2.0, -.7, .1)), at(drift(M, 1.45, 1.15, .34, 3), (-.05, .05, 1.36)), at(drift(M, .72, .58, .2, 5), (2.0, -.68, .72)), at(drift(M, 2.7, 1.2, .5, 7), (.3, 1.4, -.05))], 'a rock under snow', dir=(-.5, -1, .35))
+def mr_snowrock():
+    M = Lz(); P = [at(boulder(M, 'rock', (2.1, 1.7, 1.6), 21, 4), (0, 0, .2)), at(boulder(M, 'rock', (1.1, .9, .8), 5, 3), (2.0, -.7, .1))]
+    bpy.context.view_layer.update(); return done(P + [blanket(M, P, -3.2, -2.9, 4.1, 3.5, .17, .1)], 'a rock under snow', dir=(-.5, -1, .35))
 
 
 # ---------------------------------------------------------------- the Cinder Waste
@@ -293,7 +331,7 @@ def mr_stack():
 
 def mr_crucible():
     """a casting ladle as tall as he is, tipped on its trunnions in a riveted yoke, the last of the pour gone hard over its lip"""
-    M, P = Lz(), []; pot = [turned(M, 'boiler', [(0, -1.05), (.62, -1.05), (.74, -.95), (.98, .55), (1.0, .8), (1.06, .82), (1.06, .95), (.95, .95), (.90, .55), (.66, -.85), (0, -.9)], (0, 0, 0), None, 40), turned(M, 'molten', [(0, .28), (.86, .30)], (0, 0, 0), None, 32), turned(M, 'slag', [(.55, .335), (.72, .37), (.87, .33)], (0, 0, 0), None, 26)] + [turned(M, 'boiler', [(.90 + q, z), (.95 + q, z + .02), (.95 + q, z + .14), (.91 + q, z + .16)], (0, 0, 0), None, 40) for z, q in ((-.30, -.08), (.25, 0))]
+    M = Lz(); P = []; pot = [turned(M, 'boiler', [(0, -1.05), (.62, -1.05), (.74, -.95), (.98, .55), (1.0, .8), (1.06, .82), (1.06, .95), (.95, .95), (.90, .55), (.66, -.85), (0, -.9)], (0, 0, 0), None, 40), turned(M, 'molten', [(0, .28), (.86, .30)], (0, 0, 0), None, 32), turned(M, 'slag', [(.55, .335), (.72, .37), (.87, .33)], (0, 0, 0), None, 26)] + [turned(M, 'boiler', [(.90 + q, z), (.95 + q, z + .02), (.95 + q, z + .14), (.91 + q, z + .16)], (0, 0, 0), None, 40) for z, q in ((-.30, -.08), (.25, 0))]
     pot += [at(turned(M, 'rust', [(0, 0), (.16, 0), (.16, .42), (.10, .46), (0, .46)], (0, 0, 0), None, 16), (s * .90, 0, .1), RY(90 * s)) for s in (-1, 1)]; P += move(pot, (0, 0, 1.75), RX(34))
     for s in (-1, 1): P += [beam(M, (s * 1.28, -.75, -.1), (s * 1.24, 0, 1.95), .2, 'boiler'), beam(M, (s * 1.28, .85, -.1), (s * 1.24, 0, 1.95), .2, 'boiler'), box(M, 'boiler', (.26, .44, .4), (s * 1.24, 0, 1.87), .04, 2), box(M, 'blkd', (.6, 2.3, .22), (s * 1.28, .05, .08), .04, 2, uv=.7)]
     P += [at(boulder(M, 'slag', (.42, .85, .16), 5, 4), (0, -1.45, .06)), at(boulder(M, 'slag', (.30, .26, .5), 6, 3), (.0, -.95, 1.2))]
@@ -302,7 +340,7 @@ def mr_crucible():
 
 def slagheap(seed, sx, sy, h):
     def f():
-        M, P = Lz(), []; R = random.Random(seed); P.append(boulder(M, 'slag', (sx, sy, h), seed, 5, .42, .9, -.12)); P += [at(boulder(M, 'slag', (.3 + .5 * R.random(), .3 + .4 * R.random(), .3 + .3 * R.random()), seed + k, 3, .4), (math.cos(a) * sx * 1.02, math.sin(a) * sy * 1.02, 0)) for k, a in enumerate([R.random() * TAU for _ in range(9)])]
+        M = Lz(); P = []; R = random.Random(seed); P.append(boulder(M, 'slag', (sx, sy, h), seed, 5, .42, .9, -.12)); P += [at(boulder(M, 'slag', (.3 + .5 * R.random(), .3 + .4 * R.random(), .3 + .3 * R.random()), seed + k, 3, .4), (math.cos(a) * sx * 1.02, math.sin(a) * sy * 1.02, 0)) for k, a in enumerate([R.random() * TAU for _ in range(9)])]
         V, Fc = [], []                                                    # a few seams still hot between the plates
         for q in range(5):
             a = R.random() * TAU; p = Vector((math.cos(a) * sx * .98, math.sin(a) * sy * .98, .06)); d = Vector((-math.cos(a), -math.sin(a), .55))
@@ -329,7 +367,7 @@ def mr_burntree(): M = Lz(); return done(tree(M, 17, 6.2, .30, 'char', .8, 2), '
 
 def mr_burnthouse():
     """a house of Cinderholt: only the brick chimney and hearth stood; the frame is charcoal"""
-    M, P = Lz(), []; W, D = 6.6, 5.4; R = random.Random(7); P += [stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.2, .9, 3, 1.2), .5, .5, .26, lambda x, z: abs(x + .4) < .6, 3), 3), at(stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.5, 1.1, 6, 1.2), .5, .5, .26, None, 4), 4), (0, D, 0))] + [at(stones(M, 'ash', courses(-D / 2 + .25, D / 2 - .25, ragged(1.4, 1.2, 8 + s, 1.2), .5, .5, .26, None, 6 + s), 6 + s), (s * (W / 2 - .25), D / 2, 0), RZ(90)) for s in (-1, 1)]
+    M = Lz(); P = []; W, D = 6.6, 5.4; R = random.Random(7); P += [stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.2, .9, 3, 1.2), .5, .5, .26, lambda x, z: abs(x + .4) < .6, 3), 3), at(stones(M, 'ash', courses(-W / 2, W / 2, ragged(1.5, 1.1, 6, 1.2), .5, .5, .26, None, 4), 4), (0, D, 0))] + [at(stones(M, 'ash', courses(-D / 2 + .25, D / 2 - .25, ragged(1.4, 1.2, 8 + s, 1.2), .5, .5, .26, None, 6 + s), 6 + s), (s * (W / 2 - .25), D / 2, 0), RZ(90)) for s in (-1, 1)]
     for x, y, h, l in ((-W / 2 + .3, .1, 3.1, .1), (W / 2 - .3, .1, 2.2, -.1), (-W / 2 + .3, D - .1, 2.7, .05), (W / 2 - .3, D - .1, 3.3, 0), (0, D - .1, 1.8, .2)): P.append(beam(M, (x, y, -.1), (x + l, y + l, h), .22))
     P += [beam(M, (-W / 2 + .3, .1, 3.05), (.6, D * .4, .25), .20), beam(M, (W / 2 - .3, D - .1, 3.2), (-W / 2 + .4, D - .1, 2.7), .20), beam(M, (.4, D - .2, 2.9), (1.4, 1.0, .2), .17), beam(M, (-1.8, 3.8, .2), (1.2, 2.4, .32), .19), beam(M, (-2.2, 1.4, .15), (-.6, 3.6, .25), .16)]
     P += [stones(M, 'brickb', [((c[0] + 1.8, c[1], c[2]), q, T) for c, q, T in courses(-.85, .85, lambda x: 2.1 if abs(x) > .48 else 5.6, 1.0, .36, .17, lambda x, z: abs(x) < .5 and z < 1.0, 9, 0, D - .8)], 9, .016, 1.1), at(fallen(M, 'cinder', 40, 2.4, 1.9, 5, (.40, .26, .16)), (-.3, D / 2, 0))] + [at(boulder(M, 'molten', (.07, .06, .03), k, 2, .4), (R.gauss(-.3, 1.0), D / 2 + R.gauss(0, .8), .26)) for k in range(12)]
@@ -405,7 +443,7 @@ def candle(M, p, n=5, seed=1):
 
 def bay(seed, shelf=(1, 1), light=False):
     def f():
-        M, P = Lz(), [flags_ for flags_ in []]; P = [flags(M, -2.02, 2.02, -2.0, 2.0, seed), ribvault(M, -2.0, 2.0)]
+        M = Lz(); P = [flags_ for flags_ in []]; P = [flags(M, -2.02, 2.02, -2.0, 2.0, seed), ribvault(M, -2.0, 2.0)]
         for s, on in zip((-1, 1), shelf): P += niches(M, s, -2.0, 2.0, seed + 3 * s) if on else [at(stones(M, 'blkd', courses(-2, 2, lambda x: 2.24, .6, .62, .36, None, seed + s), seed + s, .025), (s * 2.32, 0, 0), RZ(90))]
         P += [arc(M, 'blk', 0, 2.1, 4.0, 1.6, .5, .34, 17, -1.98, 1, seed)] + [stones(M, 'blk', [((s * 2.0, -1.98, .36 * k + .18), (.36, .5, .345), None) for k in range(6)], seed + 9, .025) for s in (-1, 1)]
         if light: P += candle(M, (-1.72, .9, 0), 7, 3) + candle(M, (1.74, -.9, 0), 5, 5)
@@ -418,7 +456,7 @@ mr_oss, mr_oss_b, mr_oss_c = bay(3, (1, 1)), bay(8, (0, 1), True), bay(12, (1, 0
 
 def mr_oss_cross():
     """where passages meet: 8 m square, a groined vault on four piers, open on all four sides (mr_oss_plug closes one)"""
-    M, P = Lz(), []; P.append(flags(M, -4, 4, -4, 4, 5)); zs, H, w = 2.1, 1.6, 2.0
+    M = Lz(); P = []; P.append(flags(M, -4, 4, -4, 4, 5)); zs, H, w = 2.1, 1.6, 2.0
     for a in (-1, 1):
         for b in (-1, 1):
             P += [stones(M, 'blkd', [((a * (2.0 + .5 + 1.0 * i), b * (2.0 + .5 + 1.0 * j), .20 + .40 * k), (.985, .985, .388), None) for i in (0, 1) for j in (0, 1) for k in range(12) if i == 0 or j == 0 or k > 9], 3 + a + b, .03), stones(M, 'blk', [((a * 2.02, b * 2.02, .36 * k + .18), (.44, .44, .345), Matrix.Rotation(math.pi / 4, 3, 'Z')) for k in range(6)], 4 + a * b, .03)]
@@ -440,7 +478,7 @@ def mr_oss_cross():
 
 def mr_oss_plug():
     """a passage end walled up with the dead: skulls and long bones laid in courses, a cross of them in the middle"""
-    M, P = Lz(), [box(M, 'dark', (4.2, .1, 3.8), (0, .55, 1.9), 0, 1)]; R = random.Random(5); prof = lambda z: 2.0 if z < 2.1 else 2.0 * math.sqrt(max(0, 1 - ((z - 2.1) / 1.6) ** 2)); z, j = 0, 0
+    M = Lz(); P = [box(M, 'dark', (4.2, .1, 3.8), (0, .55, 1.9), 0, 1)]; R = random.Random(5); prof = lambda z: 2.0 if z < 2.1 else 2.0 * math.sqrt(max(0, 1 - ((z - 2.1) / 1.6) ** 2)); z, j = 0, 0
     while z < 3.62:
         w = prof(z + .06)
         if j % 3 == 0:
@@ -448,9 +486,9 @@ def mr_oss_plug():
             for i in range(n): x = -w + .08 + (2 * w - .16) * i / max(1, n - 1); P += skull(M, (x + R.gauss(0, .006), -.02 + R.gauss(0, .012), z), R.gauss(0, 8), 1.05)
             z += .17
         else:
-            n = int(2 * w / .062)
-            for i in range(n): x = -w + .03 + (2 * w - .06) * i / max(1, n - 1); P += [turned(M, 'bone', [(0, -.05), (.018, -.045), (.026, -.02), (.024, .01), (.014, .06), (.014, .4)], (x, -.02 + R.gauss(0, .01), z + .03), RX(-90), 6)]
-            z += .066
+            n = int(2 * w / .072)
+            for i in range(n): x = -w + .03 + (2 * w - .06) * i / max(1, n - 1); P += [turned(M, 'bone', [(0, -.05), (.024, -.044), (.035, -.018), (.033, .03)], (x, -.02 + R.gauss(0, .01), z + .03), RX(-90), 6)]
+            z += .078
         j += 1
     P += [at(o, (0, -.09, 0)) for y, zq in [(0, 0)] for k in range(9) for o in skull(M, (0, 0, .95 + .16 * k), 0, 1.1)] + [at(o, (0, -.09, 0)) for k in (-3, -2, -1, 1, 2, 3) for o in skull(M, (.165 * k, 0, 1.75), 0, 1.1)]
     return done(P, 'a wall of the dead', dir=(-.2, -1, .1))
@@ -458,7 +496,7 @@ def mr_oss_plug():
 
 def mr_oss_door():
     """a passage end of plain stone, for where he comes in: the foot of the stair going up into grey light"""
-    M, P = Lz(), []; P += [stones(M, 'blkd', [((0, .20 + .36 * k, (.24 * (k + 1)) / 2), (2.5, .38, .24 * (k + 1)), None) for k in range(9)], 4, .03), stones(M, 'blkd', courses(-2.1, 2.1, lambda x: 3.8, .5, .66, .38, lambda x, z: abs(x) < 1.27 and z < 3.3, 6), 6, .03), arc(M, 'blk', 0, 2.2, 2.54, 1.1, .6, .3, 13, -.02, 1, 3)] + [at(stones(M, 'blkd', courses(0, 3.4, lambda x: 4.2, .5, .66, .38, None, 8 + s), 8 + s, .03), (s * 1.52, 0, 0), RZ(90)) for s in (-1, 1)]
+    M = Lz(); P = []; P += [stones(M, 'blkd', [((0, .20 + .36 * k, (.24 * (k + 1)) / 2), (2.5, .38, .24 * (k + 1)), None) for k in range(9)], 4, .03), stones(M, 'blkd', courses(-2.1, 2.1, lambda x: 3.8, .5, .66, .38, lambda x, z: abs(x) < 1.27 and z < 3.3, 6), 6, .03), arc(M, 'blk', 0, 2.2, 2.54, 1.1, .6, .3, 13, -.02, 1, 3)] + [at(stones(M, 'blkd', courses(0, 3.4, lambda x: 4.2, .5, .66, .38, None, 8 + s), 8 + s, .03), (s * 1.52, 0, 0), RZ(90)) for s in (-1, 1)]
     P += [mesh(M, 'daylight' if 'daylight' in F.Lazy.MAKE else 'page', [[(-1.3, 3.3, 2.1), (1.3, 3.3, 2.1), (1.3, 3.3, 4.2), (-1.3, 3.3, 4.2)]], 1)]
     return done(P, 'the foot of the stair', dir=(-.1, -1, .1))
 
@@ -510,7 +548,7 @@ def mr_oss_hall():
 
 def mr_tomb():
     """a carved tomb chest, its lid slid aside"""
-    M, P = Lz(), []; P += [box(M, 'blkd', (1.3, 2.5, .16), (0, 0, .08), .03, 2, uv=.7), box(M, 'blk', (1.04, 2.2, .72), (0, 0, .52), .025, 2, uv=.7), box(M, 'dark', (.8, 1.96, .02), (0, 0, .885), 0, 1)] + [arc(M, 'blkd', 0, .42, .38, .22, .06, .05, 9, 0, 1, 2)] * 0
+    M = Lz(); P = []; P += [box(M, 'blkd', (1.3, 2.5, .16), (0, 0, .08), .03, 2, uv=.7), box(M, 'blk', (1.04, 2.2, .72), (0, 0, .52), .025, 2, uv=.7), box(M, 'dark', (.8, 1.96, .02), (0, 0, .885), 0, 1)] + [arc(M, 'blkd', 0, .42, .38, .22, .06, .05, 9, 0, 1, 2)] * 0
     for s in (-1, 1): P += [box(M, 'blkd', (.05, .12, .56), (s * .53, y, .52), .012, 1, uv=.7) for y in (-.96, -.48, 0, .48, .96)]
     lid = [C.loft('ld', [[(x * g, y * h, z) for x, y in ((-.6, -1.2), (.6, -1.2), (.6, 1.2), (-.6, 1.2))] for z, g, h in ((0, 1, 1), (.10, 1, 1), (.17, .86, .94))], M['blk'], cap_end=True, smooth=False, uv=.7), box(M, 'blkd', (.12, 1.7, .05), (0, 0, .19), .01, 1), box(M, 'blkd', (.66, .12, .05), (0, .42, .19), .01, 1)]
     return done(P + move(lid, (.42, .16, .86), RZ(13) @ RY(7)), 'a tomb', dir=(-.6, -1, .6))
@@ -518,7 +556,7 @@ def mr_tomb():
 
 def mr_crypt():
     """the way down, in the abbey's graveyard: a low stone house with an iron gate standing open on a black stair"""
-    M, P = Lz(), []; g = lambda x: 2.75 + max(0, 1.15 - abs(x) * .62); P += [stones(M, 'blk', courses(-1.95, 1.95, g, .6, .56, .32, lambda x, z: abs(x) < .72 and z < 2.2, 5), 5, .03), arc(M, 'blkd', 0, 1.45, 1.44, .95, .68, .28, 11, -.02, 1, 2)] + [at(stones(M, 'blk', courses(-1.7, 1.7, lambda x: 2.75, .6, .56, .32, None, 7 + s), 7 + s, .03), (s * 1.68, 2.0, 0), RZ(90)) for s in (-1, 1)] + [at(stones(M, 'blk', courses(-1.95, 1.95, g, .5, .56, .32, None, 9), 9, .03), (0, 3.7, 0))]
+    M = Lz(); P = []; g = lambda x: 2.75 + max(0, 1.15 - abs(x) * .62); P += [stones(M, 'blk', courses(-1.95, 1.95, g, .6, .56, .32, lambda x, z: abs(x) < .72 and z < 2.2, 5), 5, .03), arc(M, 'blkd', 0, 1.45, 1.44, .95, .68, .28, 11, -.02, 1, 2)] + [at(stones(M, 'blk', courses(-1.7, 1.7, lambda x: 2.75, .6, .56, .32, None, 7 + s), 7 + s, .03), (s * 1.68, 2.0, 0), RZ(90)) for s in (-1, 1)] + [at(stones(M, 'blk', courses(-1.95, 1.95, g, .5, .56, .32, None, 9), 9, .03), (0, 3.7, 0))]
     for s in (-1, 1): q = [(s * 2.3, -.45, 2.52), (s * 2.3, 4.1, 2.52), (0, 4.1, 3.98), (0, -.45, 3.98)]; P += [at(C.mesh_obj('rf', [Vector(p) + Vector((0, 0, d)) for d in (0, .16) for p in q], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (3, 2, 6, 7), (0, 3, 7, 4)], M['blkd'], False), (0, 0, 0))]
     P += [box(M, 'dark', (1.5, .05, 2.4), (0, 1.4, 1.2), 0, 1), stones(M, 'blkd', [((0, .30 + .30 * k, -.05 - .16 * k), (1.44, .32, .3), None) for k in range(4)], 3, .02), K.F.box(M, 'blk', (.16, .16, .7), (0, -.2, 4.35), .02, 1) if hasattr(K, 'F') else box(M, 'blk', (.16, .16, .7), (0, -.2, 4.35), .02, 1), box(M, 'blk', (.5, .15, .15), (0, -.2, 4.42), .02, 1)]
     P += move([pipe(M, 'rust', [(.09 + .145 * k, 0, .1), (.09 + .145 * k, 0, 1.95 - .05 * abs(k - 2))], .013) for k in range(5)] + [box(M, 'rust', (.72, .03, .05), (.38, 0, z), .005, 1) for z in (.3, 1.05, 1.7)], (-.72, -.30, 0), RZ(-105)) + candle(M, (1.1, -.6, .0), 6, 4) + candle(M, (-1.2, -.55, .0), 4, 7)

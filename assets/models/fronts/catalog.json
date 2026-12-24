@@ -4651,6 +4651,204 @@
     },
     "_none": 0
   },
+  "hw_b_arm": {
+    "file": "hw_b_arm.glb",
+    "lod": "hw_b_arm_lod.glb",
+    "size": [
+      0.241,
+      0.048,
+      0.036
+    ],
+    "triangles": 680,
+    "lodTriangles": 148,
+    "bytes": 1203924,
+    "lodBytes": 100944,
+    "description": "an upper arm",
+    "anchors": {
+      "origin": [
+        -0.2717,
+        -1.348,
+        0.151
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_foot": {
+    "file": "hw_b_foot.glb",
+    "lod": "hw_b_foot_lod.glb",
+    "size": [
+      0.083,
+      0.129,
+      0.256
+    ],
+    "triangles": 3268,
+    "lodTriangles": 718,
+    "bytes": 1318564,
+    "lodBytes": 133848,
+    "description": "the bones of a foot",
+    "anchors": {
+      "origin": [
+        -0.2325,
+        0.1609,
+        0.0807
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_fore": {
+    "file": "hw_b_fore.glb",
+    "lod": "hw_b_fore_lod.glb",
+    "size": [
+      0.253,
+      0.06,
+      0.157
+    ],
+    "triangles": 1040,
+    "lodTriangles": 228,
+    "bytes": 1222864,
+    "lodBytes": 106184,
+    "description": "a forearm",
+    "anchors": {
+      "origin": [
+        -0.5066,
+        -1.3618,
+        0.0991
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_hand": {
+    "file": "hw_b_hand.glb",
+    "lod": "hw_b_hand_lod.glb",
+    "size": [
+      0.135,
+      0.067,
+      0.094
+    ],
+    "triangles": 3408,
+    "lodTriangles": 748,
+    "bytes": 1343840,
+    "lodBytes": 139700,
+    "description": "a hand of bone",
+    "anchors": {
+      "origin": [
+        -0.6996,
+        -1.3539,
+        0.0411
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_hips": {
+    "file": "hw_b_hips.glb",
+    "lod": "hw_b_hips_lod.glb",
+    "size": [
+      0.31,
+      0.266,
+      0.195
+    ],
+    "triangles": 4712,
+    "lodTriangles": 1036,
+    "bytes": 1723120,
+    "lodBytes": 190724,
+    "description": "a pelvis",
+    "anchors": {
+      "origin": [
+        0.0,
+        -0.7601,
+        0.1536
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_ribs": {
+    "file": "hw_b_ribs.glb",
+    "lod": "hw_b_ribs_lod.glb",
+    "size": [
+      0.342,
+      0.561,
+      0.237
+    ],
+    "triangles": 14152,
+    "lodTriangles": 3112,
+    "bytes": 1866368,
+    "lodBytes": 278544,
+    "description": "a rib cage",
+    "anchors": {
+      "origin": [
+        -0.0,
+        -0.9922,
+        0.1597
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_shin": {
+    "file": "hw_b_shin.glb",
+    "lod": "hw_b_shin_lod.glb",
+    "size": [
+      0.116,
+      0.564,
+      0.078
+    ],
+    "triangles": 720,
+    "lodTriangles": 158,
+    "bytes": 1209928,
+    "lodBytes": 102868,
+    "description": "a shin",
+    "anchors": {
+      "origin": [
+        -0.1932,
+        0.0347,
+        0.1418
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_skull": {
+    "file": "hw_b_skull.glb",
+    "lod": "hw_b_skull_lod.glb",
+    "size": [
+      0.179,
+      0.261,
+      0.206
+    ],
+    "triangles": 10312,
+    "lodTriangles": 2268,
+    "bytes": 1653704,
+    "lodBytes": 199292,
+    "description": "a skull",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.5067,
+        0.0856
+      ]
+    },
+    "_none": 0
+  },
+  "hw_b_thigh": {
+    "file": "hw_b_thigh.glb",
+    "lod": "hw_b_thigh_lod.glb",
+    "size": [
+      0.1,
+      0.393,
+      0.066
+    ],
+    "triangles": 1216,
+    "lodTriangles": 266,
+    "bytes": 1222596,
+    "lodBytes": 106940,
+    "description": "a thigh",
+    "anchors": {
+      "origin": [
+        -0.1286,
+        -0.5318,
+        0.1159
+      ]
+    },
+    "_none": 0
+  },
   "hw_bellhammer": {
     "file": "hw_bellhammer.glb",
     "lod": "hw_bellhammer_lod.glb",
@@ -4717,6 +4915,28 @@
     },
     "_none": 0
   },
+  "hw_bonestaff": {
+    "file": "hw_bonestaff.glb",
+    "lod": "hw_bonestaff_lod.glb",
+    "size": [
+      0.115,
+      1.95,
+      0.157
+    ],
+    "triangles": 4400,
+    "lodTriangles": 967,
+    "bytes": 1831424,
+    "lodBytes": 210896,
+    "description": "a bone priest\u2019s staff",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.92,
+        0.0247
+      ]
+    },
+    "_none": 0
+  },
   "hw_bow": {
     "file": "hw_bow.glb",
     "lod": "hw_bow_lod.glb",
@@ -4757,6 +4977,28 @@
         0.0,
         -0.2089,
         0.3582
+      ]
+    },
+    "_none": 0
+  },
+  "hw_censerstaff": {
+    "file": "hw_censerstaff.glb",
+    "lod": "hw_censerstaff_lod.glb",
+    "size": [
+      0.126,
+      2.118,
+      0.258
+    ],
+    "triangles": 4720,
+    "lodTriangles": 1038,
+    "bytes": 608656,
+    "lodBytes": 64476,
+    "description": "a censer staff",
+    "anchors": {
+      "origin": [
+        -0.002,
+        0.95,
+        -0.1002
       ]
     },
     "_none": 0
@@ -4827,6 +5069,28 @@
     },
     "_none": 0
   },
+  "hw_eelspear": {
+    "file": "hw_eelspear.glb",
+    "lod": "hw_eelspear_lod.glb",
+    "size": [
+      0.042,
+      2.331,
+      0.118
+    ],
+    "triangles": 4600,
+    "lodTriangles": 1012,
+    "bytes": 781840,
+    "lodBytes": 89956,
+    "description": "an eel spear",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.98,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
   "hw_fauld": {
     "file": "hw_fauld.glb",
     "lod": "hw_fauld_lod.glb",
@@ -4845,6 +5109,28 @@
         0.0,
         -0.765,
         0.137
+      ]
+    },
+    "_none": 0
+  },
+  "hw_firehammer": {
+    "file": "hw_firehammer.glb",
+    "lod": "hw_firehammer_lod.glb",
+    "size": [
+      0.222,
+      1.555,
+      0.62
+    ],
+    "triangles": 4478,
+    "lodTriangles": 985,
+    "bytes": 786588,
+    "lodBytes": 79608,
+    "description": "the fire-keeper\u2019s hammer",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.645,
+        0.055
       ]
     },
     "_none": 0
@@ -5487,6 +5773,50 @@
     },
     "_none": 0
   },
+  "hw_glaive": {
+    "file": "hw_glaive.glb",
+    "lod": "hw_glaive_lod.glb",
+    "size": [
+      0.06,
+      2.51,
+      0.216
+    ],
+    "triangles": 4766,
+    "lodTriangles": 1048,
+    "bytes": 1040892,
+    "lodBytes": 106440,
+    "description": "the tide glaive",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.99,
+        0.0069
+      ]
+    },
+    "_none": 0
+  },
+  "hw_glassblade": {
+    "file": "hw_glassblade.glb",
+    "lod": "hw_glassblade_lod.glb",
+    "size": [
+      0.043,
+      1.235,
+      0.33
+    ],
+    "triangles": 4756,
+    "lodTriangles": 1046,
+    "bytes": 1012708,
+    "lodBytes": 106984,
+    "description": "the glass blade",
+    "anchors": {
+      "origin": [
+        -0.0038,
+        0.145,
+        -0.0
+      ]
+    },
+    "_none": 0
+  },
   "hw_glove": {
     "file": "hw_glove.glb",
     "lod": "hw_glove_lod.glb",
@@ -5549,6 +5879,28 @@
         -0.1783,
         -0.085,
         0.1247
+      ]
+    },
+    "_none": 0
+  },
+  "hw_halberd": {
+    "file": "hw_halberd.glb",
+    "lod": "hw_halberd_lod.glb",
+    "size": [
+      0.046,
+      2.26,
+      0.345
+    ],
+    "triangles": 3381,
+    "lodTriangles": 742,
+    "bytes": 928612,
+    "lodBytes": 86776,
+    "description": "a toll-man\u2019s halberd",
+    "anchors": {
+      "origin": [
+        -0.0025,
+        0.95,
+        -0.0225
       ]
     },
     "_none": 0
@@ -5839,6 +6191,292 @@
     },
     "_none": 0
   },
+  "hw_m_antler": {
+    "file": "hw_m_antler.glb",
+    "lod": "hw_m_antler_lod.glb",
+    "size": [
+      0.688,
+      0.983,
+      0.551
+    ],
+    "triangles": 6752,
+    "lodTriangles": 1485,
+    "bytes": 2460544,
+    "lodBytes": 256284,
+    "description": "the bog witch",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.208,
+        0.0606
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_bonecrown": {
+    "file": "hw_m_bonecrown.glb",
+    "lod": "hw_m_bonecrown_lod.glb",
+    "size": [
+      0.265,
+      0.218,
+      0.291
+    ],
+    "triangles": 10176,
+    "lodTriangles": 2238,
+    "bytes": 1675456,
+    "lodBytes": 225212,
+    "description": "the bone king\u2019s crown",
+    "anchors": {
+      "origin": [
+        -0.0001,
+        -1.6848,
+        0.0828
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_censer": {
+    "file": "hw_m_censer.glb",
+    "lod": "hw_m_censer_lod.glb",
+    "size": [
+      0.546,
+      0.544,
+      0.398
+    ],
+    "triangles": 8364,
+    "lodTriangles": 1839,
+    "bytes": 1276464,
+    "lodBytes": 177984,
+    "description": "an ember priest",
+    "anchors": {
+      "origin": [
+        -0.0001,
+        -1.3347,
+        0.1412
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_cowl": {
+    "file": "hw_m_cowl.glb",
+    "lod": "hw_m_cowl_lod.glb",
+    "size": [
+      0.553,
+      0.592,
+      0.439
+    ],
+    "triangles": 21055,
+    "lodTriangles": 4631,
+    "bytes": 2231440,
+    "lodBytes": 319136,
+    "description": "the hide of a white bear",
+    "anchors": {
+      "origin": [
+        -0.0008,
+        -1.254,
+        0.1237
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_forge": {
+    "file": "hw_m_forge.glb",
+    "lod": "hw_m_forge_lod.glb",
+    "size": [
+      0.408,
+      0.476,
+      0.319
+    ],
+    "triangles": 9424,
+    "lodTriangles": 2073,
+    "bytes": 523340,
+    "lodBytes": 97224,
+    "description": "Brannoc\u2019s helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.499,
+        0.084
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_frost": {
+    "file": "hw_m_frost.glb",
+    "lod": "hw_m_frost_lod.glb",
+    "size": [
+      0.576,
+      0.63,
+      0.423
+    ],
+    "triangles": 16064,
+    "lodTriangles": 3534,
+    "bytes": 466132,
+    "lodBytes": 175808,
+    "description": "a frozen man",
+    "anchors": {
+      "origin": [
+        0.0151,
+        -1.1668,
+        0.1758
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_glass": {
+    "file": "hw_m_glass.glb",
+    "lod": "hw_m_glass_lod.glb",
+    "size": [
+      0.299,
+      0.554,
+      0.317
+    ],
+    "triangles": 14968,
+    "lodTriangles": 3292,
+    "bytes": 599844,
+    "lodBytes": 162124,
+    "description": "the glass crown",
+    "anchors": {
+      "origin": [
+        -0.0004,
+        -1.4529,
+        0.0687
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_kettle": {
+    "file": "hw_m_kettle.glb",
+    "lod": "hw_m_kettle_lod.glb",
+    "size": [
+      0.512,
+      0.517,
+      0.453
+    ],
+    "triangles": 13294,
+    "lodTriangles": 2923,
+    "bytes": 1733320,
+    "lodBytes": 189380,
+    "description": "a toll-man\u2019s hat",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.3345,
+        0.0963
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_marrow": {
+    "file": "hw_m_marrow.glb",
+    "lod": "hw_m_marrow_lod.glb",
+    "size": [
+      0.265,
+      0.363,
+      0.291
+    ],
+    "triangles": 22604,
+    "lodTriangles": 4972,
+    "bytes": 2016252,
+    "lodBytes": 327940,
+    "description": "a steel cap in the bone king\u2019s crown",
+    "anchors": {
+      "origin": [
+        -0.0001,
+        -1.54,
+        0.0828
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_reed": {
+    "file": "hw_m_reed.glb",
+    "lod": "hw_m_reed_lod.glb",
+    "size": [
+      0.541,
+      0.441,
+      0.524
+    ],
+    "triangles": 18612,
+    "lodTriangles": 4094,
+    "bytes": 1403308,
+    "lodBytes": 233540,
+    "description": "a reed-cutter\u2019s hat and mask",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.47,
+        0.085
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_tide": {
+    "file": "hw_m_tide.glb",
+    "lod": "hw_m_tide_lod.glb",
+    "size": [
+      0.533,
+      0.867,
+      0.454
+    ],
+    "triangles": 19588,
+    "lodTriangles": 4308,
+    "bytes": 846380,
+    "lodBytes": 229652,
+    "description": "Maren\u2019s helm",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.0612,
+        0.1492
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_visor": {
+    "file": "hw_m_visor.glb",
+    "lod": "hw_m_visor_lod.glb",
+    "size": [
+      0.451,
+      0.421,
+      0.37
+    ],
+    "triangles": 18524,
+    "lodTriangles": 4074,
+    "bytes": 968556,
+    "lodBytes": 131452,
+    "description": "a foundryman\u2019s mask",
+    "anchors": {
+      "origin": [
+        0.0,
+        -1.366,
+        0.118
+      ]
+    },
+    "_none": 0
+  },
+  "hw_m_weed": {
+    "file": "hw_m_weed.glb",
+    "lod": "hw_m_weed_lod.glb",
+    "size": [
+      0.28,
+      0.554,
+      0.283
+    ],
+    "triangles": 17548,
+    "lodTriangles": 3860,
+    "bytes": 507468,
+    "lodBytes": 167724,
+    "description": "a drowned man\u2019s head",
+    "anchors": {
+      "origin": [
+        0.004,
+        -1.2379,
+        0.1024
+      ]
+    },
+    "_none": 0
+  },
   "hw_maul": {
     "file": "hw_maul.glb",
     "lod": "hw_maul_lod.glb",
@@ -5857,6 +6495,28 @@
         -0.0009,
         0.5,
         -0.004
+      ]
+    },
+    "_none": 0
+  },
+  "hw_poker": {
+    "file": "hw_poker.glb",
+    "lod": "hw_poker_lod.glb",
+    "size": [
+      0.056,
+      1.4,
+      0.124
+    ],
+    "triangles": 2804,
+    "lodTriangles": 616,
+    "bytes": 559364,
+    "lodBytes": 50128,
+    "description": "a furnace poker, hot",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.34,
+        -0.0345
       ]
     },
     "_none": 0
@@ -5927,6 +6587,28 @@
     },
     "_none": 0
   },
+  "hw_scythe": {
+    "file": "hw_scythe.glb",
+    "lod": "hw_scythe_lod.glb",
+    "size": [
+      0.051,
+      1.703,
+      0.819
+    ],
+    "triangles": 5566,
+    "lodTriangles": 1224,
+    "bytes": 1996820,
+    "lodBytes": 166744,
+    "description": "the bone king\u2019s scythe",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.65,
+        -0.3574
+      ]
+    },
+    "_none": 0
+  },
   "hw_skirtb": {
     "file": "hw_skirtb.glb",
     "lod": "hw_skirtb_lod.glb",
@@ -5967,6 +6649,28 @@
         0.0,
         -0.5997,
         -0.0976
+      ]
+    },
+    "_none": 0
+  },
+  "hw_sledge": {
+    "file": "hw_sledge.glb",
+    "lod": "hw_sledge_lod.glb",
+    "size": [
+      0.148,
+      1.334,
+      0.37
+    ],
+    "triangles": 3112,
+    "lodTriangles": 684,
+    "bytes": 1323620,
+    "lodBytes": 100228,
+    "description": "a casting-floor sledge",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.52,
+        -0.0
       ]
     },
     "_none": 0
@@ -6187,6 +6891,28 @@
         0.0,
         0.5582,
         -0.0048
+      ]
+    },
+    "_none": 0
+  },
+  "hw_treeclub": {
+    "file": "hw_treeclub.glb",
+    "lod": "hw_treeclub_lod.glb",
+    "size": [
+      0.449,
+      1.544,
+      0.513
+    ],
+    "triangles": 2683,
+    "lodTriangles": 590,
+    "bytes": 1608800,
+    "lodBytes": 135936,
+    "description": "a torn-up pine",
+    "anchors": {
+      "origin": [
+        0.0146,
+        0.3004,
+        -0.032
       ]
     },
     "_none": 0
@@ -6874,9 +7600,9 @@
       12.034
     ],
     "triangles": 43162,
-    "lodTriangles": 9495,
+    "lodTriangles": 8629,
     "bytes": 2215448,
-    "lodBytes": 817144,
+    "lodBytes": 711336,
     "description": "Latveria: the Krone tavern",
     "anchors": {
       "origin": [
@@ -6884,8 +7610,7 @@
         0.0,
         4.0672
       ]
-    },
-    "imp": "lat_tavern_imp.glb"
+    }
   },
   "lat_timber": {
     "file": "lat_timber.glb",
@@ -7815,6 +8540,72 @@
     },
     "_none": 0
   },
+  "mr_bridle": {
+    "file": "mr_bridle.glb",
+    "lod": "mr_bridle_lod.glb",
+    "size": [
+      0.254,
+      0.621,
+      0.633
+    ],
+    "triangles": 5208,
+    "lodTriangles": 1145,
+    "bytes": 887464,
+    "lodBytes": 104748,
+    "description": "the bridle",
+    "anchors": {
+      "origin": [
+        -0.0008,
+        -1.6084,
+        -1.32
+      ]
+    },
+    "_none": 0
+  },
+  "mr_burnthouse": {
+    "file": "mr_burnthouse.glb",
+    "lod": "mr_burnthouse_lod.glb",
+    "size": [
+      6.803,
+      5.828,
+      6.05
+    ],
+    "triangles": 12356,
+    "lodTriangles": 2718,
+    "bytes": 2689604,
+    "lodBytes": 351880,
+    "description": "a burnt house",
+    "anchors": {
+      "origin": [
+        0.0104,
+        0.114,
+        -0.0136
+      ]
+    },
+    "_none": 0
+  },
+  "mr_burntree": {
+    "file": "mr_burntree.glb",
+    "lod": "mr_burntree_lod.glb",
+    "size": [
+      4.646,
+      6.511,
+      3.914
+    ],
+    "triangles": 2108,
+    "lodTriangles": 463,
+    "bytes": 283512,
+    "lodBytes": 40544,
+    "description": "a burnt tree",
+    "anchors": {
+      "origin": [
+        -0.3833,
+        0.2022,
+        0.3025
+      ]
+    },
+    "_none": 0
+  },
   "mr_cart": {
     "file": "mr_cart.glb",
     "lod": "mr_cart_lod.glb",
@@ -7925,6 +8716,50 @@
     },
     "_none": 0
   },
+  "mr_crucible": {
+    "file": "mr_crucible.glb",
+    "lod": "mr_crucible_lod.glb",
+    "size": [
+      3.16,
+      3.263,
+      3.554
+    ],
+    "triangles": 3736,
+    "lodTriangles": 820,
+    "bytes": 1446428,
+    "lodBytes": 123996,
+    "description": "a casting ladle",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1326,
+        -0.577
+      ]
+    },
+    "_none": 0
+  },
+  "mr_crypt": {
+    "file": "mr_crypt.glb",
+    "lod": "mr_crypt_lod.glb",
+    "size": [
+      4.6,
+      5.383,
+      5.117
+    ],
+    "triangles": 13812,
+    "lodTriangles": 3038,
+    "bytes": 2313168,
+    "lodBytes": 361140,
+    "description": "the way down to the Ossuary",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.6831,
+        1.5413
+      ]
+    },
+    "_none": 0
+  },
   "mr_deadtree": {
     "file": "mr_deadtree.glb",
     "lod": "mr_deadtree_lod.glb",
@@ -7991,6 +8826,28 @@
     },
     "_none": 0
   },
+  "mr_furnace": {
+    "file": "mr_furnace.glb",
+    "lod": "mr_furnace_lod.glb",
+    "size": [
+      9.677,
+      9.505,
+      10.783
+    ],
+    "triangles": 99666,
+    "lodTriangles": 21926,
+    "bytes": 6513716,
+    "lodBytes": 1843584,
+    "description": "a dead furnace",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.1023,
+        0.3325
+      ]
+    },
+    "_none": 0
+  },
   "mr_gate": {
     "file": "mr_gate.glb",
     "lod": "mr_gate_lod.glb",
@@ -8009,6 +8866,28 @@
         0.0,
         0.2484,
         0.7227
+      ]
+    },
+    "_none": 0
+  },
+  "mr_glass": {
+    "file": "mr_glass.glb",
+    "lod": "mr_glass_lod.glb",
+    "size": [
+      2.503,
+      2.372,
+      2.911
+    ],
+    "triangles": 1088,
+    "lodTriangles": 239,
+    "bytes": 1075712,
+    "lodBytes": 70476,
+    "description": "black glass",
+    "anchors": {
+      "origin": [
+        0.2229,
+        0.3047,
+        0.1056
       ]
     },
     "_none": 0
@@ -8123,6 +9002,94 @@
     },
     "_none": 0
   },
+  "mr_iceblock": {
+    "file": "mr_iceblock.glb",
+    "lod": "mr_iceblock_lod.glb",
+    "size": [
+      4.7,
+      2.051,
+      3.7
+    ],
+    "triangles": 2824,
+    "lodTriangles": 621,
+    "bytes": 1338808,
+    "lodBytes": 137200,
+    "description": "thrown-up ice",
+    "anchors": {
+      "origin": [
+        -0.15,
+        0.6164,
+        -0.15
+      ]
+    },
+    "_none": 0
+  },
+  "mr_logs": {
+    "file": "mr_logs.glb",
+    "lod": "mr_logs_lod.glb",
+    "size": [
+      8.586,
+      6.867,
+      8.344
+    ],
+    "triangles": 13676,
+    "lodTriangles": 3008,
+    "bytes": 3152072,
+    "lodBytes": 387224,
+    "description": "a log house under snow",
+    "anchors": {
+      "origin": [
+        -0.468,
+        0.09,
+        -0.0016
+      ]
+    },
+    "_none": 0
+  },
+  "mr_menhir": {
+    "file": "mr_menhir.glb",
+    "lod": "mr_menhir_lod.glb",
+    "size": [
+      1.806,
+      3.95,
+      1.294
+    ],
+    "triangles": 1192,
+    "lodTriangles": 261,
+    "bytes": 1529004,
+    "lodBytes": 112016,
+    "description": "a standing stone",
+    "anchors": {
+      "origin": [
+        -0.0263,
+        0.35,
+        -0.1048
+      ]
+    },
+    "_none": 0
+  },
+  "mr_menhir_b": {
+    "file": "mr_menhir_b.glb",
+    "lod": "mr_menhir_b_lod.glb",
+    "size": [
+      2.169,
+      2.75,
+      1.513
+    ],
+    "triangles": 1192,
+    "lodTriangles": 261,
+    "bytes": 1529012,
+    "lodBytes": 112212,
+    "description": "a standing stone",
+    "anchors": {
+      "origin": [
+        0.0549,
+        0.35,
+        0.3082
+      ]
+    },
+    "_none": 0
+  },
   "mr_nave": {
     "file": "mr_nave.glb",
     "lod": "mr_nave_lod.glb",
@@ -8189,6 +9156,160 @@
     },
     "_none": 0
   },
+  "mr_oss": {
+    "file": "mr_oss.glb",
+    "lod": "mr_oss_lod.glb",
+    "size": [
+      5.78,
+      4.523,
+      4.27
+    ],
+    "triangles": 21724,
+    "lodTriangles": 4779,
+    "bytes": 2825892,
+    "lodBytes": 381100,
+    "description": "a bay of the Ossuary",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.2105,
+        -0.1258
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_b": {
+    "file": "mr_oss_b.glb",
+    "lod": "mr_oss_b_lod.glb",
+    "size": [
+      5.601,
+      4.523,
+      4.271
+    ],
+    "triangles": 14180,
+    "lodTriangles": 3118,
+    "bytes": 2619284,
+    "lodBytes": 379500,
+    "description": "a bay of the Ossuary",
+    "anchors": {
+      "origin": [
+        -0.0894,
+        0.2107,
+        -0.1262
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_c": {
+    "file": "mr_oss_c.glb",
+    "lod": "mr_oss_c_lod.glb",
+    "size": [
+      5.615,
+      4.525,
+      4.275
+    ],
+    "triangles": 12464,
+    "lodTriangles": 2741,
+    "bytes": 2568828,
+    "lodBytes": 351576,
+    "description": "a bay of the Ossuary",
+    "anchors": {
+      "origin": [
+        0.0823,
+        0.2127,
+        -0.1207
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_cross": {
+    "file": "mr_oss_cross.glb",
+    "lod": "mr_oss_cross_lod.glb",
+    "size": [
+      8.027,
+      5.029,
+      8.032
+    ],
+    "triangles": 20364,
+    "lodTriangles": 4480,
+    "bytes": 2558052,
+    "lodBytes": 441864,
+    "description": "where the passages meet",
+    "anchors": {
+      "origin": [
+        -0.0013,
+        0.2098,
+        -0.0004
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_door": {
+    "file": "mr_oss_door.glb",
+    "lod": "mr_oss_door_lod.glb",
+    "size": [
+      4.243,
+      4.223,
+      3.773
+    ],
+    "triangles": 8054,
+    "lodTriangles": 1770,
+    "bytes": 1942628,
+    "lodBytes": 253756,
+    "description": "the foot of the stair",
+    "anchors": {
+      "origin": [
+        -0.0018,
+        0.0232,
+        1.5357
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_hall": {
+    "file": "mr_oss_hall.glb",
+    "lod": "mr_oss_hall_lod.glb",
+    "size": [
+      26.534,
+      11.135,
+      26.44
+    ],
+    "triangles": 196180,
+    "lodTriangles": 43159,
+    "bytes": 9584220,
+    "lodBytes": 2275744,
+    "description": "the Charnel Hall",
+    "anchors": {
+      "origin": [
+        0.0009,
+        0.2148,
+        -0.002
+      ]
+    },
+    "_none": 0
+  },
+  "mr_oss_plug": {
+    "file": "mr_oss_plug.glb",
+    "lod": "mr_oss_plug_lod.glb",
+    "size": [
+      4.2,
+      3.813,
+      0.796
+    ],
+    "triangles": 103998,
+    "lodTriangles": 22878,
+    "bytes": 3819084,
+    "lodBytes": 697044,
+    "description": "a wall of the dead",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.0131,
+        0.2022
+      ]
+    },
+    "_none": 0
+  },
   "mr_pit": {
     "file": "mr_pit.glb",
     "lod": "mr_pit_lod.glb",
@@ -8207,6 +9328,28 @@
         6.4306,
         0.2742,
         -0.0027
+      ]
+    },
+    "_none": 0
+  },
+  "mr_plank": {
+    "file": "mr_plank.glb",
+    "lod": "mr_plank_lod.glb",
+    "size": [
+      2.503,
+      2.751,
+      4.039
+    ],
+    "triangles": 1470,
+    "lodTriangles": 323,
+    "bytes": 392940,
+    "lodBytes": 40396,
+    "description": "a length of causeway",
+    "anchors": {
+      "origin": [
+        0.0,
+        1.6101,
+        -0.0197
       ]
     },
     "_none": 0
@@ -8233,6 +9376,50 @@
     },
     "_none": 0
   },
+  "mr_punt": {
+    "file": "mr_punt.glb",
+    "lod": "mr_punt_lod.glb",
+    "size": [
+      1.214,
+      0.746,
+      5.408
+    ],
+    "triangles": 4350,
+    "lodTriangles": 956,
+    "bytes": 780008,
+    "lodBytes": 90864,
+    "description": "a punt",
+    "anchors": {
+      "origin": [
+        -0.0428,
+        0.0146,
+        0.1992
+      ]
+    },
+    "_none": 0
+  },
+  "mr_reeds": {
+    "file": "mr_reeds.glb",
+    "lod": "mr_reeds_lod.glb",
+    "size": [
+      2.658,
+      2.05,
+      2.415
+    ],
+    "triangles": 2200,
+    "lodTriangles": 483,
+    "bytes": 66516,
+    "lodBytes": 32628,
+    "description": "a stand of reeds",
+    "anchors": {
+      "origin": [
+        -0.0492,
+        0.15,
+        -0.0324
+      ]
+    },
+    "_none": 0
+  },
   "mr_rubble": {
     "file": "mr_rubble.glb",
     "lod": "mr_rubble_lod.glb",
@@ -8251,6 +9438,28 @@
         -0.1492,
         0.2164,
         -0.1559
+      ]
+    },
+    "_none": 0
+  },
+  "mr_saddle": {
+    "file": "mr_saddle.glb",
+    "lod": "mr_saddle_lod.glb",
+    "size": [
+      0.866,
+      1.131,
+      1.667
+    ],
+    "triangles": 30720,
+    "lodTriangles": 6758,
+    "bytes": 2062600,
+    "lodBytes": 396140,
+    "description": "the war saddle",
+    "anchors": {
+      "origin": [
+        0.0003,
+        -0.6885,
+        -0.0242
       ]
     },
     "_none": 0
@@ -8299,6 +9508,138 @@
     },
     "_none": 0
   },
+  "mr_slag": {
+    "file": "mr_slag.glb",
+    "lod": "mr_slag_lod.glb",
+    "size": [
+      5.63,
+      1.908,
+      4.78
+    ],
+    "triangles": 8050,
+    "lodTriangles": 1770,
+    "bytes": 1012172,
+    "lodBytes": 94888,
+    "description": "slag",
+    "anchors": {
+      "origin": [
+        -0.0404,
+        0.204,
+        0.0122
+      ]
+    },
+    "_none": 0
+  },
+  "mr_slag_b": {
+    "file": "mr_slag_b.glb",
+    "lod": "mr_slag_b_lod.glb",
+    "size": [
+      2.98,
+      1.121,
+      4.521
+    ],
+    "triangles": 8050,
+    "lodTriangles": 1770,
+    "bytes": 1009892,
+    "lodBytes": 93616,
+    "description": "slag",
+    "anchors": {
+      "origin": [
+        -0.0994,
+        0.1654,
+        0.1076
+      ]
+    },
+    "_none": 0
+  },
+  "mr_snowrock": {
+    "file": "mr_snowrock.glb",
+    "lod": "mr_snowrock_lod.glb",
+    "size": [
+      6.1,
+      2.127,
+      5.0
+    ],
+    "triangles": 6402,
+    "lodTriangles": 1407,
+    "bytes": 1948120,
+    "lodBytes": 203372,
+    "description": "a rock under snow",
+    "anchors": {
+      "origin": [
+        -0.45,
+        0.28,
+        0.2
+      ]
+    },
+    "_none": 0
+  },
+  "mr_stack": {
+    "file": "mr_stack.glb",
+    "lod": "mr_stack_lod.glb",
+    "size": [
+      4.962,
+      17.541,
+      4.798
+    ],
+    "triangles": 62380,
+    "lodTriangles": 13722,
+    "bytes": 5872024,
+    "lodBytes": 1192388,
+    "description": "a broken chimney",
+    "anchors": {
+      "origin": [
+        -1.1267,
+        0.0582,
+        -1.0288
+      ]
+    },
+    "_none": 0
+  },
+  "mr_stilt": {
+    "file": "mr_stilt.glb",
+    "lod": "mr_stilt_lod.glb",
+    "size": [
+      6.67,
+      7.798,
+      7.111
+    ],
+    "triangles": 69986,
+    "lodTriangles": 15396,
+    "bytes": 3344780,
+    "lodBytes": 709740,
+    "description": "a house on stilts",
+    "anchors": {
+      "origin": [
+        -0.0033,
+        1.3186,
+        -0.1859
+      ]
+    },
+    "_none": 0
+  },
+  "mr_sunken": {
+    "file": "mr_sunken.glb",
+    "lod": "mr_sunken_lod.glb",
+    "size": [
+      10.275,
+      8.039,
+      10.036
+    ],
+    "triangles": 15448,
+    "lodTriangles": 3398,
+    "bytes": 2503140,
+    "lodBytes": 381928,
+    "description": "the sunken chapel",
+    "anchors": {
+      "origin": [
+        -0.0053,
+        0.2713,
+        2.5961
+      ]
+    },
+    "_none": 0
+  },
   "mr_thorns": {
     "file": "mr_thorns.glb",
     "lod": "mr_thorns_lod.glb",
@@ -8343,6 +9684,50 @@
     },
     "_none": 0
   },
+  "mr_toll": {
+    "file": "mr_toll.glb",
+    "lod": "mr_toll_lod.glb",
+    "size": [
+      10.825,
+      20.067,
+      12.348
+    ],
+    "triangles": 59602,
+    "lodTriangles": 13112,
+    "bytes": 6118944,
+    "lodBytes": 1215380,
+    "description": "the Toll Tower",
+    "anchors": {
+      "origin": [
+        -0.4063,
+        0.2,
+        -1.1114
+      ]
+    },
+    "_none": 0
+  },
+  "mr_tomb": {
+    "file": "mr_tomb.glb",
+    "lod": "mr_tomb_lod.glb",
+    "size": [
+      1.932,
+      1.112,
+      2.716
+    ],
+    "triangles": 776,
+    "lodTriangles": 170,
+    "bytes": 1497448,
+    "lodBytes": 125072,
+    "description": "a tomb",
+    "anchors": {
+      "origin": [
+        -0.316,
+        0.0,
+        0.108
+      ]
+    },
+    "_none": 0
+  },
   "mr_tower": {
     "file": "mr_tower.glb",
     "lod": "mr_tower_lod.glb",
@@ -8383,6 +9768,28 @@
         0.0,
         0.2504,
         -0.8348
+      ]
+    },
+    "_none": 0
+  },
+  "mr_wagon": {
+    "file": "mr_wagon.glb",
+    "lod": "mr_wagon_lod.glb",
+    "size": [
+      5.086,
+      2.715,
+      7.433
+    ],
+    "triangles": 14542,
+    "lodTriangles": 3198,
+    "bytes": 2654396,
+    "lodBytes": 282916,
+    "description": "a wagon the snow kept",
+    "anchors": {
+      "origin": [
+        -0.3233,
+        0.195,
+        -0.4978
       ]
     },
     "_none": 0
