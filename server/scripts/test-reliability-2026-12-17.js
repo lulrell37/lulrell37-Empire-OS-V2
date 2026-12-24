@@ -70,13 +70,13 @@ const llm = require('../llm');
   const T = require('../personaTools');
   const long = 'Scene one. '.repeat(60); // 660 chars
   files.a = { id: 'a', name: 'Office Script.md', mimeType: 'text/markdown', text: long };
-  // EDIT_NOTE with just the one change: refused, the note is untouched.
+  // EDIT_NOTE / SAVE_NOTE with just the one change: it saves, and the rest of the note stays (2026-12-24, server/noteMerge.js).
+  require('../intentJudge')._setAsk(async () => '{"how":"add"}');
   let r = await T.writeTag({ name: 'EDIT_NOTE', arg: 'Office Script | A.R.A. holds a clipboard.' }, 'ara');
-  assert.ok(r.warn && /NOT SAVED/.test(r.warn), JSON.stringify(r));
-  assert.strictEqual(files.a.text, long);
-  // SAVE_NOTE over it with a stub: refused too.
+  assert.ok(r.ok && files.a.text.startsWith(long.trim()) && files.a.text.endsWith('A.R.A. holds a clipboard.'), JSON.stringify(r));
+  files.a.text = long;
   r = await T.writeTag({ name: 'SAVE_NOTE', arg: 'Office Script | clipboard' }, 'ara');
-  assert.ok(r.warn && /NOT SAVED/.test(r.warn));
+  assert.ok(r.ok && files.a.text.startsWith(long.trim()) && files.a.text.endsWith('clipboard'));
   // The whole note with the change: goes through.
   r = await T.writeTag({ name: 'EDIT_NOTE', arg: `Office Script | ${long} Clipboard.` }, 'ara');
   assert.ok(r.ok, JSON.stringify(r));

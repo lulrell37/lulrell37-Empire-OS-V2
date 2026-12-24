@@ -31,7 +31,7 @@ const clean = (t) => !/\[[A-Z_]{3,}|NOTE_REPLACE|REPLACE_NOTE_ALL|\b[A-Z]+_[A-Z_
   g.driveFindByName = async () => file; g.driveFile = async () => file; g.driveRawText = async () => file.text;
   g.driveUpdate = async ({ content }) => { file.text = content; }; g.saveDriveNote = async (t, c) => { file.text = c; return { name: file.name, id: 'z' }; };
   for (const id of ['stephanie', 'ara', 'haven', 'selene', 'scribe', 'atlas', 'jarvis']) {
-    S.script = ['Here is where that note stands. [EDIT_NOTE: z | P.E.A.T.A.]']; S.prompts = [];
+    S.script = ['Here is where that note stands. [NOTE_REPLACE: Zero to One | words that are not in it ==> P.E.A.T.A.]']; S.prompts = [];
     const r = await rt.runPersonaTurn(id, 'add PEATA to my Zero to One note', async () => {});
     ok(file.text === long && /⚠️ I didn't change your note/.test(r.footer) && clean(r.footer), `${id}: ${r.footer.replace(/\n/g, ' / ')}`);
     ok(S.prompts.some((x) => /NOTE_REPLACE/.test(x) && /did not go through/.test(x)), `${id} got the full instruction for a second go`);

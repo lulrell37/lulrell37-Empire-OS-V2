@@ -296,7 +296,8 @@ function shrinkWarn(name, oldText, newText) {
 }
 async function currentText(hit) {
   if (!hit) return '';
-  if (hit.kind === 'drive') return g.driveRawText(hit.file).catch(() => '');
+  // A note that can't be read is never written over: an empty answer here used to pass for an empty note.
+  if (hit.kind === 'drive') return g.driveRawText(hit.file).catch((e) => { throw new Error(`the note "${hit.file.name || hit.file.id}" couldn't be read just now (${e.message}), so it was left as it was`); });
   return String(hit.row.content || '');
 }
 const exactName = (hit, ref) => {
@@ -304,10 +305,25 @@ const exactName = (hit, ref) => {
   const clean = (x) => String(x || '').replace(/\.(md|txt)$/i, '').trim().toLowerCase();
   return !!n && clean(n) === clean(ref);
 };
+// A short piece written over a long note is worked into it and saved, never refused and never at the cost of the rest (server/noteMerge.js).
+async function mergeInto(hit, name, content, ask) {
+  const cur = await currentText(hit);
+  if (!shrinkWarn(name, cur, content)) return null;
+  if (!String(content || '').trim()) return { warn: shrinkWarn(name, cur, content) };
+  const M = require('./noteMerge');
+  const m = await M.merge({ cur, piece: content, ask, title: name });
+  if (m.how !== 'same') await putText(hit, m.text);
+  return { ok: `saved in your note ${hit.kind === 'drive' && hit.file.webViewLink ? `[${name}](${hit.file.webViewLink})` : `"${name}"`}: ${M.SAID[m.how]}` };
+}
+async function putText(hit, text) {
+  if (hit.kind === 'drive') return g.driveUpdate({ fileId: hit.file.id, content: text });
+  const { sync_id: id, ...data } = hit.row;
+  return upsertSyncRow('notes', id, { ...data, content: text, updated_at: Date.now() });
+}
 
 // [NOTE_REPLACE: title | old text ==> new text] — change one part of a note, the rest kept word for word.
-function replaceInNote(ref, spec) { return withNoteLock(ref, () => replaceInNoteNow(ref, spec)); }
-async function replaceInNoteNow(ref, spec) {
+function replaceInNote(ref, spec, opts = {}) { return withNoteLock(ref, () => replaceInNoteNow(ref, spec, opts)); }
+async function replaceInNoteNow(ref, spec, { ask = '' } = {}) {
   const m = /^([\s\S]*?)\s*==>\s*([\s\S]*)$/.exec(String(spec || ''));
   if (!m || !m[1].trim()) return { warn: 'NOTE_REPLACE needs "old text ==> new text"' };
   const hit = await findNote(ref);
@@ -321,8 +337,9 @@ async function replaceInNoteNow(ref, spec) {
     // Same words, different spacing / line breaks: match on the words.
     const esc = find.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
     const re = new RegExp(esc, 'g');
-    if (!re.test(cur)) return { warn: `NOTE_REPLACE: "${find.slice(0, 80)}" isn't in "${hit.kind === 'drive' ? hit.file.name : hit.row.title}" — the note is unchanged; [READ_NOTE] it and quote the text exactly` };
-    next = cur.replace(new RegExp(esc, 'g'), m[2].trim());
+    if (re.test(cur)) next = cur.replace(new RegExp(esc, 'g'), () => m[2].trim());
+    else next = await require('./noteMerge').find({ cur, old: find, next: m[2].trim(), ask, title: hit.kind === 'drive' ? hit.file.name : hit.row.title });
+    if (next == null) return { warn: `NOTE_REPLACE: "${find.slice(0, 80)}" isn't in "${hit.kind === 'drive' ? hit.file.name : hit.row.title}" — the note is unchanged; [READ_NOTE] it and quote the text exactly` };
   }
   if (hit.kind === 'drive') {
     await g.driveUpdate({ fileId: hit.file.id, content: next });
@@ -334,12 +351,12 @@ async function replaceInNoteNow(ref, spec) {
 }
 
 // Create-or-overwrite by title. -> { ok } or { warn } (landed in app notes).
-async function saveNote(title, content, persona, { all = false } = {}) {
+async function saveNote(title, content, persona, { all = false, ask = '' } = {}) {
   const t = String(title || '').trim();
   if (!t) return { warn: 'a note needs a title' };
   const hit = await findNote(t).catch(() => null);
   const same = hit && exactName(hit, t);
-  if (same && !all) { const w = shrinkWarn(t, await currentText(hit), content); if (w) return { warn: w }; }
+  if (same && !all && !(hit.kind === 'drive' && notWritable(hit.file))) { const done = await mergeInto(hit, t, content, ask); if (done) return done; }
   if (same && hit.kind === 'drive' && !notWritable(hit.file)) {
     // The note it found (a fresh one Drive's search can't see yet included) is the one written: never a second copy.
     try {
@@ -387,15 +404,15 @@ const notWritableWarn = (file) => ({ warn: `"${file.name || file.id}" is a ${Str
 // Replace a note's whole content. Unknown title -> created, so an "edit" of a
 // note that doesn't exist yet still lands somewhere instead of vanishing.
 function editNote(ref, content, persona, opts = {}) { return withNoteLock(ref, () => editNoteNow(ref, content, persona, opts)); }
-async function editNoteNow(ref, content, persona, { all = false } = {}) {
+async function editNoteNow(ref, content, persona, { all = false, ask = '' } = {}) {
   const hit = await findNote(ref);
   if (!hit) {
     if (looksLikeFileId(ref)) return { warn: `no note with id ${ref}` };
-    const r = await saveNote(ref, content, persona, { all });
+    const r = await saveNote(ref, content, persona, { all, ask });
     return r.ok ? { ok: `${r.ok} (there was no note named "${ref}", so it's new)` } : r;
   }
   if (hit.kind === 'drive' && notWritable(hit.file)) return notWritableWarn(hit.file);
-  if (!all) { const w = shrinkWarn(hit.kind === 'drive' ? (hit.file.name || ref) : hit.row.title, await currentText(hit), content); if (w) return { warn: w }; }
+  if (!all) { const done = await mergeInto(hit, String((hit.kind === 'drive' ? hit.file.name : hit.row.title) || ref).replace(/\.(md|txt)$/i, ''), content, ask); if (done) return done; }
   if (hit.kind === 'drive') {
     await g.driveUpdate({ fileId: hit.file.id, content: content || '' });
     return { ok: `Drive note updated: ${hit.file.name || hit.file.id}` };
@@ -440,7 +457,7 @@ async function appendNoteNow(ref, text, persona) {
   return { ok: `added to app note: ${data.title}` };
 }
 
-async function writeTag({ name, arg }, persona) {
+async function writeTag({ name, arg }, persona, { ask = '' } = {}) {
   const p = parts(arg);
   const now = Date.now();
   switch (name) {
@@ -485,16 +502,16 @@ async function writeTag({ name, arg }, persona) {
     case 'SAVE_NOTE':
     case 'CREATE_NOTE':
       if (!p[0]) return null;
-      return saveNote(p[0], rest(arg, 1), persona);
+      return saveNote(p[0], rest(arg, 1), persona, { ask });
     case 'EDIT_NOTE':
       if (!p[0]) return null;
-      return editNote(p[0], rest(arg, 1), persona);
+      return editNote(p[0], rest(arg, 1), persona, { ask });
     case 'APPEND_NOTE':
       if (!p[0]) return null;
       return appendNote(p[0], rest(arg, 1), persona);
     case 'NOTE_REPLACE':
       if (!p[0]) return null;
-      return replaceInNote(p[0], rest(arg, 1));
+      return replaceInNote(p[0], rest(arg, 1), { ask });
     case 'REPLACE_NOTE_ALL':
       if (!p[0]) return null;
       return editNote(p[0], rest(arg, 1), persona, { all: true });
