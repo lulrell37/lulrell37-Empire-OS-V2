@@ -58,7 +58,11 @@ export const under=(x,z)=>z<OSS.box[3]&&z>OSS.box[1]&&x>OSS.box[0]&&x<OSS.box[2]
 const OSSPIERS=[],O=[],put=(id,x,z,yaw=0,obb=null,m={})=>O.push({id,x,z,yaw,...(obb?{obb}:{}),y:m.y!=null?m.y:marchY(x,z)-(m.sink||0),...m,area:'marches'});
 const WALL=[[0,0,2.6,.5]],TREE=[[0,0,.45,.45]];
 // the postern: the castle's back wall, a small iron-bound door in it
-put('mr_postern',1040,-2901.5,0,[[0,0,13,1.6]]);
+put('mr_postern',1040,-2901.5,PI,[[0,0,13,1.6]]);
+// and Castle Doom over it, from behind: the curtain wall running off both ways between its towers, the great hall's roofs, and his own tower
+for(const x of [1022.5,1057.5])put('cd_tower_s',x,-2901,PI,[[0,0,5.2,5.2]],{y:0});for(const x of [971,1124])put('cd_tower',x,-2900,PI,[[0,0,7.4,7.4]],{y:0});
+for(let i=0;i<5;i++)put('cd_curtain',1014-i*8.2,-2901,PI,[[0,0,4.1,2.6]],{y:0});for(let i=0;i<7;i++)put('cd_curtain',1066-.1+i*8.2,-2901,PI,[[0,0,4.1,2.6]],{y:0});
+put('cd_donjon',1078,-2888,PI,null,{y:0});put('cd_keep',1050,-2858,PI,null,{y:0});
 // Drowned Hallow: six houses without roofs round a black pond, a church stump, carts and fences
 {const S=SITES.village;[[950,-3002,.5],[995,-3014,-1.4],[947,-3030,1.2],[964,-3043,PI-.2],[1002,-3037,-2.0]].forEach(([x,z,y],i)=>put(i%2?'mr_house2':'mr_house',x,z,y,[[0,-3.1,4.1,.5],[-3.7,0,.5,3.4],[3.7,0,.5,3.4],[-2.6,3.1,1.5,.5],[2.6,3.1,1.5,.5]]));put('mr_well',965,-3030.5,.3,[[0,0,1.2,1.2]]);put('mr_cart',961,-3009.5,.9,[[0,0,1.1,1.9]]);put('mr_cart',991,-3029,-2.2,[[0,0,1.1,1.9]]);
  for(const [x,z,y] of [[940,-3014,1.5],[941,-3019,1.6],[977,-3050,.1],[982.4,-3050.6,.05],[1007,-3022,1.4]])put('mr_fence',x,z,y,[[0,0,2.6,.2]]);for(const [x,z] of [[944,-3040],[955,-3052],[1009,-3004]])put('mr_deadtree',x,z,x*1.3,TREE);}
@@ -89,7 +93,7 @@ const DECK=[[-2.55,.375,.05,2.07],[2.55,.375,.05,2.07]],HUT=[[0,-.1,3.3,3.2]];
 put('mr_toll',SITES.toll.x-1,SITES.toll.z-6,.12,[[0,0,3.9,3.9],[0,4.6,.9,1.9]]);for(const [x,z,y] of [[1052,-3420,1.9],[1023.5,-3411,-.5]])put('mr_wall_low',x,z,y,WALL,{sink:.25});put('mr_wagon',1053,-3437,2.5,[[0,0,1.1,2.2]]);
 {const S=SITES.last;[[790,-3520,.35],[808,-3526,0],[826,-3518,-.6],[786,-3500,1.5],[822,-3490,-2.4]].forEach(([x,z,y])=>put('mr_logs',x,z,y,[[0,0,3.5,3.0],[-2.3,3.2,.9,.4]]));put('mr_well',804,-3508,.3,[[0,0,1.2,1.2]]);put('mr_wagon',799,-3489,1.2,[[0,0,1.1,2.2]]);for(const [x,z,y] of [[780,-3511,1.5],[815,-3480,.1],[793,-3480,-.1]])put('mr_fence',x,z,y,[[0,0,2.6,.2]]);put('mr_cross',835,-3496,-1.6,[[0,0,.6,.6]]);}
 for(let i=0;i<17;i++){const a=i/17*PI*2+hash(i,1,75)*.2,x=MERE.x+Math.cos(a)*(MERE.rx+1),z=MERE.z+Math.sin(a)*(MERE.rz+1);if(roadD(x,z)>4)put(i%3===1?'mr_snowrock':'mr_iceblock',x,z,a*3,[[0,0,1.6,1.3]],{s:.9+hash(i,2,75)*.5});}
-{const S=SITES.pass;for(const [x,z,y] of [[1325,-3575,.6],[1339,-3580,-.4],[1350,-3570,1.7],[1344,-3553,2.8],[1326,-3553,-2.2]])put('mr_wagon',x,z,y,[[0,0,1.1,2.2]]);for(let i=0;i<7;i++){const a=PI+.25+i*.44;put('mr_cliff',S.x-Math.cos(a)*25,S.z+Math.sin(a)*24,Math.atan2(Math.cos(a),-Math.sin(a)),[[0,-1.2,5.4,2.4]],{sink:.4,s:1.1+hash(i,3,77)*.25});}}
+{const S=SITES.pass;for(const [x,z,y] of [[1325,-3575,.6],[1339,-3580,-.4],[1350,-3570,1.7],[1344,-3553,2.8],[1326,-3553,-2.2]])put('mr_wagon',x,z,y,[[0,0,1.1,2.2]]);for(let i=0;i<7;i++){const a=PI+.25+i*.44,r=(hash(i,5,77)-.5)*3.2;put('mr_cliff',S.x-Math.cos(a)*(25+r),S.z+Math.sin(a)*(24+r),Math.atan2(Math.cos(a),-Math.sin(a))+(hash(i,7,77)-.5)*.6,[[0,-1.2,5.4,2.4]],{sink:.4+hash(i,9,77)*2.2,s:1.1+hash(i,3,77)*.5});}}
 // ==== the Cinder Waste
 {const S=SITES.holt;[[1328,-3186,.7],[1340,-3196,.1],[1362,-3186,-.9],[1321,-3163,2.3],[1366,-3166,-1.8]].forEach(([x,z,y])=>put('mr_burnthouse',x,z,y,[[0,2.7,3.3,.3],[0,-2.7,3.3,.3],[-3.05,0,.3,2.7],[3.05,0,.3,2.7]]));put('mr_well',1349,-3170,1,[[0,0,1.2,1.2]]);put('mr_cart',1339,-3178,.7,[[0,0,1.1,1.9]]);for(const [x,z] of [[1322,-3174],[1356,-3200],[1370,-3178]])put('mr_burntree',x,z,x,TREE);}
 {const S=SITES.foundry;[[1436,-3072,.35],[1454,-3078,0],[1472,-3070,-.4]].forEach(([x,z,y])=>put('mr_furnace',x,z,y,[[0,0,3.5,3.5],[0,-4.6,1.1,1.3]]));for(const [x,z] of [[1425,-3058],[1481,-3055],[1463,-3088]])put('mr_stack',x,z,x*.7,[[0,0,1.4,1.4]]);for(const [x,z,y] of [[1446,-3040,.8],[1466,-3044,-1.1],[1474,-3034,2.4]])put('mr_crucible',x,z,y,[[0,0,1.5,1.2]]);

@@ -153,7 +153,7 @@ _tail = [(-.455, 0, .925, .030), (-.505, 0, .900, .030), (-.545, 0, .830, .03), 
 _sd = lambda L, s: [(f, x * s, z, r) for f, x, z, r in L]
 def _hard_weigh(P):
     """hair goes with what it grows from, bending down its length: {bone: weights}"""
-    f, x, z = P.T; W = {}; n = len(P); sd = np.where(x > 0, '_l', '_r'); add = lambda k, w: W.__setitem__(k, W.get(k, 0) + w); foot = z < .20; tail = (f < -.47) & ~foot; u, hx, v = huv(P); hair = ~foot & ~tail
+    f, x, z = P.T; W = {}; n = len(P); sd = np.where(x > 0, '_l', '_r'); add = lambda k, w: W.__setitem__(k, W.get(k, 0) + w); foot = z < .10; tail = (f < -.47) & ~foot; u, hx, v = huv(P); hair = ~foot & ~tail
     for s in ('_l', '_r'): add('foot' + s, (foot & (f < 0) & (sd == s)).astype(float)); add('hand' + s, (foot & (f > 0) & (sd == s)).astype(float))
     k = np.interp(z, [.20, .40, .58, .76, .88], [4, 3.4, 2.4, 1.3, 1]); 
     for i in (1, 2, 3, 4): add('tail%d' % i, tail * np.clip(1 - np.abs(k - i), 0, 1))

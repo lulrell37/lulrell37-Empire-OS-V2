@@ -145,7 +145,7 @@ export class Sky{
     const t=this.pm.fromScene(sc,.03,.1,60).texture;sc.traverse(o=>{if(o.material)o.material.dispose();});geo.dispose();return t;}
   // under the hill (the Ossuary, marchesPlan.js): black stone with a few candles in it, so nothing down there shines with a sky it cannot see
   makeCaveEnv(){const sc=new THREE.Scene(),geo=new THREE.BoxGeometry(1,1,1),add=(c,k,x,y,z,w,h,d,side)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:side||THREE.FrontSide}));m.position.set(x,y,z);m.scale.set(w,h,d);sc.add(m);};
-    add('#2a2622',.10,0,.9,0,9,5,14,THREE.BackSide);add('#1a1816',.07,0,-1.5,0,8.9,.1,13.9);for(const [x,z] of [[-3.6,-5],[3.7,-1.5],[-3.7,2.5],[3.5,5.6]])for(let i=0;i<3;i++)add('#ffb060',5.5,x+(i-1)*.25,-.5+.18*i,z,.09,.22,.09);
+    add('#3a3128',.62,0,.9,0,9,5,14,THREE.BackSide);add('#2a2520',.40,0,-1.5,0,8.9,.1,13.9);for(const [x,z] of [[-3.6,-5],[3.7,-1.5],[-3.7,2.5],[3.5,5.6]])for(let i=0;i<3;i++)add('#ffb060',5.5,x+(i-1)*.25,-.5+.18*i,z,.09,.22,.09);
     const t=this.pm.fromScene(sc,.02,.1,60).texture;sc.traverse(o=>{if(o.material)o.material.dispose();});geo.dispose();return t;}
   setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   async fetchWeather(){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code,cloud_cover,precipitation,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(TZ)}`);
