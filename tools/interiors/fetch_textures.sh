@@ -16,5 +16,5 @@ for id in Carpet012 Carpet016 Concrete034 Fabric026 Fabric030 Fabric045 Fabric04
           Fabric077 Leather011 Leather021 Leather026 Leather037 Marble006 Marble009 Marble012 Marble016 Marble021 Metal012 \
           Metal032 Metal049A Plaster001 Rock030 Rock035 Tiles074 Tiles101 Tiles108 Travertine009 Wicker006 Wood049 Wood051 \
           Wood060 Wood062 Wood066 WoodFloor041 Asphalt010 Concrete031 \
-          Bark006 Bark012 Bark014 Ground037 Moss002; do get $id 1K; done
+          Bark006 Bark012 Bark014 Ground037 Moss002 ThatchedRoof001A ThatchedRoof002A; do get $id 1K; done
 get Marble021 2K

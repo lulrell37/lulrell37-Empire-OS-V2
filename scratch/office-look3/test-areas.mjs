@@ -94,10 +94,10 @@ ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.
 }
 if(on('twice')){
 // travel can't start twice at once, and a failure never leaves the game locked
-const twice=await JA(`const a=g.travel('chapel'),b2=g.travel('suburbs');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return {area:g.area,b2}`);
-ok(twice.area==='chapel'&&twice.b2===false,'a second travel while one is loading is ignored');
+const twice=await JA(`const a=g.travel('chapel'),b2=g.travel('suburbs');for(let i=0;i<340&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return {area:g.area,b2,busy:g.busy}`);
+ok(twice.area==='chapel'&&twice.b2===false&&!twice.busy,'a second travel while one is loading is ignored '+JSON.stringify(twice));
 const bad=await JA(`window.__areaWait=()=>{throw new Error('test: area load failed')};let r;try{r=g.travel('cave');for(let i=0;i<60&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}r=await r;}catch(e){r='threw';}finally{window.__areaWait=null;}return {busy:g.busy,r:String(r),load:getComputedStyle(document.getElementById('areaLoad')).opacity}`);
-ok(!bad.busy&&bad.r==='false'&&bad.load==='0','a travel that fails part-way never leaves the game stuck behind the loading screen ('+bad.r+')');
+ok(!bad.busy&&bad.r==='false'&&bad.load==='0','a travel that fails part-way never leaves the game stuck behind the loading screen '+JSON.stringify(bad));
 }
 if(on('memory')){
 // going back and forth doesn't keep adding memory (the area left is freed)

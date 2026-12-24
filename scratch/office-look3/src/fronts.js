@@ -4,7 +4,7 @@
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
 import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
 import {FRONTS_GLB} from './frontsCatalog.js';
-import {loadParts} from './homeModels.js';
+import {loadParts,unloadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {LAND_Y} from './roadmesh.js';
 import {beachItems} from './beach.js';
@@ -63,7 +63,12 @@ export class FrontsKit{
     this.M=new THREE.Matrix4();this.E=new THREE.Euler();this.T2=new THREE.Matrix4();this.R2=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
+  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;this.drop();}}
+  // models that stand nowhere in the area he is in now leave memory (owner's tablet, 2026-12-24: every area he had walked through stayed loaded); they load again when he goes back
+  drop(){const u=(id,k)=>FRONTS_GLB[id][k==='near'?'url':k==='imp'?'imp':'lod'],here=it=>it.area?it.area===this.area:it.always?this.area!=='latveria':!this.areaOf||this.areaOf(it.x,it.z)===this.area;if(!this.area)return;
+    for(const [id,list] of Object.entries(this.items)){const d=this.models[id];if(!d.near&&!d.far&&!d.imp||list.some(here))continue;
+      for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
+      d.nearOk=d.impOk=false;}}
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,G=GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);weather(p.mat);
         if(G&&!this.glow.has(p.mat)){this.glow.set(p.mat,G);this.night(this.k);}

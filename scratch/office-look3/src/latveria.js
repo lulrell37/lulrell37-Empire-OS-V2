@@ -55,7 +55,7 @@ export function buildLatveriaLand(scene){const S=new Site(scene,AREA,.14),out={s
   // limes round the square, two deep on the short sides
   for(const sx of [-1,1])for(let i=-3;i<=3;i++)if(i)plantFixed(AREA,'tree_small_02',SQUARE.x+sx*(SQUARE.hx-6)+DX,SQUARE.z+i*9.4+DZ,7.4+h(i,sx,98),-.05);
   out.trees=n;const done=(k,mat)=>{const b=S.B[k];if(b&&!b.empty){const m=new THREE.Mesh(b.geo(),mat);m.receiveShadow=true;S.add(m,k);delete S.B[k];}};
-  done('yard',surface('gravel',{envMapIntensity:.25}));done('cob',surface('cobbles',{envMapIntensity:.35}));done('slab',surface('flags',{envMapIntensity:.35}));done('dress',surface('travertine',{envMapIntensity:.3}));S.finish();return out;}
+  done('yard',surface('gravel',{envMapIntensity:.25}));done('cob',surface('cobbles',{envMapIntensity:.35}));done('slab',surface('flags',{envMapIntensity:.35}));done('dress',surface('flags',{envMapIntensity:.3}));S.finish();return out;}
 // the windmill's sails and the mill's wheel: they turn while he is in Latveria (main.js calls it), loaded the first time he comes. The hubs are tools/city/latveria3.py's
 function turning(scene){const T=[{id:'lat_sails',at:WINDMILL,h:[0,13.1,3.35],y:landY(WINDMILL.x,WINDMILL.z)-.05,ax:'z',v:-.42},{id:'lat_wheel',at:MILL,h:[-5.55,.55,-5.2],y:.04,ax:'x',v:.62}].filter(t=>FRONTS_GLB[t.id]);
   for(const t of T){const s=Math.sin(t.at.yaw),c=Math.cos(t.at.yaw),[a,b,d]=t.h;t.g=new THREE.Group();t.g.name=AREA+'-'+t.id;t.g.userData.areaFixed=AREA;t.g.userData.noMerge=true;t.g.position.set(t.at.x+a*c+d*s+DX,t.y+b,t.at.z-a*s+d*c+DZ);t.g.rotation.y=t.at.yaw;t.r=new THREE.Group();t.g.add(t.r);scene.add(t.g);}

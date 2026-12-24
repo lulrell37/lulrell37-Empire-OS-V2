@@ -45,7 +45,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   // courtyard: two doombots at the gate (its well and stalls are the town's models, latveriaTown.js)
   for(const dx of[-4.5,4.5]){const d=makeRobot('#4a5a52',{labelSprite:c.labelSprite,label:'DOOMBOT'});d.scale.setScalar(1.15);d.position.set(gate+dx,0,Z1-3);d.rotation.y=0;c.gCity.add(d);c.guards.push(d);}
   // the town below the gate: real modelled houses, square, cathedral, fountain and statue (latveriaTown.js, 2026-12-22)
-  const boxes=layTown({nav,Cb,St:K.b('travertine'),floorQ});
+  const boxes=layTown({nav,Cb,St:K.b('flags'),floorQ});
   for(const [x,z,s] of[[497,-58,1.1],[494,-72,1.2],[592,-52,1.05],[588,-24,1.1],[590,-4,1],[494,-14,1.05],[493,-38,1.15]])tree(K,nav,x,z,s,'#3f7a3a');
   c.tags.push(sprite('LATVERIA',gate,12,-10,'#8fe0a8',1.6));c.tags.push(sprite('👑 DOOM\'S KEEP',gate,50,-156,'#8fe0a8',1.2));
   const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);

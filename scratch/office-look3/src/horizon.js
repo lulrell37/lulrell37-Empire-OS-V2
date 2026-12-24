@@ -3,9 +3,11 @@
 //   - downtown from outside it: an area hides its neighbours (areas.js), so the towers' own walls are drawn again, from the same geometry, when he is elsewhere;
 //   - the air: Miami's haze lies low. The higher he stands the further he sees (sky.js multiplies its fog by sky.air).
 import * as THREE from 'three';
-import {RIDGES} from './worldPlan.js';import {surface} from './pbr.js';import {hash,plantFixed} from './trees.js';
+import {RIDGES} from './worldPlan.js';import {AREAS} from './areas.js';import {surface} from './pbr.js';import {hash,plantFixed} from './trees.js';
 import {sm,noise,peakY,aroundY,AROUND,ESTATES,LANES,LANE_W,laneAt} from './hillsAround.js';
 const C=h=>new THREE.Color(h),SCRUB=C('#4d6038'),SCRUB2=C('#6b7746'),GOLD=C('#b3a468'),DRY=C('#e6dcae'),LUSH=C('#c3d6a9'),WOOD=C('#a5ba8c');
+// the far line goes down before it reaches a place with land of its own: it came up through a farmyard in Latveria (2026-12-24)
+const LOTS=Object.entries(AREAS).filter(([k])=>k!=='empirewood').map(([,a])=>a.box),clear=(x,z)=>{let k=1;for(const [a,b,c,d] of LOTS){const q=Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));if(q<190)k=Math.min(k,sm(40,190,q));}return k;},farY=(r,x,z)=>{const y=peakY(r,x,z);return y<=-2.9?y:-3+(y+3)*clear(x,z);};
 const boxOf=r=>{const f=(k,s)=>s*Math.max(...r.line.map(q=>s*q[k]))+s*r.w*1.5;return [f(0,-1),f(1,-1),f(0,1),f(1,1)];};
 // a height field as a mesh. tint(colour, x, z, y, steepness)
 function field(Yf,[x0,z0,x1,z1],cell,tint){const nx=Math.ceil((x1-x0)/cell),nz=Math.ceil((z1-z0)/cell),id=new Int32Array((nx+1)*(nz+1)).fill(-1),P=[],N=[],K=[],I=[],U=[],Y=new Float32Array((nx+1)*(nz+1)),t=new THREE.Color();
@@ -28,7 +30,7 @@ float fd=fogDensity*.62;float fogFactor=min(.88,1.-exp(-fd*fd*vFogDepth*vFogDept
 #endif`);};m.customProgramCacheKey=()=>'far-hills';return m;}
 export class Horizon{
   constructor(scene,world,{low=false}={}){const root=this.root=new THREE.Group();root.name='horizon';root.userData.areaShared=true;root.userData.noMerge=true;const mat=skin(),keep=m=>{m.userData.areaShared=true;m.userData.noMerge=true;root.add(m);return m;};
-    this.far=RIDGES.map((r,i)=>{const m=new THREE.Mesh(field((x,z)=>peakY(r,x,z),boxOf(r),(i?14:11)*(low?1.5:1),(t,x,z,y,s)=>{t.copy(SCRUB).lerp(SCRUB2,noise(x/19,z/19)).lerp(GOLD,sm(.42,.75,noise(x/70,z/70))*(1-sm(.05,.2,s)*.6)*.7);}),mat);m.name='far-hills-'+i;return keep(m);});
+    this.far=RIDGES.map((r,i)=>{const m=new THREE.Mesh(field((x,z)=>farY(r,x,z),boxOf(r),(i?14:11)*(low?1.5:1),(t,x,z,y,s)=>{t.copy(SCRUB).lerp(SCRUB2,noise(x/19,z/19)).lerp(GOLD,sm(.42,.75,noise(x/70,z/70))*(1-sm(.05,.2,s)*.6)*.7);}),mat);m.name='far-hills-'+i;return keep(m);});
     // the hills next door, in the same grass as the area's own edges (landscape.js), burnt gold on the crowns, lawns round the houses
     const g0=surface('grass'),gm=g0.map?g0:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.3});
     const near=keep(new THREE.Mesh(field(aroundY,AROUND,low?8:6,(t,x,z,y)=>{t.copy(LUSH).lerp(DRY,sm(.45,.72,noise(x/58,z/58)*.7+y/130)).lerp(WOOD,sm(.55,.8,noise(x/33+3,z/33))*.8);for(const e of ESTATES){const d=Math.hypot(x-e.x,z-e.z);if(d<44)t.lerp(LUSH,1-sm(28,44,d));}}),gm));near.name='hills-around';near.receiveShadow=true;

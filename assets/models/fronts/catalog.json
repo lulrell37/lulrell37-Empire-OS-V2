@@ -6432,10 +6432,10 @@
       9.173,
       16.234
     ],
-    "triangles": 30904,
-    "lodTriangles": 6798,
-    "bytes": 2148204,
-    "lodBytes": 571708,
+    "triangles": 33088,
+    "lodTriangles": 7279,
+    "bytes": 1978660,
+    "lodBytes": 691436,
     "description": "Latveria: a barn",
     "anchors": {
       "origin": [
@@ -6682,20 +6682,20 @@
     "file": "lat_hayrick.glb",
     "lod": "lat_hayrick_lod.glb",
     "size": [
-      3.382,
-      4.129,
-      3.376
+      3.495,
+      4.15,
+      3.309
     ],
-    "triangles": 2060,
-    "lodTriangles": 453,
-    "bytes": 680908,
-    "lodBytes": 68528,
+    "triangles": 7604,
+    "lodTriangles": 1672,
+    "bytes": 1841684,
+    "lodBytes": 206848,
     "description": "Latveria: a hayrick",
     "anchors": {
       "origin": [
-        0.0054,
-        0.0289,
-        -0.0096
+        -0.0372,
+        0.05,
+        0.0302
       ]
     }
   },
@@ -6960,18 +6960,18 @@
     "size": [
       12.137,
       16.223,
-      13.394
+      13.526
     ],
-    "triangles": 30370,
-    "lodTriangles": 6681,
-    "bytes": 2062864,
-    "lodBytes": 710920,
+    "triangles": 35216,
+    "lodTriangles": 7747,
+    "bytes": 2276632,
+    "lodBytes": 770756,
     "description": "Latveria: the watermill",
     "anchors": {
       "origin": [
         1.0316,
         3.35,
-        4.5868
+        4.6529
       ]
     }
   },

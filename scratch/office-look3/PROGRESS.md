@@ -1080,3 +1080,11 @@ boss a region in any order, more places, braziers, folk and missions. Original e
 **2. Latveria's missing pieces: written 2026-12-23, tests queued, not published.** Sparring with Doom (`src/sparPlay.js`, touches not wounds, castle yard; `test-spar.mjs`, `shot-spar.mjs`), walks with Doom through castle and town and the doombots' rounds with choices (`src/tourPlay.js`; `test-tour-sim.mjs` passes, `test-tour.mjs` PART=town|patrol|castle), the cross engraved and gilded on breastplate and shoulders (forge menu, `rec.engraved`, `engraved()` in `src/harness.js`). Villagers do not react to Doom in the town yet. Test control scripts: `/home/runner/workspace/.tools/game-checks/round7.sh` to `round9.sh`.
 **3. Then:** the autonomy setting, a queue for each household member, family meals, and the lists above.
 Nothing is pushed or published: it all goes in the big push, on his word. Separate branch `feature/say-it-and-it-works` (`.wt/say-it`): standing orders, settings and desk notes by voice (server + app), also waiting.
+
+## ORDER (owner, 2026-12-24, before bed: "keep going with the build and dont stop. Most depth, attention to detail, quality")
+1. Bug fixes: travel that fails must not leave the loading screen stuck (`areas:twice`), Doom's "hold", walking back into the Marches, see-through walls at Stephanie's and the office; look at car, map, ground, office people going up.
+2. Finish Latveria completely: haystacks / watermill back (latveria3.py rewritten 12-24, to render) / yellow patch by the farm; VILLAGERS (his OK 12-24: "just add them, nothing extra": existing bodies, walk and stand at stalls, bow when Doom passes; they bow to Doom only); check every picture; Bible powers and Doom's powers tested; find what stays in memory after leaving an area; then bigger Marches (regions, catacombs, a horse, a boss per region).
+3. Gotham "100% complete": Wayne Manor and the Batcave rebuilt, and everything on the Gotham lists.
+4. Apartments. 5. Home life: autonomy setting, a queue per household member, family meals. 6. Savage Land redone (T-rex legs and feet, raptor). (Apartments and home life BEFORE Savage Land.)
+7. Full build and final check. DO NOT push or publish until he says so, even if everything is finished.
+Other new people and mod shops stay on hold. Pictures of every finished piece to Drive "Claude code".

@@ -20,6 +20,8 @@ F.Lazy.MAKE.update({
     'white': L.plaster('lat_whitewash', (0.88, 0.86, 0.79)),
     'shake': lambda: C.pbr('lat_shake', asset='Wood051', tint=(0.33, 0.28, 0.225), mix=0.8, rough=0.9, normal=1.3),
     'sail': lambda: C.pbr('canvas_lat_sail', asset='Fabric026', tint=(0.66, 0.58, 0.44), mix=0.9, rough=0.95, normal=0.8),
+    'hay_l': lambda: L.flat('lat_hay_light', (0.70, 0.59, 0.36), 0.95),
+    'straw': lambda: C.pbr('lat_straw', asset='ThatchedRoof002A', tint=(0.55, 0.45, 0.24), mix=0.92, contrast=1.3, rough=0.95, normal=1.6),
     'wetwood': lambda: C.pbr('lat_wetwood', asset='Wood049', tint=(0.13, 0.09, 0.055), mix=0.9, rough=0.4, normal=1.2),
 })
 rad = math.radians
@@ -116,6 +118,21 @@ def lat_sails():
     return P, "Latveria: the windmill's sails", {'origin': (0, 0, 0)}, {}, {'dir': (0.4, -1.0, 0.1), 'zoom': 1.0}
 
 
+def mill_back(M, W, D, z, h, R):
+    """The mill's back to the road: the same oak frame and three windows upstairs, a plinth and two barred lights in the rubble below."""
+    x0, x1 = -W / 2, W / 2
+    ops = [(c - 0.5, c + 0.5, z + 0.95, z + 2.1) for c in (-2.9, 0, 2.9)]
+    P = [wall(M, 'white', x0, x1, z, z + h, ops, 0, 0.2)]
+    for i, o in enumerate(ops):
+        P += window(M, *o, t=0.2, bars=(1, 2), sill='oak', shutters='green', flowers=i == 1, R=R)
+    P += framing(M, x0, x1, z, z + h, 0, [x0 + 0.11, -1.45, 1.45, x1 - 0.11], [(-1.35, -0.75), (1.35, 0.75)], [(x0, x1, z + 0.86)], R=R)
+    P += [box(M, 'dressed', (W + 0.1, 0.16, 0.5), (0, -0.05, 0.2), 0.03, 1, uv=1.4), box(M, 'dressed', (W, 0.1, 0.2), (0, -0.03, z - 0.1), 0.02, 1, uv=1.4)]
+    for c in (-2.4, 2.4):
+        P += [box(M, 'iron', (0.7, 0.02, 0.8), (c, -0.012, 1.9), 0, 1)] + [box(M, 'dressed', q, p, 0.02, 1, uv=1.0) for q, p in (((1.1, 0.14, 0.2), (c, -0.04, 2.4)), ((1.1, 0.18, 0.14), (c, -0.06, 1.43)), ((0.18, 0.12, 0.8), (c - 0.44, -0.03, 1.9)), ((0.18, 0.12, 0.8), (c + 0.44, -0.03, 1.9)))]
+        P += [box(M, 'oak', (0.035, 0.035, 0.8), (c - 0.2 + 0.2 * i, -0.05, 1.9), 0, 1) for i in range(3)]
+    return [at(o, (0, D, 0), RZ(180)) for o in P]
+
+
 def lat_watermill():
     """The watermill: rubble to the first floor, oak frame over, a big tiled roof with a hoist gable; its flank stands over the river for the wheel."""
     M = F.Lazy()
@@ -136,13 +153,16 @@ def lat_watermill():
     P += framing(M, x0, x1, z, z + h, y, [x0 + 0.11, -3.9, -1.5, 1.5, 3.9, x1 - 0.11], [(-1.4, -0.75), (1.4, 0.75)], [(x0, x1, z + 0.86)], R=R)
     P += side_windows(M, 'white', x0, y, D, [z], -1, z, z + h) + side_windows(M, 'white', x1, y, D, [z], 1, z, z + h)
     P += side_frame(M, x0, y, D, [(z, z + h)], -1, R) + side_frame(M, x1, y, D, [(z, z + h)], 1, R)
-    P += [mesh(M, 'oak', [[(x0, y, z), (x0, 0.1, z), (x1, 0.1, z), (x1, y, z)]], 1.0), mesh(M, 'white', [[(x1, D, H), (x0, D, H), (x0, D, z + h), (x1, D, z + h)]], 1.6)]
+    P += [mesh(M, 'oak', [[(x0, y, z), (x0, 0.1, z), (x1, 0.1, z), (x1, y, z)]], 1.0), *mill_back(M, W, D, z, h, R)]
     z += h
     r, zr = gable_roof(M, 'tile', x0, x1, y, D, z, 50)
     P += r + [gable_wall(M, 'white', x0, x1, z, zr, y), gable_wall(M, 'white', x0, x1, z, zr, D, True)]
     P += [beam(M, (x0, z + 0.1), (x1, z + 0.1), 0.24, 0.1, y=y, R=R), beam(M, (-2.4, z + 2.2), (2.4, z + 2.2), 0.2, 0.09, y=y, R=R), beam(M, (0, z + 2.2), (0, zr - 0.3), 0.2, 0.09, y=y, R=R)]
     for s in (-1, 1):
         P += [beam(M, (s * 0.75, z + 0.2), (s * 0.75, z + 2.15), 0.18, 0.08, y=y, R=R), beam(M, (s * 3.2, z + 0.2), (s * 0.85, z + 2.0), 0.18, 0.07, y=y, R=R)]
+    B = [beam(M, (x0, z + 0.1), (x1, z + 0.1), 0.24, 0.1, R=R), beam(M, (-2.4, z + 2.2), (2.4, z + 2.2), 0.2, 0.09, R=R), beam(M, (0, z + 2.2), (0, zr - 0.3), 0.2, 0.09, R=R), beam(M, (-0.95, z + 0.2), (-0.95, z + 2.15), 0.18, 0.08, R=R), beam(M, (0.95, z + 0.2), (0.95, z + 2.15), 0.18, 0.08, R=R)]
+    B += [beam(M, (s * 3.2, z + 0.2), (s * 1.0, z + 2.0), 0.18, 0.07, R=R) for s in (-1, 1)] + [box(M, 'plank', (1.7, 0.08, 1.5), (0, -0.03, z + 1.12), 0.015, 1), box(M, 'iron', (1.5, 0.03, 0.06), (0, -0.08, z + 0.75), 0.008, 1), box(M, 'iron', (1.5, 0.03, 0.06), (0, -0.08, z + 1.55), 0.008, 1)]
+    P += [at(o, (0, D, 0), RZ(180)) for o in B]
     P += [box(M, 'plank', (1.25, 0.1, 1.75), (0, y - 0.03, z + 1.15), 0.015, 1), box(M, 'oak', (0.22, 1.5, 0.24), (0, y - 0.75, zr - 0.8), 0.02, 1), pipe(M, 'iron', [(0, y - 1.3, zr - 0.95), (0, y - 1.3, z - 1.2)], 0.015)]
     P.append(at(C.lathe('sack', [(0, 0), (0.30, 0.03), (0.36, 0.25), (0.33, 0.6), (0.16, 0.78), (0.10, 0.84), (0.19, 0.95), (0, 0.93)], segs=16, mat=M['sack']), (0, y - 1.3, z - 2.1), None))
     P += chimney(M, 2.6, D * 0.6, z + 1.2, zr + 0.8) + bracket_lantern(M, 1.45, 0, 2.95)
@@ -206,6 +226,29 @@ def lat_farm():
     return P, 'Latveria: a farmhouse', {'origin': (0, 0, 0)}, {}, {'dir': (0.7, -1.0, 0.3), 'zoom': 1.0}
 
 
+def hay_spill(M, R, z0):
+    """Hay forked up into the loft and hanging out over the sill in tufts."""
+    def top(x, y):
+        return 0.52 * math.sqrt(max(0, 1 - (x / 0.78) ** 2)) * (1 - 0.5 * max(0, -y / 0.34) ** 2) + 0.05 * math.sin(9 * x + 1) * math.cos(11 * y)
+    F_, nx, ny = [], 26, 12
+    g = [[(-0.72 + 1.44 * i / nx, 0.05 - 0.40 * j / ny, 0) for i in range(nx + 1)] for j in range(ny + 1)]
+    for row in g:
+        for i, (x, y, _) in enumerate(row):
+            hang = 0.34 * max(0, (-y - 0.16) / 0.2) ** 1.5 * (0.6 + 0.4 * math.sin(7 * x + 2))
+            row[i] = (x, y, z0 + top(x, y) * (1 if y > -0.16 else max(0, 1 - (-y - 0.16) / 0.2) ** 0.6) - hang)
+    for j in range(ny):
+        for i in range(nx):
+            F_.append([g[j][i], g[j + 1][i], g[j + 1][i + 1], g[j][i + 1]])
+    P, Q = [mesh(M, 'straw', F_, 1.6, 'hay')], {'hay': [], 'hay_d': [], 'hay_l': []}
+    for k in range(700):
+        i, j = R.randrange(nx), R.randrange(ny)
+        x, y, z = g[j][i]
+        a, l, w = R.gauss(-math.pi / 2, .8), R.uniform(.12, .36), R.uniform(.003, .006)
+        dx, dy = l * math.cos(a), min(0, l * math.sin(a)) * 0.6
+        Q[R.choice(('hay', 'hay_l', 'hay_l', 'hay_d'))].append([(x - w, y, z), (x + w, y, z), (x + dx, y + dy, z + 0.03 - l * R.uniform(.1, .8) * (0.3 + j / ny))])
+    return P + [mesh(M, k, q, 1.0, 'stalks') for k, q in Q.items() if q]
+
+
 def lat_barn():
     """A great barn: oak posts and tarred boards on a rubble foot, a pair of cart doors, one standing open on the hay."""
     M = F.Lazy()
@@ -258,8 +301,14 @@ def lat_barn():
                 g += [box(M, 'shake', (W / n - 0.015, 0.05, h - 2.45), (x, 0, H + 2.4 + (h - 2.4) / 2), 0.006, 1), box(M, 'shake', (W / n - 0.015, 0.05, 0.7), (x, 0, H + 0.35), 0.006, 1)]
         g += [beam(M, (x0, H + 0.02), (x1, H + 0.02), 0.26, 0.12), mesh(M, 'black', [[(x0, 0.06, H), (x1, 0.06, H), (0, 0.06, zr - 0.1)]], 1.0)]
         if not bk:
-            g += [at(C.lathe('hay', [(0, 0), (0.8, 0), (0.85, 0.5), (0.6, 0.95), (0, 1.15)], segs=18, mat=M['hay']), (0, 0.3, H + 0.65), None), box(M, 'oak', (0.2, 1.4, 0.24), (0, -0.75, zr - 0.7), 0.02, 1), pipe(M, 'iron', [(0, -1.25, zr - 0.8), (0, -1.25, H + 1.2)], 0.014)]
+            g += hay_spill(M, R, H + 0.68) + [box(M, 'oak', (0.2, 1.4, 0.24), (0, -0.75, zr - 0.7), 0.02, 1), pipe(M, 'iron', [(0, -1.25, zr - 0.8), (0, -1.25, H + 1.2)], 0.014)]
         P += [at(o, (0, y, 0), RZ(180) if bk else None) for o in g]
+    # round the back: a boarded wicket door with its strap hinges, and a shuttered hatch up in the gable
+    B = [box(M, 'oak', (0.14, 0.12, 2.15), (sx * 0.56, -0.05, 1.07), 0.012, 1) for sx in (-1, 1)] + [box(M, 'oak', (1.36, 0.13, 0.16), (0, -0.055, 2.2), 0.012, 1)]
+    B += [box(M, 'plank', (0.19, 0.05, 2.05), (-0.4 + 0.2 * i, -0.06, 1.05), 0.008, 1) for i in range(5)] + [box(M, 'iron', (0.8, 0.014, 0.06), (-0.05, -0.095, z), 0.004, 1) for z in (0.45, 1.7)]
+    B2 = [box(M, 'oak', (0.10, 0.12, 1.5), (sx * 0.62, -0.06, H + 1.45), 0.01, 1) for sx in (-1, 1)] + [box(M, 'oak', (1.42, 0.13, 0.12), (0, -0.065, H + z), 0.01, 1) for z in (0.7, 2.2)]
+    B2 += [box(M, 'plank', (0.185, 0.045, 1.38), (-0.48 + 0.193 * i, -0.055, H + 1.45), 0.008, 1) for i in range(6)] + [box(M, 'oak', (1.1, 0.035, 0.1), (0, -0.09, H + z), 0.006, 1) for z in (1.0, 1.9)]
+    P += [at(o, (-1.2, D + 0.03, 0), RZ(180)) for o in B] + [at(o, (0, D + 0.03, 0), RZ(180)) for o in B2]
     return P, 'Latveria: a barn', {'origin': (0, 0, 0)}, {}, {'dir': (0.65, -1.0, 0.25), 'zoom': 1.0}
 
 
@@ -326,30 +375,56 @@ def lat_fence():
     return P, 'Latveria: rail fence', {'origin': (0, 0, 0)}, {}, {'dir': (0.4, -1.0, 0.25), 'zoom': 1.0}
 
 
+def straw_uv(o, turns, tile):
+    """The straw runs down it: a whole number of tiles round, the length of the slope up."""
+    me = o.data
+    uv = (me.uv_layers.active or me.uv_layers.new(name='UVMap')).data
+    for p in me.polygons:
+        c = p.center
+        ac = math.atan2(c.y, c.x)
+        for li in p.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            r, a = math.hypot(v.x, v.y), math.atan2(v.y, v.x)
+            a = ac if r < 1e-3 else ac + (a - ac + math.pi) % TAU - math.pi
+            uv[li].uv = (a / TAU * turns, (v.z - r * 0.85) / tile)
+    return o
+
+
 def lat_hayrick():
-    """A hayrick drying on its pole."""
+    """A hayrick drying on its pole: combed straw, sagging in courses, loose stalks all over it and a ragged skirt."""
     M = F.Lazy()
     R = random.Random(9)
-    n, m = 22, 36
-    prof = [(0.95, 0.0), (1.35, 0.25), (1.55, 0.7), (1.58, 1.2), (1.45, 1.75), (1.15, 2.3), (0.75, 2.8), (0.32, 3.2), (0.10, 3.4)]
-    rings = []
-    for i in range(n + 1):
-        u = i / n * (len(prof) - 1)
+    n, m = 44, 56
+    prof = [(1.02, -0.05), (1.36, 0.22), (1.55, 0.7), (1.58, 1.2), (1.45, 1.75), (1.15, 2.3), (0.75, 2.8), (0.34, 3.2), (0.10, 3.4)]
+
+    def at_(u):
         j = min(int(u), len(prof) - 2)
-        r = prof[j][0] + (prof[j + 1][0] - prof[j][0]) * (u - j)
-        z = prof[j][1] + (prof[j + 1][1] - prof[j][1]) * (u - j)
-        rings.append([((r * (1 + R.uniform(-.055, .055))) * math.cos(TAU * k / m), (r * (1 + R.uniform(-.055, .055))) * math.sin(TAU * k / m), z + R.uniform(-.03, .03)) for k in range(m)])
-    P = [C.loft('hay', rings, M['hay'], cap_end=True, smooth=False, closed=True), C.tube('pole', [(0, 0, 0), (0.03, 0.02, 4.1)], radius=0.05, mat=M['shake'], res=1, bevel_res=1, smooth_path=False)]
-    Q = []
-    for i in range(420):   # loose stalks hanging down it
-        u = R.random() * (len(prof) - 1.3)
-        j = int(u)
-        r = prof[j][0] + (prof[j + 1][0] - prof[j][0]) * (u - j) + 0.03
-        z = prof[j][1] + (prof[j + 1][1] - prof[j][1]) * (u - j)
-        a, l, d = R.random() * TAU, R.uniform(.25, .6), R.uniform(-.12, .12)
-        c, s = math.cos(a), math.sin(a)
-        Q.append([(c * r - s * .012, s * r + c * .012, z), (c * r + s * .012, s * r - c * .012, z), (c * (r + .09) - s * d, s * (r + .09) + c * d, max(0.02, z - l))])
-    P.append(mesh(M, 'hay_d', Q, 1.0, 'stalks'))
+        t = u - j
+        p0, p1, p2, p3 = (prof[max(0, min(len(prof) - 1, j + q))] for q in (-1, 0, 1, 2))
+        return [0.5 * (2 * p1[i] + (p2[i] - p0[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t * t + (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t ** 3) for i in (0, 1)]
+
+    def lump(a, z):   # it leans a little, bulges, and each forkful laid on sags over the one below
+        return 1 + 0.035 * math.sin(2 * a + 1.1) + 0.030 * math.sin(3 * a + z * 1.7) + 0.020 * math.sin(7 * a - z * 3.1) + 0.028 * (1 - ((z * 2.1 + 0.18 * math.sin(3 * a)) % 1.0))
+
+    def skin(u, a, out=0.0):
+        r, z = at_(u)
+        r = r * lump(a, z) + out
+        return (r * math.cos(a), r * math.sin(a), z)
+    rings = [[skin(i / n * (len(prof) - 1.001), TAU * k / m) for k in range(m)] for i in range(n + 1)]
+    P = [straw_uv(C.loft('hay', rings, M['straw'], cap_end=True, smooth=True, closed=True), 7, 1.35), C.tube('pole', [(0, 0, 0), (0.03, 0.02, 4.1)], radius=0.05, mat=M['shake'], res=1, bevel_res=1, smooth_path=False)]
+    Q = {'hay': [], 'hay_d': [], 'hay_l': []}
+    for i in range(2600):   # loose stalks lying down the slope, the skirt thickest
+        u = 0.25 + R.random() ** 1.5 * (len(prof) - 1.5)
+        a, l, d = R.random() * TAU, R.uniform(.14, .42), R.gauss(0, .16)
+        w = R.uniform(.0035, .007)
+        x, y, z = skin(u, a, 0.012)
+        r1, z1 = at_(max(0.0, u - l / 0.62))
+        q = r1 * lump(a + d, z1) + R.uniform(.015, .075)
+        x1, y1, z1 = q * math.cos(a + d), q * math.sin(a + d), max(0.01, z1)
+        c, s_ = math.cos(a), math.sin(a)
+        Q[R.choice(('hay', 'hay_l', 'hay_l', 'hay_d'))].append([(x - s_ * w, y + c * w, z), (x + s_ * w, y - c * w, z), (x1, y1, z1)])
+    for k, q in Q.items():
+        P.append(mesh(M, k, q, 1.0, 'stalks'))
     return P, 'Latveria: a hayrick', {'origin': (0, 0, 0)}, {}, {'dir': (0.5, -1.0, 0.25), 'zoom': 1.0}
 
 
