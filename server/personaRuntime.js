@@ -2798,7 +2798,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // A receipt under the reply for every write — the reply is written before the
   // writes run, so this is the only part guaranteed to say what really happened.
   if (engineNote) fx.warnings.push(engineNote.replace(/^⚠️ /, ''));
-  const footer = [...(engineUsed && !engineNote ? ['✓ Claude Code'] : []), ...fx.notes.map((n) => `✓ ${n}`), ...fx.warnings.map((w) => `⚠️ ${w}`)].join('\n');
+  const footer = [...(engineUsed && !engineNote ? ['✓ Claude Code'] : []), ...fx.notes.map((n) => `✓ ${n}`), ...new Set(fx.warnings.map((w) => `⚠️ ${require('./forHim').plain(w)}`))].join('\n'); // his line, in plain words (forHim.js)
 
   // What she looked up / heard back this turn rides along with his message in
   // history — otherwise the next turn ("no, not a trade scan") has only her
