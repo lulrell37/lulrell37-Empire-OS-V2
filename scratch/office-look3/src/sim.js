@@ -336,12 +336,9 @@ export class Sim {
     const age = (id) => -STAGE_IDS.indexOf(this.person(id).stage);
     return order.map((home) => ({ id: home, name: this.householdName(home), members: by[home].sort((a, b) => age(a) - age(b) || this.name(a).localeCompare(this.name(b))) }));
   }
-  // Who he can play: anyone in a household from child up. Babies and toddlers are looked after, not played; a persona lives her
-  // own life (she has her own app and chat).
+  // Who he can play: everyone (owner, 2026-12-24: "every character should be playable"). inGame (cast.js) knows the ones with no record yet.
   canPlay(id) {
-    const p = this.person(id); if (!p || !p.home || p.persona) return false;
-    if (String(id).startsWith('npc:') || String(id).startsWith('actor:')) return false;
-    return STAGE_IDS.indexOf(p.stage) >= STAGE_IDS.indexOf('child');
+    return !!(this.person(id) || this.inGame && this.inGame(id));
   }
   // A character he makes: a new person, in a household he picks or a new one of their own.
   createCharacter({ name, gender, stage, home, household } = {}) {

@@ -3,6 +3,7 @@
 // storefronts, OPEN signs in shop windows, one hotel marquee. Which building gets what is seeded by its position, so the city is the
 // same every visit. Signs are instanced, full model within NEAR metres, LOD beyond; the glass glows softly by day and bright at
 // night (night(k) from main.js, with the bloom picking it up). Only the area he is in draws.
+import {isDrawn} from './areas.js';
 import * as THREE from 'three';
 import {NEON_GLB} from './neonCatalog.js';
 import {loadParts} from './homeModels.js';
@@ -39,7 +40,7 @@ export class NeonKit{
     this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3(1,1,1);this.T=new THREE.Matrix4();this.O=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
+  setArea(a){{this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=NEON_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{
         if(/^neon_|marquee_bulb/.test(p.mat.name)){this.glow.add(p.mat);p.mat.toneMapped=false;this.night(this.k);}
@@ -51,7 +52,7 @@ export class NeonKit{
     this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.P.set(it.x,it.y,it.z);return this.M.compose(this.P,this.Q,this.S).multiply(this.O);}
   update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id];
-      const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
+      const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));if(vis.length)this.build(id,'far');
       const near=cam?vis.filter(it=>Math.hypot(it.x-cam[0],it.z-cam[1])<NEAR):[];if(near.length)this.build(id,'near');
       const nearOk=!!d.near,sets={near:nearOk?near:[],far:nearOk?vis.filter(it=>!near.includes(it)):vis};
       for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];

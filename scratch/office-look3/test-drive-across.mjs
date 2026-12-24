@@ -14,7 +14,7 @@ try{
 await E('window.__game.pause(true);localStorage.clear();1');
 if(LEG!=='hills'){const r=await J(`await go('tower');const d=g.drive;
   // to the city's south edge sign, facing it
-  const sign={x:0,z:94};g.P.x=0;g.P.z=80;await steps(2);d.toggle();for(let i=0;i<150&&!d.driving;i++)await steps(10);   // dropped off at a kerb spot, he walks to it (2026-12-22)
+  const sign={x:0,z:94};g.P.x=0;g.P.z=80;await steps(2);{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<150&&!d.driving;i++)await steps(10);   // dropped off at a kerb spot, he walks to it (2026-12-22)
   if(!d.driving)return {err:'no car'};d.car.x=0;d.car.z=86;d.car.yaw=0;g.P.x=0;g.P.z=86;d.keys.w=true;
   for(let i=0;i<200&&g.area==='city';i++){g.step(1/30);await wait(10);}d.keys.w=false;
   for(let i=0;i<120&&(g.busy||d.crossing);i++){g.step(.1);await wait(60);}await steps(3,1/30);
@@ -29,7 +29,7 @@ ok(back.kept>1,'after arriving the car keeps driving on into the suburbs ('+(bac
 ok(back.area==='city'&&back.driving&&back.carArea==='city','turned round, he drives back into Empire City in the car ('+JSON.stringify(back)+')');
 }
 if(LEG!=='south'){const l=await J(`const d=g.drive;if(d.driving)d.toggle();await go('mansion');await steps(3);
-  g.P.x=460-1417;g.P.z=-760;await steps(2);d.toggle();for(let i=0;i<150&&!d.driving;i++)await steps(10);if(!d.driving)return {err:'no car in wood'};
+  g.P.x=460-1417;g.P.z=-760;await steps(2);{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<150&&!d.driving;i++)await steps(10);if(!d.driving)return {err:'no car in wood'};
   d.car.x=462-1417;d.car.z=-760;d.car.yaw=Math.PI/2;g.P.x=462-1417;g.P.z=-760;d.keys.w=true;for(let i=0;i<120;i++){g.step(1/30);await wait(5);}d.keys.w=false;await steps(10);
   return {area:g.area,driving:d.driving,x:d.car&&d.car.x}`);
 ok(l.area==='empirewood'&&l.driving,'the valley road ends in its turnaround: still in Empire Hills, in the car ('+JSON.stringify(l)+')');

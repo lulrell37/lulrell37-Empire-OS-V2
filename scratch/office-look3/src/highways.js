@@ -32,6 +32,8 @@ export const WAYS=[
   {name:'College Avenue',kind:'ave',p:[[-186,-101],[-215,-104],[-260,-107],[-300,-104],[-321.5,-104]],meets:'ab'},
   {name:'College Avenue',kind:'ave',p:[[-528.5,-104],[-545,-106],[-562,-118],[-574,-145],[-578,-190],[-574,-232],[-566,-258]]},
   {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2050,60],[2016,120],[2004,200],[2008,300],[2008,374]]},
+  // from the end of Empire Hills Drive on the summit, over the canyon, to the houses on the hills beyond (2026-12-24). air: its deck runs straight from one end's height to the other's
+  {name:'Canyon Bridge',kind:'country',air:45.6,p:[[-987,-1149],[-986,-1172],[-982,-1220],[-977,-1290],[-975,-1338]]},
   // each side of the river sees its own way on
   {area:'city',name:'Empire Avenue',kind:'ave',p:[[0,99.9],[0,112],[5,126],[20,146],[48,164],[90,180],[150,192]]},
   {area:'city',name:'Park Walk',kind:'path',p:[[-57,99],[-57,108],[-61,118],[-73,132],[-95,146],[-130,156]]},
@@ -46,20 +48,21 @@ for(const w of WAYS){const P=w.p,n=P.length,L=!!w.loop,at=i=>L?P[(i+n)%n]:P[Math
   o.forEach((q,i)=>{const a=o[i?i-1:L?o.length-2:0],b=o[i<o.length-1?i+1:L?1:i],l=Math.hypot(b.x-a.x,b.z-a.z)||1;q.nx=-(b.z-a.z)/l;q.nz=(b.x-a.x)/l;if(i)s+=Math.hypot(q.x-o[i-1].x,q.z-o[i-1].z);q.s=s;q.h=0;q.open=false;});w.pts=o;w.len=s;w.k=KIND[w.kind];}
 const BOX=WAYS.map(w=>{const b=[1e9,1e9,-1e9,-1e9];for(const p of w.pts){b[0]=Math.min(b[0],p.x);b[1]=Math.min(b[1],p.z);b[2]=Math.max(b[2],p.x);b[3]=Math.max(b[3],p.z);}return b;});
 // metres from the edge of the nearest road's verge (big when none is near); area: that side's own ways count too
-export function wayDist(x,z,area=null,max=60){let best=max;WAYS.forEach((w,i)=>{if(w.area&&w.area!==area)return;const b=BOX[i],m=best+w.k.hw+w.k.sh;if(x<b[0]-m||x>b[2]+m||z<b[1]-m||z>b[3]+m)return;
+export function wayDist(x,z,area=null,max=60,air=false){let best=max;WAYS.forEach((w,i)=>{if(w.area&&w.area!==area||w.air&&!air)return;const b=BOX[i],m=best+w.k.hw+w.k.sh;if(x<b[0]-m||x>b[2]+m||z<b[1]-m||z>b[3]+m)return;
   const P=w.pts;for(let k=0;k<P.length;k++){const d=Math.hypot(x-P[k].x,z-P[k].z)-w.k.hw-w.k.sh;if(d<best)best=d;}});return best;}
 // a hill is cut open where a road goes through: flat on the verge, all of it 24 m away
 export function wayCut(x,z,area){const d=wayDist(x,z,area,30);if(d>=24)return 1;const t=Math.max(0,(d-1.5)/22.5);return t*t*(3-2*t);}
 // ---- heights: over the river, and the Beltway over what it crosses
 const DECK=7.2,RAMP=130;
 {const bumps=new Map();const bump=(w,s,flat)=>{let L=bumps.get(w);if(!L)bumps.set(w,L=[]);L.push([s,flat]);};
-  for(const w of WAYS){if(w.area)continue;let from=null;w.pts.forEach((p,i)=>{const wet=riverDist(p.x,p.z)<13;if(wet&&from==null)from=p.s;if(from!=null&&(!wet||i===w.pts.length-1)){bump(w,(from+p.s)/2,(p.s-from)/2+12);from=null;}});}
-  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway')continue;   // these join it
+  for(const w of WAYS){if(w.area||w.air)continue;let from=null;w.pts.forEach((p,i)=>{const wet=riverDist(p.x,p.z)<13;if(wet&&from==null)from=p.s;if(from!=null&&(!wet||i===w.pts.length-1)){bump(w,(from+p.s)/2,(p.s-from)/2+12);from=null;}});}
+  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area||w.air)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway')continue;   // these join it
     for(const p of belt.pts){let d=1e9;for(const q of w.pts){const t=Math.hypot(p.x-q.x,p.z-q.z);if(t<d)d=t;}if(d<5)bump(belt,p.s,w.k.hw+16);}}
   for(const [w,L] of bumps)for(const p of w.pts)for(const [s,flat] of L){let d=Math.abs(p.s-s);if(w.loop)d=Math.min(d,w.len-d);d-=flat;const t=d<=0?1:Math.max(0,1-d/(w.ramp||RAMP)),h=(w.deck||DECK)*t*t*(3-2*t);if(h>p.h)p.h=h;if(d<14)p.open=true;}}
 // the surface over the ground: a hand's breadth, down to almost nothing where a road meets an area's own paving
 const BASE=.16;for(const w of WAYS)for(const p of w.pts)p.h+=w.loop?0:-(BASE-.035)*(1-Math.min(1,(w.meets==='b'?w.len-p.s:w.meets==='ab'?Math.min(p.s,w.len-p.s):p.s)/12));
-export function buildHighways(scene){const out={meshes:[],ways:WAYS.length,bridges:0};
+export function buildHighways(scene){for(const w of WAYS)if(w.air){const y0=hillY(w.pts[0].x,w.pts[0].z);for(const p of w.pts){const g=hillY(p.x,p.z),t=p.s/w.len;p.h=Math.max(.02,y0+(w.air-y0)*t-g-BASE);p.open=p.h>1.4;}}
+  const out={meshes:[],ways:WAYS.length,bridges:0};
   // area -> material -> arrays
   const sets=new Map(),get=(a,m)=>{const k=(a||'')+'|'+m;let S=sets.get(k);if(!S)sets.set(k,S={area:a,mat:m,P:[],U:[],C:[],I:[]});return S;};
   const W3=new THREE.Color(1,1,1),white=col('#efeee8'),yellow=col('#e3b53a'),grass=col('#d8e4c8'),conc=col('#d6d2c8'),concD=col('#b9b4a8'),steel=col('#c9ced2'),grav=col('#cbc3b2'),pave=col('#d9d2c4');
@@ -88,10 +91,10 @@ export function buildHighways(scene){const out={meshes:[],ways:WAYS.length,bridg
     // lines
     if(k.med){for(const sd of [-1,1]){paint(w,sd*(k.med/2+.35),.12,yellow);paint(w,sd*(k.med/2+k.lw),.12,white,[3,9]);paint(w,sd*(hw-.35),.14,white);}
       // the concrete median barrier (its real profile: a foot, a slope, a slender top)
-      const J=[[-.3,.03],[-.3,.1],[-.13,.36],[-.08,.84],[.08,.84],[.13,.36],[.3,.1],[.3,.03]];ribbon(w,'concrete',J,conc,{tile:2.4});}
+      const J=[[-.3,.03],[-.3,.1],[-.13,.36],[-.08,.84],[.08,.84],[.13,.36],[.3,.1],[.3,.03]];ribbon(w,'concrete',J,conc,{tile:2.4,sel:p=>p.open});}
     else{paint(w,.115,.11,yellow);paint(w,-.115,.11,yellow);for(const sd of [-1,1]){paint(w,sd*(hw-.3),.12,white);for(let l=1;l<k.lanes;l++)paint(w,sd*l*k.lw,.12,white,[3,6]);}}
     // steel guard rails on the highway and wherever the road is up on a bank; parapets on the viaducts
-    const railOn=p=>!p.open&&(w.kind==='highway'||p.h>.6);for(const sd of [-1,1]){const o=hw+sh-.35,B=[[0,.42],[.05,.47],[.08,.52],[.02,.58],[.08,.64],[.05,.70],[0,.75]].map(([a,y])=>[sd*(o-a),y]);ribbon(w,'steel',B,steel,{sel:railOn,tile:1.4});
+    const railOn=()=>false;   /* none along the ground (owner, 2026-12-24: he drives on and off the road anywhere); the bridges have their parapets */for(const sd of [-1,1]){const o=hw+sh-.35,B=[[0,.42],[.05,.47],[.08,.52],[.02,.58],[.08,.64],[.05,.70],[0,.75]].map(([a,y])=>[sd*(o-a),y]);ribbon(w,'steel',B,steel,{sel:railOn,tile:1.4});
       const S=get(w.area,'steel');let last=-9;for(const p of w.pts){if(!railOn(p)||p.s-last<3.9)continue;last=p.s;const y=hillY(p.x,p.z)+BASE+p.h,tx=p.nz,tz=-p.nx;   // an I-section post
         for(const [a0,b0,a1,b1] of [[o,-.06,o,.06],[o+.1,-.06,o+.1,.06],[o,0,o+.1,0]]){const b=S.P.length/3;for(const [a,c,yy] of [[a0,b0,-.3],[a1,b1,-.3],[a1,b1,.72],[a0,b0,.72]]){S.P.push(p.x+p.nx*sd*a+tx*c,y+yy,p.z+p.nz*sd*a+tz*c);S.U.push(c,yy);S.C.push(steel.r*.8,steel.g*.8,steel.b*.8);}S.I.push(b,b+1,b+2,b,b+2,b+3);}}}
     // viaducts: a haunched concrete girder under the deck, parapets, and piers with flared heads

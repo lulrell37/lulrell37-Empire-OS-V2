@@ -2,6 +2,7 @@
 // pilings, and boats tied up along them, all Blender models (tools/city/marine.py). Every model is instanced, full detail within
 // NEAR metres of the camera and its LOD further out; only drawn in the area he is in. Boats ride the water: each one bobs, pitches
 // and rolls a little on its own slow swell (the docks float too, much less).
+import {isDrawn} from './areas.js';
 import * as THREE from 'three';
 import {MARINE_GLB} from './marineCatalog.js';
 import {loadParts} from './homeModels.js';
@@ -34,7 +35,7 @@ export class Marina{
     this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.E=new THREE.Euler();this.P=new THREE.Vector3();this.S=new THREE.Vector3(1,1,1);this.T=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
+  setArea(a){{this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=MARINE_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{
         if(/windscreen/.test(p.mat.name)){p.mat.transparent=true;p.mat.opacity=.45;p.mat.depthWrite=false;}
@@ -46,7 +47,7 @@ export class Marina{
   update(dt=0){this.t+=dt;const cam=this.cam;
     if(this.dirty){this.dirty=false;this.live.length=0;
       for(const [id,list] of Object.entries(this.items)){const d=this.models[id];
-        const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);if(vis.length)this.build(id,'far');
+        const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));if(vis.length)this.build(id,'far');
         const near=cam?vis.filter(it=>Math.hypot(it.x-cam[0],it.z-cam[1])<NEAR):[];if(near.length)this.build(id,'near');
         const nearOk=!!d.near,sets={near:nearOk?near:[],far:nearOk?vis.filter(it=>!near.includes(it)):vis};
         for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;for(const m of ms){m.count=sets[kind].length;m.visible=m.count>0;}

@@ -26,7 +26,7 @@ export function buildStephPeople(c){const {person,actor,labelSprite}=c,R=rng(808
   // ---- people
   const spock=person({shirt:'#2a62c9',pants:'#0e0e12',skin:'#e7d6ac',hair:'#0b0b0b',collar:'#101018',label:'SPOCK',labelColor:'#8fb8ff',sub:'Science Officer',big:true});deco.ears(spock,'#e7d6ac');deco.brows(spock);deco.fringe(spock);deco.delta(spock);
   actor({id:'spock',name:'SPOCK',role:'Science Officer · works in the lab',place:'lab',fig:spock,at:['lab','spock'],color:'#2a62c9',lines:{hi:'Mr. Burrus. Fascinating. Your arrival was ninety-one percent probable.',a:'Logic dictates you rest before the next decision. I merely observe.',b:'The core runs on a source Doctor Stephanie refuses to explain. I have stopped asking.'}});
-  const al=person({shirt:'#3a3a52',pants:'#3a3a52',skin:'#7be07b',hair:'#7be07b',label:'ALIEN',labelColor:'#a8ffa8',sub:'Lab resident',big:true});deco.bigHead(al);deco.eyes(al);deco.antennae(al);al.userData.P.hips.children[0].scale.multiplyScalar(.9);
+  const mkAl=()=>{const al=person({shirt:'#3a3a52',pants:'#3a3a52',skin:'#7be07b',hair:'#7be07b',label:'ALIEN',labelColor:'#a8ffa8',sub:'Lab resident',big:true});deco.bigHead(al);deco.eyes(al);deco.antennae(al);al.userData.P.hips.children[0].scale.multiplyScalar(.9);return al;};c.own.alien=mkAl;const al=mkAl();
   actor({id:'alien',name:'ALIEN',role:'Lab resident',place:'lab',fig:al,at:['lab','alien'],color:'#7be07b',lines:{hi:'Bzzt. Hello, earth-man. (He waves a thin green hand.)',a:'Your planet has... good snacks. Spock says that is not science.',b:'I live here now. Doctor Stephanie says it is not a cage.'}});
   const stl=person({shirt:'#f7f8fb',pants:'#15151a',skin:'#e6b894',hair:'#ff7eb6',hairLong:true,collar:'#ff4d79',label:'S.T.E.P.H.A.N.I.E.',labelColor:'#ff8ab4',sub:'Lab outfit',big:true});deco.coat(stl,'#f7f8fb','#ff4d79');deco.cap(stl);deco.boots(stl,'#17171c');
   actor({id:'stephanie_lab',name:'S.T.E.P.H.A.N.I.E.',role:'Scientist · lab outfit',place:'lab',fig:stl,at:['lab','stephanie'],color:'#ff6fa8',lines:{hi:'Lab coat on, trucker hat on. Welcome to the real work.',a:'The clones are my backups. The blue one thinks she is the pretty one.',b:'Everything down here answers to me. Mostly.'}});
@@ -48,7 +48,7 @@ export function buildLatveria(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z
   const boxes=layTown({nav,Cb,St:K.b('flags'),floorQ});
   for(const [x,z,s] of[[497,-58,1.1],[494,-72,1.2],[592,-52,1.05],[588,-24,1.1],[590,-4,1],[494,-14,1.05],[493,-38,1.15]])tree(K,nav,x,z,s,'#3f7a3a');
   c.tags.push(sprite('LATVERIA',gate,12,-10,'#8fe0a8',1.6));c.tags.push(sprite('👑 DOOM\'S KEEP',gate,50,-156,'#8fe0a8',1.2));
-  const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);
+  const mkDoom=()=>{const dm=person({shirt:'#3F6B3A',pants:'#2a3a2a',skin:'#9aa1a9',hair:'#2f5d2c',label:'DOOM',labelColor:'#8fe0a8',sub:'Monarch of Latveria',big:true});deco.mask(dm);deco.cape(dm,'#2c5a2a',1.3);return dm;};c.own.doom=mkDoom;const dm=mkDoom();
   actor({id:'doom',name:'DOOM',role:'Monarch of Latveria',place:'keep',at:['keep','doom'],fig:dm,color:'#3F6B3A',
     lines:{hi:'You stand before Doom. Speak, Mr. Burrus, and be brief.',a:'Latveria does not ask. It decides. So should you.',b:'Every kingdom is built on one man who refused to be small.'}});
   return {boxes:[...boxes,...cbox],doorstep:{x:540,z:-88},gate:{x:540,z:-98}};}

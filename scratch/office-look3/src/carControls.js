@@ -91,9 +91,15 @@ export class CarControls{
     if(k!==this._k){this._k=k;const on={engine:this.engine,hand:this.park,lights:this.lights>0,left:(this.haz||this.ind<0)&&blink,right:(this.haz||this.ind>0)&&blink,haz:this.haz,horn:this.horn,cruise:this.cruise!=null,doors:this.doors,hood:this.hood,lock:this.locked,view:this.d.view>0};
     }
     const mph=Math.round(Math.abs(c.v)*2.237),hp=Math.round(this.wear()),s=mph+'|'+hp+'|'+(this.d.path?1:0)+(c.v<-.2?1:0);if(s!==this._s){this._s=s;const sp=e.querySelector('#driveSpd');sp.innerHTML=`${mph}<small>mph${c.v<-.2?' · R':''}${this.d.path?' · auto':''}</small>`;const h=e.querySelector('.hp');h.className='hp'+(hp<40?' low':hp<75?' mid':'');h.querySelector('b').textContent=hp+'%';}}
-  // he gets in: it starts, lights on if it is dark. Out: everything off
-  enter(){this.rest();this.start(true,true);if((this.d.h.night?this.d.h.night():0)>.35)this.lights=1;if(typeof document!=='undefined')document.body.classList.add('driving');}
-  leave(){const m=this.d.meshes[this.who];engineSound('stop');this.rest();this.horn=false;if(m){this.dark(m);if(m.userData.hinges)for(const H of Object.values(m.userData.hinges)){H.k=0;H.g.quaternion.identity();}}if(this.pool)this.pool.visible=false;if(typeof document!=='undefined')document.body.classList.remove('driving');}
+  // he gets in: it starts, lights on if it is dark. Out: only what he switched off is off. Left running, it stands there running, its lights as he had them, until he
+  // is back in it and turns it off (owner, 2026-12-24: "if i dont turn engine off when i get out car it should stay on"). `on` is kept with the parked car, in the save.
+  running(){return this.engine||this.lights||this.haz?{e:this.engine?1:0,l:this.lights,z:this.haz?1:0}:null;}
+  // each frame, his parked car: its lamps, and the engine turning over, quieter the further he is
+  idle(dt,c,m,far){const r=c&&c.on,near=r&&r.e&&far<26;if(near){this.rpm+=(.16-this.rpm)*Math.min(1,dt*4);engineSound('run',this.rpm,0,true,Math.max(0,1-far/26)**2*.8);this.humming=true;}else if(this.humming){this.humming=false;engineSound('stop');}
+    if(!m||!m.userData.kit)return;if(!r){if(m.userData.lit){m.userData.lit=false;this.dark(m);}return;}
+    this.t+=dt;const blink=!!r.z&&this.t%.72<.36,[l,b,k]=[this.lights,this.brake,this.back];this.lights=r.l||0;this.brake=0;this.back=false;this.lamps(m.userData.kit,0,blink,blink);this.lights=l;this.brake=b;this.back=k;m.userData.lit=true;}
+  enter(on=null){this.rest();this.humming=false;if(on&&on.e){this.engine=true;this.lights=on.l||0;this.haz=!!on.z;}else this.start(true,true);if((this.d.h.night?this.d.h.night():0)>.35)this.lights=this.lights||1;if(typeof document!=='undefined')document.body.classList.add('driving');}
+  leave(){const m=this.d.meshes[this.who],on=this.running();if(!this.engine)engineSound('stop');else this.humming=true;this.rest();this.horn=false;if(m){this.dark(m);if(m.userData.hinges)for(const H of Object.values(m.userData.hinges)){H.k=0;H.g.quaternion.identity();}}if(this.pool)this.pool.visible=false;if(typeof document!=='undefined')document.body.classList.remove('driving');return on;}
 }
 // ---- the model's lamps, one material per side: {headL, headR, tailL, tailR, sigL, sigR}. +x is the car's left
 export function lampKit(m){const K={},want={Headlight:'head',Brakelight:'tail',Signallight:'sig'};m.updateMatrixWorld(true);const inv=m.matrixWorld.clone().invert(),L=[];

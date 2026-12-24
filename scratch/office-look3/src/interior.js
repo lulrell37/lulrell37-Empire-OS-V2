@@ -17,15 +17,27 @@ import {cutaway} from './textures.js';
 import {wallMap} from './wallCut.js';
 
 // ---------------------------------------------------------------- geometry buckets (one merged mesh per material)
+// A bucket writes straight into packed arrays that grow (2026-12-24, "still very laggy"): four corners a face instead of six, normals in 3 bytes instead of 12, colours in 6.
+// The seven houses' shells came to 190 MB of corners, and building them out of plain lists took several times that for a moment, on the tablet, during loading.
+class Bucket{
+  constructor(){this.cap=0;this.v=0;this.i=[];this.hi=1;this.grow(256);}
+  grow(n){const m=(T,k,o)=>{const a=new T(n*k);if(o)a.set(o);return a;};this.P=m(Float32Array,3,this.P);this.N=m(Int8Array,3,this.N);this.U=m(Float32Array,2,this.U);this.C=m(Float32Array,3,this.C);this.cap=n;}
+  vert(x,y,z,n0,n1,n2,u,v,c){if(this.v===this.cap)this.grow(this.cap*2);const q=this.v++,a=q*3;this.P[a]=x;this.P[a+1]=y;this.P[a+2]=z;this.N[a]=Math.round(n0*127);this.N[a+1]=Math.round(n1*127);this.N[a+2]=Math.round(n2*127);this.U[q*2]=u;this.U[q*2+1]=v;
+    this.C[a]=c[0];this.C[a+1]=c[1];this.C[a+2]=c[2];if(c[0]>this.hi||c[1]>this.hi||c[2]>this.hi)this.hi=Math.max(c[0],c[1],c[2]);return q;}
+  geo(){const n=this.v,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(this.P.slice(0,n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(this.N.slice(0,n*3),3,true));g.setAttribute('uv',new THREE.BufferAttribute(this.U.slice(0,n*2),2));
+    let c;if(this.hi>1)c=new THREE.BufferAttribute(this.C.slice(0,n*3),3);else{const q=new Uint16Array(n*3);for(let i=0;i<n*3;i++)q[i]=Math.round(Math.max(0,this.C[i])*65535);c=new THREE.BufferAttribute(q,3,true);}
+    g.setAttribute('color',c);g.setIndex(new THREE.BufferAttribute(n>65535?new Uint32Array(this.i):new Uint16Array(this.i),1));g.computeBoundingSphere();return g;}}
 class Geo{
   constructor(){this.b=new Map();}
-  get(k){let g=this.b.get(k);if(!g){g={p:[],n:[],u:[],c:[]};this.b.set(k,g);}return g;}
+  get(k){let g=this.b.get(k);if(!g){g=new Bucket();this.b.set(k,g);}return g;}
   // one triangle with a shared flat normal; vertices given in any order, wound to face n
   tri(k,a,b,c,n,ua,ub,uc,col){const g=this.get(k);const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
     const gx=e1[1]*e2[2]-e1[2]*e2[1],gy=e1[2]*e2[0]-e1[0]*e2[2],gz=e1[0]*e2[1]-e1[1]*e2[0];
     if(gx*n[0]+gy*n[1]+gz*n[2]<0){[b,c]=[c,b];[ub,uc]=[uc,ub];}
-    g.p.push(...a,...b,...c);for(let i=0;i<3;i++){g.n.push(...n);g.c.push(...(col||WHITE));}g.u.push(...ua,...ub,...uc);}
-  quad(k,a,b,c,d,n,uv,col){this.tri(k,a,b,c,n,uv[0],uv[1],uv[2],col);this.tri(k,a,c,d,n,uv[0],uv[2],uv[3],col);}
+    const w=col||WHITE;for(const [p,u] of [[a,ua],[b,ub],[c,uc]])g.i.push(g.vert(p[0],p[1],p[2],n[0],n[1],n[2],u[0],u[1],w));}
+  quad(k,a,b,c,d,n,uv,col){const g=this.get(k),w=col||WHITE,q=[a,b,c,d].map((p,i)=>g.vert(p[0],p[1],p[2],n[0],n[1],n[2],uv[i][0],uv[i][1],w));
+    const face=(i,j,l)=>{const A=[a,b,c,d],o=A[i],e=A[j],f=A[l],x1=e[0]-o[0],y1=e[1]-o[1],z1=e[2]-o[2],x2=f[0]-o[0],y2=f[1]-o[1],z2=f[2]-o[2];if((y1*z2-z1*y2)*n[0]+(z1*x2-x1*z2)*n[1]+(x1*y2-y1*x2)*n[2]<0)g.i.push(q[i],q[l],q[j]);else g.i.push(q[i],q[j],q[l]);};
+    face(0,1,2);face(0,2,3);}
   // an axis-aligned slab with world-space UVs (tile = metres per texture repeat); faces: which of the six to draw; col(n) per face
   box(k,x0,y0,z0,x1,y1,z1,{tile=1,faces='xXyYzZ',col}={}){const c=n=>col?col(n):null,t=tile;
     if(faces.includes('Y'))this.quad(k,[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[0,1,0],[[x0/t,z0/t],[x1/t,z0/t],[x1/t,z1/t],[x0/t,z1/t]],c([0,1,0]));
@@ -57,12 +69,10 @@ class Geo{
     this.sweep(k,A(-hw,-hh),A(-hw,hh),neg(U),N,prof,o);           // left
     this.sweep(k,A(hw,-hh),A(hw,hh),U,N,prof,o);}                 // right
   // any three geometry, transformed
-  add(k,geo,mat4,col){const g=geo.index?geo.toNonIndexed():geo;g.applyMatrix4(mat4);const P=g.attributes.position.array,N=g.attributes.normal?g.attributes.normal.array:null,U=g.attributes.uv?g.attributes.uv.array:null;
-    const b=this.get(k);for(let i=0;i<P.length/3;i++){b.p.push(P[i*3],P[i*3+1],P[i*3+2]);b.n.push(N?N[i*3]:0,N?N[i*3+1]:1,N?N[i*3+2]:0);b.u.push(U?U[i*2]:0,U?U[i*2+1]:0);b.c.push(...(col||WHITE));}
-    g.dispose();if(g!==geo)geo.dispose();}
-  meshes(mats){const out=[];for(const [k,g] of this.b){if(!g.p.length)continue;const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(g.n,3));
-    geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.u,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(g.c,3));geo.computeBoundingSphere();
+  add(k,geo,mat4,col){const g=geo;g.applyMatrix4(mat4);const P=g.attributes.position.array,N=g.attributes.normal?g.attributes.normal.array:null,U=g.attributes.uv?g.attributes.uv.array:null;
+    const b=this.get(k),v0=b.v,n=P.length/3,w=col||WHITE;for(let i=0;i<n;i++)b.vert(P[i*3],P[i*3+1],P[i*3+2],N?N[i*3]:0,N?N[i*3+1]:1,N?N[i*3+2]:0,U?U[i*2]:0,U?U[i*2+1]:0,w);
+    if(g.index)for(const q of g.index.array)b.i.push(v0+q);else for(let i=0;i<n;i++)b.i.push(v0+i);g.dispose();}
+  meshes(mats){const out=[];for(const [k,g] of this.b){if(!g.i.length)continue;const geo=g.geo();
     const m=new THREE.Mesh(geo,mats(k));m.name='int:'+k;m.castShadow=!/glass|ceil|light/.test(k);m.receiveShadow=true;out.push(m);}return out;}
 }
 const WHITE=[1,1,1];const hex=h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b];};

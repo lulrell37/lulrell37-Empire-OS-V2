@@ -35,8 +35,12 @@ export class Nav{
   turned(cx,cz,hw,hd,yaw){const c=Math.cos(yaw),s=Math.sin(yaw),r=[cx,cz,hw,hd,c,s],q=this.cell/2,ex=hw*Math.abs(c)+hd*Math.abs(s),ez=hw*Math.abs(s)+hd*Math.abs(c);
     for(let a=-hw;;a=Math.min(hw,a+q)){for(let b=-hd;;b=Math.min(hd,b+q)){const i=this.ix(cx+a*c+b*s),j=this.iz(cz-a*s+b*c);if(i>=0&&j>=0&&i<this.w&&j<this.h){const k=j*this.w+i;if(this.walk[k]===1)this.walk[k]=2;}if(b>=hd)break;}if(a>=hw)break;}
     for(let j=Math.max(0,this.iz(cz-ez));j<=Math.min(this.h-1,this.iz(cz+ez));j++)for(let i=Math.max(0,this.ix(cx-ex));i<=Math.min(this.w-1,this.ix(cx+ex));i++)this.put(j*this.w+i,r);}
+  // something thin that stands on open ground (a lamp post, a bus shelter): paths still run past it, nobody walks or drives through it
+  solid(cx,cz,hw,hd,yaw=0){const c=Math.cos(yaw),s=Math.sin(yaw),r=[cx,cz,hw,hd,c,s],ex=hw*Math.abs(c)+hd*Math.abs(s)+.5,ez=hw*Math.abs(s)+hd*Math.abs(c)+.5,S=this.posts||(this.posts=new Map());
+    for(let j=Math.max(0,this.iz(cz-ez));j<=Math.min(this.h-1,this.iz(cz+ez));j++)for(let i=Math.max(0,this.ix(cx-ex));i<=Math.min(this.w-1,this.ix(cx+ex));i++){const k=j*this.w+i,L=S.get(k);this.put(k,r);if(L)L.push(r);else S.set(k,[r]);}}
+  postsAt(x,z){return this.posts&&this.posts.get(this.iz(z)*this.w+this.ix(x))||null;}
   // is this very point free (m = metres of body round it)
-  free(x,z,m=0){const i=this.ix(x),j=this.iz(z);if(i<0||j<0||i>=this.w||j>=this.h)return false;const k=j*this.w+i;if(!this.walk[k])return false;const L=this.shape.get(k);
+  free(x,z,m=0){const i=this.ix(x),j=this.iz(z);if(i<0||j<0||i>=this.w||j>=this.h)return false;const k=j*this.w+i;if(!this.walk[k]||this.wall&&this.wall(x,z))return false;const L=this.shape.get(k);
     if(L)for(const r of L){const dx=x-r[0],dz=z-r[1];if(Math.abs(dx*r[4]-dz*r[5])<r[2]+m&&Math.abs(dx*r[5]+dz*r[4])<r[3]+m)return false;}return true;}
   // someone r metres wide standing here
   room(x,z,r=.28){return this.free(x,z,r)&&this.free(x+r,z)&&this.free(x-r,z)&&this.free(x,z+r)&&this.free(x,z-r);}

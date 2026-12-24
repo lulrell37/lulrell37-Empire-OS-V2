@@ -19,7 +19,7 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
   // someone who lives inside a home stands in that floor's own group: they show and hide with it
   const inHome=new Map(),homeGroup=(id,f)=>{const k=id+':'+f;let g=inHome.get(k);if(!g){const F=homes[id].floors[f];g=new THREE.Group();g.name='people-'+k;g.position.y=F.y;g.visible=false;g.userData.home=id;g.userData.floor=f;F.group.add(g);inHome.set(k,g);}return g;};
   const actors=[],tags=[],anim=[],bots=[],guards=[];let curMode='city';
-  const hooks={};const shared={hooks,labelSprite,gCity,gCave,gWayne:gCity,tags,anim,bots,guards,mode:()=>curMode,
+  const hooks={};const shared={own:{},hooks,labelSprite,gCity,gCave,gWayne:gCity,tags,anim,bots,guards,mode:()=>curMode,
     sprite(txt,x,y,z,color='#ffd24a',s=1.1,parent=gCity){const l=labelSprite(txt,color,'',parent===gCity?s:s*1.7);l.position.set(x,y,z);parent.add(l);return l;},
     person:o=>{const f=makeFigure(o);f.userData.look={skin:o.skin,hair:o.hair};return f;},mkNav:(x0,z0,w,h,cell)=>new Nav(x0,z0,w,h,cell),
     actor(a){if(a.at){const s=homes[a.at[0]].at(a.at[1]);Object.assign(a,{mode:'home',home:a.at[0],floor:s.floor,x:s.x,z:s.z,yaw:s.yaw});}const grp=a.home?homeGroup(a.home,a.floor):a.mode==='cave'?gCave:gCity;a.group=grp;a.persona=a.persona||a.id.replace(/_.*/,'');a.fig.position.set(a.x,0,a.z);a.fig.rotation.y=a.yaw;grp.add(a.fig);a.y=a.home?grp.position.y:a.mode==='city'?0:LY;actors.push(a);return a;},
@@ -86,6 +86,6 @@ export function buildPlaces(scene,world,mobile,{makeFigure,labelSprite,homes={}}
     for(const b of bots){if(!b.group.visible)continue;if(b.path&&b.path.length){const t=b.path[0],dx=t[0]-b.x,dz=t[1]-b.z,dd=Math.hypot(dx,dz);if(dd<.3){b.path.shift();if(!b.path.length)b.path=null;}else{const s=Math.min(b.speed*dt,dd);b.x+=dx/dd*s;b.z+=dz/dd*s;b.m.rotation.y=Math.atan2(dx,dz);b.m.position.y=Math.abs(Math.sin(T*8))*.04;}}
       else{b.wait-=dt;if(b.wait<=0){b.wait=2+Math.random()*4;for(let k=0;k<8&&!b.path;k++){const x=b.x+(Math.random()-.5)*40,z=b.z+(Math.random()-.5)*30;if(b.nav.at(x,z)){const pa=b.nav.path(b.x,b.z,x,z);if(pa&&pa.length)b.path=pa;}}}}
       b.m.position.x=b.x;b.m.position.z=b.z;}};
-  out.houseBot=bots.find(b=>b.name==='KAYLA').m;out.actors=actors;out.byId=id=>actors.find(a=>a.id===id);
+  out.houseBot=bots.find(b=>b.name==='KAYLA').m;out.actors=actors;out.byId=id=>actors.find(a=>a.id===id);out.own=shared.own;
   out.groups3d=[gCity,gCave];
   return out;}

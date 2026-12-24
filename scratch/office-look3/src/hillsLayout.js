@@ -126,11 +126,11 @@ export function hillsNav(nav){const c=nav.cell,[lx0,lz0,lx1,lz1]=[-34,-34,34,32]
   for(let j=nav.iz(LAKE.z-44);j<=nav.iz(LAKE.z+44);j++)for(let i=nav.ix(LAKE.x-56);i<=nav.ix(LAKE.x+56);i++){const x=nav.cx(i),z=nav.cz(j);if(lakeIn(x,z)>.4)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,0);}
   // S.T.E.P.H.A.N.I.E.'s: the house, the steps, the trees, the jetty out over the water
   {const [ax,az]=spin(H,30,18),[bx,bz]=spin(H,-30,-84);for(let j=nav.iz(az);j<=nav.iz(bz);j++)for(let i=nav.ix(ax);i<=nav.ix(bx);i++){const x=nav.cx(i),z=nav.cz(j),v=stephWalk(...stephLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}
-    for(const s of [-1,1]){const [p,q]=spin(H,s*10.5,H.gate+2),[u,w]=spin(H,s*34,H.gate+2);nav.block(Math.min(p,u),q-.6,Math.max(p,u),w+.6,0);}}
+  }
   // Jackie's: the house, the steps down its side, the terrace round the pool, the garage
   {const [ax,az]=spin(J,20,-28),[bx,bz]=spin(J,-28,13);for(let j=nav.iz(Math.min(az,bz));j<=nav.iz(Math.max(az,bz));j++)for(let i=nav.ix(Math.min(ax,bx));i<=nav.ix(Math.max(ax,bx));i++){const x=nav.cx(i),z=nav.cz(j),v=jackieWalk(...jackieLocal(x,z));if(v!=null)nav.block(x-c*.1,z-c*.1,x+c*.1,z+c*.1,v);}}
-  // the hedge along the road, either side of the gate
-  for(const s of [-1,1]){const [ax,az]=spin(D,s*9.5,D.gate-1),[bx,bz]=spin(D,s*(D.lot[2]-1),D.gate-1);nav.block(Math.min(ax,bx)-.5,Math.min(az,bz)-.3,Math.max(ax,bx)+.5,Math.max(az,bz)+.3,0);}}
+  // the hedges along the roads are plants: he goes through them (owner, 2026-12-24: "No barriers at all")
+}
 // 1 = he can stand there, 0 = not, null = leave it as the lawn is
 export function dionWalk(lx,lz){const a=Math.abs(lx);if(lz>26&&lz<32)return a<4?1:a<6?0:lz<28?0:null;
   if(inset(lx,lz,D.terrace,D.terraceR)<-.4)return null;

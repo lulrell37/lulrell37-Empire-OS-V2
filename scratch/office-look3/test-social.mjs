@@ -34,10 +34,10 @@ const actOf=`const actOf=f=>{if(!f)return null;const a=f.userData.act;const r=f.
 
 // ---- 3 a person in the street: the people pie, grouped like the Sims, and a hug played on both of them
 const meet=`const n=g.crowd.list.find(p=>!p.stay&&g.crowd.inArea(p.x,p.z))||g.crowd.list[0];g.setMode('city');g.P.x=n.x+1.4;g.P.z=n.z;g.P.path=null;g.P.act=null;n.path=null;g.talkToNpc(n);for(let k=0;k<200&&!${dlgOpen};k++)g.step(.05);`;
-{const r=await J(`${meet}const btn=[...document.querySelectorAll('#dlg .opts button')].find(x=>/Social/.test(x.textContent));if(!btn)return {err:'no Social button'};btn.click();for(let k=0;k<3;k++)g.step(.05);
+{const r=await J(`${meet}for(let k=0;k<3;k++)g.step(.05);
   const groups=g.pie.open?g.pie.labels():[];g.pie.pick('friendly');const friendly=g.pie.labels();g.pie.pick('‹ Friendly');
-  return {groups,friendly,stand:!!g.stand,hidden:n.hidden}`);
-  ok(r.groups&&['Friendly','Romance','Mean','Other'].every(x=>r.groups.some(l=>l.includes(x))),'Social… opens the people pie: '+(r.groups||[r.err]).join(' / '));
+  return {extra:groups.some(l=>/^💬 Social|Play as/.test(l)),groups,friendly,stand:!!g.stand,hidden:n.hidden}`);
+  ok(r.groups&&!r.extra&&['Friendly','Romance','Mean','Other'].every(x=>r.groups.some(l=>l.includes(x))),'tapping someone opens the real choices at once, no Social step first: '+(r.groups||[r.err]).join(' / '));
   ok(r.friendly&&['chat','joke','compliment','hug','high five'].every(x=>r.friendly.some(l=>l.toLowerCase().includes(x))),'Friendly holds chat, joke, compliment, hug, high five: '+(r.friendly||[]).join(' / '));
   ok(r.stand&&r.hidden,'the crowd person stepped out of the crowd as a figure of their own (so their body can move)');}
 for(const key of ['hug','kiss','highfive','fight','propose','insult']){

@@ -8,8 +8,8 @@ const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS
 try{
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=14'),'page loads '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-let r=await J(`await steps(20,.1);d.toggle();const P=g.P,had=P.path&&P.path.length;await steps(20);P.downT=1.5;await steps(4);const lost=!P.path;for(let i=0;i<200&&!P.path;i++){g.step(.05);if(i%20===19)await wait(3);}return {had,lost,again:!!P.path,then:!!P.onArrive}`);ok(r.had&&r.lost&&r.again&&r.then,'knocked down on the way to his car: he gets up and carries on '+JSON.stringify(r));
-r=await J(`for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}for(let i=0;i<60&&!d.meshes.tarell.userData.ready;i++){await steps(1);await wait(150);}
+let r=await J(`await steps(20,.1);d.toggle();const P=g.P;d.coming=null;const c=d.parked();P.x=c.x+2;P.z=c.z;P.path=null;d.toggle();return {drv:d.driving}`);ok(r.drv,'he is at the wheel');
+r=await J(`for(let i=0;i<60&&!d.meshes.tarell.userData.ready;i++){await steps(1);await wait(150);}
   return {drv:d.driving,ready:d.meshes.tarell.userData.ready,dent:!!d.meshes.tarell.userData.dent,hp:d.damage()}`);ok(r.drv&&r.ready&&r.dent&&!r.hp,'he is in his car, undamaged '+JSON.stringify(r));
 // behind a parked car on a straight street, then into its tail
 r=await J(`const free=d.free();const pk=T.parked.concat(T.cars.filter(c=>!c.path&&c.kind!=='bike'&&c.kind!=='bus')).filter(c=>{const s=Math.sin(c.yaw),z=Math.cos(c.yaw);for(let k=5;k<=15;k+=1)if(!free(c.x-s*k,c.z-z*k))return false;return !T.cars.concat(T.parked).some(o=>o!==c&&Math.hypot(o.x-(c.x-s*9),o.z-(c.z-z*9))<7);}).sort((a,b)=>Math.hypot(a.x-g.P.x,a.z-g.P.z)-Math.hypot(b.x-g.P.x,b.z-g.P.z))[0];

@@ -121,8 +121,14 @@ export class LifePlay {
     this.dialog({ who: 'Your car', text: v.text, options: v.opts }, (op) => {
       if (op.k === 'drive') { if (Locks.carLocked(st, owner)) Locks.setCar(st, owner, false); this.life.save(); this.closeDialog && this.closeDialog(); this.later(() => this.car.enter(), 10); return { text: '', opts: [] }; }
       if (op.k === 'lock') { const on = Locks.toggleCar(st, owner); this.life.save(); this.act && this.act('use', .8); return view(on ? '*beep beep* The lights flash.' : '*chirp* Unlocked.'); }
-      if (op.k === 'fix') { const $ = fix(); if (!$) return view(''); if (!this.sim.spend(owner, $)) return view(`The repair is $${$.toLocaleString()}; you have $${this.sim.cash(owner).toLocaleString()}.`);
-        D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view('Good as new.'); }
+      if (op.k === 'fix') { const $ = fix(); if (!$) return view(''); const done = (say) => { D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view(say); };
+        if (this.sim.spend(owner, $)) return done('Good as new.');
+        // short: the wallet and bank on the screen are his real money, which the game never spends (owner, 2026-12-24: "says i only have $500 when i have more")
+        const c = Math.max(0, this.sim.cash(owner)), v = view(`The repair is $${$.toLocaleString()} and you have $${c.toLocaleString()} in game cash. (The wallet and bank on your screen are your real money; the game never spends those.)`);
+        if ($ - c <= this.sim.loanRoom(owner, 'card')) v.opts.unshift({ label: `💳 Repair it: $${c.toLocaleString()} cash, $${($ - c).toLocaleString()} on your game card`, k: 'fixcard' });
+        return v; }
+      if (op.k === 'fixcard') { const $ = fix(); if (!$) return view(''); const how = this.sim.charge(owner, $, 'car repair'); if (!how) return view('The card was declined.');
+        D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view(how === 'card' ? 'Good as new. The rest is on your game card.' : 'Good as new.'); }
       return { text: '' };
     });
   }

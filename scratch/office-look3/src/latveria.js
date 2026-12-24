@@ -76,4 +76,4 @@ function crops(scene){const out=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(
 export function latvNav(nav){const c=nav.cell,o=(x,z,v)=>nav.block(x-.01,z-.01,x+.01,z+.01,v);for(let z=LB[1]+8;z<=LB[3]-8;z+=c)for(let x=LB[0]+8;x<=LB[2]-8;x+=c){const cx=(Math.floor((x+DX-nav.x0)/c)+.5)*c+nav.x0-DX,cz=(Math.floor((z+DZ-nav.z0)/c)+.5)*c+nav.z0-DZ;
     const br=Math.abs(cx-BRIDGE.x)<BRIDGE.hw-.8&&cz>BRIDGE.z0-3&&cz<BRIDGE.z1+3;if(!br&&riverD(cx,cz)<RW+4)continue;
     if(wallD(cx,cz)<2.6&&!GATES.some(g=>{const s=Math.sin(g.yaw),k=Math.cos(g.yaw),a=cx-g.x,b=cz-g.z;return Math.abs(a*k-b*s)<3.2&&Math.abs(a*s+b*k)<8;}))continue;
-    const e=1.2,sl=hyp(landY(cx+e,cz)-landY(cx-e,cz),landY(cx,cz+e)-landY(cx,cz-e))/(2*e);if(!br&&sl>.75)continue;o(cx+DX,cz+DZ,1);}}
+    const e=1.2,sl=hyp(landY(cx+e,cz)-landY(cx-e,cz),landY(cx,cz+e)-landY(cx,cz-e))/(2*e);o(cx+DX,cz+DZ,1);}}

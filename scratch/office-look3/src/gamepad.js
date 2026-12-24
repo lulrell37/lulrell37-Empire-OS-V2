@@ -46,12 +46,20 @@ export class Gamepad {
   // edge: pressed this frame (not last); held repeats after .4 s every .13 s (for the d-pad in long menus)
   edge(g, i, dt, repeat = false) { const on = !!(g.buttons[i] && g.buttons[i].pressed), was = !!this.prev[i];
     if (on && !was) { this.rep[i] = .4; return true; } if (on && repeat) { this.rep[i] -= dt; if (this.rep[i] <= 0) { this.rep[i] = .13; return true; } } return false; }
+  keep(g) { this.prev = g.buttons.map((b) => b.pressed); }
+  // a sport, a boat, a course (pause.js KEYS): its own keys, held for as long as the button is
+  sport(G, g, lx, ly, dt) {
+    const key = (i, code) => { const on = !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), was = !!this.prev[i]; if (on !== was) dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true })); };
+    key(0, 'Space'); if (G.key === 'tennis') key(2, 'KeyL'); if (G.key === 'golf') key(2, 'KeyC'); if (G.key === 'fort') key(6, 'ShiftLeft');
+    if (G.key === 'golf') { const t = G.g.at ? (lx < -.3 ? 1 : lx > .3 ? -1 : 0) : 0; if (t || this.golfT) G.g.turn = t; this.golfT = t; }
+    else if (lx || ly) this.h.walk && this.h.walk(lx, ly, Math.hypot(lx, ly) > .92, dt);
+  }
   update(dt) {
     const g = this.pad(); if (!g) return null; const h = this.h, ax = (i) => { const v = g.axes[i] || 0; return Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD); };
     const val = (i) => (g.buttons[i] ? g.buttons[i].value : 0);
     const lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
     const menu = this.menuOpen();
-    if (menu) {
+    if (menu) { const q = h.quest && h.quest(); if (q) q.pb = g.buttons.map((b) => b.pressed || b.value > .5);   // the press that closes a menu is not also a blow
       // menus: d-pad / left stick move the ring, ✕ presses, ○ backs out
       let dx = 0, dy = 0; if (this.edge(g, 12, dt, true)) dy = -1; if (this.edge(g, 13, dt, true)) dy = 1; if (this.edge(g, 14, dt, true)) dx = -1; if (this.edge(g, 15, dt, true)) dx = 1;
       this.navT -= dt; if (!dx && !dy && (Math.abs(lx) > .6 || Math.abs(ly) > .6) && this.navT <= 0) { this.navT = .22; if (Math.abs(lx) > Math.abs(ly)) dx = Math.sign(lx); else dy = Math.sign(ly); }
@@ -59,7 +67,11 @@ export class Gamepad {
       if (this.edge(g, 0, dt)) { if (this.focus && this.targets().includes(this.focus)) this.press(this.focus); else this.move(0, 1); }
       if (this.edge(g, 1, dt)) { this.blur(); h.back && h.back(); }
       if (rx || ry) h.scroll && h.scroll(ry * dt * 900);
-    } else if (h.quest && h.quest()) { this.blur(); h.quest().pad(g, lx, ly); if (rx || ry) h.look && h.look(rx * dt * 2.6, ry * dt * 1.4); return;
+    } else if (h.quest && h.quest()) { this.blur(); if (this.edge(g, 9, dt)) { this.keep(g); h.pause && h.pause(); return; } h.quest().pad(g, lx, ly); if (rx || ry) h.look && h.look(rx * dt * 2.6, ry * dt * 1.4); this.keep(g); return;
+    } else if (h.game && h.game()) { this.blur(); this.sport(h.game(), g, lx, ly, dt); if (this.edge(g, 9, dt)) h.pause && h.pause(); if (rx || ry) h.look && h.look(rx * dt * 2.6, ry * dt * 1.4); this.keep(g); return { lx, ly, rx, ry };
+    } else if (h.fly && h.fly()) {   // the free camera (main.js flyBy)
+      this.blur(); const on = (i) => !!(g.buttons[i] && g.buttons[i].pressed); h.flyBy(lx, ly, (on(12) ? 1 : 0) - (on(13) ? 1 : 0), val(7) > .4, dt);
+      if (this.edge(g, 11, dt) || this.edge(g, 1, dt)) h.setFly(false);
     } else if (h.build && h.build()) {
       // build mode in a home (houseBuild.js): the stick moves the view and what he holds, L1 / R1 turn it, L2 / R2 zoom
       this.blur(); const B = h.build(); let k = null; for (const [i, n] of [[0, 'use'], [1, 'back'], [2, 'sell'], [3, 'shop'], [4, 'left'], [5, 'right']]) if (this.edge(g, i, dt)) k = n;
@@ -69,11 +81,12 @@ export class Gamepad {
       this.blur();
       if (h.driving && h.driving()) h.drive && h.drive(val(7) - val(6), lx);
       else if (lx || ly) h.walk && h.walk(lx, ly, Math.hypot(lx, ly) > .92, dt);
+      if (this.edge(g, 7, dt) && !(h.driving && h.driving())) h.stepIn && h.stepIn();
       if (this.edge(g, 0, dt)) h.use && h.use();
       if (this.edge(g, 2, dt)) h.selfMenu && h.selfMenu();
       if (this.edge(g, 3, dt)) h.phone && h.phone();
       if (this.edge(g, 9, dt)) h.places && h.places();
-      if (this.edge(g, 11, dt)) h.recentre && h.recentre();
+      if (this.edge(g, 11, dt)) h.setFly && h.setFly(true);
     }
     if (!menu || !(rx || ry)) { if (rx || ry) h.look && h.look(rx * dt * 2.6, ry * dt * 1.4); }
     if (g.buttons[4] && g.buttons[4].pressed) h.zoom && h.zoom(1 + dt * 1.6); if (g.buttons[5] && g.buttons[5].pressed) h.zoom && h.zoom(1 / (1 + dt * 1.6));

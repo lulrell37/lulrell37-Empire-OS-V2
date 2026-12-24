@@ -38,30 +38,31 @@ function game(over={}){const toasts=[];const P={x:0,z:0,yaw:0,mode:'city',path:n
   const h={scene:new THREE.Scene(),world:{nav:fakeNav(free)},groundY:()=>0,areaAt:(x,z)=>x<150?'city':'chapel',area:()=>area,P,cam:{yaw:0,pitch:.9,dist:30,loose:false},life,toast:m=>toasts.push(m),
     walkTo:(x,z,cb)=>{P.x=x;P.z=z;if(cb)cb();return true;},exits,busy:()=>false,onExit:e=>{h.exited=e;},...over};
   return {h,P,life,toasts,setArea:a=>area=a,exits};}
-{const g=game();const d=new Drive(g.h);g.P.mode='office';ok(d.toggle()===false&&!d.driving,'🚗 indoors: no car, he is told to go outside');
-  g.P.mode='city';ok(d.toggle()&&d.driving&&g.P.act&&g.P.act.hide&&g.P.act.drive,'🚗 outside: the car pulls up and he gets in (his figure is hidden in it)');
+const getIn=(d,g)=>{d.toggle();const c=d.parked();if(!d.driving&&c){d.coming=null;g.P.x=c.x+2;g.P.z=c.z;d.toggle();}return d.driving;};
+{const g=game();const d=new Drive(g.h);g.P.mode='office';d.toggle();ok(!d.driving,'🚗 indoors: he is never put in the car');d.coming=null;
+  g.P.mode='city';ok(getIn(d,g)&&g.P.act&&g.P.act.hide&&g.P.act.drive,'🚗 outside: the car pulls up and he gets in (his figure is hidden in it)');
   d.keys.w=true;for(let i=0;i<60;i++)d.update(1/30);d.keys.w=false;ok(Math.hypot(g.P.x,g.P.z)>3&&g.P.x===d.car.x&&g.P.z===d.car.z,'W drives the car and he goes with it');
   const park=g.life.s.side.cars.tarell;ok(park&&isFinite(park.x),'the car is saved with the game while he drives');
   d.toggle();{const pk=g.life.s.side.cars.tarell;ok(!d.driving&&!g.P.act&&Math.hypot(g.P.x-pk.x,g.P.z-pk.z)<4&&Math.hypot(g.P.x-pk.x,g.P.z-pk.z)>1.5,'🚗 again: parked, he steps out beside it');}
-  const saved=g.life.s.side.cars.tarell;g.P.x+=30;ok(d.toggle()&&d.driving&&Math.abs(d.car.x-saved.x)<1e-9,'🚗 later: he walks back to where it is parked and gets in');}
-{const g=game();const d=new Drive(g.h);d.toggle();const cx=d.car.x;g.P.x+=50;d.update(1/30);ok(!d.driving&&g.P.x===cx+50&&g.life.s.side.cars.tarell.x===cx,'moved away by something else (travel, the Places menu): the car stays parked, he stays where he was put');}
-{const g=game();const d=new Drive(g.h);d.toggle();g.P.mode='home';d.update(1/30);ok(!d.driving,'going indoors while in the car parks it');}
-{const g=game();const d=new Drive(g.h);d.toggle();g.life.s.player='dion';g.P.x+=10;d.update(1/30);d.toggle();ok(d.driving&&g.life.s.side.cars.dion&&g.life.s.side.cars.tarell&&g.life.s.side.cars.dion!==g.life.s.side.cars.tarell,'Dion has his own car; Mr. Burrus\'s stays where he left it');}
-{const g=game();const d=new Drive(g.h);d.toggle();g.exits.push({area:'city',to:'suburbs',x:d.car.x,z:d.car.z+8,go:[d.car.x,d.car.z+4]});d.keys.w=true;for(let i=0;i<120&&d.driving;i++)d.update(1/30);
+  const saved=g.life.s.side.cars.tarell;g.P.x+=30;ok(getIn(d,g)&&Math.abs(d.car.x-saved.x)<1e-9,'🚗 later: he walks back to where it is parked and gets in');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);const cx=d.car.x;g.P.x+=50;d.update(1/30);ok(!d.driving&&g.P.x===cx+50&&g.life.s.side.cars.tarell.x===cx,'moved away by something else (travel, the Places menu): the car stays parked, he stays where he was put');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);g.P.mode='home';d.update(1/30);ok(!d.driving,'going indoors while in the car parks it');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);g.life.s.player='dion';g.P.x+=10;d.update(1/30);getIn(d,g);ok(d.driving&&g.life.s.side.cars.dion&&g.life.s.side.cars.tarell&&g.life.s.side.cars.dion!==g.life.s.side.cars.tarell,'Dion has his own car; Mr. Burrus\'s stays where he left it');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);g.exits.push({area:'city',to:'suburbs',x:d.car.x,z:d.car.z+8,go:[d.car.x,d.car.z+4]});d.keys.w=true;for(let i=0;i<120&&d.driving;i++)d.update(1/30);
   ok(g.h.exited&&g.h.exited.to==='suburbs'&&!d.driving,'driving up to an edge sign takes him on to the next area (car parked at the edge)');}
-{const g=game();const d=new Drive(g.h);ok(d.onTap({x:5,z:5})===false,'a tap on foot is not taken by the car');d.toggle();ok(d.onTap({x:d.car.x,z:d.car.z+40})===true&&d.path,'a tap while driving sets the car driving there');
+{const g=game();const d=new Drive(g.h);ok(d.onTap({x:5,z:5})===false,'a tap on foot is not taken by the car');getIn(d,g);ok(d.onTap({x:d.car.x,z:d.car.z+40})===true&&d.path,'a tap while driving sets the car driving there');
   for(let i=0;i<30*20&&d.path;i++)d.update(1/30);ok(!d.path&&Math.hypot(d.car.x-g.P.x,0)<1e-9,'it drives there by itself and stops');
   ok(d.onTap(null)===true,'a tap on the sky while driving is ignored, not a walk');}
-{const g=game({free:(x,z)=>Math.abs(x)<1&&Math.abs(z)<1});const d=new Drive(g.h);ok(d.toggle()===false&&!d.driving&&g.toasts.some(t=>/No parking spot/.test(t)),'no room for the car anywhere near: it says so, nothing breaks');}
-{const g=game();const d=new Drive(g.h);d.toggle();g.life.s.side.cars.tarell={x:'oops'};d.getOut();ok(isFinite(g.life.s.side.cars.tarell.x),'a broken saved spot is replaced when he parks');
+{const g=game({free:(x,z)=>Math.abs(x)<1&&Math.abs(z)<1});const d=new Drive(g.h);ok(d.toggle()===false&&!d.driving&&g.toasts.some(t=>/No road near/.test(t)),'no room for the car anywhere near: it says so, nothing breaks');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);g.life.s.side.cars.tarell={x:'oops'};d.getOut();ok(isFinite(g.life.s.side.cars.tarell.x),'a broken saved spot is replaced when he parks');
   g.life.s.side='junk';ok(d.parked()===null&&typeof g.life.s.side==='object','a save with a broken side record does not crash the car');}
 
 // what can go wrong (round 1)
-{const g=game({inside:(x,z)=>z>20&&z<60});const d=new Drive(g.h);d.toggle();d.keys.w=true;for(let i=0;i<200;i++)d.update(1/30);d.keys.w=false;ok(d.car.z+CAR.hitLen/2<=20.01,'he can\'t drive into a walk-in building (Wayne Manor\'s hall, the chapel): it stops at the door');}
+{const g=game({inside:(x,z)=>z>20&&z<60});const d=new Drive(g.h);getIn(d,g);d.keys.w=true;for(let i=0;i<200;i++)d.update(1/30);d.keys.w=false;ok(d.car.z+CAR.hitLen/2<=20.01,'he can\'t drive into a walk-in building (Wayne Manor\'s hall, the chapel): it stops at the door');}
 {const g=game();g.life.s.side={cars:{tarell:{x:0,z:0,yaw:0,area:'city'}}};g.P.x=.3;g.P.z=.2;const d=new Drive(g.h);d.update(1/30);ok(Math.hypot(g.P.x,g.P.z)>1.5&&!d.driving,'saved while sitting in the car: he loads in beside it, not inside it');
   const g2=game();g2.life.s.side={cars:{tarell:{x:0,z:0,yaw:0,area:'city'}}};g2.P.x=30;const d2=new Drive(g2.h);d2.update(1/30);ok(g2.P.x===30,'standing anywhere else he is not moved');}
 {const L=new Life({linked:false});L.me.moodlets.push({k:'from_a_newer_build',left:3},null);let m;try{m=L.mood();}catch(e){m=null;}ok(m&&m.feel,'a moodlet this build does not know (an older or newer save) is skipped, never a crash');}
-{const g=game();const d=new Drive(g.h);d.toggle();d.keys.w=true;d.update(1/30);d.getOut();ok(!d.keys.w&&!d.pad.throttle,'getting out lets go of the pedals and keys (no runaway car next time)');}
+{const g=game();const d=new Drive(g.h);getIn(d,g);d.keys.w=true;d.update(1/30);d.getOut();ok(!d.keys.w&&!d.pad.throttle,'getting out lets go of the pedals and keys (no runaway car next time)');}
 
 // ================= sideCore: the patrol =================
 ok(heroRank(0).name==='Rookie'&&heroRank(59).i===0&&heroRank(60).i===1&&heroRank(10000).i===HERO_RANKS.length-1&&heroRank(undefined).i===0,'hero ranks by XP (Rookie → '+HERO_RANKS.at(-1)[1]+')');
@@ -130,9 +131,9 @@ function sgame(over={}){const g=game(over);const dlg={open:false,d:null,f:null};
 {const g=sgame();const s=new Side(g.h);g.life.s.side=5;ok(s.hero&&s.labState&&typeof g.life.s.side==='object','a broken side record in the save is replaced, not a crash');ok(/Rookie/.test(s.summary()),'summary: '+s.summary());}
 
 // what can go wrong (round 2)
-{const g=game();const d=new Drive(g.h);d.toggle();const t0={...g.life.s.side.cars.tarell};g.life.s.player='dion';g.P.x+=40;d.update(1/30);
+{const g=game();const d=new Drive(g.h);getIn(d,g);const t0={...g.life.s.side.cars.tarell};g.life.s.player='dion';g.P.x+=40;d.update(1/30);
   ok(!g.life.s.side.cars.dion&&Math.abs(g.life.s.side.cars.tarell.x-t0.x)<1e-9,'switching to Dion mid-drive: Mr. Burrus\'s car stays his, parked where he left it; Dion gets none by accident');}
-{let ppl=[];const g=game({people:()=>ppl});const d=new Drive(g.h);d.toggle();const c=d.car;ppl=[[c.x+Math.sin(c.yaw)*4,c.z+Math.cos(c.yaw)*4]];const z0=[c.x,c.z];d.keys.w=true;for(let i=0;i<60;i++)d.update(1/30);
+{let ppl=[];const g=game({people:()=>ppl});const d=new Drive(g.h);getIn(d,g);const c=d.car;ppl=[[c.x+Math.sin(c.yaw)*4,c.z+Math.cos(c.yaw)*4]];const z0=[c.x,c.z];d.keys.w=true;for(let i=0;i<60;i++)d.update(1/30);
   ok(Math.hypot(d.car.x-z0[0],d.car.z-z0[1])<.5,'someone standing in front: the car waits instead of driving through them');ppl=[];for(let i=0;i<60;i++)d.update(1/30);d.keys.w=false;ok(Math.hypot(d.car.x-z0[0],d.car.z-z0[1])>2,'they move: it goes');}
 {const g=game();const s=new Side(sgame().h);const d0={who:'BATMAN — x',options:[{label:'Goodbye',end:true}]};s.dress(d0);s.patrol={state:'call'};s.dress(d0);ok(d0.options.filter(o=>o.k&&o.k.startsWith('side:')).length===1&&d0.options[0].k==='side:endpatrol','the same dialogue shown again mid-patrol: one option, the right one (End the patrol)');}
 

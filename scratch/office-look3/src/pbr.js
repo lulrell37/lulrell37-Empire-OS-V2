@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {cutaway} from './textures.js';
 import {url,avg,STREAMED,manager,lazy,track as strack,ready as sready} from './stream.js';
-import {hasKtx,loadKtx,wear,unwear} from './ktx.js';
+import {hasKtx,loadKtx,wear,unwear,photo as ktxPhoto} from './ktx.js';
 const loader=new THREE.TextureLoader(manager);
 if(typeof window!=='undefined')window.__pbrReady=()=>sready();
 const cache={},entryOf=new Map();
@@ -28,7 +28,7 @@ function tex(path,srgb){if(cache[path])return cache[path];const u=(LOW&&!(srgb&&
     let n=0,p=null,gen=0;
     const e={acquire(){if(++n>1)return p;const my=++gen;return p=strack(new Promise(res=>{const to=setTimeout(res,15000);
         const photo=()=>new THREE.ImageLoader(manager).load(u,img=>{clearTimeout(to);if(my===gen&&n>0){t.dispose();t.image=fit(img,srgb);t.needsUpdate=true;}res();},undefined,()=>{clearTimeout(to);console.warn('photo material failed',path);res();});
-        if(hasKtx(path))loadKtx(path).then(d=>{if(!d)return photo();clearTimeout(to);if(my===gen&&n>0){t.dispose();t.image={width:d.width,height:d.height};wear(t,d);t.needsUpdate=true;}res();});else photo();}));},
+        if(hasKtx(path))loadKtx(path).then(d=>{if(!d)return photo();clearTimeout(to);if(my===gen&&n>0){t.dispose();t.image=ktxPhoto(d);wear(t,d);t.needsUpdate=true;}res();});else photo();}));},
       release(){if(n<=0||--n>0)return;gen++;p=null;t.dispose();unwear(t,PLAIN);t.image=swatch(avg(path));t.needsUpdate=true;}};
     entryOf.set(t,lazy(e));}
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}

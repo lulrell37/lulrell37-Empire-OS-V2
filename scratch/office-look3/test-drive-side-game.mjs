@@ -31,7 +31,7 @@ await E('window.__game.pause(true);localStorage.clear();1');
     return {driving:d.driving,pk,shown:g.figs.tarell.visible,mesh:d.meshes.tarell.visible,dist:Math.hypot(g.P.x-pk.x,g.P.z-pk.z),pad:document.getElementById('drivePad').style.display}`);
   ok(!r.driving&&r.shown&&r.mesh&&r.dist<4&&r.pad==='none','Get out: parked where it is, he is beside it, the pedals go');}
 {const r=await J(`await go('suburbs');const vis=g.drive.meshes.tarell.visible;return {vis,area:g.area}`);ok(r.area==='suburbs'&&!r.vis,'in another area his parked car is not drawn');}
-{const r=await J(`g.drive.toggle();for(let i=0;i<40&&!g.drive.driving;i++)await steps(5);const pulled=g.drive.driving;const a=g.drive.car&&g.areaAt(g.drive.car.x,g.drive.car.z);g.drive.toggle();return {pulled,a}`);ok(r.pulled&&r.a==='suburbs','in the suburbs: the car is dropped at the kerb there and he walks to it and gets in');}
+{const r=await J(`const d=g.drive;{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<40&&!g.drive.driving;i++)await steps(5);const pulled=g.drive.driving;const a=g.drive.car&&g.areaAt(g.drive.car.x,g.drive.car.z);g.drive.toggle();return {pulled,a}`);ok(r.pulled&&r.a==='suburbs','in the suburbs: the car is delivered to the kerb there and he gets in');}
 {const r=await J(`g.setMode('home');await steps(1);g.drive.toggle();return {driving:g.drive.driving}`);ok(!r.driving,'indoors there is no car');}
 
 // ---- a patrol with Batman

@@ -19,7 +19,7 @@
 // the tower, the city's shared look (facades, roads, ground: pinned), the skies, the office personas' light bodies.
 // The one-file build already holds everything in memory, so there every zone fires at once (the old behaviour); so do stills
 // (?capture) unless they ask for streaming with &stream=1, and anyone can force it with ?stream=all.
-import * as THREE from 'three';
+import * as THREE from 'three';import {isDrawn} from './areas.js';
 const W=typeof window!=='undefined'?window:{};
 export const PACK=W.__PACK||{};const INFO=W.__PACKINFO||null;
 export const STREAMED=!!INFO;
@@ -75,7 +75,7 @@ let areaOf=null,curArea=null;
 function areaOfZone(z){if(!areaOf)return undefined;const a=areaOf(z.x0,z.z0);return a&&areaOf(z.x1-1e-3,z.z1-1e-3)===a&&areaOf(z.x0,z.z1-1e-3)===a&&areaOf(z.x1-1e-3,z.z0)===a?a:null;}
 export function setAreas(fn){areaOf=fn;for(const z of zones)z.area=areaOfZone(z);}
 export function setArea(a){curArea=a;}
-const away=z=>{if(z.area===undefined&&areaOf)z.area=areaOfZone(z);return !!(curArea&&z.area&&z.area!==curArea);};
+const away=z=>{if(z.area===undefined&&areaOf)z.area=areaOfZone(z);return !!(curArea&&z.area&&!isDrawn(z.area));};
 function fire(z){z.state='in';z.outT=0;if(z.loaded)return;z.loaded=true;z.p=track(Promise.resolve().then(z.load).catch(e=>console.warn('stream load failed',e&&e.message)));}
 function drop(z){z.state='out';if(!z.unload)return;const p=z.p;Promise.resolve(p).then(()=>{if(z.state==='out'&&z.loaded){z.loaded=false;stats.unloads++;
   try{z.unload();}catch(e){console.warn('stream unload failed',e&&e.message);}}});}

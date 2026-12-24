@@ -86,43 +86,47 @@ export class Drive{
     if(this.inGarage(who)){if(P.mode==='home'&&this.h.garageOut&&this.h.garageOut())return true;toast('Your car is in your garage under the tower (the door on its east side, or the elevator down).',3800);return false;}
     const c=this.parked();if(!c){toast('No car yet. Life › Homes & Car.');return false;}
     const where=c.area==='city'?'Empire City':c.area==='suburbs'?'The Suburbs':c.area;
-    if(P.mode!=='city'||c.area!==this.h.area()){toast(`Your car is parked in ${where}. Go there first.`,3200);return false;}
+    if(P.mode!=='city'||Math.hypot(c.x-P.x,c.z-P.z)>60){toast(`Your car is parked in ${where}. Go there first.`,3200);return false;}
     return this.getIn(c);}
-  // roads, pavements and plazas of the area he is in; never inside a walk-in building (Wayne Manor's hall, the chapel, the keep)
-  free(){const {world,areaAt}=this.h,a=this.h.area(),inside=this.h.inside||(()=>false);return (x,z)=>(world.nav.free?world.nav.free(x,z):world.nav.at(x,z))&&areaAt(x,z)===a&&!inside(x,z);}
-  // ---- the 🚗 button: get in (walking to it, or it pulls up), or get out
+  // anywhere there is ground (owner, 2026-12-24: "No barriers at all"); never inside a walk-in building (Wayne Manor's hall, the chapel, the keep)
+  free(){const {world}=this.h,inside=this.h.inside||(()=>false);return (x,z)=>(world.nav.free?world.nav.free(x,z):world.nav.at(x,z))&&!inside(x,z);}
+  // ---- the 🚗 button (owner, 2026-12-24: "when i press car i should not automatically get in where i am. it needs to get delivered to the nearest road"):
+  // his car is brought to the kerb of the nearest road, wherever it was (his garage and the other side of the world too), and he stays where he is: he walks over
+  // and gets in. Standing right beside it, the button (or E / ✕) opens the door. Driving, it gets him out.
+  beside(r=3.2){const {P}=this.h,c=P.mode==='city'&&!this.driving&&!this.coming?this.parked():null;return c&&!c.garage&&Math.hypot(c.x-P.x,c.z-P.z)<r?c:null;}
   toggle(){const {P,toast}=this.h;if(this.driving)return this.getOut();
-    if(this.h.busy())return false;
-    // his car is in his garage: from inside the garage 🚗 drives it out; anywhere else it stays put, safe (no magic pull-up)
-    if(this.inGarage()){if(this.h.garageOut&&this.h.garageOut())return true;if(this.h.toCar)return this.h.toCar(null);toast('Your car is in your garage under the tower (the door on its east side, or the elevator down).',3800);return false;}
-    if(P.mode!=='city'&&this.h.toCar&&this.parked())return this.h.toCar(this.parked());   // indoors: out to where it stands
-    if(P.mode!=='city'){toast('The car is outside. Head out to the street first.');return false;}
-    const c=this.parked(),free=this.free();
-    if(c&&c.area===this.h.area()&&Math.hypot(c.x-P.x,c.z-P.z)<70&&fits(c.x,c.z,c.yaw,free)){
-      if(Math.hypot(c.x-P.x,c.z-P.z)<3.2){this.getIn(c);return true;}
-      const [dx,dz]=exitSpot(c,free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||c))){toast('Walking to your car…');return true;}}
-    // dropped off in a real parking spot by the kerb, never the middle of the street (owner, 2026-12-22): the nearest within 60 m (150 m if none);
-    // further than a step away, it's parked there and he walks to it. No kerb near: an open spot only if it isn't a driving lane.
-    const fit=(x,z,y)=>fits(x,z,y,free),kb=this.h.kerb&&(this.h.kerb(P.x,P.z,fit,60)||this.h.kerb(P.x,P.z,fit,150));   // on a bridge or a plaza: the nearest street with parking
-    let sp=kb;if(!sp)sp=parkSpot(P.x,P.z,P.yaw,free,undefined,this.h.inLane?(x,z)=>!this.h.inLane(x,z):null);   // no parking lane near (the estates' roads): the verge, beside the road
-    if(!sp){toast("No parking spot near here. Try a street with parking.");return false;}
-    const area=this.h.area();if(kb&&Math.hypot(sp.x-P.x,sp.z-P.z)>3.2){this.put(this.who,{x:sp.x,z:sp.z,yaw:sp.yaw,area});this.stand=null;
-      const [dx,dz]=exitSpot({...sp},free);if(this.h.walkTo(dx,dz,()=>this.getIn(this.parked()||{...sp,area}))){toast('Your car is dropped off in a parking spot. Walking to it…');return true;}}
-    this.getIn({...sp,area},true);return true;}
+    if(this.h.busy())return false;if(this.coming){toast('Your car is on its way.',1800);return true;}
+    if(P.mode==='home'&&this.inGarage()&&this.h.garageOut&&this.h.garageOut())return true;   // in the garage with it: out through the door
+    const near=this.beside();if(near)return this.getIn(near);
+    return this.deliver();}
+  // the kerb nearest to him (indoors: to the door he would come out of), never a driving lane
+  deliver(){const {toast}=this.h,o=this.h.outside?this.h.outside():this.h.P;if(!o){toast('No road here for your car to come to.');return false;}
+    const free=this.free(),fit=(x,z,y)=>fits(x,z,y,free),c=this.parked(),area=this.h.area(),far=q=>Math.hypot(q.x-o.x,q.z-o.z);
+    let sp=this.h.kerb&&(this.h.kerb(o.x,o.z,fit,60)||this.h.kerb(o.x,o.z,fit,150));if(!sp)sp=parkSpot(o.x,o.z,o.yaw||0,free,undefined,this.h.inLane?(x,z)=>!this.h.inLane(x,z):null);
+    // already standing as near as that: it stays
+    if(c&&!c.garage&&fits(c.x,c.z,c.yaw,free)&&far(c)<Math.max(25,sp?far(sp)+12:0)){this.h.way&&this.h.way(c);toast(`Your car is at the kerb, ${Math.round(far(c))} m away. It's marked on your map.`,3600);return true;}
+    if(!sp){toast('No road near enough for your car. Walk closer to one.',3200);return false;}
+    this.put(this.who,{x:sp.x,z:sp.z,yaw:sp.yaw,area,...(c&&c.on?{on:c.on}:{})});this.stand=null;
+    // it comes up the road and pulls in, over the last stretch (as much of it as is open road)
+    const [fx,fz]=fwd(sp.yaw),rx=-fz,rz=fx;let L=0,side=0;for(const s of [2.4,-2.4]){let l=0;while(l<44&&free(sp.x-fx*(l+2)+rx*s,sp.z-fz*(l+2)+rz*s)&&(!this.h.inLane||l<12||this.h.inLane(sp.x-fx*(l+2)+rx*s,sp.z-fz*(l+2)+rz*s)))l+=2;if(l>L){L=l;side=s;}}
+    this.coming=L>14?{sp,fx,fz,rx,rz,side,L,t:0,T:L/9+1.6}:null;this.h.way&&this.h.way(sp);toast(`Your car is being brought to the kerb, ${Math.round(far(sp))} m away. It's marked on your map.`,4200);return true;}
+  // where it is on the way in: eased to a stop, out of the lane and into the space over the last 14 m
+  arriving(dt){const a=this.coming;if(!a)return null;a.t+=dt;const u=Math.min(1,a.t/a.T),l=a.L*(1-u)*(1-u*.0)*(1-u),k=Math.min(1,l/14),s=k*k*(3-2*k),turn=6*k*(1-k)*(a.side/14);if(u>=1){this.coming=null;return null;}
+    return {x:a.sp.x-a.fx*l+a.rx*a.side*s,z:a.sp.z-a.fz*l+a.rz*a.side*s,yaw:a.sp.yaw-Math.atan(-turn)};}
   getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
-    P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter();cam.yaw=this.car.yaw+Math.PI;this.seat();
+    P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);cam.yaw=this.car.yaw+Math.PI;this.seat();
     this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+'W A S D to drive, or click where to go. Click the car for everything else.',2600);return true;}
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
-  getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car;this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
+  getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car,on=this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;
     // stopped in a driving lane: it pulls in to the kerb close by, so traffic isn't left going round it (owner, 2026-12-22)
     let pulled=false;if(this.h.inLane&&this.h.kerb&&this.h.inLane(c.x,c.z)){const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);
       if(k){c.x=k.x;c.z=k.z;c.yaw=k.yaw;pulled=true;}}
     if(!keepP){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;P.yaw=c.yaw;}
-    this.put(this.owner||this.who,{x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c)});this.show(false);
+    this.put(this.owner||this.who,{x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c),...(on?{on}:{})});this.show(false);
     // he steps out and pushes the door shut beside it
     if(!keepP&&this.h.act){P.yaw=Math.atan2(c.x-P.x,c.z-P.z);this.h.act('use',1.2);}
-    if(!quiet)toast(pulled?'Pulled in to the kerb and parked. 🚗 Car takes you back to it.':'Parked. 🚗 Car takes you back to it.');return true;}
+    if(!quiet)toast(pulled?'Pulled in to the kerb and parked.'+(on&&on.e?' The engine is still running.':''):'Parked.'+(on&&on.e?' The engine is still running.':''));return true;}
   // across an area edge in the car: the loading screen (main.js driveAcross), then the car is on the same road on the far side,
   // heading away from the edge, still moving. A trip that fails leaves him parked on this side.
   cross(e){const {P}=this.h,v=this.car.v;this.crossing=true;this.path=null;this.car.v=0;
@@ -135,7 +139,7 @@ export class Drive{
     for(const p of ppl)if(Math.hypot(p[0]-px,p[1]-pz)<1.7){inp.throttle=Math.abs(c.v)>.3?-dir:0;if(performance.now()-(this.yielded||0)>4000){this.yielded=performance.now();this.h.toast('Someone is crossing. The car waits.',1400);}return;}}
   areaFor(c){return this.h.areaAt(c.x,c.z)||this.h.area();}
   // filed under whoever got in (a switch to Dion mid-drive must not move Mr. Burrus's car to Dion)
-  save(){if(!this.car)return;this.put(this.owner||this.who,{x:this.car.x,z:this.car.z,yaw:this.car.yaw,area:this.areaFor(this.car)},false);}
+  save(){if(!this.car)return;this.put(this.owner||this.who,{x:this.car.x,z:this.car.z,yaw:this.car.yaw,area:this.areaFor(this.car),...(this.ctl.running()?{on:this.ctl.running()}:{})},false);}
   // a tap while driving drives there; returns true when the tap was used
   onTap(hit){if(!this.driving)return false;if(!hit)return true;const pa=this.h.world.nav.path(this.car.x,this.car.z,hit.x,hit.z);
     if(!pa||!pa.length){this.h.toast("Can't drive there from here.");return true;}this.path=pa;this.stuck=0;this.h.toast('Driving there…',1400);return true;}
@@ -182,8 +186,10 @@ export class Drive{
     for(const id of this.owners()){const m=this.meshFor(id),mine=this.driving&&id===(this.owner||this.who),c=mine?this.car:this.raw(id);
       // stored in a garage: shown in its bay while he is in that garage (main.js garageSpot), nowhere else
       if(!mine&&c&&c.garage){const g=P.mode==='home'&&this.h.garageSpot?this.h.garageSpot(c,id):null;m.visible=!!g;if(g){if(!m.userData.ready)m.userData.load();m.position.set(g.x,g.y,g.z);m.rotation.y=g.yaw;}continue;}
-      const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(mine||this.areaFor(c)===a);m.visible=vis;if(!vis)continue;if(!m.userData.ready)m.userData.load();
-      m.position.set(c.x,groundY(c.x,c.z)+.02,c.z);m.rotation.y=c.yaw;if(mine)turnWheels(m,c,dt);
+      const in_=!mine&&id===this.who?this.arriving(dt):null;if(!mine&&!this.driving&&id===this.who)this.ctl.idle(dt,c,m,P.mode==='city'&&c&&!c.garage?Math.hypot(c.x-P.x,c.z-P.z):1e9);const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(mine||Math.hypot(c.x-P.x,c.z-P.z)<400);m.visible=vis;if(!vis)continue;if(!m.userData.ready)m.userData.load();
+      const q=in_||c;{const [fx,fz]=fwd(q.yaw),A=1.5,B=.85,f=groundY(q.x+fx*A,q.z+fz*A),b=groundY(q.x-fx*A,q.z-fz*A),l=groundY(q.x+fz*B,q.z-fx*B),r=groundY(q.x-fz*B,q.z+fx*B),k=mine&&dt?1-Math.exp(-dt*14):1,L=v=>Math.max(-.9,Math.min(.9,v)),y=Math.max((f+b)/2,(l+r)/2);
+        // it stands on its four wheels: nose up a hill, leaning on a bank
+        const t=m.userData.tilt=m.userData.tilt||{y,p:0,r:0},j=Math.abs(t.y-y)>2.5?1:k;t.y+=(y-t.y)*(mine?Math.max(j,.6):1);t.p+=(L(-Math.atan2(f-b,2*A))-t.p)*j;t.r+=(L(Math.atan2(l-r,2*B))-t.r)*j;m.position.set(q.x,t.y+.02,q.z);m.rotation.set(t.p,q.yaw,t.r,'YXZ');}if(mine)turnWheels(m,c,dt);
       if(m.userData.dent){m.updateMatrixWorld();setDent(m.userData.dent,m.matrixWorld,this.damage(id));}}}
   // ---- damage (crashCore.js): kept on the car he owns, in the save. Buying another car starts fresh
   damage(who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return null;if(c.dmg&&!okDmg(c.dmg))c.dmg=fresh();return c.dmg||null;}
@@ -192,7 +198,7 @@ export class Drive{
   shove(x,z,yaw){const {P}=this.h,c=this.car;if(!c||!fits(x,z,yaw,this.free()))return false;c.x=x;c.z=z;c.yaw=wrap(yaw);P.x=x;P.z=z;P.yaw=c.yaw;return true;}
   // the car as crashCore sees it: the one he's driving, else the one parked where he is (null: in a garage, another area, none)
   body(){const {hl,hw,cut}=CAR_BOX;if(this.crossing)return null;if(this.driving&&this.car){if(!this.car.dmg)this.car.dmg=this.damage(this.owner||this.who)||undefined;return {o:this.car,hl,hw,cut,m:1,driving:true,move:(x,z,y)=>this.shove(x,z,y)};}
-    const c=this.parked();if(!c||c.garage||this.h.P.mode!=='city'||this.areaFor(c)!==this.h.area())return null;
+    const c=this.parked();if(!c||c.garage||this.h.P.mode!=='city'||Math.hypot(c.x-this.h.P.x,c.z-this.h.P.z)>400)return null;
     if(!this.stand||this.stand.spot!==c)this.stand={spot:c,o:{x:c.x,z:c.z,yaw:c.yaw||0,v:0,parked:true,dmg:this.damage()||undefined}};const o=this.stand.o;if(o.x!==c.x||o.z!==c.z){o.x=c.x;o.z=c.z;o.yaw=c.yaw||0;}
     return {o,hl,hw,cut,m:1,driving:false,move:(x,z,y)=>{if(!fits(x,z,y,this.free()))return false;o.x=c.x=x;o.z=c.z=z;o.yaw=c.yaw=wrap(y);return true;}};}
   // ---- his garage (main.js): in it, out of it, and whether it is there (a car in a garage is safe: locks.js breakInRisk)

@@ -25,5 +25,5 @@ export const BEDS=[...[-26,-18,18,26].map(d=>[-1030+d-1.7,10.6,-1030+d+1.7,12.2]
 export const westgateLights=()=>{const o=[],y=KERB_Y+.03,{x,z}=WG.mall;for(const d of [-26,-19,-12,12,19,26])o.push({x:x+d,y,z:z+23,r:6.5,k:9});o.push({x,y,z:z+27,r:12,k:12},{x:x-24.8,y,z:z+23.5,r:7,k:12});for(const r of ROWS)for(const a of [-1076,-1050,-1010,-984])if(r.yaw)o.push({x:a,y:.05,z:r.z1+3.5,r:15,k:8});for(const d of [-14,14])o.push({x:x+d,y:.05,z:-50,r:13,k:6});return o;};
 // closed to walking except this; then what stands in it
 export function westgateNav(nav){const [x0,z0,x1,z1]=WG.box;nav.block(x0+26,z0+24,x1-3,z1-28,1);for(const s of wgStalls(true))if(s.isl)nav.block(s.x-1.1,s.z-2.4,s.x+1.1,s.z+2.4,0);
-  for(const [a,b] of VERGE)nav.block(a,22.6,b,25.2,0);for(const b of BEDS)nav.block(...b,0);}
+}   // the planted verges and beds can be crossed
 export const VERGE=[[-1088,-1076],[-1065,-1034.2],[-1025.8,-995],[-984,-972]];

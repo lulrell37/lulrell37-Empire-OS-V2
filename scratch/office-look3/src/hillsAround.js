@@ -19,6 +19,8 @@ const LOTS=[[-1112,-1420,'hh_villa',2.75],[-985,-1455,'hh_glass',.35],[-850,-139
 export const ESTATES=LOTS.map(([x,z,k,yaw])=>({x,z,k,yaw,y:Math.max(6,roll(x,z)+2)})).filter(e=>roll(e.x,e.z)>4);
 // height with the lots levelled, before the lanes are cut
 const lotY=(x,z)=>{let h=roll(x,z);if(h<=-3)return h;for(const e of ESTATES){const d=Math.hypot(x-e.x,z-e.z);if(d<62)h+=(e.y-h)*(1-sm(27,62,d));}return h;};
+// where the Canyon Bridge comes down
+export const LAND_AT=[-975,45.5,-1338];
 // the lanes that wind from drive to drive (the shortest set that joins them all): [[x, y, z], ...] every four metres. Each leaves a house straight ahead and goes round the others
 const GX={hh_villa:-1.2,hh_glass:9},LANE=2.4,out=(e,d)=>{const c=Math.cos(e.yaw),s=Math.sin(e.yaw),g=GX[e.k]||0;return [e.x+g*c+d*s,e.z-g*s+d*c];};
 export const LANES=(()=>{const n=ESTATES.length,got=new Set([0]),L=[],G=ESTATES.map(e=>out(e,46));
@@ -29,6 +31,9 @@ export const LANES=(()=>{const n=ESTATES.length,got=new Set([0]),L=[],G=ESTATES.
       const C=P.map(p=>[...p]);for(let k=3;k<P.length-3;k++)for(const a of [0,1])P[k][a]=(C[k-1][a]+C[k][a]*2+C[k+1][a])/4;}
     const F=[P[0]];let r=0;for(let k=1;k<P.length;k++){const [ax,az]=P[k-1],l=Math.hypot(P[k][0]-ax,P[k][1]-az);for(let u=4-r;u<=l;u+=4)F.push([ax+(P[k][0]-ax)*u/l,az+(P[k][1]-az)*u/l]);r=(r+l)%4;}{const z=P[P.length-1],y=F[F.length-1];if(Math.hypot(z[0]-y[0],z[1]-y[1])<3)F.pop();F.push(z);}
     let Y=F.map(p=>Math.max(1,lotY(...p)));for(let q=0;q<400;q++)Y=Y.map((y,k)=>k<1||k>Y.length-2?y:(Y[k-1]+y*2+Y[k+1])/4);L.push(F.map((p,k)=>[p[0],Y[k],p[1]]));}
+  // from the Canyon Bridge's landing (highways.js) to the nearest of them, so every house up here is on a road from Empire Hills (owner, 2026-12-24: "No barriers at all there is
+  // no reason why i cant drive to the other houses in the hill")
+  {let b=null;for(const l of L)for(const p of l){const d=Math.hypot(p[0]-LAND_AT[0],p[2]-LAND_AT[2]);if(!b||d<b[0])b=[d,p];}const [X,Y0,Z]=LAND_AT,[x,y,z]=b[1],n=Math.max(2,Math.round(b[0]/4)),o=[];for(let i=0;i<=n;i++){const t=i/n;o.push([X+(x-X)*t,Y0+(y-Y0)*sm(0,1,t),Z+(z-Z)*t]);}L.push(o);}
   return L;})();
 export const LANE_W=LANE,boxes=LANES.map(l=>[Math.min(...l.map(p=>p[0]))-26,Math.min(...l.map(p=>p[2]))-26,Math.max(...l.map(p=>p[0]))+26,Math.max(...l.map(p=>p[2]))+26]);
 export function laneAt(x,z){let d=1e9,y=0;LANES.forEach((l,i)=>{const b=boxes[i];if(x<b[0]||z<b[1]||x>b[2]||z>b[3])return;for(let k=1;k<l.length;k++){const [ax,ay,az]=l[k-1],[bx,by,bz]=l[k],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1))),q=Math.hypot(x-ax-dx*t,z-az-dz*t);if(q<d){d=q;y=ay+(by-ay)*t;}}});return [d,y];}

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {manager,url} from './stream.js';
-import {hasKtx,loadKtx,wear} from './ktx.js';
+import {hasKtx,loadKtx,wear,photo,leanSource} from './ktx.js';
 const FILTER={9728:THREE.NearestFilter,9729:THREE.LinearFilter,9984:THREE.NearestMipmapNearestFilter,9985:THREE.LinearMipmapNearestFilter,9986:THREE.NearestMipmapLinearFilter,9987:THREE.LinearMipmapLinearFilter};
 const WRAP={33071:THREE.ClampToEdgeWrapping,33648:THREE.MirroredRepeatWrapping,10497:THREE.RepeatWrapping};
 // address -> {p: the load in flight, ref: WeakRef to its Source}. Weak, so a picture nothing on the map uses any more leaves memory;
@@ -16,8 +16,8 @@ const bitmaps=typeof createImageBitmap!=='undefined';
 function source(u,key){const have=sources.get(u),alive=have&&(have.p||have.ref.deref());if(alive){pictureStats.shared++;return Promise.resolve(alive);}
   pictureStats.loads++;const e={ref:null,p:null};sources.set(u,e);
   const L=bitmaps?new THREE.ImageBitmapLoader(manager):new THREE.ImageLoader(manager);   // the same decode settings GLTFLoader uses
-  const plain=()=>L.loadAsync(u).then(img=>new THREE.Source(img));
-  e.p=(hasKtx(key)?loadKtx(key).then(d=>{if(!d)return plain();const s=new THREE.Source({width:d.width,height:d.height});s.ktx=d;return s;}):plain()).then(s=>{s.needsUpdate=true;s.shared=true;e.ref=new WeakRef(s);e.p=null;return s;});
+  const plain=()=>L.loadAsync(u).then(img=>{const s=new THREE.Source(img);if(bitmaps)leanSource(s,()=>new THREE.ImageBitmapLoader(manager).loadAsync(u));return s;});
+  e.p=(hasKtx(key)?loadKtx(key).then(d=>{if(!d)return plain();const s=new THREE.Source(photo(d));s.ktx=d;return s;}):plain()).then(s=>{s.needsUpdate=true;s.shared=true;e.ref=new WeakRef(s);e.p=null;return s;});
   e.p.catch(()=>sources.delete(u));return e.p;}
 class SharedPictures{constructor(parser){this.parser=parser;this.name='EMPIRE_shared_pictures';}
   loadTexture(i){const P=this.parser,J=P.json,def=J.textures[i],im=def.source!=null&&J.images[def.source];
@@ -36,6 +36,7 @@ class SharedPictures{constructor(parser){this.parser=parser;this.name='EMPIRE_sh
 export function plainGlass(m){if(!m||!(m.transmission>0))return m;const rough=m.roughness||0,frosted=rough>.2;m.transmission=0;m.transparent=true;
   m.opacity=/water/i.test(m.name)?.5:frosted?.72:.26;m.depthWrite=false;if(!frosted)m.roughness=Math.min(rough,.08);m.envMapIntensity=Math.max(m.envMapIntensity||1,1.3);m.needsUpdate=true;return m;}
 class PlainGlass{constructor(){this.name='EMPIRE_plain_glass';}
-  afterRoot(g){for(const s of g.scenes||[])s.traverse(o=>{if(o.material)[].concat(o.material).forEach(plainGlass);});}}
+  afterRoot(g){setTimeout(()=>{const p=g.parser;if(p){p.cache.removeAll();p.extensions={};p.sourceCache={};p.textureCache={};p.nodeCache={};g.parser=null;}},0);   // the whole file was kept beside the model made from it
+    for(const s of g.scenes||[])s.traverse(o=>{if(o.material)[].concat(o.material).forEach(plainGlass);});}}
 export const gltfLoader=(mgr=manager)=>new GLTFLoader(mgr).register(p=>new SharedPictures(p)).register(()=>new PlainGlass());
 if(typeof window!=='undefined')window.__pictures=pictureStats;

@@ -44,7 +44,7 @@ export class GothamPlay extends QuestPlay{
   lit(on){const g=this.h.gotham();if(g)g.signal(on);}
   // on foot and in his own clothes: what is close, and a way to step in
   offer(){let e=this.off;if(!e){e=this.off=document.createElement('button');e.id='gothstep';e.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom));z-index:27;background:rgba(10,12,18,.82);border:1px solid rgba(150,170,210,.45);color:#e6ebf5;font:600 14px system-ui;padding:11px 18px;border-radius:12px;display:none';e.addEventListener('click',()=>this.h.go());document.body.appendChild(e);}
-    const c=this.nearest(),ok=!this.h.shut();const s=!ok?'':c&&c.d<46?`👊 Step in · ${c.c.say}`:this.city.ripe?`🦇 Patrol · ${this.city.ripe.name} is waiting`:'🦇 Patrol Gotham';if(e._s!==s){e._s=s;e.textContent=s;e.style.display=s?'block':'none';}}
+    const c=this.nearest(),ok=!this.h.shut();const s=!ok?'':c&&c.d<46?`👊 Step in · ${c.c.say}`:this.city.ripe?`🦇 Patrol · ${this.city.ripe.name} is waiting`:'🦇 Patrol Gotham';if(e._s!==s){e._s=s;e.textContent=s&&s+'  ·  G or R2';e.style.display=s?'block':'none';}}
   hush(){if(this.off){this.off.style.display='none';this.off._s='';}}
   nearest(){const P=this.h.P;let b=null;for(const c of this.city.calls)if(c.st==='on'){const d=hyp(c.x-P.x,c.z-P.z);if(!b||d<b.d)b={c,d};}return b;}
   // ---- going out as somebody else
@@ -103,6 +103,8 @@ export class GothamPlay extends QuestPlay{
   finds(){}
   near(){return null;}
   // ---- the kit: what he has learned and what he has put together
+  bag(){this.kit();}
+  get flaskI(){return '🩹';}
   calm(){return !this.F.alive(1).some(f=>f.ai.st!=='idle'&&this.F.dist(f,this.me)<24);}
   kit(){const h=this.h,r=h.rec();if(!this.on||this.act)return;if(!this.calm())return h.status('Not now.',1200);const S=()=>`${rank(r.rep).name} · level ${r.lvl} (${r.xp} of ${need(r.lvl)}) · ${r.crowns} salvage · ${r.cases} calls ended<br>`+STATS.map(s=>`${cap(s)} ${r.stats[s]}`).join(' · '),C=this.city;
     const top=()=>[...(r.pts?[{label:`⭐ Spend ${r.pts} point${r.pts>1?'s':''}`,k:'pts'}]:[]),{label:'🧰 Workbench',k:'bench'},{label:'🎭 What he wears',k:'wear'},{label:'🗂 The rogues',k:'files'},{label:C.with?`👋 Tell ${FAMILY.find(f=>f.id===C.with).name} to split up`:'🦇 Ask one of the family along',k:'fam'},{label:'Back out',end:true}],dress=()=>{this.ha.wear(this.wearing(r));h.save();},lvl=k=>k in r.armour?r.armour[k][1]:r.weapons[k];

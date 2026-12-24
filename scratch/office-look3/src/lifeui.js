@@ -16,6 +16,7 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
+import { word, line } from './smoothTest.js';
 import { NOTICE } from './scripture.js';
 import { stick } from './stick.js';
 import {NEEDS, PLAYABLE} from './life.js';
@@ -138,7 +139,7 @@ export class LifeUI {
     const nd = L.me && L.me.needs ? NEEDS.map((x) => { const v = Math.max(0, Math.min(100, Math.round(L.me.needs[x.k]))); const c = v > 60 ? '#7ee0a8' : v > 30 ? '#ffd24a' : '#ff6b6b'; return `<i title="${x.label}"><b style="width:${v}%;background:${c}"></b></i>`; }).join('') : '';
     // health (health.js): shown only while he is hurt, red under 40
     const hp = L.me && L.me.hp != null ? Math.round(L.me.hp) : 100, hpTag = hp < 100 ? `<span title="Health" style="color:${hp < 40 ? '#ff6b6b' : '#ffd24a'}">❤ ${hp}</span>` : '';
-    const html = `<div class="av" style="--mood:${m.look[1]}"><span class="mood">${m.look[2]}</span></div><div class="ci"><div class="nm">${esc(who.name)}</div><div class="md" style="color:${m.look[1]}">${m.look[0]}</div><div class="mn"><span>${svg('wallet', 13)}${money(mon.pocket)}</span><span>${svg('bank', 13)}${money(mon.bank)}</span>${hpTag}</div><div class="nd">${nd}</div></div>`;
+    const html = `<div class="av" style="--mood:${m.look[1]}"><span class="mood">${m.look[2]}</span></div><div class="ci"><div class="nm">${esc(who.name)}</div><div class="md" style="color:${m.look[1]}">${m.look[0]}</div><div class="mn">${this.gameCash ? `<span title="Game cash: what the game spends">🎮 ${money(this.gameCash())}</span>` : ''}<span title="Your real pocket money: the game never spends it">${svg('wallet', 13)}${money(mon.pocket)}</span><span title="Your real bank: the game never spends it">${svg('bank', 13)}${money(mon.bank)}</span>${hpTag}</div><div class="nd">${nd}</div></div>`;
     if (html !== this._ps) { this.$pill.innerHTML = html; this._ps = html; }
     if (this.$bSwap.textContent !== 'Households') this.$bSwap.textContent = 'Households';   // owner, 2026-12-17: households like The Sims, not a two-way switch
     if (this.$needs.style.display === 'block') {
@@ -793,10 +794,12 @@ export class LifeUI {
       <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
       <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a character</button>
+      ${this.smooth ? `<h4 style="margin:16px 0 6px;font-size:13px">How smooth it runs</h4><button id="sSm">📈 Test how smooth it runs</button><div class="note">Stand still for 12 seconds while the view turns once around you.</div>${[...this.smooth.list()].reverse().slice(0, 5).map((r) => `<div class="note smR" style="margin-top:6px"><b>${esc(word(r))}</b> · ${esc(r.place)} · ${new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}<br>${esc(line(r))}</div>`).join('')}` : ''}
       <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
     if (inApp()) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
     const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };
+    const sm = scr.querySelector('#sSm'); if (sm) sm.onclick = () => { this.closePhone(); this.smooth.go(); };
     scr.querySelector('#sW').onclick = () => { this.closePhone(); this.onSwitch(); };
     scr.querySelector('#sC').onclick = async () => { const r = scr.querySelector('#sR'); this.api.setLink(scr.querySelector('#sS').value, scr.querySelector('#sT').value); r.textContent = 'Checking…';
       try { await this.api.get('/sync/pull?since=' + (Date.now() - 1000) + '&tables=tasks', 15000); r.textContent = '🟢 Connected.'; await this.life.load(); this.loadTasks(); this.poll(); } catch (e) { r.textContent = '🔴 ' + e.message; } };

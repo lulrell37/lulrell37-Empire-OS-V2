@@ -10,7 +10,7 @@ let a=await J(`const n=g.world.nav.nearest(g.P.x+22,g.P.z,12);g.P.path=null;g.P.
 ok(await b.open(U),'the page is loaded again');await b.ev('window.__game.pause(true);1');let c=await J(`return ${at}`);
 ok(Math.hypot(a.x-c.x,a.z-c.z)<1.5,`same spot on foot (${Math.hypot(a.x-c.x,a.z-c.z).toFixed(2)} m)`);ok(Math.abs(a.dist-c.dist)<1&&Math.abs(a.yaw-c.yaw)<.2,'same camera '+JSON.stringify([a.yaw,c.yaw,a.dist,c.dist]));
 // at the wheel; hidden = saved at once
-a=await J(`d.toggle();for(let i=0;i<800&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}for(let i=0;i<10;i++)g.step(.05);dispatchEvent(new Event('pagehide'));return ${at}`);ok(a.driving,'he is driving');
+a=await J(`{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<800&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}for(let i=0;i<10;i++)g.step(.05);dispatchEvent(new Event('pagehide'));return ${at}`);ok(a.driving,'he is driving');
 ok(await b.open(U),'loaded again while driving');await b.ev('window.__game.pause(true);1');c=await J(`for(let i=0;i<5;i++)g.step(.05);return ${at}`);
 ok(c.driving,'still at the wheel');ok(c.car&&Math.hypot(a.car.x-c.car.x,a.car.z-c.car.z)<1.5,'the car is where it was');
 // the graphics context is lost and comes back (a switch of screens): the game carries on

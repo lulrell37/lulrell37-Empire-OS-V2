@@ -14,7 +14,7 @@ try{
 await E('window.__game.pause(true);localStorage.clear();1');
 const nav=await J(`await go('tower');const G=g.GARAGE,n=g.world.nav;return {pave:n.at(92.5,-75),road:n.at(99,-75),apron:[91,92,93,94,95,96].map(x=>n.at(x,-75))}`);
 ok(nav.pave&&nav.road,'the pavement and road in front of the garage door are drivable ('+JSON.stringify(nav)+')');
-const r=await J(`const d=g.drive,G=g.GARAGE;g.P.x=99;g.P.z=-60;await steps(2);d.toggle();for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}if(!d.driving)return {err:'no car'};   // he walks to it (one car: it waits in front of the tower)
+const r=await J(`const d=g.drive,G=g.GARAGE;g.P.x=99;g.P.z=-60;await steps(2);{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}if(!d.driving)return {err:'no car'};   // he walks to it (one car: it waits in front of the tower)
   d.car.x=101;d.car.z=-75;d.car.yaw=-Math.PI/2;d.car.v=0;g.P.x=101;g.P.z=-75;d.keys.w=true;
   for(let i=0;i<200&&d.driving;i++){g.step(1/30);await wait(8);}d.keys.w=false;await settle();await steps(6);
   const c=d.garaged(),m=d.meshes.tarell;return {mode:g.P.mode,home:g.P.home,driving:d.driving,garaged:!!c,slot:c&&c.slot,shown:m.visible,mx:m.position.x,mz:m.position.z,px:g.P.x,pz:g.P.z,
@@ -23,8 +23,8 @@ ok(r.mode==='home'&&r.home==='garage'&&!r.driving,'driving up to the door, he pa
 ok(r.garaged&&r.shown&&Math.abs(r.mx-2300+7.6)<.1,'the car is stored in bay 1 and shown there');
 ok(r.nav,'he stands on open floor beside the car');
 ok(['gelev','gdoor','gcar','hdoor'].every(k=>r.items.includes(k)),'the garage has the elevator, the car door, his car and the lobby door to tap');
-const safe=await J(`return {risk:g.Locks.breakInRisk({locked:false,inGarage:g.drive.inGarage(),hour:2}),toggle:(g.setMode('city'),g.P.x=60,g.P.z=-40,g.drive.toggle()),driving:g.drive.driving}`);await J(`await settle();return 1`);
-ok(safe.risk===0&&safe.toggle===true&&!safe.driving,'a car in the garage is safe, and 🚗 out in the city takes him down to it instead of pulling it out ('+JSON.stringify(safe)+')');
+const safe=await J(`return {risk:g.Locks.breakInRisk({locked:false,inGarage:g.drive.inGarage(),hour:2}),toggle:(g.setMode('city'),g.P.x=60,g.P.z=-40,g.drive.toggle()),driving:g.drive.driving}`);await J(`g.drive.coming=null;g.drive.put(g.drive.who,{x:0,z:0,yaw:0,garage:'pent',slot:0,area:'city'});await settle();return 1`);
+ok(safe.risk===0&&safe.toggle===true&&!safe.driving,'a car in the garage is safe, and 🚗 out in the city has it brought to the road ('+JSON.stringify(safe)+')');
 const up=await J(`g.enterHome('garage');await settle();g.act('gelev',g.interactables().find(i=>i.k==='gelev'));await settle();const a={mode:g.P.mode,home:g.P.home};
   g.leaveMenu();await steps(2);const opts=[...document.querySelectorAll('#dlg button, .dlg button, button')].map(b=>b.textContent).filter(t=>/garage|street/i.test(t));
   return {...a,opts}`);

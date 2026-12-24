@@ -6,6 +6,7 @@
 //  - The heads show the simulation's own light (traffic.js light(node, leg)): the lit lens glows (emissive, picked up by bloom),
 //    the others are dark; pedestrian heads show the walking person while their crossing has its red-for-cars, the hand otherwise.
 //  - Every model is instanced: the full model within NEAR metres of the camera, its LOD further out; only the area he is in draws.
+import {isDrawn} from './areas.js';
 import * as THREE from 'three';
 import {STREET_GLB} from './streetCatalog.js';
 import {hillY} from './hills.js';
@@ -53,11 +54,14 @@ export class StreetKit{
       const sx=p[0]+r[0]*(e.hw+.45)-t[0]*3.2,sz=p[1]+r[1]*(e.hw+.45)-t[1]*3.2;add('bus_sign',sx,LAND_Y,sz,Math.atan2(t[0],t[1]));}
     // lamps: their arm (+X in the model) must point at the road
     for(const it of this.items.street_lamp||[]){const d=it.meta.lampDir;it.yaw=Math.atan2(-d[1],d[0]);}
+    // they stand there for real (owner, 2026-12-24: "player should not be able to walk through car or other objects")
+    if(world.nav&&world.nav.solid){for(const [k,r] of [['street_lamp',.17],['signal_pole',.17],['bus_sign',.08]])for(const it of this.items[k]||[])world.nav.solid(it.x,it.z,r,r);
+      for(const it of this.items.bus_shelter||[])world.nav.solid(it.x-Math.sin(it.yaw)*.62,it.z-Math.cos(it.yaw)*.62,2.05,.1,it.yaw);}
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.R=new THREE.Matrix4();this.S=new THREE.Matrix4();this.O=new THREE.Matrix4();this.Tm=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;}}
+  setArea(a){{this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
@@ -74,7 +78,7 @@ export class StreetKit{
   update(){if(!this.traffic)return;const cam=this.cam;
     if(this.dirty){this.dirty=false;this.heads.length=0;this.peds.length=0;
       for(const [id,list] of Object.entries(this.items)){const d=this.models[id];this.build(id,'far');
-        const vis=list.filter(it=>!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);
+        const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));
         const near=cam?vis.filter(it=>Math.hypot(it.x-cam[0],it.z-cam[1])<NEAR):[];if(near.length)this.build(id,'near');
         const nearOk=!!d.near,sets={near:nearOk?near:[],far:nearOk?vis.filter(it=>!near.includes(it)):vis};
         for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];

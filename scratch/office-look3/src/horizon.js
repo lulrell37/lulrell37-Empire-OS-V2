@@ -2,8 +2,8 @@
 //   - the hills next door, green and gold, an estate with its palms and cypresses on each (hillsAround.js), and behind them the low hazy line of hills on the map (RIDGES);
 //   - downtown from outside it: an area hides its neighbours (areas.js), so the towers' own walls are drawn again, from the same geometry, when he is elsewhere;
 //   - the air: Miami's haze lies low. The higher he stands the further he sees (sky.js multiplies its fog by sky.air).
-import * as THREE from 'three';
-import {RIDGES} from './worldPlan.js';import {AREAS} from './areas.js';import {surface} from './pbr.js';import {hash,plantFixed} from './trees.js';
+import * as THREE from 'three';import {addField} from './land.js';
+import {RIDGES} from './worldPlan.js';import {AREAS,DRAWN} from './areas.js';import {surface} from './pbr.js';import {hash,plantFixed} from './trees.js';
 import {sm,noise,peakY,aroundY,AROUND,ESTATES,LANES,LANE_W,laneAt} from './hillsAround.js';
 const C=h=>new THREE.Color(h),SCRUB=C('#4d6038'),SCRUB2=C('#6b7746'),GOLD=C('#b3a468'),DRY=C('#e6dcae'),LUSH=C('#c3d6a9'),WOOD=C('#a5ba8c');
 // the far line goes down before it reaches a place with land of its own: it came up through a farmyard in Latveria (2026-12-24)
@@ -16,6 +16,7 @@ function field(Yf,[x0,z0,x1,z1],cell,tint){const nx=Math.ceil((x1-x0)/cell),nz=M
   const vert=(i,j)=>{const q=j*(nx+1)+i;if(id[q]>=0)return id[q];const x=x0+i*cell,z=z0+j*cell,y=Y[q],gx=(at(i+1,j)-at(i-1,j))/(2*cell),gz=(at(i,j+1)-at(i,j-1))/(2*cell),l=Math.hypot(gx,1,gz);
     tint(t,x,z,y,1-1/l);P.push(x,y,z);U.push(x/4,-z/4);N.push(-gx/l,1/l,-gz/l);K.push(t.r,t.g,t.b);return id[q]=P.length/3-1;};
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){if(Math.max(at(i,j),at(i+1,j),at(i,j+1),at(i+1,j+1))<=-2.9)continue;const a=vert(i,j),b=vert(i+1,j),c=vert(i,j+1),d=vert(i+1,j+1);if((i+j)%2)I.push(a,c,b,b,c,d);else I.push(a,c,d,a,d,b);}
+  addField({x0,z0,cx:cell,cz:cell,nx,nz,Y,alt:true});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);g.computeBoundingSphere();return g;}
 // brush and dry grass finer than the mesh, drawn in the shader; the air between takes less of a far hill than of a street
 function skin(){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:.35});m.onBeforeCompile=s=>{
@@ -41,7 +42,7 @@ export class Horizon{
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
       const m=keep(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,envMapIntensity:.3,side:THREE.DoubleSide})));m.name='hill-lanes';m.receiveShadow=true;}
     // round each house a ring of palms and cypresses, over the rest loose oaks and jacarandas
-    this.trees=0;const P=(k,x,z,t)=>{const y=aroundY(x,z);if(y>1&&plantFixed('empirewood',k,x,z,t,y-.3))this.trees++;};
+    this.trees=0;const P=(k,x,z,t)=>{const y=aroundY(x,z);if(y>1&&laneAt(x,z)[0]>5&&plantFixed('empirewood',k,x,z,t,y-.3))this.trees++;};
     ESTATES.forEach((e,n)=>{for(let i=0;i<17;i++){const a=i/17*6.283+hash(n,i,21)*.25,d=29+hash(n,i,22)*9,off=Math.abs(Math.sin(a-Math.PI/2+e.yaw));if(off<.55||laneAt(e.x+Math.cos(a)*d,e.z+Math.sin(a)*d)[0]<5)continue;P(i%3===0?'palm_royal':i%3===1?'cypress_italian':hash(n,i,24)<.6?'palm_coconut':'jacaranda_tree',e.x+Math.cos(a)*d,e.z+Math.sin(a)*d,(i%3===2?7:10.5)+hash(n,i,23)*3.5);}});
     for(let gx=AROUND[0];gx<AROUND[2];gx+=15)for(let gz=AROUND[1];gz<AROUND[3];gz+=15){const x=gx+hash(gx,gz,5)*13,z=gz+hash(gx,gz,6)*13;if(x<-1480||x>-680||z<-1560||noise(x/60+8,z/60)+hash(gx,gz,7)*.25<.66||ESTATES.some(e=>Math.hypot(x-e.x,z-e.z)<44)||laneAt(x,z)[0]<6)continue;
       const k=hash(gx,gz,8);P(k<.5?'oak_live':k<.72?'cypress_italian':k<.86?'palm_royal':'jacaranda_tree',x,z,8+hash(gx,gz,9)*4.5);}
@@ -49,7 +50,7 @@ export class Horizon{
     const sky=this.town=new THREE.Group();sky.name='far-downtown';sky.userData.areaShared=true;sky.visible=false;root.add(sky);
     for(const o of world.farTown||[]){const c=new THREE.Mesh(o.geometry,o.material);c.matrixAutoUpdate=false;o.updateWorldMatrix(true,false);c.matrix.copy(o.matrixWorld);c.name='far:'+o.name;c.userData.areaShared=true;c.userData.noMerge=true;sky.add(c);}
     scene.add(root);}
-  setArea(a){this.town.visible=!!a&&a!=='city'&&a!=='midtown';}
+  setArea(a){this.town.visible=!!a&&!DRAWN.has('city')&&!DRAWN.has('midtown');}
   // how clear the air is at this height: 1 on the street, about a third of the haze up on the hills
   air(y){return 1-.80*sm(14,52,y);}
 }

@@ -6,6 +6,7 @@
 // walked between them (nav walls on the borders). Going to another area is a loading screen (main.js goArea), never a walk.
 // This file is pure layout + bookkeeping: AREAS (boxes, names, entrances), areaAt(x, z), and AreaSplit, which moves the scene's
 // objects into one group per area (splitting a batched mesh that spans two areas by its triangles) so one flag shows an area.
+import {photosReady} from './ktx.js';
 import * as THREE from 'three';
 
 // Boxes are [x0, z0, x1, z1] in world metres, disjoint. The far skyline (world.js) is built outside all of them, so it stays as the
@@ -51,11 +52,19 @@ const inBox=(b,x,z)=>x>=b[0]&&x<b[2]&&z>=b[1]&&z<b[3];
 // the area a ground point is in, or null (outside every area: the far skyline, the river's far reaches, the ground plane)
 export function areaAt(x,z){for(const id of AREA_IDS)if(inBox(AREAS[id].box,x,z))return id;return null;}
 // the area a game position is in: the office is in the city, the homes in the suburbs, the Batcave and the lab under Empire Hills
-export function areaOfPos(pos){if(!pos)return 'city';const m=pos.mode||'city';
+export function areaOfPos(pos,cur=null){if(!pos)return 'city';const m=pos.mode||'city';
   if(m==='office')return 'city';if(m==='home')return HOME_AREA[pos.home]||'suburbs';if(m==='cave')return 'gotham';
-  return areaAt(pos.x,pos.z)||'city';}
-// Nav walls on the borders, so nobody (him, the crowd, the residents) walks from one area into another: [x0, z0, x1, z1]
-export const BORDERS=[[-200,99,200,102],[-200,-214,200,-200],[199,-214,202,472],[-200,458,202,472],[56,-444,62,-210],[60,-216,250,-210],[244,-444,250,-210],[60,-444,250,-438]];   // past the walking map's ends; the hills, the chapel's lot, Gotham Heights and Latveria are walled in world.js
+  return areaAt(pos.x,pos.z)||areaNear(pos.x,pos.z,cur);}
+// ---- one open country (owner, 2026-12-24: "why am i teleporting there. i should be able to drive on the highway. no cutscenes just unload whats behind me and load whats
+// infront"; "No barriers at all"). Between the places he is in the nearest one, and every place near enough is drawn: DRAWN. Two places are reached another way and never
+// drawn from outside: the Savage Land (a boat, far out at sea) and the Marches (Doom's postern).
+export const APART=new Set(['savage','marches']);
+export const DRAWN=new Set();
+export const isDrawn=a=>a==null||!DRAWN.size||DRAWN.has(a);
+export const boxDist=(id,x,z)=>{const [a,b,c,d]=AREAS[id].box;return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));};
+// cur: the one he was in keeps him until another is clearly nearer
+export function areaNear(x,z,cur=null){let best='city',D=1e9;for(const id of AREA_IDS){if(APART.has(id))continue;const d=boxDist(id,x,z);if(d<D){D=d;best=id;}}return cur&&!APART.has(cur)&&AREAS[cur]&&boxDist(cur,x,z)<D+30?cur:best;}
+export function areasRound(x,z,cur,r){if(APART.has(cur))return [cur];const o=[cur];for(const id of AREA_IDS)if(id!==cur&&!APART.has(id)&&boxDist(id,x,z)<(DRAWN.has(id)?r*1.25:r))o.push(id);return o;}
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
@@ -133,7 +142,7 @@ export class AreaSplit{
   constructor(){this.parents=new Set();this.wraps=[];this.cur=null;this.stats={split:0,moved:0};this.onHide=null;}
   // the subgroup of parent for area a (created on demand), named area:<id>
   sub(parent,a){let S=parent.userData.areaSubs;if(!S){S=parent.userData.areaSubs={};this.parents.add(parent);}
-    if(!S[a]){const g=new THREE.Group();g.name='area:'+a;g.userData.isAreaSub=true;g.userData.area=a;g.visible=this.cur==null||this.cur===a;S[a]=g;parent.add(g);}return S[a];}
+    if(!S[a]){const g=new THREE.Group();g.name='area:'+a;g.userData.isAreaSub=true;g.userData.area=a;g.visible=this.cur==null||isDrawn(a);S[a]=g;parent.add(g);}return S[a];}
   // the area of an object from its world bounding box (sprites and lights by their position)
   areaOf(o){o.updateWorldMatrix(true,true);if(o.isSprite||o.isLight||(!o.isMesh&&!o.children.length)){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}
     _b.setFromObject(o,true);if(_b.isEmpty()){o.getWorldPosition(_v);return areaAt(_v.x,_v.z);}return boxArea(_b);}
@@ -154,7 +163,7 @@ export class AreaSplit{
   split(parent){this.parents.add(parent);if(!parent.userData.areaSubs)parent.userData.areaSubs={};for(const o of parent.children.slice())this.route(parent,o);return parent;}
   // an object that belongs to one area as a whole (the office, a label): a wrapper group takes the area's visibility, so the object's own
   // visible flag stays its owner's
-  wrap(o,a){const p=o.parent,w=new THREE.Group();w.name='area-wrap:'+a;w.userData.isAreaSub=true;w.userData.area=a;w.visible=this.cur==null||this.cur===a;
+  wrap(o,a){const p=o.parent,w=new THREE.Group();w.name='area-wrap:'+a;w.userData.isAreaSub=true;w.userData.area=a;w.visible=this.cur==null||isDrawn(a);
     if(p){p.add(w);}w.add(o);this.wraps.push(w);return w;}
   // route children added since (furniture streamed in, labels)
   // hidden areas stand still for the engine too: three recalculated every hidden object's place each frame (half of the frame's own work
@@ -162,11 +171,18 @@ export class AreaSplit{
   rest(){const G=this.groups();this._r=((this._r||0)+1)%Math.max(1,G.length);for(let i=0;i<G.length;i++)G[i].matrixWorldAutoUpdate=G[i].visible||i===this._r;}
   sweep(){for(const p of this.parents)for(const o of p.children.slice())if(!o.userData.isAreaSub&&!o.userData.areaShared)this.route(p,o);}
   groups(){const L=[...this.wraps];for(const p of this.parents)for(const k in p.userData.areaSubs)L.push(p.userData.areaSubs[k]);return L;}
-  // show one area. Hidden areas' mesh buffers are freed from the GPU (three uploads them again the next time they're drawn).
-  set(a){if(a===this.cur)return false;const prev=this.cur;this.cur=a;for(const g of this.groups())g.visible=g.userData.area===a;
-    if(prev){const keep=new Set();for(const g of this.groups())if(g.userData.area===a)texturesOf(g,keep);   // photos the new area still uses stay
-      for(const g of this.groups())if(g.userData.area===prev)freeGPU(g,keep);}
-    if(this.onHide&&prev)this.onHide(prev);return true;}
+  // show these areas. One that comes into view is turned on a group a frame (now = all at once, behind a loading screen); one that goes out of view is hidden and its
+  // mesh buffers and photos freed (three uploads them again the next time they're drawn).
+  set(a,ids=[a],now=true){const want=new Set(ids),old=[...DRAWN].filter(x=>!want.has(x)),add=ids.filter(x=>!DRAWN.has(x));this.cur=a;if(!old.length&&!add.length&&!now)return false;
+    DRAWN.clear();for(const x of want)DRAWN.add(x);const G=this.groups();this.queue=(this.queue||[]).filter(g=>want.has(g.userData.area));
+    for(const g of G){const on=want.has(g.userData.area);if(!on)g.visible=false;else if(!g.visible){if(now)g.visible=true;else if(!this.queue.includes(g))this.queue.push(g);}}
+    if(now)this.queue=[];
+    if(old.length){const keep=new Set();for(const g of G)if(want.has(g.userData.area))texturesOf(g,keep);for(const g of G)if(old.includes(g.userData.area))freeGPU(g,keep);if(this.onHide)for(const x of old)this.onHide(x);}
+    return true;}
+  // the next group that is waiting to be shown
+  // (its photos are asked for first, so it never comes up black; after 4 s it comes up anyway)
+  tick(){const Q=this.queue,g=Q&&Q[0];if(!g)return false;const now=performance.now();if(!g.userData.asked)g.userData.asked=now;if((this.lookT||0)>now)return true;if(isDrawn(g.userData.area)&&now-g.userData.asked<4000&&!photosReady(g)){this.lookT=now+120;return true;}
+    Q.shift();g.userData.asked=0;g.visible=isDrawn(g.userData.area);return true;}
   // what is drawn in area a (for tests): meshes under its groups
   count(a){let n=0;for(const g of this.groups())if(g.userData.area===a)g.traverse(o=>{if(o.isMesh)n++;});return n;}
 }

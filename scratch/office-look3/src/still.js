@@ -1,0 +1,18 @@
+// Things that stand still cost nothing (2026-12-24, "still very laggy"): three.js works out the place of every object on the map again on every picture, 9,000 of them, though
+// nearly all are walls, trees and furniture. Here, during the once-a-picture pass only, an object whose position, turn, size and parent are the same as last time is left as it is,
+// and a district or a house interior that is not being shown is not walked at all. Any other call (code that asks for a place now) works as three.js wrote it.
+import * as THREE from 'three';
+const O=THREE.Object3D.prototype,plainMatrix=O.updateMatrix,plainWorld=O.updateMatrixWorld;let pass=false;
+export const still={on:true,done:0,kept:0,slept:0};
+const ASLEEP=/^(area|interior):/;
+O.updateMatrix=function(){this._st=null;return plainMatrix.call(this);};   // moved or asked for by hand: not "the same as last time" any more
+function same(o){const s=o._st,p=o.position,q=o.quaternion,k=o.scale;if(!s)return false;
+  return s[0]===p.x&&s[1]===p.y&&s[2]===p.z&&s[3]===q._x&&s[4]===q._y&&s[5]===q._z&&s[6]===q._w&&s[7]===k.x&&s[8]===k.y&&s[9]===k.z&&o._sp===o.parent;}
+function note(o){const p=o.position,q=o.quaternion,k=o.scale,s=o._st||(o._sa||(o._sa=new Float64Array(10)));s[0]=p.x;s[1]=p.y;s[2]=p.z;s[3]=q._x;s[4]=q._y;s[5]=q._z;s[6]=q._w;s[7]=k.x;s[8]=k.y;s[9]=k.z;o._st=s;o._sp=o.parent;}
+O.updateMatrixWorld=function(force){if(!pass)return plainWorld.call(this,force);
+  if(!this.visible&&this._sa&&ASLEEP.test(this.name)){if(force)this._late=true;still.slept++;return;}   // asleep; what it missed is made up when it is shown
+  if(this._late){this._late=false;force=true;}
+  if(this.matrixAutoUpdate){if(same(this))still.kept++;else{this.updateMatrix();note(this);still.done++;}}
+  if(this.matrixWorldNeedsUpdate||force){if(this.parent===null)this.matrixWorld.copy(this.matrix);else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);this.matrixWorldNeedsUpdate=false;force=true;}
+  const c=this.children;for(let i=0,l=c.length;i<l;i++){const k=c[i];if(k.matrixWorldAutoUpdate===true||force===true)k.updateMatrixWorld(force);}};
+export function standStill(scene){scene.updateMatrixWorld=function(force){if(force||!still.on)return plainWorld.call(this,force);still.done=still.kept=still.slept=0;pass=true;try{O.updateMatrixWorld.call(this,false);}finally{pass=false;}};}

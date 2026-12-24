@@ -24,7 +24,7 @@ const H=id=>hs.find(h=>h.id===id)||{m:[]};
 ok(['dion','elisa','dina','dino'].every(id=>H('dion').m.includes(id))&&!H('dion').m.includes('deandre'),"Dion's household: Dion, Elisa, Dina, Dino");
 ok(['deandre','kiara','amara'].every(id=>H('apt_deandre').m.includes(id)),"DeAndre's household: DeAndre, Kiara, baby Amara");
 ok(await J(`const s=g.sim;return s.person('deandre').stage==='youngadult'&&s.person('amara').stage==='baby'&&s.bondLabel('deandre','kiara')!==''`),'DeAndre is a young adult with a girlfriend; Amara is a baby');
-ok(await J(`const s=g.sim;return s.canPlay('elisa')&&s.canPlay('deandre')&&!s.canPlay('amara')&&!s.canPlay('stephanie')`),'adults play; a baby and a persona do not');
+ok(await J(`const s=g.sim;return s.canPlay('elisa')&&s.canPlay('deandre')&&s.canPlay('amara')&&s.canPlay('stephanie')`),'everyone plays, whatever their age (2026-12-24)');
 // ---- the button
 const btn=await J(`return document.getElementById('bSwap')?document.getElementById('bSwap').textContent:([...document.querySelectorAll('#top button')].find(x=>/Households/.test(x.textContent))||{}).textContent||''`);
 ok(/Households/.test(btn)&&!/Play Dion/.test(btn),'top bar says 🏠 Households, not "Play Dion": '+btn);
@@ -32,7 +32,7 @@ await E(`[...document.querySelectorAll('#top button')].find(x=>/Households/.test
 const tab=await J(`const p=document.getElementById('simP');return {open:p.style.display==='flex',on:(p.querySelector('[data-t].on')||{}).dataset.t,txt:p.querySelector('.bd').textContent}`);
 ok(tab.open&&tab.on==='house','it opens the Life panel on Households');
 ok(/The Burrus household/.test(tab.txt)&&/Dion's household/.test(tab.txt)&&/DeAndre's household/.test(tab.txt),'his, Dion\'s and DeAndre\'s households are listed');
-ok(await J(`return !document.querySelector('#simP [data-do=playas][data-v=amara]')&&!!document.querySelector('#simP [data-do=playas][data-v=elisa]')`),'▶ Play on Elisa, none on baby Amara');
+ok(await J(`return !!document.querySelector('#simP [data-do=playas][data-v=amara]')&&!!document.querySelector('#simP [data-do=playas][data-v=elisa]')`),'▶ Play on Elisa and on baby Amara');
 // every member shows a picture of their own body (Sims-style household cards), built off screen as the panel opens
 {let n=0;for(let k=0;k<90;k++){await E(`(async()=>{for(let i=0;i<3;i++){window.__game.step(.05);}await new Promise(r=>setTimeout(r,300));})()`);n=await J(`return document.querySelectorAll('#simP .por img').length`);if(n>=8)break;}
  const tot=await J(`return document.querySelectorAll('#simP .por').length`);

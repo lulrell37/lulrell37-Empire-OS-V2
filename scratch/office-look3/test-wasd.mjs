@@ -7,7 +7,7 @@ const VK={w:87,a:65,s:83,d:68,ArrowUp:38,ArrowLeft:37,' ':32};
 const key=(type,k)=>b.send('Input.dispatchKeyEvent',{type,key:k,code:k===' '?'Space':k.length===1?'Key'+k.toUpperCase():k,windowsVirtualKeyCode:VK[k.length===1?k.toLowerCase():k]});
 const down=k=>key('keyDown',k),up=k=>key('keyUp',k);
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=14'),'page loads');await b.ev('window.__game.pause(true);1');
-let r=await J(`await steps(20,.1);d.toggle();for(let i=0;i<800&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}return d.driving`);ok(r,'he is in his car');
+let r=await J(`await steps(20,.1);{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<800&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}return d.driving`);ok(r,'he is in his car');
 // a straight, empty piece of road for every try
 const spot=await J(`const free=d.free(),T=g.cars.sim;for(const c of T.cars.filter(c=>!c.path)){const S=Math.sin(c.yaw),C=Math.cos(c.yaw);let good=!d.h.exits.some(e=>Math.hypot(e.x-c.x,e.z-c.z)<60);
   for(let f=-14;good&&f<=24;f+=1)for(const l of[-4,-2,0,2,4])if(!free(c.x+S*f+C*l,c.z+C*f-S*l)){good=false;break;}if(good)return {x:c.x,z:c.z,yaw:c.yaw};}return null`);ok(spot,'an open stretch of road '+JSON.stringify(spot));

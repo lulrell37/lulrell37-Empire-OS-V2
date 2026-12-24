@@ -2,6 +2,7 @@
 // bronze elevator, the hot dog cart, the taco truck, the public restrooms, and everything that stands on the sand (beach.js). They
 // replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
+import {isDrawn} from './areas.js';
 import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
 import {FRONTS_GLB} from './frontsCatalog.js';
 import {loadParts,unloadParts} from './homeModels.js';
@@ -63,9 +64,9 @@ export class FrontsKit{
     this.M=new THREE.Matrix4();this.E=new THREE.Euler();this.T2=new THREE.Matrix4();this.R2=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){if(a!==this.area){this.area=a;this.dirty=true;this.drop();}}
+  setArea(a){{this.area=a;this.dirty=true;this.drop();}}
   // models that stand nowhere in the area he is in now leave memory (owner's tablet, 2026-12-24: every area he had walked through stayed loaded); they load again when he goes back
-  drop(){const u=(id,k)=>FRONTS_GLB[id][k==='near'?'url':k==='imp'?'imp':'lod'],here=it=>it.area?it.area===this.area:it.always?this.area!=='latveria':!this.areaOf||this.areaOf(it.x,it.z)===this.area;if(!this.area)return;
+  drop(){const u=(id,k)=>FRONTS_GLB[id][k==='near'?'url':k==='imp'?'imp':'lod'],here=it=>it.area?isDrawn(it.area):it.always?this.area!=='latveria':!this.areaOf||isDrawn(this.areaOf(it.x,it.z));if(!this.area)return;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id];if(!d.near&&!d.far&&!d.imp||list.some(here))continue;
       for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
       d.nearOk=d.impOk=false;}}
@@ -97,7 +98,7 @@ export class FrontsKit{
       const want=near?1.48:0,l=it.lift||0;if(Math.abs(want-l)>1e-3){it.lift=l+Math.sign(want-l)*Math.min(Math.abs(want-l),dt*1.1);this.dirty=true;}}}
   update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id],R=GROUND[id]||NEAR;
-      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||it.area===this.area:it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||this.areaOf(it.x,it.z)===this.area);const dc=it=>cam?Math.hypot(it.x-cam[0],it.z-cam[1]):0,hasImp=!!FRONTS_GLB[id].imp,isImp=it=>hasImp&&dc(it)>IMP;if(vis.some(it=>!isImp(it)))this.build(id,'far');if(vis.some(isImp))this.build(id,'imp');
+      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||isDrawn(it.area):it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));const dc=it=>cam?Math.hypot(it.x-cam[0],it.z-cam[1]):0,hasImp=!!FRONTS_GLB[id].imp,isImp=it=>hasImp&&dc(it)>IMP;if(vis.some(it=>!isImp(it)))this.build(id,'far');if(vis.some(isImp))this.build(id,'imp');
       const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
       const fm=FAR_MAX[id],inFar=it=>!fm||!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<fm;
       const ok=!!d.near&&(d.nearOk||(d.nearOk=batchReady(d.near))),io=!!d.imp&&(d.impOk||(d.impOk=batchReady(d.imp))),fo=!!d.far;if(d.near&&!ok||d.imp&&!io)this.dirty=true;const rest=(ok?vis.filter(it=>!isNear(it)):vis).filter(inFar),sets={near:ok?near:[],far:hasImp?rest.filter(it=>!isImp(it)||!io):rest,imp:hasImp?rest.filter(it=>isImp(it)||!fo):[]};

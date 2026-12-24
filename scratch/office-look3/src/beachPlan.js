@@ -71,6 +71,6 @@ export const beachLights=()=>{const o=[];for(const [,x] of HOTELS)o.push({x,y:.3
 export function beachNav(nav){const b=(...a)=>nav.block(...a);b(EB.x0,1524,EB.x1,1580,1);b(EB.x0,1580,EB.x1,1690,1);b(EB.road.x-4,1472,EB.road.x+4,1524,1);
   for(let x=EB.x0-6;x<EB.x1+6;x+=2)b(x,Math.ceil((shoreZ(x+1)+12.5)/2)*2,x+2,1800,0);
   for(let x=EB.x0;x<EB.x1;x+=2)if(!EB.gaps.some(g=>Math.abs(x+1-g)<EB.gapHW-.5)&&Math.abs(x+1-EB.pier.x)>EB.pier.hw-1)b(x,1580,x+2,1582,0);
-  const p=EB.pier,h=EB.head;b(p.x-10,1582,p.x+10,p.z1,0);b(p.x-6,1578,p.x+6,h[1]+4,1);b(h[0]+2,h[1]+2,h[2]-2,h[3]-2,1);b(EB.x0-20,1524,EB.x0,1690,0);b(EB.x1,1524,EB.x1+20,1690,0);}
+  const p=EB.pier,h=EB.head;b(p.x-10,1582,p.x+10,p.z1,0);b(p.x-6,1578,p.x+6,h[1]+4,1);b(h[0]+2,h[1]+2,h[2]-2,h[3]-2,1);}
 // swimming (swim.js): past the bar the bottom is out of reach
 export const beachSwim=now=>({id:'ocean',area:'beach',name:'The ocean',get water(){return now();},floor:SEA-4,box:[EB.x0,1640,EB.x1,1900],wet:(x,z,m=0)=>{const u=seaU(x,z);return u>12.2+m&&u<170-m&&!onPier(x,z,.8+m)&&x>EB.x0+2+m&&x<EB.x1-2-m;}});

@@ -48,6 +48,7 @@ export class SimUI {
   draw() {
     this.$.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
+    { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));
     if (this.tab === 'family' && !this.sel) this.lines(bd);
   }
@@ -85,13 +86,13 @@ export class SimUI {
     const s = this.sim, me = s.me, mine = (s.person(me) || {}).home;
     const card = (h) => `<div class="hh ${h.id === mine ? 'cur' : ''}"><h4>${h.id === mine ? '⭐ ' : '🏠 '}${esc(h.name)}</h4>` +
       (h.members.length ? h.members.map((id) => { const p = s.person(id), st = STAGES.find((x) => x.id === p.stage);
-        const why = p.persona ? 'lives her own life (her own app and chat)' : !s.canPlay(id) ? 'too young to play: looked after by the household' : '';
-        const pic = this.portrait ? this.portrait(id, () => { clearTimeout(this._pt); this._pt = setTimeout(() => { const a = document.activeElement; if (this.tab === 'house' && this.$.style.display !== 'none' && !(a && this.$.contains(a) && /INPUT|SELECT/.test(a.tagName))) this.draw(); }, 250); }) : null;
+        const why = '';
+        const pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null;
         return `<div class="mem"><span class="por">${pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`}</span><div class="nm"><b>${esc(p.name)}</b><small>${esc(st ? st.label : '')}, ${s.years(id)}${id !== me && s.relation(id, me) ? ' · your ' + esc(s.relation(id, me)) : ''}${why ? ' · ' + why : ''}</small></div>` +
           (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + '</div>'; }).join('')
         : '<div class="note">Nobody lives here yet. Create a character below and put them in this household.</div>') + '</div>';
     const hs = s.households(), opts = hs.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
-    return this.head() + hs.map(card).join('') +
+    return this.head() + '<h3>Households</h3>' + hs.map(card).join('') + this.castHtml(me) +
       `<div class="hh"><h4>➕ Create a character</h4><div class="cc">
         <label for="cc_n">Name</label><input id="cc_n" maxlength="40" placeholder="First and last name">
         <label for="cc_g">Gender</label><select id="cc_g"><option value="m">Male</option><option value="f">Female</option></select>
@@ -101,6 +102,18 @@ export class SimUI {
       </div><button class="a" data-do="create" style="margin-top:8px">Create</button>
       <div class="note">To shape their body, face, hair and clothes, open 📱 Phone › Sims after creating them.</div></div>`;
   }
+  // the people he has played, and everyone in the game (cast.js), found by name
+  castHtml(me) {
+    if (!this.cast) return ''; const s = this.sim, played = this.played ? this.played() : [], row = (id, name, sub, pic) => `<div class="mem" data-n="${esc((name + ' ' + sub).toLowerCase())}">${pic ? `<span class="por">${pic}</span>` : ''}<div class="nm"><b>${esc(name)}</b><small>${esc(sub)}</small></div>` +
+      (id === me ? '<span class="pl">Playing</span>' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
+    const by = new Map(); for (const e of this.cast()) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
+    return `<h3>People you've played</h3><div class="hh" id="hhPlayed">${played.length ? played.map((id) => { const p = s.person(id), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null; return row(id, p.name, s.householdName(p.home) === 'Household' ? '' : s.householdName(p.home), pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`); }).join('') : '<div class="note">Nobody yet but you.</div>'}</div>` +
+      `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
+      [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
+  }
+  redrawSoon() { clearTimeout(this._pt); this._pt = setTimeout(() => { const a = document.activeElement; if (this.tab === 'house' && this.$.style.display !== 'none' && !(a && this.$.contains(a) && /INPUT|SELECT/.test(a.tagName))) this.draw(); }, 250); }
+  // typing a name: only the ones it fits, their group opened
+  castFind(v) { const q = String(v).trim().toLowerCase(); for (const g of this.$.querySelectorAll('.castG')) { let n = 0; for (const m of g.querySelectorAll('.mem')) { const on = !q || m.dataset.n.includes(q); m.style.display = on ? '' : 'none'; if (on) n++; } g.style.display = n ? '' : 'none'; if (q) g.open = n > 0; } }
   pcard(n, me) {
     const s = this.sim, st = STAGES.find((x) => x.id === n.stage), rel = s.relation(n.id, me), bl = s.bondLabel(me, n.id), preg = s.s.pregnancies.some((q) => q.mother === n.id);
     return `<div class="pc ${n.gender} ${n.id === me ? 'me' : ''}" data-do="pick" data-v="${esc(n.id)}" data-id="${esc(n.id)}"><b>${STAGE_ICON[n.stage] || '🧑'} ${esc(n.name)}</b><small>${esc(st ? st.label : '')}, ${n.years}${preg ? ' · 🤰' : ''}</small><small>${n.id === me ? 'You' : esc(rel || bl || '')}</small></div>`;

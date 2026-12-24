@@ -49,4 +49,4 @@ export const universityLights=()=>{const o=[],y=.05,p=(x,z,r=6,k=9)=>o.push({x,y
 // closed to walking except this; then what stands in it (the models' own rectangles are closed by fronts.js)
 export const HEDGE_Z=-116.9;
 export function universityNav(nav){const [x0,z0,x1,z1]=UN.box;nav.block(x0+3,z0+16,x1-3,z1-3,1);
-  nav.block(-518,HEDGE_Z-.6,HX-13,HEDGE_Z+.6,0);nav.block(HX+13,HEDGE_Z-.6,-391,HEDGE_Z+.6,0);}
+}   // the hedge on the avenue is plants: he goes through it
