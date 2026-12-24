@@ -1,7 +1,7 @@
 // The map of the area he is in, read off the world itself (owner, 2026-12-23: "i dont see a mini map"): the real asphalt and pavements by their
 // triangles, the buildings by their true footprints, the water off the world plan. Nothing here is drawn by hand, so the mini map can't disagree
 // with the street in front of him. miniMap.js shows it; wayfind.js finds the way on its grid.
-import {curveOn} from './planArt.js';
+import {curveOn} from './planArt.js';import {WAYS} from './highways.js';import {costRow} from './wayfind.js';
 const ROAD=new Set(['asphalt','setts','cobbles']),WALK=new Set(['paving','concrete','flags','deck','gravel','sand']);
 const C={land:'#2b352d',walk:'#454d58',road:'#8f99a8',house:'#1a2028',edge:'#5b6675',water:'#21506f'};
 export class AreaMap{
@@ -23,6 +23,17 @@ export class AreaMap{
       c.save();c.translate(X(r[0]),Z(r[1]));c.rotate(-Math.atan2(r[5],r[4]));c.fillRect(-r[2]*s,-r[3]*s,r[2]*2*s,r[3]*2*s);c.strokeRect(-r[2]*s,-r[3]*s,r[2]*2*s,r[3]*2*s);c.restore();}}
     this.fill(c,T.road,X,Z,C.road);
     return this.cur={id,cv,x0,z0,s,W,H,grid:this.grid(T,x0,z0,W,H)};}
+  // the whole country in 8 m squares, for a way from one place to another by the roads that are really there (owner, 2026-12-24: "gotham waypoint not
+  // showing on mini map, it says to go somewhere else"). Read off the same roads and the same walking map as the rest; a few rows each frame. true = done
+  country(ms){if(this.all)return true;const c=8,N=this.nav,k=c/N.cell,w=Math.floor(N.w/k),h=Math.floor(N.h/k);let B=this.build;
+    if(!B){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});B=this.build={g,j:0,D:null,ids:Object.keys(this.tris),road:new Uint8Array(w*h),walk:new Uint8Array(w*h)};this.ways(g,x=>(x-N.x0)/c,z=>(z-N.z0)/c,1/c,'#fff',1.7);return false;}
+    const end=performance.now()+ms;while(B.ids.length){this.fill(B.g,this.tris[B.ids.pop()].road,x=>(x-N.x0)/c,z=>(z-N.z0)/c,'#fff');if(performance.now()>end)return false;}
+    if(!B.D){B.D=B.g.getImageData(0,0,w,h).data;return false;}
+    for(;B.j<h;B.j++){if(performance.now()>end)return false;for(let i=0;i<w;i++){let n=0;for(let b=0;b<k;b++){const r=(B.j*k+b)*N.w+i*k;for(let a=0;a<k;a++)if(N.walk[r+a]===1)n++;}const q=B.j*w+i,on=B.D[q*4+3]>90;B.road[q]=on&&n>k?1:0;B.walk[q]=B.road[q]||n>k*k*.7?1:0;}}
+    const G=B.all||(B.all={x0:N.x0,z0:N.z0,c,w,h,road:B.road,walk:B.walk}),K=B.K||(B.K=new Float32Array(w*h));B.r=B.r||0;for(;B.r<h;B.r++){if(performance.now()>end)return false;costRow(G,K,B.r);}
+    G.cost=K;this.all=G;this.build=null;return true;}
+  // the roads between the places
+  ways(c,X,Z,s,col=C.road,min=0){c.strokeStyle=col;c.lineCap=c.lineJoin='round';for(const w of WAYS){if(w.area||w.kind==='path')continue;c.lineWidth=Math.max(min,w.k.hw*2*s);c.beginPath();w.pts.forEach((p,i)=>i?c.lineTo(X(p.x),Z(p.z)):c.moveTo(X(p.x),Z(p.z)));c.stroke();}}
   fill(c,t,X,Z,col){if(!t.length)return;c.fillStyle=c.strokeStyle=col;c.lineWidth=.8;for(let i=0;i<t.length;){c.beginPath();for(let k=0;k<400&&i<t.length;k++,i+=6){c.moveTo(X(t[i]),Z(t[i+1]));c.lineTo(X(t[i+2]),Z(t[i+3]));c.lineTo(X(t[i+4]),Z(t[i+5]));c.closePath();}c.fill();c.stroke();}}
   water(c,X,Z,s,W,H){const P=this.plan&&this.plan.WATER;if(!P)return;const curve=curveOn(c,X,Z);c.fillStyle=c.strokeStyle=C.water;const co=P.coast;c.beginPath();c.moveTo(X(co[0][0]),Z(co[0][1]));for(const q of co)c.lineTo(X(q[0]),Z(q[1]));c.lineTo(X(co[co.length-1][0]),Z(9000));c.lineTo(X(co[0][0]),Z(9000));c.closePath();c.fill();
     curve(P.bay,true);c.fill();curve(P.lake,true);c.fill();c.lineCap=c.lineJoin='round';const R=P.river,w=P.riverW;for(let i=0;i<R.length-1;i++){c.lineWidth=Math.max(2,w[i]*s);c.beginPath();c.moveTo(X(R[i][0]),Z(R[i][1]));c.lineTo(X(R[i+1][0]),Z(R[i+1][1]));c.stroke();}}

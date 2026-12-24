@@ -6,7 +6,6 @@
 // The slow part (land, water, roads: planArt.drawBase) is kept in a picture and only repainted once he stops moving; names, pins
 // and his arrow are drawn fresh on top, 5 times a second. 2D canvas only: no images, no download, nothing in the 3D scene.
 import { drawBase, drawMarks } from './planArt.js';
-import { overRoads } from './wayfind.js';
 
 const CSS = `#wmap{position:fixed;inset:0;z-index:60;display:none;background:#0a0d13}
 #wmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -103,8 +102,8 @@ export class WorldMap {
       c.drawImage(this.base, W / 2 + (b.cx - v.cx) * v.s - w / 2, H / 2 + (b.cz - v.cz) * v.s - h / 2, w, h); }
     const X = x => this.sx(x), Z = z => this.sz(z);
     this.hits = drawMarks(c, this.plan, X, Z, v.s, W, H, this.pins);
-    // the way to his waypoint: the streets of the area he is in, or the roads of the whole map when it is in another one
-    const w = this.way && this.way(); if (w) { let L = w.line || []; if (w.legs && w.legs.length) { const h = this.here && this.here(), k = h && [Math.round(h.x / 20), Math.round(h.z / 20), w.x, w.z].join(); if (h && (!this.far_ || this.far_.k !== k)) this.far_ = { k, L: overRoads(this.plan.ROADS, [h.x, h.z], [w.x, w.z]) }; if (h) L = this.far_.L; }
+    // the way to his waypoint: the same gold line as on the mini map
+    const w = this.way && this.way(); if (w) { const L = w.line || [];
       if (L.length > 1) { c.lineCap = c.lineJoin = 'round'; c.beginPath(); L.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.strokeStyle = 'rgba(20,14,0,.85)'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#ffc93c'; c.lineWidth = 4; c.stroke(); }
       const x = X(w.x), y = Z(w.z); c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 4, y - 9, x - 11, y - 12, x - 11, y - 20); c.arc(x, y - 20, 11, Math.PI, 0); c.bezierCurveTo(x + 11, y - 12, x + 4, y - 9, x, y); c.fillStyle = '#ffc93c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#1a1200'; c.stroke(); c.beginPath(); c.arc(x, y - 20, 4, 0, 7); c.fillStyle = '#1a1200'; c.fill(); }
     // him: a gold arrow pointing the way he faces

@@ -12,7 +12,7 @@ import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
 import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
-import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
+import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay} from './venueSites.js';
 import {buildGotham} from './gotham.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
@@ -218,6 +218,9 @@ export function buildWorld(scene,mobile,quality=1){
   const skipShore=(e,side)=>e.name==='Bayshore Boulevard'&&side===1;
   const cityLots=frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[10,26],depths:[11,20],setback:4.5,gap:1.2,clear:1.2,endGap:0,rand:R,skip:skipShore});
   cityLots.push(...frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[12,26],depths:[12,24],setback:26,gap:1.5,clear:1.2,endGap:0,rand:R,skip:skipShore}));
+  // a lot never reaches out over a road that leaves the city (2026-12-24: one stood across the end of College Avenue): its end on the road is cut back
+  for(const l of cityLots){const c=Math.cos(l.yaw),s=Math.sin(l.yaw);let a0=-l.w/2,a1=l.w/2;for(const w of WAYS)if(!w.area&&w.kind!=='path')for(const p of w.pts){const dx=p.x-l.cx,dz=p.z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c,r=w.k.hw+w.k.sh+1;if(Math.abs(b)>l.d/2+r||a<a0-r||a>a1+r)continue;if(a>0)a1=Math.min(a1,a-r);else a0=Math.max(a0,a+r);}
+    if(a0>-l.w/2||a1<l.w/2){const m=(a0+a1)/2;l.w=Math.max(4,a1-a0);l.cx+=m*c;l.cz-=m*s;}}
   out.cityLots=cityLots;
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';

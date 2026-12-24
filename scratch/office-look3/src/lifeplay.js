@@ -50,27 +50,23 @@ export class LifePlay {
     this.drive = () => this.tapCar();
     this.spots = []; this.spotG = new THREE.Group(); this.spotG.name = 'life-spots'; this.scene.add(this.spotG);
   }
-  // ---- signs in the world: each workplace (apply / work your shift) and each street spot (the jobs that fit there)
+  // ---- places in the world: each workplace (apply / work your shift) and each street spot (the jobs that fit there)
   buildSpots() {
     if (this.spots.length) return;
-    const pole = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: .7, roughness: .35 });
     const add = (o) => {
       const n = this.world.nav.nearest(o.at[0], o.at[1], 10);
       if (!n || this.areaAt(n[0], n[1]) !== o.area) { console.warn('life spot not placed', o.id); return; }
       const g = new THREE.Group(); g.name = 'spot-' + o.id;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 2.6, 10), pole); post.position.y = 1.3; post.castShadow = true; g.add(post);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .85, 32), new THREE.MeshBasicMaterial({ color: o.kind === 'work' ? 0xffd24a : 0xc08cff, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = .04; g.add(ring);
-      const lab = this.labelSprite(o.sign, o.kind === 'work' ? '#ffd24a' : '#d4b0ff', '', .62); lab.position.y = 3; g.add(lab);
+      // nothing stands there any more (owner, 2026-12-24: "what are these random staffs… the stick out the ground and say locations"): every job is in the Life panel, and so is the street work
       g.position.set(n[0], this.groundY(n[0], n[1]), n[1]); this.spotG.add(g);
-      this.spots.push({ ...o, x: n[0], z: n[1], g, ring });
+      this.spots.push({ ...o, x: n[0], z: n[1], g });
     };
     for (const [career, w] of Object.entries(WORKPLACES)) add({ id: 'work:' + career, kind: 'work', career, area: w.area, at: w.at, sign: w.sign });
     for (const sp of STREET_SPOTS) add({ id: 'street:' + sp.id, kind: 'street', spot: sp.id, area: sp.area, at: sp.at, sign: sp.sign });
   }
   updateSpots(t) {
     const on = this.P.mode === 'city' && !this.car.driving, a = this.area();
-    for (const s of this.spots) { s.g.visible = on && s.area === a; if (s.g.visible) s.ring.material.opacity = .4 + .2 * Math.sin(t * 2.5 + s.x); }
+    for (const s of this.spots) { s.g.visible = on && s.area === a; }
   }
   // a tap from main.js on something of ours: the car, or a sign (walk there, then its menu)
   tap(who) {
@@ -213,8 +209,7 @@ export class LifePlay {
   }
   // for main.js pickWalker: tappable like the city's residents (k 'actor' opens the same menu: Social, lines, Goodbye)
   pickables() { const c = this.car, s = c.spot(), car = s && isFinite(s.x) && c.g.visible && !c.driving ? [{ k: 'car', p: null, x: s.x, z: s.z, y: this.groundY(s.x, s.z), r: 2.3, h: 1.6 }] : [];
-    const spots = this.spots.filter((q) => q.g.visible).map((q) => ({ k: 'spot', p: q, x: q.x, z: q.z, y: this.groundY(q.x, q.z), r: .9, h: 3.2 }));
-    return car.concat(spots, this.members.filter((m) => m.fig.visible).map((m) => ({ k: 'actor', p: m, x: m.x, z: m.z, y: m.y || 0, r: .5, h: m.kind === 'baby' ? 1 : 2 * ((STAGES.find((x) => x.id === (this.sim.person(m.id) || {}).stage) || {}).scale || 1) }))); }
+    return car.concat(this.members.filter((m) => m.fig.visible).map((m) => ({ k: 'actor', p: m, x: m.x, z: m.z, y: m.y || 0, r: .5, h: m.kind === 'baby' ? 1 : 2 * ((STAGES.find((x) => x.id === (this.sim.person(m.id) || {}).stage) || {}).scale || 1) }))); }
 
   // ---- the social menu: extra steps from the sim, and running them
   socialExtra(t) { try { return simOptions(this.sim, this.life, t); } catch (e) { console.warn('sim options failed', e && e.message); return { opts: [], target: t }; } }

@@ -5,9 +5,9 @@
 const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
 
 // how much each cell costs to cross: the middle of the road least, its edge more, off the road far more, a wall never
-export function costs(g) { if (g.cost) return g.cost; const n = g.w * g.h, k = new Float32Array(n), W = g.w;
-  for (let j = 0; j < g.h; j++) for (let i = 0; i < W; i++) { const q = j * W + i; if (g.road[q]) { let e = 0; for (let r = 1; r <= 2; r++) for (const [a, b] of D8) { const x = i + a * r, z = j + b * r; if (x < 0 || z < 0 || x >= W || z >= g.h || !g.road[z * W + x]) e += 1 / r; } k[q] = 1 + e * .14; } else k[q] = g.walk[q] ? 4.2 : Infinity; }
-  return g.cost = k; }
+export function costs(g) { if (g.cost) return g.cost; const k = new Float32Array(g.w * g.h); for (let j = 0; j < g.h; j++) costRow(g, k, j); return g.cost = k; }
+export function costRow(g, k, j) { const W = g.w;
+  for (let i = 0; i < W; i++) { const q = j * W + i; if (g.road[q]) { let e = 0; for (let r = 1; r <= 2; r++) for (const [a, b] of D8) { const x = i + a * r, z = j + b * r; if (x < 0 || z < 0 || x >= W || z >= g.h || !g.road[z * W + x]) e += 1 / r; } k[q] = 1 + e * .14; } else k[q] = g.walk[q] ? 4.2 : Infinity; } }
 export const cellAt = (g, x, z) => { const i = Math.floor((x - g.x0) / g.c), j = Math.floor((z - g.z0) / g.c); return i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i; };
 // the nearest cell he can be on, asphalt first when it is close
 export function snap(g, x, z, R = 30) { const k = costs(g), i0 = Math.max(0, Math.min(g.w - 1, Math.floor((x - g.x0) / g.c))), j0 = Math.max(0, Math.min(g.h - 1, Math.floor((z - g.z0) / g.c))); let best = -1, bd = 1e9;
@@ -23,6 +23,14 @@ export function field(g, x, z) { const k = costs(g), n = g.w * g.h, W = g.w, f =
     if (d > f[v]) continue; const i = v % W, j = (v / W) | 0;
     for (const [a, b, l] of D8) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= W || z >= g.h) continue; const q = z * W + x; if (k[q] === Infinity || (a && b && (k[j * W + x] === Infinity || k[z * W + i] === Infinity))) continue; const e = d + l * (k[q] + k[v]) / 2; if (e < f[q] - 1e-4) { f[q] = e; push(e, q); } } }
   return { f, x, z, s }; }
+
+// the same, a little at a time, for a map too big to work out between two frames: call go(ms) until it answers true
+export function slowField(g, x, z) { const s = snap(g, x, z); if (s < 0) return null; const k = costs(g), n = g.w * g.h, W = g.w, f = new Float32Array(n).fill(Infinity), F = { f, x, z, s, ready: false }, B = [[s]], step = 2; let b = 0, m = 0; f[s] = 0;
+  // buckets by distance: a square is looked at again when a shorter way to it turns up
+  F.go = ms => { const end = performance.now() + ms; let c = 0; while (b < B.length) { const L = B[b]; if (!L || m >= L.length) { B[b] = null; b++; m = 0; continue; } const v = L[m++], d = f[v]; if (d < b * step) continue; const i = v % W, j = (v / W) | 0;
+      for (const [a, e, l] of D8) { const X = i + a, Z = j + e; if (X < 0 || Z < 0 || X >= W || Z >= g.h) continue; const q = Z * W + X; if (k[q] === Infinity || (a && e && (k[j * W + X] === Infinity || k[Z * W + i] === Infinity))) continue; const t = d + l * (k[q] + k[v]) / 2; if (t < f[q] - 1e-4) { f[q] = t; const h = Math.floor(t / step); (B[h] || (B[h] = [])).push(q); } }
+      if (++c % 500 === 0 && performance.now() > end) return false; } F.ready = true; return true; };
+  return F; }
 
 // the way from here to that place: [[x, z], …], straightened and rounded, ending on the exact spot
 export function trace(g, F, x, z) { if (!F) return null; let q = snap(g, x, z); if (q < 0 || F.f[q] === Infinity) return null; const W = g.w, pt = v => [g.x0 + (v % W + .5) * g.c, g.z0 + (((v / W) | 0) + .5) * g.c], raw = [[x, z]]; let guard = 0;
