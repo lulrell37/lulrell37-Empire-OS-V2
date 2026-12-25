@@ -12,7 +12,7 @@
 // floorY, setFloor and exit.
 import * as THREE from 'three';
 import {Nav} from './util.js';
-import {surface} from './pbr.js';
+import {whenDrawn,surface} from './pbr.js';
 import {cutaway} from './textures.js';
 import {wallMap} from './wallCut.js';import {compact} from './compact.js';
 
@@ -127,8 +127,8 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
 function matFor(k){if(matCache[k])return matCache[k];let m;
-  if(k.startsWith('floor:')){const [name,o]=FLOORDEF[k.slice(6)]||FLOORDEF.oak;m=surface(name,{...o});}
-  else if(k.startsWith('wallsurf:')){m=surface(k.slice(9),{roughness:.45});}
+  if(k.startsWith('floor:')){const [name,o]=FLOORDEF[k.slice(6)]||FLOORDEF.oak;m=whenDrawn(surface(name,{...o}));}
+  else if(k.startsWith('wallsurf:')){m=whenDrawn(surface(k.slice(9),{roughness:.45}));}
   else m=(MATDEF[k]||MATDEF.paint)();
   // the shell drops with the walls (Sims walls up / cutaway / down); floors, ceilings, their lamps and the roof slab don't
   if(!k.startsWith('floor:')&&k!=='light'&&k!=='ceil'&&k!=='slab')cutaway(m,{wall:true});

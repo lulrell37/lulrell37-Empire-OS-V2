@@ -141,8 +141,8 @@ export const FRONTS_GLB={
   "lod": "assets/models/fronts/ap_deandre_base_lod.glb",
   "size": [
    28.64,
-   7.2,
-   25.29
+   7.204,
+   27.16
   ],
   "anchors": {
    "origin": [
@@ -151,7 +151,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 31368
+  "tris": 42392
  },
  "ap_deandre_shaft": {
   "url": "assets/models/fronts/ap_deandre_shaft.glb",
@@ -2073,6 +2073,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 5280
+ },
+ "ea_store": {
+  "url": "assets/models/fronts/ea_store.glb",
+  "lod": "assets/models/fronts/ea_store_lod.glb",
+  "size": [
+   23.04,
+   7.675,
+   31.95
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 50764
  },
  "elementary": {
   "url": "assets/models/fronts/elementary.glb",

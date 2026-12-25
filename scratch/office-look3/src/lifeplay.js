@@ -113,7 +113,7 @@ export class LifePlay {
   toTrunk() {
     const who = this.car.who(), rec = this.sim.car(who), s = this.car.spot(); if (!rec || !s || this.P.mode !== 'city') return;
     const D = this.car.D, q = trunkSpot({ x: s.x, z: s.z, yaw: s.yaw || 0 }, D && D.box ? D.box(who).hl * 2 : 4.6);
-    const go = () => { this.P.yaw = Math.atan2(s.x - this.P.x, s.z - this.P.z); Locks.setCar(this.life.s, who, false); this.act && this.act('use', 1); this.trunkMenu(rec); };
+    const go = () => { this.P.yaw = Math.atan2(s.x - this.P.x, s.z - this.P.z); Locks.setCar(this.life.s, who, false); this.act && this.act('use', 1); if (D) D.atTrunk = .35; this.trunkMenu(rec); };
     // backed against a wall: he reaches in from as near as he can stand
     if (Math.hypot(q.x - this.P.x, q.z - this.P.z) < .8 || !this.walkTo || !this.walkTo(q.x, q.z, go, 1.2)) go();
   }

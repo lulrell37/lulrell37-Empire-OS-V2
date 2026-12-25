@@ -549,20 +549,22 @@ def c_helm():
             row.append((x * .114 * r, y * .134 * r + .004, z + low))
         R.append(row)
     P = [C.loft('shell', R, K, cap_end=True)]
+    fit = lambda z: max(.05, 1 - min(1, z / .118) ** 2.1) ** .41      # how wide the shell is at a height
     P += [C.poly_tube('edge', R[0], .0052, B, closed=True, sides=8)]
     for s in (-1, 1):
         P += [C.poly_tube('rail', [(s * (.1165 - .02 * abs(t) ** 2), .075 * t, .028 + .006 * t) for t in [-1 + k / 6 for k in range(13)]], .006, B, closed=False, sides=6)]
         P += [C.lathe('cup', [(0, .026), (.024, .024), (.032, .012), (.034, 0), (.026, -.004)], segs=28, mat=m['park'])]
         P[-1].data.transform(Matrix.Translation((s * .094, .012, -.052)) @ Matrix.Rotation(math.pi / 2 * s, 4, 'Y') @ Matrix.Diagonal((1.25, 1, 1, 1)))
-        P += [C.poly_tube('chin', [(s * .104, -.022, -.018), (s * .092, -.045, -.075), (s * .058, -.075, -.125), (s * .018, -.092, -.142), (0, -.094, -.143)], .0052, B, closed=False, sides=6), C.poly_tube('nape', [(s * .102, .045, -.030), (s * .090, .020, -.085), (s * .070, -.055, -.112)], .0045, B, closed=False, sides=6)]
-    P += [C.poly_tube('strap', [(.121 * math.sin(math.radians(a)), -.139 * math.cos(math.radians(a)) + .004, .052 - .004 * math.cos(math.radians(a))) for a in range(0, 360, 10)], .0062, B, closed=True, sides=6)]
+        P += [C.tube('chin', [(s * .104, -.022, -.018), (s * .095, -.040, -.062), (s * .080, -.060, -.100), (s * .050, -.080, -.128), (s * .020, -.092, -.140), (0, -.094, -.141)], radius=.0045, mat=B, res=6, bevel_res=2), C.tube('nape', [(s * .102, .045, -.030), (s * .098, .012, -.068), (s * .080, -.060, -.100)], radius=.004, mat=B, res=6, bevel_res=2)]
+    P += [C.poly_tube('strap', [(.114 * fit(.05) * math.sin(math.radians(a)) * 1.03, -.134 * fit(.05) * math.cos(math.radians(a)) * 1.03 + .004, .050) for a in range(0, 360, 6)], .0055, B, closed=True, sides=8)]
     G = []                      # the goggles: one curved lens in a soft frame
     for z in (.034, .046, .066, .082, .092):
         k = 1 - abs(z - .063) / .06
-        G.append([((.118 + .008 * k) * math.sin(math.radians(a)), -(.138 + .012 * k) * math.cos(math.radians(a)) + .004, z) for a in range(-46, 47, 4)])
+        f = fit(.030 + (z - .034) * .55)
+        G.append([((.114 * f + .010 + .005 * k) * math.sin(math.radians(a)), -(.134 * f + .010 + .007 * k) * math.cos(math.radians(a)) + .004, z) for a in range(-48, 49, 4)])
     P += [solid(C.loft('lens', G, m['glass'], closed=False), .005, 1)]
     P += [C.poly_tube('frame', G[0] + [r[-1] for r in G[1:]] + G[-1][::-1][1:] + [r[0] for r in G[::-1]][1:-1], .0068, B, closed=True, sides=8)]
-    P += [C.rbox('mount', (.038, .012, .034), (0, -.129, .072 + .040), B, bev=.003)]
+    P += [C.rbox('mount', (.034, .012, .026), (0, -.112, .088), B, bev=.003)]
     return out(P, 'Tactical helmet')
 
 

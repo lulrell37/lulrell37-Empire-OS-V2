@@ -25,7 +25,10 @@ export function fitHero(scene,id){const d=HERO_GLB[id],root=new THREE.Group();sc
   const W=d.axles.map(([y,z,r,x,hw],i)=>({n:i?'WheelRear':'WheelFront',y,z,r,x,hw:hw+.05})),wheel={};
   for(const w of W)for(const s of ['L','R']){const g=new THREE.Group();g.name=w.n+s;g.position.set(s==='L'?w.x:-w.x,w.y,w.z);root.add(g);wheel[w.n+s]=g;}
   const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});
-  for(const o of list){const m=o.material,nm=m.name||'',lamp=LAMPS[nm];
+  // the trunk lid is a piece of its own, hung on its front edge
+  for(const o of list)if((o.material.name||'')==='paint_lid'){const b=new THREE.Box3().setFromObject(o,true),at=new THREE.Vector3(0,b.max.y,b.max.z),g=new THREE.Group();g.name='TrunkLid';g.position.copy(at);root.add(g);
+    const N=(o.geometry.index||o.geometry.attributes.position).count,q=new THREE.Mesh(cut(o,Array.from({length:N},(_,i)=>o.geometry.index?o.geometry.index.getX(i):i),at),o.material);o.material.name='PaintLid';q.name='lid';q.castShadow=q.receiveShadow=true;g.add(q);o.userData.hung=true;}
+  for(const o of list){if(o.userData.hung){o.geometry.dispose();continue;}const m=o.material,nm=m.name||'',lamp=LAMPS[nm];
     if(lamp)m.name=lamp;if(nm==='paint_body')m.name='Paint';
     if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
     const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};

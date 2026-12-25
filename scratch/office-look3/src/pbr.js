@@ -34,7 +34,10 @@ function tex(path,srgb){if(cache[path])return cache[path];const rs=HIRS&&path.in
     entryOf.set(t,lazy(e));}
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}
 // the streamed maps of a material, for stream.register()
-function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e);}if(fns.length)m.userData.stream=fns;return m;}
+function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e);}if(fns.length)m.userData.stream=fns;for(const e of fns)e.mats=(e.mats||0)+1;return m;}
+// a room's own photos: whoever draws the room registers them (homeLive.js, aptHome.js, venues.js), so photos no drawn room uses are
+// not wanted: they were kept for good with the other left-overs (stream.js loadOrphans).
+export function whenDrawn(m){for(const e of m.userData.stream||[])e.late=(e.late||0)+1;return m;}
 // photos a material blends in by hand (its own shader, not .map / .normalMap): the loader has to know it uses them, or they stay swatches of one flat
 // colour. That was the Savage Land's mustard ground and the Marches' (found 2026-12-25).
 export function blends(m,...tx){const L=m.userData.stream||[];for(const t of tx){const e=t&&entryOf.get(t);if(e&&!L.includes(e))L.push(e);}if(L.length)m.userData.stream=L;return m;}

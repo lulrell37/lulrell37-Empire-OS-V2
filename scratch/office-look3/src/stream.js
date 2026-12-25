@@ -103,8 +103,10 @@ export function register(root){root.updateMatrixWorld(true);const box=new THREE.
   root.traverse(o=>{if(!o.isMesh&&!o.isPoints&&!o.isLine)return;const ms=[].concat(o.material||[]);const es=new Set();
     for(const m of ms)if(m&&Array.isArray(m.userData.stream))for(const e of m.userData.stream)if(e&&typeof e.acquire==='function'&&!e.pinned)es.add(e);
     if(!es.size)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(box.isEmpty())return;
-    for(const e of es){e.used=true;whenNear(box.min.x,box.min.z,box.max.x,box.max.z,()=>e.acquire(),()=>e.release());}});}
-export function loadOrphans(){for(const e of lazyTex)if(!e.used){e.used=true;e.acquire();}}
+    let q=o,room=false;while(q&&!room){room=/^interior:/.test(q.name||'');q=q.parent;}
+    // rooms are drawn only while he is in them: their floors come in as he nears the door, not from a block away
+    for(const e of es){e.used=true;whenNear(box.min.x,box.min.z,box.max.x,box.max.z,()=>e.acquire(),()=>e.release(),room?Math.min(R_IN,42):R_IN,room?85:R_OUT);}});}
+export function loadOrphans(){for(const e of lazyTex)if(!e.used&&!(e.late&&e.late>=e.mats)){e.used=true;e.acquire();}}
 
 // free a loaded object's GPU resources (geometries, materials, their textures, skeletons)
 export function disposeTree(root){const seen=new Set();root.traverse(o=>{if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);o.geometry.dispose();}

@@ -57,6 +57,8 @@ def mats(s):
     M['gold'] = P('rim_gold', (0.62, 0.42, 0.13), 0.25, metal=1.0)
     M['carbon'] = P('carbon', (0.022, 0.022, 0.025), 0.25, coat=1.0)
     M['paint3'] = P('hero_accent', s.get('accent', (0.02, 0.02, 0.022)), 0.22, metal=0.2, coat=1.0)
+    M['paint_lid'] = C.pbr('paint_lid', color=(0.86, 0.86, 0.86), rough=0.22, metal=0.35, coat=1.0, rough_tex=False, normal_tex=False)
+    M['trunk'] = P('trunk_felt', (0.035, 0.035, 0.038), 0.95)
     return M
 
 
@@ -493,10 +495,18 @@ class Car:
             wi = W - .16
             c = C.rbox('bed', (wi * 2, (u1 - u0) * L, 1.2), (0, -L / 2 + (u0 + u1) / 2 * L, s['bedz'] + .6), M['bed'], bev=.03, segs=2)
             cuts.append(C.apply_mods(c))
+        self.boot = self.trunk()          # the trunk: a real opening, its lid a piece of its own that lifts (src/heroCars.js)
+        if self.boot:
+            cuts.append(B.plug('top', self.boot, .05, .3, M['trunk'], rings=6, taper=.95))
         self.hit = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
         body = cut(body, cuts)
         C.smooth_by_angle(body, 38)
         T.append(body)
+        if self.boot:
+            cx, cy = np.mean(np.array(self.boot), 0)
+            lid = B.plug('top', [(cx + (a - cx) * .993, cy + (b - cy) * .985) for a, b in self.boot], .0, .022, M['paint_lid'], rings=8)
+            C.smooth_by_angle(lid, 38)
+            T.append(lid)
         if k:
             T += self.glasshouse()
             T += self.cockpit()
@@ -511,6 +521,18 @@ class Car:
         extra = {'paint': 'paint_body', 'tint': s.get('paint'), 'family': 'hero', 'name': s['name'], 'maker': s['maker'],
                  'wheels': [list(C.blender_to_gltf((0, y, s['wr']))) for y in (self.fy, self.ry)]}
         return T, f"{s['maker']} {s['name']}: {s['desc']}", {}, extra, {'dir': (-.8, -1.0, .36), 'zoom': .92}
+
+    def trunk(self):
+        """the outline of the trunk lid on the deck, or None (a hatchback, a pickup, an engine behind the seats)"""
+        s = self.s
+        if s.get('bed') or s.get('engine') == 'mid':
+            return None
+        P = [p for f, p in s.get('lines', []) if f == 'top' and len(p) > 4 and min(b for _, b in p) > .6]
+        if not P or any(f == 'rear' for f, _ in s.get('lines', [])):
+            return None
+        P = P[0][:-1]
+        top = .952 if s.get('lip') or s.get('wing_up') else .982
+        return soft([(a, min(b, top)) for a, b in P], .12)
 
     # ---- glasshouse: a hollow shell, its windows cut right through, glass and seals set in the openings
     def windows(self):
@@ -766,6 +788,8 @@ class Car:
         s, B, M = self.s, self.B, self.M
         out = []
         for face, path in s.get('lines', []):
+            if self.boot and face == 'top' and len(path) > 4 and min(b for _, b in path) > .6:
+                continue            # the lid has its own edge
             for f in (('left', 'right') if face == 'side' else (face,)):
                 out.append(B.line('gap', f, path, .0065, M['under']))
         for u, t in s.get('handles', []):
@@ -1032,6 +1056,7 @@ def shots(ob, name, cam=None):
     b = C.MATS['paint_body'].node_tree.nodes['Principled BSDF']
     old = tuple(b.inputs['Base Color'].default_value)
     b.inputs['Base Color'].default_value = (*col, 1)
+    C.MATS['paint_lid'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
     if os.environ.get('FULL'):
         C._preview(ob, name, cam)
     sc.render.engine = 'CYCLES'

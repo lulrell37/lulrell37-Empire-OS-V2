@@ -4,7 +4,7 @@ saloons), Kitsune (Japanese-style sports), Volta (electric), Ridgeline (trucks a
 
 CARS = {
     # a mid-engined wedge: cab far forward, short nose, engine cover behind
-    'tempesta': dict(maker='Corsario', name='Tempesta', desc='mid-engined supercar', paint='#e8b500', L=4.62, W=1.0, ride=.125, wr=.352, tw=.255, twr=.32, fw=1.02, rw=.93, bh=.6, gap=.035,
+    'tempesta': dict(maker='Corsario', engine='mid', name='Tempesta', desc='mid-engined supercar', paint='#e8b500', L=4.62, W=1.0, ride=.125, wr=.352, tw=.255, twr=.32, fw=1.02, rw=.93, bh=.6, gap=.035,
         top=[(0, .54), (.06, .64), (.2, .79), (.31, .85), (.5, .86), (.62, .9), (.8, .92), (.93, .9), (1, .85)], nose=[(0, .06), (.2, .0), (.5, .03), (.8, .10), (1, .19)], tail=[(0, .22), (.3, .06), (.6, .02), (.85, .0), (1, .03)],
         wid=[(0, .84), (.12, .96), (.24, .985), (.5, .93), (.72, 1.0), (.88, 1.0), (1, .93)], flank=[(0, .1), (.16, .02), (.4, .045), (.64, .0), (.8, .014), (1, .07)], wing=.05, hip=1.0, fall=.02, crown=.02, flare=.035, sweep=.24, sweepr=.09, crease=(.62, .78),
         cab=dict(y0=1.12, y1=3.45, r0=1.98, r1=2.82, h=1.16, wb=.86, wr=.58, tap=.2, arc=.9, seat=1.12, tub1=2.85, bow=.24, drop=.05, rearwin=[(-.7, .34), (.7, .34), (.72, .86), (-.72, .86)], side=[[(.06, .18), (.66, .2), (.64, .9), (.08, .9)]]),

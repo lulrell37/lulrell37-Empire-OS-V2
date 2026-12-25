@@ -48,6 +48,8 @@ function carMesh(paint,model){const g=new THREE.Group();g.userData.paint=paint;g
     // its shaders are built in the background before it's added (WARM, main.js): added straight away, the phone built 9 of them
     // the moment it first showed, a freeze (owner, 2026-12-19: "still laggy")
     const w=WARM&&WARM([D.m]);if(w)Promise.resolve(w).then(put,put);else put();};
+  // the trunk: lifts while he is at it (lifeplay.js toTrunk), shuts by itself when he has walked away
+  g.userData.lift=(to,dt)=>{const l=g.userData.model&&(g.userData.trunk||(g.userData.trunk=g.userData.model.getObjectByName('TrunkLid')));if(!l)return;const k=l.userData.k||0,n=k+(to-k)*(1-Math.exp(-dt*(to>k?4.2:6.5)));l.userData.k=Math.abs(n-to)<.002?to:n;l.rotation.x=1.18*l.userData.k;};
   g.userData.load=()=>{if(g.userData.loading)return;g.userData.loading=true;protoOf(model).then(b=>wear(dress(b,paint,model),null)).catch(e=>{g.userData.loading=false;console.warn('car model failed',e&&e.message);});};
   // the first time he opens a door or the hood: the same car with those pieces loose takes its place
   g.userData.open=()=>{if(g.userData.opening||!g.userData.ready||heroSize(model))return;g.userData.opening=true;loadProto(true).then(b=>{const D=dress(b,paint);wear(D,hingesOf(D.m));}).catch(e=>{g.userData.opening=false;console.warn('car doors failed',e&&e.message);});};
@@ -154,7 +156,7 @@ export class Drive{
     if(!manual&&this.path){const a=pursue(this.car,this.path);if(a.done){this.path=null;this.h.toast('Arrived.',1200);}return {...a,auto:true};}
     return {throttle:Math.max(-1,Math.min(1,th)),steer:Math.max(-1,Math.min(1,st))};}
   openable(){const m=this.meshes[this.owner||this.who];if(m&&m.userData.open)m.userData.open();}
-  update(dt){const {P,cam}=this.h;
+  update(dt){const {P,cam}=this.h;this.liftTrunk(dt);
     // the game was saved while he sat in the car: he loads in standing beside it, not inside it
     if(!this.started){this.started=true;
       // the damage the tight parking spots did to his car is put right, once (2026-12-23)
@@ -215,6 +217,8 @@ export class Drive{
     if(P.act&&P.act.drive)P.act=null;this.put(owner,{garage:g,slot,area:'garage',x:null,z:null,yaw:0});this.show(false);return true;}
   // out of the garage onto the street at spot {x,z,yaw}, driving (main.js has already put him outdoors)
   driveOut(sp){const owner=this.who,c=this.garaged(owner);if(!c)return false;this.put(owner,{x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});return this.getIn({x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});}
+  // the trunk stands open as long as the menu about it does (lifeplay.js trunkMenu)
+  liftTrunk(dt){const m=this.meshes[this.who];if(!m||!m.userData.lift)return;const D=document.getElementById('dlg'),up=!!D&&D.style.display!=='none'&&!this.driving;this.atTrunk=(this.atTrunk||0)&&(up?.35:Math.max(0,this.atTrunk-dt));m.userData.lift(this.atTrunk>0?1:0,dt);}
   show(on){if(this.pedals)this.pedals.style.display=on?'flex':'none';if(this.btn)this.btn.classList.toggle('on',!!on);if(this.btn)this.btn.textContent=on?'🚗 Get out':'🚗 Car';}
   // ---- the on-screen parts: a 🚗 button in the top bar, and pedals + a wheel while driving (phones have no keys)
   ui(){const top=document.getElementById('top');if(!top)return;const b=document.createElement('button');b.id='bCar';b.textContent='🚗 Car';b.onclick=()=>this.toggle();top.appendChild(b);this.btn=b;
