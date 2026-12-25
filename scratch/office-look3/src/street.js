@@ -8,6 +8,7 @@
 //  - Every model is instanced: the full model within NEAR metres of the camera, its LOD further out; only the area he is in draws.
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
+import {signalSpot} from './signalSpot.js';
 import {levels,ready,tinyUrl} from './levels.js';
 import {STREET_GLB} from './streetCatalog.js';
 import {hillY} from './hills.js';
@@ -39,7 +40,7 @@ export class StreetKit{
         let base,road,e2,t2,lanes,lw,m2;
         if(g2){e2=g2.e;t2=g2.t;const s=g2.atA?g2.s+.6:g2.s-.6;base=e2.line.at(s);lanes=e2.t.lanes;lw=e2.t.lw;m2=e2.t.median/2;}   // far side: across the junction
         else{e2=g.e;t2=m;const s=g.atA?g.s+.3:g.s-.3;base=e2.line.at(s);lanes=g.e.t.lanes;lw=g.e.t.lw;m2=g.e.t.median/2;}           // a T: the near corner
-        const r=right(t2),hw=e2.hw,px=base[0]+r[0]*(hw+.9),pz=base[1]+r[1]*(hw+.9);
+        const spot=signalSpot(k,g,g2);t2=spot.t;const r=right(t2),hw=e2.hw,px=spot.x,pz=spot.z;
         const f=[-t2[0],-t2[1]],yaw=Math.atan2(f[0],f[1]);                                     // heads face the drivers coming in
         const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw+Math.PI);
         if(e2.t.style==='city')add('street_lamp',px,y0,pz,0,{meta:{lampDir:[-r[0],-r[1]]}});   // the same mast carries a street light: the middle of every crossing was black at night (2026-12-25)
@@ -72,7 +73,7 @@ export class StreetKit{
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
         // weathered zinc is a dull grey: as shiny as bare metal it mirrored the sky and every pole in town was baby blue (2026-12-25)
         if(p.mat.name==='galvanised'&&!p.mat.userData.zinc){p.mat.userData.zinc=1;p.mat.metalness*=.3;p.mat.roughness=Math.min(1,p.mat.roughness*1.35);p.mat.color.multiply(new THREE.Color('#c9c3b8'));}
-        if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
+        if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
         m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
         if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});

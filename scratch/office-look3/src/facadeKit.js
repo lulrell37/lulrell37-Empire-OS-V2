@@ -33,13 +33,20 @@ function frame(m){if(!m||m.userData.street||!/^kit_(fin|alu|bronze|spandrel)$/.t
   if(m.name==='kit_spandrel'){m.color.setRGB(.30,.31,.32);m.roughness=.22;}else{m.metalness=m.name==='kit_bronze'?.55:.22;if(m.name==='kit_alu')m.color.setRGB(.62,.62,.62);}
   const old=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular=mix(vec3(dot(reflectedLight.indirectSpecular,vec3(.3,.59,.11))),reflectedLight.indirectSpecular,.3)*.6;');};
   m.customProgramCacheKey=()=>key+'st';m.needsUpdate=true;return m;}
+// The stone's photo is one stained slab, and it came again on every storey: big dark blotches up a whole tower (2026-12-25). Its large stains are evened out against
+// a blurred copy of itself, its grain kept, and it is the pale limestone those buildings are painted as
+const stone=m=>m&&m.name==='paint_wall_stone'?even(m,1.75):m;
+export function even(m,gain=1,keep=.15){if(!m||m.userData.even||!m.map)return m;m.userData.even=true;const old=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+{float L=log2(float(textureSize(map,0).x));vec3 b=textureLod(map,vMapUv,max(L-3.,0.)).rgb,a=textureLod(map,vMapUv,L).rgb;diffuseColor.rgb*=mix(vec3(1.),a/max(b,vec3(.02)),${(1-keep).toFixed(2)});diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.7)*${gain.toFixed(2)}*vec3(1.07,1.,.89);}`);};
+  m.customProgramCacheKey=()=>key+'even'+gain+keep;m.needsUpdate=true;return m;}
 let kitP=null;
 // name -> [{geo, mat, key}]
 export function loadKit(){return kitP||(kitP=gltfLoader(mgr).loadAsync(KIT_URL).then(g=>{const out={};g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent&&n.parent!==g.scene)n=n.parent;const name=n.name||o.name;
     const geo=o.geometry,local=o.matrixWorld.clone();   // kept quantized; the node matrix goes into each instance
     for(const m of [].concat(o.material))if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;
-    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():name.startsWith('glass')?coatPane():roomPane()):frame(share(o.material));(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
+    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():name.startsWith('glass')?coatPane():roomPane()):stone(frame(share(o.material)));(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
   return out;}));}
 
 // a building's walls, tier by tier: which floors each shows and its four faces walked with the outside on their +z side

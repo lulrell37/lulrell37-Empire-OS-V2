@@ -74,10 +74,10 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   const CUT=new Map();for(const k of net.nodes)if(k.kind==='x'&&!k.legs.some(g=>g.e.t.style==='estate'))for(const g of k.legs)CUT.set(g.e.id+(g.atA?'a':'b'),g.atA?g.s+5.1:g.s-5.1);
   // per edge: paint, medians, suburb kerbs + sidewalks, country shoulders, lamp / palm spots
   for(const e of net.edges){const t=e.t,L=e.line,s0=e.s0,s1=e.s1;const lanesW=t.lanes*t.lw,m2=t.median/2,pa=Math.max(s0,CUT.get(e.id+'a')??s0),pb=Math.min(s1,CUT.get(e.id+'b')??s1);
-    if(t.style==='country'){strip(out.paint,L,s0,s1,-.08,.08,PAINT_Y,YELLOW,[3,6]);for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(e.hw-.35),sd*(e.hw-.2),PAINT_Y,WHITE);
+    if(t.style==='country'){strip(out.paint,L,pa,pb,-.08,.08,PAINT_Y,YELLOW,[3,6]);for(const sd of [1,-1]){strip(out.paint,L,pa,pb,sd*(e.hw-.35),sd*(e.hw-.2),PAINT_Y,WHITE);
         strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);}
       for(let s=s0+20;s<s1-10;s+=34)for(const sd of [1,-1])lampSpot(e,s,sd,e.hw+1.4);continue;}
-    if(t.style==='highway'){for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(m2+.29),sd*(m2+.41),PAINT_Y,YELLOW);strip(out.paint,L,s0,s1,sd*(m2+t.lw-.06),sd*(m2+t.lw+.06),PAINT_Y,WHITE,[3,9]);strip(out.paint,L,s0,s1,sd*(e.hw-.42),sd*(e.hw-.28),PAINT_Y,WHITE);
+    if(t.style==='highway'){for(const sd of [1,-1]){strip(out.paint,L,pa,pb,sd*(m2+.29),sd*(m2+.41),PAINT_Y,YELLOW);strip(out.paint,L,pa,pb,sd*(m2+t.lw-.06),sd*(m2+t.lw+.06),PAINT_Y,WHITE,[3,9]);strip(out.paint,L,pa,pb,sd*(e.hw-.42),sd*(e.hw-.28),PAINT_Y,WHITE);
         strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);for(let s=s0+18;s<s1;s+=36)lampSpot(e,s,sd,e.hw+t.shoulder-.2);}
       medianKerb(e,s0+4,s1,.3,1);medianKerb(e,s0+4,s1,-.3,-1);strip(out.medianTop,L,s0+4,s1,-.3,.3,LAND_Y,KERBTOP,null,3);continue;}
     if(t.style==='estate'){// Empire Hills' private roads: no paint, a granite-sett edge each side, a lamp every 38 m on alternate sides

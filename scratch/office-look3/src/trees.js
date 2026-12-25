@@ -146,7 +146,7 @@ export class NearTrees{
     const put=(name,a,area)=>{if(!WHOLE.has(name)||!url(NEAR_GLB(name)))return;let k=this.kinds.get(name);if(!k)this.kinds.set(name,k={list:[],parts:null,p:null,on:0,idle:0});
       for(let i=0;i<a.length;i+=5)k.list.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],area||(areaOf?areaOf(a[i],a[i+2]):null)]);};
     for(const [name,a] of placed)put(name,a);for(const [area,by] of fixed)for(const [name,a] of by)put(name,a,area);}
-  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;if(leaf&&/^palm_/.test(name))m.color.setRGB(1.75,1.6,1.45);
+  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;if(leaf&&/^palm_/.test(name))m.color.setRGB(2.15,1.75,2.);
         m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uR:NEAR[name].u,uT:WIND});
           s.vertexShader='uniform vec3 uEye;uniform float uR,uT;varying float vKeep;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 foot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;vKeep=smoothstep(uR-4.,uR,length(uEye.xz-foot.xz));
 vec4 mvPosition=modelMatrix*instanceMatrix*vec4(transformed,1.);{float h=max(0.,mvPosition.y-foot.y-1.5),t=uT+foot.x*.31+foot.z*.17;mvPosition.x+=(sin(t*.9)+.4*sin(t*2.3+mvPosition.y))*.0045*h;mvPosition.z+=cos(t*.7)*.0035*h;${leaf?'mvPosition.xyz+=normal*sin(uT*3.1+mvPosition.x*3.+mvPosition.z*2.)*.012;':''}}

@@ -4,6 +4,7 @@
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
 import {isDrawn} from './areas.js';
 import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {chapelItems} from './chapelLot.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
+import {even} from './facadeKit.js';
 import {roofItems} from './rooftops.js';import {ROOM_GLASS,roomGlass} from './windows.js';
 import {FRONTS_GLB} from './frontsCatalog.js';
 import {loadParts,unloadParts} from './homeModels.js';
@@ -31,7 +32,10 @@ const FAR_MAX={dt_grate:46,dt_bowl:90,dt_cafe:100,dt_post:90,ch_pew:70,ch_altar:
 // house fronts washed by street light and floodlights after dark: name of the paint → [how strong, colour of the light]. The paint's own photo carries it
 export const WASH=n=>/^bd_(white|pink|mint|sky|butter|peach|lilac|coral|aqua|sand)$/.test(n)?[.20,'#ffd9b0']:/^wy_(stone|dressed)/.test(n)?[.022,'#c9d2e6']:/^cd_wall/.test(n)?[.085,'#8fe6b4']:/^cd_(copper|coping)/.test(n)?[.06,'#a6e8c0']:null;
 // stone that reads blue under the open sky (its photo is a neutral grey): warmed to the limestone it is meant to be
-export const TONE={ch_stone:'#ffe3bd',ch_flags:'#ffeed6'};
+// the clubs' and the label's stone was one stained photo blown up over a whole wall: evened out on copies of their own (East Avenue keeps its look)
+const STONE={rs_wall_cast:1.22,rs_wall_col:1.18,rs_wall_pale:1.12},OWN=new Map();
+function ownStone(m){let c=OWN.get(m);if(!c){c=m.clone();c.onBeforeCompile=m.onBeforeCompile;const k=m.customProgramCacheKey;c.customProgramCacheKey=()=>k.call(m)+'nt';even(c,STONE[m.name],.3);OWN.set(m,c);}return c;}
+export const TONE={ch_stone:'#ffe3bd',ch_flags:'#ffeed6',hill_curtain:'#9c8f80'};
 export const GLOW={crown_board:[.12,.62],neon_rose:[.9,3.0],neon_gold:[.9,2.8],lit_bulb:[.5,2.8],ch_stained:[.95,-.7],ch_stained_out:[.10,1.15],rs_roomlit:[.02,1.15],rs_lampglass:[.12,3.2],rs_shoplight:[.9,2.6],rs_spot:[.1,3.2],rs_letters:[.15,1.8],rs_red:[.3,1.6],ap_lit:[.02,1.4],gt_lit:[.9,.5],gt_lit_cool:[.8,.4],gt_dim:[.25,.25],gt_neon_red:[3.4,0],gt_neon_green:[3,0],gt_neon_blue:[3.2,0],gt_neon_amber:[3,0],gt_lamp:[3.2,.6],gt_rose:[.8,.3],gt_rose_blue:[.8,.3],gt_rose_amber:[.9,.3],gt_clockface:[1.1,.4],gt_toxic:[2,.4],gt_red_lamp:[4,0],gt_searchlight:[4,0],mr_fire:[2.2,3.4],mr_coal:[1.2,2.2],cd_fire:[.6,3.4],cd_coal:[.6,2.6],cd_ghost:[.6,3.2],neon_teal:[.7,3.1],neon_amber:[.7,3],neon_violet:[.7,3.1],hill_room:[.05,.85],hill_room_dark:[.02,.4],wy_glass_lit:[.05,.62],wy_lantern:[.5,2.4],wy_sign:[.10,1.15],warm_light:[.5,2.2],marquee_bulb:[.5,2.6],neon_pink:[.75,3.2],warm_lightbox:[.55,1.5],neon_blue_globe:[.35,2.8],lat_window:[.05,1.25],uni_window_lit:[.05,1.25],uni_pane_dim:[.02,.12],warm_dial:[.35,1.5],lat_stained:[.12,1.1],lat_stained_gold:[.12,1.2],lat_flame:[.45,3.4],field_white:[.4,3.4],field_blue:[.3,3.2],field_red:[.7,3],neon_red_tail:[.8,3],neon_green_nav:[.8,3],term_glass_lit:[.02,.7],sign_gold_lit:[.03,1.5]};
 const PAINT=/^(lat_(lime|ochre|rose|sage|far_lat_\w+)|port_box)$/,white=new THREE.Color(1,1,1),paint=new THREE.Color();   // stucco: one model, each house its own colour (it.tint)
 // the buildings' fronts and the stands: where each stands, the way it faces, and (amenities.js) the plain rectangle he can't walk through
@@ -79,10 +83,10 @@ export class FrontsKit{
       for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
       d.nearOk=d.impOk=false;}}
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;const photo=kind==='imp'&&!gl.tiny;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};if(/^nt_/.test(id)&&STONE[n]&&p.mat.map)p={...p,mat:ownStone(p.mat)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);
         if(G&&!this.glow.has(p.mat)){this.glow.set(p.mat,G);this.night(this.k);}
         {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
-        if(n==='rs_glass'){p.mat.transparent=true;p.mat.opacity=.2;p.mat.depthWrite=false;p.mat.envMapIntensity=1.6;}if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}
+        if(n==='rs_glass'){p.mat.transparent=true;p.mat.opacity=.2;p.mat.depthWrite=false;p.mat.envMapIntensity=1.6;}if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}if(n==='hill_curtain')p.mat.envMapIntensity=.3;   // a curtain hangs in a room, not under the open sky; and clear glass shows what is behind it, not a sheet of blue
         if(n==='hill_water'||n==='hill_fall'){p.mat.transparent=true;p.mat.opacity=n==='hill_water'?.66:.42;p.mat.depthWrite=false;p.mat.side=THREE.DoubleSide;}
         if(/canvas_|dune_blade|leaf|petal|frond/.test(n)&&p.mat.side!==THREE.DoubleSide){p.mat.side=THREE.DoubleSide;p.mat.needsUpdate=true;}   // a leaf is seen from both sides
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!GLOW[n]&&n!=='clear_pane'&&n!=='rs_glass'&&!/^hill_(water|fall)/.test(n)&&!(thin&&kind!=='near');m.receiveShadow=true;m.frustumCulled=false;

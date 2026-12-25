@@ -23,6 +23,9 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 - **Since (2026-12-25 evening):** centre / lane / parking lines end at the stop line, not through the crosswalks; the one pair of overlapping crosswalks (-50,-100) parted (`laid`, roadmesh.js; check: `node out/dt/paint.mjs`,
   which still lists four highway / country junctions outside the city); leaves greener (trees.js); far glass towers no longer white (windows.js). SEEN GOOD: corner A1 by day. Not seen yet: the skewed corner, the building by (138,-22), nights.
   Memory: never `find /` here (1.4 GB of kernel memory stayed taken, and the browser hit its guard); then use `TEXMAX=256 W=800 H=450 node live.mjs`, one or two views a browser.
+- **Later the same evening, all SEEN GOOD in pictures (w1-w5):** all 12 corners by day, six by night. Signal masts no longer stand in the road at sharp corners (`signalSpot.js`, check `node out/dt/poles.mjs`: 123 poles, 0 bad); highway
+  crosswalks clean too; stained stone evened out (`even`, facadeKit.js; the clubs' and label's in fronts.js `ownStone`); curtains hang in folds (weather.js `drape`); place names show only within 42 m (main.js `nearTags`); The Velvet Crown's
+  back wall has its own lit board (`clubSign.js`). LEFT: out/dt/tests.sh on this build, test-glow, sharp AA=1 pictures, grade, Drive, tell him.
 - **Then, in order:** (1) `node live.mjs` / `./dtre.sh`, then the same views: out/dt/s1.json (12 corners), 3-4 views a browser: more trips the 1500 MB memory guard. (2) The blotchy dark grey building by
   (138,-22): look close, clean its wall. (3) Overlapping zebras at the skewed corner by (-56,-94). (4) Night views of the same corners. (5) Grade; fix to A+; AA=1 pictures to Drive, tell him.
   (6) Tests on the final build: `out/dt/tests.sh` (street, minimap, solid, facades, fronts, night, traffic, areas, open; NONE run on this build; the three open-road drives failed before),

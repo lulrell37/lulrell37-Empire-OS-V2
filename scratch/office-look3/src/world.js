@@ -12,7 +12,7 @@ import {buildNet,TYPES,onRoad,nearestEdge} from './roads.js';import {wayneY} fro
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
 import {rsRoad,rsWalk,rsKerb} from './kerbs.js';import {planDowntown} from './downtownPlan.js';import {buildDowntownGround} from './downtownGround.js';
-import {FacadeKit,towerSkins} from './facadeKit.js';
+import {FacadeKit,towerSkins} from './facadeKit.js';import {buildClubSign} from './clubSign.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {rsStreet,rsNav,rsPosts,onRS,buildRealStreet,wornPaint,dressCity} from './realStreet.js';import {Neighborhood} from './houses.js';import {venueLots,venueProps,onLate,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
@@ -375,5 +375,5 @@ export function buildWorld(scene,mobile,quality=1){
   out.winMats=[mats.glass,mats.brick,mats.concrete,winGlass];
   out.airport=buildAirport(scene,out);out.street.lamps.push(...airportLamps());out.westgate=buildWestgate(scene);out.street.lamps.push(...westgateLamps());out.university=buildUniversity(scene);out.hillsHomes=buildHillsHomes(scene);out.street.lamps.push(...universityLamps());out.port=buildPort(scene);out.street.lamps.push(...portLamps());out.lakeside=buildLakeside(scene);out.street.lamps.push(...lakesideLamps());out.fort=buildFort(scene);out.street.lamps.push(...fortLamps());out.latveria=buildLatveriaLand(scene);out.gotham=buildGotham(scene,{low:mobile});out.beachfront=buildBeachfront(scene,{low:mobile});out.street.lamps.push(...beachLamps());out.bay=buildBay(scene,wt,water.material,mats);
   out.edges=buildEdges(scene);
-  out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});
+  out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});buildClubSign(scene,SHADOWS);
   return out;}
