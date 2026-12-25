@@ -36,6 +36,8 @@ export function dressCity(net,bad){DRESS.length=0;const h=(a,b)=>{const v=Math.s
         else if(w===3)for(let i=0;i<2+Math.floor(h(s,7)*2);i++)put('rs_scooter',s2+i*.75,e.hw+.95,P/2+.2+h(s+i,5)*.4,{post:.22});else put('rs_planter',s2,e.hw+1.05,h(s,9)*6.28,{s:.94+.12*h(s,n),post:.62});
         if(h(s,11+sd)<.7)put('rs_litter',s+4+h(s,2)*9,e.hw-.22,0,{y:ROAD+.012});if(h(s,13+sd)<.35)put('rs_litter',s+3+h(s,4)*14,e.hw+t.walk+.2,0);
         if(sd>0&&h(s,17)<.8)put('rs_manhole',s+h(s,19)*20,(t.median/2||0)+t.lw*(.5+(h(s,21)<.5?0:t.lanes>1?1:0)),h(s,23)*6,{y:ROAD+.008-.062,flush:true});}}});
+  // the covers in the middle of every crossing, each a little off the wheel tracks
+  net.nodes.forEach((k,i)=>{if(k.kind!=='x'||!k.signal||!k.legs.some(g=>g.e.t.style==='city'))return;const c=k.c||[k.x,k.z];for(const [q,r] of [[0,2.2],[1,4.4]]){const a=h(i,q+31)*6.28,X=c[0]+Math.cos(a)*r,Z=c[1]+Math.sin(a)*r;if(!inRS(X,Z,3))DRESS.push({id:'rs_manhole',x:X,y:ROAD+.008-.062,z:Z,yaw:a,flush:true});}});
   return DRESS.length;}
 export function realStreetItems(){const o=[...DRESS,{id:'rs_east',x:100,y:y0-.004,z:-75,yaw:0},{id:'rs_west',x:100,y:y0-.004,z:-75,yaw:0}];
   for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6],[106.5,-57.2]])o.push({id:'rs_lamp',x,y:y0,z,yaw:P/2,post:.24});
@@ -60,7 +62,7 @@ export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=
   name(mk(land,surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)})),'rs-walk');
   name(mk(road,surface('rs_road',{envMapIntensity:.5,normalScale:1.25,color:new THREE.Color(1.8,1.8,1.82)})),'rs-road');
   // ---- kerb and gutter: one swept section round every land edge. u runs along it, so the slab photo's joints fall every 1.5 m
-  const kerb=new Batch(),yel=new Batch(),SEC=[[-.17,LAND+.003],[-.022,LAND+.003],[-.006,LAND-.003],[.002,LAND-.02],[.018,ROAD+.014],[.024,ROAD+.010],[.40,ROAD+.004]],kc=col('#ffffff'),dk=col('#55524e'),yc=col('#e0a92c');
+  const kerb=new Batch(),yel=new Batch(),SEC=[[-.17,LAND+.003],[-.022,LAND+.003],[-.006,LAND-.003],[.002,LAND-.02],[.018,ROAD+.014],[.024,ROAD+.010],[.40,ROAD+.004]],kc=col('#ffffff'),dk=col('#a39f98'),yc=col('#e0a92c');
   const inside=(p,polys)=>polys.some(poly=>{let c=false;for(const r of poly)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;});
   const sweep=(b,run,sec,color,lift,uvy)=>{let u=0;for(let i=0;i<run.length-1;i++){const A=run[i],B=run[i+1],L=Math.hypot(B.p[0]-A.p[0],B.p[1]-A.p[1]);
       for(let k=0;k<sec.length-1;k++){const [o0,h0]=sec[k],[o1,h1]=sec[k+1],q=(V,o,h)=>[V.p[0]+V.n[0]*o,h+lift,V.p[1]+V.n[1]*o],a=q(A,o0,h0),c=q(B,o0,h0),d=q(B,o1,h1),e=q(A,o1,h1);

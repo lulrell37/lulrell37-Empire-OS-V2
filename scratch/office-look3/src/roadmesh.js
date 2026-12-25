@@ -109,6 +109,17 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
       const sd=g.atA?-1:1,sl=sAt(4.6);strip(out.paint,e.line,Math.min(sl,sAt(5.1)),Math.max(sl,sAt(5.1)),sd>0?m2+.1:-(m2+t.lanes*t.lw),sd>0?m2+t.lanes*t.lw:-(m2+.1),PAINT_Y+.001,WHITE);
       out.stops.push({node:k.id,edge:e.id,s:sl,side:sd});
       if(k.signal)out.signals.push({node:k.id,edge:e.id,at:offAt(e,sAt(5.6),sd*(e.hw+.9)),face:mul(g.t,1),side:sd});}}
+  // what a real signalled crossing carries besides its zebras (2026-12-25: they were wide bare asphalt): the centre line and lane lines carried across in short
+  // dashes, and the sensor loops cut into each lane behind the stop line and sealed with tar
+  for(const k of net.nodes){if(k.kind!=='x'||!k.signal)continue;const TAR=col('#1b1b1c'),L4=k.legs;
+    for(const g of L4){const e=g.e,t=e.t,m2=t.median/2,sAt=s=>g.atA?g.s+s:g.s-s,sd=g.atA?-1:1;
+      for(let q=0;q<t.lanes;q++){const c=sd*(m2+t.lw*(q+.5)),y=PAINT_Y-.002;for(const s0 of [6.6,9.6]){const a=Math.min(sAt(s0),sAt(s0+1.9)),b=Math.max(sAt(s0),sAt(s0+1.9));
+          strip(out.paint,e.line,a,b,c-.92,c-.89,y,TAR);strip(out.paint,e.line,a,b,c+.89,c+.92,y,TAR);strip(out.paint,e.line,a,a+.03,c-.92,c+.92,y,TAR);strip(out.paint,e.line,b-.03,b,c-.92,c+.92,y,TAR);}
+        const o0=sd*(m2+t.lanes*t.lw)+sd*.4;strip(out.paint,e.line,sAt(8.5)-.015,sAt(8.5)+.015,Math.min(c,o0),Math.max(c,o0),y,TAR);}
+      // straight over to the leg opposite: one side of each pair draws it
+      const w=L4.find(h=>h!==g&&h.t[0]*g.t[0]+h.t[1]*g.t[1]<-.94);if(!w||L4.indexOf(w)<L4.indexOf(g)||w.e.t.lanes!==t.lanes||w.e.t.median!==t.median)continue;
+      const p=e.line.at(g.s),q=w.e.line.at(w.s),D=Math.hypot(q[0]-p[0],q[1]-p[1]);if(D<6)continue;const u=mul(sub(q,p),1/D),n=[-u[1],u[0]],dash=(o,W0,C,on,off)=>{for(let s=.6;s<D-.6;s+=on+off){const a=add(p,mul(u,s)),b=add(p,mul(u,Math.min(D-.4,s+on))),A=add(a,mul(n,o-W0)),B=add(a,mul(n,o+W0)),E=add(b,mul(n,o+W0)),F=add(b,mul(n,o-W0));triUp(out.paint,[A,B,E],PAINT_Y,4,C);triUp(out.paint,[A,E,F],PAINT_Y,4,C);}};
+      for(let i=1;i<t.lanes;i++)for(const s of [1,-1])dash(s*(m2+i*t.lw),.05,WHITE,.6,1.8);if(t.median<.5)dash(0,.05,YELLOW,.6,1.8);}}
   // roundabout islands: raised, grass, kerbed; the spot for a fountain / big palm at the centre
   for(const k of net.nodes){if(k.kind!=='ring')continue;const ring=circle(k.c,k.r0,48);if(Math.abs(k.c[0])<200&&k.c[1]>-200&&k.c[1]<77)for(let q=0;q<4;q++){const w=q*Math.PI/2+Math.PI/4;out.lamps.push({x:k.c[0]+Math.cos(w)*(k.r0-.9),z:k.c[1]+Math.sin(w)*(k.r0-.9),dir:[Math.cos(w),Math.sin(w)],edge:null,style:'city'});}fillPolys(out.medianTop,[[ring]],LAND_Y+.05,3,GRASS);
     sweepKerb(out.kerb,ring.slice(0,-1).map(p=>{const n=sub(p,k.c),l=Math.hypot(n[0],n[1]);return {p,n:mul(n,1/l)};}),LAND_Y+.05,ROAD_Y,true);

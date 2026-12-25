@@ -66,17 +66,19 @@ vec4 wAcross(vec3 at,vec3 r){r=normalize(r);bool zx=abs(r.x)>abs(r.z);float dm=m
  col=mix(col,vec3(.16)*(1.-wNight)+.02,1.-smoothstep(-.5,1.,p.y));return vec4(col,hide);}
 // k = how much of a mirror this glass is head on
 vec3 wMirror(vec3 sky,vec3 n,vec3 at,vec3 k){vec3 v=normalize(at-cameraPosition);float c=clamp(-dot(v,n),0.,1.);vec3 F=k+(1.-k)*pow(1.-c,5.);vec4 b=wAcross(at,reflect(v,n));
- sky=mix(sky,vec3(dot(sky,vec3(.3,.59,.11)))*vec3(.97,1.,1.04),.5)*mix(1.55,1.,wNight);return mix(sky,b.rgb*F,b.a);}
+ sky=mix(sky,vec3(dot(sky,vec3(.3,.59,.11)))*vec3(.97,1.,1.04),.5)*mix(1.02,1.,wNight);return mix(sky,b.rgb*F,b.a);}
 `;
 const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
 // (merge.js draws them in one batch: there the room's number is the copy's colour and its turn is in the batch's own matrix. Until 2026-12-25 neither
 // was read, so most windows downtown looked at the wrong wall of the wrong room: plain grey glass)
 // kit panes: uv = the place in the bay, the instance colour = (place along the wall, floor, building number)
 const COAT=new THREE.Color(.19,.235,.265);   // what a coated pane throws back straight on
+// (a glTF counts v from the top. Until 2026-12-25 nobody turned it back, so every pane by the street looked into its room upside down: clothes hung
+// from the ceiling over a blown-up blank wall)
 function pane(shop,coat=false){load();const m=new THREE.MeshStandardMaterial(coat?{color:COAT,roughness:.04,metalness:1,envMapIntensity:1}:{color:0x07090b,roughness:.045,metalness:0,envMapIntensity:1.3});m.name=shop?'kit_shop':coat?'kit_coat':'kit_room';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;').replace('#include <color_vertex>','#if defined(USE_BATCHING)\nwId=batchTint();\n#elif defined(USE_INSTANCING_COLOR)\nwId=instanceColor;\n#else\nwId=vec3(1.);\n#endif')
-      .replace('#include <begin_vertex>','wUv=uv;\n#if defined(USE_BATCHING)\nwN=mat3(modelMatrix)*mat3(batchingMatrix)*normal;\n#elif defined(USE_INSTANCING)\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
+      .replace('#include <begin_vertex>','wUv=vec2(uv.x,1.-uv.y);\n#if defined(USE_BATCHING)\nwN=mat3(modelMatrix)*mat3(batchingMatrix)*normal;\n#elif defined(USE_INSTANCING)\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;'+LOOK).replace('#include <color_fragment>','')
       .replace('#include <emissivemap_fragment>',`{vec3 n=normalize(vec3(wN.x,0.,wN.z)),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
 wCoat=${coat?'1.':'0.'};vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);
@@ -127,7 +129,7 @@ vec3 kc=textureGrad(kCol,at,dx,dy).rgb;skR=textureGrad(kRwp,at,dx,dy).rgb;skN=te
 vec2 pz=vec2(textureSize(kRwp,0).xy);vec2 px=dx*max(1.,1./max(1e-5,length(dx*pz))),py=dy*max(1.,1./max(1e-5,length(dy*pz)));vec3 pt=vec3(0.);
 for(int i=0;i<4;i++){vec2 o=i==0?vec2(.125,.375):i==1?vec2(-.375,.125):i==2?vec2(.375,-.125):vec2(-.125,-.375);
 float pb=texelFetch(kRwp,ivec3(ivec2(clamp(skF+px*o.x+py*o.y,0.,.9999)*pz),int(at.z)),0).b;pt+=.25*(pb<.33?mix(vec3(1.),vTrim,pb*3.):pb<.66?mix(vTrim,vAcc,pb*3.-1.):mix(vAcc,vColor,pb*3.-2.));}
-diffuseColor.rgb=kc*pt;
+diffuseColor.rgb=kc*pt;if(lay>${(LAYER.glass_shop-.5).toFixed(1)})diffuseColor.rgb*=vTrim;   // the curtain wall's frames in their own finish
 
 float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007,.009,.011),gl);skQ=vec3(gl,skI);skG=step(${(LAYER.glass_bay-.5).toFixed(1)},fS.y)*gl*step(.5,skI.y+step(fS.x,-.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.235,.265),skG);`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(skR.r,.05,skQ.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=skG;')

@@ -4,7 +4,7 @@
 // lawns, raised beds with trees, news kiosks, bollard lights, iron grates round the street trees. Doors, crossings and the ways to them stay open.
 // Models: tools/city/downtown.py. downtownGround.js draws the ground and the water.
 import {nearestEdge,onRoad,polygonClipping} from './roads.js';
-import {lotGap,hash,plant,have,SPREAD,treesPlaced} from './trees.js';
+import {lotGap,hash,plant,plantFixed,have,SHRUBS,SPREAD,treesPlaced} from './trees.js';
 import {inRS,dressed} from './realStreet.js';
 import {WAYS} from './highways.js';import {planPark} from './cityPark.js';
 const Y=.158,X0=-200,Z0=-200,W=400,H=278,BOX=[-200,-200,200,77.4];
@@ -59,6 +59,8 @@ export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items'
     shut(x,z,yaw,w,d,1.5);}
   // ---- the roundabout's fountain, on its island (world.js leaves the middle palm out), lit from its own floor
   for(const k of net.nodes)if(k.kind==='ring'&&Math.abs(k.c[0])<150&&k.c[1]>0&&k.c[1]<77&&k.r0>8){const [x,z]=k.c,y=Y+.04;put('dt_fountain',x,z,0,{y});DT.fountains.push({x,y,z});
+    // low planting between the palms: clipped mounds and flowers in six drifts, the views across left open
+    {const L=SHRUBS.filter(have),r1=k.r0-1.5;if(L.length&&r1>6.5)for(let q=0;q<6;q++){const mid=q*Math.PI/3+.3;for(let i=0;i<9;i++){const a=mid+(hash(q,i,61)-.5)*.62,r=6.1+(r1-6.1)*hash(q,i,62);plantFixed('city',L[q%L.length],x+Math.cos(a)*r,z+Math.sin(a)*r,.45+.4*hash(q,i,63),y-.05);}}}
     for(let q=0;q<6;q++){const a=q*Math.PI/3;DT.lights.push({p:[x+Math.cos(a)*3.0,y+.95,z+Math.sin(a)*3.0],i:4.5,R:6,c:[1,.80,.54]});}
     for(let q=0;q<3;q++){const a=q*Math.PI*2/3;DT.lights.push({p:[x+Math.cos(a)*1.5,y+2.9,z+Math.sin(a)*1.5],i:2.6,R:4.5,c:[1,.82,.58]});}}
   // ---- raised beds with a tree, a bench or a light by them

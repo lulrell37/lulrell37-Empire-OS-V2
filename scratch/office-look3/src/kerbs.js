@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {col} from './util.js';
 import {surface} from './pbr.js';
-const STONE=col('#ffffff'),WET=col('#55524e');
+const STONE=col('#ffffff'),WET=col('#a39f98');
 // the section: [out from the edge toward the road, height]; h = the height of the land behind it, y = the road
 const sec=(h,y)=>[[-.17,h+.003],[-.014,h+.003],[.004,h-.02],[.022,y+.012],[.40,y+.004]];
 // run: [{p:[x,z], n:[x,z] unit toward the road}]; one strip a face, u along the run so the slab joints fall every 1.5 m

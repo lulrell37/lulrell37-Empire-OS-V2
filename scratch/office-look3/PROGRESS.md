@@ -3,14 +3,29 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
-**The newest "Next step" is the first one below (2026-12-25 night).**
+**The newest "Next step" is the first one below (2026-12-25, streets and buildings).**
 
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
-## Next step (NEWEST, 2026-12-25 night): DOWNTOWN, outside and in, then Westgate mall. One area at a time; people wait
+## Next step (NEWEST, 2026-12-25, saved at his "save your place we'll continue later"): DOWNTOWN STREETS AND BUILDINGS to an A+
+- **HIS ORDER: "yes finish downtown streets and buildings to an A+".** Streets and buildings only until then. **Show him pictures of each finished place (Drive > "Claude code", real jpg:
+  `disableConversionToGoogleType: true`) BEFORE starting the next one** ("i havent seen any completed pictures of anything"). Sent 2026-12-25: "Downtown outside - DAY / NIGHT (Dec 25).jpg",
+  taken before the fixes below; my grade then A-.
+- **Done and seen in pictures (s3, s4):** rooms and shops by the street were upside down (`pane()` in windows.js: glTF v runs from the top), now right; curtain-wall frames are painted metal
+  in a finish per building (`frame()` facadeKit.js, `FIN` world.js), no longer bright blue; road photo without its three dark patches (`rs_tex.py -- road`, baked and added);
+  signalled crossings carry guide dashes, sensor loops and manhole covers (roadmesh.js, realStreet.js); glass mirrors less sky.
+- **Written, NOT looked at yet:** pale gutters (`WET` kerbs.js, `dk` realStreet.js), coated glass darker and the far towers' frames mirroring grey instead of sky (`skM`, windows.js; the seam
+  where the modelled floors end was plain); more and bigger fallen leaves, lamps never on a bench (cityPark.js), roundabout shrubs off the kerb (downtownPlan.js).
+  dist/city holds this code (js a/2d8f66857f759be9.js).
+- **Then, in order:** (1) `node live.mjs` / `./dtre.sh`, then the same views: out/dt/s1.json (12 corners), 3-4 views a browser: more trips the 1500 MB memory guard. (2) The blotchy dark grey building by
+  (138,-22): look close, clean its wall. (3) Overlapping zebras at the skewed corner by (-56,-94). (4) Night views of the same corners. (5) Grade; fix to A+; AA=1 pictures to Drive, tell him.
+  (6) Tests on the final build: `out/dt/tests.sh` (street, minimap, solid, facades, fronts, night, traffic, areas, open; NONE run on this build; the three open-road drives failed before),
+  test-glow.mjs with a live browser, the node checks. (7) Public insides downtown (Crown, Afterglow, label, office), then Westgate mall. Nothing is published.
+
+## Next step (before that, 2026-12-25 night): DOWNTOWN, outside and in, then Westgate mall. One area at a time; people wait
 - **HIS ORDER, 2026-12-25: "dont do insides of homes".** No rooms of the penthouse, apartments or houses, in downtown or any later area. Outsides, and insides of PUBLIC places (clubs, label, office, mall, shops), still count.
 - **New downtown ground plan** (`src/downtownPlan.js`, `src/downtownGround.js`, models `tools/city/downtown.py` = `dt_*`): yards paved block by block, brick kerb strips, pocket
   parks (falling water, cafe tables, umbrellas, bulb strings), raised beds, iron grates, shade trees on half the streets. East Avenue's bare sides are kit fronts; glass mirrors

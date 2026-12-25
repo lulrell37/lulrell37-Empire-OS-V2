@@ -159,24 +159,24 @@ def road():
     nb = tile(ph('worn_asphalt', 'nor_gl'), 4)
     g = a * .45 + a2 * .55                                      # aggregate only: no scan's own crack may show four times
     big, mid = fn(1.9, 51, lo=0), fn(1.2, 52, lo=5)
-    crk = cracks(8, 53, .9, 2.2, 260, .30)
+    crk = cracks(5, 53, .8, 1.7, 200, .30)
     fine = cracks(26, 54, .5, 1.0, 60, .5)
     seal = blur(cracks(3, 55, 3.2, 5.0, 230, .22, .004), 1.2)
     seal = st(.35, .6, seal + (fn(.9, 56, lo=12) - .5) * .35)
     patch = np.zeros((N, N), np.float32)
-    for x, y, w, h2 in ((.12, .2, .16, .28), (.62, .66, .24, .13), (.70, .08, .09, .19)):
+    for x, y, w, h2 in ():
         d = np.maximum(np.abs(((U - x + .5) % 1) - .5 - w / 2) - w / 2, np.abs(((V - y + .5) % 1) - .5 - h2 / 2) - h2 / 2) + (mid - .5) * .006
         patch = np.maximum(patch, 1 - st(-.002, .002, d))
     rim = np.clip(blur(patch, 5) * (1 - patch) * 3, 0, 1)
     oil = blobs(34, .03 * px, .17 * px, 57, .9) * st(.25, .7, fn(1.2, 58, lo=5))
     l = ((g - 1) * 1.5 + 1) * (.74 + .52 * big) * (.90 + .2 * mid)
     l = l * (1 - .32 * patch) * (1 - .34 * rim)
-    l *= (1 - .75 * crk) * (1 - .5 * fine) * (1 - .52 * oil)
+    l *= (1 - .6 * crk) * (1 - .5 * fine) * (1 - .52 * oil)
     l = l * (1 - seal * .8) + seal * .8 * .42
-    base = np.array([.205, .200, .192], np.float32)
+    base = np.array([.198, .200, .201], np.float32)
     col = base * l[..., None]
     dust = st(.55, .95, big * .5 + mid * .5)[..., None] * .22
-    col = col * (1 - dust) + np.array([.30, .275, .24], np.float32) * lum(a[..., None].repeat(3, -1))[..., None] * dust
+    col = col * (1 - dust) + np.array([.285, .275, .26], np.float32) * lum(a[..., None].repeat(3, -1))[..., None] * dust
     h = -crk * .9 - fine * .4 + seal * .35 + patch * .12
     rough = .88 - .30 * oil - .34 * seal - .06 * patch + .05 * crk
     save(f'{SURF}/rs_road', col, relief(nb, h, 4, 1.25), rough)

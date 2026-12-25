@@ -26,14 +26,20 @@ export function pieceFor(st,kind,f,i,n,h){const V=VARIANTS[st]||{shop:[st+'_shop
   if(kind==='shop')return V.shop[h%V.shop.length];const B=V.bay,L=B.length;if(L<2)return B[0];
   switch((h>>>4)%4){case 0:return B[0];case 1:return B[(i+f)%L];case 2:return B[(f+(h>>>8))%L];
     default:return (i===0||i===n-1)?B[1+((h>>>8)%(L-1))]:B[0];}}
-const PAINT=n=>{n=(n||'').toLowerCase();return n.startsWith('paint_wall')?'wall':n.startsWith('paint_accent')?'acc':n.startsWith('paint_trim')?'trim':null;};
+const PAINT=n=>{n=(n||'').toLowerCase();return n==='kit_fin'||n==='kit_spandrel'?'trim':n.startsWith('paint_wall')?'wall':n.startsWith('paint_accent')?'acc':n.startsWith('paint_trim')?'trim':null;};
+// The curtain walls' metal is painted, as it is on real ones: charcoal, bronze, champagne or black by building. Bare polished metal gave back nothing but the
+// open sky, so every such building was bright blue (2026-12-25). What little it does mirror is a street, dimmer and greyer than the sky
+function frame(m){if(!m||m.userData.street||!/^kit_(fin|alu|bronze|spandrel)$/.test(m.name||''))return m;m.userData.street=true;
+  if(m.name==='kit_spandrel'){m.color.setRGB(.30,.31,.32);m.roughness=.22;}else{m.metalness=m.name==='kit_bronze'?.55:.22;if(m.name==='kit_alu')m.color.setRGB(.62,.62,.62);}
+  const old=m.onBeforeCompile,key=m.customProgramCacheKey();m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular=mix(vec3(dot(reflectedLight.indirectSpecular,vec3(.3,.59,.11))),reflectedLight.indirectSpecular,.3)*.6;');};
+  m.customProgramCacheKey=()=>key+'st';m.needsUpdate=true;return m;}
 let kitP=null;
 // name -> [{geo, mat, key}]
 export function loadKit(){return kitP||(kitP=gltfLoader(mgr).loadAsync(KIT_URL).then(g=>{const out={};g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent&&n.parent!==g.scene)n=n.parent;const name=n.name||o.name;
     const geo=o.geometry,local=o.matrixWorld.clone();   // kept quantized; the node matrix goes into each instance
     for(const m of [].concat(o.material))if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;
-    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():name.startsWith('glass')?coatPane():roomPane()):share(o.material);(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
+    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():name.startsWith('glass')?coatPane():roomPane()):frame(share(o.material));(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
   return out;}));}
 
 // a building's walls, tier by tier: which floors each shows and its four faces walked with the outside on their +z side
@@ -81,7 +87,7 @@ export function towerSkins(jobs){const P=[],N=[],U=[],C=[],S=[],F=[],A=[],T=[],I
         if(nf>lo)q(.3,L-.3,yl,H,0,n,lo,nf,body);
         if(nf>f0){q(-OUT,.3,y0,H,0,1,f0,nf,cor);q(L-.3,L+OUT,y0,H,0,1,f0,nf,cor);
           const a=pt(0,0),b=pt(L,0);core.quad([a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],H,b[1]],[a[0],H,a[1]],wx,0,wz,0,0,1,1,dark);}
-        if(!job.noTop){const c=1.2,tc=(st==='brick'?trim:st==='deco'||st==='modern'?wall:W).clone().multiplyScalar(.62);q(-OUT,L+OUT,H,H+c,0,n,0,c/FLOOR,[-1,LAYER[st+'_cornice'],1,0]);
+        if(!job.noTop){const c=1.2,tc=(st==='brick'||st==='glass'?trim:wall).clone().multiplyScalar(.62);q(-OUT,L+OUT,H,H+c,0,n,0,c/FLOOR,[-1,LAYER[st+'_cornice'],1,0]);
           const a=pt(-OUT,OUT),b=pt(L+OUT,OUT),g=pt(-OUT,-.3),d=pt(L+OUT,-.3);cap.quad([a[0],H+c,a[1]],[b[0],H+c,b[1]],[d[0],H+c,d[1]],[g[0],H+c,g[1]],0,1,0,0,0,1,1,tc);
           cap.quad([d[0],H-.05,d[1]],[g[0],H-.05,g[1]],[g[0],H+c,g[1]],[d[0],H+c,d[1]],-wx,0,-wz,0,0,1,1,tc);}
         else{const a=pt(-OUT,OUT),b=pt(L+OUT,OUT),g=pt(-OUT,-.1),d=pt(L+OUT,-.1);cap.quad([a[0],H,a[1]],[b[0],H,b[1]],[d[0],H,d[1]],[g[0],H,g[1]],0,1,0,0,0,1,1,dark);}
