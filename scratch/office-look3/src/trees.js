@@ -45,7 +45,8 @@ export function gapTo(lots,x,z,max=14){let g=max;for(const l of lots){if(x<l.x0-
 // free(x,z): ground a tree may be moved onto (not a road); it moves at most 4 m, then is fitted
 export function fitTrees(lots,free=()=>false){const out={checked:0,moved:0,swapped:0,smaller:0,removed:0},next=[];
   for(const [name,a] of placed){const keep=[];for(let i=0;i<a.length;i+=5){let [x,y,z,h,rot]=a.slice(i,i+5),nm=name;out.checked++;let g=gapTo(lots,x,z)-.25;
-      if(crown(nm,h)>g){const need=crown(nm,h);let b=null;
+      const bedded=y>.45&&y<.7&&Math.abs(x)<200&&z>-200&&z<77;   // a tree in a raised bed stays in it and grows smaller: moved, it hung in the air over the pavement
+      if(!bedded&&crown(nm,h)>g){const need=crown(nm,h);let b=null;
         for(let d=.8;d<=4&&!(b&&b[2]>=need);d+=.8)for(let k=0;k<12;k++){const px=x+Math.cos(k*Math.PI/6)*d,pz=z+Math.sin(k*Math.PI/6)*d;if(!free(px,pz))continue;const q=gapTo(lots,px,pz)-.25;if(q>(b?b[2]:g)+.15)b=[px,pz,q];}
         if(b){[x,z,g]=b;out.moved++;}}
       if(crown(nm,h)>g){if(g<=.5){out.removed++;continue;}

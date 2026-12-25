@@ -96,6 +96,7 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
       if(t.style==='suburb'){// low kerb, grass verge, sidewalk
         kerbRun(e,s0,s1,sd);const w0=e.hw+(t.verge||1.2),w1=w0+t.walk;strip(out.walk,L,s0,s1,sd*w0,sd*w1,.045,WALK,null,6);}
       for(let s=s0+12;s<s1-8;s+=t.style==='suburb'?32:26)lampSpot(e,s,sd,e.hw+(t.style==='suburb'?.6:.7));
+      if(t.style==='city'&&s0+12>=s1-8&&s1-s0>9)lampSpot(e,(s0+s1)/2,sd,e.hw+.7);   // a short block had none at all: black at night round the roundabout (2026-12-25)
       if(t.style==='city')for(let s=s0+6;s<s1-5;s+=12)out.palms.push([...offAt(e,s,sd*(e.hw+t.walk-1.1)),'street']);}}
   // junctions: zebra crossings and stop lines on every leg, signals where the node has them
   for(const k of net.nodes){if(k.kind!=='x'||k.legs.some(g=>g.e.t.style==='estate'))continue;const city=k.legs.some(g=>g.e.t.style==='city');   // a private road's junction has no markings
@@ -109,7 +110,7 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
       out.stops.push({node:k.id,edge:e.id,s:sl,side:sd});
       if(k.signal)out.signals.push({node:k.id,edge:e.id,at:offAt(e,sAt(5.6),sd*(e.hw+.9)),face:mul(g.t,1),side:sd});}}
   // roundabout islands: raised, grass, kerbed; the spot for a fountain / big palm at the centre
-  for(const k of net.nodes){if(k.kind!=='ring')continue;const ring=circle(k.c,k.r0,48);fillPolys(out.medianTop,[[ring]],LAND_Y+.05,3,GRASS);
+  for(const k of net.nodes){if(k.kind!=='ring')continue;const ring=circle(k.c,k.r0,48);if(Math.abs(k.c[0])<200&&k.c[1]>-200&&k.c[1]<77)for(let q=0;q<4;q++){const w=q*Math.PI/2+Math.PI/4;out.lamps.push({x:k.c[0]+Math.cos(w)*(k.r0-.9),z:k.c[1]+Math.sin(w)*(k.r0-.9),dir:[Math.cos(w),Math.sin(w)],edge:null,style:'city'});}fillPolys(out.medianTop,[[ring]],LAND_Y+.05,3,GRASS);
     sweepKerb(out.kerb,ring.slice(0,-1).map(p=>{const n=sub(p,k.c),l=Math.hypot(n[0],n[1]);return {p,n:mul(n,1/l)};}),LAND_Y+.05,ROAD_Y,true);
     out.palms.push([k.c[0],k.c[1],'centre']);for(let a=0;a<6;a++)out.palms.push([k.c[0]+Math.cos(a*1.047)*(k.r0-2),k.c[1]+Math.sin(a*1.047)*(k.r0-2),'island']);
     // yield lines where each leg meets the ring (dashed)

@@ -53,9 +53,11 @@ export const WOODS={
 };
 // country seen past an area's edge, drawn only from there: [box, mix, step, share left open, kept clear]
 const COAST=[['palm_coconut',.20,8,12],['palm_royal',.10,10,14],['oak_live',.34,8,12],['pine_stone',.16,10,14],['tree_small_02',.20,6,9]];
+// only species that have a whole tree up close (trees.js WHOLE), so walking in among them holds up
+const CITYWOOD=[['street_fig',.34,8,12],['street_gum',.34,8.5,12.5],['tree_small_02',.24,6,9.5],['jacaranda_tree',.08,6.5,8.5]];
 // city (2026-12-25): downtown ended at a bare field on its north, west and east; thick by the edge, thinning out into meadow
 export const GROVES={beach:{boxes:[[-260,1010,900,1428]],mix:COAST,step:11.5,open:.36},
-  city:{boxes:[[-262,-330,58,-207],[-262,-207,-207,-2],[248,-330,330,-207],[207,-207,330,24]],mix:MEADOW,step:9.5,open:.40,lots:true}};
+  city:{boxes:[[-262,-330,58,-207],[-262,-207,-207,-2],[248,-330,330,-207],[207,-207,330,24]],mix:CITYWOOD,step:9.5,open:.40,lots:true}};
 // ---- smooth noise 0..1 from a position
 const sm=t=>t*t*(3-2*t);
 function noise(x,z,k){const i=Math.floor(x),j=Math.floor(z),u=sm(x-i),v=sm(z-j),a=hash(i,j,k),b=hash(i+1,j,k),c=hash(i,j+1,k),d=hash(i+1,j+1,k);return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
@@ -93,8 +95,8 @@ export function plantLandscape({net,nav,spots=[],far=[]}){const st={ridge:0,wood
       for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
         if(Math.abs(o)>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||wayDist(x,z,area,9,true)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
         if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
-  for(const [area,G] of Object.entries(GROVES)){const S=G.step,LV=G.lots?venueLots():[];for(const [x0,z0,x1,z1] of G.boxes)for(let gx=x0;gx<x1;gx+=S)for(let gz=z0;gz<z1;gz+=S){const x=gx+(hash(gx,gz,81)-.5)*S,z=gz+(hash(gx,gz,82)-.5)*S;
-      if(fbm(x/62,z/62,83)<.28+G.open*.45||onRoad(net,x,z)||wayDist(x,z,null,12)<6||riverGap(x,z)<.9)continue;const q=nearestEdge(net,x,z,30);if(q&&q.d<q.e.hw+6)continue;if(G.lots&&(far.some(f=>Math.abs(f[0]-x)<24&&Math.abs(f[1]-z)<24)||LV.some(l=>Math.hypot(x-l.cx,z-l.cz)<Math.hypot(l.w,l.d)/2+8)||spots.some(p=>Math.hypot(x-p[0],z-p[1])<p[2]+5)))continue;const m=pick(G.mix,x,z);if(m){plantFixed(area,m[0],x,z,tall(m,x,z),-.1);st.grove=(st.grove||0)+1;}}}
+  for(const [area,G] of Object.entries(GROVES)){const S=G.step,BUSH=SHRUBS.filter(have),LV=G.lots?venueLots():[];for(const [x0,z0,x1,z1] of G.boxes)for(let gx=x0;gx<x1;gx+=S)for(let gz=z0;gz<z1;gz+=S){const x=gx+(hash(gx,gz,81)-.5)*S,z=gz+(hash(gx,gz,82)-.5)*S;
+      if(fbm(x/62,z/62,83)<.28+G.open*.45||onRoad(net,x,z)||wayDist(x,z,null,12)<6||riverGap(x,z)<.9)continue;const q=nearestEdge(net,x,z,30);if(q&&q.d<q.e.hw+6)continue;if(G.lots&&(far.some(f=>Math.abs(f[0]-x)<24&&Math.abs(f[1]-z)<24)||LV.some(l=>Math.hypot(x-l.cx,z-l.cz)<Math.hypot(l.w,l.d)/2+8)||spots.some(p=>Math.hypot(x-p[0],z-p[1])<p[2]+5)))continue;const m=pick(G.mix,x,z);if(m){plantFixed(area,m[0],x,z,tall(m,x,z),-.1);st.grove=(st.grove||0)+1;if(G.lots&&BUSH.length)for(let b=0;b<2;b++)if(hash(x,z,85+b)<.6){const a=hash(x,z,87+b)*6.283,d=1.6+hash(x,z,89+b)*2.6;plantFixed(area,BUSH[Math.floor(hash(x,z,91+b)*BUSH.length)%BUSH.length],x+Math.cos(a)*d,z+Math.sin(a)*d,.9+hash(x,z,93+b)*1.3,-.06);}}}}
   // where nothing may be planted
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};
   const placed=treesPlaced().map(t=>[t.x,t.z]);
