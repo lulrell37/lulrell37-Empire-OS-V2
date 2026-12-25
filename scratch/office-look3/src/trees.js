@@ -34,7 +34,7 @@ export function plantOne(list,x,z,h,y=0){const ok=list.filter(have);if(!ok.lengt
 // A tree is a card that turns to the camera, so its crown sweeps a full circle: every planted tree's crown radius is checked against
 // every building outline (and its canopies). One that doesn't fit is swapped for a slimmer palm, then made smaller, and taken out
 // only when even a small one would touch. lots: [{x0,z0,x1,z1, obb?:{cx,cz,w,d,yaw}, pad?}].
-export const SPREAD={street_gum:1.032,street_fig:1.354,palm_coconut:1.064,palm_coconut_b:.862,palm_royal:.675,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102,oak_live:1.33,cypress_italian:.181,pine_stone:.90,spruce_alpine:.605,spruce_alpine_b:.513};   // crown width / height (assets/city/impostor/*.json)
+export const SPREAD={street_gum:1.212,street_fig:1.117,palm_coconut:1.055,palm_coconut_b:.823,palm_royal:.666,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102,oak_live:1.33,cypress_italian:.181,pine_stone:.90,spruce_alpine:.605,spruce_alpine_b:.513};   // crown width / height (assets/city/impostor/*.json)
 const spread=n=>SPREAD[DRAW(n)]||SPREAD[n]||1;
 const MIN_H={palm_royal:6.5,palm_coconut:6,palm_coconut_b:6};
 export function lotGap(l,x,z){const p=l.pad||0;if(l.obb){const o=l.obb,c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.cx,dz=z-o.cz,a=Math.abs(dx*c-dz*s)-o.w/2-p,b=Math.abs(dx*s+dz*c)-o.d/2-p;
@@ -57,6 +57,10 @@ export function fitTrees(lots,free=()=>false){const out={checked:0,moved:0,swapp
       if(nm===name)keep.push(x,y,z,h,rot);else next.push([nm,x,y,z,h,rot]);}
     placed.set(name,keep);}
   for(const [nm,...t] of next){let a=placed.get(nm);if(!a)placed.set(nm,a=[]);a.push(...t);}
+  // never two trees on one spot (a palm stood inside a street tree, 2026-12-25): the first planted stays
+  const cell=new Map();out.crowded=0;for(const [nm,a] of placed){if(SHRUBS.includes(nm))continue;const keep=[];for(let i=0;i<a.length;i+=5){const x=a[i],z=a[i+2],cx=Math.floor(x/2),cz=Math.floor(z/2);let hit=false;
+      for(let dx=-1;dx<2&&!hit;dx++)for(let dz=-1;dz<2&&!hit;dz++)for(const q of cell.get((cx+dx)+','+(cz+dz))||[])if(Math.hypot(q[0]-x,q[1]-z)<1.9){hit=true;break;}
+      if(hit){out.crowded++;continue;}const k=cx+','+cz;(cell.get(k)||cell.set(k,[]).get(k)).push([x,z]);keep.push(...a.slice(i,i+5));}placed.set(nm,keep);}
   return out;}
 export function treesPlaced(){const o=[];for(const [name,a] of placed)for(let i=0;i<a.length;i+=5)o.push({name,x:a[i],z:a[i+2],h:a[i+3]});return o;}
 
@@ -95,10 +99,12 @@ const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
 // a species' picture, in the graphics chip's own form where the build has one (2026-12-25): a quarter of the 22 MB each took, and no decoded copy beside it
 async function picture(p){const d=hasKtx(p)?await loadKtx(p):null;if(!d)return new THREE.TextureLoader(manager).loadAsync(p);const t=new THREE.Texture(photo(d));wear(t,d);t.needsUpdate=true;return t;}
 const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on screen yet)}
+// how a card is brightened to match its whole tree in the same light. One boost for all turned grey palm trunks tan and street trees mustard.
+const CARD=n=>/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];
 const mats=new Map();
 const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
       const map=await picture(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
-      const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
+      const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(...CARD(DRAW(name))[0]),alphaTest:CARD(DRAW(name))[1],roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
 // an area's tree pictures (16 MB each in memory) are fetched the first time he is there, not for the whole map at the start (2026-12-23)
 let here=null,waiting=[];
@@ -138,7 +144,7 @@ export class NearTrees{
     const put=(name,a,area)=>{if(!WHOLE.has(name)||!url(NEAR_GLB(name)))return;let k=this.kinds.get(name);if(!k)this.kinds.set(name,k={list:[],parts:null,p:null,on:0,idle:0});
       for(let i=0;i<a.length;i+=5)k.list.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],area||(areaOf?areaOf(a[i],a[i+2]):null)]);};
     for(const [name,a] of placed)put(name,a);for(const [area,by] of fixed)for(const [name,a] of by)put(name,a,area);}
-  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.35:.7;
+  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;
         m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uR:NEAR[name].u,uT:WIND});
           s.vertexShader='uniform vec3 uEye;uniform float uR,uT;varying float vKeep;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 foot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;vKeep=smoothstep(uR-4.,uR,length(uEye.xz-foot.xz));
 vec4 mvPosition=modelMatrix*instanceMatrix*vec4(transformed,1.);{float h=max(0.,mvPosition.y-foot.y-1.5),t=uT+foot.x*.31+foot.z*.17;mvPosition.x+=(sin(t*.9)+.4*sin(t*2.3+mvPosition.y))*.0045*h;mvPosition.z+=cos(t*.7)*.0035*h;${leaf?'mvPosition.xyz+=normal*sin(uT*3.1+mvPosition.x*3.+mvPosition.z*2.)*.012;':''}}

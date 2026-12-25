@@ -18,10 +18,10 @@ import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GL
 const FR=${FRAMES},CELL=${CELL},COLS=${COLS},ROWS=Math.ceil(FR/COLS);
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(CELL,CELL);
 r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.setClearColor(0x000000,0);document.body.appendChild(r.domElement);
-window.bake=async(name)=>{const g=await new GLTFLoader().loadAsync(/^sv_/.test(name)?'assets/models/fronts/'+name+'.glb':'assets/city/ph/'+name+'/'+name+'.gltf');const s=new THREE.Scene();s.add(g.scene);
+window.bake=async(name)=>{const g=await new GLTFLoader().loadAsync(/^sv_/.test(name)?'assets/models/fronts/'+name+'.glb':/^palm_/.test(name)?'assets/models/fronts/nt_'+name+'.glb':'assets/city/ph/'+name+'/'+name+'.gltf');const s=new THREE.Scene();s.add(g.scene);
   g.scene.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material)){m.side=THREE.DoubleSide;if(m.map)m.map.anisotropy=8;if(m.transparent||m.alphaTest){m.transparent=false;m.alphaTest=.45;}
     // as in the game (trees.js NearTrees): a leaf is lit by which side of the crown it is on, not by which face shows; the backs came out black
-    if(/^street_/.test(name)&&/leaf|leaves/i.test(m.name||''))m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin> normal=normalize(vNormal);');};}});
+    if(/^(street|palm)_/.test(name)&&/leaf|leaves/i.test(m.name||''))m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin> normal=normalize(vNormal);');};}});
   s.add(new THREE.HemisphereLight(0xe8f0ff,0x6b5d48,1.6));const sun=new THREE.DirectionalLight(0xfff2e0,2.2);sun.position.set(.4,1,.5);s.add(sun);const fill=new THREE.DirectionalLight(0xdfe8ff,.6);fill.position.set(-.6,.3,-.4);s.add(fill);
   const b=new THREE.Box3().setFromObject(g.scene),c=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3());
   // the trunk: the middle of everything in the bottom 3% of the tree. Every frame is centred on it, so the tree stands on one spot from every side.

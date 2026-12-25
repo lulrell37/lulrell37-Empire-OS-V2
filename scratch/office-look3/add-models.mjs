@@ -27,6 +27,7 @@ if(process.argv.includes('kitpics'))files['assets/models/city/facade_kit2.glb']=
 if(process.argv.includes('kitpics'))for(const k of ['rooms','shops','bay_col','bay_nrm','bay_rwp']){const p=`assets/city/kit/${k}.jpg`;files[p]={buf:fs.readFileSync(p),mime:'image/jpeg',ext:'.jpg'};}
 if(process.argv.includes('crowd'))for(const n of fs.readdirSync('../../assets/models/crowd'))files['../../assets/models/crowd/'+n]={buf:fs.readFileSync('../../assets/models/crowd/'+n),mime:'model/gltf-binary',ext:'.glb'};
 const want=Object.keys(files);splitGlbs(files);
-for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;if(!fs.existsSync(`${dir}/a/${name}`))fs.writeFileSync(`${dir}/a/${name}`,f.buf);pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];}
+for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;if(!fs.existsSync(`${dir}/a/${name}`))fs.writeFileSync(`${dir}/a/${name}`,f.buf);if(pack[k]!=='a/'+name){delete pack[k+'@ktx'];delete info[k+'@ktx'];}   // its compressed copy is of the old picture: ktx-pack.mjs makes the new one
+  pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];}
 fs.writeFileSync(dir+'/index.html',page.replace(m[0],()=>'<script>window.__PACK='+JSON.stringify(pack)+';window.__PACKINFO='+JSON.stringify(info)+';</script>'));
 console.log(want.length+' models and '+(Object.keys(files).length-want.length)+' shared pictures added to '+dir);

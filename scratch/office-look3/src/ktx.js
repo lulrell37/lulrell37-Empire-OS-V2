@@ -17,8 +17,14 @@ export const hasKtx=k=>!!(loader&&path(k));
 // let go (it was held for good: some 900 MB at full quality, and a tablet closes a page that size). three asks an image whether it is `complete` just before it sends it to
 // the chip; a photo that was let go answers no, is fetched again from the browser's own cache, and goes up a moment later.
 export const lean={dropped:0,back:0,mb:0};
-class Photo{constructor(w,h,ask){this.width=w;this.height=h;this.ask=ask;}get complete(){return this.ask();}}
+class Photo{constructor(w,h,ask){this.width=w;this.height=h;this.ask=ask;}get complete(){const ok=this.ask();owed=!ok;return ok;}}
 function need(d){if(!d.gone)return true;if(!d.busy)d.busy=loader.loadAsync(d.u).then(t=>{d.mipmaps.forEach((m,i)=>{m.data=t.mipmaps[i].data;});d.gone=false;d.at=0;lean.back++;}).catch(e=>{console.warn('photo did not come back',d.u,e&&e.message);}).finally(()=>{d.busy=null;});return false;}
+// ...and what is drawn for that moment. A picture that isn't on the chip yet is read as plain black: black colour and roughness 0, a black mirror (seen on the clubs' walls).
+// It reads as a dull mid grey instead (see-through where the material is), until the real one is up. `complete` is asked right before the empty slot is bound.
+let owed=false;
+export function softWait(renderer){const gl=renderer.getContext(),st=renderer.state,bind=st.bindTexture,T=gl.TEXTURE_2D;let grey=null;const make=()=>{grey=gl.createTexture();bind(T,grey);gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(T,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,150,0]));};
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{grey=null;});
+  st.bindTexture=(type,tex,slot)=>{if(owed){owed=false;if(!tex&&type===T){if(!grey)make();lean.soft=(lean.soft||0)+1;tex=grey;}}return bind(type,tex,slot);};}
 export const photo=d=>d.img||(d.img=new Photo(d.width,d.height,()=>need(d)));
 // a picture the ordinary way (a decoded bitmap on a shared source, gltf.js): the same
 export function leanSource(s,again){s.again=again;}
@@ -32,7 +38,7 @@ export function sweepPhotos(renderer,scene,now=performance.now()){const P=render
       if(d){if(!d.gone){if(!d.at)d.at=now;else if(now-d.at>wait){let n=0;for(const x of d.mipmaps){n+=x.data?x.data.byteLength:0;x.data=null;}d.gone=true;lean.dropped++;lean.mb+=n/1e6;}}}
       else if(isBitmap(s.data)){if(!s.up)s.up=now;else if(now-s.up>wait)dropBitmap(s);}}}});}
 // ask for whatever this part of the map needs; true once it is all there
-export function photosReady(root){let ok=true;root.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M])for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image instanceof Photo&&!t.image.complete)ok=false;}});return ok;}
+export function photosReady(root){let ok=true;root.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M])for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image instanceof Photo&&!t.image.complete)ok=false;}});owed=false;return ok;}
 if(typeof window!=='undefined'){window.__lean=lean;const w=console.warn;console.warn=function(m,...a){if(typeof m==='string'&&m.endsWith('but image is incomplete'))return;return w.call(console,m,...a);};}   // three says so on every frame meanwhile
 // {mipmaps,format,type,width,height} of a photo, or null (then the caller loads the ordinary picture)
 export async function loadKtx(k){const u=loader&&path(k);if(!u)return null;ktxStats.loads++;

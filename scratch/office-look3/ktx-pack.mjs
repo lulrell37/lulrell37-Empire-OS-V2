@@ -6,20 +6,21 @@
 // Each compressed picture is kept in .tools/ktx-cache by content, so only new ones cost time (about 6 s per 2048 photo).
 import fs from 'fs';import path from 'path';import crypto from 'crypto';import {execFile} from 'child_process';import {createRequire} from 'module';
 const ROOT=path.resolve(import.meta.dirname,'../..').replace(/\/\.wt\/[^/]+$/,''),CACHE=process.env.KTX_CACHE||ROOT+'/.tools/ktx-cache',TOOL='assets/tools/ktx/bin/toktx';
+const ONLY=process.env.ONLY||'';   // ONLY=impostor/palm: just those pictures again, the rest keep theirs (for checking; a full build does them all)
 const MIN=512,JOBS=+(process.env.KTX_JOBS||4);
 const jsonOf=b=>b.readUInt32LE(0)===0x46546c67?JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8')):JSON.parse(b.toString('utf8'));
 export async function ktxPack(dir='dist/city'){
   if(!fs.existsSync(TOOL))throw new Error('ktx-pack: no compressor at '+TOOL+' (Khronos KTX-Software 4.4.2); publishing without it brings back the out-of-memory crash');
   const sharp=createRequire(import.meta.url)(ROOT+'/.tools/gltf/node_modules/sharp');sharp.concurrency(1);
   fs.mkdirSync(CACHE,{recursive:true});const page=fs.readFileSync(dir+'/index.html','utf8'),m=/window\.__PACK=(.*?);window\.__PACKINFO=(.*?);<\/script>/s.exec(page);
-  const pack=JSON.parse(m[1]),info=JSON.parse(m[2]);for(const k of Object.keys(pack))if(k.endsWith('@ktx')){delete pack[k];delete info[k];}
+  const pack=JSON.parse(m[1]),info=JSON.parse(m[2]);for(const k of Object.keys(pack))if(k.endsWith('@ktx')&&(!ONLY||k.includes(ONLY))){delete pack[k];delete info[k];}
   // which pictures are colour (stored sRGB, so their smaller levels are averaged as light), and which belong to a person: those are read
   // back pixel by pixel to tint skin, hair and eyes (simBody.js), so a person's colour pictures stay ordinary
   const colour=new Set(),person=new Set();
   for(const [k,v] of Object.entries(pack)){if(!/\.(glb|gltf)$/.test(v))continue;const j=jsonOf(fs.readFileSync(dir+'/'+v)),at=i=>{const s=(j.textures||[])[i]&&(j.images||[])[j.textures[i].source];if(!s||!s.uri)return null;
       return /^assets\//.test(s.uri)?s.uri:path.posix.join(path.posix.dirname(k),decodeURI(s.uri));};
     for(const mt of j.materials||[])for(const t of [(mt.pbrMetallicRoughness||{}).baseColorTexture,mt.emissiveTexture]){const p=t&&at(t.index);if(p){colour.add(p);if((j.skins||[]).length)person.add(p);}}}
-  const todo=[];for(const [k,v] of Object.entries(pack)){if(!/\.(jpe?g|png|webp)$/.test(v)||k.includes('@')||person.has(k)||!/^assets\/(tex|ph|city)\//.test(k))continue;
+  const todo=[];for(const [k,v] of Object.entries(pack)){if(!/\.(jpe?g|png|webp)$/.test(v)||k.includes('@')||(ONLY&&!k.includes(ONLY))||person.has(k)||!/^assets\/(tex|ph|city)\//.test(k))continue;
     const tree=/^assets\/city\/impostor\//.test(k),flip=tree||/^assets\/city\/(surf|facade)\//.test(k);   // pbr.js photos are drawn bottom-up, glTF ones top-down
     if(flip&&!tree&&!/(color|normal|rough|metal|emission)\.(jpg|png|webp)$/.test(k))continue;
     const srgb=tree||(flip?/(color|emission)\./.test(k):colour.has(k));todo.push({k,src:dir+'/'+v,id:path.basename(v).replace(/\..*/,'')+(flip?'f':'')+(srgb?'s':'l'),flip,srgb});}
