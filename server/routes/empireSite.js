@@ -78,13 +78,12 @@ router.get('/media/:name', async (req, res) => {
 // be read = closed. Setting it to `true` is all it takes to bring every form back as it was (no code change,
 // no redeploy). A change either way takes effect within OPEN_MS. While closed:
 //  - every request that sends something (any path, any method but GET / HEAD / OPTIONS) gets a 503 before its body is
-//    even read: nothing parsed, nothing saved, nobody told, one plain log line (10 a minute at most);
+//    even read: nothing parsed, nothing saved, nobody told, one plain log line with the count every 10 minutes at most;
 //  - the pages go out without their forms (closeForms), so there is nothing for app.js to send. The HTML files keep them.
 const CLOSED_TEXT = 'Submissions are temporarily closed.';
 const OPEN_MS = 10e3; // how long one read of the setting is good for, so a flood of requests isn't a flood of database reads
 const READ_MS = 2000;
 let gate = { at: 0, open: false }, reading = null;
-let knownClosed = false; // the last read that worked said closed, so one that fails changes nothing for a visitor
 function formsOpen() {
   if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
   if (!reading) {
@@ -92,20 +91,20 @@ function formsOpen() {
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('the database took too long')), READ_MS); });
     const read = Promise.resolve().then(() => require('../syncStore').getSetting('empire_forms_open', 'false'));
     reading = Promise.race([read, late])
-      .then((v) => { const open = v === true || v === 'true'; knownClosed = !open; return open; })
-      // Forms he had open are now shut: "failed" is the word the sentinel tells him about.
-      .catch((e) => { console.error(`empire site${knownClosed ? '' : ' failed'}: the forms setting could not be read, so the forms stay closed: ${e.message}`); return false; })
+      .then((v) => v === true || v === 'true')
+      // "failed" is the word the sentinel tells him about: forms he had opened are shut by this.
+      .catch((e) => { console.error('empire site failed: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
       .then((open) => { clearTimeout(timer); gate = { at: Date.now(), open }; reading = null; return open; });
   }
   return reading;
 }
-let turned = { minute: 0, n: 0 };
-function logRejected() { // never what was sent; capped, so a flood can't push real lines out of the server's log
-  const minute = Math.floor(Date.now() / 60e3);
-  if (turned.minute !== minute) turned = { minute, n: 0 };
+const LOG_MS = 10 * 60e3;
+let turned = { at: 0, n: 0 };
+function logRejected() { // never what was sent; the server's log holds 400 lines, so a flood gets one line every 10 minutes
   turned.n++;
-  if (turned.n <= 10) console.log('empire site: submission rejected (forms closed)');
-  else if (turned.n === 11) console.log('empire site: more submissions rejected this minute (forms closed), not listed one by one');
+  if (turned.at && Date.now() - turned.at < LOG_MS) return;
+  console.log(`empire site: ${turned.n === 1 ? 'submission' : `${turned.n} submissions`} rejected (forms closed)`);
+  turned = { at: Date.now(), n: 0 };
 }
 router.use(async (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || await formsOpen()) return next();
@@ -188,7 +187,7 @@ router.get('/', (req, res, next) => {
 // the forms are back the moment they're opened. Anything else that sends a page's HTML must put it through closeForms too.
 router.use(async (req, res, next) => { // use, not get('*'): Express answers a broken % in an address with a 500 there
   if (!['GET', 'HEAD'].includes(req.method)) return next();
-  if (req.path === '/' && !req.originalUrl.split(/[?#]/)[0].endsWith('/')) return next(); // /empire?x=1: static sends it to /empire/?x=1
+  if (req.path === '/' && /^[\w/-]*\w\?/.test(req.originalUrl)) return next(); // /empire?x=1: static sends it to /empire/?x=1. Only a plain one: static reads /empire\?# as the page itself
   const file = pageFile(req.path);
   if (!file || await formsOpen()) return next();
   let html;
