@@ -18,6 +18,12 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   ...[['motorcars','dl_empire','Empire Motorcars','midtown',133,.15,-273.5],['westgatecars','dl_westgate','Westgate Motors','westgate',-949.5,.02,-21]].map(([id,model,name,area,x,y,z])=>({id,model,name,title:name,area,x,y,z,yaw:0,
     clear:[[-20,12,20,34]],door:[0,9.5],go:[0,11.6],size:[5,3],lot:[0,4.4,43.5,33.5],park:[5.6,17.4],lights:[[-6,12,7,8],[6,12,7,8],[-13.5,16.4,5,9],[13.5,16.4,5,9]],
     blocks:[[0,-1.3,20.1,10.7],[-13.5,16.4,2.7,2.7],[13.5,16.4,2.7,2.7],...[-9,-6.2,6.2,9].map(q=>[q,12.55,1,.35]),[-19,12.5,.3,.3],[19,12.5,.3,.3]]})),
+  // Dion's two houses downtown (2026-12-25; tools/city/night.py, insides nightIn.js). `late`: they take the place of the lots that stood there
+  // (world.js onLate) instead of being reserved first, so every other building in the city stays where it was
+  {id:'crown',late:true,model:'nt_crown',name:'The Velvet Crown',title:'The Velvet Crown',area:'city',x:-78.5,y:.15,z:-75,yaw:0,clear:[[-6.6,13,6.6,24]],door:[0,13],go:[0,15.6],size:[3.4,3.2],lot:[0,1.2,38.6,28.4],
+    lights:[[0,15.6,9,10],[-5.5,14.4,5,8],[5.5,14.4,5,8],[-14,14.6,6,6],[14,14.6,6,6]],blocks:[[0,0,19.1,13.1],...[-1,1].flatMap(s=>[[s*5.6,13.7,.5,.5],[s*1.75,15,.18,1.7]]),[2.7,14.9,.35,.3],[17.4,14.1,.3,1.0]]},
+  {id:'label',late:true,model:'nt_label',name:'Lyman Records',title:'Lyman Records',area:'city',x:75,y:.15,z:21,yaw:Math.PI,clear:[[-4.5,9,4.5,18]],door:[0,9],go:[0,11.4],size:[2.8,3],lot:[0,.8,30.8,19.6],
+    lights:[[0,10.8,8,9],[-10,10,6,6],[10,10,6,6]],blocks:[[0,0,15.1,9.1],...[-3,3].map(q=>[q,9.75,.5,.5])]},
   // the schools, on the south side of School Lane, their fronts to it (2026-12-22; tools/city/schools.py). `props` = what stands on their
   // ground: a model, its place, its yaw and its own closed rectangles
   {id:'elementary',model:'elementary',name:'Riverside Elementary',title:'Riverside Elementary',area:'suburbs',x:-95,y:0,z:385.2,yaw:Math.PI,clear:[[-5,10,5,30]],door:[0,11.4],go:[0,12.7],size:[2.6,3.1],
@@ -59,7 +65,9 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
 export const venue=id=>VENUES.find(v=>v.id===id);
 export function venueAt(v,lx,lz){return spin(v.x,v.z,v.yaw,lx,lz);}
 // kept clear of the city's other buildings (world.js, before the frontage is filled)
-export function venueLots(){return VENUES.map(v=>{const [cx,cz]=venueAt(v,v.lot[0],v.lot[1]);return {cx,cz,w:v.lot[2],d:v.lot[3],yaw:v.yaw};});}
+export function venueLots(late=true){return VENUES.filter(v=>late||!v.late).map(v=>{const [cx,cz]=venueAt(v,v.lot[0],v.lot[1]);return {cx,cz,w:v.lot[2],d:v.lot[3],yaw:v.yaw};});}
+// does a lot's rectangle stand where one of the late ones goes?
+export const onLate=b=>VENUES.some(v=>{if(!v.late)return false;const [cx,cz]=venueAt(v,v.lot[0],v.lot[1]);return b.x1>cx-v.lot[2]/2&&b.x0<cx+v.lot[2]/2&&b.z1>cz-v.lot[3]/2&&b.z0<cz+v.lot[3]/2;});
 export const venueItems=()=>VENUES.flatMap(v=>v.own?[]:[{id:v.model,x:v.x,y:v.y||0,z:v.z,yaw:v.yaw,obb:v.blocks},...(v.props||[]).map(p=>({id:p.model,x:p.x,y:p.y||0,z:p.z,yaw:p.yaw,obb:p.obb}))]);
 // no parked car or tree where one of those stands
 export const venueProps=()=>VENUES.flatMap(v=>v.props||[]);
