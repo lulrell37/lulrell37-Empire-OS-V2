@@ -13,7 +13,7 @@ const CSS=`#law{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top)
 #law .k{display:flex;gap:6px;align-items:center}#law .k svg{width:15px;height:15px}#law .k path{fill:#f2c94c}#law i{display:block;height:3px;width:96px;border-radius:2px;background:rgba(255,255,255,.25)}#law i b{display:block;height:100%;border-radius:2px;background:#fff}`;
 export class Patrol{
   // h: {scene, cars, crowd, bodies(), nav, ground, me() -> law.js me + moving, P, people(), arms, kit(id), hurtMe(dmg), blocks(), arrested(r), status, ask(), sound listener}
-  constructor(h){Object.assign(this,{h,units:[],cops:[],uid:900,think:0,send:0,g:new THREE.Group(),guns:new Map(),kits:{},sir:0,busy:false,handsUp:false,gunT:0});this.g.name='patrol';this.g.userData.areaShared=true;h.scene.add(this.g);
+  constructor(h){Object.assign(this,{h,units:[],cops:[],uid:900,think:0,send:0,g:new THREE.Group(),guns:new Map(),kits:{},sir:0,busy:false,handsUp:false,gunT:0,foes:[]});this.g.name='patrol';this.g.userData.areaShared=true;h.scene.add(this.g);
     this.law=new Law({see:(a,b,c,d)=>this.sees(a,b,c,d)});const glow=beacon();this.lamps=[...Array(6)].map(()=>['#ff2a20','#2a62ff'].map(c=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));s.visible=false;this.g.add(s);return s;}));
     this.wash=['#ff2a20','#2a62ff'].map(c=>{const l=new THREE.PointLight(c,0,26,1.6);l.visible=false;return l;});this.phones=[...Array(4)].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:phoneMap(),transparent:true,depthTest:false}));s.scale.setScalar(.46);s.visible=false;this.g.add(s);return s;});
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const e=this.el=document.createElement('button');e.id='law';e.addEventListener('pointerdown',q=>{q.stopPropagation();});e.addEventListener('click',()=>h.ask());document.body.appendChild(e);}
@@ -29,7 +29,7 @@ export class Patrol{
     if(this.think<=0){const T=.2;this.think=T;L.step(T,{...me,handsUp:this.handsUp},eyes.map(o=>({x:o.p.x,z:o.p.z,yaw:o.p.yaw,down:this.out(o.p),o})).concat(this.units.filter(u=>u.c&&u.men===undefined).map(u=>({x:u.c.x,z:u.c.z,yaw:u.c.yaw}))));this.orders(T,me);}
     for(const e of L.events.splice(0))this.event(e);
     if(L.mode!=='chase'&&this.handsUp&&!L.stars)this.handsUp=false;
-    for(const o of this.cops)this.act(o,dt,me);this.show(dt,me);this.hud();}
+    for(const o of this.cops)this.act(o,dt,me);for(const o of this.foes)this.act(o,dt,me);this.show(dt,me);this.hud();}
   out(p){return !!(p.downT>0||p.ko||p.gone>0);}
   event(e){const h=this.h,w=e.who;if(e.kind==='witness')h.runs(w);else if(e.kind==='calling'){w.path=null;w.talking=e.s+1;w.calling=true;}else if(e.kind==='called'||e.kind==='hungup'){w.calling=false;w.talking=0;if(e.kind==='called')h.runs(w);}
     else if(e.kind==='stars'){policeSound.radio();h.heat(e.n);}else if(e.kind==='gone')h.status('The police have lost you. That block stays hot for a while.',3600);else if(e.kind==='learned')h.status('They got a better look at you.',2200);}
@@ -55,14 +55,17 @@ export class Patrol{
     h.crowd.list.unshift(p);const o={p,u,aimT:1.4+side*.4,act:'run'};this.cops.push(o);policeSound.door();return o;}
   gone(o){this.cops=this.cops.filter(q=>q!==o);const L=this.h.crowd.list,i=L.indexOf(o.p);if(i>=0)L.splice(i,1);const b=this.h.bodies();if(b)b.drop(o.p);this.bare(o);const g=this.guns.get(o);if(g){this.g.remove(g);this.guns.delete(o);}}
   clear(){for(const o of [...this.cops])this.gone(o);for(const u of this.units)if(u.c){u.c.goal=null;u.c.siren=false;u.c.there=false;}this.units.length=0;}
-  shoot(o,me){const h=this.h,p=o.p,d=Math.hypot(me.x-p.x,me.z-p.z);o.flash=.05;armsSound.shot('hand',Math.min(1,12/(6+d)));const k=copHit(d,{moving:me.moving,car:!!me.car},this.law.stars);if(k)h.hurtMe(k,p);}
+  // someone who isn't police pulls a gun on him (stickup.js); disarm = put away or dropped
+  arm(p){const o={p,foe:true,act:'aim',flash:0};this.foes.push(o);return o;}
+  disarm(o){this.foes=this.foes.filter(q=>q!==o);const g=this.guns.get(o);if(g){this.g.remove(g);this.guns.delete(o);}}
+  shoot(o,me){const h=this.h,p=o.p,d=Math.hypot(me.x-p.x,me.z-p.z);o.flash=.05;armsSound.shot('hand',Math.min(1,12/(6+d)));const k=copHit(d,{moving:me.moving,car:!!me.car},o.foe?1:this.law.stars);if(k)h.hurtMe(k,p);}
   // ---- what they carry and how they stand: near ones get the gun in their hands, the cap, the vest and the belt
   dress(o,fig){const B=bonesOf(fig);if(!B||B.simple||o.on===fig)return;this.bare(o);o.on=fig;o.kit=[];for(const [id,bone,up,fwd] of [['c_cap','Head',.105,.012],['c_vest','spine_03',-.045,.012],['c_belt','pelvis',.035,.004]]){const k=this.h.kit(id);if(!k){o.on=null;continue;}const m=k.clone(),b=B[bone]||fig.getObjectByName(bone);if(!b)continue;
       // set upright on the body as it stands, then it goes with that bone
       fig.updateMatrixWorld(true);const y=fig.rotation.y,w=wp(b).add(V(Math.sin(y)*fwd,up,Math.cos(y)*fwd));m.position.copy(w);m.rotation.set(0,y,0);this.g.add(m);m.updateMatrixWorld(true);b.attach(m);o.kit.push(m);}}
   bare(o){for(const m of o.kit||[])if(m.parent)m.parent.remove(m);o.kit=null;o.on=null;}
   act(o,dt,me){const p=o.p,b=this.h.bodies(),fig=b&&b.figOf(p);if(o.flash>0)o.flash-=dt;let g=this.guns.get(o);if(this.out(p)){if(g)g.visible=false;return;}
-    if(!fig){if(g)g.visible=false;if(o.on)this.bare(o);return;}this.dress(o,fig);const armed=(o.act==='aim'||o.act==='fire'||o.act==='cover'||o.act==='shout')&&(this.law.force({...me,handsUp:this.handsUp})==='shoot'||this.law.known.gun);
+    if(!fig){if(g)g.visible=false;if(o.on)this.bare(o);return;}if(!o.foe)this.dress(o,fig);const armed=o.foe||(o.act==='aim'||o.act==='fire'||o.act==='cover'||o.act==='shout')&&(this.law.force({...me,handsUp:this.handsUp})==='shoot'||this.law.known.gun);
     if(!armed){if(g)g.visible=false;return;}if(!g){const k=this.h.kit('g_vesper');if(!k)return;g=k.clone();this.g.add(g);this.guns.set(o,g);}
     const B=bonesOf(fig),y=p.yaw,S=wp(B.upperarm_r),T=V(me.x,this.h.ground(me.x,me.z)+1.25,me.z),lf=V(Math.cos(y),0,-Math.sin(y)),d=T.sub(S).normalize(),at=S.clone().addScaledVector(d,.47).addScaledVector(lf,.16).add(V(0,.03,0)),up=V(0,1,0),X=V().crossVectors(up,d).normalize(),Y=V().crossVectors(d,X);
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,d));g.position.copy(at);g.visible=true;const grip=Y.clone().addScaledVector(d,.32).normalize(),s=gripHand(fig,at.clone().addScaledVector(Y,-.018).addScaledVector(d,-.012),grip,X,'r');if(s)g.position.add(s);gripHand(fig,at.clone().addScaledVector(d,.018).addScaledVector(X,.022).addScaledVector(Y,-.03),grip,X,'l');

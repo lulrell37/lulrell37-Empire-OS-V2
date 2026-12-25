@@ -1,6 +1,7 @@
 // The people on the pavement, close up (owner, 2026-12-25: "look like that … graphics, realism"; "go all out"): whoever of the crowd is
 // near the camera is drawn as a real rigged body in clothes of their own instead of the small instanced figure, walking on their own legs.
 // The person stays the same crowd person (tap, talk, get hit): only the drawing changes. Nearest first, one built at a time, let go when far.
+import {withAct} from './anim.js';
 import * as THREE from 'three';
 import {SimBody} from './simBody.js';
 import {normalizeSpec} from './simSpec.js';
@@ -45,5 +46,5 @@ export class CrowdBodies{
         if(want){if(this.on.size>=this.max){const far=[...this.on.keys()].filter(p=>!near.includes(p)).sort((a,b)=>d(b)-d(a))[0];if(far)this.drop(far);}if(this.on.size<this.max)this.add(want);}}}
     const near=this.full<this.max?new Set([...this.on.keys()].sort((a,b)=>d(a)-d(b)).slice(0,this.full)):null;for(const [p,e] of this.on){if(!e.b)continue;const see=!p.hidden&&!p.gone&&!(p.downT>0||p.fly);p.rig=see;e.g.visible=see;if(!see)continue;
       e.g.position.set(p.x,groundY(p.x,p.z),p.z);let a=p.yaw-e.g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));e.g.rotation.y+=a*Math.min(1,dt*8);
-      const moving=!!(p.path&&p.path.length)&&p.talking<=0;e.b.lod(near&&!near.has(p)?Math.max(12,d(p)):d(p)*.6);e.b.setPose({moving,speed:p.speed,talk:!moving&&p.talking>0},dt);}}
+      const moving=!!(p.path&&p.path.length)&&p.talking<=0;e.b.lod(near&&!near.has(p)?Math.max(12,d(p)):d(p)*.6);e.b.setPose(withAct(e.g,{moving,speed:p.speed,talk:!moving&&p.talking>0}),dt);}}
 }
