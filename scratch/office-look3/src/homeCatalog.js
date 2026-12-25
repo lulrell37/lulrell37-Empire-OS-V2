@@ -299,5 +299,149 @@ export const HOME_GLB={
   "tris": 81668,
   "lodTris": 17966,
   "thumb": "assets/models/homes/thumbs/townhouse.jpg"
+ },
+ "yd_bath": {
+  "url": "assets/models/homes/yd_bath.glb",
+  "lod": "assets/models/homes/yd_bath_lod.glb",
+  "size": [
+   1.639,
+   0.913,
+   1.614
+  ],
+  "anchors": {},
+  "tris": 31704,
+  "lodTris": 5706
+ },
+ "yd_bed": {
+  "url": "assets/models/homes/yd_bed.glb",
+  "lod": "assets/models/homes/yd_bed_lod.glb",
+  "size": [
+   3.57,
+   1.124,
+   1.25
+  ],
+  "anchors": {},
+  "tris": 54186,
+  "lodTris": 9753
+ },
+ "yd_bed2": {
+  "url": "assets/models/homes/yd_bed2.glb",
+  "lod": "assets/models/homes/yd_bed2_lod.glb",
+  "size": [
+   2.786,
+   1.44,
+   1.228
+  ],
+  "anchors": {},
+  "tris": 45298,
+  "lodTris": 8152
+ },
+ "yd_bins": {
+  "url": "assets/models/homes/yd_bins.glb",
+  "lod": "assets/models/homes/yd_bins_lod.glb",
+  "size": [
+   1.838,
+   1.054,
+   0.854
+  ],
+  "anchors": {},
+  "tris": 16816,
+  "lodTris": 3026
+ },
+ "yd_fence": {
+  "url": "assets/models/homes/yd_fence.glb",
+  "lod": "assets/models/homes/yd_fence_lod.glb",
+  "size": [
+   2.468,
+   1.994,
+   0.135
+  ],
+  "anchors": {},
+  "tris": 960,
+  "lodTris": 172
+ },
+ "yd_hoop": {
+  "url": "assets/models/homes/yd_hoop.glb",
+  "lod": "assets/models/homes/yd_hoop_lod.glb",
+  "size": [
+   1.395,
+   3.897,
+   1.331
+  ],
+  "anchors": {},
+  "tris": 4640,
+  "lodTris": 835
+ },
+ "yd_mail": {
+  "url": "assets/models/homes/yd_mail.glb",
+  "lod": "assets/models/homes/yd_mail_lod.glb",
+  "size": [
+   0.74,
+   1.506,
+   0.835
+  ],
+  "anchors": {},
+  "tris": 4826,
+  "lodTris": 868
+ },
+ "yd_mail2": {
+  "url": "assets/models/homes/yd_mail2.glb",
+  "lod": "assets/models/homes/yd_mail2_lod.glb",
+  "size": [
+   0.58,
+   1.73,
+   0.583
+  ],
+  "anchors": {},
+  "tris": 7508,
+  "lodTris": 1350
+ },
+ "yd_patio": {
+  "url": "assets/models/homes/yd_patio.glb",
+  "lod": "assets/models/homes/yd_patio_lod.glb",
+  "size": [
+   3.831,
+   2.549,
+   3.47
+  ],
+  "anchors": {},
+  "tris": 16274,
+  "lodTris": 2929
+ },
+ "yd_shed": {
+  "url": "assets/models/homes/yd_shed.glb",
+  "lod": "assets/models/homes/yd_shed_lod.glb",
+  "size": [
+   2.927,
+   2.74,
+   2.38
+  ],
+  "anchors": {},
+  "tris": 10866,
+  "lodTris": 1955
+ },
+ "yd_swing": {
+  "url": "assets/models/homes/yd_swing.glb",
+  "lod": "assets/models/homes/yd_swing_lod.glb",
+  "size": [
+   4.621,
+   3.054,
+   3.465
+  ],
+  "anchors": {},
+  "tris": 5948,
+  "lodTris": 1070
+ },
+ "yd_veg": {
+  "url": "assets/models/homes/yd_veg.glb",
+  "lod": "assets/models/homes/yd_veg_lod.glb",
+  "size": [
+   2.3,
+   1.271,
+   2.5
+  ],
+  "anchors": {},
+  "tris": 25528,
+  "lodTris": 4595
  }
 };

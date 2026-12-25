@@ -331,5 +331,185 @@
         6.61
       ]
     }
+  },
+  "yd_bath": {
+    "file": "yd_bath.glb",
+    "lod": "yd_bath_lod.glb",
+    "size": [
+      1.639,
+      0.913,
+      1.614
+    ],
+    "triangles": 31704,
+    "lodTriangles": 5706,
+    "bytes": 3051812,
+    "lodBytes": 490788,
+    "description": "a stone birdbath in a ring of flowers, two birds on it",
+    "anchors": {}
+  },
+  "yd_bed": {
+    "file": "yd_bed.glb",
+    "lod": "yd_bed_lod.glb",
+    "size": [
+      3.57,
+      1.124,
+      1.25
+    ],
+    "triangles": 54186,
+    "lodTriangles": 9753,
+    "bytes": 4105308,
+    "lodBytes": 798912,
+    "description": "a planted bed along a wall: clipped box, hydrangeas and bedding flowers in mulch behind a brick edge",
+    "anchors": {}
+  },
+  "yd_bed2": {
+    "file": "yd_bed2.glb",
+    "lod": "yd_bed2_lod.glb",
+    "size": [
+      2.786,
+      1.44,
+      1.228
+    ],
+    "triangles": 45298,
+    "lodTriangles": 8152,
+    "bytes": 3493480,
+    "lodBytes": 647624,
+    "description": "a rock bed: plume grass, a flowering shrub, boulders and river stones",
+    "anchors": {}
+  },
+  "yd_bins": {
+    "file": "yd_bins.glb",
+    "lod": "yd_bins_lod.glb",
+    "size": [
+      1.838,
+      1.054,
+      0.854
+    ],
+    "triangles": 16816,
+    "lodTriangles": 3026,
+    "bytes": 470796,
+    "lodBytes": 105652,
+    "description": "the wheeled bins and the garden hose",
+    "anchors": {}
+  },
+  "yd_fence": {
+    "file": "yd_fence.glb",
+    "lod": "yd_fence_lod.glb",
+    "size": [
+      2.468,
+      1.994,
+      0.135
+    ],
+    "triangles": 960,
+    "lodTriangles": 172,
+    "bytes": 686648,
+    "lodBytes": 60652,
+    "description": "a run of cedar privacy fence",
+    "anchors": {}
+  },
+  "yd_hoop": {
+    "file": "yd_hoop.glb",
+    "lod": "yd_hoop_lod.glb",
+    "size": [
+      1.395,
+      3.897,
+      1.331
+    ],
+    "triangles": 4640,
+    "lodTriangles": 835,
+    "bytes": 128240,
+    "lodBytes": 35000,
+    "description": "a basketball hoop on its pole, the ball left under it",
+    "anchors": {}
+  },
+  "yd_mail": {
+    "file": "yd_mail.glb",
+    "lod": "yd_mail_lod.glb",
+    "size": [
+      0.74,
+      1.506,
+      0.835
+    ],
+    "triangles": 4826,
+    "lodTriangles": 868,
+    "bytes": 2984084,
+    "lodBytes": 369180,
+    "description": "a mailbox on a timber post with flowers round its foot",
+    "anchors": {}
+  },
+  "yd_mail2": {
+    "file": "yd_mail2.glb",
+    "lod": "yd_mail2_lod.glb",
+    "size": [
+      0.58,
+      1.73,
+      0.583
+    ],
+    "triangles": 7508,
+    "lodTriangles": 1350,
+    "bytes": 1509660,
+    "lodBytes": 183392,
+    "description": "a brick pillar with an iron letter box and a lantern on top",
+    "anchors": {}
+  },
+  "yd_patio": {
+    "file": "yd_patio.glb",
+    "lod": "yd_patio_lod.glb",
+    "size": [
+      3.831,
+      2.549,
+      3.47
+    ],
+    "triangles": 16274,
+    "lodTriangles": 2929,
+    "bytes": 2892128,
+    "lodBytes": 333624,
+    "description": "a flagstone patio: a kettle grill, a table with four chairs under a parasol",
+    "anchors": {}
+  },
+  "yd_shed": {
+    "file": "yd_shed.glb",
+    "lod": "yd_shed_lod.glb",
+    "size": [
+      2.927,
+      2.74,
+      2.38
+    ],
+    "triangles": 10866,
+    "lodTriangles": 1955,
+    "bytes": 4212308,
+    "lodBytes": 530384,
+    "description": "a garden shed: lapped boards, braced doors, a shingle roof and a window box",
+    "anchors": {}
+  },
+  "yd_swing": {
+    "file": "yd_swing.glb",
+    "lod": "yd_swing_lod.glb",
+    "size": [
+      4.621,
+      3.054,
+      3.465
+    ],
+    "triangles": 5948,
+    "lodTriangles": 1070,
+    "bytes": 2026384,
+    "lodBytes": 214972,
+    "description": "the children's swing set: two swings, rings, a platform with a ladder, a slide and a canvas",
+    "anchors": {}
+  },
+  "yd_veg": {
+    "file": "yd_veg.glb",
+    "lod": "yd_veg_lod.glb",
+    "size": [
+      2.3,
+      1.271,
+      2.5
+    ],
+    "triangles": 25528,
+    "lodTriangles": 4595,
+    "bytes": 3509156,
+    "lodBytes": 542688,
+    "description": "two raised vegetable beds: tomatoes in wire cages, lettuces and herbs",
+    "anchors": {}
   }
 }
