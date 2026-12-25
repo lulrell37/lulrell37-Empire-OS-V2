@@ -1014,8 +1014,15 @@ class Car:
             p = B.pt('top', hx, hb)
             sc = C.softbox('scoop', (wd, ln, hh), radius=min(.03, hh * .4), step=.03, mat=M['paint'], uv=0,
                            deform=lambda co, h, r: np.column_stack([co[:, 0] * (1 - .12 * (co[:, 1] / h[1] + 1) / 2), co[:, 1], co[:, 2] * (1 - .6 * (co[:, 1] / h[1] + 1) / 2)]))
-            out.append(turn(sc, Matrix.Translation((p.x, p.y, p.z + hh * .3))))
-            out.append(C.rbox('scoopin', (wd * .86, .02, hh * .5), (p.x, p.y - ln / 2 - .001, p.z + hh * .42), M['under'], bev=.006))
+            # it lies along the hood: every point is lifted from the hood right under it, not from one level
+            hs = sorted((q.y, q.z) for q in (B.pt('top', hx, max(.01, min(.99, hb + (i / 24 - .5) * .3))) for i in range(25)))
+            hood = lambda y: float(np.interp(y, [a for a, _ in hs], [b for _, b in hs]))
+            turn(sc, Matrix.Translation((p.x, p.y, 0)))
+            for v in sc.data.vertices:
+                v.co.z += hood(v.co.y) + hh * .3
+            out.append(sc)
+            y0 = p.y - ln / 2
+            out.append(C.rbox('scoopin', (wd * .86, .02, hh * .5), (p.x, y0 - .001, hood(y0) + hh * .42), M['under'], bev=.006))
         if s.get('spare'):
             p = B.pt('rear', 0, .8)
             o = wheel(M, dict(s, rim=s.get('rim'), bare_wheel=True), 1, 0, s['wr'], s['tw'])

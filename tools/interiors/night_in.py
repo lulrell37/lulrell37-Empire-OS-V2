@@ -5,6 +5,7 @@ Fronts face -Y; metres; origin on the floor in the middle (hanging pieces: their
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+import bmesh
 from mathutils import Vector, Matrix
 import dion as DI
 from university2 import letters
@@ -674,7 +675,17 @@ def b_ssl():
     """Studio A's desk: 48 channels in a gentle curve, a meter bridge, a centre section, two screens, near and far speakers"""
     M, P = Lz(), []
     W, H, R_ = 4.1, 0.74, 7.5
-    cv = lambda o: DI.curved(o, R_)
+    def cv(o):                                               # cut a long piece across first, or it stays straight and hides what follows the bend
+        xs = sorted(v.co.x for v in o.data.vertices)
+        if xs[-1] - xs[0] > 0.5 and max(b - a for a, b in zip(xs, xs[1:])) > 0.2:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            n = int((xs[-1] - xs[0]) / 0.09)
+            for i in range(1, n):
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(xs[0] + (xs[-1] - xs[0]) * i / n, 0, 0), plane_no=(1, 0, 0))
+            bm.to_mesh(o.data)
+            bm.free()
+        return DI.curved(o, R_)
     P += [cv(softbox('arm', (W, 0.12, 0.07), 0.03, 0.08, M['bkl'], loc=(0, -0.62, H - 0.01))), cv(rb(M, 'gun', (W, 0.62, 0.05), (0, -0.27, H), 0.004)), cv(at(rb(M, 'gun', (W, 0.56, 0.05), (0, 0, 0), 0.004), (0, 0.25, H + 0.13), RX(28))), cv(rb(M, 'wal', (W + 0.04, 0.16, 0.42), (0, 0.56, H + 0.25), 0.01)), cv(rb(M, 'blk', (W - 0.1, 0.7, 0.5), (0, 0.12, H - 0.33), 0.01))]
     for s in (-1, 1):
         P += [cv(rb(M, 'wal', (0.05, 1.3, 0.72), (s * (W / 2 + 0.02), 0.02, 0.38), 0.01)), cv(rb(M, 'wal', (0.05, 1.3, 0.18), (s * (W / 2 + 0.02), 0.02, H + 0.05), 0.02))]
@@ -701,8 +712,8 @@ def b_ssl():
             for i in range(66):
                 S.append(rb(M, ('gP', 'gN', 'amb', 'gB', 'gV')[(r + (s > 0)) % 5], (0.007, 0.001, 0.004 + 0.034 * abs(math.sin(i * 0.31 + r) * math.cos(i * 0.09)) * q.uniform(0.4, 1)), (-0.39 + i * 0.012, -0.0205, -0.165 + r * 0.047), 0.0))
         P += [at(o, (x, 0.55, H + 0.76), RZ(-s * 5)) for o in S] + [pipe(M, 'blkm', [(x, 0.58, H + 0.46), (x, 0.58, H + 0.7)], 0.018)]
-        P += [at(o, (s * 1.32, 0.52, H + 0.46), RZ(-s * 16)) for o in DI.speaker(M, 0, 0, 0, 0.26, 0.42, 0.28)] + [at(o, (s * 1.75, 0.5, H + 0.46), RZ(-s * 24)) for o in DI.speaker(M, 0, 0, 0, 0.21, 0.33, 0.24, 0, 0.055)]
-    P += [T(M, 'LYMAN  A', 0.06, 'gold', (1.75, 0.476, H + 0.09), d=0.003)]
+        P += [cv(at(o, (s * 1.32, 0.52, H + 0.46), RZ(-s * 7))) for o in DI.speaker(M, 0, 0, 0, 0.26, 0.42, 0.28)] + [cv(at(o, (s * 1.75, 0.5, H + 0.46), RZ(-s * 11))) for o in DI.speaker(M, 0, 0, 0, 0.21, 0.33, 0.24, 0, 0.055)]
+    P += [cv(T(M, 'LYMAN  A', 0.06, 'gold', (1.75, 0.476, H + 0.09), d=0.003))]
     return P, "Studio A's mixing desk", {}
 
 
