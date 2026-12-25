@@ -71,6 +71,7 @@ export const KW = ['kw_skillet','kw_saucepan','kw_stockpot','kw_lid','kw_knife',
   'kw_pan_steak','kw_pan_eggs','kw_serving_pasta','kw_serving_stirfry','kw_serving_steak','kw_container_full','kw_bread','kw_bacon','kw_milk','kw_pancake_mix','kw_oats','kw_cheese','kw_lettuce','kw_beef','kw_buns','kw_tortillas','kw_bananas','kw_salmon_raw','kw_pan_pancakes','kw_pan_bacon','kw_pot_oatmeal','kw_pan_grilledcheese','kw_pan_chicken','kw_pan_burger','kw_pan_salmon','kw_plate_pancakes','kw_plate_bacon','kw_bowl_oatmeal','kw_plate_blt','kw_plate_grilledcheese','kw_plate_wrap','kw_plate_burger','kw_plate_salmon','kw_serving_pancakes','kw_serving_bacon','kw_serving_oatmeal','kw_serving_blt','kw_serving_grilledcheese','kw_serving_wraps','kw_serving_burgers','kw_serving_salmon','kw_serving_salad'];
 Object.assign(ECAT, {
   bedK: LIB('bed_king_modern', {w: 2.45}), bedQ: LIB('bed_queen_modern', {w: 2.06}), crib: LIB('crib_modern', {h: 1.0}),
+  shTurn: LIB('sh_turn'), shDesk: LIB('sh_desk'), shPlaque: LIB('sh_plaque'), shChips: LIB('sh_chips'), shWheels: LIB('sh_wheels'), shHalo: LIB('sh_halo'), shEngine: LIB('sh_engine'), shSign: LIB('sh_sign'),   // the dealerships (tools/interiors/showroom.py)
   night: LIB('nightstand_modern', {h: .58}), dresser: LIB('dresser_modern', {h: .82}),
   // the rest of the library at its own size (w = its modelled width): kitchen, baths, living, study, dining
   xBase: LIB('kitchen_base_60', {w: 0.6}),

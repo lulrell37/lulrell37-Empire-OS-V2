@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {CAR,CAR_BOX,stepCar,pursue,exitSpot,parkSpot,fits,wrap,fwd} from './driveCore.js';
 import {loadProto,CAR_LEN,HOME_SPOT} from './car.js';
+import {heroProto,heroSize} from './heroCars.js';import {loadGLB} from './rigged.js';
 import {CARS} from './sim.js';
 import {rollCar} from './wheels.js';
 import {wear,okDmg,fresh} from './crashCore.js';
@@ -34,20 +35,22 @@ const PAINT={tarell:'#0d0f14',dion:'#3a2a6a'};   // only without a life sim (no 
 // household's colour; it loads the first time it has to be seen (11 MB), so a game that never drives never fetches it
 let WARM=null;   // (list) => promise: build the shaders first (set by Drive from main.js)
 // one dressed copy of the model: painted, able to dent, wheels that turn, lamps that light, and (loose) doors and hood on hinges
-function dress(base,paint){const m=base.clone(true);m.scale.setScalar(CAR.len/CAR_LEN);const c=new THREE.Color(paint);
+function dress(base,paint,model){const hero=heroSize(model),m=base.clone(true);if(!hero)m.scale.setScalar(CAR.len/CAR_LEN);const c=new THREE.Color(paint);
   m.traverse(o=>{if(!o.isMesh)return;const ms=[].concat(o.material).map(x=>{if(x&&/^Paint/.test(x.name||'')){const y=x.clone();y.color=c.clone();return y;}return x;});o.material=Array.isArray(o.material)?ms:ms[0];});
   // the bodywork can crumple (wrecks.js); the wheels can't
-  const U=dentUniforms(CAR.len/2,CAR.wid/2),seen=new Map();m.traverse(o=>{if(!o.isMesh)return;for(let p=o;p&&p!==m;p=p.parent)if(/^Wheel(Front|Rear)[LR]$/.test(p.name||''))return;
+  const U=dentUniforms((hero?hero[2]:CAR.len)/2,(hero?Math.min(hero[0],2.1):CAR.wid)/2),seen=new Map();m.traverse(o=>{if(!o.isMesh)return;for(let p=o;p&&p!==m;p=p.parent)if(/^Wheel(Front|Rear)[LR]$/.test(p.name||''))return;
     const ms=[].concat(o.material).map(x=>{if(!x||!x.isMeshStandardMaterial)return x;if(!seen.has(x))seen.set(x,dentMat(x,U));return seen.get(x);});o.material=Array.isArray(o.material)?ms:ms[0];});
   return {m,dent:U,wheels:carWheels(m),kit:lampKit(m)};}
-function carMesh(paint){const g=new THREE.Group();g.userData.paint=paint;
+// a car bought at a dealership is its own model (heroCars.js), at its own size; any other is the first one
+const protoOf=(model,loose)=>heroSize(model)?heroProto(model,loadGLB):loadProto(loose);
+function carMesh(paint,model){const g=new THREE.Group();g.userData.paint=paint;g.userData.of=model;
   const wear=(D,hinges)=>{const put=()=>{if(g.userData.model)g.remove(g.userData.model);Object.assign(g.userData,{model:D.m,dent:D.dent,wheels:D.wheels,kit:D.kit,hinges,ready:true});g.add(D.m);};
     // its shaders are built in the background before it's added (WARM, main.js): added straight away, the phone built 9 of them
     // the moment it first showed, a freeze (owner, 2026-12-19: "still laggy")
     const w=WARM&&WARM([D.m]);if(w)Promise.resolve(w).then(put,put);else put();};
-  g.userData.load=()=>{if(g.userData.loading)return;g.userData.loading=true;loadProto().then(b=>wear(dress(b,paint),null)).catch(e=>{g.userData.loading=false;console.warn('car model failed',e&&e.message);});};
+  g.userData.load=()=>{if(g.userData.loading)return;g.userData.loading=true;protoOf(model).then(b=>wear(dress(b,paint,model),null)).catch(e=>{g.userData.loading=false;console.warn('car model failed',e&&e.message);});};
   // the first time he opens a door or the hood: the same car with those pieces loose takes its place
-  g.userData.open=()=>{if(g.userData.opening||!g.userData.ready)return;g.userData.opening=true;loadProto(true).then(b=>{const D=dress(b,paint);wear(D,hingesOf(D.m));}).catch(e=>{g.userData.opening=false;console.warn('car doors failed',e&&e.message);});};
+  g.userData.open=()=>{if(g.userData.opening||!g.userData.ready||heroSize(model))return;g.userData.opening=true;loadProto(true).then(b=>{const D=dress(b,paint);wear(D,hingesOf(D.m));}).catch(e=>{g.userData.opening=false;console.warn('car doors failed',e&&e.message);});};
   return g;}
 
 export class Drive{
@@ -70,11 +73,14 @@ export class Drive{
   put(who,spot,keep=true){const m=this.sim();if(m){const c=m.car(who);if(c){c.parked=spot;if(keep&&m.save)m.save();}}else{if(spot)this.store()[who]=spot;else delete this.store()[who];}
     this.h.life.touch();if(keep&&this.h.life.save)this.h.life.save();}
   owners(){const m=this.sim();return m?Object.keys(m.s.cars):Object.keys(this.store());}
-  paintOf(who){const m=this.sim(),c=m&&m.car(who);return c?(CARS[c.model]||CARS.sedan).color:(PAINT[who]||'#1c2233');}
+  paintOf(who){const m=this.sim(),c=m&&m.car(who);return c?c.color||(CARS[c.model]||CARS.sedan).color:(PAINT[who]||'#1c2233');}
   // the model he drives: his top speed is that model's (CARS speed, m/s), never past the physics' own limit
-  topSpeed(who){const m=this.sim(),c=m&&m.car(who);return c&&CARS[c.model]?Math.min(CARS[c.model].speed,CAR.maxF*1.6):CAR.maxF;}
-  meshFor(id){const paint=this.paintOf(id);let m=this.meshes[id];if(m&&m.userData.paint!==paint){m.removeFromParent();m=null;}
-    if(!m){m=carMesh(paint);m.visible=false;this.h.scene.add(m);this.meshes[id]=m;}return m;}
+  topSpeed(who){const m=this.sim(),c=m&&m.car(who);return c&&CARS[c.model]?Math.min(CARS[c.model].speed,CAR.maxF*(heroSize(c.model)?2.1:1.6)):CAR.maxF;}
+  modelOf(who){const m=this.sim(),c=m&&m.car(who);return c&&heroSize(c.model)?c.model:null;}
+  // its bodywork for a crash and for what it fits through: a dealership car's own size
+  box(who=this.owner||this.who){const s=heroSize(this.modelOf(who));return s?{hl:s[2]/2-.04,hw:Math.min(s[0]/2,1.04),cut:CAR_BOX.cut}:CAR_BOX;}
+  meshFor(id){const paint=this.paintOf(id),model=this.modelOf(id);let m=this.meshes[id];if(m&&(m.userData.paint!==paint||m.userData.of!==model)){m.removeFromParent();m=null;}
+    if(!m){m=carMesh(paint,model);m.visible=false;this.h.scene.add(m);this.meshes[id]=m;}return m;}
   // a parked car of his left in a driving lane (an old save, the first home spot) is moved in to the kerb nearby (owner, 2026-12-22).
   // Only while he's away from it, so it never jumps while he walks up to it.
   tidy(){if(this.driving||!this.h.inLane||!this.h.kerb)return false;const c=this.parked(),{P}=this.h;if(!c||c.garage||c.area!==this.h.area()||!this.h.inLane(c.x,c.z))return false;
@@ -156,7 +162,7 @@ export class Drive{
     // something else moved him (travel, the Places menu, a switch of player, going indoors): the car stays parked where it was
     if(this.crossing)return;   // on the road into the next area (cross, below): he stays in the car through the loading screen
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
-    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));if(!this.spec||this.spec.maxF!==top*wr)this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)};const r=stepCar(this.car,inp,dt,this.free(),this.spec);
+    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));if(!this.spec||this.spec.maxF!==top*wr)this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)*Math.max(1,top/34)};const r=stepCar(this.car,inp,dt,this.free(),this.spec);
       if(r.hit&&this.h.onWall)this.h.onWall(this.car,r);else if(r.hit&&r.hard&&performance.now()-this.honked>1500){this.honked=performance.now();this.h.toast('Bump! Watch the road.',1200);}
       if(this.path&&Math.abs(this.car.v)<.3&&inp.throttle){this.stuck+=dt;if(this.stuck>2.5){this.path=null;this.stuck=0;this.h.toast("The car can't get through there. Steer it out.");}}else this.stuck=0;
       P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;P.path=null;
@@ -197,7 +203,7 @@ export class Drive{
   // pushed by a crash: he goes with the car. false = there's a wall there
   shove(x,z,yaw){const {P}=this.h,c=this.car;if(!c||!fits(x,z,yaw,this.free()))return false;c.x=x;c.z=z;c.yaw=wrap(yaw);P.x=x;P.z=z;P.yaw=c.yaw;return true;}
   // the car as crashCore sees it: the one he's driving, else the one parked where he is (null: in a garage, another area, none)
-  body(){const {hl,hw,cut}=CAR_BOX;if(this.crossing)return null;if(this.driving&&this.car){if(!this.car.dmg)this.car.dmg=this.damage(this.owner||this.who)||undefined;return {o:this.car,hl,hw,cut,m:1,driving:true,move:(x,z,y)=>this.shove(x,z,y)};}
+  body(){const {hl,hw,cut}=this.box();if(this.crossing)return null;if(this.driving&&this.car){if(!this.car.dmg)this.car.dmg=this.damage(this.owner||this.who)||undefined;return {o:this.car,hl,hw,cut,m:1,driving:true,move:(x,z,y)=>this.shove(x,z,y)};}
     const c=this.parked();if(!c||c.garage||this.h.P.mode!=='city'||Math.hypot(c.x-this.h.P.x,c.z-this.h.P.z)>400)return null;
     if(!this.stand||this.stand.spot!==c)this.stand={spot:c,o:{x:c.x,z:c.z,yaw:c.yaw||0,v:0,parked:true,dmg:this.damage()||undefined}};const o=this.stand.o;if(o.x!==c.x||o.z!==c.z){o.x=c.x;o.z=c.z;o.yaw=c.yaw||0;}
     return {o,hl,hw,cut,m:1,driving:false,move:(x,z,y)=>{if(!fits(x,z,y,this.free()))return false;o.x=c.x=x;o.z=c.z=z;o.yaw=c.yaw=wrap(y);return true;}};}

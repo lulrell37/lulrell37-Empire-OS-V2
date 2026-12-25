@@ -43,7 +43,7 @@ export const WOODS={
     avenues:[['Empire Hills Drive','palm_royal',11,13.5,15],['Summit Lane','jacaranda_tree',6.5,8,13],['Clubhouse Road','oak_live',9,11.5,17],['Valley Road','cypress_italian',8.5,11,11]]},
   gotham:{mix:NORTH,box:[2186,-254,2334,-66],keep:[[2212,-230,2308,-104]],step:8,open:.34},
   airport:{mix:[['oak_live',.45,7,10.5],['tree_small_02',.40,5.5,8],['pine_stone',.15,9,12]],box:[-776,252,-240,316],keep:[[-732,236,-420,316],[-420,232,-370,262],[-420,268,-236,287],[-645,270,-600,318]],step:9,open:.40},
-  westgate:{mix:[['oak_live',.44,7,11],['tree_small_02',.36,5.5,8.5],['pine_stone',.12,9,12.5],['jacaranda_tree',.08,6,8]],box:[-1146,-86,-929,108],keep:[[-1096,-66,-964,66],[-968,2,-925,33]],step:8.6,open:.40},
+  westgate:{mix:[['oak_live',.44,7,11],['tree_small_02',.36,5.5,8.5],['pine_stone',.12,9,12.5],['jacaranda_tree',.08,6,8]],box:[-1146,-86,-929,108],keep:[[-1096,-66,-964,66],[-974,-37,-926,14],[-968,2,-925,33]],step:8.6,open:.40},
   university:{mix:[['oak_live',.52,8,12],['tree_small_02',.32,6,9],['pine_stone',.10,10,13],['jacaranda_tree',.06,6,8]],box:[-522,-259,-328,-94],keep:[[-519,-241,-333,-94]],step:7.6,open:.25},
   port:{mix:MEADOW},
   lakeside:{mix:LAKE},

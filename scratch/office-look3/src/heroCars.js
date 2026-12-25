@@ -1,0 +1,39 @@
+// The cars he can buy (owner, 2026-12-24: "we need dealerships, real cars but chage them like gta, cars of all times"; "all types … put som
+// ld  cool  ars  oo"). Our own shapes, makers and names, modelled in tools/vehicles/hero.py + hero_specs.py at showroom detail. This file:
+// what each costs and how fast it is, the colours it comes in, and the model made ready to drive: painted, the wheels cut loose so they
+// roll and steer, the lamps named the way his car's controls expect (carControls.js lampKit). Each is downloaded the first time it is seen.
+import * as THREE from 'three';
+import {HERO_GLB} from './heroCatalog.js';
+import {HERO_CARS} from './heroList.js';
+export {HERO_CARS};
+const LAMPS={lamp_head:'Headlight',lamp_tail:'Brakelight',lamp_amber:'Signallight'};
+// one mesh cut in two or more by a rule on each triangle's middle point: pick(x,y,z) => a bucket's name
+function split(o,pick){const g=o.geometry,P=g.attributes.position,ix=g.index,n=ix?ix.count:P.count,v=new THREE.Vector3(),by=new Map(),M=o.matrixWorld;
+  for(let i=0;i<n;i+=3){let x=0,y=0,z=0;const t=[];for(let j=0;j<3;j++){const q=ix?ix.getX(i+j):i+j;t.push(q);v.fromBufferAttribute(P,q).applyMatrix4(M);x+=v.x/3;y+=v.y/3;z+=v.z/3;}
+    const k=pick(x,y,z);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(t[0],t[1],t[2]);}
+  return by;}
+// the triangles of one bucket as their own small geometry, laid out about `at` in the car's own space
+function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const q of idx){let k=map.get(q);if(k===undefined){k=order.length;map.set(q,k);order.push(q);}I.push(k);}
+  const out=new THREE.BufferGeometry(),v=new THREE.Vector3(),N=new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  for(const [name,a] of Object.entries(g.attributes)){const s=a.itemSize,arr=new Float32Array(order.length*s);
+    order.forEach((q,i)=>{if(name==='position'){v.fromBufferAttribute(a,q).applyMatrix4(o.matrixWorld);if(at)v.sub(at);v.toArray(arr,i*3);}else if(name==='normal'){v.fromBufferAttribute(a,q).applyMatrix3(N).normalize();v.toArray(arr,i*3);}else for(let c=0;c<s;c++)arr[i*s+c]=a.getComponent(q,c);});
+    out.setAttribute(name,new THREE.BufferAttribute(arr,s));}
+  out.setIndex(I);return out;}
+const inWheel=(W,x,y,z)=>{for(const w of W)if(Math.hypot(y-w.y,z-w.z)<w.r*1.012&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
+// a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
+export function fitHero(scene,id){const d=HERO_GLB[id],root=new THREE.Group();scene.updateMatrixWorld(true);
+  const W=d.axles.map(([y,z,r,x,hw],i)=>({n:i?'WheelRear':'WheelFront',y,z,r,x,hw:hw+.05})),wheel={};
+  for(const w of W)for(const s of ['L','R']){const g=new THREE.Group();g.name=w.n+s;g.position.set(s==='L'?w.x:-w.x,w.y,w.z);root.add(g);wheel[w.n+s]=g;}
+  const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});
+  for(const o of list){const m=o.material,nm=m.name||'',lamp=LAMPS[nm];
+    if(lamp)m.name=lamp;if(nm==='paint_body')m.name='Paint';
+    if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
+    const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};
+    for(const [k,idx] of split(o,(x,y,z)=>/^(paint_body|glass|underbody|lens|lamp)/.test(nm)&&nm!=='paint_body'?'':inWheel(W,x,y,z)))
+      if(k)add(wheel[k],cut(o,idx,wheel[k].position),nm==='caliper'?'BrakePad-'+nm:nm);else add(root,cut(o,idx,null),nm);
+    o.geometry.dispose();}
+  root.updateMatrixWorld(true);return root;}
+const protos={};
+export function heroProto(id,load){if(!protos[id])protos[id]=load(HERO_GLB[id].url).then(g=>fitHero(g.scene||g,id)).catch(e=>{delete protos[id];throw e;});return protos[id];}
+export const heroLod=id=>HERO_GLB[id]&&HERO_GLB[id].lod;
+export const heroSize=id=>HERO_GLB[id]&&HERO_GLB[id].size;

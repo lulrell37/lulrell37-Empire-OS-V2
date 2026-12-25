@@ -9,6 +9,7 @@
 
 import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
 import { tiesOf } from './families.js';
+import { HERO_CARS, okPaint } from './heroList.js';
 import {normalizeSpec} from './simSpec.js';
 import {appealOf, attraction, attractionWord, STYLES, VENUES, flirtChance, dateScore, bestVenues, bumpSpark, sparkWord, SPARK_DECAY, SECRET_ODDS, caughtEffects, npcLoveDay} from './romance.js';
 
@@ -174,6 +175,7 @@ export const CARS = {
   sedan: { name: 'Sedan', price: 0, speed: 26, color: '#1c2233' },
   coupe: { name: 'Sports coupe', price: 38000, speed: 34, color: '#b0121b' },
   suv: { name: 'SUV', price: 26000, speed: 24, color: '#2d2f33' },
+  ...HERO_CARS,   // the dealerships' cars (2026-12-25): real models of their own, in the colour he picks
 };
 
 // ---- aspirations (Sims-style life goals): milestones are checked from the state; each pays aspiration points
@@ -254,7 +256,7 @@ export function blankSim(now = Date.now()) {
     v: 1, canonV: CANON_V, households: {}, settings: { aging: 'manual', speed: 'normal' }, people, bonds, pregnancies: [],
     cash: { tarell: 500, dion: 500 }, jobs: {}, street: {}, hero: {}, goals: { tarell: { asp: 'family', done: {}, points: 0 }, dion: { asp: 'family', done: {}, points: 0 } },
     study: { stephanie: { major: null, done: 0, right: 0, asked: 0, day: null, today: 0, prep: 0, ready: false, degrees: [{ major: 'science', grade: 'A', level: 'Doctorate', at: 0 }], hall: null, room: null } },
-    stats: {}, property: [], cars: { tarell: { model: 'sedan', parked: null }, dion: { model: 'suv', parked: null } }, log: [], lastTick: now,
+    stats: {}, property: [], garage: {}, cars: { tarell: { model: 'sedan', parked: null }, dion: { model: 'suv', parked: null } }, log: [], lastTick: now,
   };
 }
 function mkPerson(p, now) {
@@ -270,7 +272,7 @@ export function ensureSim(s, now = Date.now()) {
   const b = blankSim(now);
   if (!s || typeof s !== 'object' || Array.isArray(s)) return b;
   const out = { ...b, ...s };
-  for (const k of ['settings', 'cash', 'jobs', 'street', 'hero', 'goals', 'stats', 'cars', 'debt']) out[k] = { ...b[k], ...(s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) ? s[k] : {}) };
+  for (const k of ['settings', 'cash', 'jobs', 'street', 'hero', 'goals', 'stats', 'cars', 'garage', 'debt']) out[k] = { ...b[k], ...(s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) ? s[k] : {}) };
   out.people = { ...(s.people && typeof s.people === 'object' ? s.people : {}) };
   for (const [id, p] of Object.entries(b.people)) if (!out.people[id] || typeof out.people[id] !== 'object') out.people[id] = p;
   for (const p of Object.values(out.people)) { if (!STAGE_IDS.includes(p.stage)) p.stage = 'adult'; p.parents = Array.isArray(p.parents) ? p.parents : []; p.skills = p.skills && typeof p.skills === 'object' ? p.skills : {}; }
@@ -827,11 +829,23 @@ export class Sim {
   }
   // ---- cars
   car(who = this.me) { return this.s.cars[who] || null; }
-  buyCar(model, who = this.me) {
+  // every car he owns that he isn't using now (2026-12-25: buying one no longer makes the old one vanish)
+  carsOf(who = this.me) { const g = this.s.garage || (this.s.garage = {}); return Array.isArray(g[who]) ? g[who] : (g[who] = []); }
+  // take another of his cars: the one he was using goes in its place, where it stands
+  useCar(i, who = this.me) {
+    const L = this.carsOf(who), n = L[i]; if (!n || !CARS[n.model]) return { ok: false, text: '' };
+    const old = this.s.cars[who]; if (old) L[i] = old; else L.splice(i, 1);
+    this.s.cars[who] = n; this.save(); return { ok: true, text: this.note(`🚗 Now driving the ${CARS[n.model].name}.`, who) };
+  }
+  buyCar(model, who = this.me, color = null) {
     const d = CARS[model]; if (!d) return { ok: false, text: '' };
     if (!isAdult(this.person(who)) && this.person(who).stage !== 'teen') return { ok: false, text: 'Too young to drive.' };
     if (d.price && !this.spend(who, d.price)) return { ok: false, text: `The ${d.name} costs $${d.price.toLocaleString()}.` };
-    const old = this.s.cars[who]; this.s.cars[who] = { model, parked: old ? old.parked : null }; this.save(); return { ok: true, text: this.note(`🚗 New ride: ${d.name}.`, who) };
+    const old = this.s.cars[who], n = { model, parked: null }; if (okPaint(color)) n.color = color.toLowerCase();
+    // his old car stays his; the free starter is only swapped, as before
+    if (old && CARS[old.model] && (CARS[old.model].price || old.model === 'sedan') && old.model !== model) this.carsOf(who).push(old); else if (old) n.parked = old.parked;
+    if (this.carsOf(who).length > 24) this.carsOf(who).length = 24;
+    this.s.cars[who] = n; this.save(); return { ok: true, text: this.note(`🚗 New ride: ${d.name}.`, who) };
   }
   park(spot, who = this.me) { const c = this.car(who); if (!c) return; c.parked = spot; this.save(); }
 

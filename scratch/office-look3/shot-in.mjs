@@ -8,7 +8,9 @@ const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,
 await b.ev(`window.__game.pause(true);{const s=document.createElement('style');s.textContent='body>*:not(canvas):not(script){opacity:0!important}canvas{opacity:1!important}';document.head.append(s);}1`);
 if(/^apt_/.test(id)){await J(`for(let i=0;i<60;i++){if(g.travel('${id}'))break;await run(4,.1);}await until(()=>!g.busy&&g.area==='city',40,.1);await run(10,.1);return 1`);
  console.log('inside',await J(`const d=g.interactables().find(i=>i.k==='apt'&&i.id==='${id}');g.act('apt',d);await run(5);await click('Knock');return await until(()=>P.mode==='home'&&P.home==='${id}'&&!g.busy,25)`));}
-else await J(`g.P.home='${id}';const h=g.homes['${id}'];h.setFloor(${fl});g.setMode('home');P.x=h.spawn?h.spawn.x:P.x;P.z=h.spawn?h.spawn.z:P.z;g.snapCam();await run(10);return 1`);
+else{const G={dion:'dion',mansion:'mansion',lab:'mansion',wayne:'wayne',keep:'latveria',jackie:'jackie'}[id];
+ if(G)console.log('went',await J(`let r=false;for(let i=0;i<60&&!r;i++){r=g.travel('${G}');if(!r)await run(4,.1);}await until(()=>!g.busy&&g.area!=='city',40,.1);await run(30,.1);return [r,g.area]`),availMB());
+ await J(`g.P.home='${id}';const h=g.homes['${id}'];h.setFloor(${fl});g.setMode('home');P.x=h.spawn?h.spawn.x:P.x;P.z=h.spawn?h.spawn.z:P.z;g.snapCam();await run(10);return 1`);}
 const H=/^apt_/.test(id)?`g.homeById('${id}')`:`g.homes['${id}']`;
 await J(`const s=${H}.floors[${fl}];let n=-1;for(let k=0;k<40;k++){await run(3);await wait(150);const m=s.furniture.children.length;if(m===n&&m>4&&k>12)break;n=m;}return 1`);
 const R=await J(`const h=${H};return {ox:h.ox,oz:h.oz,y:h.floors[${fl}].y,r:h.floors[${fl}].rooms.map(r=>[r.name,r.x0,r.z0,r.x1,r.z1])}`);console.log(R.r.map((r,i)=>i+':'+r[0]).join(' '),availMB());

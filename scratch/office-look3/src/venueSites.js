@@ -11,6 +11,10 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   blocks:[[0,1,20.1,10.1],[-14.3,12.5,5.3,.95],[14.3,12.5,5.3,.95],[-13.4,17.6,4.4,.85],[13.4,17.6,4.4,.85],[-16.9,14.1,1,.4],[-11.7,14.1,1,.4],[11.7,14.1,1,.4],[16.9,14.1,1,.4],
     ...[-6.2,6.2].flatMap(x=>[12.8,17.4].map(z=>[x,z,.45,.45])),[26.1,.7,.25,.25],[26.1,8.5,.25,.25]],lot:[3,5,60,31],
   lights:[[-4.4,13,6,9],[4.4,13,6,9],[0,17,6,9],[23.3,3,6,9],[23.3,7,6,9]]},
+  // the car dealerships (2026-12-25; tools/city/dealer.py, insides showroomIn.js): the exotics by the hospital in Midtown, the rest beside the mall
+  ...[['motorcars','dl_empire','Empire Motorcars','midtown',133,.15,-273.5],['westgatecars','dl_westgate','Westgate Motors','westgate',-949.5,.02,-21]].map(([id,model,name,area,x,y,z])=>({id,model,name,title:name,area,x,y,z,yaw:0,
+    clear:[[-20,12,20,34]],door:[0,9.5],go:[0,11.6],size:[5,3],lot:[0,4.4,43.5,33.5],park:[5.6,17.4],lights:[[-6,12,7,8],[6,12,7,8],[-13.5,16.4,5,9],[13.5,16.4,5,9]],
+    blocks:[[0,-1.3,20.1,10.7],[-13.5,16.4,2.7,2.7],[13.5,16.4,2.7,2.7],...[-9,-6.2,6.2,9].map(q=>[q,12.55,1,.35]),[-19,12.5,.3,.3],[19,12.5,.3,.3]]})),
   // the schools, on the south side of School Lane, their fronts to it (2026-12-22; tools/city/schools.py). `props` = what stands on their
   // ground: a model, its place, its yaw and its own closed rectangles
   {id:'elementary',model:'elementary',name:'Riverside Elementary',title:'Riverside Elementary',area:'suburbs',x:-95,y:0,z:385.2,yaw:Math.PI,clear:[[-5,10,5,30]],door:[0,11.4],go:[0,12.7],size:[2.6,3.1],

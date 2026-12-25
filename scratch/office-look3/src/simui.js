@@ -214,7 +214,9 @@ export class SimUI {
     return this.head() + `<h3>🏠 Property</h3>` + (mine.length ? mine.map((p) => `<div class="row"><span>🔑 ${esc(PROPERTY[p.kind].name)}${p.owners.length > 1 ? ' (with ' + esc(p.owners.filter((o) => o !== s.me).map((o) => s.name(o)).join(', ')) + ')' : ''}</span></div>`).join('') : '<div class="note">You own nothing extra yet.</div>') +
       `<h4>For sale</h4>` + Object.entries(PROPERTY).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${usd(d.price)}${d.income ? ' · +' + usd(d.income) + '/day' : ''}</span><span><button class="a" data-do="buy" data-v="${k}|">Buy</button>${partners.map((p) => `<button class="a" data-do="buy" data-v="${k}|${esc(p.id)}">with ${esc(s.name(p.id))}</button>`).join('')}</span></div>`).join('') +
       `<h3 style="margin-top:16px">🚗 Your car</h3>` + (car ? `<div class="row"><span>${esc(CARS[car.model].name)}${car.parked ? ' · parked' : ''}</span><button class="a" data-do="drive">Drive it</button></div>` : '<div class="note">No car.</div>') +
-      `<h4>Dealership</h4>${Object.entries(CARS).filter(([k]) => !car || car.model !== k).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${d.price ? usd(d.price) : 'free'}</span><button class="a" data-do="car" data-v="${k}">Get it</button></div>`).join('')}`;
+      (s.carsOf().length ? `<h4>Your other cars</h4>${s.carsOf().map((c, i) => `<div class="row"><span>${esc((CARS[c.model] || {}).name || c.model)}</span><button class="a" data-do="usecar" data-v="${i}">Use this one</button></div>`).join('')}` : '') +
+      `<h4>Order by phone</h4>${Object.entries(CARS).filter(([k, d]) => !d.hero && (!car || car.model !== k)).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${d.price ? usd(d.price) : 'free'}</span><button class="a" data-do="car" data-v="${k}">Get it</button></div>`).join('')}` +
+      `<h4>Dealerships</h4><div class="note">Empire Motorcars in Midtown has the supercars, the luxury cars and the classics. Westgate Motors by the mall has everything else, from ${usd(Math.min(...Object.values(CARS).filter((d) => d.hero).map((d) => d.price)))}. Walk in and tap a car.</div>`;
   }
   // ---------------- aging switch
   t_settings() {
@@ -260,6 +262,7 @@ export class SimUI {
       case 'toLab': this.close(); if (this.wayTo) this.wayTo('lab'); return;
       case 'buy': { const [kind, withId] = v.split('|'); return this.say(s.buy(kind, withId || null)); }
       case 'car': return this.say(s.buyCar(v));
+      case 'usecar': return this.say(s.useCar(+v));
       case 'drive': this.close(); if (this.drive) this.drive(); return;
       case 'aging': s.setAging(v); s.save(); return this.draw();
       case 'speed': s.setAging(s.s.settings.aging, v); s.save(); return this.draw();
