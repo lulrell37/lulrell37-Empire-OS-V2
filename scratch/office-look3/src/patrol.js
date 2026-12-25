@@ -2,7 +2,7 @@
 // who get out, run, shout, aim, cuff or shoot, and go back to their car when it is over; the people who call them; the stars and what they know of
 // him at the top of the screen. An officer is one more person of the crowd (people.js), so they are drawn, hit and talked to like anyone.
 import * as THREE from 'three';
-import {Law,officer,copHit,TEAM,CARS,SEARCH} from './law.js';import {ARMS_GLB} from './armsCatalog.js';import {gripHand,reachTo,bonesOf} from './contact.js';import {armsSound,policeSound} from './horns.js';
+import {Law,officer,copHit,TEAM,CARS,SEARCH} from './law.js';import {ARMS_GLB} from './armsCatalog.js';import {gripHand,reachTo,bonesOf} from './contact.js';import {armsSound,policeSound} from './horns.js';import {Heli} from './heli.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),wp=o=>o.getWorldPosition(V()),PI=Math.PI;
 const STAR='M12 1.8 15 8.6 22.4 9.3 16.8 14.2 18.5 21.4 12 17.6 5.5 21.4 7.2 14.2 1.6 9.3 9 8.6Z';
 const ICON={face:'M12 3a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V8a5 5 0 0 1 5-5ZM4 21c0-4 3.6-6 8-6s8 2 8 6Z',clothes:'M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z',car:'M4 12l2-5h12l2 5v6h-3v-2H7v2H4Zm3.4-1h9.2l-1-2.4H8.4ZM7 15a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm10 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',gun:'M3 7h17v4h-7l-1 3H9l-1 6H4l1.4-8H3Z'};
@@ -16,6 +16,7 @@ export class Patrol{
   constructor(h){Object.assign(this,{h,units:[],cops:[],uid:900,think:0,send:0,g:new THREE.Group(),guns:new Map(),kits:{},sir:0,busy:false,handsUp:false,gunT:0,foes:[]});this.g.name='patrol';this.g.userData.areaShared=true;h.scene.add(this.g);
     this.law=new Law({see:(a,b,c,d)=>this.sees(a,b,c,d)});const glow=beacon();this.lamps=[...Array(6)].map(()=>['#ff2a20','#2a62ff'].map(c=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:c,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));s.visible=false;this.g.add(s);return s;}));
     this.wash=['#ff2a20','#2a62ff'].map(c=>{const l=new THREE.PointLight(c,0,26,1.6);l.visible=false;return l;});this.phones=[...Array(4)].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:phoneMap(),transparent:true,depthTest:false}));s.scale.setScalar(.46);s.visible=false;this.g.add(s);return s;});
+    this.heli=new Heli({scene:h.scene,load:h.model,blocks:h.blocks,ground:h.ground,night:h.night,camera:h.camera,hurtMe:k=>h.hurtMe(k,{police:true}),say:t=>h.status(t,2600),closed:()=>h.P.mode!=='city'});
     const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const e=this.el=document.createElement('button');e.id='law';e.addEventListener('pointerdown',q=>{q.stopPropagation();});e.addEventListener('click',()=>h.ask());document.body.appendChild(e);}
   // nothing solid between two spots on the ground
   sees(ax,az,bx,bz){const dx=bx-ax,dz=bz-az;for(const [x0,x1,z0,z1,top] of this.h.blocks()){if(top<1.6)continue;let a=.001,b=.999;for(const [p,v,lo,hi] of [[ax,dx,x0,x1],[az,dz,z0,z1]]){if(Math.abs(v)<1e-6){if(p<lo||p>hi)b=-1;continue;}let s=(lo-p)/v,q=(hi-p)/v;if(s>q){const w=s;s=q;q=w;}a=Math.max(a,s);b=Math.min(b,q);}if(b>a)return false;}return true;}
@@ -26,10 +27,10 @@ export class Patrol{
   update(dt){const h=this.h,L=this.law,me=h.me();this.think-=dt;const eyes=this.cops.filter(o=>!o.p.hidden);
     // a gun held in the open makes people look; the longer the more
     if(me.gun&&me.out&&(this.gunT+=dt)>2.5){this.gunT=0;this.crime('gunout');}
-    if(this.think<=0){const T=.2;this.think=T;L.step(T,{...me,handsUp:this.handsUp},eyes.map(o=>({x:o.p.x,z:o.p.z,yaw:o.p.yaw,down:this.out(o.p),o})).concat(this.units.filter(u=>u.c&&u.men===undefined).map(u=>({x:u.c.x,z:u.c.z,yaw:u.c.yaw}))));this.orders(T,me);}
+    if(this.think<=0){const T=.2;this.think=T;L.step(T,{...me,handsUp:this.handsUp},eyes.map(o=>({x:o.p.x,z:o.p.z,yaw:o.p.yaw,down:this.out(o.p),o})).concat(this.units.filter(u=>u.c&&u.men===undefined).map(u=>({x:u.c.x,z:u.c.z,yaw:u.c.yaw}))).concat(this.heli.eye()&&this.heli.sees(me)?[this.heli.eye()]:[]));this.orders(T,me);}
     for(const e of L.events.splice(0))this.event(e);
     if(L.mode!=='chase'&&this.handsUp&&!L.stars)this.handsUp=false;
-    for(const o of this.cops)this.act(o,dt,me);for(const o of this.foes)this.act(o,dt,me);this.show(dt,me);this.hud();}
+    for(const o of this.cops)this.act(o,dt,me);for(const o of this.foes)this.act(o,dt,me);this.heli.update(dt,L,me);this.show(dt,me);this.hud();}
   out(p){return !!(p.downT>0||p.ko||p.gone>0);}
   event(e){const h=this.h,w=e.who;if(e.kind==='witness')h.runs(w);else if(e.kind==='calling'){w.path=null;w.talking=e.s+1;w.calling=true;}else if(e.kind==='called'||e.kind==='hungup'){w.calling=false;w.talking=0;if(e.kind==='called')h.runs(w);}
     else if(e.kind==='stars'){policeSound.radio();h.heat(e.n);}else if(e.kind==='gone')h.status('The police have lost you. That block stays hot for a while.',3600);else if(e.kind==='learned')h.status('They got a better look at you.',2200);}
@@ -52,24 +53,24 @@ export class Patrol{
   walk(o,x,z,speed,T){const p=o.p;p.speed=speed;o.way=(o.way||0)-T;if(o.way>0&&p.path&&p.path.length)return;o.way=.8;const n=this.h.nav.at(x,z)?[x,z]:this.h.nav.nearest(x,z,12);if(!n)return;const w=this.h.nav.path(p.x,p.z,n[0],n[1]);if(w&&w.length)p.path=w;}
   getOut(u,side){const h=this.h,c=u.c,r=1.7,x=c.x+Math.cos(c.yaw)*r*side,z=c.z-Math.sin(c.yaw)*r*side,n=h.nav.at(x,z)?[x,z]:h.nav.nearest(x,z,8)||[x,z],i=this.uid++;
     const p={i,x:n[0],z:n[1],sx:n[0],sz:n[1],yaw:c.yaw,speed:3.9,path:null,wait:1e9,stay:true,kind:{job:'police officer',stay:true,lines:LINES},name:NAMES[i%NAMES.length],phase:0,talking:0,police:true,hp:100,shirt:'#1a2233',skin:'#b57a52',far:h.crowd.far&&h.crowd.far.copBody};
-    h.crowd.list.unshift(p);const o={p,u,aimT:1.4+side*.4,act:'run'};this.cops.push(o);policeSound.door();return o;}
+    h.crowd.list.unshift(p);const tac=this.law.stars>=4;if(tac){p.tac=true;p.hp=170;p.kind.job='tactical officer';p.shirt='#14171b';}const o={p,u,tac,aimT:1.4+side*.4,act:'run'};this.cops.push(o);policeSound.door();return o;}
   gone(o){this.cops=this.cops.filter(q=>q!==o);const L=this.h.crowd.list,i=L.indexOf(o.p);if(i>=0)L.splice(i,1);const b=this.h.bodies();if(b)b.drop(o.p);this.bare(o);const g=this.guns.get(o);if(g){this.g.remove(g);this.guns.delete(o);}}
   clear(){for(const o of [...this.cops])this.gone(o);for(const u of this.units)if(u.c){u.c.goal=null;u.c.siren=false;u.c.there=false;}this.units.length=0;}
   // someone who isn't police pulls a gun on him (stickup.js); disarm = put away or dropped
   arm(p){const o={p,foe:true,act:'aim',flash:0};this.foes.push(o);return o;}
   disarm(o){this.foes=this.foes.filter(q=>q!==o);const g=this.guns.get(o);if(g){this.g.remove(g);this.guns.delete(o);}}
-  shoot(o,me){const h=this.h,p=o.p,d=Math.hypot(me.x-p.x,me.z-p.z);o.flash=.05;armsSound.shot('hand',Math.min(1,12/(6+d)));const k=copHit(d,{moving:me.moving,car:!!me.car},o.foe?1:this.law.stars);if(k)h.hurtMe(k,p);}
+  shoot(o,me){const h=this.h,p=o.p,d=Math.hypot(me.x-p.x,me.z-p.z);o.flash=.05;armsSound.shot(o.tac?'rifle':'hand',Math.min(1,12/(6+d)));const k=copHit(o.tac?d*.75:d,{moving:me.moving,car:!!me.car},o.foe?1:this.law.stars);if(k)h.hurtMe(o.tac?k+2:k,p);}
   // ---- what they carry and how they stand: near ones get the gun in their hands, the cap, the vest and the belt
-  dress(o,fig){const B=bonesOf(fig);if(!B||B.simple||o.on===fig)return;this.bare(o);o.on=fig;o.kit=[];for(const [id,bone,up,fwd] of [['c_cap','Head',.105,.012],['c_vest','spine_03',-.045,.012],['c_belt','pelvis',.035,.004]]){const k=this.h.kit(id);if(!k){o.on=null;continue;}const m=k.clone(),b=B[bone]||fig.getObjectByName(bone);if(!b)continue;
+  dress(o,fig){const B=bonesOf(fig);if(!B||B.simple||o.on===fig)return;this.bare(o);o.on=fig;o.kit=[];for(const [id,bone,up,fwd] of o.tac?[['c_helm','Head',.118,.006],['c_plate','spine_03',-.045,.012],['c_belt','pelvis',.035,.004]]:[['c_cap','Head',.105,.012],['c_vest','spine_03',-.045,.012],['c_belt','pelvis',.035,.004]]){const k=this.h.kit(id);if(!k){o.on=null;continue;}const m=k.clone(),b=B[bone]||fig.getObjectByName(bone);if(!b)continue;
       // set upright on the body as it stands, then it goes with that bone
       fig.updateMatrixWorld(true);const y=fig.rotation.y,w=wp(b).add(V(Math.sin(y)*fwd,up,Math.cos(y)*fwd));m.position.copy(w);m.rotation.set(0,y,0);this.g.add(m);m.updateMatrixWorld(true);b.attach(m);o.kit.push(m);}}
   bare(o){for(const m of o.kit||[])if(m.parent)m.parent.remove(m);o.kit=null;o.on=null;}
   act(o,dt,me){const p=o.p,b=this.h.bodies(),fig=b&&b.figOf(p);if(o.flash>0)o.flash-=dt;let g=this.guns.get(o);if(this.out(p)){if(g)g.visible=false;return;}
     if(!fig){if(g)g.visible=false;if(o.on)this.bare(o);return;}if(!o.foe)this.dress(o,fig);const armed=o.foe||(o.act==='aim'||o.act==='fire'||o.act==='cover'||o.act==='shout')&&(this.law.force({...me,handsUp:this.handsUp})==='shoot'||this.law.known.gun);
-    if(!armed){if(g)g.visible=false;return;}if(!g){const k=this.h.kit('g_vesper');if(!k)return;g=k.clone();this.g.add(g);this.guns.set(o,g);}
-    const B=bonesOf(fig),y=p.yaw,S=wp(B.upperarm_r),T=V(me.x,this.h.ground(me.x,me.z)+1.25,me.z),lf=V(Math.cos(y),0,-Math.sin(y)),d=T.sub(S).normalize(),at=S.clone().addScaledVector(d,.47).addScaledVector(lf,.16).add(V(0,.03,0)),up=V(0,1,0),X=V().crossVectors(up,d).normalize(),Y=V().crossVectors(d,X);
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,d));g.position.copy(at);g.visible=true;const grip=Y.clone().addScaledVector(d,.32).normalize(),s=gripHand(fig,at.clone().addScaledVector(Y,-.018).addScaledVector(d,-.012),grip,X,'r');if(s)g.position.add(s);gripHand(fig,at.clone().addScaledVector(d,.018).addScaledVector(X,.022).addScaledVector(Y,-.03),grip,X,'l');
-    if(o.flash>0&&this.h.arms){const m=V(...ARMS_GLB.g_vesper.at.muzzle).applyQuaternion(g.quaternion).add(g.position);this.h.arms.flashAt(m,g.quaternion);}}
+    if(!armed){if(g)g.visible=false;return;}if(!g){const k=this.h.kit(o.tac?'g_ranger':'g_vesper');if(!k)return;g=k.clone();this.g.add(g);this.guns.set(o,g);}
+    const B=bonesOf(fig),y=p.yaw,S=wp(B.upperarm_r),T=V(me.x,this.h.ground(me.x,me.z)+1.25,me.z),lf=V(Math.cos(y),0,-Math.sin(y)),d=T.sub(S).normalize(),at=S.clone().addScaledVector(d,o.tac?.26:.47).addScaledVector(lf,.16).add(V(0,.03,0)),up=V(0,1,0),X=V().crossVectors(up,d).normalize(),Y=V().crossVectors(d,X);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,d));g.position.copy(at);g.visible=true;const grip=Y.clone().addScaledVector(d,.32).normalize(),s=gripHand(fig,at.clone().addScaledVector(Y,-.018).addScaledVector(d,-.012),grip,X,'r');if(s)g.position.add(s);const F=o.tac&&ARMS_GLB.g_ranger.at.off;if(F)gripHand(fig,V(...F).applyQuaternion(g.quaternion).add(g.position),d.clone(),X,'l');else gripHand(fig,at.clone().addScaledVector(d,.018).addScaledVector(X,.022).addScaledVector(Y,-.03),grip,X,'l');
+    if(o.flash>0&&this.h.arms){const m=V(...ARMS_GLB[o.tac?'g_ranger':'g_vesper'].at.muzzle).applyQuaternion(g.quaternion).add(g.position);this.h.arms.flashAt(m,g.quaternion);}}
   // the blue lights, the callers' phones, his hands up
   show(dt,me){const t=performance.now()/1000,cam=this.h.camera.position;let i=0,near=null,nd=1e9;for(const u of this.units){const c=u.c;if(!c||!(c.siren||u.men)||i>=this.lamps.length)continue;const L=this.lamps[i++],sz=this.h.cars.size(c),y=this.h.ground(c.x,c.z)+(this.h.tall(c)||1.6),d=Math.hypot(c.x-cam.x,c.z-cam.z);if(d<nd){nd=d;near=c;}
         L.forEach((s,k)=>{const on=Math.floor(t*7+i*1.3)%2===k,w=k?-.42:.42;s.visible=on;s.position.set(c.x+Math.cos(c.yaw)*w,y,c.z-Math.sin(c.yaw)*w);s.scale.setScalar(on?1.25+.5*Math.sin(t*40):.01);});}

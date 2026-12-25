@@ -447,7 +447,7 @@ def c_cap():
     return out(P, 'Officer cap')
 
 
-def c_vest():
+def c_vest(heavy=False):
     m = M()
     N, B, W = m['canvas'], m['rub'], m['white']
     def shell(z0, z1, a0, a1, front, neck, r=1.0, mat=N, t=.014):
@@ -505,7 +505,65 @@ def c_vest():
             bm.to_mesh(q.data)
             bm.free()
             P.append(q)
+    if heavy:                   # hard plates over it, three rifle magazines, guards at the shoulders and the throat, a drag handle
+        def pl(w, h, z, y, r):
+            rows = []
+            for i in range(9):
+                u = i / 8
+                hw = w / 2 * (1 - .24 * max(0, (u - .7) / .3))
+                rows.append([(hw * q, y * (1 - .16 * q * q) - (.0 if y < 0 else .0), z + h * (u - .5)) for q in [-1 + j / 6 for j in range(13)]])
+            return solid(C.loft('plate', rows, m['poly'], closed=False), .024 if r else -.024, 1)
+        P += [pl(.25, .27, .0, -.158, True), pl(.26, .29, .02, .150, False)]
+        for k in range(3):
+            x = -.076 + .076 * k
+            P += [C.apply_mods(C.softbox('mag', (.066, .036, .135), radius=.008, step=.012, mat=N, loc=(x, -.200, -.115), uv=.2)), C.rbox('flap', (.062, .042, .030), (x, -.200, -.052), B, bev=.004)]
+            P += [C.rbox('mg', (.024, .056, .05), (x, -.198, -.036), m['park'], bev=.004)]
+        for z in (.02, .055, .09):
+            P.append(C.rbox('web', (.225, .004, .018), (0, -.184, z), B, bev=.001))
+        P += [C.poly_tube('throat', [(.105 * math.sin(math.radians(a)), .0 - .098 * math.cos(math.radians(a)), .186 + .012 * math.cos(math.radians(a))) for a in range(-100, 101, 10)], .021, N, closed=False, sides=10)]
+        P += [C.tube('drag', [(-.05, .150, .165), (-.045, .176, .185), (.045, .176, .185), (.05, .150, .165)], radius=.008, mat=B, res=8, bevel_res=3)]
+        for sg in (-1, 1):
+            rr = [[(sg * (.150 + .055 * math.sin(v)), .10 * math.cos(q) * (1 - .12 * v), .150 - .115 * (v / 1.4) ** 1.4 + .012 * math.sin(q)) for q in [math.pi * j / 12 for j in range(13)]] for v in [1.4 * i / 8 for i in range(9)]]
+            P.append(solid(C.loft('guard', rr, m['poly'], closed=False), .012 * sg, 0))
+        return out(P, 'Tactical plates')
     return out(P, 'Police vest')
+
+
+def c_plate():
+    return c_vest(True)
+
+
+def c_helm():
+    """the tactical team's helmet: a cut-away shell with an edge band, side rails, chin straps, ear cups, goggles pushed up on the brow"""
+    m = M()
+    K, B = m['poly'], m['rub']
+    R, n = [], 40
+    for i in range(13):
+        q = math.pi / 2 * i / 12
+        r, z = math.cos(q) ** .82, .118 * math.sin(q) ** .95
+        row = []
+        for j in range(n):
+            a = TAU * j / n
+            x, y = math.sin(a), -math.cos(a)
+            low = (.028 * max(0, -y) ** 2 - .050 * max(0, y) - .030 * abs(x) ** 3) if i == 0 else (.028 * max(0, -y) ** 2 - .050 * max(0, y) - .030 * abs(x) ** 3) * (1 - i / 12) ** 2
+            row.append((x * .114 * r, y * .134 * r + .004, z + low))
+        R.append(row)
+    P = [C.loft('shell', R, K, cap_end=True)]
+    P += [C.poly_tube('edge', R[0], .0052, B, closed=True, sides=8)]
+    for s in (-1, 1):
+        P += [C.poly_tube('rail', [(s * (.1165 - .02 * abs(t) ** 2), .075 * t, .028 + .006 * t) for t in [-1 + k / 6 for k in range(13)]], .006, B, closed=False, sides=6)]
+        P += [C.lathe('cup', [(0, .026), (.024, .024), (.032, .012), (.034, 0), (.026, -.004)], segs=28, mat=m['park'])]
+        P[-1].data.transform(Matrix.Translation((s * .094, .012, -.052)) @ Matrix.Rotation(math.pi / 2 * s, 4, 'Y') @ Matrix.Diagonal((1.25, 1, 1, 1)))
+        P += [C.poly_tube('chin', [(s * .104, -.022, -.018), (s * .092, -.045, -.075), (s * .058, -.075, -.125), (s * .018, -.092, -.142), (0, -.094, -.143)], .0052, B, closed=False, sides=6), C.poly_tube('nape', [(s * .102, .045, -.030), (s * .090, .020, -.085), (s * .070, -.055, -.112)], .0045, B, closed=False, sides=6)]
+    P += [C.poly_tube('strap', [(.121 * math.sin(math.radians(a)), -.139 * math.cos(math.radians(a)) + .004, .052 - .004 * math.cos(math.radians(a))) for a in range(0, 360, 10)], .0062, B, closed=True, sides=6)]
+    G = []                      # the goggles: one curved lens in a soft frame
+    for z in (.034, .046, .066, .082, .092):
+        k = 1 - abs(z - .063) / .06
+        G.append([((.118 + .008 * k) * math.sin(math.radians(a)), -(.138 + .012 * k) * math.cos(math.radians(a)) + .004, z) for a in range(-46, 47, 4)])
+    P += [solid(C.loft('lens', G, m['glass'], closed=False), .005, 1)]
+    P += [C.poly_tube('frame', G[0] + [r[-1] for r in G[1:]] + G[-1][::-1][1:] + [r[0] for r in G[::-1]][1:-1], .0068, B, closed=True, sides=8)]
+    P += [C.rbox('mount', (.038, .012, .034), (0, -.129, .072 + .040), B, bev=.003)]
+    return out(P, 'Tactical helmet')
 
 
 def c_belt():
