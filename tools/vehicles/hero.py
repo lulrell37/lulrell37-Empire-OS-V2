@@ -382,11 +382,11 @@ def wheel(M, s, x, y, r, w):
         for k in range(5):
             a = TAU * (k + .5) / 5
             P.append(turn(C.lathe('nut', [(0, dish - .012), (.009, dish - .012), (.011, dish + .006), (0, dish + .006)], segs=6, mat=M['chrome']), Matrix.Translation((.056 * math.cos(a), .056 * math.sin(a), 0))))
-    # drilled disc and caliper behind
-    P.append(C.lathe('rotor', [(.08, h * .1), (rr * .86, h * .1), (rr * .86, h * .1 + .028), (.08, h * .1 + .028)], segs=56, mat=M['disc']))
-    P.append(C.lathe('bell', [(0, h * .1 - .03), (.085, h * .1 - .025), (.09, h * .1), (0, h * .1)], segs=36, mat=M['rimd']))
-    cal = C.softbox('caliper', (.085, .26, .075), radius=.02, step=.03, mat=M['caliper'], loc=(rr * .74, 0, h * .1 + .004), uv=0)
-    P.append(turn(cal, Matrix.Rotation(.35 if x < 0 else math.pi - .35, 4, 'Z')))
+    if not s.get('bare_wheel'):      # drilled disc and caliper behind (not on the spare)
+        P.append(C.lathe('rotor', [(.08, h * .1), (rr * .86, h * .1), (rr * .86, h * .1 + .028), (.08, h * .1 + .028)], segs=56, mat=M['disc']))
+        P.append(C.lathe('bell', [(0, h * .1 - .03), (.085, h * .1 - .025), (.09, h * .1), (0, h * .1)], segs=36, mat=M['rimd']))
+        cal = C.softbox('caliper', (.085, .26, .075), radius=.02, step=.03, mat=M['caliper'], loc=(rr * .74, 0, h * .1 + .004), uv=0)
+        P.append(turn(cal, Matrix.Rotation(.35 if x < 0 else math.pi - .35, 4, 'Z')))
     o = C.join([C.apply_mods(p) for p in P], 'wheel')
     turn(o, Matrix.Rotation(-math.pi / 2 if x > 0 else math.pi / 2, 4, 'Y'))
     return turn(o, Matrix.Translation((x, y, r)))
@@ -944,7 +944,7 @@ class Car:
             out.append(C.rbox('scoopin', (wd * .86, .02, hh * .5), (p.x, p.y - ln / 2 - .001, p.z + hh * .42), M['under'], bev=.006))
         if s.get('spare'):
             p = B.pt('rear', 0, .8)
-            o = wheel(M, dict(s, rim=s.get('rim')), 1, 0, s['wr'], s['tw'])
+            o = wheel(M, dict(s, rim=s.get('rim'), bare_wheel=True), 1, 0, s['wr'], s['tw'])
             turn(o, Matrix.Translation((0, 0, -s['wr'])))
             turn(o, Matrix.Translation((0, p.y + s['tw'] / 2 + .05, p.z + .1)) @ Matrix.Rotation(math.pi / 2, 4, 'Z') @ Matrix.Translation((-1, 0, 0)))
             out.append(o)

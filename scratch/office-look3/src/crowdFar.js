@@ -33,8 +33,8 @@ function patch(m,k){m.onBeforeCompile=s=>{s.uniforms.uPos={value:k.tex};s.unifor
     s.fragmentShader='varying vec3 vTint;varying float vHas;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vHas>.5){float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=vTint*(.55+.9*g);}');};
   m.customProgramCacheKey=()=>'crowdfar'+(m.isMeshDepthMaterial?1:0);return m;}
 export class CrowdFar{
-  constructor(scene,crowd,identity,shadows){this.kinds={};this.scene=scene;this.shadows=shadows;this.of=new Map();const L={};for(const p of crowd.list){const k=farBody(p,identity(p));p.far=k;(L[k]||(L[k]=[])).push(p);}this.lists=L;this.t=0;}
-  async load(anims){for(const [id,list] of Object.entries(this.lists)){try{const k=await bake(id,anims);const n=list.length,mat=patch(new THREE.MeshStandardMaterial({map:k.map,roughness:.8,alphaTest:.42}),k);mat.name='crowd-'+id;
+  constructor(scene,crowd,identity,shadows){this.kinds={};this.scene=scene;this.shadows=shadows;this.of=new Map();const L={};for(const p of crowd.list){const k=farBody(p,identity(p));p.far=k;(L[k]||(L[k]=[])).push(p);}this.lists=L;this.t=0;this.copBody=['deandre','wm_dick','wm_bruce',...Object.keys(L)].find(k=>L[k]);}   // copBody: officers called in later (patrol.js) are drawn as this one, in navy
+  async load(anims){for(const [id,list] of Object.entries(this.lists)){try{const k=await bake(id,anims);const n=list.length+(id===this.copBody?14:0),mat=patch(new THREE.MeshStandardMaterial({map:k.map,roughness:.8,alphaTest:.42}),k);mat.name='crowd-'+id;
         const im=new THREE.InstancedMesh(k.geo,mat,n);im.name='crowd-far-'+id;im.frustumCulled=false;im.count=0;im.castShadow=this.shadows;im.receiveShadow=true;im.userData.areaShared=true;im.customDepthMaterial=patch(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:k.map,alphaTest:.42}),k);
         k.im=im;k.go=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);k.top=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);k.low=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);k.geo.setAttribute('aGo',k.go);k.geo.setAttribute('aTop',k.top);k.geo.setAttribute('aLow',k.low);
         this.scene.add(im);this.kinds[id]=k;}
@@ -42,7 +42,7 @@ export class CrowdFar{
     this.ready=true;return this;}
   begin(dt){this.t+=dt;for(const k in this.kinds)this.kinds[k].n=0;}
   // one person this frame: their matrix, whether they walk, and how far through their step they are
-  put(p,M,moving,dt){const k=this.kinds[p.far];if(!k)return;p.go=(p.go||0)+((moving?1:0)-(p.go||0))*Math.min(1,dt*6);if(p.st===undefined){p.st=h(p.i,4)%100/100;const c=new THREE.Color(p.shirt);p.tc=[c.r,c.g,c.b];c.set(LOW[h(p.i,3)%LOW.length]);p.lc=[c.r,c.g,c.b];}
+  put(p,M,moving,dt){const k=this.kinds[p.far];if(!k)return;p.go=(p.go||0)+((moving?1:0)-(p.go||0))*Math.min(1,dt*6);if(p.st===undefined){p.st=h(p.i,4)%100/100;const c=new THREE.Color(p.shirt);p.tc=[c.r,c.g,c.b];c.set(p.police?'#10141d':LOW[h(p.i,3)%LOW.length]);p.lc=[c.r,c.g,c.b];}
     if(moving)p.st=(p.st+dt*p.speed/1.55)%1;const i=k.n++;k.im.setMatrixAt(i,M);k.go.setXYZW(i,p.st,(this.t/4+h(p.i,6)%100/100)%1,p.go,0);k.top.setXYZ(i,...p.tc);k.low.setXYZ(i,...p.lc);}
   end(){for(const id in this.kinds){const k=this.kinds[id];k.im.count=k.n;k.im.visible=k.n>0;if(k.n){k.im.instanceMatrix.needsUpdate=k.go.needsUpdate=k.top.needsUpdate=k.low.needsUpdate=true;}}}
 }

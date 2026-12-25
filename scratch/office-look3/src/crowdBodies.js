@@ -19,8 +19,8 @@ const MEN=[{base:'deandre',top:['clothes_elvs_male_logo_tshirt1'],low:['clothes_
 const SUIT_M=[{base:'wm_dick',face:'deandre'},{base:'wm_bruce',face:'deandre'}];
 const SUIT_F=[{base:'wm_helena',face:'dina'},{base:'wm_kate',face:'elisa'}];
 const h=(i,k)=>{let x=Math.imul(i+1,2654435761)^Math.imul(k+7,1597334677);x=Math.imul(x^x>>>15,2246822519);x=Math.imul(x^x>>>13,3266489917);return ((x^x>>>16)>>>0);};
-export function crowdSpec(p){const id=crowdIdentity(p),f=id.gender==='female',office=/office/.test(id.job),L=office?(f?SUIT_F:SUIT_M):f?WOMEN:MEN,b=L[h(p.i,1)%L.length],r=(k,a,c)=>a+(h(p.i,k)%1000)/999*(c-a),clothes={};
-  for(const n of b.top||[])clothes[n]={color:TOP[h(p.i,2)%TOP.length]};for(const n of b.low||[])clothes[n]={color:LOW[h(p.i,3)%LOW.length]};
+export function crowdSpec(p){const id=crowdIdentity(p),f=id.gender==='female',office=/office/.test(id.job),L=p.police?[MEN[0]]:office?(f?SUIT_F:SUIT_M):f?WOMEN:MEN,b=L[h(p.i,1)%L.length],r=(k,a,c)=>a+(h(p.i,k)%1000)/999*(c-a),clothes={};
+  for(const n of b.top||[])clothes[n]={color:p.police?'#1a2233':TOP[h(p.i,2)%TOP.length]};for(const n of b.low||[])clothes[n]={color:p.police?'#10141d':LOW[h(p.i,3)%LOW.length]};
   // their own skin and hair as photographed: a flat colour laid over the skin photos came out orange, and another body's hair left the crown bare
   return normalizeSpec({id:'sim-crowd-'+p.i,name:p.name,base:b.base,face:b.face||b.base,hair:b.face||b.base,body:{height:+r(5,.95,1.05).toFixed(3),build:+r(6,.94,1.14).toFixed(3)},
     colors:{},clothes,created:1,edited:1});}
@@ -28,6 +28,8 @@ export function crowdSpec(p){const id=crowdIdentity(p),f=id.gender==='female',of
 async function photos(o){for(let i=0;i<60;i++){let bad=false;o.traverse(q=>{for(const m of [].concat(q.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&(!t.image||t.image.complete===false))bad=true;}});if(!bad)return;await new Promise(r=>setTimeout(r,100));}}
 export class CrowdBodies{
   constructor(scene,crowd,anims){this.scene=scene;this.crowd=crowd;this.anims=anims;this.on=new Map();this.busy=false;this.acc=9;this.max=MAX;this.fails=0;this.full=Infinity;}   // full: how many of the nearest wear their full-detail body (the rest the lighter one)
+  // the body someone wears right now, as the hand and aim code reads a figure (contact.js)
+  figOf(p){const e=this.on.get(p);if(!e||!e.b||!e.g.visible)return null;e.g.userData.rigged=e.b;return e.g;}
   drop(p){const e=this.on.get(p);if(!e)return;this.on.delete(p);p.rig=false;this.scene.remove(e.g);if(e.b)e.b.dispose();}
   clear(){for(const p of [...this.on.keys()])this.drop(p);}
   // someone he talks to, or who is knocked down, keeps the body they already have: it goes to the figure that acts for them (main.js) and comes back after

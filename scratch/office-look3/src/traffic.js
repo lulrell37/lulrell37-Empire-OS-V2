@@ -89,8 +89,19 @@ export class Traffic{
     let tot=0;const w=opts.map(o=>{const t=this.pose(o.e,o.dir,this.startS(o.e,o.dir),0).t,d=dot(tin,t),x=tin[0]*t[1]-tin[1]*t[0];
       const kind=d>.7?'s':x>0?'r':'l';const wt=(kind==='s'?3:kind==='r'?1.3:1)*(this.backedUp(o.e,o.dir,c)?.08:1);tot+=wt;return {o,kind,wt};});
     let r=this.R()*tot;let pick=w[w.length-1];for(const q of w){if((r-=q.wt)<0){pick=q;break;}}
+    if(c.goal){const E=this.route(c,opts);if(E)pick=w[opts.indexOf(E)]||pick;}
     const n=pick.o.e.t.lanes,lane=pick.kind==='r'?n-1:pick.kind==='l'?0:Math.min(c.lane,n-1);
     return {e:pick.o.e,dir:pick.o.dir,lane,turn:pick.kind};}
+  // the first turn of the shortest way by road to c.goal (its nearest street), from the junction ahead
+  route(c,opts){const g=c.goal;if(!g.e||g.ex!==g.x||g.ez!==g.z){let bd=1e9;g.ex=g.x;g.ez=g.z;for(const e of this.edges){const bb=e.bb2||(e.bb2=bbox(e.line.p));if(g.x<bb[0]-60||g.x>bb[2]+60||g.z<bb[1]-60||g.z>bb[3]+60)continue;for(let s=e.s0;s<=e.s1;s+=6){const p=e.line.at(s,_pa),d=Math.hypot(p[0]-g.x,p[1]-g.z);if(d<bd){bd=d;g.e=e;}}}}
+    if(!g.e)return null;const D=new Map(),Q=[];for(const o of opts){const L=Math.abs(o.e.s1-o.e.s0);Q.push([o.e===g.e?0:L,o,o]);}
+    for(let n=0;Q.length&&n<400;n++){let k=0;for(let i=1;i<Q.length;i++)if(Q[i][0]<Q[k][0])k=i;const [d,o,first]=Q.splice(k,1)[0];if(o.e===g.e)return first;const id=this.endNode(o.e,o.dir);if(D.has(id))continue;D.set(id,d);
+      for(const q of this.out[id]||[])if(!(q.e===o.e&&q.dir===-o.dir))Q.push([d+(q.e===g.e?0:Math.abs(q.e.s1-q.e.s0)),q,first]);}
+    return null;}
+  // send a car of this type to (x, z) from a street out of his sight, blue lights on; null = no street free for it right now
+  send(type,x,z,{min=70,max=200}={}){if(!this.focus)return null;const [fx,fz]=this.focus;let best=null,bs=1e9;for(const e of this.nearEdges(max)){if(e.s1-e.s0<18||e.t.style==='estate'&&BIG.has(type.kind)&&type.kind!=='police')continue;for(const dir of [1,-1])for(let s=e.s0+7;s<e.s1-7;s+=9){const lane=0,p=this.pose(e,dir,s,this.laneOff(e,lane)),d=Math.hypot(p.x-fx,p.z-fz);if(d<min||d>max||this.allow&&!this.allow(p.x,p.z))continue;
+        if(this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11))continue;const w=Math.abs(d-110)+((s*13+(e.id?String(e.id).length:0)*31)%25);if(w<bs){bs=w;best=[e,dir,lane,s];}}}
+    if(!best)return null;const c=this.spawn(best[0],best[1],best[2],best[3],type);if(!c)return null;c.goal={x,z};c.siren=true;c.f=1.55;c.v=12;return c;}
   // the drive through the junction: a curve from this lane to the next one's
   pathFor(c,nx){const id=this.endNode(c.e,c.dir),k=this.node[id];
     const A=this.pose(c.e,c.dir,this.endS(c.e,c.dir),this.laneOff(c.e,c.lane)),B=this.pose(nx.e,nx.dir,this.startS(nx.e,nx.dir),this.laneOff(nx.e,nx.lane));
@@ -196,6 +207,7 @@ export class Traffic{
       if(c.path){const to=c.path.to;p=this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u);const L=leaderIn(this.key(to.e,to.dir,to.lane),p);
         if(L)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);vmax=to.turn==='s'?10:6.5;}
       else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f*(c.limp||1);
+        if(c.goal){const gd=Math.hypot(c.goal.x-c.x,c.goal.z-c.z);if(gd<13||c.there&&gd<24||gd<34&&gd>(c.goalD??1e9)+.05){c.there=true;ob(.05,0,'hit');}else c.there=false;c.goalD=gd;}
         if(!c.next&&rem<45)c.next=this.choose(c);
         const L=leaderIn(this.key(e,c.dir,c.lane),p);
         if(L)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);
@@ -210,14 +222,14 @@ export class Traffic{
           const node=this.endNode(e,c.dir),k=this.node[node],stopGap=rem-STOP_BACK-c.len/2-.4;
           if(stopGap>-1){let stop=false,why='';
             if(this.sig[node]){const lg=this.legOf(node,e,c.dir<0),st=lg<0?'g':this.light(node,lg);
-              if(st==='r')stop=why='red';else if(st==='y'){// amber: go only if the line is reached before red; otherwise stop if there is room (hard braking allowed)
+              if(c.siren)vmax=Math.min(vmax,Math.max(7,Math.sqrt(49+2*3*Math.max(0,stopGap))));else if(st==='r')stop=why='red';else if(st==='y'){// amber: go only if the line is reached before red; otherwise stop if there is room (hard braking allowed)
                 const left=this.lightLeft(node,lg),canClear=stopGap+.4<c.v*left*.9,canStop=stopGap>c.v*c.v/(2*6);
                 const comfy=stopGap>c.v*c.v/(2*3.5);   /* stopping would be gentle */
                 if(canClear&&(c.commit===node||!comfy))c.commit=node;
                 else if(canStop){c.commit=null;stop=why='amber';}else c.commit=node;}}
             else if(k&&k.legs&&k.legs.length>=3||k&&k.kind==='ring'){// yield to anyone already crossing near our way in
               const P0=this.pose(e,c.dir,this.endS(e,c.dir),this.laneOff(e,c.lane));
-              for(const o of inJunction.get(node)||[]){if(Math.hypot(o.x-P0.x,o.z-P0.z)<(k.kind==='ring'?11:8)){stop=why='yield';c.blocker=o;break;}}
+              if(!c.siren)for(const o of inJunction.get(node)||[]){if(Math.hypot(o.x-P0.x,o.z-P0.z)<(k.kind==='ring'?11:8)){stop=why='yield';c.blocker=o;break;}}
               vmax=Math.min(vmax,Math.sqrt(16+2*2.4*Math.max(0,stopGap)));}
             // never block the junction: no room on the road out = wait at the line
             const a=tracks.get(this.key(c.next.e,c.next.dir,c.next.lane)),p2=this.startS(c.next.e,c.next.dir)*c.next.dir;
@@ -270,7 +282,7 @@ export class Traffic{
         // a car held still 2 min+ (over two light cycles) well away from him is taken off quietly (GTA does the same), so no jam can lock the map
         for(let i=this.cars.length-1;i>=0;i--){const c=this.cars[i];if(c.stuckT>120&&(c.x-fx)**2+(c.z-fz)**2>70*70){this.cars.splice(i,1);this.cleared=(this.cleared||0)+1;}}
         const want=this.target();if(this.cars.length>want*1.08){let n=Math.max(1,Math.ceil((this.cars.length-want)/40));   // thin out in proportion (dense traffic)
-          while(n-->0){const far=this.cars.findIndex(c=>!c.path&&(c.x-fx)**2+(c.z-fz)**2>(this.radius*.7)**2);if(far<0)break;this.cars.splice(far,1);}}}
+          while(n-->0){const far=this.cars.findIndex(c=>!c.path&&!c.siren&&(c.x-fx)**2+(c.z-fz)**2>(this.radius*.7)**2);if(far<0)break;this.cars.splice(far,1);}}}
       this.parkT=(this.parkT||0)-dt;if(this.parkT<=0){this.parkT=2;this.parkAround();}}}
   // MOBIL-style: move over when the lane next door is clearly better and safe for whoever is behind there
   laneChange(c,tracks,dt){if(c.shift){const k=Math.min(1,dt/(c.shiftLeft||SHIFT_T));c.shiftV=c.shift*k/Math.max(dt,1e-3);c.shift-=c.shift*k;c.shiftLeft=Math.max(.01,(c.shiftLeft||SHIFT_T)-dt);

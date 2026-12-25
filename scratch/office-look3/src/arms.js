@@ -85,6 +85,7 @@ export class Arms{
       if(o.strap){const w=v=>V(v[0],v[1],v[2]).applyQuaternion(o.m.quaternion).add(o.m.position),s0=w(A.sling0),s1=w(A.sling1),R=wp(B.upperarm_r),Lp=wp(B.upperarm_l),mix=(p,q,t)=>p.clone().lerp(q,t),sh=on||sd<0?R:Lp,far=on||sd<0?Lp:R,top=mix(sh,nk,.42).addScaledVector(up,.075),chest=C.clone().addScaledVector(fw,.17).addScaledVector(up,-.02),rib=mix(far,pel,.45).addScaledVector(lf,(on||sd<0?1:-1)*.03),rf=rib.clone().addScaledVector(fw,.11);
         o.strap.m.visible=true;o.strap.set(on&&o.in>.5?[s0,mix(sh,pel,.25).addScaledVector(fw,-.12),mix(R,nk,.3).addScaledVector(fw,-.09).addScaledVector(up,.03),mix(Lp,nk,.45).addScaledVector(up,.07),mix(Lp,C,.45).addScaledVector(fw,.17),s1]:[s0,top.clone().addScaledVector(fw,-.09).addScaledVector(up,-.01),top,top.clone().lerp(chest,.35).addScaledVector(fw,.05),chest,rf,rib.clone().addScaledVector(fw,-.08),s1],C);}
     }}
+  flashAt(p,q){this.flash.position.copy(p);this.flash.quaternion.copy(q);this.flash.rotateZ(Math.random()*6);this.flash.visible=true;this.flashT=.045;}
   // ---- what he does with it
   draw(slot){const b=this.bag();if(slot&&!b.of(this.who()).on[slot])return false;this.rel=0;this.trig=false;b.draw(this.who(),slot);if(slot)armsSound.draw();if(!slot)this.wantAim=false;return true;}
   swap(){if(this.bag().swap(this.who())){this.rel=0;armsSound.draw();return true;}return false;}

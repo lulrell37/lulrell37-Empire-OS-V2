@@ -27,6 +27,8 @@ MK = {
     'glass': lambda: C.pbr('arm_glass', color=(.03, .05, .11), rough=.04, metal=.5, coat=1.0, rough_tex=False, normal_tex=False),
     'red': lambda: C.pbr('arm_red', color=(.55, .02, .015), rough=.35, rough_tex=False, normal_tex=False),
     'white': lambda: C.pbr('arm_white', color=(.8, .8, .77), rough=.4, rough_tex=False, normal_tex=False),
+    'navy': lambda: C.pbr('arm_navy', color=(.012, .017, .034), rough=.82, normal_tex=False, rough_tex=False),
+    'patent': lambda: C.pbr('arm_patent', color=(.008, .008, .009), rough=.12, coat=1.0, normal_tex=False, rough_tex=False),
     'canvas': lambda: C.pbr('arm_canvas', color=(.035, .038, .042), rough=.9, normal_tex=False, rough_tex=False),
     'lit': lambda: C.pbr('lit_torch', color=(1, .96, .86), rough=.2, emit=(1.0, .95, .82), emit_strength=2.0, rough_tex=False, normal_tex=False),
 }
@@ -322,7 +324,7 @@ def g_longview():
     for y in (-.004, -.112):
         P += [bar(A, [(.0148, 0), (.0190, 0), (.0190, .020), (.0148, .020)], y, z, 0, 36), box(A, (.024, .020, .028), (0, y - .010, z - .026), .003)]
     P += [bar(A, [(0, 0), (.0110, 0), (.0110, .016), (.0095, .018), (0, .018)], 0, 0, 0, 28), cross(A, .0105, .022, -.062, z, 28, .022)]
-    P[-2].data.transform(Matrix.Translation((0, -.062, z + .030)) @ Matrix.Rotation(-math.pi / 2, 4, 'X'))
+    P[-2].data.transform(Matrix.Translation((0, -.062, z + .012)) @ Matrix.Rotation(-math.pi / 2, 4, 'X'))
     # bipod folded forward, cheek rest, pad
     for s in (-1, 1):
         P += [C.tube('leg', [(s * .016, -.375, k - .046), (s * .020, -.560, k - .038)], radius=.0058, mat=A, res=4, bevel_res=3, smooth_path=False), bar(m['rub'], [(0, 0), (.0075, 0), (.0085, .008), (.0075, .016), (0, .016)], -.555, k - .038, s * .020, 18)]
@@ -407,6 +409,122 @@ def b_duffel():
     return out(P, 'Duffel bag', hand=(0, 0, .372))
 
 
-BUILDERS = {k: v for k, v in list(globals().items()) if k[:2] in ('g_', 'm_', 't_', 'b_') and callable(v) and getattr(v, '__module__', '') == __name__}
+# ------------------------------------------------------------------ worn: an officer's cap (origin where the band meets the brow line, on the head's own
+# axis), vest (origin at the middle of the chest) and belt (origin at the middle of the hips). Front is -Y.
+def solid(ob, t, off=-1):
+    C.solidify(ob, t, off)
+    return ob
+
+
+def ell(rx, ry, z, n=56, yo=0.0, k=1.0):
+    return [(rx * math.copysign(abs(math.cos(a)) ** k, math.cos(a)), yo + ry * math.copysign(abs(math.sin(a)) ** k, math.sin(a)), z) for a in [TAU * j / n for j in range(n)]]
+
+
+def c_cap():
+    m = M()
+    N, B, S = m['navy'], m['rub'], m['steel']
+    R = [ell(.084, .104, 0), ell(.086, .106, .002), ell(.086, .106, .038), ell(.087, .107, .042)]
+    for i in range(9):          # the crown flares out over the band, higher in front, and closes over in a shallow dome
+        u = i / 8
+        rx, ry = .087 + .037 * math.sin(u * math.pi / 2), .107 + .030 * math.sin(u * math.pi / 2)
+        R.append([(x, y, .042 + .034 * u + max(0, -y) * .16 * u) for x, y, _ in ell(rx, ry, 0)])
+    for i in range(1, 8):
+        k = 1 - (i / 8) ** 1.6 * .96
+        R.append([(x * k, y * k, .076 + .010 * math.sin(i / 8 * math.pi / 2) + max(0, -y * k) * .16) for x, y, _ in ell(.124, .137, 0)])
+    P = [C.loft('crown', R, N, cap_end=True)]
+    P += [C.poly_tube('piping', [(x * 1.004, y * 1.004, .076 + max(0, -y) * .16) for x, y, _ in ell(.124, .137, 0)], .0022, B, closed=True, sides=6)]
+    V = []                      # the visor: a shallow scoop out of the front of the band
+    for i in range(9):
+        u = i / 8
+        V.append([((.0865 + .010 * u) * math.sin(a), -(.106 + .058 * u * math.cos(a * .9) ** 1.3) * math.cos(a) - .0 * u, .004 - .030 * u - .012 * u * abs(math.sin(a)) ** 2) for a in [math.radians(-66 + 132 * j / 28) for j in range(29)]])
+    v = C.loft('visor', V, m['patent'], closed=False)
+    P += [solid(v, .0026)]
+    P += [C.tube('cord', [(.087 * math.sin(math.radians(a)), -.1085 * math.cos(math.radians(a)), .010 + .004 * abs(math.sin(math.radians(a)))) for a in range(-72, 73, 12)], radius=.0036, mat=S, res=6, bevel_res=3)]
+    P += [bar(S, [(0, 0), (.007, 0), (.007, .003), (.005, .005), (0, .005)], 0, .013, s * .083, 16) for s in (-1, 1)]
+    b = plate(S, [(.0, -.021), (.010, -.015), (.017, -.004), (.018, .010), (.010, .013), (.006, .021), (0, .017), (-.006, .021), (-.010, .013), (-.018, .010), (-.017, -.004), (-.010, -.015)], .005, .0014)
+    b.data.transform(Matrix.Translation((0, -.122, .050)) @ Matrix.Rotation(math.radians(-16), 4, 'X') @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    P.append(b)
+    return out(P, 'Officer cap')
+
+
+def c_vest():
+    m = M()
+    N, B, W = m['canvas'], m['rub'], m['white']
+    def shell(z0, z1, a0, a1, front, neck, r=1.0, mat=N, t=.014):
+        R = []
+        for i in range(17):
+            u = i / 16
+            z = z0 + (z1 - z0) * u
+            wid = 1 - .42 * max(0, (u - .62) / .38) ** 1.5          # cut away for the arms
+            row = []
+            for j in range(33):
+                q = -1 + 2 * j / 32
+                a = q * math.radians(a1) * wid
+                dz = -neck * max(0, 1 - (q / .55) ** 2) ** .6 * max(0, (u - .8) / .2)
+                rx, ry = (.176 + .012 * math.sin(u * math.pi)) * r, (.128 + (.014 if front else .006) * math.sin(u * math.pi * .9)) * r
+                row.append((rx * math.sin(a), (-ry if front else ry) * math.cos(a), z + dz))
+            R.append(row)
+        o = C.loft('shell', R, mat, closed=False)
+        return solid(o, t if front else -t, 1)
+    P = [shell(-.23, .155, 0, 74, True, .055), shell(-.23, .175, 0, 74, False, .025)]
+    # the side bands and shoulder straps
+    for z in (-.165, -.085):
+        P.append(C.loft('band', [[(x, y, z + d) for x, y, _ in ell(.186, .136, 0)] for d in (-.030, .030)], B, smooth=True))
+    for s in (-1, 1):
+        rr = [[(s * (.092 + dx), y, z) for dx in (-.026, .026)] for y, z in [(-.112, .125), (-.106, .160), (-.070, .192), (0, .204), (.064, .196), (.098, .172), (.108, .135)]]
+        P.append(solid(C.loft('strap', rr, N, closed=False), .010, 0))
+    # pouches, a radio with its curly lead, the name tapes
+    def onf(x, z, size, mat, b=.006, off=.0):
+        a = math.asin(max(-.95, min(.95, x / .195)))
+        o = C.apply_mods(C.softbox('pouch', size, radius=min(size) * .3, step=.012, mat=mat, uv=.2))
+        o.data.transform(Matrix.Translation((x, -(.152 + off) * math.cos(a) - size[1] / 2, z)) @ Matrix.Rotation(a, 4, 'Z'))
+        return o
+    P += [onf(x, -.165, (.052, .028, .098), N) for x in (-.112, -.054, .004)] + [onf(x, -.128, (.054, .034, .030), B) for x in (-.112, -.054, .004)]
+    P += [onf(.088, -.150, (.060, .034, .118), N), onf(.092, .045, (.052, .030, .092), B)]
+    P += [C.tube('aerial', [(.105, -.150, .08), (.110, -.146, .17), (.112, -.140, .215)], radius=.0035, mat=B, res=6, bevel_res=2)]
+    coil = [(.080 + .006 * math.cos(t * 1.7) - .0009 * t, -.158 + .012 * (t / 60) + .006 * math.sin(t * 1.7), .08 + .0016 * t) for t in range(0, 60)]
+    P += [C.poly_tube('lead', coil, .0018, B, closed=False, sides=5), onf(.048, .175 - .06, (.030, .020, .040), B)]
+    for front in (True, False):
+        size, z, y = (.052, .035, -.166) if front else (.074, .055, .150)
+        o = C.rbox('tape', (.150 if front else .235, .004, .046 if front else .078), (0, 0, 0), B, bev=.0015, segs=2)
+        o = C.apply_mods(o)
+        cu = bpy.data.curves.new('mark', 'FONT')
+        cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = 'POLICE', size * .72, .0006, 'CENTER', 'CENTER', 3
+        cu.materials.append(W)
+        tx = C.apply_mods(C.link(bpy.data.objects.new('mark', cu)))
+        tx.data.transform(Matrix.Translation((0, -.0024, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+        for q in (o, tx):       # wrapped on the curve of the chest / the back
+            bm = bmesh.new()
+            bm.from_mesh(q.data)
+            bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > .03], cuts=8, use_grid_fill=True) if q is o else None
+            for v in bm.verts:
+                a = v.co.x / .19
+                rad = -v.co.y
+                v.co = Vector((math.sin(a) * (.19 + rad), -math.cos(a) * ((.146 if front else .139) + rad) , v.co.z + z)) if front else Vector((-math.sin(a) * (.19 + rad), math.cos(a) * (.139 + rad), v.co.z + z))
+            bm.normal_update()
+            bm.to_mesh(q.data)
+            bm.free()
+            P.append(q)
+    return out(P, 'Police vest')
+
+
+def c_belt():
+    m = M()
+    B, S = m['rub'], m['steel']
+    P = [solid(C.loft('belt', [ell(.178, .132, -.026), ell(.180, .134, 0), ell(.178, .132, .026)], B), .005, 1)]
+    bk = plate(S, [(-.024, -.022), (.024, -.022), (.024, .022), (-.024, .022)], .006, .002)
+    bk.data.transform(Matrix.Translation((0, -.141, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    P.append(bk)
+    def on(deg, size, mat, dz=0.0):
+        a = math.radians(deg)
+        o = C.apply_mods(C.softbox('case', size, radius=min(size) * .28, step=.01, mat=mat, uv=.2))
+        o.data.transform(Matrix.Translation((math.sin(a) * (.184 + size[1] / 2), -math.cos(a) * (.138 + size[1] / 2), dz)) @ Matrix.Rotation(a, 4, 'Z'))
+        return o
+    P += [on(-88, (.052, .046, .150), B, -.055), on(-88, (.030, .034, .070), m['poly'], .048), on(-52, (.058, .034, .064), B, .004), on(48, (.034, .030, .086), B, -.006), on(66, (.034, .030, .086), B, -.006), on(96, (.050, .036, .078), B, -.004), on(140, (.044, .044, .100), B, -.02)]
+    P += [C.tube('baton', [(.150, .110, .03), (.158, .116, -.17)], radius=.0125, mat=B, res=4, bevel_res=4, smooth_path=False)]
+    return out(P, 'Duty belt')
+
+
+BUILDERS = {k: v for k, v in list(globals().items()) if k[:2] in ('g_', 'm_', 't_', 'b_', 'c_') and callable(v) and getattr(v, '__module__', '') == __name__}
 if __name__ == '__main__':
     C.run(BUILDERS)

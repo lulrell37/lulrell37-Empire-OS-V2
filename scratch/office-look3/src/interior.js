@@ -327,7 +327,7 @@ export function buildInterior(scene,plan,o={}){
 // a stretch of wall from s0 to s1 (along), y0 to y1, painted colL on the left face and colR on the right; open ends get a
 // rounded plaster end (bullnose) instead of a flat cut
 function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
-  s0-=.004;s1+=.004;   // slices lap a little: edge to edge, a pixel of what is behind showed through where a short one meets a tall one
+  s0-=.004;s1+=.004;y1+=.004;   // slices lap a little, sideways and up into the ceiling: edge to edge, a pixel of what is behind showed through
   const q=(side,col)=>{const N=[nx*side,0,nz*side];const a=P(s0,y0,side),b=P(s1,y0,side),c=P(s1,y1,side),d=P(s0,y1,side);g.quad('paint',a,b,c,d,N,[[s0,y0],[s1,y0],[s1,y1],[s0,y1]],col);};
   q(1,colL);q(-1,colR);
   // the top (only shows on half walls and in cut-away views): a plaster cap

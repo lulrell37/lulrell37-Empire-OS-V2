@@ -11,6 +11,7 @@ import {FRONTS_GLB} from './src/frontsCatalog.js';
 import {CREATURE_GLB} from './src/creatureCatalog.js';
 import {NEON_GLB} from './src/neonCatalog.js';
 import {BRIDGE_GLB} from './src/bridgeCatalog.js';
+import {ARMS_GLB} from './src/armsCatalog.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 export const FACADES=['018','019','020','021','022','023','024','025'];
 export const SURFACES=['cobbles','sand','clay','metalroof','deck','asphalt','rs_walk','rs_road','rs_wear','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
@@ -42,6 +43,7 @@ export function packCity(){const files=[];
   for(const d of Object.values(CREATURE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/creatures/dinos.py)');models.push(f);}
   for(const d of Object.values(BRIDGE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/bridge.py)');models.push(f);}
   // neon signs (tools/city/neon.py, Blender)
+  for(const d of Object.values(ARMS_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/weapons/arms.py)');models.push(f);}
   for(const d of Object.values(NEON_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/neon.py)');models.push(f);}
   // the downtown facade kit (tools/city/facade_kit2.py, Blender), its bays photographed for the towers far off, and the rooms behind the glass
   {const f='assets/models/city/facade_kit2.glb';if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/facade_kit2.py)');models.push(f);}

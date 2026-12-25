@@ -83,7 +83,7 @@ const KINDS=[
 // same: crowd person i always has NAMES[i%25] and KINDS[i%7] whatever the crowd size.
 const GENDER={Marcus:'male',Dee:'female',Priya:'female','Tomás':'male',Keisha:'female',Owen:'male',Mei:'female',Andre:'male',Sofia:'female',Jamal:'male',Rita:'female',Hank:'male',Zoe:'female',Luis:'male',Nia:'female',Gus:'male',Tasha:'female',Ravi:'male',Ivy:'female',Cal:'male',June:'female',Omar:'male',Bea:'female',Dre:'male',Lena:'female'};
 const AGES={'hot dog vendor':[28,62],jogger:[22,45],'office worker':[24,55],student:[18,23],'dog walker':[20,60],builder:[22,58],tourist:[25,65]};
-const ROLE={'hot dog vendor':'Runs a hot dog stand downtown near the plaza.',jogger:'Runs the riverside loop most mornings.','office worker':'Works in one of the glass towers downtown.',student:'A student who walks to class through downtown.','dog walker':'Walks dogs around the city and the park.',builder:'Construction worker on the crews building downtown.',tourist:'Visiting the city for the first time.'};
+const ROLE={'police officer':'Walks the beat for the 1st Precinct.','hot dog vendor':'Runs a hot dog stand downtown near the plaza.',jogger:'Runs the riverside loop most mornings.','office worker':'Works in one of the glass towers downtown.',student:'A student who walks to class through downtown.','dog walker':'Walks dogs around the city and the park.',builder:'Construction worker on the crews building downtown.',tourist:'Visiting the city for the first time.'};
 const SKIN={'#f1c8a0':'light skin','#d9a273':'tan skin','#b57a52':'brown skin','#8a5a3a':'dark brown skin','#6b4429':'deep brown skin'};
 const SHIRT={'#d9473a':'red','#3a7bd9':'blue','#f2c230':'yellow','#3aa655':'green','#e07b39':'orange','#8e5ac8':'purple','#e8e8e8':'white','#222':'black','#e377a0':'pink','#4a8f8f':'teal'};
 export function crowdIdentity(p,where){const job=p.kind.job,[lo,hi]=AGES[job]||[20,60];
@@ -207,6 +207,8 @@ export class Cars{
   rotate(){const out=this.pool.filter(t=>t.id!=='bus');if(!out.length||this.all.length<=this.POOL)return;
     const gone=out[Math.floor(this.R()*out.length)];this.pool=this.pool.filter(t=>t!==gone);
     const t=this.drawOne(new Set([...this.pool.map(t=>t.id),gone.id]));if(t)this.pool.push(t);this.swaps++;this.syncPool();}
+  // the police (patrol.js): a patrol car of the fleet, its model made ready, sent to a place
+  callIn(x,z,o){const L=this.all.filter(t=>t.family==='police');if(!L.length)return null;const have=L.filter(t=>this.types[t.id]),t=have.length?have[Math.floor(this.R()*have.length)]:L[Math.floor(this.R()*L.length)];if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}return this.sim.send(t,x,z,o);}
   freeUnused(){const inPool=new Set(this.pool.map(t=>t.id));
     // parked cars hold their model while he stays put: past a few extra models, parked cars of retired models that are out of view
     // (beyond VNEAR+30 m) take a pooled model instead, so the retired one can be freed; close ones never change in front of him

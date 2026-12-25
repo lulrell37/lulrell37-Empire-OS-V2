@@ -172,13 +172,13 @@
     "lod": "ap_deandre_base_lod.glb",
     "size": [
       28.64,
-      7.2,
-      25.29
+      7.204,
+      27.16
     ],
-    "triangles": 31368,
-    "lodTriangles": 6178,
-    "bytes": 3424600,
-    "lodBytes": 467560,
+    "triangles": 42392,
+    "lodTriangles": 8602,
+    "bytes": 4546476,
+    "lodBytes": 645580,
     "description": "The Foundry Lofts: the lobby storeys",
     "anchors": {
       "origin": [

@@ -6569,6 +6569,38 @@
       ]
     ]
   },
+  "h_bastion": {
+    "file": "h_bastion.glb",
+    "lod": "h_bastion_lod.glb",
+    "size": [
+      2.174,
+      2.025,
+      5.08
+    ],
+    "triangles": 178588,
+    "lodTriangles": 39285,
+    "bytes": 3828104,
+    "lodBytes": 1158524,
+    "description": "Ridgeline Bastion: square-cut luxury off-roader",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2f3a2e",
+    "family": "hero",
+    "name": "Bastion",
+    "maker": "Ridgeline",
+    "wheels": [
+      [
+        0,
+        0.42,
+        1.5
+      ],
+      [
+        0,
+        0.42,
+        -1.5
+      ]
+    ]
+  },
   "h_marauder": {
     "file": "h_marauder.glb",
     "lod": "h_marauder_lod.glb",
@@ -6598,6 +6630,38 @@
         0,
         0.345,
         -1.28
+      ]
+    ]
+  },
+  "h_sovereign": {
+    "file": "h_sovereign.glb",
+    "lod": "h_sovereign_lod.glb",
+    "size": [
+      2.199,
+      1.688,
+      5.64
+    ],
+    "triangles": 188285,
+    "lodTriangles": 41383,
+    "bytes": 4355552,
+    "lodBytes": 1302216,
+    "description": "Regent Sovereign: ultra-luxury saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#16181d",
+    "family": "hero",
+    "name": "Sovereign",
+    "maker": "Regent",
+    "wheels": [
+      [
+        0,
+        0.395,
+        1.89
+      ],
+      [
+        0,
+        0.395,
+        -1.53
       ]
     ]
   },
