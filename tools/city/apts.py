@@ -30,7 +30,7 @@ F.Lazy.MAKE.update({
     'tar': pbr('roof', 'Asphalt010', (0.12, 0.12, 0.125), mix=0.85, rough=0.95, normal=0.8), 'apg': lambda: F.flat('ap_glass', (0.045, 0.07, 0.09), 0.06, metal=0.35), 'apl': lambda: F.glow('ap_lit', (0.20, 0.17, 0.13), (1.0, 0.72, 0.42), 0.4),
     'span': lambda: F.flat('ap_spandrel', (0.022, 0.024, 0.028), 0.2, metal=0.4), 'wine': lambda: F.flat('ap_wine', (0.20, 0.014, 0.03), 0.9), 'timber': H.F.Lazy.MAKE['walnut'],
     'yellow': lambda: F.flat('ap_yellow', (0.62, 0.40, 0.03), 0.5), 'rubber': lambda: F.flat('ap_rubber', (0.02, 0.02, 0.02), 0.85), 'zinc': pbr('zinc', 'Metal032', (0.42, 0.43, 0.44), mix=0.85, rough=0.45, metal=0.7, normal=0.5),
-    'awn': lambda: F.flat('ap_awning', (0.022, 0.085, 0.062), 0.92), 'awnlite': lambda: F.flat('ap_awning_trim', (0.62, 0.50, 0.27), 0.9),
+    'show': lambda: F.glow('ap_show', (0.46, 0.36, 0.23), (1.0, 0.72, 0.42), 0.3), 'awn': lambda: F.flat('ap_awning', (0.022, 0.085, 0.062), 0.92), 'awnlite': lambda: F.flat('ap_awning_trim', (0.62, 0.50, 0.27), 0.9),
     'redneon': lambda: F.glow('neon_red', (1.0, 0.18, 0.12), (1.0, 0.08, 0.04), 3.0),
 })
 G.UV.update({'brick': 2.2, 'brickd': 2.2, 'white': 2.6, 'lime': 2.4, 'limed': 2.0, 'black': 2.6, 'tar': 4.0, 'bronze': 1.0, 'verd': 1.2, 'trim': 1.8})
@@ -276,7 +276,7 @@ def arcade(M, key, lo=0.0, hi=LOB):
                 x0, x1 = a + i * w + (.72 if i == 0 else .42), a + (i + 1) * w - (.72 if i == k - 1 else .42); c, W = (x0 + x1) / 2, x1 - x0; n += 1
                 if W < .7: continue
                 # the show window: a lit back, a dark stone sill, brass frame and bars, a stepped pattern of brass at the head
-                O += [bx(M, 'span', (W, .05, 2.3), (c, -.03, 1.85), .004), bx(M, 'apl', (W - .16, .03, 2.1), (c, -.065, 1.85), .003), bx(M, 'limed', (W + .24, .26, .16), (c, -.13, .62), .02), bx(M, 'limed', (W + .06, .1, .5), (c, -.05, .29), .02)]
+                O += [bx(M, 'span', (W, .05, 2.3), (c, -.03, 1.85), .004), bx(M, 'show', (W - .16, .03, 2.1), (c, -.065, 1.85), .003), bx(M, 'limed', (W + .24, .26, .16), (c, -.13, .62), .02), bx(M, 'limed', (W + .06, .1, .5), (c, -.05, .29), .02)]
                 O += [bx(M, 'gold', (.06, .1, 2.34), (xx, -.1, 1.87), .008) for xx in (x0, x1)] + [bx(M, 'gold', (W, .1, .06), (c, -.1, zz), .008) for zz in (.73, 3.02)]
                 m = max(2, round(W / .62)); O += [bx(M, 'verd', (.03, .06, 2.25), (x0 + W * j / m, -.09, 1.87), .004) for j in range(1, m)] + [bx(M, 'verd', (W, .05, .03), (c, -.09, 2.5), .004)]
                 O += [bx(M, 'gold', (W * f, .025, .05), (c, -.1, 2.62 + q * .1), .004) for q, f in enumerate((.86, .58, .3))]

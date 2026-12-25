@@ -44,9 +44,9 @@ export const FRONTS_GLB={
   "imp": "assets/models/fronts/ap_aisha_base_tiny.glb",
   "tiny": 1,
   "size": [
-   29,
+   30.118,
    7.2,
-   25.496
+   26.055
   ],
   "anchors": {
    "origin": [
@@ -55,7 +55,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 28502
+  "tris": 66022
  },
  "ap_aisha_shaft": {
   "url": "assets/models/fronts/ap_aisha_shaft.glb",
