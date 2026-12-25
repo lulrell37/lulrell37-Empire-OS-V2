@@ -284,7 +284,7 @@ export function buildWorld(scene,mobile,quality=1){
   const resE=net.edges.filter(e=>e.type==='res'&&e.name!=='School Lane');
   out.houseLots=frontage(net,occ,resE,{box:[-199,101,199,319],widths:[14,20],depths:[12,16],setback:5,gap:2.5,clear:2,endGap:0,rand:R});
   // the homes themselves (houses.js): a design on each lot, rebuilt when he places or bulldozes one in build mode
-  out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS,own:[{cx:64,cz:129.6,w:19,d:20,yaw:0,own:{design:'farmhouse',seed:HOUSE_SEED[0],back:2.4}},{cx:64,cz:170.4,w:19,d:20,yaw:Math.PI,own:{design:'modern',seed:HOUSE_SEED[1],back:2.4}}]});out.homes.rebuild();
+  out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS,land:(x,z)=>riverDist(x,z)>7&&!onRoad(net,x,z)&&[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]].every(([a,b])=>!onRoad(net,x+a,z+b))&&nav.free(x,z),own:[{cx:64,cz:129.6,w:19,d:20,yaw:0,own:{design:'farmhouse',seed:HOUSE_SEED[0],back:2.4}},{cx:64,cz:170.4,w:19,d:20,yaw:Math.PI,own:{design:'modern',seed:HOUSE_SEED[1],back:2.4}}]});out.homes.rebuild();
   // Lakeside (2026-12-23): the second row takes the street's own designs, the lakefront its three (tools/homes/lakehomes.py)
   out.lakeHomes=new Neighborhood(scene,{lots:SECOND,nav,front:8,shadows:SHADOWS,area:'lakeside',designs:['colonial','craftsman','farmhouse','ranch','modern'],fixed:lakeHomes()});out.lakeHomes.rebuild();
   for(const l of out.houseLots){const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);out.lots.push({x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs),h:7,obb:l});

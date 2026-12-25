@@ -43,6 +43,7 @@ export function buildClub(scene){const S=new Site(scene,AREA,.14),B={fair:new Ba
   drapeBatch(B.court,{maxEdge:4});drapeBatch(B.line,{maxEdge:4});
   const off=(m,k)=>{m.polygonOffset=true;m.polygonOffsetFactor=m.polygonOffsetUnits=-k;return m;},mat={fair:off(surface('lawn',{color:0xb9d98a}),1),fair2:off(surface('lawn',{color:0x96c06c}),1),fringe:off(surface('lawn',{color:0xa3cc78}),2),green:off(surface('lawn',{color:0xc6eb94}),3),tee:off(surface('lawn',{color:0xc6eb94}),3),
     sand:off(surface('sand',{color:0xfff3da}),2),lip:off(surface('lawn',{color:0x7da355}),3),path:off(surface('concrete',{envMapIntensity:.3,color:0xe6ddcb}),2),court:off(surface('concrete',{envMapIntensity:.25}),2),line:off(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),4)};
+  for(const k of ['fair','fair2','fringe','green','tee'])mat[k].userData.turf=false;   // mown short: no blades stand on the course
   for(const k in B){if(B[k].empty||!B[k].p.length)continue;const m=new THREE.Mesh(B[k].geo(),mat[k]);m.receiveShadow=true;S.add(m,'club-'+k);}
   clubFront(S);
   // ---- trees frame each hole, never on it

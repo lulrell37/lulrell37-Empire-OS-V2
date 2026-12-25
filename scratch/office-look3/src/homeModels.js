@@ -33,7 +33,7 @@ export function loadParts(url){if(cache[url])return cache[url];
 const WHITE=new THREE.Color(1,1,1);
 // The instances of every design. homes: [{id, m: Matrix4 (world placement), pal: {wall, trim, …} colours, x, z}]
 export class HomeInstances{
-  constructor(parent,{shadows=true,area='suburbs'}={}){this.area=area;this.group=new THREE.Group();this.group.name='homes-glb';this.group.userData.areaFixed=area;parent.add(this.group);
+  constructor(parent,{shadows=true,area='suburbs',near=NEAR,cull=Infinity,name='homes-glb'}={}){this.nearM=near;this.cull=cull;this.area=area;this.group=new THREE.Group();this.group.name=name;this.group.userData.areaFixed=area;parent.add(this.group);
     this.shadows=shadows;this.items=[];this.byDesign={};this.ready={};this.cam=null;}
   set(items){this.items=items;for(const it of items)if(it.near===undefined)it.near=false;
     const ids=new Set(items.map(i=>i.id));
@@ -53,10 +53,10 @@ export class HomeInstances{
       d[kind]=ms;this.layout(true);}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
   // camera moved: switch homes between near and far, load near models on demand
   update(cx,cz){this.cam=[cx,cz];let ch=false;
-    for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<NEAR+HYST:dd<NEAR;if(nr!==it.near){it.near=nr;ch=true;}
+    for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<this.nearM+HYST:dd<this.nearM,gone=dd>this.cull+(it.gone?0:HYST);if(nr!==it.near||gone!==!!it.gone){it.near=nr;it.gone=gone;ch=true;}
       if(nr){const d=this.byDesign[it.id];if(d&&!d.near&&!d.nearP)this.build(it.id,'near');}}
     if(ch||this.again){this.again=false;this.layout(false);}}
-  layout(){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id);
+  layout(){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id&&!i.gone);
       const nearOk=!!d.near&&batchReady(d.near);if(d.near&&!nearOk)this.again=true;const near=nearOk?mine.filter(i=>i.near):[],far=nearOk?mine.filter(i=>!i.near):mine;
       for(const [kind,list] of [['near',near],['far',far]]){const ms=d[kind];if(!ms)continue;
         for(const m of ms){const key=m.userData.paint;m.count=list.length;

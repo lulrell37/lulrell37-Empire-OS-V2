@@ -12,6 +12,7 @@ import {Batch,col} from './util.js';
 import {block,face,top,gable,hip,window_,balustrade,q} from './arch.js';
 import {surface} from './pbr.js';
 import {HomeInstances,HOME_GLB} from './homeModels.js';
+import {yardPlan} from './yards.js';
 
 // ---------------------------------------------------------------- small helpers
 export function rngOf(seed){let s=(seed>>>0)||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
@@ -312,19 +313,20 @@ export function buildHome(lot,entry,front=5){const d=designById(entry.design);if
   return out;}
 // a home whose design has a Blender model (homeModels.js): the yard and nav are built here, the house itself is an instance.
 // The model's frame: centred on 0, sitting on y 0, front toward +z, so W x D is its footprint (porch and steps included).
-export function buildGlbHome(lot,entry,front=5){const d=designById(entry.design),g=d&&HOME_GLB[d.id];if(!g)return null;const R=rngOf(entry.seed||1);
+export function buildGlbHome(lot,entry,front=5,deep=0){const d=designById(entry.design),g=d&&HOME_GLB[d.id];if(!g)return null;const R=rngOf(entry.seed||1);
   const pal=Object.assign({},pick(R,PAL[d.pal]),entry.pal);const K=ctx(R,pal);const W=g.size[0],D=g.size[2];const a=g.anchors||{};
   const back0=Math.max(0,(lot.d-D)/2-1.2)*(.6+.4*R()),back=entry.back??back0;
   const door=a.door?{x:a.door[0],z:a.door[2]}:{x:0,z:D/2};K.doors.push({x:door.x,z:door.z-.6});
   if(a.garage0&&a.garage1)K.garage={x0:Math.min(a.garage0[0],a.garage1[0]),x1:Math.max(a.garage0[0],a.garage1[0])};
   K.nav.push([-W/2+.25,-D/2+.25,W/2-.25,Math.min(D/2-.3,door.z-1.2)]);
-  yard(K,lot,W,D,-back,front,R,d);
+  const drive=yard(K,lot,W,D,-back,front,R,d,true),fz=lot.d/2+back;
+  const plan=yardPlan({design:d.id,W,D,x0:-lot.w/2,x1:lot.w/2,back:-lot.d/2+back-deep,kerb:fz+front-.15,front:fz,door,garage:K.garage,drive,R:rngOf((entry.seed||1)*7+3),own:!!lot.own});
   const cols={};for(const [k,v] of Object.entries({wall:pal.wall,trim:pal.trim,door:pal.door,shut:pal.shut||pal.door,acc:pal.acc||pal.band||pal.stone||pal.trim,roof:pal.roof}))if(v)cols[k]=new THREE.Color(v);
-  return {K,W,D,flip:false,dz:-back,design:d.id,glb:true,pal:cols};}
+  return {K,W,D,flip:false,dz:-back,design:d.id,glb:true,pal:cols,plan};}
 
 // the yard: a driveway to the garage (or beside the house), a path from the door to the sidewalk, a fence, hedge or wall along the
 // front, a mailbox. Drawn in the house's frame; the house was drawn centred on 0 and is shifted by dz when placed.
-function yard(K,lot,W,D,dz,front,R,d){const fz=lot.d/2-dz,kerb=fz+front-.15;   // lot front line and the kerb, in house coordinates
+function yard(K,lot,W,D,dz,front,R,d,post=false){const fz=lot.d/2-dz,kerb=fz+front-.15;   // lot front line and the kerb, in house coordinates
   const g=K.garage;let drive=g?[g.x0-.2,g.x1+.2]:null;
   if(!drive&&lot.w-W>3.4&&R()<.7){const s=R()<.5?1:-1;const a=s>0?W/2+.4:-W/2-3.2;drive=[a,a+2.8];}
   if(drive){const pv=R()<.5?'concrete':'paving';slab(K,drive[0],D/2+(g?0:-D*.6),drive[1],kerb,0,.05,pv==='paving'?'#d8cfc0':'#c9c5bc',pv);}
@@ -337,6 +339,7 @@ function yard(K,lot,W,D,dz,front,R,d){const fz=lot.d/2-dz,kerb=fz+front-.15;   /
     else if(kind==='picket'){slab(K,s0,fz-.03,s1,fz+.03,.3,.38,'#f7f7f2');slab(K,s0,fz-.03,s1,fz+.03,.75,.83,'#f7f7f2');for(let x=s0+.05;x<s1;x+=.16){slab(K,x,fz+.03,x+.08,fz+.07,.05,.95,'#fbfbf7');q(K.B.trim,[x,.95,fz+.07],[x+.08,.95,fz+.07],[x+.04,1.03,fz+.07],[x+.04,1.03,fz+.07],[[0,0],[1,0],[.5,1],[.5,1]],C('#fbfbf7'));}}
     else if(kind==='iron'){slab(K,s0,fz-.12,s1,fz+.12,0,.35,'#c9c2b4','stone');ironRail(K,s0,fz,s1,fz,.35,1);}
     else if(kind==='hedge'){walls(K,'hedge',s0,fz-.45,s1,fz+.45,0,1.05,'#9fd07e');top(K.B.hedge,s0,fz-.45,s1,fz+.45,1.05,1.5,C('#b4e08e'));}}
+  if(post)return drive;   // its mailbox is a model (yards.js)
   // mailbox at the kerb by the path or driveway
   const mx=(K.doors[0]?K.doors[0].x:0)+1.3;slab(K,mx-.04,fz+front-1.2,mx+.04,fz+front-1.12,0,1,'#3a3a3a');slab(K,mx-.12,fz+front-1.4,mx+.12,fz+front-.92,1,1.22,pick(R,['#2b2b2b','#f2f2ee','#28466b']));}
 
@@ -359,9 +362,9 @@ export function homeMaterials(){if(MATS)return MATS;MATS={};
 // ---------------------------------------------------------------- the neighbourhood: lots, what stands on each, rebuilt on change
 export class Neighborhood{
   // lots: world.js houseLots; nav: the city nav grid; front: metres from a lot's front line to the street kerb; defaults(lot)->entry
-  constructor(scene,{lots,nav,front=5,shadows=true,area='suburbs',designs=null,fixed=[],own=[]}){this.own=own;   // own: lots with a house of his own family's on them, {…lot, own:{design,seed,back,pal}}: never sold, bulldozed or lived in by neighbours
+  constructor(scene,{lots,nav,front=5,shadows=true,area='suburbs',designs=null,fixed=[],own=[],land=null}){this.own=own;   // own: lots with a house of his own family's on them, {…lot, own:{design,seed,back,pal}}: never sold, bulldozed or lived in by neighbours
     this.scene=scene;this.lots=lots;this.nav=nav;this.front=front;this.shadows=shadows;this.area=area;
-    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows,area});this.fixed=fixed;   // designs: which of them this street has; fixed: homes placed by hand [{id,x,z,yaw,pal,door [x,z] and size [w,d] in the house's own frame}] (Lakeside's lakefront)
+    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows,area});this.yards=new HomeInstances(scene,{shadows,area,near:26,cull:120,name:'yards-glb'});this.land=land;this.fixed=fixed;   // designs: which of them this street has; fixed: homes placed by hand [{id,x,z,yaw,pal,door [x,z] and size [w,d] in the house's own frame}] (Lakeside's lakefront)
     // the default street: a mix where no two neighbours share a design, seeded by the lot
     let prev=null;this.defaults={};for(const l of lots){const k=lotKey(l),h=hashKey(k);let i=h%DESIGNS.length;const fits=DESIGNS.filter(d=>fitsLot(d,l)&&(!designs||designs.includes(d.id)));
       let d=fits[i%fits.length];if(prev&&d.id===prev)d=fits[(i+1)%fits.length];prev=d.id;this.defaults[k]={design:d.id,seed:h};}}
@@ -370,28 +373,36 @@ export class Neighborhood{
   load(state){this.state=state||{};this.rebuild();}
   set(l,entry){this.state[lotKey(l)]=entry;this.rebuild();}
   lotAt(x,z){for(const l of this.lots){const dx=x-l.cx,dz=z-l.cz,c=Math.cos(l.yaw),s=Math.sin(l.yaw),a=dx*c-dz*s,b=dx*s+dz*c;if(Math.abs(a)<=l.w/2&&Math.abs(b)<=l.d/2+this.front)return l;}return null;}
-  rebuild(){const M=homeMaterials(),dst={},glbs=[];for(const k of MAT_KEYS)dst[k]=new Batch();this.placed=[];
+  // how far back the ground behind a lot is really free (not a road, water, another lot or anything built), up to 10 m
+  deep(l){if(!this.land)return 0;const c=Math.cos(l.yaw),s=Math.sin(l.yaw),max=l.own?14:10,all=[...this.lots,...this.own];
+    for(let q=.5;q<=max;q+=.5)for(let a=-l.w/2;a<=l.w/2+.01;a+=l.w/8){const b=-l.d/2-q,x=l.cx+a*c+b*s,z=l.cz-a*s+b*c;if(!this.land(x,z)||all.some(o=>{if(o===l)return false;const dx=x-o.cx,dz=z-o.cz,co=Math.cos(o.yaw),so=Math.sin(o.yaw);return Math.abs(dx*co-dz*so)<o.w/2+.4&&Math.abs(dx*so+dz*co)<o.d/2+(o.used||0)+.4;}))return l.used=Math.max(0,q-.8);}return l.used=max;}
+  rebuild(){const M=homeMaterials(),dst={},glbs=[],bits=[];for(const l of [...this.lots,...this.own]){l.used=0;for(const k of l.shut||[]){this.nav.walk[k]=1;this.nav.shape.delete(k);}l.shut=[];}for(const k of MAT_KEYS)dst[k]=new Batch();this.placed=[];
     for(const l of [...this.lots,...this.own]){// free the lot's ground on the nav grid, then block what is built
-      this.navLot(l,1);const e=l.own||this.entry(l);if(!e)continue;const h=buildGlbHome(l,e,this.front)||buildHome(l,e,this.front);if(!h)continue;
+      this.navLot(l,1);const e=l.own||this.entry(l);if(!e)continue;const h=buildGlbHome(l,e,this.front,HOME_GLB[e.design]?this.deep(l):0)||buildHome(l,e,this.front);if(!h)continue;
       const T={cx:l.cx,cz:l.cz,c:Math.cos(l.yaw),s:Math.sin(l.yaw),flip:h.flip,dz:h.dz,y:0};for(const k of MAT_KEYS)append(dst[k],h.K.B[k],T);
       for(const r of h.K.nav)this.navRect(l,T,r,.3);
       const dr=h.K.doors[0];// the walls' real outlines in the world (trees.js fitTrees: no crown through a house)
       const rects=h.K.nav.map(([x0,z0,x1,z1])=>{const [cx,cz]=this.toWorld(T,(x0+x1)/2,(z0+z1)/2);return {cx,cz,w:Math.abs(x1-x0),d:Math.abs(z1-z0),yaw:l.yaw};});
       this.placed.push({lot:l,own:!!l.own,design:h.design,rects,door:dr&&!l.own?this.toWorld(T,dr.x,dr.z):null});
+      if(h.plan){for(const r of h.plan.solid)this.fence(l,T,r);for(const b of h.plan.items){if(!HOME_GLB[b.id])continue;const [x,z]=this.toWorld(T,b.x,b.z);bits.push({id:b.id,x,z,pal:h.pal,m:new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw+b.yaw),new THREE.Vector3(b.sx,1,1))});}}
       if(h.glb){const [x,z]=this.toWorld(T,0,0),m=new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw),new THREE.Vector3(1,1,1));glbs.push({id:h.design,m,pal:h.pal,x,z});}}
     this.fixed.forEach((f,i)=>{const T={cx:f.x,cz:f.z,c:Math.cos(f.yaw),s:Math.sin(f.yaw),flip:false,dz:0},lot=f.lot||(f.lot={cx:f.x,cz:f.z,w:f.size[0],d:f.size[1],yaw:f.yaw,fixed:true,no:this.lots.length+i}),[w,d]=f.size;this.navRect(lot,T,[-w/2+.2,-d/2+.2,w/2-.2,d/2-.2],.3);
       this.placed.push({lot,design:f.id,rects:[{cx:f.x,cz:f.z,w,d,yaw:f.yaw}],door:this.toWorld(T,...f.door)});
       glbs.push({id:f.id,m:new THREE.Matrix4().compose(new THREE.Vector3(f.x,0,f.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),f.yaw),new THREE.Vector3(1,1,1)),pal:f.cols||(f.cols=Object.fromEntries(Object.entries(f.pal).map(([k,v])=>[k,new THREE.Color(v)]))),x:f.x,z:f.z});});
-    if(this.glb.group.parent!==this.scene&&!(this.glb.group.parent&&this.glb.group.parent.userData.isAreaSub))this.scene.add(this.glb.group);this.glb.set(glbs);if(this.cam)this.glb.update(...this.cam);
+    if(this.glb.group.parent!==this.scene&&!(this.glb.group.parent&&this.glb.group.parent.userData.isAreaSub))this.scene.add(this.glb.group);this.glb.set(glbs);if(this.yards.group.parent!==this.glb.group.parent)this.glb.group.parent.add(this.yards.group);this.yards.set(bits);if(this.cam){this.glb.update(...this.cam);this.yards.update(...this.cam);}
     for(const m of this.meshes){m.removeFromParent();m.geometry.dispose();}this.meshes=[];
     for(const k of MAT_KEYS){if(dst[k].empty)continue;const me=new THREE.Mesh(dst[k].geo(),M[k]);me.castShadow=this.shadows&&k!=='paving'&&k!=='concrete'&&k!=='glass';me.receiveShadow=true;
       me.name='homes-'+k;me.userData.areaFixed=this.area;this.scene.add(me);this.meshes.push(me);}
     this.version++;if(this.onChange)this.onChange();}
   // camera position each quarter second (main.js): near / far model per home
-  update(cx,cz){this.cam=[cx,cz];this.glb.update(cx,cz);}
+  update(cx,cz){this.cam=[cx,cz];this.glb.update(cx,cz);this.yards.update(cx,cz);}
   toWorld(T,x,z){z+=T.dz;if(T.flip)x=-x;return [T.cx+x*T.c+z*T.s,T.cz-x*T.s+z*T.c];}
   navLot(l,v){const c=Math.cos(l.yaw),s=Math.sin(l.yaw),r=Math.hypot(l.w,l.d)/2+.5,cell=this.nav.cell;
     for(let z=l.cz-r;z<=l.cz+r;z+=cell/2)for(let x=l.cx-r;x<=l.cx+r;x+=cell/2){const dx=x-l.cx,dz=z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c;if(Math.abs(a)<=l.w/2&&Math.abs(b)<=l.d/2)this.nav.block(x-.01,z-.01,x+.01,z+.01,v);}}
+  // a fence, a shed: its true shape, and only the squares that were open before are opened again when the lot changes
+  fence(l,T,[x0,z0,x1,z1]){const N=this.nav,[cx,cz]=this.toWorld(T,(x0+x1)/2,(z0+z1)/2),r=Math.hypot(x1-x0,z1-z0)/2+.1;
+    for(let j=Math.max(0,N.iz(cz-r));j<=Math.min(N.h-1,N.iz(cz+r));j++)for(let i=Math.max(0,N.ix(cx-r));i<=Math.min(N.w-1,N.ix(cx+r));i++){const k=j*N.w+i;if(N.walk[k]===1&&!N.shape.has(k))l.shut.push(k);}
+    N.turned(cx,cz,(x1-x0)/2,(z1-z0)/2,l.yaw);}
   navRect(l,T,[x0,z0,x1,z1],pad){const P=[[x0-pad,z0-pad],[x1+pad,z0-pad],[x1+pad,z1+pad],[x0-pad,z1+pad]].map(([x,z])=>this.toWorld(T,x,z));
     const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),cell=this.nav.cell;
     for(let z=Math.min(...zs);z<=Math.max(...zs);z+=cell/2)for(let x=Math.min(...xs);x<=Math.max(...xs);x+=cell/2)if(inside2(P,x,z))this.nav.block(x-.01,z-.01,x+.01,z+.01,0);}}

@@ -7,7 +7,7 @@ import {SV,VOLCANO,LAKE,SWAMP,RIVER,fbm,inland,river,savageY,waterY,biome,slope,
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},hyp=Math.hypot,[X0,Z0,X1,Z1]=SV.box;
 const fix=(o,n)=>{o.name='savage-'+n;o.userData.areaFixed='savage';o.userData.noMerge=true;return o;};
 // ---- the ground
-function groundMaterial(){const m=surface('grass',{envMapIntensity:.25}),F=surface('junglefloor'),S=surface('sand'),R=surface('rock'),T={f:F.map,s:S.map,r:R.map,fn:F.normalMap,sn:S.normalMap,rn:R.normalMap};if(!m.map||!T.f||!T.s||!T.r)return m;blends(m,...Object.values(T));const was=m.onBeforeCompile;
+function groundMaterial(){const m=surface('grass',{envMapIntensity:.25,raw:true}),F=surface('junglefloor'),S=surface('sand'),R=surface('rock'),T={f:F.map,s:S.map,r:R.map,fn:F.normalMap,sn:S.normalMap,rn:R.normalMap};if(!m.map||!T.f||!T.s||!T.r)return m;blends(m,...Object.values(T));const was=m.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{if(was)was.call(m,s,r);for(const k in T)s.uniforms['sv_'+k]={value:T[k]};
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 mix4;attribute float ash;varying vec4 vMix;varying vec3 vMP;varying float vAsh;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMix=mix4;vMP=position;vAsh=ash;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>

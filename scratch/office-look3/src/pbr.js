@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {cutaway} from './textures.js';
 import {url,avg,STREAMED,manager,lazy,track as strack,ready as sready} from './stream.js';
 import {hasKtx,loadKtx,wear,unwear,photo as ktxPhoto} from './ktx.js';
+import {turf} from './turf.js';
 const loader=new THREE.TextureLoader(manager);
 if(typeof window!=='undefined')window.__pbrReady=()=>sready();
 const cache={},entryOf=new Map();
@@ -46,9 +47,10 @@ export const has=p=>!!url(p);
 // the grass photo's roughness map averages .26, which made every lawn and hillside shine like wet plastic: white glare on the ridges and a pale
 // sheen on the ground looked at low (found 2026-12-22). Grass is matt.
 const MATTE=new Set(['grass']);
-export function surface(name,o={}){const d=`assets/city/surf/${name}`;const map=tex(`${d}/color.jpg`,true);
+const TURF=new Set(['grass','lawn']);   // `raw`: the caller paints this ground itself (the Marches, the Savage Land)
+export function surface(name,{raw=false,...o}={}){const d=`assets/city/surf/${name}`;const map=tex(`${d}/color.jpg`,true);
   const m=new THREE.MeshStandardMaterial({map,normalMap:tex(`${d}/normal.jpg`),roughnessMap:MATTE.has(name)?null:tex(`${d}/rough.jpg`),roughness:1,vertexColors:true,color:map?0xffffff:0x999999,...o});
-  m.userData.surf=name;if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);return cutaway(streamed(m));}
+  m.userData.surf=name;if(o.normalScale!=null)m.normalScale=new THREE.Vector2(o.normalScale,o.normalScale);const c=cutaway(streamed(m));if(!map||!TURF.has(name)||raw)return c;c.userData.turfC=avg(`${d}/color.jpg`)||null;return turf(c);}
 // a facade material: the day photo, and its own lit windows as the emission map (night strength set by main.js through winMats)
 // tile = metres one texture repeat covers (square); floors = storeys in one repeat (3.6 m each)
 export const FACADE={'018':{floors:6,look:'mid'},'019':{floors:6,look:'mid'},'020':{floors:6,look:'mid'},'024':{floors:6,look:'mid'},

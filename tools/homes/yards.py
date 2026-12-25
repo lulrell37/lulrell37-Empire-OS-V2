@@ -54,11 +54,11 @@ def bush(M, L, loc, r, h, n, seed, leaf=(.045, .075), up=.25, flowers=None, nf=0
     """a shrub: a dark heart, scanned leaves standing off it every way, flower heads set among them"""
     q, f, P = random.Random(seed), dome(r, h, seed), []
     x0, y0, z0 = loc
-    P.append(at(C.loft('heart', [[(math.cos(t) * math.cos(e) * f(t, e)[0] * .80, math.sin(t) * math.cos(e) * f(t, e)[0] * .80, f(t, e)[1] * .5 * (1 + math.sin(e) * .82)) for t in [TAU * j / 12 for j in range(12)]] for e in (-1.2, -.6, 0, .5, .95, 1.35)], M['heart'], cap_start=True, cap_end=True), loc))
+    P.append(at(C.loft('heart', [[(math.cos(t) * math.cos(e) * f(t, e)[0] * .66, math.sin(t) * math.cos(e) * f(t, e)[0] * .66, f(t, e)[1] * .5 * (1 + math.sin(e) * .68)) for t in [TAU * j / 12 for j in range(12)]] for e in (-1.2, -.6, 0, .5, .95, 1.35)], M['heart'], cap_start=True, cap_end=True), loc))
     for i in range(n):
         t, e = q.random() * TAU, math.asin(q.uniform(-.78, 1))
         R_, H_ = f(t, e)
-        k = q.uniform(.80, 1.02)
+        k = q.uniform(.68, 1.03)
         p = Vector((x0 + math.cos(t) * math.cos(e) * R_ * k, y0 + math.sin(t) * math.cos(e) * R_ * k, z0 + H_ * .5 * (1 + math.sin(e) * k)))
         d = Vector((math.cos(t) * math.cos(e), math.sin(t) * math.cos(e), math.sin(e) + up)) + Vector((q.gauss(0, .55), q.gauss(0, .55), q.gauss(0, .45)))
         L.leaf(p, d, Vector((q.gauss(0, .3), q.gauss(0, .3), 1)), q.uniform(*leaf), .3, q)
@@ -175,7 +175,7 @@ def bed(M, w, d, q, brick=True):
 
 def fin(P, L=None, M=None, desc='', **kw):
     if L and L.v:
-        P.append(L.build(M['leaf']))
+        P.append(L.build(M['leaves']))
     return K.bake(P), desc, kw
 
 
@@ -183,9 +183,9 @@ def yd_bed():
     M, q, L = F.Lazy(), random.Random(3), Leafage()
     P = bed(M, 3.4, 1.0, q)
     for i, x in enumerate((-1.25, 0, 1.25)):
-        P += bush(M, L, (x, .16, .05), .40, .82 + .1 * (i % 2), 620, 11 + i, (.035, .06))
+        P += bush(M, L, (x, .16, .05), .40, .82 + .1 * (i % 2), 1500, 11 + i, (.045, .072))
     for i, x in enumerate((-.63, .63)):
-        P += bush(M, L, (x, .06, .05), .34, .62, 330, 21 + i, (.07, .11), flowers=['bluef', 'purpf'] if i else ['pinkf', 'whitef'], nf=13, fr=.062)
+        P += bush(M, L, (x, .06, .05), .34, .62, 560, 21 + i, (.085, .13), flowers=['bluef', 'purpf'] if i else ['pinkf', 'whitef'], nf=13, fr=.062)
     P += daisies(M, L, 0, -.33, 3.1, .22, .09, 70, ['whitef', 'yelf', 'purpf'], q)
     return fin(P, L, M, 'a planted bed along a wall: clipped box, hydrangeas and bedding flowers in mulch behind a brick edge')
 
@@ -194,7 +194,7 @@ def yd_bed2():
     M, q, L = F.Lazy(), random.Random(9), Leafage()
     P = bed(M, 2.6, 1.0, q, False)
     P += tuft(M, -.85, .08, .08, .55, .85, 210, q, 7) + tuft(M, .15, .18, .08, .45, .7, 170, q)
-    P += bush(M, L, (.88, .10, .05), .42, .74, 420, 5, (.05, .085), flowers=['redf', 'redf', 'pinkf'], nf=20, fr=.036)
+    P += bush(M, L, (.88, .10, .05), .42, .74, 900, 5, (.06, .095), flowers=['redf', 'redf', 'pinkf'], nf=20, fr=.036)
     for x, y, s in ((-.25, -.28, .21), (-.02, -.33, .12), (1.18, -.33, .13)):
         o = C.softbox('rock', (s * 2, s * 1.5, s * 1.2), radius=s * .5, step=s * .2, mat=M['capst'], loc=(0, 0, 0))
         for v in o.data.vertices:
@@ -228,12 +228,12 @@ def yd_mail():
     M, q, L = F.Lazy(), random.Random(4), Leafage()
     P = [b(M, 'trim', (.10, .10, 1.42), (0, .05, .71), .008, uv=.5), b(M, 'trim', (.085, .74, .085), (0, -.03, .985), .006, uv=.5)]
     P += [at(C.loft('cap', [[(-.066, -.066, 0), (.066, -.066, 0), (.066, .066, 0), (-.066, .066, 0)], [(-.066, -.066, .02), (.066, -.066, .02), (.066, .066, .02), (-.066, .066, .02)], [(-.004, -.004, .075), (.004, -.004, .075), (.004, .004, .075), (-.004, .004, .075)]], M['trim'], cap_start=True, cap_end=True, smooth=False), (0, .05, 1.42))]
-    o = b(M, 'trim', (.07, .42, .07), (0, -.115, .82), .006, RX(45), uv=.5)
+    o = b(M, 'trim', (.07, .42, .07), (0, -.115, .82), .006, RX(-45), uv=.5)
     P.append(o)
     P += [at(p, (0, -.17, 0)) for p in box_(M, 1.045)]
     P += [K.at(p, (0, -.03, 0)) for p in daisies(M, L, 0, .05, .62, .5, .03, 34, ['yelf', 'whitef', 'pinkf'], q)]
     P.append(at(C.lathe('mound', [(0, .055), (.2, .045), (.33, .015), (.37, -.01)], 26, M['mulch']), (0, .02, 0)))
-    P += bush(M, L, (.17, .12, .0), .15, .3, 150, 3, (.03, .05))
+    P += bush(M, L, (.17, .12, .0), .15, .3, 260, 3, (.04, .06))
     return fin(P, L, M, 'a mailbox on a timber post with flowers round its foot')
 
 
@@ -388,7 +388,7 @@ def yd_shed():
     P += [b(M, 'trim', (.05, .022, .6), (x + .004, 0, 1.28), .003), b(M, 'trim', (.05, .6, .022), (x + .004, 0, 1.28), .003), b(M, 'cedarb', (.16, .74, .15), (x + .09, 0, .83), .008)]
     q, L = random.Random(3), Leafage()
     P += [at(p, (x + .09, 0, 0), RZ(90)) for p in daisies(M, L, 0, 0, .64, .10, .9, 26, ['redf', 'pinkf', 'whitef'], q, (.08, .16))]
-    lf = L.build(M['leaf'])
+    lf = L.build(M['leaves'])
     P.append(at(lf, (x + .09, 0, 0), RZ(90)))
     return fin(P, desc='a garden shed: lapped boards, braced doors, a shingle roof and a window box')
 
@@ -409,7 +409,7 @@ def yd_swing():
             P.append(tl(M, [(x + s * .21, 0, H - .07), (x + s * .21, .02 + .10 * i, .52)], .006, 'galv'))
             P.append(tl(M, [(x + s * .21, .02 + .05 * i, 1.35), (x + s * .21, .02 + .10 * i, .75)], .015, 'yelp'))
             P.append(at(C.poly_tube('hk', [(.018 * math.cos(a), 0, .018 * math.sin(a)) for a in [TAU * k / 12 for k in range(12)]], .004, M['galv'], closed=True, sides=5), (x + s * .21, 0, H - .085)))
-        rg = [[(u * .24, .02 + .10 * i + v * .08, .52 - .085 * math.cos(u * 1.5) + .0) for v in (-1, 1)] for u in [k / 8 - 1 for k in range(17)]]
+        rg = [[(x + u * .24, .02 + .10 * i + v * .08, .52 - .085 * math.cos(u * 1.5) + .0) for v in (-1, 1)] for u in [k / 8 - 1 for k in range(17)]]
         o = C.loft('seat', rg, M['redp' if i else 'bluep'], closed=False)
         C.solidify(o, .012)
         P.append(o)
@@ -438,7 +438,7 @@ def yd_swing():
     for k in range(25):
         y, z = prof(k / 24)
         sl.append([(X + px, y, z + pz) for px, pz in ((-.27, .13), (-.255, .14), (-.235, .02), (-.17, 0), (.17, 0), (.235, .02), (.255, .14), (.27, .13), (.245, -.01), (.18, -.025), (-.18, -.025), (-.245, -.01))])
-    P.append(C.loft('slide', sl, M['bluep'], cap_start=True, cap_end=True))
+    P.append(C.loft('slide', sl, M['bluep'], cap_start=False, cap_end=False))
     rg = [[(X - .62 + 1.24 * u, -.64 + 1.28 * v, 2.62 + .42 * (1 - abs(2 * v - 1)) - .05 * math.sin(math.pi * u) * math.sin(TAU * v) ** 2) for u in [i / 8 for i in range(9)]] for v in [j / 14 for j in range(15)]]
     o = C.loft('can', rg, M['canv'], closed=False, smooth=False)
     C.solidify(o, .006)
@@ -530,7 +530,7 @@ def yd_veg():
         for k in range(30):
             a, u = k * 2.399, (k + 1) / 30
             L.leaf(Vector((x, -.95, .27)), Vector((math.cos(a), math.sin(a), 1.9 - 1.6 * u)), Vector((0, 0, 1)), .06 + .06 * u, .5, q)
-        P += bush(M, L, (x, -.58, .26), .085, .20, 60, 30 + i, (.02, .035))
+        P += bush(M, L, (x, -.58, .26), .085, .20, 90, 30 + i, (.03, .045))
     P += [b(M, 'trim', (.09, .008, .06), (-.98, -1.2 + .1, .40), .002), b(M, 'greyb', (.018, .008, .16), (-.98, -1.095, .32), .002)]
     return fin(P, L, M, 'two raised vegetable beds: tomatoes in wire cages, lettuces and herbs')
 

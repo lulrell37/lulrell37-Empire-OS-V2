@@ -8,7 +8,7 @@ const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t)
 export const T=60,NEAR=66,FAR=230;
 const N2='float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}';
 export const CLOCK={value:0};
-function material(){const m=surface('grass',{envMapIntensity:.25}),Q={d:surface('render').map,g:surface('gravel').map,r:surface('rock').map};if(!m.map||!Q.g||!Q.r||!Q.d)return m;for(const k in Q)Q[k].wrapS=Q[k].wrapT=THREE.RepeatWrapping;blends(m,...Object.values(Q));
+function material(){const m=surface('grass',{envMapIntensity:.25,raw:true}),Q={d:surface('render').map,g:surface('gravel').map,r:surface('rock').map};if(!m.map||!Q.g||!Q.r||!Q.d)return m;for(const k in Q)Q[k].wrapS=Q[k].wrapT=THREE.RepeatWrapping;blends(m,...Object.values(Q));
   const was=m.onBeforeCompile;m.onBeforeCompile=(s,r)=>{if(was)was.call(m,s,r);for(const k in Q)s.uniforms['mr_'+k]={value:Q[k]};s.uniforms.uClock=CLOCK;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 mix3;attribute vec3 land3;varying vec3 vMix;varying vec3 vLand;varying vec3 vMP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMix=mix3;vLand=land3;vMP=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uClock;uniform sampler2D mr_d,mr_g,mr_r;varying vec3 vMix;varying vec3 vLand;varying vec3 vMP;float mSn=0.,mWet=0.;vec3 mEm=vec3(0.);\n'+N2).replace('#include <map_fragment>',`#include <map_fragment>
