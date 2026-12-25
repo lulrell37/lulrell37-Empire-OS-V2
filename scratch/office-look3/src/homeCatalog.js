@@ -3,6 +3,7 @@ export const HOME_GLB={
  "colonial": {
   "url": "assets/models/homes/colonial.glb",
   "lod": "assets/models/homes/colonial_lod.glb",
+  "tiny": "assets/models/homes/colonial_tiny.glb",
   "size": [
    12.4,
    11,
@@ -22,6 +23,7 @@ export const HOME_GLB={
  "conch": {
   "url": "assets/models/homes/conch.glb",
   "lod": "assets/models/homes/conch_lod.glb",
+  "tiny": "assets/models/homes/conch_tiny.glb",
   "size": [
    10.285,
    9.626,
@@ -41,6 +43,7 @@ export const HOME_GLB={
  "craftsman": {
   "url": "assets/models/homes/craftsman.glb",
   "lod": "assets/models/homes/craftsman_lod.glb",
+  "tiny": "assets/models/homes/craftsman_tiny.glb",
   "size": [
    11.593,
    7.2,
@@ -60,6 +63,7 @@ export const HOME_GLB={
  "deco": {
   "url": "assets/models/homes/deco.glb",
   "lod": "assets/models/homes/deco_lod.glb",
+  "tiny": "assets/models/homes/deco_tiny.glb",
   "size": [
    10.42,
    9.7,
@@ -79,6 +83,7 @@ export const HOME_GLB={
  "farmhouse": {
   "url": "assets/models/homes/farmhouse.glb",
   "lod": "assets/models/homes/farmhouse_lod.glb",
+  "tiny": "assets/models/homes/farmhouse_tiny.glb",
   "size": [
    11.564,
    10.045,
@@ -98,6 +103,7 @@ export const HOME_GLB={
  "lk_glass": {
   "url": "assets/models/homes/lk_glass.glb",
   "lod": "assets/models/homes/lk_glass_lod.glb",
+  "tiny": "assets/models/homes/lk_glass_tiny.glb",
   "size": [
    18,
    9.5,
@@ -131,6 +137,7 @@ export const HOME_GLB={
  "lk_lodge": {
   "url": "assets/models/homes/lk_lodge.glb",
   "lod": "assets/models/homes/lk_lodge_lod.glb",
+  "tiny": "assets/models/homes/lk_lodge_tiny.glb",
   "size": [
    18.257,
    13.66,
@@ -164,6 +171,7 @@ export const HOME_GLB={
  "lk_shingle": {
   "url": "assets/models/homes/lk_shingle.glb",
   "lod": "assets/models/homes/lk_shingle_lod.glb",
+  "tiny": "assets/models/homes/lk_shingle_tiny.glb",
   "size": [
    18.76,
    12.95,
@@ -197,6 +205,7 @@ export const HOME_GLB={
  "mediterranean": {
   "url": "assets/models/homes/mediterranean.glb",
   "lod": "assets/models/homes/mediterranean_lod.glb",
+  "tiny": "assets/models/homes/mediterranean_tiny.glb",
   "size": [
    12.37,
    8.878,
@@ -226,6 +235,7 @@ export const HOME_GLB={
  "modern": {
   "url": "assets/models/homes/modern.glb",
   "lod": "assets/models/homes/modern_lod.glb",
+  "tiny": "assets/models/homes/modern_tiny.glb",
   "size": [
    10.88,
    6.96,
@@ -255,6 +265,7 @@ export const HOME_GLB={
  "ranch": {
   "url": "assets/models/homes/ranch.glb",
   "lod": "assets/models/homes/ranch_lod.glb",
+  "tiny": "assets/models/homes/ranch_tiny.glb",
   "size": [
    13.21,
    5.65,
@@ -284,6 +295,7 @@ export const HOME_GLB={
  "townhouse": {
   "url": "assets/models/homes/townhouse.glb",
   "lod": "assets/models/homes/townhouse_lod.glb",
+  "tiny": "assets/models/homes/townhouse_tiny.glb",
   "size": [
    8.2,
    10.96,

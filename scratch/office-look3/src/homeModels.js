@@ -30,35 +30,43 @@ export function loadParts(url){if(cache[url])return cache[url];
       const mat=share(o.material);parts.push({geo,mat,local,key:paintKey(mat.name)});});
     return parts;});}
 
+// a bed of flowers across the street: one leaf in k, each as big as the ones left out, so it is as full as before for a sixth of the work
+export function fewer(g,k){const P=g.attributes.position,I=g.index;if(!P||!I||I.count<900)return g;if(g.userData.fewer)return g.userData.fewer;const n=Math.floor(I.count/3/k),out=new THREE.BufferGeometry(),s=Math.sqrt(k),ids=[];for(let t=0;t<n;t++){const q=(t*k+(t*7)%k)*3;ids.push(I.getX(q),I.getX(q+1),I.getX(q+2));}
+  for(const nm in g.attributes){const A=g.attributes[nm],z=A.itemSize,arr=new (A.isInterleavedBufferAttribute?A.data.array:A.array).constructor(ids.length*z),B=new THREE.BufferAttribute(arr,z,A.normalized),get=['getX','getY','getZ','getW'],set=['setX','setY','setZ','setW'];ids.forEach((v,i)=>{for(let c=0;c<z;c++)B[set[c]](i,A[get[c]](v));});
+    if(nm==='position')for(let t=0;t<n;t++)for(let c=0;c<3;c++){const a=B[get[c]](t*3),b=B[get[c]](t*3+1),d=B[get[c]](t*3+2),m=(a+b+d)/3,lim=B.normalized?1:Infinity;[a,b,d].forEach((v,j)=>B[set[c]](t*3+j,Math.max(-lim,Math.min(lim,m+(v-m)*s))));}
+    out.setAttribute(nm,B);}
+  out.setIndex(new THREE.BufferAttribute(ids.length>65535?Uint32Array.from(ids,(_,i)=>i):Uint16Array.from(ids,(_,i)=>i),1));out.computeBoundingSphere();return g.userData.fewer=out;}
+export const TINY=95;            // past this a home is drawn from its lightest model (bake-tiny.mjs)
 const WHITE=new THREE.Color(1,1,1);
 // The instances of every design. homes: [{id, m: Matrix4 (world placement), pal: {wall, trim, …} colours, x, z}]
 export class HomeInstances{
-  constructor(parent,{shadows=true,area='suburbs',near=NEAR,cull=Infinity,name='homes-glb'}={}){this.nearM=near;this.cull=cull;this.area=area;this.group=new THREE.Group();this.group.name=name;this.group.userData.areaFixed=area;parent.add(this.group);
+  constructor(parent,{shadows=true,area='suburbs',near=NEAR,cull=Infinity,name='homes-glb',thin=false}={}){this.nearM=near;this.cull=cull;this.thin=thin;this.area=area;this.group=new THREE.Group();this.group.name=name;this.group.userData.areaFixed=area;parent.add(this.group);
     this.shadows=shadows;this.items=[];this.byDesign={};this.ready={};this.cam=null;}
   set(items){this.items=items;for(const it of items)if(it.near===undefined)it.near=false;
     const ids=new Set(items.map(i=>i.id));
     for(const id of Object.keys(this.byDesign))if(!ids.has(id))this.drop(id);
-    for(const id of ids){const d=this.byDesign[id]||(this.byDesign[id]={near:null,far:null,cap:0});const n=items.filter(i=>i.id===id).length;
-      if(n>d.cap){const hadNear=!!(d.near||d.nearP);for(const k of ['near','far']){if(d[k])this.free(d[k]);d[k]=null;d[k+'P']=null;}d.cap=Math.max(n,Math.ceil(d.cap*1.5));if(hadNear)this.build(id,'near');}
+    for(const id of ids){const d=this.byDesign[id]||(this.byDesign[id]={near:null,far:null,tiny:null,cap:0});const n=items.filter(i=>i.id===id).length;
+      if(n>d.cap){const hadNear=!!(d.near||d.nearP);for(const k of ['near','far','tiny']){if(d[k])this.free(d[k]);d[k]=null;d[k+'P']=null;}d.cap=Math.max(n,Math.ceil(d.cap*1.5));if(hadNear)this.build(id,'near');}
       if(!d.far&&!d.farP)this.build(id,'far');}
     this.layout(true);}
-  drop(id){const d=this.byDesign[id];if(!d)return;for(const k of ['near','far'])if(d[k])this.free(d[k]);delete this.byDesign[id];}
+  drop(id){const d=this.byDesign[id];if(!d)return;for(const k of ['near','far','tiny'])if(d[k])this.free(d[k]);delete this.byDesign[id];}
   free(meshes){if(Array.isArray(meshes))for(const m of meshes){m.removeFromParent();m.dispose();}}
   // make the InstancedMeshes of one design's near or far model once its file has loaded
   build(id,kind){const c=HOME_GLB[id],d=this.byDesign[id];if(!c||!d||d[kind+'P'])return;
-    const cap=d.cap;d[kind+'P']=loadParts(kind==='near'?c.url:c.lod).then(parts=>{const dd=this.byDesign[id];if(!dd||dd!==d||d.cap!==cap||d[kind])return;
-      const ms=parts.map(p=>{const m=new THREE.InstancedMesh(p.geo,p.mat,d.cap);m.count=0;m.castShadow=this.shadows;m.receiveShadow=true;
+    const cap=d.cap;d[kind+'P']=loadParts(kind==='near'?c.url:kind==='tiny'?c.tiny:c.lod).then(parts=>{const dd=this.byDesign[id];if(!dd||dd!==d||d.cap!==cap||d[kind])return;
+      const ms=parts.map(p=>{const leafy=this.thin&&kind==='far'&&/leaf|blade|petal|flower/.test(p.mat.name);const m=new THREE.InstancedMesh(leafy?fewer(p.geo,6):p.geo,p.mat,d.cap);m.count=0;m.castShadow=this.shadows&&!leafy;m.receiveShadow=true;
         m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed=this.area;
         m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(d.cap*3).fill(1),3);this.group.add(m);return m;});
       d[kind]=ms;this.layout(true);}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
   // camera moved: switch homes between near and far, load near models on demand
   update(cx,cz){this.cam=[cx,cz];let ch=false;
-    for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<this.nearM+HYST:dd<this.nearM,gone=dd>this.cull+(it.gone?0:HYST);if(nr!==it.near||gone!==!!it.gone){it.near=nr;it.gone=gone;ch=true;}
-      if(nr){const d=this.byDesign[it.id];if(d&&!d.near&&!d.nearP)this.build(it.id,'near');}}
+    for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<this.nearM+HYST:dd<this.nearM,gone=dd>(it.cull||this.cull)+(it.gone?0:HYST),ty=!!HOME_GLB[it.id].tiny&&dd>TINY-(it.tiny?HYST:0);if(nr!==it.near||gone!==!!it.gone||ty!==!!it.tiny){it.near=nr;it.gone=gone;it.tiny=ty;ch=true;}
+      if(nr){const d=this.byDesign[it.id];if(d&&!d.near&&!d.nearP)this.build(it.id,'near');}
+      if(ty){const d=this.byDesign[it.id];if(d&&!d.tiny&&!d.tinyP)this.build(it.id,'tiny');}}
     if(ch||this.again){this.again=false;this.layout(false);}}
   layout(){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id&&!i.gone);
-      const nearOk=!!d.near&&batchReady(d.near);if(d.near&&!nearOk)this.again=true;const near=nearOk?mine.filter(i=>i.near):[],far=nearOk?mine.filter(i=>!i.near):mine;
-      for(const [kind,list] of [['near',near],['far',far]]){const ms=d[kind];if(!ms)continue;
+      const nearOk=!!d.near&&batchReady(d.near);if(d.near&&!nearOk)this.again=true;const tinyOk=!!d.tiny&&batchReady(d.tiny);if(d.tiny&&!tinyOk)this.again=true;const near=nearOk?mine.filter(i=>i.near):[],tiny=tinyOk?mine.filter(i=>i.tiny&&!i.near):[],far=mine.filter(i=>!(nearOk&&i.near)&&!(tinyOk&&i.tiny&&!i.near));
+      for(const [kind,list] of [['near',near],['far',far],['tiny',tiny]]){const ms=d[kind];if(!ms)continue;
         for(const m of ms){const key=m.userData.paint;m.count=list.length;
           const L=m.userData.local,T=new THREE.Matrix4();list.forEach((it,i)=>{m.setMatrixAt(i,L?T.multiplyMatrices(it.m,L):it.m);m.setColorAt(i,key&&it.pal[key]?it.pal[key]:WHITE);});
           m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();m.visible=list.length>0;}}}

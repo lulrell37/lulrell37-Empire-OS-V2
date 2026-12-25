@@ -2,7 +2,7 @@
 import {layWayne} from './wayneLot.js';import * as THREE from 'three';
 import {col,cv,CT,Nav,rng,cyl} from './util.js';
 import {box,tbox,floorQ,cone,roofX,roofZ,tower,wallLine,shell,pane,tree,cypress,deco,makeRobot} from './kit.js';
-import {chapelExterior,chapelInterior} from './estates2.js';
+import {layChapel} from './chapelLot.js';
 import {place,tint} from './estateProps.js';import {buildCaveIn} from './caveIn.js';
 
 export const LY=-60;
@@ -20,12 +20,12 @@ export const WAYNE_W={X0:WAYNE.X0+WAYNE_SHIFT.dx,X1:WAYNE.X1+WAYNE_SHIFT.dx,Z0:W
 export const CAVE_W={x0:CAVE.x0+WAYNE_SHIFT.dx,z0:CAVE.z0+WAYNE_SHIFT.dz,x1:CAVE.x1+WAYNE_SHIFT.dx,z1:CAVE.z1+WAYNE_SHIFT.dz};
 
 export function buildChapel(c){const {K,nav,sprite,person,actor}=c,{X0,X1,Z0,Z1,door}=CHAPEL;
-  // coursed stone shell; roof, tower, porch, windows and the furnishings are estates2.js (Gothic Revival parish church, 2026-12-13)
-  shell(K.b('castle'),nav,X0,Z0,X1,Z1,7.5,'#efe6d6',{n:[door,4,4.6]},{tile:2.6});
-  chapelExterior(c,CHAPEL);chapelInterior(c,CHAPEL);
+  // the building, its furniture and the churchyard are Blender models (chapelLot.js, drawn by fronts.js); here: what blocks walking, the path
+  for(const [a,b,d,e] of [[X0-.3,Z0-.3,door-1.8,Z0+.3],[door+1.8,Z0-.3,X1+.3,Z0+.3],[X0-.3,Z1-.3,X1+.3,Z1+.3],[X0-.3,Z0,X0+.3,Z1],[X1-.3,Z0,X1+.3,Z1]])nav.block(a,b,d,e,0);
+  layChapel(nav);floorQ(K.b('flags'),264,-.6,268,Z0-4.9,.03,'#ffffff',1.6);
   for(const [x,z] of[[250,24],[250,36],[282,22],[282,34],[282,44],[250,48],[260,52],[272,52]])cypress(K,nav,x,z,1.1);
   for(const [x,z] of[[248,8],[284,10],[256,2],[278,2]])tree(K,nav,x,z,.95,'#5b9b4a');
-  c.tags.push(sprite('✝ CHAPEL',266,9.2,Z0-3,'#ffe8b0'));
+  c.tags.push(sprite('✝ CHAPEL',266,8.6,Z0-5.4,'#ffe8b0'));
   const ab=person({shirt:'#C89B3C',pants:'#8a6a28',skin:'#c58c5f',hair:'#e8e8e8',hairLong:true,label:'ABRAHAM',labelColor:'#e6c46a',sub:'Pastor & Spiritual Advisor',big:true});deco.robe(ab,'#e4d8b4','#C89B3C');deco.beard(ab);deco.staff(ab);
   actor({id:'abraham',name:'ABRAHAM',role:'Pastor & Spiritual Advisor',place:'chapel',mode:'city',fig:ab,x:266,z:37.5,yaw:Math.PI,color:'#C89B3C',
     lines:{hi:'Peace be with you, Mr. Burrus. Come in, sit a while.',a:'Start with what you can control today, and give the rest to God.',b:'The quiet here is the point. Nobody rushes you in this room.'}});

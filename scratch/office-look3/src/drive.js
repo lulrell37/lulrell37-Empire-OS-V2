@@ -218,7 +218,7 @@ export class Drive{
   // out of the garage onto the street at spot {x,z,yaw}, driving (main.js has already put him outdoors)
   driveOut(sp){const owner=this.who,c=this.garaged(owner);if(!c)return false;this.put(owner,{x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});return this.getIn({x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});}
   // the trunk stands open as long as the menu about it does (lifeplay.js trunkMenu)
-  liftTrunk(dt){const m=this.meshes[this.who];if(!m||!m.userData.lift)return;const D=document.getElementById('dlg'),up=!!D&&D.style.display!=='none'&&!this.driving;this.atTrunk=(this.atTrunk||0)&&(up?.35:Math.max(0,this.atTrunk-dt));m.userData.lift(this.atTrunk>0?1:0,dt);}
+  liftTrunk(dt){const m=this.meshes[this.who];if(!m||!m.userData.lift)return;const D=typeof document==='undefined'?null:document.getElementById('dlg'),up=!!D&&D.style.display!=='none'&&!this.driving;this.atTrunk=(this.atTrunk||0)&&(up?.35:Math.max(0,this.atTrunk-dt));m.userData.lift(this.atTrunk>0?1:0,dt);}
   show(on){if(this.pedals)this.pedals.style.display=on?'flex':'none';if(this.btn)this.btn.classList.toggle('on',!!on);if(this.btn)this.btn.textContent=on?'🚗 Get out':'🚗 Car';}
   // ---- the on-screen parts: a 🚗 button in the top bar, and pedals + a wheel while driving (phones have no keys)
   ui(){const top=document.getElementById('top');if(!top)return;const b=document.createElement('button');b.id='bCar';b.textContent='🚗 Car';b.onclick=()=>this.toggle();top.appendChild(b);this.btn=b;

@@ -28,7 +28,7 @@ export function packCity(){const files=[];
     else if(/\.glb$/.test(d.url)){if(d.lod&&fs.existsSync(d.lod))models.push(d.lod);}   // self-contained (the Blender fixtures, tools/interiors)
     else{const j=JSON.parse(fs.readFileSync(d.url,'utf8'));for(const x of[...(j.buffers||[]),...(j.images||[])])if(x.uri&&!x.uri.startsWith('data:'))models.push(path.join(path.dirname(d.url),decodeURI(x.uri)));}}
   // the modelled homes (tools/homes, Blender): full model + LOD, as they are
-  for(const d of Object.values(HOME_GLB))for(const f of [d.url,d.lod,...(d.thumb?[d.thumb]:[])]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/homes/homes.py)');models.push(f);}
+  for(const d of Object.values(HOME_GLB))for(const f of [d.url,d.lod,...(d.tiny?[d.tiny]:[]),...(d.thumb?[d.thumb]:[])]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/homes/homes.py)');models.push(f);}
   // the traffic vehicles (tools/vehicles/vehicles.py, Blender): full model + LOD
   for(const d of Object.values(VEH_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/vehicles/vehicles.py)');models.push(f);}
   // street furniture (tools/city/street.py, Blender): signals, lamps, bus shelters

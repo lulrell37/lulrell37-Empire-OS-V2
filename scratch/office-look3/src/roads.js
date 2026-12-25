@@ -164,7 +164,7 @@ export function buildNet(){
   // the union of every road surface (roundabout islands taken out again)
   let road=polygonClipping.union(...polys);
   const islands=nodes.filter(k=>k.kind==='ring').map(k=>[circle(k.c,k.r0,40)]);
-  if(islands.length)road=polygonClipping.difference(road,...islands);
+  if(islands.length)road=polygonClipping.difference(road,...islands);road=closeCracks(road);
   const net={edges,nodes,N,at,road,pieces,islands};
   net.raster=raster(road);net.rasterH=raster(road,RAST_H);   // Empire Hills has its own window (it's far from the rest)
   return net;
@@ -195,4 +195,10 @@ export function onRoad(net,x,z){for(const [R,g] of [[RAST,net.raster],[RAST_H,ne
 export function nearestEdge(net,x,z,maxD=1e9){let best=null;for(const e of net.edges){const bb=e.bb||(e.bb=bbox(e.line.p));if(x<bb[0]-maxD||x>bb[2]+maxD||z<bb[1]-maxD||z>bb[3]+maxD)continue;
     const [s,off,d]=e.line.nearest(x,z);if(d<maxD&&(!best||d<best.d))best={e,s,off,d};}return best;}
 function bbox(p){let a=[1e9,1e9,-1e9,-1e9];for(const q of p){a[0]=Math.min(a[0],q[0]);a[1]=Math.min(a[1],q[1]);a[2]=Math.max(a[2],q[0]);a[3]=Math.max(a[3],q[1]);}return a;}
+// where two pieces of road meet their outlines can miss each other by a few centimetres, a crack that shows as a green thread across the asphalt
+// (owner's suburbs picture, 2026-12-25: 5 m long, 5 cm wide at the kerb): a corner that turns straight back on itself is taken out. Two equal sides
+// (the point in the middle of the road) are the wedge left open on the outside of a slight bend, up to half a metre wide: closed the same way
+export function closeCracks(M,turn=.035){return M.map(P=>P.map(r=>{const L=r.slice(0,-1);for(let go=true;go&&L.length>4;){go=false;for(let i=0;i<L.length;i++){const a=L[(i+L.length-1)%L.length],b=L[i],c=L[(i+1)%L.length],
+  ux=a[0]-b[0],uz=a[1]-b[1],vx=c[0]-b[0],vz=c[1]-b[1],lu=Math.hypot(ux,uz),lv=Math.hypot(vx,vz);if(lu<1e-9||lv<1e-9||ux*vx+uz*vz>0&&Math.abs(ux*vz-uz*vx)/(lu*lv)<(lu>3&&Math.abs(lu-lv)<.02?.2:turn)){L.splice(i,1);go=true;break;}}}
+  return [...L,L[0]];}).filter(r=>{let s=0;for(let i=0;i+1<r.length;i++)s+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return Math.abs(s)>.02;}));}
 export {polygonClipping};
