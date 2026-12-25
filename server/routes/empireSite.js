@@ -84,6 +84,7 @@ const CLOSED_TEXT = 'Submissions are temporarily closed.';
 const OPEN_MS = 10e3; // how long one read of the setting is good for, so a flood of requests isn't a flood of database reads
 const READ_MS = 2000;
 let gate = { at: 0, open: false }, reading = null;
+let knownClosed = false; // the last read that worked said closed, so one that fails changes nothing for a visitor
 function formsOpen() {
   if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
   if (!reading) {
@@ -91,8 +92,9 @@ function formsOpen() {
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('the database took too long')), READ_MS); });
     const read = Promise.resolve().then(() => require('../syncStore').getSetting('empire_forms_open', 'false'));
     reading = Promise.race([read, late])
-      .then((v) => v === true || v === 'true')
-      .catch((e) => { console.error('empire site: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
+      .then((v) => { const open = v === true || v === 'true'; knownClosed = !open; return open; })
+      // Forms he had open are now shut: "failed" is the word the sentinel tells him about.
+      .catch((e) => { console.error(`empire site${knownClosed ? '' : ' failed'}: the forms setting could not be read, so the forms stay closed: ${e.message}`); return false; })
       .then((open) => { clearTimeout(timer); gate = { at: Date.now(), open }; reading = null; return open; });
   }
   return reading;

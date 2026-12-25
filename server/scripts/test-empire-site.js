@@ -123,6 +123,14 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(sent.length, n, 'the hidden field drops bots quietly');
     for (let i = 0; i < 6; i++) await post({ kind: 'newsletter', email: `a${i}@x.co` });
     assert.strictEqual((await post({ kind: 'newsletter', email: 'z@x.co' })).status, 429, 'rate limited');
+    // Open, and then the setting can't be read: the forms shut, and that one is worded so the sentinel tells him. While it
+    // was closed anyway (every case above), it isn't.
+    const told = () => logs.filter((l) => /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.test(l) && /forms setting/.test(l)).length; // the sentinel's own pattern
+    assert.strictEqual(told(), 0);
+    sent.length = 0; set(() => { throw new Error('db down'); }); await refused(await post(good), 'open, then the database is down');
+    assert.strictEqual(told(), 1, 'he hears that his open forms were shut by a failure');
+    set('false'); await refused(await post(good), 'closed on purpose'); set(() => { throw new Error('db down'); }); await refused(await post(good), 'closed, then the database is down');
+    assert.strictEqual(told(), 1, 'closed on purpose: a failed read changes nothing, so no alarm');
     // And closed again the moment it isn't true any more.
     set('false'); sent.length = 0; await refused(await post(good), 'closed again');
     console.log('empire site: all checks passed');
