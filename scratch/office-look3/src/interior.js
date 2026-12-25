@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {Nav} from './util.js';
 import {whenDrawn,surface} from './pbr.js';
 import {cutaway} from './textures.js';
-import {wallMap} from './wallCut.js';import {compact} from './compact.js';
+import {wallMap} from './wallCut.js';import {compact} from './compact.js';import {scope,register} from './stream.js';
 
 // ---------------------------------------------------------------- geometry buckets (one merged mesh per material)
 // A bucket writes straight into packed arrays that grow (2026-12-24, "still very laggy"): four corners a face instead of six, normals in 3 bytes instead of 12, colours in 6.
@@ -75,6 +75,8 @@ class Geo{
   meshes(mats){const out=[];for(const [k,g] of this.b){if(!g.i.length)continue;const geo=g.geo();
     const m=new THREE.Mesh(geo,mats(k));m.name='int:'+k;m.castShadow=!/glass|ceil|light/.test(k);m.receiveShadow=true;compact(m);out.push(m);}return out;}
 }
+// builds nothing: a sleeping house's plan is read for where he can walk, and nothing is drawn (home.wake)
+class Mute extends Geo{tri(){}quad(){}box(){}sweep(){}frame(){}add(){}meshes(){return [];}}
 const WHITE=[1,1,1];const hex=h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b];};
 
 // ---------------------------------------------------------------- profiles (metres): x = out of the surface / outward, y = up / along
@@ -148,6 +150,7 @@ export function downlights(home,fi=home.viewFloor??home.floor??0){const f=home.f
 //   open:[{at,w,h?,kind:'door'|'arch'|'pass'|'window',sill?,leaf?,swing?}], glass?, half?}], stairs:[{x,z,dir,w,to,rail}]}],
 //   spawn:[x,z,floor], exit:{...}, door:[x,z,floor]}   (all plan coordinates are local metres)
 // o: {ox, oz, y0, area, physical, sign}
+const awake=new Set();   // the big houses that are built now: the one he is in, and the last one until he goes into another
 export function buildInterior(scene,plan,o={}){
   const OX=o.ox||0,OZ=o.oz||0,Y0=o.y0||0;const X=x=>OX+x,Z=z=>OZ+z;
   const root=new THREE.Group();root.name='interior:'+(plan.name||'home');scene.add(root);
@@ -155,8 +158,9 @@ export function buildInterior(scene,plan,o={}){
   // the plan's bounds (every floor), for the nav grids
   let bx0=1e9,bz0=1e9,bx1=-1e9,bz1=-1e9;for(const f of plan.floors)for(const r of f.rooms){bx0=Math.min(bx0,r.x0);bz0=Math.min(bz0,r.z0);bx1=Math.max(bx1,r.x1);bz1=Math.max(bz1,r.z1);}
   const CELL=plan.cell||.25;
+  let asleep=!!o.lazy,photos=null;
   const shell=(F,fi)=>{
-    const fy=Y0+F.y,H=F.h||3.0;const g=new Geo(),gc=new Geo();LEAVES=[];
+    const fy=Y0+F.y,H=F.h||3.0;const g=asleep?new Mute():new Geo(),gc=asleep?new Mute():new Geo();LEAVES=[];
     const nav=new Nav(X(bx0-1),Z(bz0-1),Math.ceil((bx1-bx0+2)/CELL),Math.ceil((bz1-bz0+2)/CELL),CELL);
     // everything starts closed; rooms open their floor (a nav cell is walkable only inside a room)
     nav.block(X(bx0-1),Z(bz0-1),X(bx1+1),Z(bz1+1),0);
@@ -253,7 +257,7 @@ export function buildInterior(scene,plan,o={}){
     const grp=new THREE.Group();grp.name=`interior:${plan.name}:floor${fi}`;root.add(grp);
     for(const m of g.meshes(matFor)){m.userData.shell=true;grp.add(m);}
     // doors on hinges: open to 95 deg in their swing direction when anyone is within reach of the doorway, back to ajar after
-    const doors=LEAVES.map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);pv.userData.shell=true;grp.add(pv);
+    const doors=(asleep?[]:LEAVES).map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);pv.userData.shell=true;grp.add(pv);
       return {pv,closed:L.closed,dir:L.dir,ajar:L.ajar,mid:L.mid,a:L.ajar};});LEAVES=[];
     const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;m.userData.lid=true;cg.add(m);}
     // furniture group for this floor (the home's own builder fills it)
@@ -273,7 +277,7 @@ export function buildInterior(scene,plan,o={}){
     for(const [[xa,za],[xb,zb]] of edges)rg.sweep('bronze',[X(xa),ry+.2,Z(za)],[X(xb),ry+.2,Z(zb)],[0,1,0],[ -(zb-za)/(Math.hypot(xb-xa,zb-za)), 0, (xb-xa)/Math.hypot(xb-xa,zb-za)],PAR,{closed:true,caps:true});
     for(const m of rg.meshes(matFor))roof.add(m);}
   // ---- the home object
-  let cur=0,vf=null,inside=true;   // vf = the floor being LOOKED at when it isn't his own (the level switcher)
+  let cur=0,vf=null,inside=true,ready=false;   // vf = the floor being LOOKED at when it isn't his own (the level switcher)
   const at=(p,f)=>({x:X(p[0]),z:Z(p[1]),floor:f??p[2]??0});
   const home={name:plan.name,ox:OX,oz:OZ,y0:Y0,physical:!!o.physical,cutaway:true,area:o.area,floors,root,roof,
     get floor(){return cur;},get nav(){return floors[cur].nav;},get floorY(){return floors[cur].y;},
@@ -294,7 +298,13 @@ export function buildInterior(scene,plan,o={}){
       f.doors=n.doors;f.rooms=n.rooms;f.walls=n.walls;f.bare=n.bare;const A=r=>(r.x1-r.x0)*(r.z1-r.z0),R=f.rooms.filter(r=>!r.void&&r.lamp!==false&&(A(r)>=9||r.lamp)).sort((a,b)=>A(b)-A(a));
       f.lights.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}l.color.set(r.lampColor||0xffe2bd);l.intensity=FILL*(r.lamp||(A(r)>40?14:8));l.distance=Math.max(r.x1-r.x0,r.z1-r.z0)*1.6;l.position.set(X((r.x0+r.x1)/2),f.y+f.h-.35,Z((r.z0+r.z1)/2));});
       return this.refresh();},
-    refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
+    // a big house's rooms (6-14 MB each) are only built as he goes in, and go again when he is in another one (o.lazy; 2026-12-25, for the lag)
+    get asleep(){return asleep;},
+    wake(){if(!asleep)return;for(const h of [...awake])h.rest();awake.add(home);asleep=false;photos=scope(()=>floors.forEach((f,fi)=>{const n=shell({...plan.floors[fi],rooms:f.rooms,walls:f.walls},fi);
+      for(const c of [...n.group.children])if(c.userData.shell){f.group.add(c);register(c);}for(const c of [...n.ceil.children]){f.ceil.add(c);register(c);}n.group.removeFromParent();f.doors=n.doors;}));},
+    rest(){if(asleep||!o.lazy||inside)return;asleep=true;awake.delete(home);if(photos){photos();photos=null;}
+      const bin=c=>{c.removeFromParent();c.traverse(m=>{if(m.isMesh)m.geometry.dispose();});};for(const f of floors){for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);f.doors=[];}},
+    refresh(){if(inside&&asleep&&ready)home.wake();const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the floor's map of its walls, for cutaway (wallCut.js); made again when build mode changes the walls
     wallMap(){const f=floors[vf??cur];if(f.wmOf!==f.walls){f.wmOf=f.walls;if(f.wm&&f.wm.tex)f.wm.tex.dispose();f.wm=wallMap(f.rooms,f.walls);}return f.wm;},
     // how far the camera may go: over the whole house (world metres)
@@ -319,7 +329,7 @@ export function buildInterior(scene,plan,o={}){
   const sp=at(plan.spawn||[0,0,0]);home.spawn={x:sp.x,z:sp.z,floor:sp.floor};
   home.door=spot(plan.door);home.pc=spot(plan.pc,.9);home.bed=spot(plan.bed,plan.bedBox||2.2);
   home.exit=o.exit||null;
-  home.setFloor(home.spawn.floor||0);if(o.physical)home.inside(false);
+  home.setFloor(home.spawn.floor||0);if(o.physical)home.inside(false);ready=true;
   return home;
 }
 

@@ -3,4 +3,4 @@
 import {buildLiveHome} from './dionHome.js';
 import {jackiePlan} from './jackieIn.js';
 import {JACKIE as J,JACKIE_DOOR as D} from './hillsLayout.js';
-export function buildJackieHome(scene){return buildLiveHome(scene,jackiePlan(),{ox:J.x,oz:J.z,y0:J.T+J.levels[0],exit:{x:D.go[0],z:D.go[1],yaw:J.yaw},yaw:J.yaw+Math.PI,lid:[13.2,26],lids:2});}
+export function buildJackieHome(scene){return buildLiveHome(scene,jackiePlan(),{lazy:true,ox:J.x,oz:J.z,y0:J.T+J.levels[0],exit:{x:D.go[0],z:D.go[1],yaw:J.yaw},yaw:J.yaw+Math.PI,lid:[13.2,26],lids:2});}

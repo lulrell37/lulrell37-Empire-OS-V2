@@ -126,7 +126,7 @@ export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-H
 export function aishaPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ,HZ]),W='#e2d9c8',GR='#26382f',r=rooms({trim:'#c8a55e',door:'#3b2718',crown:true});
   const l=[r('core','Elevator shaft',-14,-3,-10.4,3,'sealed',W,closed),r('hall','The lobby',-10.4,-3,5,11,'marblehome',W,{lamp:22,lampColor:0xffe6bd,finish:frames('#dcd2bf','#c8a55e',{step:1.7})}),
     r('lib','The reading lounge',5,0,14,11,'walnut',GR,{lamp:14,lampColor:0xffd9a6,finish:slats('walnut',{y1:3.0})}),r('wc','Restroom',-14,3,-10.4,7,'marblehome','#d8cdb9',{lamp:8}),r('store','Porter’s room',-14,7,-10.4,11,'oak',W,{lamp:7}),
-    r('mail','Mail room',-14,-11,-5,-3,'marblehome',W,{lamp:12}),r('conf','Residents’ meeting room',-5,-11,5,-3,'walnut','#3a3026',{lamp:14,finish:slats('walnut',{y1:3.0})}),r('garden','The winter garden',5,-11,14,0,'marblehome','#dfe3d4',{lamp:14})];
+    r('mail','Mail room',-14,-11,-5,-3,'marblehome',W,{lamp:12}),r('conf','Residents’ meeting room',-5,-11,5,-3,'walnut','#3a3026',{lamp:14,finish:slats('walnut',{y1:3.0})}),r('garden','The winter garden',5,-11,14,0,'marblehome','#dfe3d4',{lamp:14,finish:frames('#d3dcc6','#c8a55e',{step:1.5})})];
   const lo=[['p',5,6,3.4],['d',-10.4,5,.95],['d',-10.4,9,.95],['a',-7.6,-3,2],['d',0,-3,1.2],['a',9.5,0,2.2]],ld=[['S',-.8,2.4]];
   {const K=kit(L),{put,blk,use,wall,art,pot,drape}=K;
     put('fdChand',-2.4,3.6,0,2.2);put('unSeal',-2.4,3.6,0,.0,{w:3.6});put('fdDesk',-2.6,-1.3);blk(-2.6,-1.4,2.9,1.1);use('hwait','The concierge',-2.6,-1.3,-2.6,.2,2.7,.9,1.2);

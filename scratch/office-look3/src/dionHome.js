@@ -7,11 +7,11 @@ import {DION,spin} from './hillsLayout.js';
 import {place,forget} from './estateProps.js';
 import {scope} from './stream.js';
 const LAMPS=9;
-export function buildDionHome(scene){const [ex,ez]=spin(DION,0,15);return buildLiveHome(scene,dionPlan(),{ox:DION.x,oz:DION.z,y0:DION.floor,exit:{x:ex,z:ez,yaw:DION.yaw},yaw:DION.yaw+Math.PI,lid:[26.4,36.4],lids:3});}
+export function buildDionHome(scene){const [ex,ez]=spin(DION,0,15);return buildLiveHome(scene,dionPlan(),{lazy:true,ox:DION.x,oz:DION.z,y0:DION.floor,exit:{x:ex,z:ez,yaw:DION.yaw},yaw:DION.yaw+Math.PI,lid:[26.4,36.4],lids:3});}
 // a home that stands on its own lot (Dion's; stephHome.js too). o: {ox,oz,y0,exit,yaw: the way he faces as he comes in,lid:[x,z] of the storey above,lids: how many floors have one,
 // live: the ground outside stays (false = underground),area}
 export function buildLiveHome(scene,plan,o){const OX=o.ox,OZ=o.oz,X=x=>OX+x,Z=z=>OZ+z,area0=o.area||'empirewood',live=o.live!==false;
-  const home=buildInterior(scene,plan,{ox:OX,oz:OZ,y0:o.y0,physical:true,area:area0,exit:o.exit});home.roof.removeFromParent();home.roof=new THREE.Group();
+  const home=buildInterior(scene,plan,{ox:OX,oz:OZ,y0:o.y0,physical:true,area:area0,exit:o.exit,lazy:o.lazy});home.roof.removeFromParent();home.roof=new THREE.Group();
   home.live=live;if(!live)home.under=true;home.title=plan.title;home.plan=plan;home.spawn.yaw=o.yaw;home.root.userData.areaFixed=area0;
   home.at=k=>{const [x,z,f,yaw=0]=plan.spots[k];return {x:X(x),z:Z(z),floor:f,yaw,y:home.floors[f].y};};
   plan.floors.forEach((f,i)=>{for(const b of f.blocks)home.floors[i].nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);});

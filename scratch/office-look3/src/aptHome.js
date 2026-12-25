@@ -18,7 +18,7 @@ export class Apartments{
   doors(){return this._d||(this._d=APT_IDS.map(id=>{const A=APTS[id],x=A.x+A.door,z=A.z+HZ;return {k:'apt',id,name:A.name,x,z,r:3.2,go:[x,z+1.9],box:[x-1.6,0,z-.4,x+1.6,3.6,z+.6]};}));}
   build(id){if(this.open&&this.open.id===id){this.open.gone=0;return this.open.home;}this.close();
     const {scene,homes,amen}=this.h,A=APTS[id],plan=APT_PLANS[id](),short=id.slice(4),X=x=>A.x+x,Z=z=>A.z+z;let home=null;
-    const drop=scope(()=>{home=buildLiveHome(scene,plan,{ox:A.x,oz:A.z,y0:LAND_Y,area:'city',exit:this.out(id),yaw:Math.PI,lid:[2*HX,2*HZ],lids:2});});
+    const drop=scope(()=>{home=buildLiveHome(scene,plan,{ox:A.x,oz:A.z,y0:LAND_Y+.045,area:'city',exit:this.out(id),yaw:Math.PI,lid:[2*HX,2*HZ],lids:2});});
     home.building=A.name;home.liftYaw=YAW[A.lift[2]];
     // in the lobby the whole building steps aside; up in the apartment only its own storey and the crown
     home.onView=(inside,f)=>{this.h.shell([`ap_${short}_top`],inside);this.h.shell([`ap_${short}_base`,`ap_${short}_shaft`],inside&&f===0);};
