@@ -186,7 +186,7 @@ router.get('/', (req, res, next) => {
 // the forms are back the moment they're opened. Anything else that sends a page's HTML must put it through closeForms too.
 router.use(async (req, res, next) => { // use, not get('*'): Express answers a broken % in an address with a 500 there
   if (!['GET', 'HEAD'].includes(req.method)) return next();
-  if (req.path === '/' && !req.originalUrl.split('?')[0].endsWith('/')) return next(); // /empire?x=1: static sends it to /empire/?x=1
+  if (req.path === '/' && !req.originalUrl.split(/[?#]/)[0].endsWith('/')) return next(); // /empire?x=1: static sends it to /empire/?x=1
   const file = pageFile(req.path);
   if (!file || await formsOpen()) return next();
   let html;

@@ -91,7 +91,7 @@ const srv = app.listen(0, async () => {
     }
     // Roundabout addresses the static files answer to as well, sent raw (fetch would tidy them up first).
     const rawGet = (u) => new Promise((ok, no) => require('http').get({ port: srv.address().port, path: `/empire${u}` }, (r) => { let t = ''; r.on('data', (d) => { t += d; }).on('end', () => ok({ status: r.statusCode, t })); }).on('error', no));
-    const around = ['/x%2f..%2findex.html', '/x/..%2fgym.html', '/x%2F..%2Fgym', '/x/%2e%2e/gym.html', '/media/../gym.html', '/x/../', '/x/..', '//gym', '/./gym.html', '/%2e/gym', '/gym.html?x=1', '/x/../../gym', '/..%2fsite-empire%2fgym.html', '/gym.html%00', '/gym.html/', '/GYM.HTML'];
+    const around = ['/#?', '/#/gym?', '/#a?b', '/gym.html#?', '/x%2f..%2findex.html', '/x/..%2fgym.html', '/x%2F..%2Fgym', '/x/%2e%2e/gym.html', '/media/../gym.html', '/x/../', '/x/..', '//gym', '/./gym.html', '/%2e/gym', '/gym.html?x=1', '/x/../../gym', '/..%2fsite-empire%2fgym.html', '/gym.html%00', '/gym.html/', '/GYM.HTML'];
     let shown = 0;
     for (const u of around) { const { status, t } = await rawGet(u); assert.ok(!/<form|typeform/i.test(t), `${u} still shows a form`); if (status === 200) { shown++; assert.ok(t.includes(CLOSED), u); } }
     assert.ok(shown >= 9, 'those really open a page');
