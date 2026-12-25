@@ -14,7 +14,7 @@ SCRIPT, DECO = os.path.join(FN, 'Pacifico-Regular.ttf'), os.path.join(FN, 'Poire
 F.Lazy.MAKE.update({
     'nstone': lambda: C.pbr('nt_black_stone', asset='Marble016', tint=(.05, .048, .055), mix=.6, rough=.16, normal=.2),
     'nbrick': lambda: C.pbr('nt_brick', asset='Bricks102', tint=(.085, .06, .066), mix=.5, rough=.85, normal=1.5),
-    'nplum': lambda: C.pbr('nt_plum_tile', asset='Tiles133A', tint=(.12, .02, .07), mix=.7, rough=.14, normal=.5),
+    'nplum': lambda: C.pbr('nt_plum_tile', asset='Tiles108', tint=(.12, .02, .07), mix=.7, rough=.14, normal=.5),
     'nbronze': lambda: C.pbr('nt_bronze', asset='Metal032', tint=(.17, .11, .055), mix=.85, rough=.36, metal=.85, normal=.4),
     'nbrass': lambda: flat('nt_brass', (.76, .54, .24), .2, metal=.97),
     'nblack': lambda: C.pbr('nt_black_steel', asset='Metal032', tint=(.03, .03, .034), mix=.9, rough=.42, metal=.6, normal=.4),
