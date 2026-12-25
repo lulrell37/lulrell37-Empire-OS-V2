@@ -3,6 +3,7 @@ import {SHADOWS} from './quality.js';
 import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js';
 import {wallMaterials,cutaway,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 import {towerFacade} from './tower.js';
+import {setRoofs} from './rooftops.js';
 import {surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
@@ -132,15 +133,11 @@ export function buildWorld(scene,mobile,quality=1){
   const snap=(a,m)=>Math.max(m,Math.round(a/m)*m);
   const dc=(x,z)=>Math.hypot(x-5,z+70);
   const supers=[[-50,-75],[75,-75],[-25,-125],[25,-125],[-100,-75],[100,-125],[0,-75]];
-  const antenna=(b,cx,cz,y,h)=>{box(b,cx-.2,y,cz-.2,cx+.2,y+h,cz+.2,col('#444'));box(b,cx-.6,y+h*.4,cz-.1,cx+.6,y+h*.4+.15,cz+.1,col('#555'));};
   function building(x0,z0,x1,z1,H,mat,style,near,faceDirs){const Bt=near?B:FAR;const tint=col(pick(tints[mat])),rc=col(pick(roofCols));
     const wb=Bt[mat],rb=Bt.roof,off=()=>[Math.floor(R()*8)/8,Math.floor(R()*8)/8];
     const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
     if(near){nav.block(x0-.15,z0-.15,x1+.15,z1+.15,0);out.lots.push({x0,z0,x1,z1,h:snap(H,3.6)});}
-    if(style==='round')style='box';if(false){const r=Math.min(w,d)/2;cyl(wb,cx,cz,r,0,H,14,tint,1,TILE_H,TILE_W*1.3);const c=rc;
-      for(let k=0;k<14;k++){}// roof disc
-      const seg=14;for(let k=0;k<seg;k++){const a0=k/seg*Math.PI*2,a1=(k+1)/seg*Math.PI*2;rb.quad([cx,H,cz],[cx+Math.cos(a1)*r,H,cz+Math.sin(a1)*r],[cx+Math.cos(a0)*r,H,cz+Math.sin(a0)*r],[cx,H,cz],0,1,0,0,0,1,1,c);}
-      cyl(rb,cx,cz,r*.4,H,H+3.6,10,col('#9a9a96'),1,1,1);if(H>60)antenna(rb,cx,cz,H+3.6,12+R()*10);return;}
+    if(style==='round')style='box';
     const dress=(a0,b0,a1,b1,hh,base)=>{ // finished look: plinth, glazed shopfront, corner pilasters, cornice
       const tc=col(pick(trim)),sc=col(pick(stone));
       if(base){box(rb,a0-.15,0,b0-.15,a1+.15,.9,b1+.15,sc);
@@ -171,12 +168,11 @@ export function buildWorld(scene,mobile,quality=1){
       if(fid){topQ(near?S.gravel:rb,a0,b0,a1,b1,hh,5,near?'#8f8c86':rc);}
       else sideBox(wb,rb,a0,b0,a1,b1,0,hh,tint,rc,TILE_W,TILE_H,off());
       if(near){if(!kit)dress(a0,b0,a1,b1,hh,a0===tiers[0][0]&&b0===tiers[0][1]);// rooftop gear
-        const rw=a1-a0,rd2=b1-b0;const gear=1+Math.floor(R()*3);for(let g=0;g<gear;g++){const gx=a0+1.5+R()*(rw-5),gz=b0+1.5+R()*(rd2-5),gs=1.2+R()*2.2;box(rb,gx,hh,gz,gx+gs,hh+1.4+R()*1.6,gz+gs*.8,col(pick(['#8a8a86','#6d7076','#9b9588'])));}
-        if(mat==='brick'&&R()<.6&&rw>8){const tx=a0+rw*.6,tz=b0+rd2*.5;cyl(rb,tx,tz,1.5,hh+2.4,hh+5.6,8,col('#7a5a3a'),1,1,1);for(const [lx,lz] of [[-1,-1],[1,-1],[1,1],[-1,1]])box(rb,tx+lx*1.1-.1,hh,tz+lz*1.1-.1,tx+lx*1.1+.1,hh+2.4,tz+lz*1.1+.1,col('#555'));}
+        const rw=a1-a0,rd2=b1-b0;const gear=1+Math.floor(R()*3);for(let g=0;g<gear;g++){const gx=a0+1.5+R()*(rw-5),gz=b0+1.5+R()*(rd2-5),gs=1.2+R()*2.2;R();R();}   // (the draws are kept so every block after it comes out as it was; what stands up there now is modelled: rooftops.js)
+        if(mat==='brick')R();
         // parapet
         const pc=col('#6d6d6a');box(rb,a0,hh,b0,a1,hh+.5,b0+.25,pc);box(rb,a0,hh,b1-.25,a1,hh+.5,b1,pc);box(rb,a0,hh,b0,a0+.25,hh+.5,b1,pc);box(rb,a1-.25,hh,b0,a1,hh+.5,b1,pc);}}
-    const top=tiers[tiers.length-1];if(near&&H>50&&R()<.8)antenna(rb,(top[0]+top[2])/2,(top[1]+top[3])/2,snap(top[4],3.6),10+R()*18);
-    if(near&&mat==='glass'&&R()<.5){const hh=snap(top[4],3.6);box(rb,top[0]+1,hh+.5,top[1]+1,top[2]-1,hh+4,top[3]-1,col('#7a8a99'));}
+    if(near){if(H>50&&R()<.8)R();if(mat==='glass')R();}
     if(near&&!kit){// awnings on sides facing road
       const ac=col(pick(awn));const y=3.3;if(w>8)box(rb,x0+1,y,z1,x1-1,y+.35,z1+1.1,ac);if(w>8&&R()<.6)box(rb,x0+1,y,z0-1.1,x1-1,y+.35,z0,col(pick(awn)));
       box(rb,cx-1.1,0,z1-.05,cx+1.1,2.6,z1+.02,col('#1b2a38'));}
@@ -351,6 +347,7 @@ export function buildWorld(scene,mobile,quality=1){
    buildRealStreet(RM,mk,scene);mk(RM.land,rsWalk(),false,'city-land');mk(RM.kerb,rsKerb(),false,'kerbs');
    mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,rsWalk(),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
    const sand=buildSand(surface('sand',{envMapIntensity:.2}),{low:mobile});if(sand)scene.add(sand);}
+  setRoofs(out.kitJobs);
   {[...out.kitJobs,...out.farJobs].forEach((q,i)=>{q.no=i;});const T=towerSkins([...out.kitJobs,...out.farJobs]);const m=new THREE.Mesh(T.geo,T.mat);m.name='tower-skin';m.receiveShadow=true;scene.add(m);
    mk(T.core,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),!mobile,'tower-core');mk(T.cap,mats.roof,false,'tower-cap');}
   const SM={paving:surface('paving',{envMapIntensity:.4}),lawn:surface('lawn',{color:0xe2ecd2}),gravel:surface('gravel'),siding:surface('siding'),shingles:surface('shingles')};

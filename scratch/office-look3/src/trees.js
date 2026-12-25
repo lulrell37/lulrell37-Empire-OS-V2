@@ -88,10 +88,11 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
     s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>',`if(vKeep<1.&&${NOISE}>=vKeep)discard;
 #ifdef USE_MAP
       diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,vUv1),vBlend);
+      ${meta.palm?'{float gm=max(diffuseColor.g,1e-4),lf=smoothstep(.06,.24,(diffuseColor.g-max(diffuseColor.r*.92,diffuseColor.b))/gm);diffuseColor.rgb=mix(diffuseColor.rgb,pow(diffuseColor.rgb,vec3(.86))*vec3(2.0,1.82,1.7),lf);}':''}   // a palm's fronds were photographed less than half as bright as the street trees: black from above
       {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.66)*vec3(1.06,.98,.74),gr);}   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
-  m.customProgramCacheKey=()=>'impostor'+(isDepth?'d':'');}
+  m.customProgramCacheKey=()=>'impostor'+(isDepth?'d':meta.palm?'p':'');}
 
 // height reference: a tree planted at h is h tall (meta.height); a shrub at h is h wide (they're spread, not height)
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
@@ -102,7 +103,7 @@ const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on
 // how a card is brightened to match its whole tree in the same light. One boost for all turned grey palm trunks tan and street trees mustard.
 const CARD=n=>/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];
 const mats=new Map();
-const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
+const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.palm=/^palm_/.test(name);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
       const map=await picture(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(...CARD(DRAW(name))[0]),alphaTest:CARD(DRAW(name))[1],roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
@@ -144,7 +145,7 @@ export class NearTrees{
     const put=(name,a,area)=>{if(!WHOLE.has(name)||!url(NEAR_GLB(name)))return;let k=this.kinds.get(name);if(!k)this.kinds.set(name,k={list:[],parts:null,p:null,on:0,idle:0});
       for(let i=0;i<a.length;i+=5)k.list.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],area||(areaOf?areaOf(a[i],a[i+2]):null)]);};
     for(const [name,a] of placed)put(name,a);for(const [area,by] of fixed)for(const [name,a] of by)put(name,a,area);}
-  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;
+  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;if(leaf&&/^palm_/.test(name))m.color.setRGB(1.75,1.6,1.45);
         m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uR:NEAR[name].u,uT:WIND});
           s.vertexShader='uniform vec3 uEye;uniform float uR,uT;varying float vKeep;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 foot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;vKeep=smoothstep(uR-4.,uR,length(uEye.xz-foot.xz));
 vec4 mvPosition=modelMatrix*instanceMatrix*vec4(transformed,1.);{float h=max(0.,mvPosition.y-foot.y-1.5),t=uT+foot.x*.31+foot.z*.17;mvPosition.x+=(sin(t*.9)+.4*sin(t*2.3+mvPosition.y))*.0045*h;mvPosition.z+=cos(t*.7)*.0035*h;${leaf?'mvPosition.xyz+=normal*sin(uT*3.1+mvPosition.x*3.+mvPosition.z*2.)*.012;':''}}

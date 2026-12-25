@@ -780,8 +780,8 @@ def tower_front():
                 P.append(turned(M, 'steel', [(0, 0), (0.035, 0), (0.03, 0.02), (0, 0.024)], (x + 0.12, py, zc + 0.1), segs=14))
     P.append(box(M, 'bronze', (wc, 0.12, 0.2), (0, -dc, zc + 0.06), 0.02, 3))
     P.append(box(M, 'warm', (wc - 0.4, 0.03, 0.03), (0, -dc + 0.02, zc - 0.05), 0.006))
-    P.append(letters('EMPIRE TOWER', 0.86, M['gold'], (0, -dc, zc + 0.55), depth=0.06, bevel=0.012, spacing=1.22))
-    P.append(letters('EMPIRE TOWER', 0.86, M['warm'], (0, -dc + 0.085, zc + 0.55), depth=0.008, bevel=0.016, spacing=1.22))
+    P.append(letters('EMPIRE TOWER', 0.86, M['gold'], (0, -dc, zc + 0.55), depth=0.06, bevel=0.022, spacing=1.22))
+    P.append(letters('EMPIRE TOWER', 0.86, M['warm'], (0, -dc - 0.085, zc + 0.55), depth=0.006, bevel=0.004, spacing=1.22))   # lit faces; they were behind the gold and never seen
     # mat and bollards
     P.append(box(M, 'rubber', (2.6, 1.5, 0.02), (0, -2.0, 0.015), 0.005))
     for x in (-8.2, 8.2):
