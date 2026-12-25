@@ -9,6 +9,7 @@ import {manager as mgr} from './stream.js';
 import {share} from './matCache.js';
 import {Batch} from './util.js';
 import {behindFront} from './realStreet.js';
+import {shopOf,shopsOn,signAt,signGeo,signMat} from './shopSigns.js';
 import {LAYER,skin,setNear,roomPane,shopPane,wallNo} from './windows.js';
 export const KIT_URL='assets/models/city/facade_kit2.glb';
 export const BAY=3.0,FLOOR=3.6,NEAR=60,HYST=10,OUT=.36,FINE=24,FINE_FLOORS=3;   // the kit's back (wall depth 0.3) stands 6 cm proud of the building's core
@@ -49,6 +50,7 @@ export function layout(job,fine=true){const out={},st=job.style,yaw=turn(job),se
   const M=(x,y,z,face,sx,sy)=>{// a piece at lot-frame (x,z) on a face whose outward normal is `face` (radians in the lot frame)
     const [wx,wz]=job.xf(x,z),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw+face);
     return new THREE.Matrix4().compose(new THREE.Vector3(wx,y,wz),q,new THREE.Vector3(sx,sy,1));};
+  const signs=[];Object.defineProperty(out,'signs',{value:signs});   // (not a piece: shopSigns.js)
   job.tiers.forEach(([a0,b0,a1,b1],ti)=>{const {nf,sy,f0,base}=floors(job.tiers,ti),f1=Math.min(nf,KIT_FLOORS[st]||6);
     for(const [s,e,ang] of FACES(a0,b0,a1,b1)){if(ang===Math.PI)continue;   // the back wall faces the lot behind
       const L=Math.hypot(e[0]-s[0],e[1]-s[1]);if(L<2)continue;const dx=(e[0]-s[0])/L,dz=(e[1]-s[1])/L,nx=Math.sin(ang),nz=Math.cos(ang),[n,bw]=bays(L),sx=bw/BAY;
@@ -56,6 +58,9 @@ export function layout(job,fine=true){const out={},st=job.style,yaw=turn(job),se
       for(let f=f0;f<f1;f++){const y=f*FLOOR*sy,kind=f===0&&base?'shop':'bay',lo=fine&&f<FINE_FLOORS?'':'_lo';
         for(let i=0;i<n;i++){const [x,z]=at(.3+bw*(i+.5));if(kind==='shop'&&ang===0&&job.front&&x+bw/2>job.front[0]&&x-bw/2<job.front[1])continue;   // a modelled entrance stands here (fronts.js)
           add(pieceFor(st,kind,f,i,n,seed)+lo,M(x,y,z,ang,sx,sy),[i+wn,f,no]);}
+        if(kind==='shop'){const gone=i=>{const [x]=at(.3+bw*(i+.5));return ang===0&&job.front&&x+bw/2>job.front[0]&&x-bw/2<job.front[1];},sp=pieceFor(st,'shop',0,0,n,seed);
+          for(const r of shopsOn(n,wn,i=>!gone(i))){const d=r.a+(r.b-r.a>1?1:0),[x,z]=at(.3+bw*(d+.5)),k=shopOf(r.id,no),c=.3+bw*((r.a+r.b)/2+.5),[X,Z]=at(c);
+            add(`${st}_door${lo}`,M(x,y,z,ang,1,sy),[d+wn,0,no]);if(!behindFront(...(q=>[q[0],1,q[1]])(job.xf(X,Z))))signs.push({m:M(X,y,Z,ang,1,sy),w:Math.min(3.1,(r.b-r.a+1)*bw-.5),k,v:(no*5+r.id)&3,at:signAt(st,sp)});}}
         for(const t of [0,L]){const [x,z]=at(t);add(`${st}_corner${lo}`,M(x,y,z,ang,1,sy));}}
       if(!job.noTop){const y=nf*FLOOR*sy;for(let i=0;i<n;i++){const [x,z]=at(.3+bw*(i+.5));add(`${st}_cornice${fine&&nf<6?'':'_lo'}`,M(x,y,z,ang,sx,1));}}}});
   return out;}
@@ -101,10 +106,12 @@ export class FacadeKit{
     for(const [piece,ms] of Object.entries(L)){const parts=this.kit[piece];if(!parts)continue;
       for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mat,ms.length);im.name=piece;im.castShadow=this.shadows&&!p.pane;im.receiveShadow=true;im.userData.areaFixed=g.userData.areaFixed;
         const c=p.key&&j.pal[p.key]?j.pal[p.key]:WHITE;const T=new THREE.Matrix4();ms.forEach((m,i)=>{im.setMatrixAt(i,T.multiplyMatrices(m,p.local));im.setColorAt(i,p.pane&&m.bay?BC.setRGB(...m.bay):c);});im.computeBoundingSphere();g.add(im);}}
-    this.group.add(g);if(old){old.g.removeFromParent();for(const m of old.g.children)m.dispose();}
+    if(L.signs.length){const m=new THREE.Mesh(signGeo(L.signs),signMat());m.name='shop-signs';m.castShadow=this.shadows;m.receiveShadow=true;m.userData.own=true;m.userData.areaFixed=g.userData.areaFixed;g.add(m);}
+    this.group.add(g);if(old){old.g.removeFromParent();this.free(old.g);}
     this.built.set(j,{g,fine});setNear(j.no,KIT_FLOORS[j.style]||6);}
-  drop(j){const o=this.built.get(j);if(!o)return;o.g.removeFromParent();for(const m of o.g.children)m.dispose();this.built.delete(j);setNear(j.no,0);}
+  free(g){for(const m of g.children)if(m.userData.own)m.geometry.dispose();else m.dispose();}
+  drop(j){const o=this.built.get(j);if(!o)return;o.g.removeFromParent();this.free(o.g);this.built.delete(j);setNear(j.no,0);}
   // which designs the whole of downtown uses (every building's layout, built or not)
   variety(){const used={};for(const j of this.jobs)for(const [k,ms] of Object.entries(layout(j)))used[k]=(used[k]||0)+ms.length;return used;}
-  stats(){let inst=0,meshes=0,tris=0;for(const o of this.built.values())for(const m of o.g.children){meshes++;inst+=m.count;tris+=m.count*(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;}return {jobs:this.jobs.length,built:this.built.size,meshes,inst,tris};}
+  stats(){let inst=0,meshes=0,tris=0;for(const o of this.built.values())for(const m of o.g.children){meshes++;inst+=m.count||1;tris+=(m.count||1)*(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;}return {jobs:this.jobs.length,built:this.built.size,meshes,inst,tris};}
 }

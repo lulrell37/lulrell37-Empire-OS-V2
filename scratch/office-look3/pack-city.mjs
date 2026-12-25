@@ -32,7 +32,7 @@ export function packCity(){const files=[];
   // the modelled homes (tools/homes, Blender): full model + LOD, as they are
   for(const d of Object.values(HOME_GLB))for(const f of [d.url,d.lod,...(d.tiny?[d.tiny]:[]),...(d.thumb?[d.thumb]:[])]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/homes/homes.py)');models.push(f);}
   // the traffic vehicles (tools/vehicles/vehicles.py, Blender): full model + LOD
-  for(const d of Object.values(VEH_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/vehicles/vehicles.py)');models.push(f);}
+  for(const d of Object.values(VEH_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/vehicles/vehicles.py)');models.push(f);}
   // street furniture (tools/city/street.py, Blender): signals, lamps, bus shelters
   for(const d of Object.values(STREET_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/street.py)');models.push(f);}
   // the marina (tools/city/marine.py, Blender): boats, docks, pilings

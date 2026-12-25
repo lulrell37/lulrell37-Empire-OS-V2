@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {tinyUrl} from './levels.js';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
@@ -180,6 +181,8 @@ function lampMat(src){if(LAMPMATS.has(src))return LAMPMATS.get(src);const m=src.
     #if defined(USE_INSTANCING_COLOR)||defined(USE_COLOR)
     totalEmissiveRadiance*=vColor.r;
     #endif`);};m.customProgramCacheKey=()=>'carlamp';LAMPMATS.set(src,m);return m;}
+// past 48 m a car is a few dozen dots: its third model (bake-tiny.mjs), about 1,200 triangles where the far one is 8,000 to 44,000 (2026-12-25)
+const VTINY=48,TINYCAR=gl=>tinyUrl(gl);
 // what of a motorbike's model is its rider: hidden once he has been knocked off it (riders.js)
 export const RIDER=/^(rider|helmet|visor)/;
 export class Cars{
@@ -224,14 +227,14 @@ export class Cars{
         const t=like[Math.floor(hash01(c.id)*like.length)%like.length];c.type=t.id;c.len=t.len;c.pal=null;}}
     const used=new Set(this.cars.map(c=>c.type));
     for(const [id,d] of Object.entries(this.types)){if(inPool.has(id)||used.has(id))continue;
-      for(const k of ['near','far','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far')m.geometry.dispose();}d.nearWait=null;
+      for(const k of ['near','far','tiny','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far'||k==='tiny')m.geometry.dispose();}d.nearWait=null;
       const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(gl.lod);}delete this.types[id];this.freed++;}}
   build(t,kind){const d=this.types[t],gl=VEH_GLB[t];if(!d||!gl||d[kind+'P'])return;const cap=this.cap;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{if(this.types[t]!==d)return;
-      if(kind==='far'){const geo=mergeFar(parts,gl.axles,gl.family==='motorbike');if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(gl.lod);   // merged: the file's own geometry isn't needed
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?TINYCAR(gl):gl.lod).then(parts=>{if(this.types[t]!==d)return;
+      if(kind==='far'&&TINYCAR(gl))this.build(t,'tiny');if(kind!=='near'){const geo=mergeFar(parts,gl.axles,gl.family==='motorbike');if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(kind==='tiny'?TINYCAR(gl):gl.lod);   // merged: the file's own geometry isn't needed
         const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=false;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
-        m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-far`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
-        this.group.add(m);d.far=[m];return;}
+        m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-${kind}`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
+        this.group.add(m);d[kind]=[m];return;}
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
       const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
@@ -253,11 +256,11 @@ export class Cars{
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
       c.vis=(!this.areaOf||this.areaOf(c.x,c.z)===this.area)&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
-      if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');}
+      if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');c.wee=dd>(c.wee?VTINY-6:VTINY);}
       {const T=this.types[c.type];c.ghost=!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
     for(const [t,d] of Object.entries(this.types)){const mine=by.get(t)||[],nearOk=!!d.near;
-      for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',nearOk?mine.filter(c=>!c.near):mine]]){const ms=d[kind];if(!ms)continue;const list1=list0.slice(0,this.cap),bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
+      for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',mine.filter(c=>!(nearOk&&c.near)&&!(d.tiny&&c.wee))],['tiny',mine.filter(c=>c.wee&&!(nearOk&&c.near))]]){const ms=d[kind];if(!ms)continue;const list1=list0.slice(0,this.cap),bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
         for(const m of ms){const list=m.userData.rider?bare:list1;const key=m.userData.paint,L=m.userData.local;m.count=list.length;
           if(key==='brake'||key==='headlamp'){const nt=this.nightK,blink=(this.sim.time*1.6)%1<.5,lv=key==='brake'?c=>GLOW.setScalar(c.brake||(c.hazard&&blink)?1:.06+nt*.3):()=>GLOW.setScalar(.02+nt*.9);
             list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));m.setColorAt(i,lv(c));});}

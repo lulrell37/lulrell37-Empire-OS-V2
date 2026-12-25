@@ -440,8 +440,46 @@ def glass_cornice(p):
     p.b('span', (B, .02, .5), (0, -.10, .45), 0)
 
 
+def door(p, fr, h=2.52, w=1.06, steel='fin', y=-.02):
+    """a shop's door, standing in front of its window: frame, stiles, kick plate, glass, transom, a long pull, hinges, a mat well and a step"""
+    for q in (-1, 1):
+        p.b(fr, (.09, .26, h), (q * (w / 2 + .045), y + .10, h / 2), .012)
+        p.b(fr, (.10, .055, 2.02), (q * (w / 2 - .055), y, 1.05), .008)
+    p.b(fr, (w + .18, .26, .09), (0, y + .10, h - .045), .012)
+    p.b(fr, (w, .10, .06), (0, y + .02, 2.10), .008)
+    p.b(fr, (w - .2, .055, .24), (0, y, .16), .008)
+    p.b(fr, (w - .2, .055, .10), (0, y, 2.01), .008)
+    p.b('dark', (w, .02, h - .1), (0, y + .20, h / 2), 0)
+    p.pane('shop', 0, .28, w - .2, 1.68, y)
+    p.pane('shop', 0, 2.13, w - .02, h - 2.13 - .09, y + .02)
+    p.b('plinth', (w + .3, .36, .035), (0, -.12, .0175), .01)
+    if p.fine:
+        x = w / 2 - .06
+        p.put(pipe(p.M, steel, [(x, y - .03, .82), (x, y - .085, .86), (x, y - .085, 1.36), (x, y - .03, 1.40)], .013))
+        p.b(steel, (w - .22, .012, .20), (0, y - .034, .16), .003)
+        for z in (.35, 1.05, 1.80):
+            p.b(steel, (.02, .02, .11), (-w / 2 + .002, y - .03, z), .004)
+        p.b(steel, (.30, .05, .05), (-.22, y - .045, 2.015), .008)
+
+
+def deco_door(p):
+    door(p, 'trim', y=-.10)
+
+
+def brick_door(p):
+    door(p, 'iron', 2.86, 1.10, 'alu')
+
+
+def modern_door(p):
+    door(p, 'brz', 2.76, 1.12, y=-.17)
+
+
+def glass_door(p):
+    door(p, 'fin', 2.96, 1.16, 'alu', y=-.14)
+
+
 PIECES = {k: globals()[k] for k in ('deco_bay deco_balcony deco_port deco_shop deco_awning deco_corner deco_cornice brick_bay brick_arch brick_shop brick_awning '
-          'brick_corner brick_cornice modern_bay modern_balcony modern_shop modern_corner modern_cornice glass_bay glass_shop glass_corner glass_cornice').split()}
+          'brick_corner brick_cornice modern_bay modern_balcony modern_shop modern_corner modern_cornice glass_bay glass_shop glass_corner glass_cornice deco_door brick_door modern_door glass_door').split()}
 PIECES['brick_ac'] = lambda p: brick_bay(p, True)
 
 
@@ -490,7 +528,7 @@ def scene(px, py, samples, view='Raw'):
 def bake(only):
     """each piece straight on, 512 px a bay: its colour with the dark of its corners, its relief, and (rough, glass, paint)"""
     for n in PIECES:
-        if only and n not in only:
+        if only and n not in only or n.endswith('_door'):       # doors only stand near him: the far picture has none
             continue
         o = make(n, True)
         sc, bg = scene(512, 512, 24)
