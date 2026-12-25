@@ -2,7 +2,7 @@
 // triangles, the buildings by their true footprints, the water off the world plan. Nothing here is drawn by hand, so the mini map can't disagree
 // with the street in front of him. miniMap.js shows it; wayfind.js finds the way on its grid.
 import {curveOn} from './planArt.js';import {WAYS} from './highways.js';import {costRow} from './wayfind.js';
-const ROAD=new Set(['asphalt','setts','cobbles']),WALK=new Set(['paving','concrete','flags','deck','gravel','sand']);
+const ROAD=new Set(['asphalt','setts','cobbles']),WALK=new Set(['paving','brickway','concrete','flags','deck','gravel','sand']);
 const C={land:'#2b352d',walk:'#454d58',road:'#8f99a8',house:'#1a2028',edge:'#5b6675',water:'#21506f'};
 export class AreaMap{
   constructor({areas,nav,plan}){Object.assign(this,{areas,nav,plan});this.tris={};this.cur=null;}

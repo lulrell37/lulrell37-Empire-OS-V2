@@ -158,7 +158,7 @@ export function buildInterior(scene,plan,o={}){
   // the plan's bounds (every floor), for the nav grids
   let bx0=1e9,bz0=1e9,bx1=-1e9,bz1=-1e9;for(const f of plan.floors)for(const r of f.rooms){bx0=Math.min(bx0,r.x0);bz0=Math.min(bz0,r.z0);bx1=Math.max(bx1,r.x1);bz1=Math.max(bz1,r.z1);}
   const CELL=plan.cell||.25;
-  let asleep=!!o.lazy,photos=null;
+  let asleep=!!o.lazy,photos=null,under=false;
   const shell=(F,fi)=>{
     const fy=Y0+F.y,H=F.h||3.0;const g=asleep?new Mute():new Geo(),gc=asleep?new Mute():new Geo();LEAVES=[];
     const nav=new Nav(X(bx0-1),Z(bz0-1),Math.ceil((bx1-bx0+2)/CELL),Math.ceil((bz1-bz0+2)/CELL),CELL);
@@ -261,7 +261,7 @@ export function buildInterior(scene,plan,o={}){
       return {pv,closed:L.closed,dir:L.dir,ajar:L.ajar,mid:L.mid,a:L.ajar};});LEAVES=[];
     const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;m.userData.lid=true;cg.add(m);}
     // furniture group for this floor (the home's own builder fills it)
-    const fur=new THREE.Group();fur.name='furniture';grp.add(fur);
+    const fur=new THREE.Group();fur.name='furniture';fur.userData.fy=fy;grp.add(fur);
     // room lights: one warm light per big room (none in closets / halls), off the ceiling
     const lights=[];for(const r of F.rooms){if(r.void||r.lamp===false)continue;const a=(r.x1-r.x0)*(r.z1-r.z0);if(a<9&&!r.lamp)continue;
       const L=new THREE.PointLight(r.lampColor||0xffe2bd,FILL*(r.lamp||(a>40?14:8)),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+(r.ch||H)-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
@@ -304,7 +304,9 @@ export function buildInterior(scene,plan,o={}){
       for(const c of [...n.group.children])if(c.userData.shell){f.group.add(c);register(c);}for(const c of [...n.ceil.children]){f.ceil.add(c);register(c);}n.group.removeFromParent();f.doors=n.doors;}));},
     rest(){if(asleep||!o.lazy||inside)return;asleep=true;awake.delete(home);if(photos){photos();photos=null;}
       const bin=c=>{c.removeFromParent();c.traverse(m=>{if(m.isMesh)m.geometry.dispose();});};for(const f of floors){for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);f.doors=[];}},
-    refresh(){if(inside&&asleep&&ready)home.wake();const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
+    refresh(){if(inside&&asleep&&ready)home.wake();const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=inside&&j===top&&under;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
+    // the camera has come down into the room with him: the ceiling and its lamps are there to see. From above they would only be in the way
+    overhead(cam){const f=floors[vf??cur],p=cam.position,u=inside&&p.y<f.y+f.h-.12&&p.y>f.y&&p.x>X(bx0)&&p.x<X(bx1)&&p.z>Z(bz0)&&p.z<Z(bz1);if(u!==under){under=u;f.ceil.visible=u;}},
     // the floor's map of its walls, for cutaway (wallCut.js); made again when build mode changes the walls
     wallMap(){const f=floors[vf??cur];if(f.wmOf!==f.walls){f.wmOf=f.walls;if(f.wm&&f.wm.tex)f.wm.tex.dispose();f.wm=wallMap(f.rooms,f.walls);}return f.wm;},
     // how far the camera may go: over the whole house (world metres)

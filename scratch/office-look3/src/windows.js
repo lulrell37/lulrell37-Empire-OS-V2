@@ -100,7 +100,11 @@ if(vWP.x>89.3&&vWP.x<92.2&&vWP.z>-86.6&&vWP.z<-63.4&&vWP.y<10.7)discard;   // hi
 float L=fS.z,m_=fS.w,k_=0.;if(L>1.5){k_=m_<.5?0.:m_<1.5?mod(skI.x+skI.y,L):m_<2.5?mod(skI.y+fF.x,L):(skI.x<.5||skI.x>fF.y-1.5)?1.+mod(fF.x,L-1.):0.;}
 float lay=skI.y<.5&&fS.x>-.5?fS.x:fS.y+k_;vec2 dx=dFdx(wUv),dy=dFdy(wUv);vec3 at=vec3(skF,floor(lay+.5));
 vec3 kc=textureGrad(kCol,at,dx,dy).rgb;skR=textureGrad(kRwp,at,dx,dy).rgb;skN=textureGrad(kNrm,at,dx,dy).rgb*2.-1.;
-float pb=skR.b;vec3 pt=pb<.33?mix(vec3(1.),vTrim,pb*3.):pb<.66?mix(vTrim,vAcc,pb*3.-1.):mix(vAcc,vColor,pb*3.-2.);diffuseColor.rgb=kc*pt;   // unpainted, trim, accent, wall
+// unpainted, trim, accent, wall: the paint is looked up at four spots of the dot and then mixed. (Mixing the numbers first put trim and accent colours round every window from far off)
+vec2 pz=vec2(textureSize(kRwp,0).xy);vec2 px=dx*max(1.,1./max(1e-5,length(dx*pz))),py=dy*max(1.,1./max(1e-5,length(dy*pz)));vec3 pt=vec3(0.);
+for(int i=0;i<4;i++){vec2 o=i==0?vec2(.125,.375):i==1?vec2(-.375,.125):i==2?vec2(.375,-.125):vec2(-.125,-.375);
+float pb=texelFetch(kRwp,ivec3(ivec2(clamp(skF+px*o.x+py*o.y,0.,.9999)*pz),int(at.z)),0).b;pt+=.25*(pb<.33?mix(vec3(1.),vTrim,pb*3.):pb<.66?mix(vTrim,vAcc,pb*3.-1.):mix(vAcc,vColor,pb*3.-2.));}
+diffuseColor.rgb=kc*pt;
 
 float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007,.009,.011),gl);skQ=vec3(gl,skI);`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(skR.r,.05,skQ.x);')

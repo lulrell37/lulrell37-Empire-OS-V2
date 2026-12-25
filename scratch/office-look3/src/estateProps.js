@@ -8,7 +8,7 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} f
 import {ECAT} from './estateCatalog.js';
 import {cutaway} from './textures.js';
 import {manager as mgr,whenNear,EAGER,url as packed} from './stream.js';
-import {dye} from './dye.js';
+import {dye} from './dye.js';import {footOf,touch,underfoot} from './underfoot.js';
 const cache={};
 // Light and full (owner, 2026-12-21: the lag): the Blender-made pieces (estateCatalog.js LIB) come in two versions, and the light one, about
 // a fifth of the triangles and a quarter of the photos, is what stands in a room. The full one is swapped in when the camera is within
@@ -17,7 +17,7 @@ export const NEAR_FULL=6.5,FAR_FULL=8.5;const twoWay=k=>{const d=ECAT[k];return 
 const FULL=typeof location!=='undefined'&&new URLSearchParams(location.search).get('props')==='full';
 const live=new Set(),used=new Map();export const propStats=()=>({two:live.size,full:[...live].filter(o=>o.userData.full).length});
 const _c=new THREE.Vector3();
-export function propDetail(camera){for(const o of live){if(!o.parent){if(o.userData.full)lighten(o);continue;}o.getWorldPosition(_c);const d=camera.position.distanceTo(_c)-(o.userData.r||0),u=o.userData;
+export function propDetail(camera){underfoot();for(const o of live){if(!o.parent){if(o.userData.full)lighten(o);continue;}o.getWorldPosition(_c);const d=camera.position.distanceTo(_c)-(o.userData.r||0),u=o.userData;
     if(!u.full&&!u.busy&&d<NEAR_FULL&&seen(o)){u.busy=true;const n=(used.get(u.prop)||0)+1;used.set(u.prop,n);template(u.prop).then(t=>{u.busy=false;u.full=true;const i=t.s.clone(true);i.scale.copy(u.light.scale);
         const b=new THREE.Box3().setFromObject(i),c=b.getCenter(new THREE.Vector3());i.position.set(-c.x,-b.min.y,-c.z);u.fullO=i;if(u.dye)dye(i,u.prop,u.dye);u.light.removeFromParent();o.add(i);}).catch(()=>{u.busy=false;u.never=true;});}
     else if(u.full&&d>FAR_FULL)lighten(o);}}
@@ -46,15 +46,15 @@ export const PLACED=[];
 export const place=(...a)=>stand(...a).loaded;
 // stand(): the same, giving back the piece's record: rec.move(x,y,z,yaw) shifts it (loaded or still loading), rec.remove() takes it away for good (homeLive.js)
 export function stand(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,sx=sh?sh.dx:0,sz=sh?sh.dz:0,wx=x+sx,wz=z+sz;let o=null,p=null;
-  const rec={group,key,x:wx,y,z:wz,yaw,o:null,gone:false,hex:null,dye(h){h=h||null;if(h===rec.hex)return;rec.hex=h;if(o){o.userData.dye=h;dye(o.userData.light||o,key,h);if(o.userData.fullO)dye(o.userData.fullO,key,h);}},move(x,y,z,yaw){rec.x=x+sx;rec.y=y;rec.z=z+sz;rec.yaw=yaw;if(o){o.position.set(x,y,z);o.rotation.y=yaw;}},
-    remove(){rec.gone=true;const i=PLACED.indexOf(rec);if(i>=0)PLACED.splice(i,1);if(o){o.removeFromParent();forget(o);}}};PLACED.push(rec);
-  rec.loaded=new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(rec.gone)return null;if(o){group.add(o);return o;}
-    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;if(o&&rec.gone){o.removeFromParent();forget(o);}else if(o){rec.move(rec.x-sx,rec.y,rec.z-sz,rec.yaw);if(rec.hex){const h=rec.hex;rec.hex=null;rec.dye(h);}}return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));return rec;}
+  const rec={group,key,x:wx,y,z:wz,yaw,o:null,gone:false,hex:null,dye(h){h=h||null;if(h===rec.hex)return;rec.hex=h;if(o){o.userData.dye=h;dye(o.userData.light||o,key,h);if(o.userData.fullO)dye(o.userData.fullO,key,h);}},move(x,y,z,yaw){rec.x=x+sx;rec.y=y;rec.z=z+sz;rec.yaw=yaw;if(o){o.position.set(x,y,z);o.rotation.y=yaw;touch(group);}},
+    remove(){rec.gone=true;const i=PLACED.indexOf(rec);if(i>=0)PLACED.splice(i,1);if(o){o.removeFromParent();forget(o);touch(group);}}};PLACED.push(rec);
+  rec.loaded=new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(rec.gone)return null;if(o){group.add(o);touch(group);return o;}
+    if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;if(o&&rec.gone){o.removeFromParent();forget(o);}else if(o){rec.move(rec.x-sx,rec.y,rec.z-sz,rec.yaw);if(rec.hex){const h=rec.hex;rec.hex=null;rec.dye(h);}}return v;});res(p);}return p;},()=>{if(o){o.removeFromParent();touch(group);}}));return rec;}
 function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit||{};
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d?f.d/size.z:1;   // {} = the size it was modelled at
     const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);
-    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);
+    const o=new THREE.Group();o.userData.prop=key;o.add(inner);o.position.set(x,y,z);o.rotation.y=yaw;group.add(o);if(!ECAT[key].wall&&!ECAT[key].part)o.userData.foot=footOf(b.getSize(new THREE.Vector3()),1);touch(group);
     if(two){o.userData.light=inner;o.userData.r=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2;live.add(o);}return o;})
   .catch(e=>{console.warn('estate prop',key,e&&e.message);});}
 // instance(key): a fresh copy of a catalog model at its own modelled size, bottom-centre on its origin (kitchenScene.js: pans, food,

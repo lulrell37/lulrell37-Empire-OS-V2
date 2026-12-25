@@ -39,7 +39,7 @@ export const SURFACES={asphalt:'Asphalt025C',paving:'PavingStones128',grass:'Gra
   clay:'RoofingTiles006',metalroof:'CorrugatedSteel005',deck:'Planks037A'};
 for(const[k,id]of Object.entries(SURFACES)){await acg(id,['Color','NormalGL','Roughness'],`${A}/surf/${k}`);console.log('surface',k,id);}
 // photo grounds scanned by Poly Haven (CC0): Latveria's streets and Castle Doom's courtyard (2026-12-23, were a pattern drawn in code)
-export const PH_SURFACES={cobbles:'cobblestone_floor_08'};
+export const PH_SURFACES={cobbles:'cobblestone_floor_08',brickway:'herringbone_brick_03'};
 for(const[k,id]of Object.entries(PH_SURFACES)){const dir=`${A}/surf/${k}`;if(resOk(dir,PH_RES)&&['color','normal','rough'].every(m=>fs.existsSync(`${dir}/${m}.jpg`)))continue;
   const f=await(await get(`https://api.polyhaven.com/files/${id}`)).json();for(const[m,n]of[['Diffuse','color'],['nor_gl','normal'],['Rough','rough']])await save((f[m][PH_RES]||f[m]['1k']).jpg.url,`${dir}/${n}.jpg`);
   fs.writeFileSync(`${dir}/.res`,PH_RES);console.log('surface',k,id);}

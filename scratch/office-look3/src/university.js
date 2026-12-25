@@ -22,7 +22,7 @@ export function buildUniversity(scene){const S=new Site(scene,'university',UNI_K
   const band=e=>polygonClipping.union(...WALKS.map(([w,P])=>[strip(P.length>4&&w<2.5?smooth(P):P,w+e)]),[strip(hubRing,0.01),].length?[hubRing.map(([x,z])=>[HX+(x-HX)*(1+e/2/HUB_R[1]),HZ+(z-HZ)*(1+e/2/HUB_R[1])])]:[]);
   const inner=band(0),outer=band(.44),sq=[];for(const [x,z] of WALKS[2][1].slice(0,4))sq.push([hubRing.map(([a,b])=>[x+(a-HX)*.27,z+(b-HZ)*.27])]);
   const pave=polygonClipping.union(inner,...sq),edge=polygonClipping.difference(polygonClipping.union(outer,...sq.map(([r],i)=>{const [x,z]=WALKS[2][1][i];return [r.map(([a,b])=>[x+(a-x)*1.09,z+(b-z)*1.09])];})),pave);
-  fillPolys(S.b('pave'),pave,.022,1.9,col('#c08d78'));fillPolys(S.b('stone'),edge,.03,1.6,col('#d9cfb8'));
+  fillPolys(S.b('brickway'),pave,.022,2,col('#f2ddd2'));fillPolys(S.b('stone'),edge,.03,1.6,col('#d9cfb8'));
   // the middle: rings of stone, and the eight winds
   const disc=(r,c,y)=>S.poly(hubRing.map(([x,z])=>[HX+(x-HX)*r/HUB_R[1],HZ+(z-HZ)*r/HUB_R[1]]),col(c),y);
   disc(7.2,'#6d2b26',.028);disc(7.0,'#d5c8ab',.031);disc(4.1,'#6d2b26',.036);
