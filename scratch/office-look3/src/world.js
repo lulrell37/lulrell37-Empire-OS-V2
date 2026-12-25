@@ -24,8 +24,11 @@ export const TOWER={x0:11,x1:39,z0:-35,z1:-17,h:70,door:[25,-17]};
 // his penthouse tower: block (bx, bz) of the downtown grid, its footprint, roof height (the penthouse's floor) and street door
 export const PENT={bx:56,bz:-94,x0:60,z0:-86,x1:90,z1:-64,h:118.8,door:[75,-64]};
 export const ESTATE={chapelX:266,wayneX:355,mansX:426,latX:540};
-export const HOUSE={x:64,z:133,door:[64,140.2]};
-export const DION_HOUSE={x:64,z:168,door:[64,161.8]}; // Dion's house, across the street from his (owner 2026-12-12: Dion playable)
+// his house and the one that was Dion's, across the street: real models on lots of their own (houses.js Neighborhood own; 2026-12-25, they were
+// painted boxes). Palm Crescent runs along z 150 here, its kerbs at 144.6 and 155.4.
+const HOUSE_SEED=[2,9];
+export const HOUSE={x:64,z:127.2,door:[64.34,133.5]};
+export const DION_HOUSE={x:64,z:172.8,door:[63.2,167.8]}; // Dion's house, across the street from his (owner 2026-12-12: Dion playable)
 export const RIVER={z0:78,z1:94},BRIDGES=[{x:0,hw:8.5,model:'causeway'},{x:-57,hw:3.4,model:'footbridge'}];
 // the bridges' cambered decks (tools/city/bridge.py deck_y, the same curve): span z 72..100, rising 1.6 m over 10 m from each end
 export const BRIDGE_SPAN={z0:72,z1:100,H:1.6,R:10};
@@ -274,29 +277,13 @@ export function buildWorld(scene,mobile,quality=1){
   for(const [bx,bz] of [[PX-12,PZ-11],[PX,PZ+11],[-58,128],[-58,112]]){box(pg,bx-1.2,.4,bz,bx+1.2,.55,bz+.6,col('#8a5a35'));box(pg,bx-1.2,.4,bz+.5,bx+1.2,1.1,bz+.6,col('#8a5a35'));box(pg,bx-1.1,0,bz+.1,bx-.9,.4,bz+.5,col('#444'));box(pg,bx+.9,0,bz+.1,bx+1.1,.4,bz+.5,col('#444'));}
   nav.block(PX-12,PZ+2,PX-7,PZ+7,0);
   // ---------- suburb houses ----------
-  const houses=[];const wallC=['#f2ead8','#e6d3b3','#c9d8e6','#d7c2b0','#b8c9a8','#efe0c8','#e4b9a8','#cfd6dd'],roofC=['#5a3a30','#3d4249','#6b3a2a','#4a4f58'];
-  function house(x,z,facingSouth,big,doorHere){const w=big?15:9+Math.floor(R()*4)*1,d=big?11:7+Math.floor(R()*2),h=big?6.4:3.2+R()*1.6;const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;const wc=col(pick(wallC)),rc=col(pick(roofC));
-    const sc=wc.clone().lerp(col('#ffffff'),.35),shc=rc.clone().lerp(col('#ffffff'),.45);block(S.siding,x0,z0,x1,z1,0,h,2.4,sc,{noTop:true,shade:.85});gableW(S.shingles,x0,z0,x1,z1,h,big?3.8:2.6,2.5,shc,{o:.45,endB:S.siding,endTile:2.4,endColor:sc});
-    {const fz=facingSouth?z1:z0,sd=facingSouth?'s':'n',flo=big?2:1;for(let f=0;f<flo;f++){const y=1+f*3.1;for(const a of[x0+1.2,x+1.8,x1-2.6]){if(f===0&&a===x+1.8)continue;window_(S.glass,S.trim,sd,fz,a,a+1.4,y,y+1.5,{frame:'#f4f2ec',fw:.12,depth:.08,mull:1,trans:0,tile:1});}
-      if(f===0)window_(S.glass,S.trim,sd,fz,x-2.9,x-1.5,y,y+1.5,{frame:'#f4f2ec',fw:.12,depth:.08,mull:1,tile:1});window_(S.glass,S.trim,sd==='s'?'n':'s',sd==='s'?z0:z1,x-1,x+1,y,y+1.4,{frame:'#f4f2ec',fw:.12,depth:.08,mull:1,tile:1});
-      window_(S.glass,S.trim,'e',x1,z-.7,z+.7,y,y+1.4,{frame:'#f4f2ec',fw:.12,depth:.08,tile:1});window_(S.glass,S.trim,'w',x0,z-.7,z+.7,y,y+1.4,{frame:'#f4f2ec',fw:.12,depth:.08,tile:1});}
-     box(S.trim,x0-.08,0,z0-.08,x1+.08,.45,z1+.08,col('#8a8580'));for(const [cx2,cz2] of[[x0,z0],[x1,z0],[x0,z1],[x1,z1]])box(S.trim,cx2-.12,0,cz2-.12,cx2+.12,h,cz2+.12,col('#f4f2ec'));}
-    const gz=facingSouth?z1:z0,s=facingSouth?1:-1;box(B.roof,x-1,0,gz-(facingSouth?.05:.05),x+1,2.3,gz+s*.07,col(doorHere?'#e0b02a':pick(['#7a2e2e','#2e4a7a','#3a5a3a','#5a4030'])));
-    box(B.roof,x-2.2,2.6,gz+(facingSouth?0:-2),x+2.2,2.75,gz+(facingSouth?2:0),col('#5a4a3a'));box(B.roof,x-2.2,0,gz+(facingSouth?.6:-2.6),x+2.2,.2,gz+(facingSouth?2.6:-.6),col('#bdb7ab'));
-    box(B.roof,x1-3.2,h+.5,z0+1,x1-2.4,h+3.8,z0+1.8,col('#6b4a3a'));
-    let gar=0;if(R()<.55){gar=3.4;const gx=x1,gw=3.4;block(S.siding,gx,z0+1,gx+gw,z1-.5,0,2.6,2.4,wc.clone().lerp(col('#ffffff'),.35),{noTop:true,shade:.85});topQ(S.gravel,gx,z0+1,gx+gw,z1-.5,2.6,4,'#8a8a8a');box(B.roof,gx+.4,0,facingSouth?z1-.55:z0+.95,gx+gw-.4,2.1,(facingSouth?z1-.5:z0+1.0)+(facingSouth?.06:.06),col('#d8d8d4'));}
-    // fence + lawn trees
-    const fz=facingSouth?z1+5.5:z0-5.5;for(let fx=x0-3;fx<x1+3.5;fx+=1.2)box(B.roof,fx,0,fz-.04,fx+.1,.9,fz+.04,col('#f3f3ee'));
-    if(R()<.7)(R()<.5?leafy:conifer)(B.roof,x+(R()<.5?-1:1)*(w/2+2.2),facingSouth?z1+3:z0-3,.8,col(pick(['#4f8a42','#5b9b4a'])));
-    nav.block(x0-.3,z0-.3,x1+gar,z1+.3,0);if(facingSouth&&doorHere){nav.block(x-1.5,z1,x+1.5,z1+2.5,1);}
-    return{x,z,w,d};}
   // houses on lots along the residential streets (Palm Crescent, Coral Ridge, Sunset Lane, Westway, Eastway); the park, his house
   // and Dion's house (both fixed, facing Palm Crescent's straight stretch) are kept clear
   reserve(occ,-94,102,-12,148);reserve(occ,52,120,76,146);reserve(occ,50,156,78,182);
   const resE=net.edges.filter(e=>e.type==='res'&&e.name!=='School Lane');
   out.houseLots=frontage(net,occ,resE,{box:[-199,101,199,319],widths:[14,20],depths:[12,16],setback:5,gap:2.5,clear:2,endGap:0,rand:R});
   // the homes themselves (houses.js): a design on each lot, rebuilt when he places or bulldozes one in build mode
-  out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS});out.homes.rebuild();
+  out.homes=new Neighborhood(scene,{lots:out.houseLots,nav,front:5,shadows:SHADOWS,own:[{cx:64,cz:129.6,w:19,d:20,yaw:0,own:{design:'farmhouse',seed:HOUSE_SEED[0],back:2.4}},{cx:64,cz:170.4,w:19,d:20,yaw:Math.PI,own:{design:'modern',seed:HOUSE_SEED[1],back:2.4}}]});out.homes.rebuild();
   // Lakeside (2026-12-23): the second row takes the street's own designs, the lakefront its three (tools/homes/lakehomes.py)
   out.lakeHomes=new Neighborhood(scene,{lots:SECOND,nav,front:8,shadows:SHADOWS,area:'lakeside',designs:['colonial','craftsman','farmhouse','ranch','modern'],fixed:lakeHomes()});out.lakeHomes.rebuild();
   for(const l of out.houseLots){const cs=obbCorners(l),xs=cs.map(q=>q[0]),zs=cs.map(q=>q[1]);out.lots.push({x0:Math.min(...xs),z0:Math.min(...zs),x1:Math.max(...xs),z1:Math.max(...zs),h:7,obb:l});
@@ -310,11 +297,8 @@ export function buildWorld(scene,mobile,quality=1){
    for(const [x0,z0] of spots){const x=x0+(hash(x0,z0,21)-.5)*6,z=z0+(hash(x0,z0,22)-.5)*5,h=hash(x0,z0,23);if(h<.25||near(x,z)||[[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>onRoad(net,x+a,z+b))||out.houseLots.some(l=>Math.hypot(l.cx-x,l.cz-z)<Math.max(l.w,l.d)/2+3))continue;
      (h>.86?conifer:leafy)(B.roof,x,z,.85+hash(x,z,24)*.4,col('#4f8a42'));nav.block(x-.35,z-.35,x+.35,z+.35,0);}}
   // Dion's house: big, gold door, facing his across the street
-  {const D=DION_HOUSE;house(D.x,D.z,false,true,true);const z0=D.z-5.5;nav.block(D.x-1.5,z0-2.6,D.x+1.5,z0,1);
-   sideBox(flat,flat,D.x+3,D.z-18,D.x+8,D.z-6,.01,.04,col('#8d8d88'),col('#8d8d88'),1e9,1e9);out.doors.dion={x:D.door[0],z:D.door[1],face:[D.door[0],D.door[1]-2.4]};}
+  {const D=DION_HOUSE;out.doors.dion={x:D.door[0],z:D.door[1],face:[D.door[0],D.door[1]-2.4]};}
   // his house
-  house(HOUSE.x,HOUSE.z,true,true,true);box(B.roof,HOUSE.x+2,0,HOUSE.z+8,HOUSE.x+3,1.1,HOUSE.z+9,col('#444'));// mailbox
-  sideBox(flat,flat,HOUSE.x-8,HOUSE.z+6,HOUSE.x-3,HOUSE.z+18,.01,.04,col('#8d8d88'),col('#8d8d88'),1e9,1e9);
   out.doors.house={x:HOUSE.door[0],z:HOUSE.door[1],face:[HOUSE.door[0],HOUSE.door[1]+2.4]};
   // distant mixed houses along the main road further south
   // ---------- far skyline & far suburbs ----------

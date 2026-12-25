@@ -8,6 +8,7 @@
 // The trees are trees.js cards (tools/city/trees.py models and the photo scans). Everything is placed by position, so it is the same
 // every time. Pure placement; trees.js draws.
 import {wayCut,wayDist} from './highways.js';import {bayDist} from './bayPlan.js';import {LINES as RAILS} from './port.js';import {riverGap} from './river.js';import {riverPass} from './latveriaLand.js';
+import {venueLots} from './venueSites.js';
 import * as THREE from 'three';import {AREAS} from './areas.js';import {LWORLD as LVW} from './latveriaLand.js';import {addField} from './land.js';
 import {hash,plant,plantFixed,SHRUBS,have,treesPlaced} from './trees.js';import {surface} from './pbr.js';import {hillY} from './hills.js';import {onRoad,nearestEdge} from './roads.js';import {col} from './util.js';
 
@@ -96,7 +97,8 @@ export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,ave
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};
   const placed=treesPlaced().map(t=>[t.x,t.z]);
   const clash=(x,z,d)=>placed.some(p=>Math.abs(p[0]-x)<d&&Math.abs(p[1]-z)<d&&Math.hypot(p[0]-x,p[1]-z)<d);
-  const open=(W,x,z)=>!W.keep.some(k=>x>k[0]&&x<k[2]&&z>k[1]&&z<k[3])&&![...spots,...(W.clear||[])].some(s=>Math.hypot(x-s[0],z-s[1])<s[2])&&!onRoad(net,x,z)&&wayDist(x,z,null,8)>3.5;
+  const lots=venueLots(),onLot=(x,z)=>lots.some(l=>{const c=Math.cos(l.yaw),s=Math.sin(l.yaw),dx=x-l.cx,dz=z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c;return Math.abs(a)<l.w/2+3&&b>-l.d/2-3&&b<l.d/2+14;});   // a building of its own, and the way up to it from the road
+  const open=(W,x,z)=>!onLot(x,z)&&!W.keep.some(k=>x>k[0]&&x<k[2]&&z>k[1]&&z<k[3])&&![...spots,...(W.clear||[])].some(s=>Math.hypot(x-s[0],z-s[1])<s[2])&&!onRoad(net,x,z)&&wayDist(x,z,null,8)>3.5;
   const put=(name,x,z,h)=>{if(!plant(name,x,z,h,undefined,hillY(x,z)-.12))return false;placed.push([x,z]);nav.block(x-.5,z-.5,x+.5,z+.5,0);return true;};
   const bush=(x,z)=>{const L=SHRUBS.filter(have);if(!L.length)return;const a=hash(x,z,65)*6.283,d=1.7+hash(x,z,66)*1.8,bx=x+Math.cos(a)*d,bz=z+Math.sin(a)*d;if(onRoad(net,bx,bz)||near(bx,bz,1.6))return;
     plant(L[Math.floor(hash(x,z,67)*L.length)%L.length],bx,bz,1.2+hash(x,z,68)*1.5,undefined,hillY(bx,bz)-.08);st.shrubs++;};

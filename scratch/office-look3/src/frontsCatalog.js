@@ -8092,6 +8092,57 @@ export const FRONTS_GLB={
   },
   "tris": 61588
  },
+ "po_heli": {
+  "url": "assets/models/fronts/po_heli.glb",
+  "lod": "assets/models/fronts/po_heli_lod.glb",
+  "size": [
+   2.435,
+   3.05,
+   9.95
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 32344
+ },
+ "po_rotor": {
+  "url": "assets/models/fronts/po_rotor.glb",
+  "lod": "assets/models/fronts/po_rotor_lod.glb",
+  "size": [
+   8.43,
+   0.459,
+   8.791
+  ],
+  "anchors": {
+   "origin": [
+    -0.8178,
+    0.2685,
+    0.45
+   ]
+  },
+  "tris": 1404
+ },
+ "po_tail": {
+  "url": "assets/models/fronts/po_tail.glb",
+  "lod": "assets/models/fronts/po_tail_lod.glb",
+  "size": [
+   0.136,
+   0.184,
+   0.99
+  ],
+  "anchors": {
+   "origin": [
+    -0.0075,
+    0.1138,
+    0.425
+   ]
+  },
+  "tris": 560
+ },
  "portgate": {
   "url": "assets/models/fronts/portgate.glb",
   "lod": "assets/models/fronts/portgate_lod.glb",

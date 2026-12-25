@@ -98,7 +98,6 @@ const amen=buildAmenities(scene,{world,office,homes,places,OC,OFFY,LY});OFFICE_R
 const TREE_LOTS=(()=>{const box=(x0,z0,x1,z1,pad=.5)=>({x0,z0,x1,z1,pad}),out=[];const homes=new Set(world.houseLots||[]);
   for(const l of world.lots)if(!l.obb||!homes.has(l.obb))out.push({...l,pad:.7});
   for(const h of [...((world.homes&&world.homes.placed)||[]),...((world.lakeHomes&&world.lakeHomes.placed)||[])])for(const r of h.rects){const q=Math.hypot(r.w,r.d)/2;out.push({x0:r.cx-q,z0:r.cz-q,x1:r.cx+q,z1:r.cz+q,obb:r,pad:.5});}
-  for(const h of [HOUSE,DION_HOUSE])out.push(box(h.x-7.5,h.z-5.5,h.x+7.5,h.z+5.5));
   for(const l of PLACE_LOTS)out.push(box(l.x0,l.z0,l.x1,l.z1));
   out.push(box(-36,-12,-14,-8.2,.2),box(16.1,-17,33.9,-13.6,.2));for(const s of Object.values(STANDS))out.push(box(s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2,.3));return out;})();
 // woods, avenues and wooded ridges round the places outside the city (landscape.js), clear of where he arrives, the signs and the doors

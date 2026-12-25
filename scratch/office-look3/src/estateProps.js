@@ -50,7 +50,7 @@ export function stand(group,key,x,y,z,yaw=0,fit){const sh=group.userData.shift,s
     remove(){rec.gone=true;const i=PLACED.indexOf(rec);if(i>=0)PLACED.splice(i,1);if(o){o.removeFromParent();forget(o);}}};PLACED.push(rec);
   rec.loaded=new Promise(res=>whenNear(wx,wz,wx,wz,()=>{if(rec.gone)return null;if(o){group.add(o);return o;}
     if(!p){p=put(group,key,x,y,z,yaw,fit).then(v=>{o=v||null;rec.o=o;if(o&&rec.gone){o.removeFromParent();forget(o);}else if(o){rec.move(rec.x-sx,rec.y,rec.z-sz,rec.yaw);if(rec.hex){const h=rec.hex;rec.hex=null;rec.dye(h);}}return v;});res(p);}return p;},()=>{if(o)o.removeFromParent();}));return rec;}
-function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit;
+function put(group,key,x,y,z,yaw,fit){const two=twoWay(key);return template(key,two).then(({s,size})=>{const f=fit||ECAT[key].fit||{};
     const k=f.h?f.h/size.y:f.w?f.w/size.x:f.d?f.d/size.z:1;   // {} = the size it was modelled at
     const inner=s.clone(true);inner.scale.setScalar(k);
     const b=new THREE.Box3().setFromObject(inner),c=b.getCenter(new THREE.Vector3());inner.position.set(-c.x,-b.min.y,-c.z);

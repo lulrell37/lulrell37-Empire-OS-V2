@@ -20,6 +20,18 @@ export const ARMS_GLB={
   "size": [0.253,0.137,0.304],
   "at": {}
  },
+ "c_helm": {
+  "url": "assets/models/arms/c_helm.glb",
+  "lod": "assets/models/arms/c_helm_lod.glb",
+  "size": [0.254,0.276,0.3],
+  "at": {}
+ },
+ "c_plate": {
+  "url": "assets/models/arms/c_plate.glb",
+  "lod": "assets/models/arms/c_plate_lod.glb",
+  "size": [0.42,0.449,0.424],
+  "at": {}
+ },
  "c_vest": {
   "url": "assets/models/arms/c_vest.glb",
   "lod": "assets/models/arms/c_vest_lod.glb",
@@ -148,5 +160,29 @@ export const ARMS_GLB={
    "off": [0,0,0],
    "tip": [0,0.06,0]
   }
+ },
+ "v_alarm": {
+  "url": "assets/models/arms/v_alarm.glb",
+  "lod": "assets/models/arms/v_alarm_lod.glb",
+  "size": [0.155,0.422,0.037],
+  "at": {}
+ },
+ "v_dvr": {
+  "url": "assets/models/arms/v_dvr.glb",
+  "lod": "assets/models/arms/v_dvr_lod.glb",
+  "size": [0.38,0.272,0.41],
+  "at": {}
+ },
+ "v_safe": {
+  "url": "assets/models/arms/v_safe.glb",
+  "lod": "assets/models/arms/v_safe_lod.glb",
+  "size": [0.579,0.77,0.537],
+  "at": {}
+ },
+ "v_safedoor": {
+  "url": "assets/models/arms/v_safedoor.glb",
+  "lod": "assets/models/arms/v_safedoor_lod.glb",
+  "size": [0.548,0.728,0.155],
+  "at": {}
  }
 };
