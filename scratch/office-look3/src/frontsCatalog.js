@@ -1866,16 +1866,16 @@ export const FRONTS_GLB={
   "size": [
    0.96,
    1.116,
-   0.385
+   0.36
   ],
   "anchors": {
    "origin": [
     0,
     0,
-    -0.0127
+    0
    ]
   },
-  "tris": 3380
+  "tris": 3992
  },
  "ch_grave_b": {
   "url": "assets/models/fronts/ch_grave_b.glb",
@@ -1892,7 +1892,7 @@ export const FRONTS_GLB={
     -0.1917
    ]
   },
-  "tris": 7304
+  "tris": 7916
  },
  "ch_grave_c": {
   "url": "assets/models/fronts/ch_grave_c.glb",
@@ -1900,33 +1900,33 @@ export const FRONTS_GLB={
   "size": [
    1.08,
    1,
-   0.378
+   0.36
   ],
   "anchors": {
    "origin": [
     0,
     0,
-    -0.0091
+    0
    ]
   },
-  "tris": 5160
+  "tris": 5772
  },
  "ch_grave_d": {
   "url": "assets/models/fronts/ch_grave_d.glb",
   "lod": "assets/models/fronts/ch_grave_d_lod.glb",
   "size": [
-   0.969,
+   0.947,
    1.676,
    0.838
   ],
   "anchors": {
    "origin": [
-    -0.0523,
+    -0.0634,
     0,
     -0.1442
    ]
   },
-  "tris": 4272
+  "tris": 4884
  },
  "ch_lectern": {
   "url": "assets/models/fronts/ch_lectern.glb",
@@ -2056,7 +2056,7 @@ export const FRONTS_GLB={
   "lod": "assets/models/fronts/ch_wall_lod.glb",
   "size": [
    3,
-   1.162,
+   1.152,
    0.62
   ],
   "anchors": {
@@ -2066,7 +2066,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 720
+  "tris": 1548
  },
  "chassis": {
   "url": "assets/models/fronts/chassis.glb",

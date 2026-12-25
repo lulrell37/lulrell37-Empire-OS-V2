@@ -112,7 +112,7 @@ export class Line{
   segIx(s){s=Math.max(0,Math.min(this.len,s));let lo=0,hi=this.c.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(this.c[m]<=s)lo=m;else hi=m;}return lo;}
   at(s,out){const ss=Math.max(0,Math.min(this.len,s)),i=this.segIx(s),j=Math.min(i+1,this.p.length-1),L=(this.c[j]-this.c[i])||1,f=(ss-this.c[i])/L,a=this.p[i],b=this.p[j];
     const o=out||[0,0];o[0]=a[0]+(b[0]-a[0])*f;o[1]=a[1]+(b[1]-a[1])*f;return o;}
-  tan(s,out){const i=this.segIx(s),j=Math.min(i+1,this.p.length-1),a=this.p[Math.max(0,j-1)],b=this.p[j],x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z)||1;
+  tan(s,out){const E=s<=1e-6?this.ta:s>=this.len-1e-6?this.tb:null;if(E){const o=out||[0,0];o[0]=E[0];o[1]=E[1];return o;}const i=this.segIx(s),j=Math.min(i+1,this.p.length-1),a=this.p[Math.max(0,j-1)],b=this.p[j],x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z)||1;
     const o=out||[0,0];o[0]=x/l;o[1]=z/l;return o;}
   // samples between s0 and s1 every step (always both ends)
   range(s0,s1,step){const n=Math.max(1,Math.ceil(Math.abs(s1-s0)/step)),o=[];for(let k=0;k<=n;k++)o.push(s0+(s1-s0)*k/n);return o;}
@@ -140,6 +140,10 @@ export function buildNet(){
       if(n.ring){const r1=n.ring.r+n.ring.w/2;d=Math.sqrt(Math.max(1,r1*r1-e.hw*e.hw))-.6;}else if(list.length>=3)d=Math.max(...list.map(o=>o.hw))+4.5;
       else if(list.length===2&&list[0].type!==list[1].type)d=Math.max(list[0].hw,list[1].hw)+1;
       if(end==='a')e.s0=Math.min(d,e.line.len*.45);else e.s1=Math.max(e.line.len-d,e.line.len*.55);}}
+  // two stretches of the same road meeting at a plain node share one direction there, or the pavement, lawn and kerb open a thin wedge of grass between them
+  for(const list of Object.values(at)){if(list.length!==2)continue;const [p,q]=list;if(p.type!==q.type||p===q)continue;const id=[p.a,p.b].find(k=>k===q.a||k===q.b);if(N[id].ring)continue;
+    const T=e=>{const A=e.a===id,t=e.line.tan(A?0:e.line.len);return A?t:mul(t,-1);},tp=T(p),tq=T(q),d=sub(tq,tp),l=len(d);if(l<1)continue;   // d runs through the node, out along q
+    const m=mul(d,1/l);for(const [e,k] of [[p,-1],[q,1]]){if(e.a===id)e.line.ta=mul(m,k);else e.line.tb=mul(m,-k);}}
   // edge polygons: the asphalt from s0 to s1 (the bridge stretch excluded)
   const polys=[],pieces=[];
   for(const e of edges){const ss=e.line.range(e.s0,e.s1,1.5);let L=[],R=[],wasIn=false;

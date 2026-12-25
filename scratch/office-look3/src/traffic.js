@@ -225,7 +225,7 @@ export class Traffic{
           if(stopGap>-1){let stop=false,why='';
             if(this.sig[node]){const lg=this.legOf(node,e,c.dir<0),st=lg<0?'g':this.light(node,lg);
               if(c.siren)vmax=Math.min(vmax,Math.max(7,Math.sqrt(49+2*3*Math.max(0,stopGap))));else if(st==='r')stop=why='red';else if(st==='y'){// amber: go only if the line is reached before red; otherwise stop if there is room (hard braking allowed)
-                const left=this.lightLeft(node,lg),canClear=stopGap+.4<c.v*left*.9,canStop=stopGap>c.v*c.v/(2*6);
+                const left=this.lightLeft(node,lg),canClear=stopGap+.4<c.v*left*.9,canStop=stopGap>c.v*c.v/(2*7.5);
                 const comfy=stopGap>c.v*c.v/(2*3.5);   /* stopping would be gentle */
                 if(canClear&&(c.commit===node||!comfy))c.commit=node;
                 else if(canStop){c.commit=null;stop=why='amber';}else c.commit=node;}}
