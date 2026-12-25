@@ -7,6 +7,7 @@
 // POST /empire/api/form takes every "Contact me / Apply / RSVP / Reserve your seat"
 // form and the newsletter sign-up: saved in the synced `site_leads` table and sent to
 // him from A.R.A.'s bot right away (nothing dies in silence: if that fails, loud.tellAra).
+// CLOSED FOR NOW (2026-12-25): see "TEMPORARY LOCKDOWN" below.
 const express = require('express');
 const fs = require('fs');
 const os = require('os');
@@ -71,6 +72,66 @@ router.get('/media/:name', async (req, res) => {
   }
 });
 
+// TEMPORARY LOCKDOWN (owner's order, 2026-12-25), until the real fix (rate limiting + injection hardening) is in:
+// someone was sending probe entries with shell commands in them through the forms. Nothing can be submitted through this
+// site unless the synced setting `empire_forms_open` is exactly `true`. Missing, anything else, or a setting that can't
+// be read = closed. Setting it to `true` is all it takes to bring every form back as it was (no code change,
+// no redeploy). A change either way takes effect within OPEN_MS. While closed:
+//  - every request that sends something (any path, any method but GET / HEAD / OPTIONS) gets a 503 before its body is
+//    even read: nothing parsed, nothing saved, nobody told, one plain log line (10 a minute at most);
+//  - the pages go out without their forms (closeForms), so there is nothing for app.js to send. The HTML files keep them.
+const CLOSED_TEXT = 'Submissions are temporarily closed.';
+const OPEN_MS = 10e3; // how long one read of the setting is good for, so a flood of requests isn't a flood of database reads
+const READ_MS = 2000;
+let gate = { at: 0, open: false }, reading = null;
+function formsOpen() {
+  if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
+  if (!reading) {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('the database took too long')), READ_MS); });
+    const read = Promise.resolve().then(() => require('../syncStore').getSetting('empire_forms_open', 'false'));
+    reading = Promise.race([read, late])
+      .then((v) => v === true || v === 'true')
+      .catch((e) => { console.error('empire site: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
+      .then((open) => { clearTimeout(timer); gate = { at: Date.now(), open }; reading = null; return open; });
+  }
+  return reading;
+}
+let turned = { minute: 0, n: 0 };
+function logRejected() { // never what was sent; capped, so a flood can't push real lines out of the server's log
+  const minute = Math.floor(Date.now() / 60e3);
+  if (turned.minute !== minute) turned = { minute, n: 0 };
+  turned.n++;
+  if (turned.n <= 10) console.log('empire site: submission rejected (forms closed)');
+  else if (turned.n === 11) console.log('empire site: more submissions rejected this minute (forms closed), not listed one by one');
+}
+router.use(async (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || await formsOpen()) return next();
+  logRejected();
+  // `error` is what a page still open from before the lockdown shows its visitor.
+  res.status(503).set('Cache-Control', 'no-store').json({ ok: false, message: CLOSED_TEXT, error: CLOSED_TEXT });
+});
+
+// A page with every way to send something taken out: the newsletter and contact forms, and the Typeform newsletter on Home.
+// The contact pop-up keeps the pieces app.js fills in, so "Contact me" still opens it and says it's closed.
+function closeForms(html) {
+  return html
+    .replace(/<form\b([^>]*)>[\s\S]*?<\/form>/gi, (_, attrs) => (/\bdata-kind="newsletter"/.test(attrs)
+      ? `<div class="news"><p>${CLOSED_TEXT}</p></div>`
+      : `<div class="lead"><h3 class="ftitle">Contact me</h3><p>${CLOSED_TEXT}</p><span name="topic" hidden></span><div class="btns"><button type="button" class="ghost" onclick="this.closest('dialog').close()">Close</button></div><small class="msg" style="display:none"></small></div>`))
+    .replace(/<div class="el emb"([^>]*)><iframe\b[^>]*typeform\.com[^>]*><\/iframe><\/div>/gi, `<div class="el"$1><p style="text-align:center;font-size:20px;margin:9cqw 0 20px">${CLOSED_TEXT}</p></div>`)
+    .replace(/<iframe\b[^>]*typeform\.com[^>]*>[\s\S]*?<\/iframe>/gi, `<p>${CLOSED_TEXT}</p>`);
+}
+// The HTML file an address opens, worked out the way express.static below does it (`/x/../gym` is /gym there too), or null:
+// a picture, a script, nothing there.
+function pageFile(url) {
+  let p;
+  try { p = path.posix.normalize(`./${decodeURIComponent(url)}`); } catch { return null; }
+  if (p === '.' || p === './') p = 'index.html';
+  if (!/\.html$/.test(p)) p = `${p}.html`;
+  return /^[A-Za-z0-9_-]+\.html$/.test(p) ? path.join(ROOT, p) : null;
+}
+
 // The forms.
 const hits = new Map();
 function limited(ip) {
@@ -121,6 +182,15 @@ router.get('/', (req, res, next) => {
   if (!req.originalUrl.endsWith('/') && !req.originalUrl.includes('?')) return res.redirect(301, `${req.originalUrl}/`);
   next();
 });
+// While the forms are closed (TEMPORARY LOCKDOWN above), a page goes out without them, and is asked for again each time so
+// the forms are back the moment they're opened. Anything else that sends a page's HTML must put it through closeForms too.
+router.get('*', async (req, res, next) => {
+  const file = pageFile(req.path);
+  if (!file || await formsOpen()) return next();
+  let html;
+  try { html = await fs.promises.readFile(file, 'utf8'); } catch { return next(); }
+  res.set('Cache-Control', 'no-cache').type('html').send(closeForms(html));
+});
 router.use(express.static(ROOT, { extensions: ['html'], index: 'index.html', maxAge: '10m' }));
 
-module.exports = { router, prewarm, ensureMedia, SAFE };
+module.exports = { router, prewarm, ensureMedia, SAFE, closeForms, _forgetGate: () => { gate = { at: 0, open: false }; } };
