@@ -2,7 +2,7 @@ import * as THREE from 'three';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
-import {VEH_GLB} from './vehicleCatalog.js';
+import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';
 import {Traffic} from './traffic.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
@@ -235,7 +235,7 @@ export class Cars{
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
       const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
-        const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):turns?wheelMat(p.mat):p.mat,cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
+        const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):rsLight(turns?wheelMat(p.mat):p.mat),cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
         m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.rider=RIDER.test(p.mat.name);m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
       d.parts=parts;const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};

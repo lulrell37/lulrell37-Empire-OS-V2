@@ -17,11 +17,12 @@ function swatch(hex){const c=document.createElement('canvas');c.width=c.height=4
 // 512 (owner, 2026-12-18: the build now carries 2048 for full quality, "make everything look 4k").
 const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1';   // ?hitex=1: full textures even on q=low (one-model comparison pictures); ?hitex=color: full colour photos, small relief maps (city pictures)
 const HICOLOR=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='color';
-function fit(img,srgb){const cap=srgb?(HICOLOR?2048:1024):512;if(!LOW||!img||!(img.width>cap))return img;const k=cap/Math.max(img.width,img.height);
+const HIRS=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='rs';   // ?hitex=rs: only the real-look street's photos in full (its pictures on this small machine)
+function fit(img,srgb,rs){const cap=rs?(srgb?2048:1024):srgb?(HICOLOR?2048:1024):512;if(!LOW||!img||!(img.width>cap))return img;const k=cap/Math.max(img.width,img.height);
   const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;}
-function tex(path,srgb){if(cache[path])return cache[path];const u=(LOW&&!(srgb&&HICOLOR)&&url(path+'@lo'))||url(path);if(!u)return null;let t;
+function tex(path,srgb){if(cache[path])return cache[path];const rs=HIRS&&path.includes('/rs_'),u=(LOW&&!rs&&!(srgb&&HICOLOR)&&url(path+'@lo'))||url(path);if(!u)return null;let t;
   if(!STREAMED){let done;strack(new Promise(r=>{done=r;setTimeout(r,15000);}));   // the timeout keeps a still from hanging on a bad image
-    t=loader.load(u,()=>{if(LOW){t.image=fit(t.image,srgb);t.needsUpdate=true;}done();},undefined,()=>done());}
+    t=loader.load(u,()=>{if(LOW){t.image=fit(t.image,srgb,rs);t.needsUpdate=true;}done();},undefined,()=>done());}
   else{t=new THREE.Texture(swatch(avg(path)));t.needsUpdate=true;
     // reference-counted over the zones that need it (stream.js lazy/register): the photo goes on at the first acquire and comes off
     // (texture disposed, the swatch put back) at the last release; a load that finishes after its release is dropped.
@@ -34,6 +35,9 @@ function tex(path,srgb){if(cache[path])return cache[path];const u=(LOW&&!(srgb&&
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return cache[path]=t;}
 // the streamed maps of a material, for stream.register()
 function streamed(m){if(!STREAMED)return m;const fns=[];for(const k of['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const e=m[k]&&entryOf.get(m[k]);if(e)fns.push(e);}if(fns.length)m.userData.stream=fns;return m;}
+// photos a material blends in by hand (its own shader, not .map / .normalMap): the loader has to know it uses them, or they stay swatches of one flat
+// colour. That was the Savage Land's mustard ground and the Marches' (found 2026-12-25).
+export function blends(m,...tx){const L=m.userData.stream||[];for(const t of tx){const e=t&&entryOf.get(t);if(e&&!L.includes(e))L.push(e);}if(L.length)m.userData.stream=L;return m;}
 export const has=p=>!!url(p);
 // a surface material: name = assets/city/surf/<name>; o = extra MeshStandardMaterial params
 // the grass photo's roughness map averages .26, which made every lawn and hillside shine like wet plastic: white glare on the ridges and a pale

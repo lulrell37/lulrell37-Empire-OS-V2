@@ -30,12 +30,13 @@ export function shareTex(t){const k=texKey(t);if(!k)return t;const have=TEX.get(
   TEX.set(k,t);return t;}
 // ?q=low (weak devices, the 8 GB build machine's checks): model textures at most 512 px, as the old exports were (owner, 2026-12-18:
 // houses now export at full 1024 for "make everything look 4k"). Done once per image, before it reaches the GPU.
+const HIRS=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='rs';
 const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1',SHRUNK=new WeakSet();
 function lowCap(t){const im=t.image;if(!LOW||t.isCompressedTexture||!im||SHRUNK.has(t.source)||!(im.width>512)||typeof document==='undefined')return;
   const k=512/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   try{c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;SHRUNK.add(t.source);t.needsUpdate=true;}catch(e){}}
 export function shareTextures(root){if(!root)return root;
-  const fix=m=>{for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture)lowCap(v);if(v&&v.isTexture){const s=shareTex(v);if(s!==v){
+  const fix=m=>{for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture&&!(HIRS&&/^rs_/.test(m.name)))lowCap(v);if(v&&v.isTexture){const s=shareTex(v);if(s!==v){
       // a shared texture may carry another file's offset/repeat; keep this material's own transform by cloning only when it differs
       if(!s.offset.equals(v.offset)||!s.repeat.equals(v.repeat)||s.rotation!==v.rotation){const c=s.clone();c.offset.copy(v.offset);c.repeat.copy(v.repeat);c.rotation=v.rotation;c.source=s.source;m[k]=c;}
       else m[k]=s;m.needsUpdate=true;}}}};

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {share} from './matCache.js';
+import {behindFront} from './realStreet.js';
 export const KIT_URL='assets/models/city/facade_kit.glb';
 export const BAY=3.0,FLOOR=3.6,NEAR=55,HYST=10,OUT=.36;   // the kit's back (wall depth 0.3) stands 6 cm proud of the building box, so the box never shows through
 // modelled floors per style: a glass tower's curtain wall reads well as its photo facade, so the kit gives it its street-level
@@ -38,7 +39,7 @@ export function loadKit(){return kitP||(kitP=gltfLoader(mgr).loadAsync(KIT_URL).
 
 // The pieces of one building. job: {style, tiers:[[a0,b0,a1,b1,h]...] in the lot's frame, xf(x,z)->[x,z] the lot transform,
 // pal:{wall,acc,trim} colours}. Returns {piece: [Matrix4...]} in world space.
-export function layout(job){const out={},add=(k,m)=>(out[k]||(out[k]=[])).push(m);const st=job.style;
+export function layout(job){const out={},add=(k,m)=>{const e=m.elements;if(!behindFront(e[12],e[13],e[14]))(out[k]||(out[k]=[])).push(m);};const st=job.style;
   const p0=job.xf(0,0),px=job.xf(1,0),ex=[px[0]-p0[0],px[1]-p0[1]];const yaw=Math.atan2(-ex[1],ex[0]);   // lot x axis in world
   const M=(x,y,z,face,sx,sy)=>{// a piece at lot-frame (x,z) on a face whose outward normal is `face` (radians in the lot frame)
     const [wx,wz]=job.xf(x,z),q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw+face);

@@ -13,7 +13,7 @@ const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND
 import {FacadeKit} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
-import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
+import {rsStreet,rsNav,rsPosts,onRS,buildRealStreet} from './realStreet.js';import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
 import {buildGotham} from './gotham.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
@@ -105,7 +105,7 @@ export function buildWorld(scene,mobile,quality=1){
   // palms (the Miami look): royal palms in rows down the boulevard medians, coconut palms on the roundabout islands and along the
   // city sidewalks; never on the asphalt
   // median, centre and island spots stand on the raised strip inside the road's footprint, so only sidewalk spots are checked
-  RM.lamps=RM.lamps.filter(l=>!inWay(l.x,l.z,.6));
+  rsStreet(RM);RM.lamps=RM.lamps.filter(l=>l.rs||!inWay(l.x,l.z,.6));
   for(const [x,z,kind] of RM.palms){if(kind==='street'&&(onRoad(net,x,z)||inWay(x,z,1.5)))continue;const h=hash(x,z,9);
     const y=kind==='street'?LAND_Y:LAND_Y+.05;
     if(kind==='median')plantOne(ROYAL,x,z,12.5,y)||plantOne(PALMS,x,z,10.5,y);
@@ -227,7 +227,7 @@ export function buildWorld(scene,mobile,quality=1){
   out.cityLots=cityLots;
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
-    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b));if(bb)out.lots.push({...bb,h:H,obb:l});}
+    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b)&&!onRS(b));if(bb)out.lots.push({...bb,h:H,obb:l});}rsNav(nav,out.lots);rsPosts(nav);
   for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);}
   // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
   // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
@@ -360,7 +360,7 @@ export function buildWorld(scene,mobile,quality=1){
   const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';if(/^(road|kerb|median|sidewalk|shoulder|s-)/.test(me.name))me.userData.areaSplit=true;   /* one mesh over every area: each area draws its own part */scene.add(me);return me;};
   {const asph=surface('asphalt',{envMapIntensity:.25});mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
    const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});mk(RM.paint,paint,false,'road-paint');
-   mk(RM.land,surface('paving',{envMapIntensity:.4}),false,'city-land');mk(RM.kerb,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),false,'kerbs');
+   buildRealStreet(RM,mk,scene);mk(RM.land,surface('paving',{envMapIntensity:.4}),false,'city-land');mk(RM.kerb,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),false,'kerbs');
    mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,surface('concrete',{envMapIntensity:.3}),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
    const sand=buildSand(surface('sand',{envMapIntensity:.2}),{low:mobile});if(sand)scene.add(sand);}
   for(const id of FAC){const m=facade(id);mk(FB[id],m,!mobile,'facade-'+id);mk(FBF[id],m,false,'far-facade-'+id);}

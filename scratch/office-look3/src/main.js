@@ -1,3 +1,4 @@
+import {rsLight} from './rsLight.js';
 import {tileWorld} from './tiles.js';import {Harness} from './harness.js';import {ownWear,ownKey} from './ownFit.js';import {QuestPlay} from './questPlay.js';import {GothamPlay,newGotham,W as GOTH_WARDROBE} from './gothamPlay.js';import {CaveSuits,caveTalk} from './caveSuits.js';import {SuitUp,SUIT_OF} from './suitUp.js';import {Cast} from './cast.js';import {BatSpar,BAT_BOUTS} from './batSpar.js';import {SavagePlay,newCastaway} from './savagePlay.js';import * as savagePlan from './savagePlan.js';import {SALLY} from './castle.js';import {questSound} from './horns.js';import {Resume,readResume} from './resume.js';
 import * as THREE from 'three';
 import {textureStats} from './matCache.js';
@@ -151,12 +152,12 @@ for(let i=0;i<TRUNKS.length;i+=3)world.nav.solid(TRUNKS[i],TRUNKS[i+1],TRUNKS[i+
 // anyone who started on a border wall steps off it onto their own side (else they'd stand there for good)
 for(const p of [...crowd.list,...(residents?residents.list:[])])if(!world.nav.at(p.x,p.z)){const n=world.nav.nearest(p.x,p.z,20);if(n){p.x=n[0];p.z=n[1];p.sx=n[0];p.sz=n[1];p.path=null;}}
 knock=makeKnock();const split=new AreaSplit(),_t0=performance.now();split.split(worldG);split.split(lifeG);split.split(amen.groups.city);{const n=q.get('tiles')==='0'?0:tileWorld(worldG);if(n)console.info('ground tiles',n);}const areaMaps=new AreaMap({areas:AREAS,nav:world.nav,plan:PLAN});areaMaps.collect([worldG]);merge.watchLoose(...OFFICE_ROOTS,...Object.values(amen.groups).filter(o=>o&&o.isObject3D),lifeG,...places.groups3d);
-split.wrap(new THREE.Group(),'city');{const w=split.wraps[0];{const gf=new THREE.Group();gf.name='garage-front';w.add(gf);const gy=groundY(GARAGE.door[0]+.5,GARAGE.door[1]);placeProp(gf,'gDoor',GARAGE.door[0]+.1,gy,GARAGE.door[1],Math.PI/2);placeProp(gf,'gPortal',GARAGE.door[0]+.276,gy,GARAGE.door[1],Math.PI/2);
+split.wrap(new THREE.Group(),'city');{const w=split.wraps[0];{const gf=new THREE.Group();gf.name='garage-front';w.add(gf);const gy=groundY(GARAGE.door[0]+.5,GARAGE.door[1]);/* the shutter and its stone surround are in the street front (realStreet.js rs_west) */
   for(const dz of[-2.75,2.75])placeProp(gf,'gBollard',GARAGE.door[0]+1.05,gy,GARAGE.door[1]+dz,0);
-  // the apron: a sealed concrete pad from the door to the kerb with a yellow edge line each side (flat paint on the pavement)
-  {const ap=new THREE.MeshStandardMaterial({color:0x6d7075,roughness:.7}),yl=new THREE.MeshStandardMaterial({color:0xf2c230,roughness:.45});
+  // the way out: a yellow line each side from the door to the kerb, on the street's own paving
+  {const yl=rsLight(new THREE.MeshStandardMaterial({color:0xc79a24,roughness:.75}));
    const pad=(x0,z0,x1,z1,m,dy)=>{const g=new THREE.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);const p=new THREE.Mesh(g,m);p.position.set((x0+x1)/2,groundY((x0+x1)/2,(z0+z1)/2)+dy,(z0+z1)/2);p.receiveShadow=true;gf.add(p);};
-   pad(GARAGE.door[0]+.55,GARAGE.door[1]-1.9,94,GARAGE.door[1]+1.9,ap,.012);for(const s of[-1,1])pad(GARAGE.door[0]+.55,GARAGE.door[1]+s*1.9-.06,94,GARAGE.door[1]+s*1.9+.06,yl,.016);}}scene.add(w);for(const o of [...OFFICE_ROOTS,...WALKER_ROOTS])w.add(o);for(const h of Object.values(homes))if(h.physical&&h.area==='city')w.add(h.root);}   // the office and its people: the city
+   for(const s of[-1,1])pad(GARAGE.door[0]+.55,GARAGE.door[1]+s*1.9-.06,94,GARAGE.door[1]+s*1.9+.06,yl,.016);}}scene.add(w);for(const o of [...OFFICE_ROOTS,...WALKER_ROOTS])w.add(o);for(const h of Object.values(homes))if(h.physical&&h.area==='city')w.add(h.root);}   // the office and its people: the city
 const tagsG=new THREE.Group();tagsG.name='labels';scene.add(tagsG);
 stream.setAreas(areaAt);split.ms=Math.round(performance.now()-_t0);
 crowd.areaOf=cars.areaOf=street.areaOf=marina.areaOf=fronts.areaOf=neon.areaOf=bridges.areaOf=areaAt;if(residents)residents.areaOf=areaAt;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {Batch,col} from './util.js';
 import {polygonClipping,circle,BRIDGE_Z,onRoad} from './roads.js';
 import {LIFT_BOX} from './hills.js';
+import {rsRing,takeRS,splitPaint,onRSedge} from './realStreet.js';
 
 export const LAND_Y=.15,ROAD_Y=.02,PAINT_Y=.032;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s];
@@ -57,16 +58,17 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   const out={asphalt:new Batch(),paint:new Batch(),land:new Batch(),lawn:new Batch(),kerb:new Batch(),medianTop:new Batch(),walk:new Batch(),shoulder:new Batch(),
     palms:[],lamps:[],signals:[],crossings:[],stops:[]};
   // asphalt: the union of everything (the bridge stretch is the bridge deck's)
-  fillPolys(out.asphalt,net.road,ROAD_Y,8,ASPH);
+  fillPolys(out.asphalt,polygonClipping.difference(net.road,rsRing),ROAD_Y,8,ASPH);
   // city land: the box minus the roads, raised, with kerbs along every road edge
   const lands=cityLand.map(C=>({C,land:polygonClipping.difference([[[C[0],C[1]],[C[2],C[1]],[C[2],C[3]],[C[0],C[3]],[C[0],C[1]]]],net.road)}));
+  takeRS(out,net,lands,fillPolys);for(const l of lands)l.land=polygonClipping.difference(l.land,rsRing);   // realStreet.js lays its own block
   for(const {land} of lands)fillPolys(out.land,land,LAND_Y,3,LAND);
   // the suburb lawn: its box minus the roads, so grass never lies on the asphalt (before 2026-12-18 one flat lawn at the asphalt's
   // own height covered the whole suburb and won the depth fight on long stretches: grass with lane paint on it)
   // cut at z 100, the line between the city's area and the suburbs': a triangle across it would be drawn on one side only, a pale sliver on the other
   if(suburb)for(const [z0,z1] of [[suburb[1],100],[100,suburb[3]]]){const S=suburb,sr=[[[S[0],z0],[S[2],z0],[S[2],z1],[S[0],z1],[S[0],z0]]];fillPolys(out.lawn,polygonClipping.difference(sr,net.road,...bridges.map(([a,b])=>[[[a,S[1]],[b,S[1]],[b,100],[a,100],[a,S[1]]]])),.03,4,col('#ffffff'));}
   const onBox=(p,B)=>Math.abs(p[0]-B[0])<.01||Math.abs(p[0]-B[2])<.01||Math.abs(p[1]-B[1])<.01||Math.abs(p[1]-B[3])<.01;
-  for(const {C,land} of lands)for(const poly of land)for(const ring of poly)for(let i=0;i<ring.length-1;i++){const a=ring[i],c=ring[i+1];if(onBox(a,C)&&onBox(c,C))continue;
+  for(const {C,land} of lands)for(const poly of land)for(const ring of poly)for(let i=0;i<ring.length-1;i++){const a=ring[i],c=ring[i+1];if(onBox(a,C)&&onBox(c,C)||onRSedge(a)&&onRSedge(c))continue;
     const d=sub(c,a),L=Math.hypot(d[0],d[1]);if(L<1e-3)continue;const t=mul(d,1/L),road=[t[1],-t[0]],inn=[-t[1],t[0]];
     // which side is the road: test a point 0.5 m out (rings from polygon-clipping keep land on one side, but check to be safe)
     const m=mul(add(a,c),.5);let rn=road;if(!insideAny(net,add(m,mul(road,.4)))&&insideAny(net,add(m,mul(inn,.4))))rn=inn;
@@ -117,6 +119,7 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
     out.palms.push([k.c[0],k.c[1],'centre']);for(let a=0;a<6;a++)out.palms.push([k.c[0]+Math.cos(a*1.047)*(k.r0-2),k.c[1]+Math.sin(a*1.047)*(k.r0-2),'island']);
     // yield lines where each leg meets the ring (dashed)
     }
+  splitPaint(out);
   return out;
 
   function offAt(e,s,o){const p=e.line.at(s),t=e.line.tan(s);return [p[0]-t[1]*o,p[1]+t[0]*o];}
