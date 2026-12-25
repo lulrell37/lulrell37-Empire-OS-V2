@@ -840,11 +840,11 @@ export class Sim {
   buyCar(model, who = this.me, color = null) {
     const d = CARS[model]; if (!d) return { ok: false, text: '' };
     if (!isAdult(this.person(who)) && this.person(who).stage !== 'teen') return { ok: false, text: 'Too young to drive.' };
+    if (this.carsOf(who).length >= 24) return { ok: false, text: 'Every space you have is taken. That is 25 cars.' };
     if (d.price && !this.spend(who, d.price)) return { ok: false, text: `The ${d.name} costs $${d.price.toLocaleString()}.` };
     const old = this.s.cars[who], n = { model, parked: null }; if (okPaint(color)) n.color = color.toLowerCase();
     // his old car stays his; the free starter is only swapped, as before
     if (old && CARS[old.model] && (CARS[old.model].price || old.model === 'sedan') && old.model !== model) this.carsOf(who).push(old); else if (old) n.parked = old.parked;
-    if (this.carsOf(who).length > 24) this.carsOf(who).length = 24;
     this.s.cars[who] = n; this.save(); return { ok: true, text: this.note(`🚗 New ride: ${d.name}.`, who) };
   }
   park(spot, who = this.me) { const c = this.car(who); if (!c) return; c.parked = spot; this.save(); }

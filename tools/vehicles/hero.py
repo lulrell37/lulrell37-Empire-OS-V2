@@ -471,8 +471,8 @@ class Car:
         ar = s['wr'] + s.get('gap', .05)
         for wy in (self.fy, self.ry):
             for sx in (-1, 1):
-                c = C.lathe('arch', [(0, -.21), (ar, -.21), (ar, .21), (0, .21)], segs=56, mat=M['under'])
-                turn(c, Matrix.Translation((sx * (W - .17 + .02), wy, s['wr'])) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+                c = C.lathe('arch', [(0, -.21), (ar, -.21), (ar, .32), (0, .32)], segs=56, mat=M['under'])
+                turn(c, Matrix.Translation((sx * (W - .15), wy, s['wr'])) @ Matrix.Rotation(sx * math.pi / 2, 4, 'Y'))
                 solid_out(c)
                 cuts.append(c)
         for face, poly, depth, m in s.get('holes', []):
@@ -596,8 +596,24 @@ class Car:
         hs = k['h']
         zc = max(zf + .1, hs - 1.02)
 
+        def lid(x, y):          # how high the roof and back window are over a point: a seat stays under them
+            f = x / self.K.hw
+            q = sorted((v.y, v.z) for v in [self.K.pt('top', f, t) for t in np.linspace(.02, .98, 24)] + [self.K.pt('rear', f, t) for t in np.linspace(.02, .98, 24)])
+            return float(np.interp(y, [v[0] for v in q], [v[1] for v in q]))
+
         def seat(x, y, wd=.5, back=True, bench=False, rec=.32):
             b = min(.62, hs - zc - .2 - .1)
+            if not bench and not k.get('open'):
+                top = .0 if s.get('old') else .18
+                fits = lambda: all(zc + .13 + (b + top) * math.cos(rec) < lid(x + d, y + e + (b + top) * math.sin(rec)) - .07 for e in (.18, .36) for d in (-.13, .13))
+                y1 = y - .24
+                while not fits() and (b > .44 or y > y1):
+                    if b > .44:
+                        b -= .02
+                    else:
+                        y -= .02
+                if not fits():
+                    print('SEAT still touches the roof', s['name'])
             if bench and not k.get('open'):       # under a sloping back window: only as tall as the glass over it allows
                 sl = sorted((q.y, q.z) for q in [self.K.pt('rear', 0, t) for t in np.linspace(.02, .98, 24)])
                 while b > .2:
@@ -810,19 +826,30 @@ class Car:
         out = []
         k = self.cab
         my = -L / 2 + s.get('mirror', k['y0'] + .36 if k else 1.4)
-        mz = self.top((my + L / 2) / L) + .07
         for sg in (-1, 1):
-            x = sg * (W - .02)
+            foot = B.pt('top', sg * .9, (my + .05 + L / 2) / L)      # where the arm grows out of the metal
+            x, mz = sg * max(W * .9, abs(foot.x) + .05), foot.z + .085
+            fp = tuple(foot + Vector((-sg * .02, .0, -.03)))
             if s.get('old'):
-                out.append(C.poly_tube('stalk', [(sg * (W - .1), my, mz - .1), (sg * (W - .06), my, mz + .03)], .008, M['chrome'], closed=False))
-                out.append(turn(C.lathe('mir', [(0, .03), (.04, .024), (.06, .006), (.062, 0), (0, 0)], segs=28, mat=M['chrome']), Matrix.Translation((sg * (W - .05), my, mz + .07)) @ Matrix.Rotation(math.pi / 2, 4, 'X')))
+                out.append(C.poly_tube('stalk', [fp, (x, my, mz - .035)], .008, M['chrome'], closed=False))
+                out.append(turn(C.lathe('mir', [(0, .03), (.04, .024), (.06, .006), (.062, 0), (0, 0)], segs=28, mat=M['chrome']), Matrix.Translation((x, my, mz + .02)) @ Matrix.Rotation(math.pi / 2, 4, 'X')))
             else:
-                out.append(C.softbox('mirarm', (.15, .06, .022), radius=.009, step=.03, mat=M['gloss'], loc=(x - sg * .02, my + .01, mz - .015), uv=0))
+                e = (x + sg * .05, my + .005, mz + .005)
+                rings = []
+                for q in np.linspace(0, 1, 7):         # a blade of an arm, wide at the body, up and out to the head
+                    c = [mix(fp[i], e[i], q) for i in range(3)]
+                    c[2] += .012 * math.sin(math.pi * q)
+                    wy, wz = mix(.062, .03, q), mix(.016, .011, q)
+                    rings.append([(c[0], c[1] + wy * math.cos(a), c[2] + wz * math.sin(a)) for a in [TAU * j / 14 for j in range(14)]])
+                arm = C.loft('mirarm', rings, M['gloss'], cap_start=True, cap_end=True)
+                solid_out(arm)
+                out.append(arm)
                 hd = C.softbox('mirhead', (.2, .1, .125), radius=.043, step=.02, mat=M['paint'], uv=0,
                                deform=lambda co, h, r: np.column_stack([co[:, 0], co[:, 1] * (1 - .35 * (co[:, 0] * sg > 0) * np.abs(co[:, 0]) / h[0]) - .0, co[:, 2] * (1 - .25 * np.clip(co[:, 0] * sg / h[0], 0, 1))]))
-                out.append(turn(hd, Matrix.Translation((x + sg * .11, my, mz + .035)) @ Matrix.Rotation(sg * -.16, 4, 'Z')))
-                out.append(C.softbox('mirglass', (.165, .008, .098), radius=.0038, step=.05, mat=M['chrome'], loc=(x + sg * .108, my + .051, mz + .035), uv=0))
-                out.append(C.softbox('ind', (.09, .012, .012), radius=.005, step=.03, mat=M['amber'], loc=(x + sg * .14, my - .046, mz + .05), uv=0))
+                R = Matrix.Translation((x + sg * .1, my, mz + .05)) @ Matrix.Rotation(sg * -.16, 4, 'Z')
+                out.append(turn(hd, R))
+                out.append(turn(C.softbox('mirglass', (.165, .008, .094), radius=.0038, step=.05, mat=M['chrome'], loc=(-sg * .004, .049, 0), uv=0), R))
+                out.append(turn(C.softbox('ind', (.09, .012, .012), radius=.005, step=.03, mat=M['amber'], loc=(sg * .03, -.047, .012), uv=0), R))
         if s.get('fins'):       # tail fins: a tapering blade that grows out of the wing's top edge to a point past the tail
             for sg in (-1, 1):
                 rings = []
