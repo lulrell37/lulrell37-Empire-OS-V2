@@ -97,6 +97,12 @@ const srv = app.listen(0, async () => {
     assert.ok(shown >= 9, 'those really open a page');
     for (const u of ['/style.css', '/app.js']) { const r = await fetch(`${base}${u}`); assert.strictEqual(await r.text(), fs.readFileSync(path.join(ROOT, u), 'utf8')); }
     for (const u of ['/nope', '/%2e%2e%2froutes%2fempireSite.js', '/%', '/gym/x']) assert.ok((await fetch(`${base}${u}`)).status >= 400, u);
+    for (const v of [undefined, 'true']) { // the same closed or open
+      set(v);
+      for (const u of ['/%', '/%zz', '/%c0%ae']) assert.ok([400, 404].includes((await rawGet(u)).status), `${u} is a plain "not here", not a server error`);
+      const r = await fetch(`${base}?fbclid=a`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.match(r.headers.get('location'), /\/empire\/\?fbclid=a$/, 'a link with tracking on it still lands on the styled page');
+    }
+    set(undefined);
     assert.strictEqual(closeForms('<p>Fill in the form, or read our <b>typeform</b> notes</p>'), '<p>Fill in the form, or read our <b>typeform</b> notes</p>', 'words about forms are left alone');
     assert.strictEqual(sent.length, 0);
 

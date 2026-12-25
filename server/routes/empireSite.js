@@ -127,7 +127,7 @@ function closeForms(html) {
 function pageFile(url) {
   let p;
   try { p = path.posix.normalize(`./${decodeURIComponent(url)}`); } catch { return null; }
-  if (p === '.' || p === './') p = 'index.html';
+  if (p === './') p = 'index.html';
   if (!/\.html$/.test(p)) p = `${p}.html`;
   return /^[A-Za-z0-9_-]+\.html$/.test(p) ? path.join(ROOT, p) : null;
 }
@@ -184,7 +184,9 @@ router.get('/', (req, res, next) => {
 });
 // While the forms are closed (TEMPORARY LOCKDOWN above), a page goes out without them, and is asked for again each time so
 // the forms are back the moment they're opened. Anything else that sends a page's HTML must put it through closeForms too.
-router.get('*', async (req, res, next) => {
+router.use(async (req, res, next) => { // use, not get('*'): Express answers a broken % in an address with a 500 there
+  if (!['GET', 'HEAD'].includes(req.method)) return next();
+  if (req.path === '/' && !req.originalUrl.split('?')[0].endsWith('/')) return next(); // /empire?x=1: static sends it to /empire/?x=1
   const file = pageFile(req.path);
   if (!file || await formsOpen()) return next();
   let html;

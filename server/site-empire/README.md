@@ -15,7 +15,7 @@ pages 2, 5, 16, 20, 25, 29 and 46-53).
 - **Forms**: every "Contact me / Apply Here / RSVP / Reserve / Secure your seat" button opens one form
   (`app.js`); it and the footer newsletter POST to `/empire/api/form` → synced table `site_leads` +
   a message to him from A.R.A.'s bot. The Financial Literacy page keeps its Typeform embed.
-- **Forms are CLOSED for now** (owner's order, 2026-12-25, until the real fix: rate limiting + injection hardening). While the
+- **Forms are CLOSED for now** (owner's order, 2026-12-25, until the real fix is in). While the
   synced setting `empire_forms_open` is anything but `true` (missing counts as closed), the server answers every submission with
   a 503 before reading it (nothing saved, nobody told) and sends the pages out without their forms or the Typeform newsletter
   (`closeForms`). The HTML files here still have them: setting `app_settings.empire_forms_open` to `true` brings everything back
