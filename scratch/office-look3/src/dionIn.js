@@ -1,5 +1,5 @@
 // The inside of Dion's mansion (REQUESTS 0d; owner, 2026-12-22: "4 levels huge, outdoor basketball court top floor. make a 3 person bed because
-// he has 2 wives. they also have a robot butler"). Dion, Dina and Elisa, their boy Dino and Elisa's girl Stephanie when she stays. Plans as data like the
+// he has 2 wives. they also have a robot butler"). Dion, Dina and Joanne, their boy Dino and Joanne's girl Stephanie when she stays. Plans as data like the
 // other homes (neighborPlans.js), so test-dion-in.mjs proves every room and every piece can be walked to, and build mode can edit it.
 // It stands inside the real house (hillsLayout.js DION), on its hill: what he sees through the glass is the real pool, terrace and hills. The glass is where the
 // model outside has it (tools/city/hills.py FACES). Written in the house's own metres (front = +z), then turned to face west with it (turn()).
@@ -102,7 +102,7 @@ export function dionPlan(){const hw=18,[H0,H1,H2,H3]=CLEAR,
   const u=[r('dino',"Dino's room",-18,3,-9.6,13,'oak','#c9d3da',{lamp:12}),r('play','Playroom',-9.6,3,-4.6,13,'oak','#e6dcc8',{lamp:10}),r('void','Over the hall',-4.6,4.5,4.6,13,'marblehome',W,{void:'up',top:'#5a4030'}),
     r('landing','Landing',-4.6,3,4.6,4.5,'walnut',W,{g:'up',lamp:false}),r('gal','Gallery',-12.6,-.9,12.4,3,'walnut',W,{g:'up',lamp:14}),r('gal2','Gallery',.7,-2.6,12.4,-.9,'walnut',W,{g:'up',lamp:false}),r('gal3','Gallery',-12.6,-2.6,-5.6,-.9,'walnut',W,{g:'up',lamp:false}),
     r('stu','The gallery stair',-5.6,-2.6,.7,-.9,'walnut',W,{g:'up',lamp:false,under:true}),
-    r('elisa',"Elisa's studio",4.6,3,18,13,'oak','#efe9e2',{lamp:18}),r('kbath',"Dino's bathroom",-18,-2.6,-12.6,3,'terrazzo','#cfe0df',{lamp:8}),
+    r('elisa',"Joanne's studio",4.6,3,18,13,'oak','#efe9e2',{lamp:18}),r('kbath',"Dino's bathroom",-18,-2.6,-12.6,3,'terrazzo','#cfe0df',{lamp:8}),
     r('suitea',"Stephanie's room",-18,-13,-9,-2.6,'carpetw','#d8c9cb',{lamp:13}),r('batha','Bathroom',-9,-13,-3.2,-7,'terrazzo','#e2dcd4',{lamp:8}),r('laundry','Laundry',-9,-7,-3.2,-2.6,'tile',W,{lamp:8}),
     r('cinema','Home cinema',-3.2,-13,8.2,-2.6,'cinemared','#241f24',{lamp:9,lampColor:0xffb27a,trim:'#1a171b',finish:slats('walnut',{y1:2.7})}),
     r('suiteb','Guest suite',8.2,-13,18,-2.6,'carpetw','#c9ccc2',{lamp:13}),r('bathb','Guest bathroom',12.4,-2.6,18,3,'marble','#e7e4dc',{lamp:8}),
@@ -118,7 +118,7 @@ export function dionPlan(){const hw=18,[H0,H1,H2,H3]=CLEAR,
     // the gallery: paintings all along, seats at the rail to look down into the hall
     for(const [k,x] of [['mlArt1',-10.4],['mlArt5',-4.6+7.4]])art(k,x,k==='mlArt1'?3:-2.6,k==='mlArt1'?'n':'s',1.3);put('unSettle',1.45,2.1,0);blk(1.45,2.1,2,.65);use('hwait','A seat over the hall',1.45,2.1,1.45,1.2,1.9,.6,1);use('mlview','The rail',2,4.4,2,3.7,3,.4,1.3);pot(-3.9,3.5);pot(4.05,3.55);pot(-12.1,-2.1,'pplant1');pot(11.9,-2.1);
     wall('unBookwall',-1.5,3,'n',3.05,.42,0,false);
-    // Elisa's studio: the cutting table, the wall of cloth, her machine, forms, a rack of the new season, a fitting stand by the mirror
+    // Joanne's studio: the cutting table, the wall of cloth, her machine, forms, a rack of the new season, a fitting stand by the mirror
     put('dnCut',11.2,8.2);blk(11.2,8.2,2.95,1.55);use('dncut','The cutting table',11.2,8.2,11.2,6.8,2.8,1.5,1.2);wall('dnBolts',18,4.75,'w',3.0,.46).use('dnbolts','The wall of cloth',0,.2,0,1.3,[-1.5,0,1.5,.45],0,2.5);
     put('dnSew',6.4,9.2,E);blk(6.4,9.2,.9,1.6);put('xOChair',7.45,9.2,-E);use('dnsew','The sewing machine',6.4,9.2,7.6,10.2,.8,1.5,1.3);for(const [x,z,y] of [[15.2,11.4,PI],[8.6,11.9,PI]]){put('mlForms',x,z,y);blk(x,z,1.7,.7);}
     wall('mlRack1',6.1,3,'s',1.5,.6).use('dnrack2','The new season',0,.3,0,1.4,[-.8,0,.8,.6],0,1.7);wall('mlRack2',12.2,3,'s',1.5,.6);wall('mlMirror',14.6,3,'s',1.6,.12,0,false);put('xRugO',14.6,4.6);wall('xDesk',18,9.4,'w',1.8,.8);for(const q of [-.9,.9])put('mlPend1',11.2+q,8.2,0,2.1);
@@ -137,7 +137,7 @@ export function dionPlan(){const hw=18,[H0,H1,H2,H3]=CLEAR,
     U.shower(17.1,3,'n');U.sink(18,-.4,'w',true);U.toilet(13.3,3,'n');U.towel(12.4,.9,'e');
     // the balconies
     put('patio',-9,14.1,0,0,{w:1.5});blk(-9,14.1,1.6,1.3);use('dnview','The view to the city',-13,14.7,-13,14.2,3,.6,1.2);pot(6,14.4,'planter',.3);pot(-6,14.4,'planter',.3);use('dnview','The pool from above',-13,-14.8,-13,-14.2,3,.6,1.2);use('dnview','The pool from above',13.4,-14.8,13.4,-14.2,3,.6,1.2);}
-  // ============================================================ the top floor: Dion, Elisa and Dina
+  // ============================================================ the top floor: Dion, Joanne and Dina
   const v=[r('main','The main bedroom',-18,-4.4,-6.3,6,'carpetw','#b9b0a2',{lamp:15,finish:slats('walnut',{y1:2.7,back:'#1c1713'})}),r('mbath','Main bathroom',-18,-13,-8,-4.4,'marblehome',W,{lamp:14,finish:{style:'tile',mat:'calacatta',tile:1.8,y1:2.75,tint:'#cdc6ba'}}),
     r('dress','Dressing room',-8,-13,2,-4.4,'herring','#d6cdbf',{lamp:14}),r('spa','The spa',2,-13,12.2,-4.4,'travertine','#cbbfa9',{lamp:12,finish:slats('lightoak',{y1:2.8,back:'#2a2018'})}),
     r('lounge','Upstairs lounge',-6.3,-.9,6.3,6,'walnut',W,{g:'top',lamp:14}),r('lb','Landing',.7,-2.6,6.3,-.9,'walnut',W,{g:'top',lamp:false}),r('cor','Corridor',-6.3,-4.4,12.2,-2.6,'walnut',W,{g:'top',lamp:10}),r('void','Stair',-6.3,-2.6,.7,-.9,'walnut',W,{void:'top'}),

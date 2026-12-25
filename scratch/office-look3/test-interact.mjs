@@ -11,6 +11,8 @@ const dog=setInterval(()=>{if(availMB()<(+process.env.LOOK3_GUARD_MB||1000)){con
 const E=b.ev;const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`));
 ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=10&capture=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
 await E('window.__game.pause(true);localStorage.clear();1');
+// a tap on the status card is the card's (main.js onScreen); in this small window the bed is right behind it, so the card is put away: these are taps on the world
+await E(`document.head.insertAdjacentHTML('beforeend','<style>#lifePill{display:none!important}</style>');1`);
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});return 1})()`);
 // screen point of a world point, through the game's own camera (after a render so the matrices are current)
 const proj=`const sp=(x,y,z)=>{g.render(0);const v=new g.camera.position.constructor(x,y,z).project(g.camera);const r=g.renderer.domElement.getBoundingClientRect();return [(v.x+1)/2*r.width+r.left,(1-v.y)/2*r.height+r.top,v.z];};`;

@@ -1,6 +1,6 @@
 // node test-households.mjs : households like The Sims (owner, 2026-12-17). The top bar's 🏠 Households button (it replaced "🔄 Play
-// Dion") opens the Life panel on the Households tab: his household, Dion's (Dion, Elisa, Dina, Dino) and DeAndre's apartment
-// (DeAndre, his girlfriend Kiara, their baby Amara); anyone old enough plays with ▶ Play; babies and toddlers can't be played;
+// Dion") opens the Life panel on the Households tab: his household, Dion's (Dion, Joanne, Dina, Dino) and DeAndre's apartment
+// (DeAndre, his girlfriend Payton, their baby Kasey); anyone old enough plays with ▶ Play; babies and toddlers can't be played;
 // creating a character puts them in a household (a new one of their own, or an existing one). The family tree shows only the
 // family of whoever is being played. Light check only (AGENTS.md rule 5): ?q=low, 640x360, state through window.__game, watchdog.
 import {launch,pageUrl} from './lib.mjs';import {execSync} from 'child_process';
@@ -21,9 +21,9 @@ await E('window.__game.pause(true);1');
 const hs=await J(`return g.sim.households().map(h=>({id:h.id,name:h.name,m:h.members}))`);
 console.log('  ',JSON.stringify(hs));
 const H=id=>hs.find(h=>h.id===id)||{m:[]};
-ok(['dion','elisa','dina','dino'].every(id=>H('dion').m.includes(id))&&!H('dion').m.includes('deandre'),"Dion's household: Dion, Elisa, Dina, Dino");
-ok(['deandre','kiara','amara'].every(id=>H('apt_deandre').m.includes(id)),"DeAndre's household: DeAndre, Kiara, baby Amara");
-ok(await J(`const s=g.sim;return s.person('deandre').stage==='youngadult'&&s.person('amara').stage==='baby'&&s.bondLabel('deandre','kiara')!==''`),'DeAndre is a young adult with a girlfriend; Amara is a baby');
+ok(['dion','elisa','dina','dino'].every(id=>H('dion').m.includes(id))&&!H('dion').m.includes('deandre'),"Dion's household: Dion, Joanne, Dina, Dino");
+ok(['deandre','kiara','amara'].every(id=>H('apt_deandre').m.includes(id)),"DeAndre's household: DeAndre, Payton, baby Kasey");
+ok(await J(`const s=g.sim;return s.person('deandre').stage==='youngadult'&&s.person('amara').stage==='baby'&&s.bondLabel('deandre','kiara')!==''`),'DeAndre is a young adult with a girlfriend; Kasey is a baby');
 ok(await J(`const s=g.sim;return s.canPlay('elisa')&&s.canPlay('deandre')&&s.canPlay('amara')&&s.canPlay('stephanie')`),'everyone plays, whatever their age (2026-12-24)');
 // ---- the button
 const btn=await J(`return document.getElementById('bSwap')?document.getElementById('bSwap').textContent:([...document.querySelectorAll('#top button')].find(x=>/Households/.test(x.textContent))||{}).textContent||''`);
@@ -32,7 +32,7 @@ await E(`[...document.querySelectorAll('#top button')].find(x=>/Households/.test
 const tab=await J(`const p=document.getElementById('simP');return {open:p.style.display==='flex',on:(p.querySelector('[data-t].on')||{}).dataset.t,txt:p.querySelector('.bd').textContent}`);
 ok(tab.open&&tab.on==='house','it opens the Life panel on Households');
 ok(/The Burrus household/.test(tab.txt)&&/Dion's household/.test(tab.txt)&&/DeAndre's household/.test(tab.txt),'his, Dion\'s and DeAndre\'s households are listed');
-ok(await J(`return !!document.querySelector('#simP [data-do=playas][data-v=amara]')&&!!document.querySelector('#simP [data-do=playas][data-v=elisa]')`),'▶ Play on Elisa and on baby Amara');
+ok(await J(`return !!document.querySelector('#simP [data-do=playas][data-v=amara]')&&!!document.querySelector('#simP [data-do=playas][data-v=elisa]')`),'▶ Play on Joanne and on baby Kasey');
 // every member shows a picture of their own body (Sims-style household cards), built off screen as the panel opens
 {let n=0;for(let k=0;k<90;k++){await E(`(async()=>{for(let i=0;i<3;i++){window.__game.step(.05);}await new Promise(r=>setTimeout(r,300));})()`);n=await J(`return document.querySelectorAll('#simP .por img').length`);if(n>=8)break;}
  const tot=await J(`return document.querySelectorAll('#simP .por').length`);
@@ -43,19 +43,19 @@ await E(`document.querySelector('#simP [data-t=family]').click();1`);
 let tree=await J(`return [...document.querySelectorAll('#simP .pc')].map(e=>e.dataset.id)`);
 console.log('   tree as Mr. Burrus:',tree.join(','));
 ok(tree.includes('tarell')&&!['elisa','dina','dino','deandre'].some(id=>tree.includes(id)),"playing Mr. Burrus, the tree has none of Dion's family");
-// ---- play as Elisa
+// ---- play as Joanne
 await E(`document.querySelector('#simP [data-t=house]').click();document.querySelector('#simP [data-do=playas][data-v=elisa]').click();1`);
 for(let i=0;i<40&&await J('return g.life.s.player')!=='elisa';i++){await adv(2);await wait(100);}
 await adv(10);await wait(400);
 const st=await J(`return {player:g.life.s.player,name:g.life.who.name,fig:!!g.figs.elisa,vis:g.figs.elisa&&g.figs.elisa.visible,npc:g.sim.household().includes('elisa'),needs:!!g.life.me.needs}`);
 console.log('  ',JSON.stringify(st));
-ok(st.player==='elisa'&&/Elisa/.test(st.name),'now playing Elisa');
-ok(st.fig&&st.needs,'Elisa has her own body and needs while played');
-ok(!st.npc,'the life sim no longer draws Elisa as a household extra while she is played');
+ok(st.player==='elisa'&&/Joanne/.test(st.name),'now playing Joanne');
+ok(st.fig&&st.needs,'Joanne has her own body and needs while played');
+ok(!st.npc,'the life sim no longer draws Joanne as a household extra while she is played');
 await E(`document.getElementById('bLife').click();document.querySelector('#simP [data-t=family]').click();1`);
 tree=await J(`return [...document.querySelectorAll('#simP .pc')].map(e=>e.dataset.id)`);
-console.log('   tree as Elisa:',tree.join(','));
-ok(['elisa','dion','dino'].every(id=>tree.includes(id))&&!tree.includes('tarell'),"playing Elisa, the tree is Dion's family, without Mr. Burrus");
+console.log('   tree as Joanne:',tree.join(','));
+ok(['elisa','dion','dino'].every(id=>tree.includes(id))&&!tree.includes('tarell'),"playing Joanne, the tree is Dion's family, without Mr. Burrus");
 // ---- create a character in a new household
 await E(`{const p=document.getElementById('simP');p.querySelector('[data-t=house]').click();}1`);
 await E(`{const p=document.getElementById('simP');p.querySelector('#cc_n').value='Marcus Reed';p.querySelector('#cc_g').value='m';p.querySelector('#cc_s').value='adult';p.querySelector('#cc_h').value='new';p.querySelector('#cc_hn').value='The Reed household';p.querySelector('[data-do=create]').click();}1`);
@@ -70,13 +70,13 @@ console.log('  ',JSON.stringify(body));
 ok(body&&body.player===(made&&made.id),'now playing the created character');
 ok(body&&body.base==='deandre'&&body.mesh>0,"he has a real body built on a man's photo body");
 ok(body&&body.block===0,'no block or cylinder pieces on him');
-ok(await J(`const k=g.sim.person('kiara');return !!k&&!k.body`),'Kiara has no photo body (she gets a Create-A-SIM one: sim.js lookSpec)');
+ok(await J(`const k=g.sim.person('kiara');return !!k&&!k.body`),'Payton has no photo body (she gets a Create-A-SIM one: sim.js lookSpec)');
 // ---- back to Mr. Burrus
 await E(`window.__game.switchPlayer('tarell');1`);
 for(let i=0;i<250&&await J("return g.life.s.player!=='tarell'||g.busy");i++){await adv(2);await wait(100);}
 await adv(10);await wait(300);
 console.log('  ',JSON.stringify(await J(`return {pl:g.life.s.player,vis:g.figs.elisa.visible,hh:g.sim.household(),me:g.sim.me}`)));
-ok(await J(`return g.life.s.player==='tarell'&&!g.figs.elisa.visible&&g.sim.household().includes('elisa')`),'back as Mr. Burrus; Elisa is the household\'s again');
+ok(await J(`return g.life.s.player==='tarell'&&!g.figs.elisa.visible&&g.sim.household().includes('elisa')`),'back as Mr. Burrus; Joanne is the household\'s again');
 // ---- the Home button at home walks him to the front door (a comment once swallowed this line)
 await JA_(`g.enterHome('tarell');for(let i=0;i<300&&(g.P.mode!=='home'||g.busy);i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return 1`);
 const atHome=await J(`return g.P.mode`);

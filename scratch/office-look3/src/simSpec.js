@@ -19,7 +19,7 @@ export const BASES = {
   resident4: { name: 'Resident 4', sex: 'f' },
   // Dion's family's photo bodies (2026-12-17): the first men (DeAndre a young adult, Dino a boy), so a man he creates is built
   // on a man's body, not a woman's or a child's. Same 65-bone rig and bind pose as the rest.
-  elisa: { name: 'Elisa', sex: 'f' }, dina: { name: 'Dina', sex: 'f' }, deandre: { name: 'DeAndre', sex: 'm' }, dino: { name: 'Dino', sex: 'm', child: true },
+  elisa: { name: 'Joanne', sex: 'f' }, dina: { name: 'Dina', sex: 'f' }, deandre: { name: 'DeAndre', sex: 'm' }, dino: { name: 'Dino', sex: 'm', child: true },
   // people of the story with bodies of their own (tools/characters/characters.json): drawn like anyone, never offered in Create a Sim
   wm_alfred: { name: 'Alfred', sex: 'm', npc: true }, wm_bruce: { name: 'Bruce', sex: 'm', npc: true }, wm_selina: { name: 'Selina', sex: 'f', npc: true },
   wm_damian: { name: 'Damian', sex: 'm', child: true, npc: true }, wm_helena: { name: 'Helena', sex: 'f', npc: true }, wm_cass: { name: 'Cassandra', sex: 'f', npc: true },

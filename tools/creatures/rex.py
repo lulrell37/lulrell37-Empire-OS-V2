@@ -169,7 +169,7 @@ def paint(S):
     for nm, q in (('paint', c), ('mask', np.stack([hd, np.clip(leg * smooth((.34 - z) / .1), 0, 1), np.maximum(inn, scar)], 1))): a = me.color_attributes.new(nm, 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([q, np.ones((len(q), 1))], 1).ravel())
 
 
-def hide():
+def hide(k0=1.):
     m = bpy.data.materials.new('rex_hide'); m.use_nodes = True; T = m.node_tree; N, K = T.nodes, T.links; B = N['Principled BSDF']
     def nd(t, **k): q = N.new('ShaderNode' + t); [setattr(q, a, b) for a, b in k.items()]; return q
     def mth(op, a, b=None, c=None):
@@ -179,14 +179,14 @@ def hide():
             if isinstance(v, (int, float)): q.inputs[i].default_value = v
             else: K.new(v, q.inputs[i])
         return q.outputs[0]
-    co = nd('TexCoord').outputs['Object']; wob = nd('TexNoise'); wob.inputs['Scale'].default_value = 22; K.new(co, wob.inputs['Vector']); wv = nd('VectorMath', operation='MULTIPLY_ADD'); K.new(wob.outputs['Color'], wv.inputs[0]); wv.inputs[1].default_value = (.007,) * 3; K.new(co, wv.inputs[2])
+    co = nd('TexCoord').outputs['Object']; wob = nd('TexNoise'); wob.inputs['Scale'].default_value = 22 * k0; K.new(co, wob.inputs['Vector']); wv = nd('VectorMath', operation='MULTIPLY_ADD'); K.new(wob.outputs['Color'], wv.inputs[0]); wv.inputs[1].default_value = (.007 / k0,) * 3; K.new(co, wv.inputs[2])
     def scale(sc):
-        e = nd('TexVoronoi', feature='DISTANCE_TO_EDGE'); e.inputs['Scale'].default_value = sc; K.new(wv.outputs[0], e.inputs['Vector']); c = nd('TexVoronoi', feature='F1'); c.inputs['Scale'].default_value = sc; K.new(wv.outputs[0], c.inputs['Vector']); s = nd('SeparateColor'); K.new(c.outputs['Color'], s.inputs[0]); q = nd('MapRange', interpolation_type='SMOOTHSTEP'); K.new(e.outputs['Distance'], q.inputs[0]); q.inputs[1].default_value = .0; q.inputs[2].default_value = .20; dome = mth('SUBTRACT', 1., mth('MULTIPLY', mth('MULTIPLY', c.outputs['Distance'], c.outputs['Distance']), .75)); return mth('MULTIPLY', mth('MULTIPLY', q.outputs[0], dome), mth('MULTIPLY_ADD', s.outputs[0], .35, .75)), s.outputs[1]
+        sc *= k0; e = nd('TexVoronoi', feature='DISTANCE_TO_EDGE'); e.inputs['Scale'].default_value = sc; K.new(wv.outputs[0], e.inputs['Vector']); c = nd('TexVoronoi', feature='F1'); c.inputs['Scale'].default_value = sc; K.new(wv.outputs[0], c.inputs['Vector']); s = nd('SeparateColor'); K.new(c.outputs['Color'], s.inputs[0]); q = nd('MapRange', interpolation_type='SMOOTHSTEP'); K.new(e.outputs['Distance'], q.inputs[0]); q.inputs[1].default_value = .0; q.inputs[2].default_value = .20; dome = mth('SUBTRACT', 1., mth('MULTIPLY', mth('MULTIPLY', c.outputs['Distance'], c.outputs['Distance']), .75)); return mth('MULTIPLY', mth('MULTIPLY', q.outputs[0], dome), mth('MULTIPLY_ADD', s.outputs[0], .35, .75)), s.outputs[1]
     big, bc = scale(88); fine, fc = scale(190); scute, sc = scale(46); mk = nd('SeparateColor'); a = nd('VertexColor', layer_name='mask'); K.new(a.outputs[0], mk.inputs[0]); hd, lg, bare = mk.outputs
     rare = nd('TexNoise'); rare.inputs['Scale'].default_value = 9; K.new(co, rare.inputs['Vector']); pick = mth('MULTIPLY', mth('SUBTRACT', rare.outputs['Fac'], .47), 7.); pick = nd('Clamp'); K.new(mth('MULTIPLY', mth('SUBTRACT', rare.outputs['Fac'], .47), 7.), pick.inputs[0]); fk = mth('MAXIMUM', hd, pick.outputs[0]); fk = mth('MULTIPLY', fk, .82)
     def lerp(a, b, t): return mth('ADD', mth('MULTIPLY', a, mth('SUBTRACT', 1., t)), mth('MULTIPLY', b, t))
     h = lerp(lerp(big, fine, fk), scute, lg); cell = lerp(lerp(bc, fc, fk), sc, lg); h = mth('MULTIPLY', h, mth('SUBTRACT', 1., mth('MULTIPLY', bare, .92))); gr = nd('TexNoise'); gr.inputs['Scale'].default_value = 420; gr.inputs['Detail'].default_value = 3; K.new(co, gr.inputs['Vector']); h2 = mth('MULTIPLY_ADD', gr.outputs['Fac'], .16, h)
-    bp = nd('Bump'); bp.inputs['Strength'].default_value = 1; bp.inputs['Distance'].default_value = .0016; K.new(h2, bp.inputs['Height']); K.new(bp.outputs[0], B.inputs['Normal'])
+    bp = nd('Bump'); bp.inputs['Strength'].default_value = 1; bp.inputs['Distance'].default_value = .0016 / k0 ** .7; K.new(h2, bp.inputs['Height']); K.new(bp.outputs[0], B.inputs['Normal'])
     pt = nd('VertexColor', layer_name='paint'); geo = nd('NewGeometry'); cav = nd('MapRange'); K.new(geo.outputs['Pointiness'], cav.inputs[0]); cav.inputs[1].default_value = .455; cav.inputs[2].default_value = .545; cav.inputs[3].default_value = .42; cav.inputs[4].default_value = 1.42
     k = mth('MULTIPLY', mth('MULTIPLY', cav.outputs[0], mth('MULTIPLY_ADD', h, .42, .62)), mth('MULTIPLY_ADD', cell, .42, .80)); v = nd('VectorMath', operation='SCALE'); K.new(pt.outputs[0], v.inputs[0]); K.new(k, v.inputs['Scale']); K.new(v.outputs[0], B.inputs['Base Color'])
     K.new(mth('SUBTRACT', mth('SUBTRACT', .84, mth('MULTIPLY', h, .22)), mth('MULTIPLY', bare, .28)), B.inputs['Roughness']); B.inputs['Specular IOR Level'].default_value = .42; B.inputs['Subsurface Weight'].default_value = .0; m['height'] = 1; return m

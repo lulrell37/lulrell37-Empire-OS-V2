@@ -134,6 +134,7 @@ export class SimUI {
     const canRaise = kid && (p.parents.includes(me) || p.home === (my && my.home) || s.relation(me, id));
     return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.last && !p.name.includes(p.last) ? p.name + ' ' + p.last : p.name)}</h3>` +
       `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
+      (p.vampire ? `<div class="row"><span>🧛 Vampire</span><span>${p.turnedBy && s.person(p.turnedBy) ? 'Turned by ' + esc(s.name(p.turnedBy)) : ''}</span></div>` : '') + (p.adopted ? '<div class="row"><span>Family by choice</span><span>Not by blood</span></div>' : '') + (p.work ? `<div class="row"><span>Work</span><span>${esc(p.work)}</span></div>` : '') +
       (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The house by Mirror Lake, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
       `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
       (s.ties(id).length ? `<h4>How they get along</h4>${s.ties(id).map((t) => `<div class="row"><span>${t.friend >= 85 ? '❤️' : t.friend >= 50 ? '🙂' : t.friend >= 0 ? '😐' : '💢'} ${esc(t.name)}${t.rel ? ` <small>${esc(t.rel)}</small>` : ''}</span><span style="text-align:right">${esc(t.how)}</span></div>`).join('')}` : '') +
@@ -205,7 +206,7 @@ export class SimUI {
       (loans || '<div class="note">No debt. Bills you can\'t cover go on the credit card while it has room.</div>') +
       `<h3 style="margin-top:14px">Borrow</h3><div class="card"><select id="loanKind">${Object.entries(LOANS).map(([k, L]) => `<option value="${k}">${esc(L.label)} (up to $${s.loanRoom(s.me, k)})</option>`).join('')}</select>
       <input id="loanAmt" type="number" min="50" step="50" value="500" style="width:90px"> <button class="a" data-do="borrow" data-v="1">Borrow</button>
-      <div class="note">The card and the bank check your credit score. The street loan doesn't, but it's 4% a day, and three missed payments brings Koby's crew to your door.</div></div>`;
+      <div class="note">The card and the bank check your credit score. The street loan doesn't, but it's 4% a day, and three missed payments brings Kobe's crew to your door.</div></div>`;
   }
   // ---------------- homes and the car
   t_home() {

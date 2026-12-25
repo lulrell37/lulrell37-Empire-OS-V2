@@ -34,6 +34,210 @@ export const FRONTS_GLB={
   },
   "tris": 40834
  },
+ "ap_aisha_base": {
+  "url": "assets/models/fronts/ap_aisha_base.glb",
+  "lod": "assets/models/fronts/ap_aisha_base_lod.glb",
+  "size": [
+   29,
+   7.2,
+   25.496
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 28502
+ },
+ "ap_aisha_shaft": {
+  "url": "assets/models/fronts/ap_aisha_shaft.glb",
+  "lod": "assets/models/fronts/ap_aisha_shaft_lod.glb",
+  "size": [
+   29.1,
+   29.458,
+   23.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 23458
+ },
+ "ap_aisha_top": {
+  "url": "assets/models/fronts/ap_aisha_top.glb",
+  "lod": "assets/models/fronts/ap_aisha_top_lod.glb",
+  "size": [
+   29,
+   33.19,
+   23
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22442
+ },
+ "ap_ara_base": {
+  "url": "assets/models/fronts/ap_ara_base.glb",
+  "lod": "assets/models/fronts/ap_ara_base_lod.glb",
+  "size": [
+   28.84,
+   7.2,
+   26.07
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 37312
+ },
+ "ap_ara_shaft": {
+  "url": "assets/models/fronts/ap_ara_shaft.glb",
+  "lod": "assets/models/fronts/ap_ara_shaft_lod.glb",
+  "size": [
+   29.24,
+   57.63,
+   23.24
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3906
+ },
+ "ap_ara_top": {
+  "url": "assets/models/fronts/ap_ara_top.glb",
+  "lod": "assets/models/fronts/ap_ara_top_lod.glb",
+  "size": [
+   29.4,
+   24.94,
+   23.4
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 83246
+ },
+ "ap_deandre_base": {
+  "url": "assets/models/fronts/ap_deandre_base.glb",
+  "lod": "assets/models/fronts/ap_deandre_base_lod.glb",
+  "size": [
+   28.64,
+   7.2,
+   25.29
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 31368
+ },
+ "ap_deandre_shaft": {
+  "url": "assets/models/fronts/ap_deandre_shaft.glb",
+  "lod": "assets/models/fronts/ap_deandre_shaft_lod.glb",
+  "size": [
+   30.3,
+   20.084,
+   22.44
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 12362
+ },
+ "ap_deandre_top": {
+  "url": "assets/models/fronts/ap_deandre_top.glb",
+  "lod": "assets/models/fronts/ap_deandre_top_lod.glb",
+  "size": [
+   28.28,
+   10.14,
+   22.28
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 16838
+ },
+ "ap_koby_base": {
+  "url": "assets/models/fronts/ap_koby_base.glb",
+  "lod": "assets/models/fronts/ap_koby_base_lod.glb",
+  "size": [
+   30.449,
+   8.1,
+   26.628
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 42290
+ },
+ "ap_koby_shaft": {
+  "url": "assets/models/fronts/ap_koby_shaft.glb",
+  "lod": "assets/models/fronts/ap_koby_shaft_lod.glb",
+  "size": [
+   31.268,
+   36.3,
+   25.622
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 57534
+ },
+ "ap_koby_top": {
+  "url": "assets/models/fronts/ap_koby_top.glb",
+  "lod": "assets/models/fronts/ap_koby_top_lod.glb",
+  "size": [
+   30.67,
+   7.56,
+   25.108
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 130140
+ },
  "apronmast": {
   "url": "assets/models/fronts/apronmast.glb",
   "lod": "assets/models/fronts/apronmast_lod.glb",
@@ -3166,9 +3370,9 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/gt_isle.glb",
   "lod": "assets/models/fronts/gt_isle_lod.glb",
   "size": [
-   104.284,
-   6.606,
-   90.596
+   102.625,
+   6.999,
+   88.209
   ],
   "anchors": {
    "origin": [
@@ -3177,7 +3381,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 4016
+  "tris": 56480
  },
  "gt_lamp": {
   "url": "assets/models/fronts/gt_lamp.glb",
@@ -4305,18 +4509,18 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/hw_g_me_fist.glb",
   "lod": "assets/models/fronts/hw_g_me_fist_lod.glb",
   "size": [
-   0.186,
+   0.18,
    0.08,
    0.113
   ],
   "anchors": {
    "origin": [
-    -0.6782,
+    -0.6814,
     -1.3501,
     0.0417
    ]
   },
-  "tris": 20300
+  "tris": 19552
  },
  "hw_g_me_gas": {
   "url": "assets/models/fronts/hw_g_me_gas.glb",

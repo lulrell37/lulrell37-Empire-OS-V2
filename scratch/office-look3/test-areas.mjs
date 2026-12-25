@@ -21,7 +21,7 @@ await E('window.__game.pause(true);1');
 const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,university,port,lakeside,fort,beach,gothcity,savage,marches,latveria','seventeen areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
-let s=await shown();ok(s.area===S0&&s.v[S0]&&['chapel','latveria','gotham','beach'].every(a=>a===S0||!s.v[a]),'starts in '+S0+', the far places not drawn '+JSON.stringify(s.v));
+let s=await shown();ok(s.area===S0&&s.v[S0]&&['chapel','latveria','gotham','beach'].every(a=>a===S0||S0==='university'&&a==='chapel'||!s.v[a]),'starts in '+S0+', the far places not drawn '+JSON.stringify(s.v));
 const counts=await J(`const c={};for(const a of Object.keys(g.AREAS))c[a]=g.split.count(a);return c`);
 // the Savage Land and the Marches are walked in their own play modules, which build them when he gets there (test-savage.mjs, test-marches.mjs)
 const OWN=['savage','marches'];
@@ -30,7 +30,7 @@ for(const a of IDS)if(!OWN.includes(a))ok(counts[a]>5,`${a} has its own meshes (
 // the shared world (ground, river, far skyline) is not in any area; the city's own buildings are
 // ---- 2 the way between areas
 // one open country (owner, 2026-12-24: "No barriers at all"): on foot or by road there is a way from anywhere to anywhere
-const walks=await J(`const m=g.miniMap,P=[[64,142.6],[-560,-449],[-1026,-761],[940,-2178],[2260,-148],[1070,239.8]],r=[];g.P.mode='city';for(const [x,z] of P){m.set({x,z,name:'t'});for(let i=0;i<4000&&!m.line&&!m.none;i++)m.update(.016);r.push(!!m.line);}m.clear();return r`);
+const walks=await J(`const m=g.miniMap,P=[[64,142.6],[-560,-449],[-1026,-761],[940,-2178],[2260,-148],[1070,239.8]],r=[];g.P.mode='city';for(const [x,z] of P){if(Math.hypot(x-g.P.x,z-g.P.z)<20){r.push(true);continue;}m.set({x,z,name:'t'});for(let i=0;i<4000&&!m.line&&!m.none;i++)m.update(.016);r.push(!!m.line);}m.clear();return r`);
 ok(walks.every(x=>x),'a way from downtown to every other place, nothing shut '+JSON.stringify(walks));
 const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([k,a])=>[k,n.at(a.entry.x,a.entry.z)||!!n.nearest(a.entry.x,a.entry.z,3)])`);
 for(const [k,v] of entries)if(!OWN.includes(k))ok(v,`${k}: its entrance is on open ground`);

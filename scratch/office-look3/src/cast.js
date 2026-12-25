@@ -16,7 +16,7 @@ export class Cast{
       const at=()=>a.home?{mode:'home',home:a.home,floor:a.floor||0,x:a.x,z:a.z,yaw:a.yaw||0}:{mode:a.mode==='cave'?'cave':'city',x:a.x,z:a.z,yaw:a.yaw||0};
       add(a.id,a.name,a.home==='wayne'||a.mode==='cave'||a.id==='batman'?'Gotham':a.id==='doom'?'Latveria':a.home==='lab'||a.home==='mansion'?"S.T.E.P.H.A.N.I.E.'s house and lab":'Around the map',{gender:h.gender[a.id],look:a.fig.userData.look||{},figs:[a.fig],at,role:a.role});}
     for(const a of h.places.actors||[])if(a.id==='batman_cave'&&M.has('batman'))M.get('batman').figs.push(a.fig);
-    for(const p of Object.values(s.s.people)){if(!p||p.home||M.has(p.id)||/^(npc:|nb_)/.test(p.id)||h.residents()&&h.residents().list.some(r=>r.id===p.id))continue;add(p.id,p.name,'Family and people you know',{gender:p.gender,stage:p.stage});}
+    for(const p of Object.values(s.s.people)){if(!p||p.home||M.has(p.id)||/^(npc:|nb_)/.test(p.id)||h.residents()&&h.residents().list.some(r=>r.id===p.id))continue;add(p.id,p.last&&!p.name.includes(p.last)?p.name+' '+p.last:p.name,'Family and people you know',{gender:p.gender,stage:p.stage});}
     if(h.residents())for(const r of h.residents().list)add(r.id,r.name,'Around town',{gender:G(r.gender),figs:[r.fig],at:()=>({mode:'city',x:r.x,z:r.z,yaw:r.yaw||0}),role:r.role});
     for(const c of h.crowd.list){const q=h.identity(c);add(q.id,q.name,'Around town',{gender:G(q.gender),look:{skin:c.skin},at:()=>({mode:'city',x:c.x,z:c.z,yaw:c.yaw||0}),role:q.job,crowd:c});}
     for(const it of houses)for(const p of it.H.people)add(p.id,p.name+' '+p.last,it.H.title,{gender:p.gender,stage:p.stage,nb:p,at:()=>({mode:'city',x:it.go[0],z:it.go[1],yaw:it.yaw}),role:p.job});

@@ -6,7 +6,7 @@ const s=(a,b,o={})=>[a,b,'s',{sill:.7,h:2.7,...o}],g=(a,b)=>[a,b,'g'];
 export const APTS={
   apt_ara:{name:'The Obsidian',owner:'ara',door:0,title:"A.R.A.'s apartment",x:25,z:-75,y:64.8,lift:[0,-7.4,'s'],core:[-3,-11,3,-7.4],
     glass:[{S:[g(-13,-7),g(-5.4,5.4),g(7,13)],N:[],W:[s(5,7),s(-6,-4)],E:[s(5,7)]},{S:[g(-13,-5),g(-3.4,7.4),g(8.6,13.4)],N:[g(4,13),s(-12,-9)],W:[g(3.4,10.2),s(-8,-5)],E:[g(3.4,10.2),g(-1.8,1.8),s(-8,-5)]}]},
-  apt_koby:{name:'Harbor White',owner:'koby',door:0,title:"Koby's apartment",x:-25,z:-75,y:43.2,lift:[10.4,0,'w'],core:[10.4,-3,14,3],
+  apt_koby:{name:'Harbor White',owner:'koby',door:0,title:"Kobe's apartment",x:-25,z:-75,y:43.2,lift:[10.4,0,'w'],core:[10.4,-3,14,3],
     glass:[{S:[g(-13,-7),g(-5,9.4)],N:[s(-12,-9),s(5,8)],W:[g(1,9)],E:[s(-9,-6)]},{S:[g(-13,-6),g(-4,13)],N:[s(-12.6,-9.8),s(-3,1),s(6,9.6,{sill:1.1,h:2.2})],W:[g(6.4,10.2),s(-.7,.7),s(-7,-4.4)],E:[g(4,10.2),s(-9.4,-7)]}]},
   apt_aisha:{name:'The Lexington',owner:'aisha',door:-0.8,title:"A.I.S.H.A.'s apartment",x:75,z:-26.5,y:36,lift:[-10.4,0,'e'],core:[-14,-3,-10.4,3],
     glass:[{S:[s(-9.4,-6.6,{sill:.3,h:3.4}),g(-3.8,2.2),s(6.4,9,{sill:.3,h:3.4}),s(10.4,13,{sill:.3,h:3.4})],N:[s(-3,-.6),s(.8,3.2),s(7,9.4),s(10.6,13)],W:[],E:[s(-8,-5.6),s(3,5.4),s(7,9.4)]},

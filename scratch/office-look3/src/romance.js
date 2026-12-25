@@ -86,7 +86,7 @@ export function caughtEffects(stage, what, rand = Math.random) {
 
 // ---- other people's love lives, once a day: singles meet, couples grow or fall apart, now and then someone strays.
 // people: [{ id, name, adult, playable }]; bonds: sim's bond map; key2: its key fn. Returns news lines and touches bonds.
-export function npcLoveDay(people, bonds, key2, rand = Math.random, now = Date.now()) {
+export function npcLoveDay(people, bonds, key2, rand = Math.random, now = Date.now(), kin = () => false) {   // kin: family never date each other
   const news = [], adults = people.filter((p) => p.adult && !p.playable), busy = new Set();
   for (const [k, b] of Object.entries(bonds)) if (b.stage !== 'none') for (const id of k.split('|')) busy.add(id);
   // couples (between people he doesn't play) move on or fall apart
@@ -103,7 +103,7 @@ export function npcLoveDay(people, bonds, key2, rand = Math.random, now = Date.n
   // singles meet
   const singles = adults.filter((p) => !busy.has(p.id));
   for (let i = 0; i < singles.length; i++) for (let j = i + 1; j < singles.length; j++) {
-    const A = singles[i], C = singles[j]; if (busy.has(A.id) || busy.has(C.id)) continue;
+    const A = singles[i], C = singles[j]; if (busy.has(A.id) || busy.has(C.id) || kin(A.id, C.id)) continue;
     const att = (attraction(appealOf(A.id), appealOf(C.id)).v + attraction(appealOf(C.id), appealOf(A.id)).v) / 2;
     if (att > 8 && rand() < .04 + att / 600) { const b = bonds[key2(A.id, C.id)] || (bonds[key2(A.id, C.id)] = { stage: 'none', since: 0, livesTogether: false }); b.stage = 'dating'; b.since = now; b.spark = 65; busy.add(A.id); busy.add(C.id); news.push(`🌹 ${A.name} and ${C.name} have started dating.`); }
   }

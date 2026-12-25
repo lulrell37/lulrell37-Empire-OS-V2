@@ -51,6 +51,8 @@ export const ACTS = {
   sitground: { clip: 'GroundSit_Idle_Loop', loop: true },
   nodsit: { clip: 'Sitting_Nodding_Loop', loop: true },
   sit: { clip: 'Sitting_Idle_Loop', loop: true },
+  eatsit: { clip: 'Sitting_Idle_Loop', upper: 'Consume', loop: true },
+  drinksit: { clip: 'Sitting_Idle_Loop', upper: 'Drink', loop: true },
   sittalk: { clip: 'Sitting_Talking_Loop', loop: true },
   dance: { clip: 'Dance_Loop', loop: true },
   // carrying a pan, a dish, a bag with both hands (kitchenScene.js holds it, the hands are brought onto it): walking and standing
@@ -94,7 +96,8 @@ export function current(fig) {
   if (now > a.until) { fig.userData.act = null; return null; } return a;
 }
 // a pose for setPose with the act laid in (whoever's update calls setPose keeps doing so; the act wins while it lasts)
-export function withAct(fig, p) { const a = current(fig); return a ? { ...p, moving: false, sit: false, talk: false, act: a.key, actN: a.n } : p; }
+const SEATED = { eat: 'eatsit', drink: 'drinksit', talk: 'sittalk' };   // done in the chair, never by standing up out of it
+export function withAct(fig, p) { const a = current(fig); if (a && p.sit && SEATED[a.key]) return { ...p, talk: false, sitAct: SEATED[a.key], actN: a.n }; return a ? { ...p, moving: false, sit: false, talk: false, act: a.key, actN: a.n } : p; }
 
 // ---- the retarget for the simple figures (people.js makeFigure)
 const Y = new THREE.Vector3(0, 1, 0), NY = new THREE.Vector3(0, -1, 0);

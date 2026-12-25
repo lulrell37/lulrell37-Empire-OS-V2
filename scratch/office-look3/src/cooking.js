@@ -13,6 +13,8 @@ import {startGesture, clock} from './gestures.js';
 export function makeCooking(c) {
   const {life, P, kscene, status, later} = c;
   const me = () => c.player();
+  // one kitchen, however many people use it (homeLife.js gives each their own cook with their own hands): the chairs taken, the dish out, the dirty plates
+  const { out, takenSeats } = c.shared || { out: { dish: null, dirty: [] }, takenSeats: new Set() };
   const homeId = () => (P.mode === 'home' ? P.home : P.mode + ':' + (c.area() || '')) || 'here';
   const kit = () => K.kitchenOf(life.s, homeId());
   const save = () => { try { life.save(); } catch (e) {} };
@@ -33,7 +35,7 @@ export function makeCooking(c) {
     return { fl, fi: stove.fl ?? stove.floor ?? null, prep, plate, burner, yaw, sink, fx, fz, sx, sz };
   }
   // a dining chair with a table in front of it, nearest the kitchen (estateProps.PLACED), or null (then he eats standing at the counter)
-  function seat(from, taken = new Set()) {
+  function seat(from, taken = takenSeats) {
     let best = null, bd = 1e9;
     for (const r of c.placed()) { if (!/chair/i.test(r.key) || !r.o || taken.has(r)) continue; if (Math.abs(r.y - P.y) > .4) continue;
       const fwd = [Math.sin(r.yaw), Math.cos(r.yaw)], tab = c.placed().find((t) => /table/i.test(t.key) && t.o && Math.abs(t.y - r.y) < .3 && Math.hypot(t.x - r.x, t.z - r.z) < 1.6 && ((t.x - r.x) * fwd[0] + (t.z - r.z) * fwd[1]) > .2);
@@ -42,9 +44,7 @@ export function makeCooking(c) {
     return { rec: r, x: r.x + fwd[0] * .06, z: r.z + fwd[1] * .06, yaw: r.yaw, front: [r.x - fwd[0] * .55, r.z - fwd[1] * .55],
       plate: { x: r.x + fwd[0] * .5, z: r.z + fwd[1] * .5, y: top }, table: tab };
   }
-  const takenSeats = new Set();
   // things left about: the family dish on the counter (servings left), dirty plates
-  const out = { dish: null, dirty: [] };
 
   // ---- steps
   function* walkTo(p, floor) { yield { walk: p, floor }; }
@@ -159,24 +159,34 @@ export function makeCooking(c) {
     } };
   }
   // he takes a plate from the family dish and eats it (one serving off the dish)
-  function* servePlate(D) {
+  function* servePlate(D, J) {
     if (!D || D.servings <= 0) return;
-    const R = K.RECIPES[D.recipe];
-    yield* walkTo(D.go, D.fl); yield { face: [D.x, D.z] };
-    const pl = kscene.put('kw_plate', D.x + .32 * Math.cos(0), D.y, D.z, 0); gest('plate', 2); yield { wait: 2 }; kscene.remove(pl);
-    D.servings -= 1; const meal = kscene.put(R.plate, D.x + .32, D.y, D.z, 0); yield { wait: .2 };
-    if (D.servings <= 0) { D.h.remove(); if (out.dish === D) out.dish = null; }
-    yield* eatPlate(meal, R, R.plate, null);
+    const R = K.RECIPES[D.recipe], turn = {}; let meal = null;
+    yield { until: () => !out.serving || D.servings <= 0, max: 120 }; if (D.servings <= 0 || out.serving) return;   // one at the dish at a time
+    out.serving = turn;
+    try {
+      yield* walkTo(D.go, D.fl); yield { face: [D.x, D.z] };
+      const pl = kscene.put('kw_plate', D.x + .32 * Math.cos(0), D.y, D.z, 0); try { gest('plate', 2); yield { wait: 2 }; } finally { kscene.remove(pl); }
+      if (D.servings <= 0) return;
+      D.servings -= 1; if (J) J.served = true; meal = kscene.put(R.plate, D.x + .32, D.y, D.z, 0); yield { wait: .2 };
+      if (D.servings <= 0) { D.h.remove(); if (out.dish === D) out.dish = null; }
+      kscene.carry(me(), meal, 'both');
+    } finally { if (out.serving === turn) out.serving = null; }
+    yield* eatPlate(meal, R, R.plate, null, D);
   }
-  function* eatPlate(meal, R, plateM, S) {
+  const serveJob = () => ({ key: 'serve', label: 'Grab a plate', icon: '🍽', run: function* (J) { yield* servePlate(out.dish, J); } });
+  const canServe = () => !!(out.dish && out.dish.home === homeId() && out.dish.servings > 0);
+  const leftover = () => { const l = K.freshLeftovers(kit(), Date.now())[0]; return l && l.id; };
+  function* eatPlate(meal, R, plateM, S, D) {
     const st = seat({ x: meal.x, z: meal.z, fl: meal.fl, floor: meal.floor, y: meal.y }, takenSeats); let sat = false;
-    kscene.carry(me(), meal, 'both'); yield { wait: .4 };
+    if (kscene.holding(me()) !== meal) kscene.carry(me(), meal, 'both'); yield { wait: .4 };
     try {
       if (st) {
         takenSeats.add(st.rec);
         yield* walkTo(st.front); kscene.setDown(me(), st.plate.x, st.plate.y, st.plate.z, st.yaw + Math.PI);
         yield { sit: { x: st.x, z: st.z, yaw: st.yaw, front: st.front } }; sat = true;
       } else if (S) { kscene.setDown(me(), S.plate.x, S.plate.y, S.plate.z, S.yaw); yield { face: [S.plate.x, S.plate.z] }; }
+      else if (D) { const n = c.standNear(D.go[0] + (Math.random() - .5) * 3, D.go[1] + (Math.random() - .5) * 3); if (n) yield* walkTo(n); }   // no chair left: on their feet, the plate in their hands
       else { const at = { x: P.x + Math.sin(P.yaw) * .45, z: P.z + Math.cos(P.yaw) * .45 }; kscene.setDown(me(), at.x, c.floorY(meal) + .92, at.z, P.yaw); }
       yield { say: `${life.who.name}: eating ${R.name.toLowerCase()}.` };
       const bites = 6; for (let i = 0; i < bites; i++) { c.playAct(me(), sat ? 'eat' : 'eat', 1.4); life.fill({ hunger: R.hunger / bites, fun: (R.fun || 0) / bites }, null); yield { wait: 1.4 }; }
@@ -184,8 +194,9 @@ export function makeCooking(c) {
     } finally {
       takenSeats.delete(st && st.rec);
       if (sat) yield { stand: true };
+      if (!st && D && !S && kscene.holding(me()) === meal) kscene.setDown(me(), D.x - .34 + (Math.random() - .5) * .12, D.y, D.z, P.yaw);
       // the plate is left where he ate: a dirty plate to clear
-      kscene.remove(meal); const at = meal; const dirty = kscene.put('kw_plate', at.x, at.y, at.z, at.yaw); out.dirty.push({ h: dirty, home: homeId(), x: at.x, y: at.y, z: at.z, fl: S ? S.fi : null });
+      kscene.remove(meal); const at = meal; const dirty = kscene.put('kw_plate', at.x, at.y, at.z, at.yaw); out.dirty.push({ h: dirty, home: homeId(), x: at.x, y: at.y, z: at.z, fl: S ? S.fi : D ? D.fl ?? null : null });
       kit().dirty = out.dirty.filter((d) => d.home === homeId()).length; save();
     }
   }
@@ -249,7 +260,7 @@ export function makeCooking(c) {
   function dirtyItems() { return out.dirty.filter((d) => d.home === homeId()).map((d) => ({ k: 'dirty', x: d.x, z: d.z, r: .9, go: c.standNear(d.x, d.z) || [d.x, d.z + .6], name: 'Dirty plate', fl: d.fl, box: [d.x - .15, d.y - c.floorY(d), d.z - .15, d.x + .15, d.y - c.floorY(d) + .05, d.z + .15] })); }
   function dishMenu(it) { const D = out.dish; if (!D) return null; const R = K.RECIPES[D.recipe];
     return { title: `${R.name} · ${D.servings} left`, items: [{ key: 'serve', label: '🍽 Grab a plate' }, { key: 'away', label: '🥡 Put leftovers away' }, { key: 'call', label: '📣 Call everyone to eat' }],
-      pick: (op) => { if (op.key === 'serve') c.doer.push({ key: 'serve', label: 'Grab a plate', icon: '🍽', run: function* () { yield* servePlate(out.dish); } });
+      pick: (op) => { if (op.key === 'serve') c.doer.push(serveJob());
         if (op.key === 'away') c.doer.push(leftoversJob(D)); if (op.key === 'call') c.callToMeal && c.callToMeal(D, true); } }; }
 
   // ---- the fridge's and stove's pie menus
@@ -295,5 +306,5 @@ export function makeCooking(c) {
     if (key === 'inside') { const L = K.stockLines(kit()), F = K.freshLeftovers(kit()); status((L.length ? '🧊 ' + L.join(' · ') : '🧊 The fridge is empty. Order groceries.') + (F.length ? ' · 🥡 ' + F.map((l) => l.servings + '× ' + K.RECIPES[l.recipe].name).join(', ') : ''), 7000); return true; }
     return false;
   }
-  return { fridgeItems, stoveItems, pick, dishItem, dirtyItems, dishMenu, cleanJob, clear, leftoversJob, cookJob, groceriesJob, servePlate, out, kit, spots, seat };
+  return { serveJob, canServe, leftover, eatLeftoverJob, fridgeItems, stoveItems, pick, dishItem, dirtyItems, dishMenu, cleanJob, clear, leftoversJob, cookJob, groceriesJob, servePlate, out, kit, spots, seat };
 }

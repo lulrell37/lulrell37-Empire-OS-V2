@@ -794,11 +794,13 @@ export class LifeUI {
       <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
       <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a character</button>
+      ${this.autonomy ? `<h4 style="margin:16px 0 6px;font-size:13px">Acting on their own</h4>${this.autonomy.list.map((a) => `<button class="sAu" data-a="${a.id}" style="margin-right:6px${this.autonomy.get() === a.id ? ';background:#f2c94c;color:#1a1408;font-weight:800' : ''}">${a.name}</button>`).join('')}<div class="note" style="margin-top:6px">${this.autonomy.list.find((a) => a.id === this.autonomy.get()).note}</div>` : ''}
       ${this.smooth ? `<h4 style="margin:16px 0 6px;font-size:13px">How smooth it runs</h4><button id="sSm">📈 Test how smooth it runs</button><div class="note">Stand still for 12 seconds while the view turns once around you.</div>${[...this.smooth.list()].reverse().slice(0, 5).map((r) => `<div class="note smR" style="margin-top:6px"><b>${esc(word(r))}</b> · ${esc(r.place)} · ${new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}<br>${esc(line(r))}</div>`).join('')}` : ''}
       <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
     if (inApp()) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
     const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };
+    for (const b of scr.querySelectorAll('.sAu')) b.onclick = () => { this.autonomy.set(b.dataset.a); this.app_settings(scr); };
     const sm = scr.querySelector('#sSm'); if (sm) sm.onclick = () => { this.closePhone(); this.smooth.go(); };
     scr.querySelector('#sW').onclick = () => { this.closePhone(); this.onSwitch(); };
     scr.querySelector('#sC').onclick = async () => { const r = scr.querySelector('#sR'); this.api.setLink(scr.querySelector('#sS').value, scr.querySelector('#sT').value); r.textContent = 'Checking…';

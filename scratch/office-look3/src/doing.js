@@ -17,6 +17,7 @@
 //   {walk:[x,z], near?:metres}      walk there (fails the job: "can't get there" if there's no way)
 //   {face:[x,z]}                    turn to face a point
 //   {sit:{x,z,yaw}}                 sit down on that seat (sits after the turn-and-lower clip)
+//   {place:{x,z,yaw,front}}         stand right in it (the shower); {hide:true} out of sight (a public restroom)
 //   {stand:true}                    get up off the seat / bed
 //   {lie:{x,z,yaw,lift}}            lie down on a bed or couch
 //   {act:'cook', secs?}             play an act (anim.js ACTS); with secs, wait that long
@@ -36,13 +37,14 @@ let seq = 0;
 export class Doer {
   // actor: { walk(x,z,near)->bool, arrived()->bool, face(x,z), sit(seat), stand(), lie(spot), act(key), stopAct(), hold(key,hand), drop(hand),
   //          fill(rates, gameHours), say(text), busy()->bool (talking, a cutscene: the queue waits) }
-  constructor(actor, { onChange } = {}) { this.a = actor; this.queue = []; this.cur = null; this.onChange = onChange || (() => {}); this.fillRates = null; }
+  constructor(actor, { onChange, can, stamp } = {}) { this.can = can || (() => true); this.stamp = stamp || (() => {}); this.a = actor; this.queue = []; this.cur = null; this.onChange = onChange || (() => {}); this.fillRates = null; }
   get busy() { return !!(this.cur || this.queue.length); }
   list() { return [this.cur, ...this.queue].filter(Boolean).map((j) => ({ id: j.id, key: j.key, label: j.label, icon: j.icon, running: j === this.cur, stopping: !!j.stopping, p: j.progress ? j.progress(j) : null })); }
   // add a job: { key, label, icon, run:(J, actor)=>generator, endless?:bool, front?:bool (goes first: an emergency, never his picks) }
   push(job) {
+    if (!job.auto) this.dropAuto();   // what he asks for goes before anything they had picked for themselves (homeLife.js)
     if (this.queue.length + (this.cur ? 1 : 0) >= MAX) { this.a.say && this.a.say('Too many things lined up: cancel one first.'); return null; }
-    const J = { id: ++seq, endless: false, ...job, t: 0, step: null };
+    const J = { id: ++seq, endless: false, ...job, job, t: 0, step: null }; this.stamp(J);
     if (job.front) this.queue.unshift(J); else this.queue.push(J);
     this.onChange(); if (!this.cur) this.tick(0, 0);   // nothing going on: it starts now, not next frame
     return J.id;
@@ -52,13 +54,19 @@ export class Doer {
     if (this.cur && this.cur.id === id) { this.cur.stopping = true; this._end(this.cur, true); this.onChange(); return true; }
     const i = this.queue.findIndex((j) => j.id === id); if (i < 0) return false; this.queue.splice(i, 1); this.onChange(); return true;
   }
+  dropAuto() { const n = this.queue.length; this.queue = this.queue.filter((j) => !j.auto); if (this.cur && this.cur.auto && !this.cur.stopping) this.cancel(this.cur.id); else if (n !== this.queue.length) this.onChange(); }
+  // the body doing it changed hands (he switched person): a walk is set off again from where they stand, one only his character can do starts over
+  rebody() { const J = this.cur, st = J && J.step; if (!st) return; if (st.kind === 'walk') { const s = st.s; if (!this.a.walk(s.walk[0], s.walk[1], s.near || 0, s)) this._end(J, true, true); } else if (st.go) { J.gen = J.run(J, this.a); J.step = null; } }
+  // put down properly for now: what he asked for goes back to the front of the queue, to start again when he's back with them
+  park() { const J = this.cur, rest = this.queue.filter((j) => !j.auto); this.queue = []; if (J) { const again = !J.auto && !J.stopping; this.cancel(J.id); for (let i = 0; i < 80 && this.cur; i++) this.tick(.1, 0);
+    if (again) rest.unshift({ ...J.job, id: J.id, job: J.job, t: 0, step: null, place: J.place }); } this.queue = rest; this.onChange(); }
   // everything: what's running stops properly, the rest goes
   clear() { this.queue.length = 0; if (this.cur) this.cancel(this.cur.id); this.onChange(); }
   tick(dt, gameHours = dt * SIM_MIN / 60) {
     if (this.fillRates && this.cur) this.a.fill && this.a.fill(this.fillRates, gameHours);
     if (!this.cur) {
       if (!this.queue.length || (this.a.busy && this.a.busy())) return;
-      const J = this.cur = this.queue.shift(); J.gen = J.run(J, this.a); J.step = null; this.fillRates = null; this.onChange();
+      const i = this.queue.findIndex(this.can); if (i < 0) return; const J = this.cur = this.queue.splice(i, 1)[0]; J.gen = J.run(J, this.a); J.step = null; this.fillRates = null; this.onChange();
     }
     const J = this.cur; J.t += dt; J.more = this.queue.length > 0;
     let guard = 0;
@@ -73,11 +81,13 @@ export class Doer {
   // a step begins; returns the waiting state (null = done at once)
   _start(J, s) {
     const a = this.a;
-    if (s.go) { let done = false; const ok = s.go(() => { done = true; }); if (ok === false) { this._end(J, true, true); return null; } return { kind: 'until', fn: () => done, left: s.max ?? 60 }; }
-    if (s.walk) { if (!a.walk(s.walk[0], s.walk[1], s.near || 0, s)) { a.say && a.say(`Can't get to ${J.label.toLowerCase()} from here.`); this._end(J, true, true); return null; } return { kind: 'walk' }; }
+    if (s.go) { let done = false; const ok = s.go(() => { done = true; }); if (ok === false) { this._end(J, true, true); return null; } return { kind: 'until', fn: () => done, left: s.max ?? 60, go: true }; }
+    if (s.walk) { if (!a.walk(s.walk[0], s.walk[1], s.near || 0, s)) { a.say && a.say(`Can't get to ${J.label.toLowerCase()} from here.`); this._end(J, true, true); return null; } return { kind: 'walk', s }; }
     if (s.face) { a.face(s.face[0], s.face[1]); return null; }
     if (s.sit) { a.sit(s.sit); return { kind: 'time', left: s.secs ?? 1.1 }; }
     if (s.lie) { a.lie(s.lie); return { kind: 'time', left: s.secs ?? 1.4 }; }
+    if (s.place) { a.place && a.place(s.place); return null; }
+    if ('hide' in s) { a.hide && a.hide(s.hide); return null; }
     if (s.stand) { a.stand(); return { kind: 'time', left: s.secs ?? .9 }; }
     if (s.act) { a.act(s.act, s.secs); return s.secs ? { kind: 'time', left: s.secs } : null; }
     if (s.stop) { a.stopAct(); return null; }

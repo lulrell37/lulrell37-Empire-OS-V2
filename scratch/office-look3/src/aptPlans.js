@@ -1,5 +1,5 @@
-// The four city apartments (owner, 2026-12-23: "Dont have them all in the sam building but they all can have fancy apartments"): A.R.A., A.I.S.H.A., Koby (India,
-// Imani, Isaiah) and DeAndre (Kiara, Amara), each in its own building downtown with its own lobby. Floor 0 is the lobby off the street, floor 1 the apartment high up in the
+// The four city apartments (owner, 2026-12-23: "Dont have them all in the sam building but they all can have fancy apartments"): A.R.A., A.I.S.H.A., Kobe (India,
+// Liz, Isaiah) and DeAndre (Payton, Kasey), each in its own building downtown with its own lobby. Floor 0 is the lobby off the street, floor 1 the apartment high up in the
 // same building; the elevator stands in the same spot on both, so it only changes the floor (main.js aptLift). Plans as data like the other homes, so
 // test-apts.mjs proves every room and piece can be walked to. The glass is where the model outside has it (tools/city/apts.py). Front = +z, the street.
 import {walls,Floor} from './neighborPlans.js';
@@ -81,7 +81,7 @@ export function araPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ
   U.items=U.items.filter(i=>i.key!=='unCard');L.items=L.items.filter(i=>i.key);
   return home('apt_ara',[[L,l,lo,ld],[U,u,uo,[]]],{out:'#1a1a1d',bed,spots:{ara:[1.8,7,1,0],sleepA:[bed[0],bed[1],1,E]}});}
 
-// ================================================================================ Koby, India, Imani and Isaiah: Harbor White
+// ================================================================================ Kobe, India, Liz and Isaiah: Harbor White
 export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ,HZ]),W='#eceae5',r=rooms({trim:'#ffffff',door:'#f1efea'});
   const l=[r('core','Elevator shaft',10.4,-3,14,3,'sealed',W,closed),r('hall','The lobby',-6,-3,10.4,11,'calacatta',W,{lamp:22,finish:frames('#efede8','#ffffff',{step:1.8})}),
     r('lounge','The residents’ living room',-14,-1,-6,11,'oak','#dfe4e4',{lamp:14}),r('kids','The playroom',-14,-11,-4,-1,'oak','#cfe0e8',{lamp:15}),r('nook','Corridor',-6,-3,-4,-1,'oak',W,{under:true,lamp:false}),
@@ -100,8 +100,8 @@ export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-H
     L.toilet(14,4,'w');L.sink(12.2,7,'n',false);L.towel(14,5.8,'w');L.desk(14,9,'w',{k:'xDesk'});}
   const u=[r('core','Elevator shaft',10.4,-3,14,3,'sealed',W,closed),r('foyer','Entrance',5,-3,10.4,3,'calacatta',W,{g:'hall',lamp:12}),r('hall','Hall',-14,-1.5,5,1.5,'calacatta',W,{g:'hall',lamp:11}),r('hallb','Hall',-5,1.5,5,3,'calacatta',W,{g:'hall',lamp:false}),r('hallc','Hall',3,-3,5,-1.5,'calacatta',W,{g:'hall',lamp:false}),
     r('living','Living room',-5,3,14,11,'oak',W,{lamp:24}),r('kitchen','Kitchen',3,-11,14,-3,'calacatta','#e4e6e4',{lamp:20}),
-    r('isaiah','Isaiah’s room',-14,-11,-8.5,-1.5,'oak','#cfe0ea',{lamp:13}),r('bath','Bathroom',-8.5,-11,-5,-1.5,'tile','#dfe8e9',{lamp:10}),r('imani','Imani’s room',-5,-11,3,-1.5,'carpetw','#dcd3ea',{lamp:14,lampColor:0xf3ddff}),
-    r('ens','Their bathroom',-14,1.5,-9.5,5.5,'calacatta','#e6e8e7',{lamp:10}),r('closet','Walk-in closet',-9.5,1.5,-5,5.5,'oak','#e8e6e1',{lamp:9}),r('main','Koby and India’s bedroom',-14,5.5,-5,11,'carpetw','#d5dadd',{lamp:15,finish:slats('lightoak',{face:[1,0],back:'#3a2c22'})})];
+    r('isaiah','Isaiah’s room',-14,-11,-8.5,-1.5,'oak','#cfe0ea',{lamp:13}),r('bath','Bathroom',-8.5,-11,-5,-1.5,'tile','#dfe8e9',{lamp:10}),r('imani','Liz’s room',-5,-11,3,-1.5,'carpetw','#dcd3ea',{lamp:14,lampColor:0xf3ddff}),
+    r('ens','Their bathroom',-14,1.5,-9.5,5.5,'calacatta','#e6e8e7',{lamp:10}),r('closet','Walk-in closet',-9.5,1.5,-5,5.5,'oak','#e8e6e1',{lamp:9}),r('main','Kobe and India’s bedroom',-14,5.5,-5,11,'carpetw','#d5dadd',{lamp:15,finish:slats('lightoak',{face:[1,0],back:'#3a2c22'})})];
   const uo=[['p',0,3,5],['p',8,3,4],['p',8,-3,3.6],['d',-11.2,-1.5,.95],['d',-6.8,-1.5,.95],['d',-1,-1.5,.95],['d',-12,5.5,.95],['d',-7.2,5.5,.95],['d',-5,8.4,1.05]];let bed;
   {const K=kit(U),{put,blk,use,wall,art,pot,drape}=K;
     wall('console',10.4,-2.0,'w',1.4,.42);put('mlPend2',7.6,0,0,1.7);pot(9.7,2.3);art('mlArt1',-3.2,-1.5,'s',1.4);art('mlArt3',2.0,-1.5,'s',1.4);wall('mcab',-9.5,1.5,'n',2.4,.4);art('mlArt4',-9.5,1.5,'n',1.35);
@@ -115,11 +115,11 @@ export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-H
     // Isaiah: a toddler's bed, the bear, blocks
     U.crib(-12.9,-11,'s');wall('scCubby',-14,-3.6,'e',1.94,.5);put('scSrug',-11.2,-6.4,0,0,{w:3});put('mlBigbear',-9.5,-10.1,-.7);blk(-9.5,-10.1,1.2,1.1);use('mlbear','Isaiah’s bear',-9.5,-10.1,-10.6,-9.2,1.2,1.1,1.6);use('jkcrib','Isaiah’s bed',-12.9,-10.5,-12.9,-9.3,1.6,.9,1.1);seat(K,'xArm','The story chair',-9.3,-6.2,-E,.95,.95,-10.4,-6.2);wall('dresser',-8.5,-3.8,'w',1.55,.6);put('stPuptoys',-11.6,-5.4);
     U.tub(-6.8,-11,'s');U.sink(-5,-7.6,'w',true);U.toilet(-8.5,-6.6,'e');U.towel(-8.5,-4,'e');pot(-5.6,-2.2,'pplant1',.25);
-    // Imani: 18, her own corner of it: desk, vanity, records, a chair by the window
-    U.bed(-5,-8,'e',{light:'alamp'});U.desk(3,-8.4,'w',{k:'xDesk'});robe(U,1.7,-1.5,'n');wall('stVanity',-3.6,-1.5,'n',1.35,1.3).use('stvanity','Imani’s vanity',0,.3,0,1.6,[-.65,0,.65,.5],.4,1.7);art('mlPoster1',-5,-4.4,'e',1);art('mlPoster2',3,-5.2,'w',1);pot(-4.3,-10.3);drape(-3.2,-11,'s');
+    // Liz: 18, her own corner of it: desk, vanity, records, a chair by the window
+    U.bed(-5,-8,'e',{light:'alamp'});U.desk(3,-8.4,'w',{k:'xDesk'});robe(U,1.7,-1.5,'n');wall('stVanity',-3.6,-1.5,'n',1.35,1.3).use('stvanity','Liz’s vanity',0,.3,0,1.6,[-.65,0,.65,.5],.4,1.7);art('mlPoster1',-5,-4.4,'e',1);art('mlPoster2',3,-5.2,'w',1);pot(-4.3,-10.3);drape(-3.2,-11,'s');
     // their bathroom, the closet, the bedroom
     U.shower(-13.1,1.5,'s');U.toilet(-11.2,1.5,'s');U.sink(-9.5,3.6,'w',true);U.towel(-14,4.4,'e');robe(U,-8.1,1.5,'s');robe(U,-6.2,1.5,'s');wall('mlShoes',-5,4.0,'w',2.4,.45);
-    bed=bigbed(U,-14,8.3,'e','Koby and India’s bed');put('dnRug',-10.8,8.3,E,0,{w:4});art('xTV',-5,6.7,'w',1.2);use('tv','TV',-5.2,6.7,-6.4,6.7,.3,1.7,2.2,1);wall('dresser',-9.6,5.5,'s',1.55,.6);art('mirror',-9.6,5.5,'s',1);seat(K,'lounge','Lounge chair',-6.6,10,PI+.5,.9,.9,-7.4,8.9);pot(-13.3,10.3);drape(-12.9,11,'n');}
+    bed=bigbed(U,-14,8.3,'e','Kobe and India’s bed');put('dnRug',-10.8,8.3,E,0,{w:4});art('xTV',-5,6.7,'w',1.2);use('tv','TV',-5.2,6.7,-6.4,6.7,.3,1.7,2.2,1);wall('dresser',-9.6,5.5,'s',1.55,.6);art('mirror',-9.6,5.5,'s',1);seat(K,'lounge','Lounge chair',-6.6,10,PI+.5,.9,.9,-7.4,8.9);pot(-13.3,10.3);drape(-12.9,11,'n');}
   return home('apt_koby',[[L,l,lo.filter(Boolean),ld],[U,u,uo,[]]],{out:'#eeebe4',bed,spots:{koby:[.2,8,1,0],india:[8.6,-8.8,1,PI],imani:[-1,-5,1,0],isaiah:[-11.4,-7.4,1,0],sleepA:[bed[0],bed[1]-.45,1,E],sleepB:[bed[0],bed[1]+.45,1,E]}});}
 
 // ================================================================================ A.I.S.H.A.: The Lexington. Limestone deco, a law library, quiet and exact
@@ -157,7 +157,7 @@ export function aishaPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-
     U.tub(8.4,3,'n');U.sink(5,1.6,'e',false);U.toilet(5.7,3,'n');U.shower(8.8,-.6,'s');U.towel(9.5,1.6,'w');robe(U,10.9,3,'n');robe(U,12.8,3,'n');wall('mlShoes',14,1.0,'w',2.2,.45,0,true);}
   return home('apt_aisha',[[L,l,lo,ld],[U,u,uo,[]]],{out:'#d8cdb8',bed,spots:{aisha:[8,5.4,1,0],sleepA:[bed[0],bed[1],1,-E]}});}
 
-// ================================================================================ DeAndre, Kiara and baby Amara: The Foundry Lofts. Brick, steel, his stream room
+// ================================================================================ DeAndre, Payton and baby Kasey: The Foundry Lofts. Brick, steel, his stream room
 export function deandrePlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ,HZ]),BR='#7c4a38',CH='#3d3c3e',r=rooms({trim:'#2a2a2c',door:'#232325'});
   const l=[r('core','Elevator shaft',-14,-11,-8,-7.4,'sealed',CH,closed),r('hall','The lobby',-14,-7.4,4,11,'concrete',BR,{lamp:24,lampColor:0xffdcb0}),r('mail','Mail and bikes',-8,-11,4,-7.4,'concrete',CH,{lamp:12}),
     r('cafe','The coffee bar',4,1,14,11,'oak',BR,{lamp:15,lampColor:0xffcf98}),r('games','The game room',4,-11,14,1,'oak','#2b2f3c',{lamp:14,lampColor:0xc9c4ff})];
@@ -171,7 +171,7 @@ export function deandrePlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX
   const o={g:'open'},u=[r('core','Elevator shaft',-14,-11,-8,-7.4,'sealed',CH,closed),r('entry','Entrance',-14,-7.4,-8,-3,'lightoakf',BR,{...o,lamp:9}),r('kitchen','Kitchen',-8,-11,1,-3,'lightoakf',BR,{...o,lamp:17}),r('dining','Dining',-14,-3,1,2,'lightoakf',BR,{...o,lamp:15}),r('living','The loft',-14,2,1,11,'lightoakf',BR,{...o,lamp:21,lampColor:0xffe2bd}),
     r('hall','Hall',1,-1.4,14,1.4,'lightoakf','#d8d3ca',{lamp:9}),r('stream','The stream room',1,1.4,7,11,'blackcarpet','#1f1d2b',{lamp:9,lampColor:0xa184ff}),
     r('bedn','Their bedroom',7,1.4,11,5,'lightoakf','#5b6a66',{g:'bed',lamp:false}),r('bed','Their bedroom',7,5,14,11,'lightoakf','#5b6a66',{g:'bed',lamp:15}),r('ens','Bathroom',11,1.4,14,5,'tile','#c9d2ce',{lamp:8}),
-    r('laundry','Laundry',1,-11,4.6,-7,'tile','#d8d3ca',{lamp:7}),r('bath','Bathroom',1,-7,4.6,-1.4,'blackmarble','#b9c3bf',{lamp:9}),r('nursery','Amara’s nursery',4.6,-11,9,-1.4,'oak','#f0d9dd',{lamp:13,lampColor:0xffe6e0,trim:'#ffffff'}),r('green','Kiara’s green room',9,-11,14,-1.4,'oak','#c6d3bb',{lamp:12})];
+    r('laundry','Laundry',1,-11,4.6,-7,'tile','#d8d3ca',{lamp:7}),r('bath','Bathroom',1,-7,4.6,-1.4,'blackmarble','#b9c3bf',{lamp:9}),r('nursery','Kasey’s nursery',4.6,-11,9,-1.4,'oak','#f0d9dd',{lamp:13,lampColor:0xffe6e0,trim:'#ffffff'}),r('green','Payton’s green room',9,-11,14,-1.4,'oak','#c6d3bb',{lamp:12})];
   for(const q of u)if(q.floor==='lightoakf')q.floor='oak';
   const uo=[['p',1,0,2.2],['d',4,1.4,.95],['d',9,1.4,.95],['d',11,3.2,.9],['d',1,-9,.95],['d',2.8,-1.4,.95],['d',6.8,-1.4,.95],['d',11.5,-1.4,.95]];let bed;
   {const K=kit(U),{put,blk,use,wall,art,pot,drape}=K;
@@ -184,11 +184,11 @@ export function deandrePlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX
     // his stream room: three screens, the ring light, the mic, foam on the walls, a couch for guests
     put('dnConsole',2.35,6.2,E,0,{w:2.6});blk(2.3,6.2,1.3,2.7);for(const z of [5.5,6.2,6.9])put('monitor',2.2,z,E,.9);put('dnMic',3.0,7.7,-E);blk(3,7.7,.7,.6);put('xOChair',3.7,6.2,-E);use('pc','His streaming setup',2.6,6.2,3.9,6.4,1.6,2.6,1.7);art('dnAcoustic',1,6.2,'e',1.5);art('dnAcoustic',7,8.6,'w',1.4);put('stNeonblue',6.86,3.6,-E,1.7);put('unChester',5.9,8.2,-E);blk(5.9,8.2,1.0,2.2);use('nap','The guests’ couch',5.9,8.2,4.7,8.2,.9,2,1);wall('dnArcade',6.3,1.4,'s',.8,.8);pot(1.7,10.3,'pplant1',.3);drape(6.0,11,'n');
     // their bedroom, bathroom
-    bed=bigbed(U,14,7.9,'w','DeAndre and Kiara’s bed');put('dnRug',11,8,E,0,{w:3.8});robe(U,8.2,11,'n');U.dresser(7,7.2,'e',null);art('xTV',7,7.2,'e',1.2);use('tv','TV',7.3,7.2,8.7,7.2,.4,1.6,2.2,1);robe(U,7,3.0,'e');U.shower(13.1,1.4,'s');U.toilet(14,4.2,'w');U.sink(12.2,5,'n',false);pot(13.4,10.5,'pplant1',.25);
+    bed=bigbed(U,14,7.9,'w','DeAndre and Payton’s bed');put('dnRug',11,8,E,0,{w:3.8});robe(U,8.2,11,'n');U.dresser(7,7.2,'e',null);art('xTV',7,7.2,'e',1.2);use('tv','TV',7.3,7.2,8.7,7.2,.4,1.6,2.2,1);robe(U,7,3.0,'e');U.shower(13.1,1.4,'s');U.toilet(14,4.2,'w');U.sink(12.2,5,'n',false);pot(13.4,10.5,'pplant1',.25);
     U.sink(1,-4,'e',true);U.tub(2.8,-7,'s');U.toilet(4.6,-3,'w');U.towel(4.6,-4.6,'w');wall('unWash',2.2,-11,'s',.7,.75);wall('unWash',3.1,-11,'s',.7,.75);use('unwash','Washer and dryer',2.6,-10.6,2.6,-9.4,1.6,.7,1.4);wall('mkShelf',4.6,-9,'w',1.2,.35,1.5,false);
-    // Amara's nursery
-    U.crib(6.0,-11,'s');use('jkcrib','Amara’s crib',6,-10.5,6,-9.3,1.6,.9,1.1);seat(K,'xArm','The feeding chair',8.1,-6.6,-E,.95,.95,7,-6.6);put('mlBigbear',5.4,-4.9,E-.3);blk(5.4,-4.9,1.2,1.1);use('mlbear','The big bear',5.4,-4.9,6.7,-4.9,1.2,1.1,1.6);wall('dresser',4.6,-7.8,'e',1.55,.6);put('xRugO',6.9,-7.6);wall('shelves3',9,-3.2,'w',1.3,.4);drape(8.2,-11,'s');
-    // Kiara's green room: plants, her desk, the maps
+    // Kasey's nursery
+    U.crib(6.0,-11,'s');use('jkcrib','Kasey’s crib',6,-10.5,6,-9.3,1.6,.9,1.1);seat(K,'xArm','The feeding chair',8.1,-6.6,-E,.95,.95,7,-6.6);put('mlBigbear',5.4,-4.9,E-.3);blk(5.4,-4.9,1.2,1.1);use('mlbear','The big bear',5.4,-4.9,6.7,-4.9,1.2,1.1,1.6);wall('dresser',4.6,-7.8,'e',1.55,.6);put('xRugO',6.9,-7.6);wall('shelves3',9,-3.2,'w',1.3,.4);drape(8.2,-11,'s');
+    // Payton's green room: plants, her desk, the maps
     U.desk(14,-6.5,'w',{k:'xDesk'});wall('unPotting',9,-8.6,'e',2.4,.9).use('unpot','Her potting bench',0,.4,0,1.6,[-1.1,0,1.1,.9],0,1.4);for(const [x,z,k] of [[9.7,-10.4,'pplant1'],[13.3,-10.3,'pplant2'],[13.3,-9.3,'pplant1'],[13.3,-2.1,'pplant2'],[9.7,-5.6,'pplant2'],[9.7,-4.7,'pplant1']])pot(x,z,k,.3);seat(K,'xArm','Her chair',11.6,-9.6,.2,.95,.95,11.6,-8.4);}
   return home('apt_deandre',[[L,l,lo,ld],[U,u,uo,[]]],{out:'#6e3f30',bed,spots:{deandre:[3.9,6.4,1,-E],kiara:[-3.6,-9.3,1,PI],amara:[6,-10.4,1,0],sleepA:[bed[0],bed[1]-.45,1,-E],sleepB:[bed[0],bed[1]+.45,1,-E]}});}
 export const APT_PLANS={apt_ara:araPlan,apt_koby:kobyPlan,apt_aisha:aishaPlan,apt_deandre:deandrePlan};

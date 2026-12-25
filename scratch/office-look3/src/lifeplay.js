@@ -1,4 +1,4 @@
-// The life sim in the world (owner, 2026-12-13): Dion's family living in his house (Elisa, Dina, DeAndre, Dino, on the photo-
+// The life sim in the world (owner, 2026-12-13): Dion's family living in his house (Joanne, Dina, DeAndre, Dino, on the photo-
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
@@ -12,6 +12,7 @@ import {SimUI, simOptions} from './simui.js';
 import {SimBody} from './simBody.js';
 import {RiggedBody} from './rigged.js';
 import {PlayerCar} from './car.js';
+import {withAct} from './anim.js';
 import * as Locks from './locks.js';
 
 const LINES = {
@@ -133,7 +134,7 @@ export class LifePlay {
   fade(text, ms, then) { if (text) this.toast(text, Math.max(1600, ms)); this.fadeTo(1, 400); this.later(() => { try { then && then(); } finally { this.fadeTo(0, 650); } }, ms); }
   loaded() { this.sim.reload(); this.spawnFamily(); this.buildSpots(); if (this.sim.heroOf().patrol) this.setPatrol(this.sim.heroOf().patrol.crimes); }
 
-  // ---- the households he can walk into (Dion's and his own): Elisa, Dina, DeAndre, Dino and every kid born or adopted.
+  // ---- the households he can walk into (Dion's and his own): Joanne, Dina, DeAndre, Dino and every kid born or adopted.
   // Toddler and up: a photo-built rigged body, sized by stage, a child's head bigger; a baby: a bassinet with the baby swaddled in it.
   // Checked every tick, so a birth, a stage change or a move shows without a reload.
   syncHousehold() {
@@ -151,16 +152,18 @@ export class LifePlay {
       const kind = p.stage === 'baby' ? 'baby' : 'body', canon = !!LINES[id];
       const fig = new THREE.Group(); fig.name = 'family-' + id;
       const lab = this.labelSprite(String(p.name).toUpperCase().slice(0, 24), COLOR[id] || (p.gender === 'f' ? '#ffc2da' : '#a8d8ff'), '', .5); lab.position.y = 2.1; fig.add(lab);
+      const cp = (this.life.s.chars[id] || {}).pos, last = cp && cp.mode === 'home' && cp.home === p.home && Number.isFinite(cp.x) && kind !== 'baby' ? cp : null;   // where they were last
       const n = this.members.filter((m) => m.home === p.home).length;
-      const hn = h.floors ? h.floors[APTS[p.home] ? 1 : 0].nav : h.nav; const start = (kind === 'baby' ? hn.nearest(h.ox + 3.2 + n * .2, h.oz + 2.4, 12) : hn.nearest(h.ox + (n - 1.5) * 1.6, h.oz - 1, 12)) || [h.ox, h.oz];
+      const hn = h.floors ? h.floors[APTS[p.home] ? 1 : 0].nav : h.nav; const start = last && h.floors && h.floors[last.floor || 0] ? [last.x, last.z] : (kind === 'baby' ? hn.nearest(h.ox + 3.2 + n * .2, h.oz + 2.4, 12) : hn.nearest(h.ox + (n - 1.5) * 1.6, h.oz - 1, 12)) || [h.ox, h.oz];
       const kidRole = () => { const ps = p.parents.map((x) => s.name(x)).filter(Boolean); return (p.gender === 'f' ? 'Daughter' : 'Son') + (ps.length ? ' of ' + ps.join(' and ') : ''); };
       const m = { id, kind, home: p.home, fig, lab, x: start[0], z: start[1], yaw: Math.PI, path: null, wait: 1 + Math.random() * 4, body: null, inside: true, name: p.name, role: ROLE[id] || kidRole(),
         lines: canon ? LINES[id] : KID_LINES[p.stage] || KID_LINES.grown, family: true, mode: 'home', speed: 1.1 };
+      if (last && h.floors && h.floors[last.floor || 0]) { m.fl = last.floor || 0; m.yaw = last.yaw || 0; }
       this.g.add(fig); this.members.push(m);
       if (kind === 'baby') { fig.add(this.bassinet(p)); lab.position.y = 1.25; continue; }
       // their own photo body, else a Create-A-SIM body of the right kind with their own look (sim.js lookSpec): never a block figure
       const id0 = id, body = p.body ? new RiggedBody(p.body, this.anims, { casual: true }) : new SimBody(lookSpec(p), this.anims, { casual: true });
-      body.init().then((b) => { if (!this.members.includes(m)) return; fig.add(b.group); m.body = b; })
+      body.init().then((b) => { if (!this.members.includes(m)) return; fig.add(b.group); m.body = b; fig.userData.rigged = b; })
         .catch((e) => { console.warn('family body failed', id0, e && e.message); m.missing = true; fig.visible = false; });   // never a blocky stand-in
     }
   }
@@ -182,11 +185,17 @@ export class LifePlay {
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
+  // which floor of their house they're on
+  floorOf(m) { const h = this.homes[m.home]; if (!h || !h.floors) return 0; if (m.fl != null) return Math.min(m.fl, h.floors.length - 1); return m.fl = APTS[m.home] ? 1 : h.live ? [...m.id].reduce((a, c) => a + c.charCodeAt(0), 0) % Math.min(3, h.floors.length) : 0; }
+  // their body for this frame, posed by their home life (homeLife.js through main.js)
+  poseMember(m, q, dt) { const p = this.sim.person(m.id), st = STAGES.find((x) => x.id === (p || {}).stage) || STAGES[4]; m.lab.position.y = 2.1 * st.scale + .15; if (!m.body) return;
+    m.body.group.scale.setScalar(st.scale); m.body.setLook({ head: HEAD[(p || {}).stage] || 1, belly: this.sim.bump(m.id) }); m.body.lod(this.camera.position.distanceTo(m.fig.position)); m.body.setPose(withAct(m.fig, q), dt); }
   // Where each one is: inside their house, or (school-age kids of Dion's, daytime, while he's in the suburbs) the front yard.
   updateFamily(dt) {
     this.syncT = (this.syncT || 0) - dt; if (this.syncT <= 0) { this.syncT = 1; this.syncHousehold(); }
     const P = this.P, s = this.sim, day = this.sky.hour > 8 && this.sky.hour < 19;
     for (const m of this.members) {
+      if (this.living && this.living(m)) continue;   // at home with him there: homeLife.js moves and draws them
       const p = s.person(m.id), h = this.homes[m.home]; if (!p || m.missing || !h) { m.fig.visible = false; continue; }
       const st = STAGES.find((x) => x.id === p.stage) || STAGES[4];
       if (!LINES[m.id]) m.lines = KID_LINES[p.stage] || KID_LINES.grown;

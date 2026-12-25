@@ -24,7 +24,7 @@ try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E
   ok(f.q===10&&/Congratulations/.test(f.p)&&f.deg.length===1&&f.deg[0].major==='business'&&/Take your seat/.test(f.hi),'the final is ten questions; the president hands him the diploma; High Table opens '+JSON.stringify(f));
   const d=await J(`const me=sim.me;await goTo('hallA');await at('unpost');const post=txt();await tap(/Step back/);sim.s.study[me].major='science';sim.s.study[me].prep=0;await at('unddesk');for(let i=0;i<13;i++){await steps(5,.1);await wait(400);}const prep=sim.s.study[me].prep;await at('unfoos');for(let i=0;i<13;i++){await steps(5,.1);await wait(400);}return {post,prep,busy:!!P.act}`);
   ok(/Business/.test(d.post)&&d.prep===1&&!d.busy,'dorm life: the post box, studying at the desk readies him, table football '+JSON.stringify(d));
-  const s=await J(`return {st:sim.s.study.stephanie.degrees,k:sim.relation('koby','stephanie'),t:sim.ties('stephanie').find(t=>t.id==='koby')}`);ok(s.st[0].level==='Doctorate'&&s.k==='uncle'&&s.t.friend>=90,'Stephanie has her doctorate, and she and her uncle Koby are close '+JSON.stringify(s));}
+  const s=await J(`return {st:sim.s.study.stephanie.degrees,k:sim.relation('koby','stephanie'),t:sim.ties('stephanie').find(t=>t.id==='koby')}`);ok(s.st[0].level==='Doctorate'&&s.k==='uncle'&&s.t.friend>=90,'Stephanie has her doctorate, and she and her uncle Kobe are close '+JSON.stringify(s));}
  ok(!b.errors.length,'no page errors '+JSON.stringify(b.errors.slice(0,3)));
 }finally{b.close();}
 console.log(fails?fails+' FAILED':'all passed');process.exit(fails?1:0);

@@ -979,7 +979,7 @@ def finish(name, objs, desc, anchors=None, lod_ratio=0.22, render=True, extra=No
     lod = apply_mods(lod)
     lod.name = name + '_lod'
     lt = tri_count(lod)
-    if lt > tris * 0.25:
+    if lt > tris * 0.25 and lod_ratio < 1:   # a far copy drawn by hand (ratio 1) is never thinned
         dm = lod.modifiers.new('dec', 'DECIMATE')
         dm.ratio = tris * 0.24 / lt
         lod = apply_mods(lod)

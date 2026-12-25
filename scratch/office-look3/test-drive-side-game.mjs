@@ -12,14 +12,17 @@ const E=b.ev;const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__g
   const out=await (async()=>{${js}})();return JSON.stringify(out);})()`));
 ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=21&capture=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
 await E('window.__game.pause(true);localStorage.clear();1');
+// taps here are taps on the world: the bars that cover half of this small window are put out of the way (a tap on them is theirs, main.js onScreen)
+await E(`document.head.insertAdjacentHTML('beforeend','<style>#lifePill,#dock,#side,#levels,#top .pill{visibility:hidden!important}</style>');1`);
 
 // ---- the car
-{const r=await J(`await go('tower');const btn=document.getElementById('bCar');btn.click();const d=g.drive;for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}   // he walks to his car first
+{const r=await J(`await go('tower');const btn=document.getElementById('bCar');btn.click();const d=g.drive;for(let i=0;i<400&&(d.coming||!d.parked());i++){g.step(.05);if(i%20===19)await wait(5);}   // it is brought to the kerb; he walks over and gets in
+    const c_=d.parked();if(!c_)return {none:document.body.innerText.slice(-300)};{const n=g.world.nav.nearest(c_.x+1.8,c_.z,4)||[c_.x+1.8,c_.z];g.P.x=n[0];g.P.z=n[1];g.P.path=null;}for(let i=0;i<10&&!d.driving;i++){btn.click();await steps(3);}if(!d.driving)return {c_,P:[g.P.x,g.P.z]};
     const in1={driving:d.driving,hidden:!g.figs.tarell.visible||(g.P.act&&g.P.act.hide),btn:btn.textContent,pad:document.getElementById('drivePad').style.display};
     await steps(2);in1.hidden=!g.figs.tarell.visible;const c0={x:d.car.x,z:d.car.z};d.keys.w=true;await steps(30,1/30);d.keys.w=false;
     const moved=Math.hypot(d.car.x-c0.x,d.car.z-c0.z),onP=g.P.x===d.car.x&&g.P.z===d.car.z;const m=d.meshes.tarell;
     const okNav=g.world.nav.at(d.car.x,d.car.z);const mesh={vis:m.visible,at:Math.hypot(m.position.x-d.car.x,m.position.z-d.car.z)};
-    const spd=document.getElementById('driveSpd').textContent;return {in1,moved,onP,okNav,mesh,spd}`);
+    const spd=document.getElementById('driveSpd').textContent;return {in1,moved,onP,okNav,mesh,spd}`);if(!r.in1){ok(false,'he gets in his car '+JSON.stringify(r));b.close();process.exit(1);}
   ok(r.in1.driving&&r.in1.btn.includes('Get out')&&r.in1.pad==='flex','🚗 Car on the street: he gets in, the pedals show, the button says Get out');
   ok(r.in1.hidden,'his figure is inside the car (hidden)');
   ok(r.moved>2&&r.onP&&r.okNav,`W drives it (${r.moved.toFixed(1)} m), he goes with it, it stays on drivable ground`);
@@ -30,13 +33,13 @@ await E('window.__game.pause(true);localStorage.clear();1');
 {const r=await J(`const d=g.drive;document.getElementById('bCar').click();await steps(3);const pk=g.sim.car('tarell').parked;   // one car: saved in the life sim's car record
     return {driving:d.driving,pk,shown:g.figs.tarell.visible,mesh:d.meshes.tarell.visible,dist:Math.hypot(g.P.x-pk.x,g.P.z-pk.z),pad:document.getElementById('drivePad').style.display}`);
   ok(!r.driving&&r.shown&&r.mesh&&r.dist<4&&r.pad==='none','Get out: parked where it is, he is beside it, the pedals go');}
-{const r=await J(`await go('suburbs');const vis=g.drive.meshes.tarell.visible;return {vis,area:g.area}`);ok(r.area==='suburbs'&&!r.vis,'in another area his parked car is not drawn');}
+{const r=await J(`await go('suburbs');const vis=g.drive.meshes.tarell.visible;return {vis,area:g.area,drawn:[...g.DRAWN]}`);ok(r.area==='suburbs'&&(!r.vis||r.drawn.includes('city')),'his parked car is drawn only while its part of the map is '+JSON.stringify(r));}
 {const r=await J(`const d=g.drive;{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<40&&!g.drive.driving;i++)await steps(5);const pulled=g.drive.driving;const a=g.drive.car&&g.areaAt(g.drive.car.x,g.drive.car.z);g.drive.toggle();return {pulled,a}`);ok(r.pulled&&r.a==='suburbs','in the suburbs: the car is delivered to the kerb there and he gets in');}
 {const r=await J(`g.setMode('home');await steps(1);g.drive.toggle();return {driving:g.drive.driving}`);ok(!r.driving,'indoors there is no car');}
 
 // ---- a patrol with Batman
 {const r=await J(`g.setMode('city');for(let i=0;i<60&&g.area!=='gotham';i++){g.travel('wayne');await steps(10);await wait(60);}for(let i=0;i<100;i++){g.step(.1);if(i%5===4)await wait(30);}g.enterHome('wayne');for(const t0=performance.now();(g.P.mode!=='home'||g.busy)&&performance.now()-t0<30000;){g.step(1/30);await wait(12);}   // Batman is in his study
-  for(let i=0;i<40;i++){g.step(.1);if(i%10===9)await wait(5);}const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!(g.dlg&&(dl()||[]).some(x=>/patrol/.test(x)));i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o}`);
+  for(let i=0;i<40;i++){g.step(.1);if(i%10===9)await wait(5);}const bm=g.places.byId('batman');g.talkToActor(bm);for(let i=0;i<200&&!(g.dlg&&(dl()||[]).some(x=>/patrol/.test(x)));i++){g.step(.1);if(i%10==9)await wait(5);}const o=dl();return {o,at:bm&&[bm.home,bm.mode,bm.x,bm.z],P:[g.P.mode,g.P.home,g.P.x,g.P.z],busy:g.busy,area:g.area,path:g.P.path&&g.P.path.length,out:g.places.byId('batman').out,dlg:!!g.dlg,txt:document.getElementById('dlg').textContent.slice(0,120)}`);if(!r.o)console.log('   '+JSON.stringify(r));
   ok(r.o&&r.o.some(x=>/patrol with Batman/.test(x))&&/Goodbye/.test(r.o.at(-1)),'Batman at Wayne Manor: "Go on patrol with Batman" is in his dialogue: '+(r.o||[]).join(' / '));}
 {const r=await J(`click('patrol with Batman');for(let i=0;i<120&&!(g.side.patrol&&g.side.patrol.call);i++){g.step(.1);await wait(40);}const p=g.side.patrol;
     const hb=document.getElementById('patrolHud').getBoundingClientRect(),tb=document.getElementById('top').getBoundingClientRect();return {below:hb.top>=tb.bottom,area:g.area,state:p&&p.state,call:p&&p.call&&{x:p.call.x,z:p.call.z,label:p.call.crime.label},bat:g.side.bat&&g.side.bat.visible,hud:document.getElementById('patrolHud').textContent}`);

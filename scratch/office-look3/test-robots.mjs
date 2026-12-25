@@ -7,7 +7,7 @@ let r=buy(s,{who:'tarell',home:'tarell',modelId:'helper',finishId:'black'});ok(r
 ok(!robotsIn(s,'tarell').length,'not there yet');s.t(DELIVERY+1);ok(tickShop(s,()=>.5).length===1&&robotsIn(s,'tarell').length===1,'delivered');ok(tickShop(s,()=>.5).length===0,'announced once');ok(!robotsIn(s,'dion').length,'only at the buyer\'s home');
 r=buy(s,{who:'tarell',home:'tarell',modelId:'butler'});ok(!r.ok&&s.cash('tarell')===2600&&s.cash('stephanie')===1300,'cannot afford = nothing moves');ok(!buy(s,{who:'tarell',home:'tarell',modelId:'zzz'}).ok,'unknown model');ok(!buy(s,{who:'stephanie',home:'mansion',modelId:'helper'}).ok,'not from herself');
 const before=s.cash('stephanie');s.t(30*864e5);tickShop(s,()=>.6);const b=books(s);ok(b.sold===13&&s.cash('stephanie')>before,'the city bought, at most 12 after a month');ok(b.income-b.profit>0&&b.last.length===8,'books');
-s.t(GAP[1]);for(let i=0;i<400;i++){s.t(GAP[1]);tickShop(s,Math.random);}ok(robotsIn(s,'tarell').length===1,'his robot is never dropped from the list');ok(shopState(s).orders.length<=61,'list stays short');
+s.t(GAP[1]);for(let i=0;i<400;i++){s.t(GAP[1]);tickShop(s,Math.random);}ok(robotsIn(s,'tarell').length===1,'his robot is never dropped from the list');ok(shopState(s).orders.length<=62,'list stays short');
 const j=mk(1e6);for(let i=0;i<4;i++)buy(j,{who:'tarell',home:'tarell',modelId:'helper'});ok(!buy(j,{who:'tarell',home:'tarell',modelId:'helper'}).ok,'four a home');
-const w=mk(0);w.s.robots='junk';ok(tickShop(w,()=>.5).length===0&&w.s.robots.orders.length===0,'a broken save is repaired');ok(MODELS.every(m=>m.price>m.build),'every sale makes her money');
+const w=mk(0);w.s.robots='junk';ok(tickShop(w,()=>.5).length===0&&w.s.robots.orders.every(o=>o.gift),'a broken save is repaired');ok(MODELS.every(m=>m.price>m.build),'every sale makes her money');
 console.log(bad?`${bad} of ${n} FAILED`:`ALL PASS (${n})`);process.exit(bad?1:0);

@@ -1,7 +1,7 @@
 // The life sim on top of life.js (owner, 2026-12-13: "Like Sims, you can create, you can have a character, go talk to people,
 // build relationships, live together, have kids, raise them... get a job, sell drugs, steal, rob... Have a car, drive." and
-// "Dion is supposed to have two wives. Elisa and Dina. And he has two children, DeAndre and Dino, which is Dina's children.
-// Stephanie is Elisa's daughter."). Pure data and rules, no three.js and no DOM, so node tests run it as is
+// "Dion is supposed to have two wives. Joanne and Dina. And he has two children, DeAndre and Dino, which is Dina's children.
+// Stephanie is Joanne's daughter."). Pure data and rules, no three.js and no DOM, so node tests run it as is
 // (node server/scripts/test-city-life-sim.js). Everything lives in life.s.sim, part of the one game save.
 //
 // MONEY RULE: life.s.money is his real pocket and bank (he or A.R.A. / A.T.L.A.S. sets it). Nothing here ever reads it to
@@ -39,12 +39,12 @@ export const AGING = { slow: 7 * 864e5, normal: 864e5, fast: 36e5 };
 const DAY = 864e5;
 const TRI = DAY;   // one trimester (owner, 2026-12-17: "trimesters like the sims"): three of them, a day each
 // Debt (owner, 2026-12-17: "you can acquire debt"). Game money only. Each loan grows by its daily rate; a minimum payment comes
-// out of cash once a day; a missed one costs credit score, three missed in a row = collections (the card / bank) or Koby's crew
+// out of cash once a day; a missed one costs credit score, three missed in a row = collections (the card / bank) or Kobe's crew
 // coming round (the street loan). Bills a player can't cover go on the card while the card has room.
 export const LOANS = {
   card: { label: 'Credit card', rate: 0.006, min: 0.03, floor: 25 },
   bank: { label: 'Bank loan', rate: 0.002, min: 0.02, floor: 50, minCredit: 600 },
-  shark: { label: "Street loan (Koby's crew)", rate: 0.04, min: 0.1, floor: 50 },
+  shark: { label: "Street loan (Kobe's crew)", rate: 0.04, min: 0.1, floor: 50 },
 };
 export const cardLimit = (credit) => credit >= 580 ? Math.round((credit - 500) * 25 / 100) * 100 : 500;
 export const bankLimit = (credit) => credit >= 600 ? Math.round((credit - 550) * 200 / 1000) * 1000 : 0;
@@ -54,31 +54,42 @@ export const bankLimit = (credit) => credit >= 600 ? Math.round((credit - 550) *
 const CANON = [
   { id: 'tarell', name: 'Tarell Burrus', first: 'Tarell', last: 'Burrus', gender: 'm', stage: 'youngadult', day: 4.7, playable: true, home: 'tarell' },   // 25 (owner, 2026-12-17)
   { id: 'dion', name: 'Dion', gender: 'm', stage: 'adult', playable: true, home: 'dion', last: 'Lyman' },
-  { id: 'elisa', name: 'Elisa', last: 'Lyman', gender: 'f', stage: 'adult', home: 'dion', body: 'elisa' },
+  { id: 'elisa', name: 'Joanne', last: 'Lyman', gender: 'f', stage: 'adult', home: 'dion', body: 'elisa' },
   { id: 'dina', name: 'Dina', last: 'Lyman', gender: 'f', stage: 'adult', home: 'dion', body: 'dina' },
   // Owner, 2026-12-17: "DeAndre, he's a young adult. He has a girlfriend… they live in an apartment… and they have a child, an
-  // infant baby girl… I don't remember their names, so just throw something in there." Kiara and Amara are placeholders he can rename.
+  // infant baby girl… I don't remember their names, so just throw something in there." Payton and Kasey are placeholders he can rename.
   { id: 'deandre', name: 'DeAndre', last: 'Lyman', gender: 'm', stage: 'youngadult', home: 'apt_deandre', body: 'deandre', parents: ['dion', 'dina'] },
-  { id: 'kiara', name: 'Kiara', last: 'Carter', gender: 'f', stage: 'youngadult', home: 'apt_deandre', parents: ['denise'] },
-  { id: 'amara', name: 'Amara', gender: 'f', stage: 'baby', home: 'apt_deandre', parents: ['deandre', 'kiara'] },
+  { id: 'kiara', name: 'Payton', last: 'Forte', gender: 'f', stage: 'youngadult', home: 'apt_deandre', parents: ['denise'], dad: 'forte', twin: 'kiana' },
+  { id: 'amara', name: 'Kasey', last: 'Forte-Lyman', gender: 'f', stage: 'baby', home: 'apt_deandre', parents: ['deandre', 'kiara'] },
   { id: 'dino', name: 'Dino', last: 'Lyman', gender: 'm', stage: 'child', home: 'dion', body: 'dino', parents: ['dion', 'dina'] },
   { id: 'stephanie', name: 'S.T.E.P.H.A.N.I.E.', gender: 'f', stage: 'youngadult', persona: 'stephanie', home: 'mansion', body: 'stephanie', last: 'Lyman', parents: ['elisa', 'mook'] },
   // Dec 11 canon (worker #405-408's family.js): Malaysia is her girlfriend, living with her in the mansion
   { id: 'malaysia', name: 'Malaysia', gender: 'f', stage: 'youngadult', home: 'mansion' },
-  // The rest of the two families (his notes of 2026-12-17; in the game's family from 2026-12-22). Koby's four have their apartment since 2026-12-24;
+  // The rest of the two families (his notes of 2026-12-17; in the game's family from 2026-12-22). Kobe's four have their apartment since 2026-12-24;
   // nobody of these walks around without the face he wants (FACELESS): that is the people stage.
-  { id: 'koby', name: 'Koby', last: 'Lyman', gender: 'm', stage: 'adult', home: 'apt_koby', sibs: ['dion'] },
-  { id: 'india', name: 'India', gender: 'f', stage: 'youngadult', home: 'apt_koby' },
-  // India's little sister, 18, lives with them (owner, 2026-12-22). Imani is a placeholder name he can change.
-  { id: 'imani', name: 'Imani', gender: 'f', stage: 'teen', day: 5.4, home: 'apt_koby', sibs: ['india'] },
+  { id: 'koby', name: 'Kobe', last: 'Lyman', gender: 'm', stage: 'adult', home: 'apt_koby', sibs: ['dion'] },
+  { id: 'india', name: 'India', last: 'Livingston', gender: 'f', stage: 'youngadult', home: 'apt_koby' },
+  // India's little sister, 18, lives with them (owner, 2026-12-22). Liz is a placeholder name he can change.
+  { id: 'imani', name: 'Liz', last: 'Livingston', gender: 'f', stage: 'teen', day: 5.4, home: 'apt_koby', sibs: ['india'] },
   { id: 'isaiah', name: 'Isaiah', last: 'Lyman', gender: 'm', stage: 'toddler', home: 'apt_koby', parents: ['koby', 'india'] },
   { id: 'mook', name: 'Marcus "Mook" Reynolds', last: 'Reynolds', gender: 'm', stage: 'adult' },
-  { id: 'denise', name: 'Denise Carter', last: 'Carter', gender: 'f', stage: 'adult' },
-  { id: 'kiana', name: 'Kiana', last: 'Carter', gender: 'f', stage: 'youngadult', parents: ['denise'] },
+  { id: 'denise', name: 'Millie Cortes', last: 'Cortes', gender: 'f', stage: 'adult' },
+  { id: 'kiana', name: 'Tayran', last: 'Forte', gender: 'f', stage: 'youngadult', parents: ['denise'], dad: 'forte', twin: 'kiara' },
+  // Owner, 2026-12-25 (names and new people). The twins share a father; Hande, their baby sister, has another one (`dad` tells full from half).
+  { id: 'hande', name: 'Hande', last: 'Cortes', gender: 'f', stage: 'teen', parents: ['denise'], dad: 'other' },
+  // Marceline is a vampire; Tala is her daughter, not by blood, and not a vampire yet; Marceline turned Prisha. The rest of her crew has no names yet.
+  { id: 'marceline', name: 'Marceline', last: 'Abadeer', gender: 'f', stage: 'adult', vampire: true },
+  { id: 'tala', name: 'Tala', last: 'Abadeer', gender: 'f', stage: 'teen', parents: ['marceline'], adopted: true },
+  { id: 'prisha', name: 'Prisha', gender: 'f', stage: 'youngadult', vampire: true, turnedBy: 'marceline' },
+  // Joaquin produces at Dion's record label. Alysha is his daughter with Rubi Rose; Caitlyn, his wife, doesn't know (HUSH).
+  { id: 'joaquin', name: 'Joaquin', last: 'le Chien', gender: 'm', stage: 'adult', work: 'Producer at Dion’s record label' },
+  { id: 'caitlyn', name: 'Caitlyn', last: 'le Chien', gender: 'f', stage: 'adult' },
+  { id: 'rubi', name: 'Rubi', last: 'Rose', gender: 'f', stage: 'adult' },
+  { id: 'alysha', name: 'Alysha', last: 'Rose', gender: 'f', stage: 'child', parents: ['joaquin', 'rubi'] },
 ];
-// Dion is married to both (owner, 2026-12-11: "a three-way relationship"); Elisa and Dina are each other's sister-wives.
-// Elisa and Dina are partners in it too (living together; married to Dion, not to each other).
-// A body for someone with no photo of their own (Kiara, babies grown up, anyone he creates): a Create-A-SIM body built on a real
+// Dion is married to both (owner, 2026-12-11: "a three-way relationship"); Joanne and Dina are each other's sister-wives.
+// Joanne and Dina are partners in it too (living together; married to Dion, not to each other).
+// A body for someone with no photo of their own (Payton, babies grown up, anyone he creates): a Create-A-SIM body built on a real
 // photo body of the right kind (a man's for a man, a boy's for a boy), with their own skin, hair and build, picked once from their
 // id so they always look the same on every device. Never a block figure (owner, 2026-12-17: "no blocks and cylinders at all").
 // A person can carry their own Create-A-SIM look (p.look, from the creator) which wins.
@@ -119,13 +130,19 @@ export function lookSpec(p) {
     clothes, layers: look.layers || [], created: 1, edited: 1 });
 }
 
-const CANON_BONDS = [['dion', 'elisa', 'married'], ['dion', 'dina', 'married'], ['elisa', 'dina', 'steady'], ['stephanie', 'malaysia', 'steady'], ['deandre', 'kiara', 'steady'], ['koby', 'india', 'steady']];
+const CANON_BONDS = [['dion', 'elisa', 'married'], ['dion', 'dina', 'married'], ['elisa', 'dina', 'steady'], ['stephanie', 'malaysia', 'steady'], ['deandre', 'kiara', 'steady'], ['koby', 'india', 'steady'], ['joaquin', 'caitlyn', 'married']];
+// What somebody has not been told: playing as them, the game never shows that these two have anything to do with each other.
+export const HUSH = { caitlyn: [['joaquin', 'rubi'], ['joaquin', 'alysha'], ['caitlyn', 'alysha'], ['caitlyn', 'rubi']] };
+export const hushed = (viewer, a, b) => (HUSH[viewer] || []).some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 // Households, like The Sims (owner, 2026-12-17): who lives together, by `home`. Names for the canon homes; a household he makes
 // gets its own entry in s.households.
-export const HOUSEHOLD_NAMES = { tarell: 'The Burrus household', dion: "Dion's household", apt_deandre: "DeAndre's household", apt_koby: "Koby's household", mansion: "S.T.E.P.H.A.N.I.E.'s household" };
+export const HOUSEHOLD_NAMES = { tarell: 'The Burrus household', dion: "Dion's household", apt_deandre: "DeAndre's household", apt_koby: "Kobe's household", mansion: "S.T.E.P.H.A.N.I.E.'s household" };
 const HOUSEHOLD_ORDER = ['tarell', 'dion', 'apt_deandre', 'apt_koby', 'mansion'];
-export const FACELESS = new Set(['koby', 'india', 'imani', 'isaiah', 'mook', 'denise', 'kiana']);
-export const CANON_V = 6;
+export const FACELESS = new Set(['koby', 'india', 'imani', 'isaiah', 'mook', 'denise', 'kiana', 'hande', 'marceline', 'tala', 'prisha', 'joaquin', 'caitlyn', 'rubi', 'alysha']);
+export const CANON_V = 7;
+// the names before 2026-12-25: a save that still has the old one gets the new one; a name he typed himself stays
+const OLD_NAMES = { kiara: ['Kiara', 'Carter'], amara: ['Amara', ''], kiana: ['Kiana', 'Carter'], denise: ['Denise Carter', 'Carter'], koby: ['Koby', 'Lyman'], imani: ['Imani', ''], india: ['India', ''], elisa: ['Elisa', 'Lyman'] };
+const FACTS = ['dad', 'twin', 'adopted', 'vampire', 'turnedBy', 'work'];
 export const BOND_STAGES = ['none', 'dating', 'steady', 'engaged', 'married'];
 const BOND_LABEL = { none: '', dating: 'Dating', steady: 'Going steady', engaged: 'Engaged', married: 'Married' };
 
@@ -243,7 +260,7 @@ export function blankSim(now = Date.now()) {
 function mkPerson(p, now) {
   const st = STAGES.find((s) => s.id === p.stage) || STAGES[4];
   return { id: p.id, name: p.name, gender: p.gender, stage: st.id, stageDay: p.day != null ? p.day : Math.floor(st.days === Infinity ? 0 : st.days / 3), bornAt: now,
-    parents: p.parents || [], ...(p.sibs ? { sibs: p.sibs } : {}), ...(p.last ? { last: p.last } : {}), home: p.home || null, body: p.body || null, persona: p.persona || null, playable: !!p.playable,
+    parents: p.parents || [], ...(p.sibs ? { sibs: p.sibs } : {}), ...(p.last ? { last: p.last } : {}), ...Object.fromEntries(FACTS.filter((k) => p[k]).map((k) => [k, p[k]])), home: p.home || null, body: p.body || null, persona: p.persona || null, playable: !!p.playable,
     skills: {}, kid: STAGE_IDS.indexOf(st.id) <= 2 ? { fed: 80, homework: 0, grade: 'C' } : null, canon: p.canon !== false };
 }
 
@@ -263,7 +280,7 @@ export function ensureSim(s, now = Date.now()) {
   out.households = s.households && typeof s.households === 'object' && !Array.isArray(s.households) ? { ...s.households } : {};
   // what stands on each suburb lot (build mode, buildmode.js): {lotKey: {design, seed} | null for bulldozed}; a missing key = the street's own home
   out.lots = s.lots && typeof s.lots === 'object' && !Array.isArray(s.lots) ? { ...s.lots } : {};
-  // canon 2 (2026-12-17): DeAndre is a young adult in his own apartment with Kiara and their baby, Amara. An older save had him as
+  // canon 2 (2026-12-17): DeAndre is a young adult in his own apartment with Payton and their baby, Kasey. An older save had him as
   // a teen in Dion's house: he grows up and moves out once; whatever happened to him since (a later move, a job) is kept.
   if ((Number(s.canonV) || 1) < 2) {
     const d = out.people.deandre;
@@ -278,10 +295,14 @@ export function ensureSim(s, now = Date.now()) {
   }
   // canon 4 (2026-12-17): his name in the game is Tarell (Burrus); only the office personas call him Mr. Burrus
   if ((Number(s.canonV) || 1) < 4) { const t = out.people.tarell; if (t && (!t.name || t.name === 'Mr. Burrus' || t.name === 'Tarell')) { t.name = 'Tarell Burrus'; t.first = 'Tarell'; t.last = 'Burrus'; } }
-  // canon 5 (2026-12-22): the Lymans, Koby's family, Mook, and Kiara's twin and mom are on the tree; Stephanie holds a doctorate
+  // canon 5 (2026-12-22): the Lymans, Kobe's family, Mook, and Payton's twin and mom are on the tree; Stephanie holds a doctorate
   if ((Number(s.canonV) || 1) < 5) for (const c of CANON) { const p = out.people[c.id]; if (!p) continue; if (c.last && !p.last) p.last = c.last; if (c.parents) p.parents = [...new Set([...p.parents, ...c.parents])].slice(0, 2); }
-  // canon 6 (2026-12-24): Koby, India, Imani and Isaiah live in their apartment downtown; whoever has moved somewhere since stays there
+  // canon 6 (2026-12-24): Kobe, India, Liz and Isaiah live in their apartment downtown; whoever has moved somewhere since stays there
   if ((Number(s.canonV) || 1) < 6) for (const id of ['koby', 'india', 'imani', 'isaiah']) { const p = out.people[id]; if (p && !p.home) p.home = 'apt_koby'; }
+  // canon 7 (2026-12-25): his new names, and what the tree needs to tell a twin from a half-sister
+  if ((Number(s.canonV) || 1) < 7) for (const c of CANON) { const p = out.people[c.id], old = OLD_NAMES[c.id]; if (!p) continue;
+    if (old && p.name === old[0]) { p.name = c.name; if (c.last && (p.last || '') === old[1] || c.last && !p.last) p.last = c.last; }
+    for (const k of FACTS) if (c[k] && p[k] == null) p[k] = c[k]; }
   out.study = s.study && typeof s.study === 'object' && !Array.isArray(s.study) ? { ...s.study } : {};
   if (!out.study.stephanie) out.study.stephanie = { ...b.study.stephanie };
   out.canonV = Math.max(Number(s.canonV) || 1, CANON_V);
@@ -362,10 +383,10 @@ export class Sim {
   // Someone's family: everyone joined to them by blood (parents, children, siblings and on out) or by a partner they're married to
   // or together with, and those people's families, so the tree he sees while playing as someone is that person's family only
   // (owner, 2026-12-17: "the only family tree it should show is… if I'm playing as that character, that person's family tree").
-  // brothers and sisters: a shared parent, or named as such when their parents aren't on record (Dion and Koby)
+  // brothers and sisters: a shared parent, or named as such when their parents aren't on record (Dion and Kobe)
   sibs(id) { const p = this.person(id); if (!p) return []; return Object.values(this.s.people).filter((q) => q.id !== id && ((q.sibs || []).includes(id) || (p.sibs || []).includes(q.id) || (p.parents || []).some((x) => (q.parents || []).includes(x)))).map((q) => q.id); }
   // how they get along with their own people, closest first
-  ties(id) { return tiesOf(id).filter((t) => this.person(t.id)).map((t) => ({ ...t, name: this.name(t.id), rel: this.relation(t.id, id) })); }
+  ties(id) { return tiesOf(id).filter((t) => this.person(t.id) && !hushed(this.me, id, t.id)).map((t) => ({ ...t, name: this.name(t.id), rel: this.relation(t.id, id) })); }
   familyOf(id) {
     const seen = new Set(); if (!this.person(id)) return seen;
     const kids = {}; for (const p of Object.values(this.s.people)) for (const par of p.parents || []) (kids[par] = kids[par] || []).push(p.id);
@@ -374,7 +395,7 @@ export class Sim {
     const q = [id];
     while (q.length) {
       const x = q.shift(); if (seen.has(x) || !this.person(x)) continue; seen.add(x);
-      for (const y of [...(this.person(x).parents || []), ...(kids[x] || []), ...(partners[x] || []), ...this.sibs(x)]) if (!seen.has(y)) q.push(y);
+      for (const y of [...(this.person(x).parents || []), ...(kids[x] || []), ...(partners[x] || []), ...this.sibs(x)]) if (!seen.has(y) && !hushed(this.me, x, y)) q.push(y);
     }
     return seen;
   }
@@ -397,7 +418,7 @@ export class Sim {
     const d = this.debtState(who); if (L.minCredit && d.credit < L.minCredit) return { ok: false, text: `The bank turned you down: credit score ${this.credit(who)} (needs ${L.minCredit}).` };
     const room = this.loanRoom(who, kind); if (amount > room) return { ok: false, text: room ? `${L.label}: you can borrow up to $${room} right now.` : `${L.label}: no room left.` };
     this.addLoan(who, kind, amount, 'borrowed'); this.pay(who, amount); if (kind === 'shark') this.stat(who, 'sharkLoans');
-    const text = this.note(`💳 ${L.label}: borrowed $${amount}. ${kind === 'shark' ? 'Koby\'s crew expects it back, with interest (4% a day).' : `Interest ${(L.rate * 100).toFixed(1)}% a day.`}`, who);
+    const text = this.note(`💳 ${L.label}: borrowed $${amount}. ${kind === 'shark' ? 'Kobe\'s crew expects it back, with interest (4% a day).' : `Interest ${(L.rate * 100).toFixed(1)}% a day.`}`, who);
     this.save(); return { ok: true, text }; }
   repay(loanId, amount) { const who = this.me, d = this.debtState(who), l = d.loans.find((x) => x.id === loanId); if (!l) return { ok: false, text: 'No such loan.' };
     const want = amount === 'all' ? l.balance : Math.round(Number(amount) || 0), pay = Math.min(want, l.balance, this.cash(who));
@@ -416,7 +437,7 @@ export class Sim {
       const due = Math.min(l.balance, Math.max(L.floor, Math.round(l.balance * L.min)));
       if (this.cash(who) >= due) { this.pay(who, -due); l.balance -= due; l.missed = 0; d.credit = Math.min(850, d.credit + 1); }
       else { l.missed = (l.missed || 0) + 1; d.credit = Math.max(300, d.credit - (l.kind === 'shark' ? 0 : 20));
-        if (l.missed >= 3) { if (l.kind === 'shark') { out.push(this.note(`🚪 Koby's crew came by about the $${l.balance} you owe them. Pay it back soon.`, who)); this.stat(who, 'sharkVisits'); const st = this.s.street[who]; if (st) st.rep = Math.max(0, (st.rep || 0) - 5); }
+        if (l.missed >= 3) { if (l.kind === 'shark') { out.push(this.note(`🚪 Kobe's crew came by about the $${l.balance} you owe them. Pay it back soon.`, who)); this.stat(who, 'sharkVisits'); const st = this.s.street[who]; if (st) st.rep = Math.max(0, (st.rep || 0) - 5); }
           else out.push(this.note(`📞 Collections: ${LOANS[l.kind].label.toLowerCase()} is ${l.missed} payments behind ($${l.balance}). Credit score ${Math.round(d.credit)}.`, who));
           if (this.life.s.chars[who]) this.life.addMoodlet('collectors', who); }
         else out.push(this.note(`⚠️ Missed a $${due} payment on the ${LOANS[l.kind].label.toLowerCase()}. Credit score ${Math.round(d.credit)}.`, who)); } }
@@ -472,7 +493,7 @@ export class Sim {
           if (this.rand() < (SECRET_ODDS[sc.what] || .12) * days) out.push(this.caught(sc.who, sc.partner, sc.what, sc.with)); else if (now - sc.t < 14 * DAY) keep.push(sc); }
         this.s.secrets = keep;
         const ppl = Object.values(this.s.people).map((p) => ({ id: p.id, name: p.name, playable: p.playable, adult: canRomance(p) }));
-        for (const line of npcLoveDay(ppl, this.s.bonds, key2, this.rand, now).slice(0, 3)) out.push(this.note(line));
+        for (const line of npcLoveDay(ppl, this.s.bonds, key2, this.rand, now, (a, b) => this.related(a, b)).slice(0, 3)) out.push(this.note(line));
       }
       this.s.loveDay = day;
     }
@@ -855,12 +876,13 @@ export class Sim {
   }
   // How someone is related to someone else, in words (for the tree's cards): "stepdad", "stepbrother", "mother", ...
   relation(of, to) {
-    const A = this.person(of), B = this.person(to); if (!A || !B || of === to) return '';
+    const A = this.person(of), B = this.person(to); if (!A || !B || of === to || hushed(this.me, of, to)) return '';
     const par = (p) => p.parents || [], gend = (p, m, f, x) => p.gender === 'm' ? m : p.gender === 'f' ? f : x;
     if (par(B).includes(of)) return gend(A, 'father', 'mother', 'parent');
     if (par(A).includes(to)) return gend(A, 'son', 'daughter', 'child');
     const shared = par(A).filter((x) => par(B).includes(x));
-    if (shared.length) return shared.length >= Math.max(par(A).length, par(B).length) ? gend(A, 'brother', 'sister', 'sibling') : gend(A, 'half-brother', 'half-sister', 'half-sibling');
+    if (shared.length && A.twin === to) return gend(A, 'twin brother', 'twin sister', 'twin');
+    if (shared.length) return !(A.dad && B.dad && A.dad !== B.dad) && shared.length >= Math.max(par(A).length, par(B).length) ? gend(A, 'brother', 'sister', 'sibling') : gend(A, 'half-brother', 'half-sister', 'half-sibling');
     const bd = this.s.bonds[key2(of, to)];
     if (bd && bd.stage === 'married') return gend(A, 'husband', 'wife', 'spouse');
     if (bd && bd.stage === 'engaged') return gend(A, 'fiancé', 'fiancée', 'fiancé');

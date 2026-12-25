@@ -24,7 +24,7 @@ import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from '.
 import {AREAS,AREA_IDS,areaAt,areaNear,areaOfPos,AreaSplit,DRAWN,areasRound,boxDist,APART,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
 import {WorldMap} from './worldMap.js';import {AreaMap} from './areaMap.js';import {MiniMap} from './miniMap.js';import {SparPlay,YARD} from './sparPlay.js';import {LatveriaFolk} from './latveriaFolk.js';import {TourPlay} from './tourPlay.js';import * as PLAN from './worldPlan.js';
 import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
-import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {LabScene} from './labScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard,bodySpec} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
+import {propDetail,propStats,PLACED} from './estateProps.js';import {KitchenScene} from './kitchenScene.js';import {LabScene} from './labScene.js';import {makeCooking} from './cooking.js';import {GroceryList} from './groceryUI.js';import {Neighbors,yard,bodySpec} from './neighbors.js';import {Venues} from './venues.js';import {venue,venueAt,venueLights,venueProps} from './venueSites.js';import {Doer,seatForTv,seatsOf} from './doing.js';import {TVs,CHANNELS,GAME} from './tv.js';import {HomeLife,freeSeat,AUTONOMY} from './homeLife.js';import {HouseholdBar} from './householdBar.js';import {BuildMode} from './buildmode.js';   // the Suburbs' build mode: place homes from the gallery or bulldoze lots
 import {FACELESS,STAGES,lookSpec} from './sim.js';
 import * as DEG from './degrees.js';
 import {VEH_GLB} from './vehicleCatalog.js';
@@ -432,7 +432,7 @@ function robotAt(id,start,opt){return new Butler({scene,homes,P,busy:()=>busy||!
     sink:f=>{const u=amen.spots.find(q=>q.area==='home:'+id&&q.floor===f&&(q.use==='fridge'||q.use==='dnbar'||q.use==='sink'));return u?u.go:null;}},id,start,opt);}
 function dionTick(dt){homes.dion.tick(dt);if(!cook||!play)return;if(!butler){butler=robotAt('dion',homes.dion.at('butler'));bots.set('dion',butler);}
   if((shopT-=dt)<=0){shopT=2;for(const e of Robots.tickShop(play.sim))if(e.to===life.s.player)status(e.text,5200);
-    for(const id of ['tarell','dion','mansion'])for(const [i,o] of Robots.robotsIn(play.sim,id).entries())if(!bots.has(o.id)){const h=homes[id],d=h.spawn,q=h.floors[d.floor||0].nav.nearest(d.x+1.2+i*.9,d.z+.8,8)||[d.x,d.z],m=Robots.model(o.model);bots.set(o.id,robotAt(id,{x:q[0],z:q[1],floor:d.floor||0},{can:m&&m.can,finish:Robots.finish(o.finish)}));}}
+    for(const id of ['tarell','dion','mansion',...Object.keys(APTS)])for(const [i,o] of homes[id]?Robots.robotsIn(play.sim,id).entries():[])if(!bots.has(o.id)){const h=homes[id],up=APTS[id]&&h.at(APTS[id].owner),d=up?{...up,floor:1}:h.spawn,q=h.floors[d.floor||0].nav.nearest(d.x+1.2+i*.9,d.z+.8,8)||[d.x,d.z],m=Robots.model(o.model);bots.set(o.id,robotAt(id,{x:q[0],z:q[1],floor:d.floor||0},{can:m&&m.can,finish:Robots.finish(o.finish)}));}}
   for(const b of bots.values())b.tick(dt);}
 // buying one from her, face to face: which, what color, paid
 function robotShop(){const s=play.sim,me=life.s.player,list=()=>[...Robots.offers().map(m=>({label:'🤖 '+m.label,k:'m:'+m.id})),{label:'Not today',end:true}];let pick=null;
@@ -839,26 +839,65 @@ const meAct={got:false,seat:null,
   sit(seat){P.path=null;P.onArrive=null;P.x=seat.x;P.z=seat.z;P.yaw=seat.yaw;P.lift=0;P.act={sit:true,use:'job',game:!!seat.game};meAct.seat=seat;},
   stand(){const s=meAct.seat;P.act=null;P.lift=0;stopAct(player);if(s&&s.front){P.x=s.front[0];P.z=s.front[1];}meAct.seat=null;},
   seated:()=>!!meAct.seat,
+  place(sp){P.path=null;P.onArrive=null;P.x=sp.x;P.z=sp.z;if(sp.yaw!=null)P.yaw=sp.yaw;P.act={use:'job'};meAct.seat={front:sp.front};},
+  hide(v){if(v)P.act={hide:true,use:'job'};else if(P.act&&P.act.hide)P.act={use:'job'};},
   lie(sp){P.path=null;P.onArrive=null;P.x=sp.x;P.z=sp.z;P.yaw=sp.yaw;P.lift=sp.lift||.42;P.act={use:'job'};playAct(player,'lie',9999);meAct.seat={front:sp.front};},
   act(k,secs){playAct(player,k,secs||3);},stopAct(){stopAct(player);},
   fill(rates,h){const d={};for(const k in rates)d[k]=rates[k]*h;life.fill(d,null);},
   say(t){status(t,2600);},
   busy:()=>busy||socialBusy||!!P.climb};
 meAct.arrivedFlag=()=>{if(meAct.got)return true;if(!P.path&&!P.onArrive&&!P.climb){meAct.got=true;return true;}return false;};
-const doer=new Doer(meAct,{onChange:()=>drawQueue()});
+// everybody in the house has a queue of their own (homeLife.js): `doer` is always the queue of whoever he's playing
+const NOT_HOMES=new Set(['nb','vn','garage']);let hl=null;
+const hlHere=()=>P.mode==='home'&&!NOT_HOMES.has(P.home)&&!!home&&!(hb&&hb.on);
+const homeOfMe=()=>((play&&play.sim&&play.sim.person(life.s.player))||{}).home||(life.s.player==='dion'?'dion':'tarell');
+const memberOf=id=>play&&play.members?play.members.find(m=>m.id===id&&m.home===P.home&&m.inside&&!m.missing):null;
+const charHome=id=>{const p=posFor(id);return p.mode==='home'&&p.home===P.home;};
+function hlFolk(){const out=[];if(!play)return out;for(const m of play.members){if(m.home!==P.home||!m.inside||m.missing||m.id===life.s.player)continue;const p=play.sim.person(m.id)||{};
+    out.push({id:m.id,stage:p.stage||'adult',x:m.x,z:m.z,yaw:m.yaw,fl:play.floorOf(m),fig:m.fig,moved:!!m.moved,held:!!m.talkingTo||!!(convo&&convo.ent===m)});m.moved=false;}
+  for(const id of others()){if(!charHome(id)||!figs[id])continue;const p=posFor(id);out.push({id,stage:((play.sim.person(id))||{}).stage||'adult',x:p.x,z:p.z,yaw:p.yaw||0,fl:p.floor||0,fig:figs[id],held:!!(convo&&convo.ent===charG[id])});}
+  return out;}
+// where a body has got to goes back to the world: the family's own figure, or Tarell's / Dion's; and where they are, for the save and for switching to them
+function hlPut(id,b,dt){const f=b.fig;if(!f)return;const m=memberOf(id);if(m){m.x=b.x;m.z=b.z;m.yaw=b.yaw;m.y=b.y;m.fl=b.fl;m.path=null;}
+  life.charOf(id).pos={map:MAP_V,mode:'home',x:b.x,z:b.z,yaw:b.yaw,home:P.home,floor:b.fl};
+  const h=kscene.holding(f),want=h&&h.hands==='both'?(b.moving?'carry':'holdout'):null,cur=f.userData.act;
+  if(want){if(!cur||cur.key!==want&&cur.key!=='eat')playAct(f,want,9999);}else if(cur&&(cur.key==='carry'||cur.key==='holdout'))stopAct(f);
+  f.visible=!b.hide&&(!home.floors||viewFl()===b.fl||!!b.climb&&b.y<viewY()+.5);f.position.set(b.x,b.y+(b.lift||0),b.z);f.rotation.y=b.yaw;if(!f.visible)return;
+  const q={moving:b.moving,speed:1.35,sit:!b.moving&&b.sit,typing:b.game,talk:!b.moving&&!b.sit&&!!(convo&&convo.id===id&&dlgOpen),gesture:b.moving||b.sit?null:gesturePose(b.gesture||(m||charG[id]||{}).gesture)};
+  if(m)play.poseMember(m,q,dt);else if(f.userData.setPose)f.userData.setPose(q,dt);}
+const bedSpots=()=>{const out=[];for(const r of PLACED){if(!r.o||!/bed(_|$|[0-9])|bunk|crib/i.test(r.key)||/bedside|bench|crib/i.test(r.key))continue;const fl=home.floors?home.floors.findIndex(f=>Math.abs(f.y-r.y)<.5):0;if(fl<0)continue;
+    if(!r.bedBox){r.o.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(r.o);if(!isFinite(b.max.y)||b.max.x-b.min.x<.7||b.max.z-b.min.z<.7)continue;r.bedBox=[b.min.x,0,b.min.z,b.max.x,Math.min(.75,b.max.y-r.y),b.max.z];}
+    const b=r.bedBox,x=(b[0]+b[3])/2,z=(b[2]+b[5])/2;if(home.bed&&Math.hypot(home.bed.x-x,home.bed.z-z)<1&&(home.bed.floor||0)===fl)continue;const nav=home.floors?home.floors[fl].nav:home.nav;
+    let go=null;for(const p of [[b[0]-.45,z],[b[3]+.45,z],[x,b[2]-.45],[x,b[5]+.45]])if(nav.at(p[0],p[1])){go=p;break;}if(go)out.push({k:'bed',x,z,fl,go,box:b,name:'Bed'});}return out;};
+hl=new HomeLife({life,P,meAct,tvs,USES,playAct:(f,k,s)=>playAct(f,k,s),stopAct:f=>stopAct(f),nameOf:id=>nameOf(id),
+  onQueue:id=>{if(id===life.s.player)drawQueue();},place:()=>P.mode==='home'?'home:'+P.home:P.mode+':'+area,atHome:hlHere,atOwnHome:()=>P.home===homeOfMe(),home:()=>home,folk:hlFolk,put:hlPut,hour:()=>sky.hour,
+  stageOf:id=>((play&&play.sim&&play.sim.person(id))||{}).stage||'adult',figOf:id=>id===life.s.player?player:(memberOf(id)||{}).fig||figs[id]||null,
+  changeBody:(from,to)=>{if(!from||!to||from===to)return;to.userData.act=from.userData.act?{...from.userData.act}:null;from.userData.act=null;kscene.rekey(from,to);},
+  fixtures:()=>{const n=home.floors?home.floors.length:1,out=[];for(let f=0;f<n;f++)for(const it of interactables(f))if((it.k==='use'||it.k==='bed'||it.k==='pc')&&it.go)out.push({...it,fl:f});return[...out,...bedSpots()];},
+  idle:()=>!busy&&!P.path&&!P.act&&!P.climb&&!dlgOpen&&!pie.open&&!convo&&!socialBusy&&!drive.driving&&!(P.padMove&&P.padMove.t>0)&&!padLayers().some(shown),
+  jobs:{tv:(it,ch)=>tvJob(it,ch),couch:(it,k)=>couchJob(it,k),use:(it,k)=>fixtureJob(it,k)},cook:id=>cookOf(id)});
+const doer=new Proxy({},{get:(_,k)=>{const d=hl.doer(life.s.player),v=d[k];return typeof v==='function'?v.bind(d):v;},set:(_,k,v)=>{hl.doer(life.s.player)[k]=v;return true;}});
 // ---- the kitchen (kitchen.js books, kitchenScene.js things, cooking.js jobs; owner 2026-12-21): groceries into the fridge, only
 // cook what's there, see every step, meals for 1-8, leftovers into the fridge, dirty plates to the sink
 const kscene=new KitchenScene(scene),groceries=new GroceryList();
-const cook=makeCooking({life,P,kscene,doer,status:(t,ms)=>status(t,ms),later,player:()=>player,area:()=>area,
+// each person cooks with their own hands in the one kitchen (the same dish on the counter, the same chairs and dirty plates)
+const kitchenShared={out:{dish:null,dirty:[]},takenSeats:new Set()},cooks=new Map();
+const isMe=id=>life.s.player===id,bodyNow=id=>isMe(id)?P:hl.mind(id).b;
+const personP=id=>new Proxy({},{get:(_,k)=>k==='mode'||k==='home'?P[k]:bodyNow(id)[k],set:(_,k,v)=>{bodyNow(id)[k]=v;return true;}});
+const personLife=id=>({get s(){return life.s;},who:{get name(){return nameOf(id);}},fill:(d,m)=>{life.charOf(id);life.fill(d,m,isMe(id)?null:id);},addMoodlet:k=>life.addMoodlet(k,isMe(id)?undefined:id),save:()=>life.save()});
+const navOfPerson=id=>isMe(id)?navFor():hl.nav(hl.mind(id).b.fl),floorOfPerson=id=>isMe(id)?(home&&home.floor)||0:hl.mind(id).b.fl;
+const cookOf=id=>{let k=cooks.get(id);if(!k)cooks.set(id,k=makeCook(id));return k;};
+const cook=new Proxy({},{get:(_,k)=>cookOf(life.s.player)[k]});
+const makeCook=id=>makeCooking({life:personLife(id),P:personP(id),shared:kitchenShared,callToMeal:(D,asked)=>hlHere()?hl.callToMeal(D,asked):0,kscene,doer:hl.doer(id),status:(t,ms)=>{if(isMe(id))status(t,ms);},later,player:()=>hl.c.figOf(id),area:()=>area,
   floorY:o=>o&&o.y!=null&&o.fl==null&&o.floor==null&&!o.go?o.y:spotFloorY(o||{}),placed:()=>PLACED,
   near:(it,use,r)=>{let b=null,bd=r;for(const f of amen.here(P.mode,P.home,it.fl??it.floor??((home&&home.floor)||0))){if(f.use!==use)continue;const d=Math.hypot(f.x-it.x,f.z-it.z);if(d<bd){bd=d;b=f;}}return b;},
-  nearPoint:(p,use,r)=>{let b=null,bd=r;for(const f of amen.here(P.mode,P.home,home&&home.floor||0)){if(f.use!==use)continue;const d=Math.hypot(f.x-p.x,f.z-p.z);if(d<bd){bd=d;b=f;}}return b;},
+  nearPoint:(p,use,r)=>{let b=null,bd=r;for(const f of amen.here(P.mode,P.home,floorOfPerson(id))){if(f.use!==use)continue;const d=Math.hypot(f.x-p.x,f.z-p.z);if(d<bd){bd=d;b=f;}}return b;},
   topOf:o=>{if(!o)return null;const b=new THREE.Box3().setFromObject(o);return isFinite(b.max.y)?b.max.y:null;},
-  standNear:(x,z)=>{const n=navFor();if(!n)return null;for(const r of [.55,.7,.9])for(let k=0;k<8;k++){const a=k/8*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(n.at(px,pz))return[px,pz];}const q=n.nearest(x,z,3);return q?[q[0],q[1]]:null;},
+  standNear:(x,z)=>{const n=navOfPerson(id);if(!n)return null;for(const r of [.55,.7,.9])for(let k=0;k<8;k++){const a=k/8*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(n.at(px,pz))return[px,pz];}const q=n.nearest(x,z,3);return q?[q[0],q[1]]:null;},
   surface:(()=>{const rc=new THREE.Raycaster(),dn=new THREE.Vector3(0,-1,0),o=new THREE.Vector3();return(x,z,fl)=>{o.set(x,fl+1.5,z);rc.set(o,dn);rc.far=1.45;
-    const hits=[];scene.traverseVisible(m=>{if(m===player){return;}if(!m.isMesh||m.isSprite||m.isInstancedMesh&&!m.count)return;for(let k=m;k;k=k.parent)if(k===player||k.userData.prop&&/^kw_/.test(k.userData.prop))return;try{m.raycast(rc,hits);}catch(e){}});
+    const hits=[];const folk=new Set([player,...hlFolk().map(f=>f.fig)]);scene.traverseVisible(m=>{if(!m.isMesh||m.isSprite||m.isInstancedMesh&&!m.count)return;for(let k=m;k;k=k.parent)if(folk.has(k)||k.userData.prop&&/^kw_/.test(k.userData.prop))return;try{m.raycast(rc,hits);}catch(e){}});
     hits.sort((a,b)=>a.distance-b.distance);for(const h of hits){const y=h.point.y-fl;if(y>.6&&y<1.15)return h.point.y;}return null;};})(),   // the first worktop-height surface (shelves above skipped)
-  hour:()=>sky.hour,advance:m=>{if(!sky.real)sky.set(sky.hour+m/60);},reach:()=>{},
+  hour:()=>sky.hour,advance:m=>{if(isMe(id)&&!sky.real)sky.set(sky.hour+m/60);},reach:()=>{},
   playAct:(f,k,s)=>playAct(f,k,s),stopAct:f=>stopAct(f),pickGroceries:cb=>groceries.open(cb)});
 function kitchenMenu(it){const fr=objKind(it)==='fridge',items=fr?cook.fridgeItems(it):cook.stoveItems(it);
   const sp=screenOf(it.x,(it.box?Math.max(it.box[1],it.box[4])*.6:1.2)+itemFloor(it),it.z);pie.onClose=null;
@@ -890,32 +929,33 @@ function drawQueue(){const L=doer.list(),room=innerHeight<500?3:6;qEl.textConten
     b.append(ic,tx);b.addEventListener('pointerdown',e=>{e.stopPropagation();doer.cancel(j.id);});qEl.appendChild(b);});}
 // the couch that faces a TV, and its free seat
 function couchSpots(){return interactables().filter(i=>i.k==='use'&&(i.use==='nap'||i.use==='relax'));}
-function seatFor(tv){const sp=couchSpots().map(s=>({...s,floor:s.floor??s.fl??0}));return seatForTv({x:tv.x,z:tv.z,floor:tv.floor??tv.fl??0},sp,st=>householdSeated(st));}
-function householdSeated(st){return false;}
+function seatFor(tv,who=life.s.player){const fl=tv.floor??tv.fl??0,sp=(P.mode==='home'?interactables(fl).filter(i=>i.k==='use'&&(i.use==='nap'||i.use==='relax')):couchSpots()).map(s=>({...s,floor:s.floor??s.fl??0}));return seatForTv({x:tv.x,z:tv.z,floor:fl},sp,st=>hl.seatTaken(st,who));}
 // Watch TV / play games: to the TV's couch, sit, remote, on, watch until stopped or something else is lined up
 function tvJob(it,ch){const game=ch==='game',info=game?GAME:CHANNELS.find(c=>c.id===ch)||CHANNELS[0];
   return{key:'tv',label:game?'Video games':'TV: '+info.name,icon:game?'🎮':'📺',endless:true,tv:it,
-    run:function*(J){const p=seatFor(it);
-      if(p){const st=p.seat;yield {walk:st.front,floor:it.floor??it.fl};yield {face:[it.x,it.z]};
+    run:function*(J,a){const p=seatFor(it,a.id),chOf=()=>game?'game':info.id,done=()=>J.more||J.stopping||J.limit&&J.t>J.limit;
+      if(p){const st=p.seat;hl.keepSeat(a.id,st);yield {walk:st.front,floor:it.floor??it.fl};yield {face:[it.x,it.z]};
         try{yield {sit:{x:st.x,z:st.z,yaw:st.yaw,front:st.front,game}};
-          if(!tvs.isOn(it)){yield {wait:.6};tvs.turnOn(it,game?'game':info.id,spotFloorY(it));}else tvs.setChannel(it,game?'game':info.id);
-          J.watching=it;yield {say:life.who.name+(game?': playing video games.':': watching '+info.name+'.')};
-          yield {fill:game?{fun:55,energy:-4}:{fun:40,energy:3}};yield {until:()=>J.more||J.stopping};}
-        finally{J.watching=null;yield {fill:null};if(!game||true){tvs.turnOff(it);}yield {stand:true};life.addMoodlet&&life.addMoodlet(game?'gamed':'tv');life.save();}}
+          if(!tvs.isOn(it)){yield {wait:.6};if(!tvs.isOn(it))tvs.turnOn(it,chOf(),spotFloorY(it));}else if(a.me()&&!J.auto)tvs.setChannel(it,chOf());
+          J.watching=it;yield {say:a.name()+(game?': playing video games.':': watching '+info.name+'.')};
+          yield {fill:game?{fun:55,energy:-4}:{fun:40,energy:3}};yield {until:done};}
+        finally{J.watching=null;hl.keepSeat(a.id,null);yield {fill:null};if(!hl.watching(it,a.id))tvs.turnOff(it);yield {stand:true};a.moodlet(game?'gamed':'tv');life.save();}}
       else{// no couch faces this TV: he stands and watches from where you watch it
-        yield {walk:it.go,floor:it.floor??it.fl};yield {face:[it.x,it.z]};try{tvs.turnOn(it,game?'game':info.id,spotFloorY(it));J.watching=it;yield {fill:{fun:30}};yield {until:()=>J.more||J.stopping};}finally{J.watching=null;yield {fill:null};tvs.turnOff(it);}}}};}
+        yield {walk:it.go,floor:it.floor??it.fl};yield {face:[it.x,it.z]};try{if(!tvs.isOn(it))tvs.turnOn(it,chOf(),spotFloorY(it));else if(a.me()&&!J.auto)tvs.setChannel(it,chOf());J.watching=it;yield {fill:{fun:30}};yield {until:done};}finally{J.watching=null;yield {fill:null};if(!hl.watching(it,a.id))tvs.turnOff(it);}}}};}
 // the couch: sit (relax) or nap, until stopped
 function couchJob(it,key){const nap=key==='nap';return{key:'couch',label:nap?'Nap on the couch':'Sitting on the couch',icon:nap?'😴':'🛋',endless:true,
-  run:function*(J){const S=seatsOf({...it,box:it.box});if(!S.length){yield {walk:it.go};return;}
-    const st=S[Math.floor(S.length/2)];yield {walk:st.front,floor:it.floor??it.fl};yield {face:[st.x+Math.sin(st.yaw),st.z+Math.cos(st.yaw)]};
+  run:function*(J,a){const st=freeSeat(it,s=>hl.seatTaken(s,a.id)),done=()=>J.more||J.stopping||J.limit&&J.t>J.limit;if(!st){yield {say:'Every seat there is taken.'};return;}
+    hl.keepSeat(a.id,st);yield {walk:st.front,floor:it.floor??it.fl};yield {face:[st.x+Math.sin(st.yaw),st.z+Math.cos(st.yaw)]};
     try{if(nap){const b=it.box,len=Math.abs(b[3]-b[0])>Math.abs(b[5]-b[2]);yield {lie:{x:(b[0]+b[3])/2,z:(b[2]+b[5])/2,yaw:len?Math.PI/2:0,lift:.42,front:st.front}};yield {fill:{energy:35}};
-        yield {until:()=>J.more||J.stopping||life.me.needs.energy>=99};}
-      else{yield {sit:{x:st.x,z:st.z,yaw:st.yaw,front:st.front}};yield {fill:{energy:10,fun:10}};yield {until:()=>J.more||J.stopping};}}
-    finally{yield {fill:null};yield {stand:true};life.addMoodlet&&life.addMoodlet(nap?'napped':'relaxed');life.save();}}};}
+        yield {until:()=>done()||hl.needs(a.id).energy>=99};}
+      else{yield {sit:{x:st.x,z:st.z,yaw:st.yaw,front:st.front}};yield {fill:{energy:10,fun:10}};yield {until:done};}}
+    finally{hl.keepSeat(a.id,null);yield {fill:null};yield {stand:true};a.moodlet(nap?'napped':'relaxed');life.save();}}};}
 // anything else (toilet, shower, sink, fridge, stove, bed…): walks there and does it as before, queued
 function fixtureJob(it,key){const u=USES[key]||{};return{key,label:u.verb||u.name||key,icon:(u.menu||'').match(/^\p{Extended_Pictographic}/u)?.[0]||'✋',
   // the walk and the use are one step: he starts it the moment he arrives (no idle frame between)
-  run:function*(){if(offFloor(it.fl??it.floor)){yield {go:d=>goFloor(it.fl??it.floor,d)};}
+  run:function*(J,a){if(!a.me()||J.auto){yield* hl.use(J,a,it,key);return;}   // somebody else, or on their own: at its own pace, the clock doesn't jump
+    if(hl.taken(it,a.id)){yield {say:'Somebody is using the '+(it.name||'it').toLowerCase()+'. Waiting for it.'};yield {until:()=>!hl.taken(it,a.id),max:180};}
+    if(offFloor(it.fl??it.floor)){yield {go:d=>goFloor(it.fl??it.floor,d)};}
     yield {go:d=>{const use=()=>{useFixture(it,key,()=>{d();doer.tick(0,0);});if(!busy){d();}};
       if(it.k==='use'){const pa=routeTo(navFor(),P.x,P.z,it);if(!pa){status("Can't find a way to the "+(it.name||'it').toLowerCase()+' from here.');return false;}P.path=pa;P.arrived=false;P.onArrive=use;showRing(it.go[0],it.go[1]);return true;}
       return walkTo(it.go[0],it.go[1],use)||(status("Can't find a way there from here."),false);},max:900};}};}
@@ -1530,7 +1570,7 @@ function updateOther(dt){const me=life.s.player;if(cast)cast.tick(me);figFor(me)
   for(const id in figs)if(id!==me&&id!=='tarell'&&id!=='dion')figs[id].visible=false;
   // full detail up close, the light copy far away, for every played body (photo-built or Create-A-SIM)
   for(const id in figs){const f=figs[id],b=f.userData.rigged;if(b&&f.visible&&b.lod)b.lod(camera.position.distanceTo(f.position));}
-  for(const id of others()){const f=figs[id],pos=posFor(id);
+  for(const id of others()){if(hl.mind(id).here&&charHome(id))continue;const f=figs[id],pos=posFor(id);   // at home he lives his own life (homeLife.js draws him)
   const vis=pos.mode===P.mode&&(pos.mode!=='home'||pos.home===P.home)&&areaOfPos(pos)===area;f.visible=vis;if(!vis)continue;f.position.set(pos.x,yFor(pos.mode,pos.x,pos.z),pos.z);f.rotation.y=pos.yaw||0;f.userData.setPose({moving:false,gesture:gesturePose(charG[id].gesture)},dt);}}
 function pickOther(h){for(const id of others()){const pos=posFor(id);if(figs[id].visible&&Math.hypot(pos.x-h.x,pos.z-h.z)<1.4)return id;}return null;}
 function talkToChar(id){const pos=posFor(id),nm=nameOf(id);walkTo(pos.x,pos.z,()=>{P.yaw=Math.atan2(pos.x-P.x,pos.z-P.z);
@@ -1542,32 +1582,36 @@ function placeAs(pos){if(APTS[pos.home]&&pos.mode==='home')apts.build(pos.home);
 // a switch asked for while a loading screen or another switch is still going waits for it, then goes through (it used to be
 // dropped without a word: ▶ Play during a load did nothing)
 let switchWait=null;
-function switchPlayer(to){to=to||otherId();if(busy){clearTimeout(switchWait);switchWait=setTimeout(()=>switchPlayer(to),250);return;}switchWait=null;const from=life.s.player;if(to===from)return;
+function switchPlayer(to){to=to||otherId();if(busy||P.climb){clearTimeout(switchWait);switchWait=setTimeout(()=>switchPlayer(to),250);return;}switchWait=null;const from=life.s.player;if(to===from)return;
   if(!PLAYABLE[to]&&!(play&&play.sim.canPlay(to))){status(nameOf(to)+" can't be played.");return;}
   if(cast)cast.person(to);const tp=posFor(to),nm=nameOf(to);life.charOf(to).played=Date.now();
   // they're in another area: the loading screen, then play on as them where they are
-  if(areaOfPos(tp)!==area){life.charOf(from).pos=herePos();life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();
+  if(areaOfPos(tp)!==area){hl.park(from);life.charOf(from).pos=herePos();life.s.player=to;player=figFor(to);life.lastHour=null;life.touch();life.save(true);play.sim.save&&play.sim.save();drawQueue();
     return goArea({mode:tp.mode||'city',x:tp.x,z:tp.z,yaw:tp.yaw||0,home:tp.home,label:nm},{msg:'Now playing '+nm+'.'});}
   // the same place (the same house, the same floor plan, or the same part of the city): no black screen, the camera glides over to
   // them (placeCamera eases toward whoever he plays). What he was doing as the last one wraps up (doing.js: up off the couch, TV off).
   const same=(tp.mode||'city')===P.mode&&(P.mode!=='home'||tp.home===P.home)&&(P.mode!=='city'||Math.hypot(tp.x-P.x,tp.z-P.z)<120);
-  if(same){closeDialogue();if(selected)deselect();doer.clear();for(let i=0;i<40&&doer.busy;i++)doer.tick(.1);life.charOf(from).pos=herePos();
-    life.s.player=to;player=figFor(to);P.x=tp.x;P.z=tp.z;P.yaw=tp.yaw||0;P.path=null;P.onArrive=null;P.act=null;P.lift=0;
+  // in one house everybody keeps doing what they were doing (homeLife.js): only whose hands he holds changes
+  if(same&&hlHere()&&hl.mind(to).here){closeDialogue();if(selected)deselect();const S=hl.leave(from),fl=hl.mind(to).b.fl;if(hl.mind(to).b.climb){switchWait=setTimeout(()=>switchPlayer(to),250);return;}
+    life.charOf(from).pos=herePos();life.s.player=to;player=figFor(to);P.path=null;P.onArrive=null;play.syncHousehold();
+    if(home.setFloor&&fl!==(home.floor||0))home.setFloor(fl);hl.enter(from,S,to);life.lastHour=null;life.touch();life.save(true);drawQueue();status('Now playing '+nm+'.');return;}
+  if(same){closeDialogue();if(selected)deselect();hl.park(from);life.charOf(from).pos=herePos();
+    life.s.player=to;player=figFor(to);drawQueue();P.x=tp.x;P.z=tp.z;P.yaw=tp.yaw||0;P.path=null;P.onArrive=null;P.act=null;P.lift=0;
     if(P.mode==='home'&&home.setFloor&&(tp.floor||0)!==(home.floor||0))home.setFloor(tp.floor||0);{const nav=navFor(),nn=nav&&nav.nearest(P.x,P.z,30);if(nn){P.x=nn[0];P.z=nn[1];}}
     life.lastHour=null;life.touch();life.save(true);status('Now playing '+nm+'.');return;}
-  busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos=herePos();
-  fadeTo(1,450);later(()=>{life.s.player=to;player=figFor(to);placeAs(posFor(to));life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;status('Now playing '+nm+'.');},500);}
+  hl.park(from);busy=true;closeDialogue();if(selected)deselect();life.charOf(from).pos=herePos();
+  fadeTo(1,450);later(()=>{life.s.player=to;player=figFor(to);drawQueue();placeAs(posFor(to));life.lastHour=null;life.touch();life.save(true);fadeTo(0,600);busy=false;status('Now playing '+nm+'.');},500);}
 // the household along the bottom (householdBar.js): a tap plays that person
 const hhBar=new HouseholdBar({portrait:(id,done)=>portraitOf(id,done),onPick:id=>switchPlayer(id),members:()=>{if(!play||!play.sim)return[];const s=play.sim,me=life.s.player,hm=(s.person(me)||{}).home;
   const h=s.households().find(x=>x.id===hm);const ids=h?h.members.filter(id=>id===me||s.canPlay(id)):[me];if(!ids.includes(me))ids.unshift(me);
   return ids.map(id=>{const tp=id===me?null:posFor(id);let mood=null;try{const c=life.s.chars[id];mood=c?life.mood(id===me?undefined:id).look[1]||null:null;}catch(e){}
     return{id,name:nameOf(id),me:id===me,away:!!tp&&!((tp.mode||'city')===P.mode&&(P.mode!=='home'||tp.home===P.home)),mood};});}});
-const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,onSwitch:()=>play.ui.show('house'),mount:document.body});uiRef=ui;ui.smooth={list:()=>life.s.smooth||[],go:()=>smoothT.start(cam,$('where').textContent||area)};ui.gameCash=()=>play&&play.sim?play.sim.cash(life.s.player):0;if(early.length)ui.notify(early.splice(0));
+const ui=new LifeUI({api,life,PERSONAS,ORDER:['jarvis',...ORDER],toast,status,onSwitch:()=>play.ui.show('house'),mount:document.body});uiRef=ui;ui.autonomy={list:AUTONOMY,get:()=>hl.mode,set:id=>hl.setMode(id)};ui.smooth={list:()=>life.s.smooth||[],go:()=>smoothT.start(cam,$('where').textContent||area)};ui.gameCash=()=>play&&play.sim?play.sim.cash(life.s.player):0;if(early.length)ui.notify(early.splice(0));
 // the chat box beside a persona (talkbox.js); the phone's Messages opens it too, docked at the side
 talk=new TalkBox({onReply:(id,t)=>speaks(id,t),api,toast,status,names:id=>PERSONAS[id]||ROSTER[id]||{name:id,color:'#9fc3e6'},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}});
 ui.onCatch=id=>{ui.closePhone();crewPie(id);};ui.onTalk=id=>speakWith(id);   // the phone's Messages
-play=new LifePlay({toCell:h=>toCell(h),toMaternity:()=>toHospital(o=>o.birth,'👶 The birthing room, Empire General. Welcome to the world.'),driveAcross:ex=>driveAcross(ex),exits:[],act:(k,secs)=>{if(player)playAct(player,k,secs);},cam,scene,life,toast:status,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),wayTo:id=>wayTo(id),playAs:id=>switchPlayer(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
+play=new LifePlay({living:m=>m.kind!=='baby'&&hlHere()&&m.home===P.home&&m.inside&&hl.mind(m.id).here&&m.id!==life.s.player,toCell:h=>toCell(h),toMaternity:()=>toHospital(o=>o.birth,'👶 The birthing room, Empire General. Welcome to the world.'),driveAcross:ex=>driveAcross(ex),exits:[],act:(k,secs)=>{if(player)playAct(player,k,secs);},cam,scene,life,toast:status,fadeTo,later,sky,world,homes,places,P,area:()=>area,home:()=>home,groundY,areaAt,anims,labelSprite,camera,top:document.getElementById('top'),travel:id=>travel(id),wayTo:id=>wayTo(id),playAs:id=>switchPlayer(id),walkTo:(x,z,f,s)=>walkTo(x,z,f,s),dialog:(d,h)=>openDialogue(d,h),closeDialog:()=>closeDialogue()});
 // real bodies for Mr. Burrus and Dion (owner, 2026-12-22: "the rigged ones are fine… me as well for now"): the same Create-A-SIM body
 // the neighbours have, in their own colours (Dion heavyset), until each is rebuilt from photos at A.R.A.'s level
 const OWN_LOOK={tarell:{base:'deandre',colors:{skin:'#8a5a3a',hair:'#0e0b09',eyes:'#2a1a10'},body:{height:1.02,build:1.04,shoulderW:1.08}},
@@ -1580,7 +1624,7 @@ for(const [id,h] of Object.entries(homes))if(h.items||h.plan)try{new HomeLive({k
 play.sim.on(()=>{if(hb&&!hb.on)for(const h of Object.values(homes))if(h.edits)h.edits.sync();});
 hb=new HouseBuild({scene,camera,canvas,planeHit,rayAt,cam,P,sim:play.sim,home:()=>P.mode==='home'?home:null,walls:WALLS,toast:status,busy:()=>busy||!!socialBusy,onStart(){closeDialogue();if(pie.open)pie.close();P.path=null;P.onArrive=null;P.act=null;P.moving=false;},
   // everybody the new furniture or a new wall landed on steps to the nearest clear spot
-  onStop(){const nav=home.nav,free=(x,z,n=nav)=>n.at(x,z)?null:n.nearest(x,z,40);const p=free(P.x,P.z);if(p){P.x=p[0];P.z=p[1];}for(const m of [...play.members.filter(m=>m.inside),...(neighbors.open?neighbors.open.folk:[])])if(m.home===P.home){const q=free(m.x,m.z,(home.floors[m.fl??m.floor??0]||home).nav);if(q){m.x=q[0];m.z=q[1];m.path=null;}}follow0();}});
+  onStop(){const nav=home.nav,free=(x,z,n=nav)=>n.at(x,z)?null:n.nearest(x,z,40);const p=free(P.x,P.z);if(p){P.x=p[0];P.z=p[1];}for(const m of [...play.members.filter(m=>m.inside),...(neighbors.open?neighbors.open.folk:[])])if(m.home===P.home){const q=free(m.x,m.z,(home.floors[m.fl??m.floor??0]||home).nav);if(q){m.x=q[0];m.z=q[1];m.path=null;m.moved=true;}}follow0();}});
 world.homes.scene=worldG;if(world.lakeHomes)world.lakeHomes.scene=worldG;let build=null;try{build=new BuildMode({homes:world.homes,sim:play.sim,renderer,scene,planeHit,toast:status,area:()=>area,mode:()=>P.mode,indoors:()=>{if(P.mode!=='home')return false;if(!hb.start())status(busy?'One moment…':"This one can't be changed: build in a home.",2600);return true;},onRebuilt:()=>split.sweep(),goThere:()=>area==='suburbs'&&P.mode==='city'?true:travel('park')!==false,dock:document.getElementById('dock')});play.sim.on(()=>build&&build.sync());}catch(e){console.error('build mode failed',e);}
 cast=new Cast({sim:()=>play.sim,PERSONAS,order:ORDER,office,avatars:AVATARS,walkers,places,residents:()=>residents,crowd,identity:c=>crowdIdentity(c),neighbors,gender:GENDER,nameOf:id=>(ROSTER[id]||{}).name||(PERSONAS[id]||{}).name||id.toUpperCase()});
 play.sim.inGame=id=>!!cast.get(id);play.ui.cast=()=>cast.list();play.ui.played=()=>Object.entries(life.s.chars).filter(([id,c])=>c&&(c.played||c.pos)&&play.sim.person(id)).sort((a,b)=>(b[1].played||0)-(a[1].played||0)).map(q=>q[0]);
@@ -1660,7 +1704,7 @@ let boardT=0,lastFrame=performance.now(),slow=0,streamT=0,sweepT=0;
 const LAYERS=['pause','pie','dlg','webfull','phone','places','help','simPanel','lifePanel','households','panel'];
 const padLayers=()=>[...LAYERS.map(id=>document.getElementById(id)).filter(Boolean),...document.querySelectorAll('.modal,.sheet,[data-layer]')];
 const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';
-function padWalk(lx,ly,run,dt,back=false){if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;if(offFloor(viewFl()))home.setView(null);P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
+function padWalk(lx,ly,run,dt,back=false){if(!busy&&doer.cur&&doer.cur.auto)doer.dropAuto();if(busy||P.climb||(P.act&&!P.act.drive&&P.act.use))return;if(offFloor(viewFl()))home.setView(null);P.path=null;P.onArrive=null;if(P.act&&!P.act.drive)P.act=null;
   const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw),rx=-fz,rz=fx,mx=fx*-ly+rx*lx,mz=fz*-ly+rz*lx,m=Math.hypot(mx,mz);if(m<.01)return;if(lake&&lake.on){lake.pad={v:[lx,ly],t:.12};return;}if(fort&&fort.on)return fort.pad(lx,ly);if(beach&&beach.on)return beach.pad(lx,ly);if(doomP&&doomP.on||fights())return;if(tennis&&tennis.on)return tennis.pad(mx,mz);
   if(swim.on)back=false;if(back)run=false;const sp=P.speed*(back?.5:run?1.45:1)*(swim.on?.38:1)*Math.min(1,m)*dt,dx=mx/m*sp,dz=mz/m*sp,nav=navFor(),ok=(x,z)=>!nav||(nav.room?nav.room(x,z)||!nav.room(P.x,P.z)&&nav.at(x,z):nav.at(x,z));
   // at the water's edge, heading for land: out he climbs. Only a real slide along the edge counts as one (2026-12-23: heading straight in, the
@@ -1703,7 +1747,7 @@ function buildStep(dt){t+=dt;clock.t=t;gamepad.update(dt);streamT-=dt;if(streamT
 let clockWas='';
 function looseEye(){cam.tx=cam.px;cam.tz=cam.pz;const far=view()==='city'?clamp((Math.hypot(cam.px-P.x,cam.pz-P.z)-60)/160,0,1):0,own=view()!=='city'?floorY():cam.out?groundY(cam.px,cam.pz):P.y;cam.ty=(cam.out||!far?own:lerp(own,Math.max(0,groundY(cam.px,cam.pz)),far))+1+cam.ph;
   const at=areaAt(cam.px,cam.pz),Q=at==='savage'?wild:at==='marches'?quest:null;if(Q&&Q.land&&Q.land.built&&view()==='city'&&!Q.on)Q.land.update(1/60,cam.px,cam.pz,sky.s?sky.s.night:0);}   // near him at his height, far off at the height of the land there
-function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void gamepad.update(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}doer.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
+function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void gamepad.update(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}hl.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P,area);if(a!==area)setArea(a,busy);split.tick();}HERE.y=P.mode==='city'&&player?player.position.y:0;
@@ -1859,7 +1903,7 @@ if(q.has('capture')&&AREAS[q.get('at')]){const e=AREAS[q.get('at')].entry;Object
 setArea(areaOfPos(P));stream.register(scene);stream.near(P.x,P.z);await stream.finishStart();
 try{for(const id of ORDER)if(localStorage.getItem('follow:'+id)==='1')followStart(AI[id]);}catch(e){}
 Many.inside={x0:OC.x-14,x1:OC.x+14,z0:OC.z-9,z1:OC.z+9,y0:OFFY-.5,y1:OFFY+4};   // the office floor, for someone in the street
-window.__game={smoothT,memNow,still,lean,startKtx,sweepPhotos,loadGLB,get cast(){return cast;},WAYS,LANES,ESTATES,HERE,DRAWN,turnBy,flyBy,setFly,follow0,pause_:pause,playing,caveAct,caveSuits,suitUp,actorMenu,batSparrer,toBatSpar,miniMap,folker,sparrer,toSpar,tourer,toTour,labScene,openDialogue,wayTo,wayAt,areaMaps,riders,camera,panBy,doomer,quester,savagePlan,savager,toSavage,gothamer,toPatrol,fights,staffer,laker,forter,beacher,fortSim:FortSim,closeDialogue,portMoves,portAct,THREE,dye1,propInstance,homeShop:HomeShop,HE:HomeEditSums,enterHome,hb:()=>hb,homeById:id=>homes[id],dionAct:k=>dionAct(null,k),playRef:()=>play,hoops:()=>hoops,golf:()=>golf,golfer,tennis:()=>tennis,tenniser,horizon,butler:()=>butler,bots,Robots,robotShop,swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
+window.__game={get hl(){return hl;},USES,tvJob:(t,c)=>tvJob(t,c),smoothT,memNow,still,lean,startKtx,sweepPhotos,loadGLB,get cast(){return cast;},WAYS,LANES,ESTATES,HERE,DRAWN,turnBy,flyBy,setFly,follow0,pause_:pause,playing,caveAct,caveSuits,suitUp,actorMenu,batSparrer,toBatSpar,miniMap,folker,sparrer,toSpar,tourer,toTour,labScene,openDialogue,wayTo,wayAt,areaMaps,riders,camera,panBy,doomer,quester,savagePlan,savager,toSavage,gothamer,toPatrol,fights,staffer,laker,forter,beacher,fortSim:FortSim,closeDialogue,portMoves,portAct,THREE,dye1,propInstance,homeShop:HomeShop,HE:HomeEditSums,enterHome,hb:()=>hb,homeById:id=>homes[id],dionAct:k=>dionAct(null,k),playRef:()=>play,hoops:()=>hoops,golf:()=>golf,golfer,tennis:()=>tennis,tenniser,horizon,butler:()=>butler,bots,Robots,robotShop,swim,air,navFor,figs,hhBar,cook,kscene,groceries,venues,enterVenue,toCell,toHospital,toWard,switchPlayer:(id)=>switchPlayer(id),doer,tvs,seatFor,couchSpots,goUse,propStats,neighbors,visitNeighbor,CUT,knock:()=>knock,DOORS,walls:()=>({mode:WALLS.mode,...wallsW}),WALLS,callBack:()=>callBack,meeting:()=>meeting,meetSpots:()=>meetSpots,updatePersonas,Many,personaMenu:id=>personaMenu(id),get talk(){return talk;},jobs,pullJobs,placeCam:(dt,snap)=>placeCamera(dt,snap),crash:()=>crash,wrecks:()=>wrecks,merge:()=>merge,sharp:()=>sharp,posFor,fronts:()=>fronts,treeFit,treeOverlaps:()=>treesPlaced().filter(t=>crown(t.name,t.h)>gapTo(TREE_LOTS,t.x,t.z,16)+.01),treesPlaced,health,postFx:()=>post,textures:()=>textureStats(),street:()=>street.stats(),streetKit:()=>street,marina:()=>marina,bridges:()=>bridges,groundY,MARINA,neon:()=>neon,post:()=>post.stats(),build:()=>build,holoTable:()=>holoTable,doorIn:(id,go)=>doorIn(id,go||(()=>0)),leaveMenu:()=>leaveMenu(),Locks,lifeRef:()=>life,followStart:id=>followStart(AI[id]),followStop:id=>followStop(AI[id]),AI,woo,woohooWith:(id,kind='intimate')=>woohooScene({id,name:id,body:{fig:figs[id],x:()=>posFor(id).x,z:()=>posFor(id).z,face:y=>{},hold:()=>{}}},kind),handAt:(f,s='r')=>{const m=f.userData.cmark||{};const r=f.userData.rigged&&f.userData.rigged.active;const h=r?r.root.getObjectByName('hand_'+s):m['hand_'+s];return h?h.getWorldPosition(new THREE.Vector3()).toArray():null;},touchReport,talkHold,creator,simPeople,openCreator,talkToSim,pie,playSocial,socialPie,npcBody,get socialBusy(){return socialBusy;},get stand(){return stand;},selfPie,life,ui,play,sim:play.sim,walkers,amen,api,switchPlayer,useFixture,figs,homes,get home(){return home;},residents,mapJobs,step:(dt)=>step(dt),render:(dt,snap)=>render(dt,snap),pause:(v=true)=>window.__paused=v,P,AI,cam,sky,jobs,office,world,crowd,cars,scene,camera,renderer,PERSONAS,ORDER,
   tap:(px,py)=>handleTap(px,py),fixtureMenu,pickWalker,rayAt,hitThing,routeTo,walkToFixture,menuFor,yFor,walkTo,act,selectPersona,deselect,talkToNpc,talkToPersona,rideUp,rideDown,enterHome,leaveHome,setMode,snapCam,toast,status,handleTap,
   places,PLACE_PERSONAS,travel,goArea,TRAVEL,split,AREAS,areaAt,areaOfPos,get area(){return area;},worldG,lifeG,enterCave,enterLab,leaveUnder,stephAct,get pup(){return pup;},pickActor,talkToActor,interactables,pickPersona,planeHit,get busy(){return busy;},get selected(){return selected;},get dlg(){return dlgOpen;},mobile,sendBreak,sendDesk,talkToChar,charG,get convo(){return convo;},keepPartner,closeDialogue,get player(){return player;},
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};

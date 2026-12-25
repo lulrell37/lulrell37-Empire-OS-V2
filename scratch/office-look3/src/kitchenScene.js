@@ -54,6 +54,8 @@ export class KitchenScene {
   }
   // he sets what he holds down at (x, y, z); returns the handle (still in the world)
   setDown(fig, x, y, z, yaw) { const h = this.carried.get(fig); if (!h) return null; this.carried.delete(fig); h.held = null; h.move(x, y, z, yaw != null ? yaw : h.yaw); return h; }
+  // the same person in another body (he switched to or from them): what they hold goes along
+  rekey(from, to) { const h = this.carried.get(from); if (h) { this.carried.delete(from); this.carried.set(to, h); h.held = to; } }
   holding(fig) { return this.carried.get(fig) || null; }
   // the held thing gone (into the fridge, eaten, in the bin)
   drop(fig) { const h = this.carried.get(fig); if (h) this.remove(h); }

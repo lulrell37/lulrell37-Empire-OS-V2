@@ -170,6 +170,7 @@ export class RiggedBody{
     this._tick(m,dt);}
   setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
     if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
+    if(p.sitAct&&ACTS[p.sitAct]&&p.sit&&s.phase==='sit'){this._act(m,p.sitAct,p.actN||0,dt);return;}   // eating at the table: his arms eat, he stays sat
     if(m.upperA){m.upperA.fadeOut(.25);m.upperA=null;}if(m.actKey){m.actKey=null;m.actN=null;}
     const want=!!p.sit;
     this.gest=!p.moving&&!want&&s.phase==='stand'&&p.gesture&&p.gesture.w>0?p.gesture:p.hold&&!want&&s.phase==='stand'?p.hold:null;   // hold: something carried, standing or walking
