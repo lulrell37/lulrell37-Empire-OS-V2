@@ -77,7 +77,7 @@ export class Many extends THREE.Mesh{
   // what this camera (or the sun's) can see
   cull(cam){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
     for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3],D=(x-cx)**2+(y-cy)**2+(z-cz)**2;c=r*r<D*K?0:this.shapes[this.of[q]].ni;
-      if(c&&K&&r>-3&&D>14400)for(const I of R)if(y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}
+      if(c&&K&&r>-3)for(const I of R)if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}
       if(c)for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
       this._multiDrawCounts[q]=c;if(c)last=q+1;}this._multiDrawCount=last;}
   onBeforeRender(r,s,cam){this.cull(cam);}
@@ -85,10 +85,10 @@ export class Many extends THREE.Mesh{
   // of what the sun can reach: the copies whose shadow can't be in the picture are left out. A copy's shadow lies somewhere along its ball
   // pushed down the light to below the lowest ground; if all of that is past one edge of the view, or too small to make a dot, it's skipped
   // (owner, 2026-12-19: "look for more ways to cut the lag": shadows were 3.7 of a downtown picture's 5.1 million triangles)
-  unseen(cam,sun){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,e=sun.matrixWorld.elements,lx=-e[8],ly=-e[9],lz=-e[10],I=Many.inside,C=cam.matrixWorld.elements,cx=C[12],cy=C[13],cz=C[14];let last=0;
+  unseen(cam,sun){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,e=sun.matrixWorld.elements,lx=-e[8],ly=-e[9],lz=-e[10],R=Many.rooms,C=cam.matrixWorld.elements,cx=C[12],cy=C[13],cz=C[14];let last=0;
     for(let q=0;q<this._multiDrawCount;q++){if(!this._multiDrawCounts[q])continue;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=b[q*4+3],T=ly<-.02?Math.min(260,Math.max(0,(y+r-LOW_Y)/-ly)):260;let out=false;
       for(let i=0;i<6&&!out;i++){const p=P[i],n=p.normal,d=n.x*x+n.y*y+n.z*z+p.constant,m=(n.x*lx+n.y*ly+n.z*lz)*T;if(d+Math.max(0,m)<-r)out=!(Many.skip&1);}
-      if(!out&&I&&!(Many.skip&2)&&r<3&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1&&cam.matrixWorld.elements[13]<I.y0)out=true;
+      if(!out&&!(Many.skip&2)&&r<3)for(const I of R)if(cy<I.y0&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){out=true;break;}
       if(!out&&!(Many.skip&4)&&r<.5){const t=Math.max(0,Math.min(T,(cx-x)*lx+(cy-y)*ly+(cz-z)*lz)),D=Math.hypot(x+lx*t-cx,y+ly*t-cy,z+lz*t-cz);if(r<D*.0016)out=true;}
       if(out)this._multiDrawCounts[q]=0;else last=q+1;}this._multiDrawCount=last;}
   raycast(){}
@@ -201,9 +201,9 @@ export class Merge{
 }
 const I=new THREE.Matrix4();
 
-// the small loose things of a furnished floor high in a building (a cup, a lamp, a screen: what no batch draws) aren't drawn from 130 m off
+// the small loose things of a furnished floor high in a building (a cup, a lamp, a screen: what no batch draws) aren't drawn from 130 m off, or from the street below
 export class FarRooms{constructor(roots){this.roots=roots;this.out=null;this.t=0;}
-  tick(dt,cam,box){this.t-=dt;if(this.t>0)return;this.t=.4;const e=cam.matrixWorld.elements,d=Math.hypot(e[12]-(box.x0+box.x1)/2,e[13]-box.y0,e[14]-(box.z0+box.z1)/2);
+  tick(dt,cam,box){this.t-=dt;if(this.t>0)return;this.t=.4;const e=cam.matrixWorld.elements,d=e[13]<box.y0-9?999:Math.hypot(e[12]-(box.x0+box.x1)/2,e[13]-box.y0,e[14]-(box.z0+box.z1)/2);
     if(this.out&&d<115){for(const m of this.out)if(!m.userData.mg)m.layers.mask=1;this.out=null;}
     else if(!this.out&&d>130){this.out=[];for(const r of this.roots)r.traverse(m=>{if(!(m.isMesh||m.isSprite)||m.layers.mask!==1||m.userData.mg||m.isBatchedMesh||m.isInstancedMesh)return;
       let r=1;if(m.isMesh){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();r=m.geometry.boundingSphere.radius*m.matrixWorld.getMaxScaleOnAxis();}if(r<2.2){m.layers.mask=0;this.out.push(m);}});}}}

@@ -86,7 +86,7 @@ export class RiggedBody{
   _detail(g,id){try{const got=prepareDetailMaterials(g.scene,{anisotropy:THREE.Texture.DEFAULT_ANISOTROPY});if(!got.normal)console.warn('hi-res body has no normal maps',id);}catch(e){console.warn('detail materials failed',id,e&&e.message);}}
   _make(gltf){return this._wrap(cloneSkel(gltf.scene));}
   // after(root): runs once the relaxed stand has measured the bind pose (a sim's proportions go on there, simBody.js)
-  _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
+  _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=!/eyelash|eyebrow|low-poly|teeth|tongue/i.test(o.name);
       const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}
         // hair is solid strands with cut edges, not glass: drawn see-through, its locks came out in the wrong order (back over front)
         if(m.transparent&&/^hair/i.test(m.name)){m.transparent=false;m.depthWrite=true;m.alphaTest=.4;m.alphaToCoverage=true;m.needsUpdate=true;}});}});

@@ -2917,10 +2917,10 @@
       19.72,
       16.889
     ],
-    "triangles": 449811,
-    "lodTriangles": 89962,
-    "bytes": 15893744,
-    "lodBytes": 4665640,
+    "triangles": 449987,
+    "lodTriangles": 89996,
+    "bytes": 15848108,
+    "lodBytes": 4631484,
     "description": "Collegetown: Gate Hall, shops under four floors of student flats",
     "anchors": {
       "origin": [
@@ -2938,10 +2938,10 @@
       18.37,
       15.889
     ],
-    "triangles": 557366,
-    "lodTriangles": 111472,
-    "bytes": 18927960,
-    "lodBytes": 5558632,
+    "triangles": 557586,
+    "lodTriangles": 111517,
+    "bytes": 18864636,
+    "lodBytes": 5551336,
     "description": "Collegetown: the Avenue, six shopfronts under a slate mansard",
     "anchors": {
       "origin": [
@@ -10812,6 +10812,48 @@
       ]
     },
     "_none": 0
+  },
+  "nt_crown": {
+    "file": "nt_crown.glb",
+    "lod": "nt_crown_lod.glb",
+    "size": [
+      38.38,
+      13.085,
+      32.05
+    ],
+    "triangles": 123200,
+    "lodTriangles": 27103,
+    "bytes": 4167852,
+    "lodBytes": 1462184,
+    "description": "The Velvet Crown, a club",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "nt_label": {
+    "file": "nt_label.glb",
+    "lod": "nt_label_lod.glb",
+    "size": [
+      31.0,
+      14.145,
+      22.0
+    ],
+    "triangles": 88328,
+    "lodTriangles": 19432,
+    "bytes": 3129980,
+    "lodBytes": 1097164,
+    "description": "Lyman Records, a record label",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
   },
   "papi": {
     "file": "papi.glb",
