@@ -45,14 +45,14 @@
     "file": "ap_aisha_base.glb",
     "lod": "ap_aisha_base_lod.glb",
     "size": [
-      29.0,
+      30.118,
       7.2,
-      25.496
+      26.055
     ],
-    "triangles": 28502,
-    "lodTriangles": 5788,
-    "bytes": 2435848,
-    "lodBytes": 401124,
+    "triangles": 66022,
+    "lodTriangles": 14042,
+    "bytes": 4296264,
+    "lodBytes": 818760,
     "description": "The Lexington: the lobby storeys",
     "anchors": {
       "origin": [
