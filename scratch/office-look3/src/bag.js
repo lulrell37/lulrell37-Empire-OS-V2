@@ -18,6 +18,8 @@ export const ITEMS={
   a_vest:T('Body armour','gear',3,{price:1200}),a_med:T('First aid kit','item',1,{price:80,heal:60,carry:4}),a_mask:T('Ski mask','gear',.5,{price:15}),
   b_duffel:T('Duffel bag','bag',2,{price:70,adds:10}),b_pack:T('Backpack','bag',1.5,{price:90,adds:7}),
   o_cash:T('Bundle of cash','goods',.2),o_jewels:T('Jewellery','goods',.4),
+  s_cigarette:T('Cigarettes','item',.02,{price:1.2,carry:40}),s_cigar:T('Cigars','item',.06,{price:14,carry:10}),
+  ...Object.fromEntries([['weed','Weed'],['cocaine','Cocaine'],['meth','Meth'],['pills','Pills'],['lsd','LSD'],['mushrooms','Mushrooms']].map(([k,n])=>['p_'+k,T(n,'goods',.04)])),
 };
 export const AMMO={'9mm':{name:'9 mm rounds',max:180,price:.6},'45':{name:'.45 rounds',max:96,price:.9},shell:{name:'Shells',max:40,price:1.4},rifle:{name:'Rifle rounds',max:180,price:1.2}};
 const POCKETS=6,SLOTS={handgun:['h1','h2'],long:['l1','l2'],melee:['m']};

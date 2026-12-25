@@ -8,10 +8,28 @@ export const ARMS_GLB={
    "hand": [0,0.372,0]
   }
  },
+ "c_belt": {
+  "url": "assets/models/arms/c_belt.glb",
+  "lod": "assets/models/arms/c_belt_lod.glb",
+  "size": [0.451,0.254,0.293],
+  "at": {}
+ },
+ "c_cap": {
+  "url": "assets/models/arms/c_cap.glb",
+  "lod": "assets/models/arms/c_cap_lod.glb",
+  "size": [0.253,0.137,0.304],
+  "at": {}
+ },
+ "c_vest": {
+  "url": "assets/models/arms/c_vest.glb",
+  "lod": "assets/models/arms/c_vest_lod.glb",
+  "size": [0.387,0.447,0.328],
+  "at": {}
+ },
  "g_longview": {
   "url": "assets/models/arms/g_longview.glb",
   "lod": "assets/models/arms/g_longview_lod.glb",
-  "size": [0.099,0.238,1.124],
+  "size": [0.099,0.22,1.124],
   "at": {
    "muzzle": [0,0.078,0.762],
    "off": [0,0.022,0.27],

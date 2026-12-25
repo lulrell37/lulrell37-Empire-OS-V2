@@ -2,6 +2,7 @@
 // goals, the job, the street, Batman and the lab, houses and the car, and the aging switch. Rules are in sim.js; this file
 // only draws and calls them. Every name on screen is escaped (babies are named by him, people come from the server).
 import { MAJORS } from './degrees.js';
+import {PRODUCTS, SMOKES} from './gangs.js';
 import {STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
 import {calendarOn} from './seasons.js';
 
@@ -174,7 +175,18 @@ export class SimUI {
       (jail ? `<div class="card">🚔 In jail until ${new Date(st.jailUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. <button class="a" data-do="bail">Pay bail</button></div>` :
         (['city', 'suburbs'].includes(w.area) && w.mode === 'city' ? s.streetOptions(w.hour).map((o) => `<button class="a" data-do="crime" data-v="${o.k}" ${o.off ? 'disabled' : ''}>${esc(o.label)}</button>`).join('') : '<div class="note">Get out on the streets of Empire City or The Suburbs first.</div>')) +
       `<div class="note">Heat brings the police. It cools off over time, and stopping crimes with Batman cools it too. Every job here is the game's own money and the game's own risk.</div>` +
+      this.crewCard() +
       `<h4>Locked</h4>${Object.entries(STREET).filter(([, d]) => d.minRep && st.rep < d.minRep).map(([, d]) => `<div class="note">${esc(d.label)} — rep ${d.minRep}</div>`).join('') || '<div class="note">Everything unlocked.</div>'}`;
+  }
+  // his own crew, everybody else's, the dirty cash on him and his habits (gangs.js; window.__gangs is set by main.js)
+  crewCard() {
+    const s = this.sim, G = this.gangs && this.gangs(); if (!G || !G.G) return ''; const L = G.G.list(), mine = G.G.his(s.me), P = PRODUCTS, st = s.street(), nm = (q) => q.map((p) => P[p].icon + ' ' + P[p].name).join(', ');
+    const row = (g) => `<div class="card"><b style="color:${esc(g.color)}">●</b> <b>${esc(g.name)}</b> · ${esc(nm(g.products))} · ${g.members.length + 1} people · ${g.corners.length} corner${g.corners.length === 1 ? '' : 's'}${mine && g !== mine ? ' · ' + ({ war: 'at war with you', beef: 'beef with you', cold: 'cold with you', fine: 'fine with you' })[G.G.level(mine.id, g.id)] : ''}${g === mine ? `<div class="note">${esc(g.members.map((m) => m.name + (m.loyal < 35 ? ' (unhappy)' : '')).join(', ') || 'Nobody yet. Ask people on the street to join.')} · crew money ${usd(g.cash)}</div>` : ''}</div>`;
+    const hb = Object.keys(SMOKES).filter((k) => G.H.at(s.me, k) >= 5).map((k) => `<div class="row"><span>${esc(SMOKES[k].name)} habit ${Math.round(G.H.at(s.me, k))}</span><button class="a" data-do="quitsmoke" data-v="${k}">Quit</button><button class="a" data-do="quithelp" data-v="${k}">Quit with patches, $60</button></div>`).join('');
+    return `<div class="row"><span>Dirty cash on you</span><span>${usd(st.dirty || 0)}</span></div><h4>Crews</h4>${L.map(row).join('')}` +
+      (mine ? (mine.products.length < 2 ? `<div class="row">${Object.keys(P).filter((p) => !mine.products.includes(p)).map((p) => `<button class="a" data-do="crewadd" data-v="${p}">Also sell ${esc(P[p].name.toLowerCase())}</button>`).join('')}</div>` : '')
+        : G.grown() ? `<div class="note">Start your own. Pick what it sells; whoever sells the same will not like it.</div><div class="row">${Object.keys(P).map((p) => `<button class="a" data-do="crewstart" data-v="${p}">${P[p].icon} ${esc(P[p].name)}</button>`).join('')}</div>` : '') +
+      (G.G.g.news.length ? `<h4>Word on the street</h4>${G.G.g.news.slice(0, 4).map((n) => `<div class="note">${esc(n.t)}</div>`).join('')}` : '') + (hb ? `<h4>Habits</h4>${hb}` : '');
   }
   // ---------------- Batman and the lab
   t_hero() {
@@ -255,6 +267,10 @@ export class SimUI {
       case 'work': { if (!s.onShift(w.hour)) return this.toast('Not your shift.'); const r = s.work(w.hour); if (!r.ok) return this.say(r); this.close(); return this.fade('💼 At work…', 2600, () => this.say(r)); }
       case 'crime': { const r = s.crime(v, w.hour, w.mode === 'city' ? w.area : w.mode); this.close(); return this.fade(r.caught ? '🚓 Sirens…' : '🌃 …', r.caught ? 2200 : 1200, () => { this.say(r); if (r.caught && this.jail) this.jail(r.hours); }); }
       case 'bail': return this.say(s.bail());
+      case 'crewstart': return this.say(this.gangs().start(v));
+      case 'crewadd': { const G = this.gangs().G; G.add(G.his(s.me).id, v); return this.draw(); }
+      case 'quitsmoke': this.gangs().H.quit(s.me, v); return this.say({ text: 'Cold turkey. It will be a rough few days.' });
+      case 'quithelp': if (!s.spend(s.me, 60)) return this.say({ text: 'Patches are $60.' }); this.gangs().H.quit(s.me, v, 'patch'); return this.say({ text: 'Patches on. That takes the edge off.' });
       case 'patrol': { const r = s.startPatrol(w.hour); if (r.ok && this.patrol) { this.close(); this.patrol(r.crimes); } return this.say(r); }
       case 'goCrime': this.close(); if (this.goCrime) this.goCrime(+v); return;
       case 'endPatrol': if (this.patrol) this.patrol(null); return this.say(s.endPatrol());

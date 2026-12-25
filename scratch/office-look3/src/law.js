@@ -6,7 +6,7 @@
 //  - stars show how hard they are after him; `mode` shows what they have: chase (they see him), search (lost him), clear;
 //  - hitting back at somebody who came at him is not a crime.
 export const CRIMES={gunout:{p:5,name:'a gun in the open',see:16,soft:true},shots:{p:18,name:'shots fired',see:60,hear:90},assault:{p:14,name:'an assault',see:32},shooting:{p:45,name:'a shooting',see:60},killing:{p:75,name:'a killing',see:60},
-  carhit:{p:16,name:'a hit and run',see:45},cartheft:{p:20,name:'a stolen car',see:30},threat:{p:16,name:'a man threatening people with a gun',see:30},robbery:{p:40,name:'a robbery',see:30},copshot:{p:95,name:'shots at an officer',see:99},copdown:{p:130,name:'an officer down',see:99},flee:{p:12,name:'running from an officer',see:99}};
+  carhit:{p:16,name:'a hit and run',see:45},cartheft:{p:20,name:'a stolen car',see:30},threat:{p:16,name:'a man threatening people with a gun',see:30},robbery:{p:40,name:'a robbery',see:30},copshot:{p:95,name:'shots at an officer',see:99},copdown:{p:130,name:'an officer down',see:99},flee:{p:12,name:'running from an officer',see:99},deal:{p:10,name:'dealing on the street',see:14},smoking:{p:3,name:'smoking in the open',see:8}};
 export const STARS=[0,8,32,80,150,250,380],SEARCH=[0,22,32,48,66,90,120],TEAM=[0,2,4,6,8,10,12],CARS=[0,1,2,3,4,5,6];
 export const starsOf=p=>{let n=0;for(let i=1;i<STARS.length;i++)if(p>=STARS[i])n=i;return n;};
 const GET_CLEAR=[2.2,4.5],CALL=[6,9];

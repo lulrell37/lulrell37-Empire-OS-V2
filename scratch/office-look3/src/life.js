@@ -29,7 +29,7 @@ const MOODLET = {
   hugged: ['A good hug', 'happy', 2, 3], flirt: ['Flirting', 'flirty', 2, 3], kiss: ['A kiss', 'flirty', 3, 4],
   argued: ['Had an argument', 'angry', -3, 4], rejected: ['Got turned down', 'embarrassed', -2, 3],
   talked: ['Caught up with someone', 'happy', 1, 2], deep: ['A real conversation', 'inspired', 2, 4],
-  danced: ['Danced it out', 'happy', 2, 3],
+  danced: ['Danced it out', 'happy', 2, 3], smoked: ['Lit one up', 'relaxed', 2, 2], craving: ['Needs a smoke', 'tense', -2, 2],
   // pregnancy (owner, 2026-12-17: "trimesters like the sims") and money worries ("you can acquire debt")
   morningsick: ['Morning sickness', 'uncomfortable', -2, 3], babyglow: ['Baby on the way', 'happy', 2, 6],
   thirdtri: ['Heavily pregnant', 'uncomfortable', -1, 6], debt: ['Drowning in debt', 'tense', -3, 6],
