@@ -1,6 +1,6 @@
 // node bake-tiny.mjs [folder=homes] [ids…] : the third detail of a modelled building, for when it is small on the screen (owner, 2026-12-25: "do
 // everything possible there is to do for lag"): made from its _lod.glb by joining corners and leaving out what is too small to be a dot at
-// that distance. Writes <id>_tiny.glb beside it (homeModels.js, kind 'tiny'). Same materials, so it batches with the rest.
+// that distance (LEAF=6: a plant's leaves thinned instead). Writes <id>_tiny.glb beside it (homeModels.js, kind 'tiny'). Same materials, so it batches with the rest.
 import {NodeIO} from '/home/runner/workspace/node_modules/@gltf-transform/core/dist/index.js';import {ALL_EXTENSIONS} from '/home/runner/workspace/node_modules/@gltf-transform/extensions/dist/index.js';
 import {MeshoptSimplifier as S} from '/home/runner/workspace/node_modules/meshoptimizer/index.js';import {execFileSync} from 'child_process';import fs from 'fs';
 const [folder='homes',...ids]=process.argv.slice(2),dir=fs.realpathSync(`assets/models/${folder}`),GT='/home/runner/workspace/.tools/gltf/node_modules/.bin/gltf-transform';await S.ready;
@@ -17,6 +17,10 @@ for(const f of fs.readdirSync(dir).filter(n=>/_lod\.glb$/.test(n)&&(!ids.length|
       let out=Uint32Array.from(keep);if(out.length>60){const [r]=S.simplify(out,pos,3,Math.max(36,Math.floor(out.length*.1/3)*3),ERR,['ErrorAbsolute','Prune']);out=r;
         // a wall of hundreds of separate stones can't get lighter piece by piece: those are melted together on a grid finer than a dot at that distance
         const want=Math.max(36,Math.floor(keep.length*.12/3)*3);if(process.env.MELT&&!glassy&&out.length>want*1.4&&out.length>1500){const ext=S.getScale(pos,3),[q]=S.simplifySloppy(Uint32Array.from(keep),pos,3,null,want,+process.env.MELT/ext);if(q.length>=300&&q.length<out.length)out=q;}}
+      // LEAF=6: of a plant, one leaf in six, that much bigger, so it keeps its shape and its thickness from afar
+      const LF=+process.env.LEAF||0;if(LF&&/leaf|brom|flower|petal/i.test(p.getMaterial()?.getName()||'')){const by=new Map();for(let t=0;t<idx.length;t+=3){const r=root(same[idx[t]]);(by.get(r)||by.set(r,[]).get(r)).push(idx[t],idx[t+1],idx[t+2]);}
+        const g=Math.sqrt(LF)*.92,done=new Set(),k0=1/sc;let q=0;out=[];for(const [r,L] of by){if(q++%LF)continue;const b=box.get(r),c=[0,1,2].map(a=>(b[a]+b[a+3])/2);let K=L;if(K.length>12){const [w]=S.simplify(Uint32Array.from(K),pos,3,6,.03,['ErrorAbsolute']);if(w.length)K=[...w];}
+          for(const i of new Set(L))if(!done.has(i)){done.add(i);P.getElement(i,e);P.setElement(i,e.map((v,a)=>(c[a]+(v*sc-c[a])*g)*k0));}out.push(...K);}}
       n1+=out.length/3;if(!out.length){p.dispose();continue;}
       const used=[...new Set(out)],at=new Map(used.map((v,i)=>[v,i]));for(const s of p.listSemantics()){const A=p.getAttribute(s),n=A.getElementSize(),src=A.getArray(),arr=new src.constructor(used.length*n);used.forEach((v,i)=>{for(let c=0;c<n;c++)arr[i*n+c]=src[v*n+c];});p.setAttribute(s,A.clone().setArray(arr));}
       p.setIndices(I.clone().setArray(used.length>65535?Uint32Array.from(out,v=>at.get(v)):Uint16Array.from(out,v=>at.get(v))));}
