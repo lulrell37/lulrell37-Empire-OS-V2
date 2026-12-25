@@ -70,8 +70,10 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   if(suburb)for(const [z0,z1] of [[suburb[1],100],[100,suburb[3]]]){const S=suburb,sr=[[[S[0],z0],[S[2],z0],[S[2],z1],[S[0],z1],[S[0],z0]]];fillPolys(out.lawn,polygonClipping.difference(sr,net.road,...bridges.map(([a,b])=>[[[a,S[1]],[b,S[1]],[b,100],[a,100],[a,S[1]]]])),.03,4,col('#ffffff'));}
   const onBox=(p,B)=>Math.abs(p[0]-B[0])<.01||Math.abs(p[0]-B[2])<.01||Math.abs(p[1]-B[1])<.01||Math.abs(p[1]-B[3])<.01;
   for(const {C,land} of lands)for(const run of kerbRuns(land,(a,c)=>(onBox(a,C)&&onBox(c,C))||(onRSedge(a)&&onRSedge(c)),(x,z)=>onRoad(net,x,z)))sweepKerb(out.kerb,run,LAND_Y,ROAD_Y);
+  // the centre and lane lines end at the stop line, as painted streets do: they used to run on through the crosswalk's bars (2026-12-25)
+  const CUT=new Map();for(const k of net.nodes)if(k.kind==='x'&&!k.legs.some(g=>g.e.t.style==='estate'))for(const g of k.legs)CUT.set(g.e.id+(g.atA?'a':'b'),g.atA?g.s+5.1:g.s-5.1);
   // per edge: paint, medians, suburb kerbs + sidewalks, country shoulders, lamp / palm spots
-  for(const e of net.edges){const t=e.t,L=e.line,s0=e.s0,s1=e.s1;const lanesW=t.lanes*t.lw,m2=t.median/2;
+  for(const e of net.edges){const t=e.t,L=e.line,s0=e.s0,s1=e.s1;const lanesW=t.lanes*t.lw,m2=t.median/2,pa=Math.max(s0,CUT.get(e.id+'a')??s0),pb=Math.min(s1,CUT.get(e.id+'b')??s1);
     if(t.style==='country'){strip(out.paint,L,s0,s1,-.08,.08,PAINT_Y,YELLOW,[3,6]);for(const sd of [1,-1]){strip(out.paint,L,s0,s1,sd*(e.hw-.35),sd*(e.hw-.2),PAINT_Y,WHITE);
         strip(out.shoulder,L,s0,s1,sd*e.hw,sd*(e.hw+t.shoulder),ROAD_Y-.005,GRAVEL,null,2);}
       for(let s=s0+20;s<s1-10;s+=34)for(const sd of [1,-1])lampSpot(e,s,sd,e.hw+1.4);continue;}
@@ -84,15 +86,15 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
     if(t.median>0){// raised median with a kerb, grass on top on boulevards, concrete on the ring; its nose stops short of junctions
       const a=s0+3,b=s1-3;if(b>a){strip(out.medianTop,L,a,b,-m2+.15,m2-.15,LAND_Y,t.median>=4?GRASS:KERBTOP,null,3);
         for(const sd of [1,-1])medianKerb(e,a,b,sd*(m2-.15),sd);
-        strip(out.paint,L,s0,s1,m2+.15,m2+.27,PAINT_Y,YELLOW);strip(out.paint,L,s0,s1,-m2-.27,-m2-.15,PAINT_Y,YELLOW);
+        strip(out.paint,L,pa,pb,m2+.15,m2+.27,PAINT_Y,YELLOW);strip(out.paint,L,pa,pb,-m2-.27,-m2-.15,PAINT_Y,YELLOW);
         if(t.median>=4){for(let s=a+5;s<b-4;s+=9)out.palms.push([...L.at(s),'median']);   // royal palms in a row, like a Miami boulevard
           for(let s=a+9.5;s<b-6;s+=9)out.palms.push([...L.at(s),'medianShrub']);}}}
-    else{strip(out.paint,L,s0,s1,.06,.17,PAINT_Y,YELLOW);strip(out.paint,L,s0,s1,-.17,-.06,PAINT_Y,YELLOW);}
+    else{strip(out.paint,L,pa,pb,.06,.17,PAINT_Y,YELLOW);strip(out.paint,L,pa,pb,-.17,-.06,PAINT_Y,YELLOW);}
     for(const sd of [1,-1]){// lane lines (dashed) between lanes, the solid edge line by a parking lane or kerb
-      for(let k=1;k<t.lanes;k++){const o=m2+k*t.lw;strip(out.paint,L,s0,s1,sd*o-.06,sd*o+.06,PAINT_Y,WHITE,[3,6]);}
-      const eo=m2+lanesW;if(t.park>0){strip(out.paint,L,s0,s1,sd*eo-.07,sd*eo+.07,PAINT_Y,WHITE);
-        for(let s=s0+3;s<s1-3;s+=6.2)tick(e,s,sd*eo,sd*(eo+t.park*.5));}
-      else strip(out.paint,L,s0,s1,sd*(e.hw-.45)-.07,sd*(e.hw-.45)+.07,PAINT_Y,WHITE);
+      for(let k=1;k<t.lanes;k++){const o=m2+k*t.lw;strip(out.paint,L,pa,pb,sd*o-.06,sd*o+.06,PAINT_Y,WHITE,[3,6]);}
+      const eo=m2+lanesW;if(t.park>0){strip(out.paint,L,pa,pb,sd*eo-.07,sd*eo+.07,PAINT_Y,WHITE);
+        for(let s=Math.max(s0+3,pa);s<Math.min(s1-3,pb);s+=6.2)tick(e,s,sd*eo,sd*(eo+t.park*.5));}
+      else strip(out.paint,L,pa,pb,sd*(e.hw-.45)-.07,sd*(e.hw-.45)+.07,PAINT_Y,WHITE);
       if(t.style==='suburb'){// low kerb, grass verge, sidewalk
         kerbRun(e,s0,s1,sd);const w0=e.hw+(t.verge||1.2),w1=w0+t.walk;strip(out.walk,L,s0,s1,sd*w0,sd*w1,.045,WALK,null,6);}
       for(let s=s0+12;s<s1-8;s+=t.style==='suburb'?32:26)lampSpot(e,s,sd,e.hw+(t.style==='suburb'?.6:.7));
@@ -100,10 +102,12 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
       if(t.style==='city')for(let s=s0+6;s<s1-5;s+=12)out.palms.push([...offAt(e,s,sd*(e.hw+t.walk-1.1)),'street']);}}
   // junctions: zebra crossings and stop lines on every leg, signals where the node has them
   for(const k of net.nodes){if(k.kind!=='x'||k.legs.some(g=>g.e.t.style==='estate'))continue;const city=k.legs.some(g=>g.e.t.style==='city');   // a private road's junction has no markings
+    const laid=[];   // where two streets meet at a sharp angle their crosswalks met too: a bar that would lie on another leg's crosswalk is left out
     for(const g of k.legs){const e=g.e,dir=g.atA?1:-1,sAt=s=>g.atA?g.s+s:g.s-s,t=e.t,m2=t.median/2;
       // zebra: 3 m wide band just outside the junction, bars along the road
       const bars=[];for(let o=-e.hw+.6;o<e.hw-.4;o+=1.2){if(Math.abs(o)<m2+.1)continue;bars.push(o);}
-      for(const o of bars){const a=sAt(.8),c=sAt(3.8);strip(out.paint,e.line,Math.min(a,c),Math.max(a,c),o-.3,o+.3,PAINT_Y+.001,WHITE);}
+      for(const o of bars){const a=sAt(.8),c=sAt(3.8);if([a,(a+c)/2,c].some(q=>[-.3,.3].some(w=>{const P=offAt(e,q,o+w);return laid.some(Q=>inQuad(P,Q));})))continue;strip(out.paint,e.line,Math.min(a,c),Math.max(a,c),o-.3,o+.3,PAINT_Y+.001,WHITE);}
+      laid.push([offAt(e,sAt(.6),-e.hw),offAt(e,sAt(.6),e.hw),offAt(e,sAt(4),e.hw),offAt(e,sAt(4),-e.hw)]);
       out.crossings.push({node:k.id,edge:e.id,s:sAt(2.3)});
       // stop line across the lanes coming in (right-hand traffic: arriving at the a end = moving -t = the -n side)
       const sd=g.atA?-1:1,sl=sAt(4.6);strip(out.paint,e.line,Math.min(sl,sAt(5.1)),Math.max(sl,sAt(5.1)),sd>0?m2+.1:-(m2+t.lanes*t.lw),sd>0?m2+t.lanes*t.lw:-(m2+.1),PAINT_Y+.001,WHITE);
@@ -141,4 +145,5 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
   function medianKerb(e,a,b,o,sd){runs(e,a,b,o,sd,LAND_Y);}   // faces out of the median, into the lanes
   function kerbRun(e,a,b,sd){runs(e,a,b,sd*e.hw,-sd,.13);}
 }
+function inQuad(p,Q){let g=0;for(let i=0;i<4;i++){const a=Q[i],b=Q[(i+1)%4],c=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(c)g|=c>0?1:2;}return g!==3;}
 function insideAny(net,p){return onRoad(net,p[0],p[1]);}   // (it kept the old raster's size until 2026-12-22, 230 rows off, so some kerbs faced inward)

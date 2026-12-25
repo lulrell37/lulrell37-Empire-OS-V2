@@ -90,7 +90,7 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
 #ifdef USE_MAP
       diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,vUv1),vBlend);
       ${meta.palm?'{float gm=max(diffuseColor.g,1e-4),lf=smoothstep(.06,.24,(diffuseColor.g-max(diffuseColor.r*.92,diffuseColor.b))/gm);diffuseColor.rgb=mix(diffuseColor.rgb,pow(diffuseColor.rgb,vec3(.86))*vec3(2.0,1.82,1.7),lf);}':''}   // a palm's fronds were photographed less than half as bright as the street trees: black from above
-      {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.66)*vec3(1.06,.98,.74),gr);}   // the same olive as the whole trees
+      {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52),gr);}   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
   m.customProgramCacheKey=()=>'impostor'+(isDepth?'d':meta.palm?'p':'');}
@@ -135,7 +135,7 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
 
 // ---- the whole trees round him. Every planted tree of a species that has one is known here; those within NEAR_R metres are drawn as the model
 // leaves: the green of real ones (olive, not neon), and the sun coming through them when he looks up into the crown
-const LEAF_TONE='{float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10));diffuseColor.rgb=mix(vec3(ly),diffuseColor.rgb,.66)*vec3(1.06,.98,.74);}',LEAF_SUN=`
+const LEAF_TONE='{float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10));diffuseColor.rgb=mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52);}',LEAF_SUN=`
 #if NUM_DIR_LIGHTS>0
 {float th=pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.5,1.35,.45)*directionalLights[0].color*th*.30;}
 #endif`;

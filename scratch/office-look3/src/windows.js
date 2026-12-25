@@ -66,7 +66,7 @@ vec4 wAcross(vec3 at,vec3 r){r=normalize(r);bool zx=abs(r.x)>abs(r.z);float dm=m
  col=mix(col,vec3(.16)*(1.-wNight)+.02,1.-smoothstep(-.5,1.,p.y));return vec4(col,hide);}
 // k = how much of a mirror this glass is head on
 vec3 wMirror(vec3 sky,vec3 n,vec3 at,vec3 k){vec3 v=normalize(at-cameraPosition);float c=clamp(-dot(v,n),0.,1.);vec3 F=k+(1.-k)*pow(1.-c,5.);vec4 b=wAcross(at,reflect(v,n));
- sky=mix(sky,vec3(dot(sky,vec3(.3,.59,.11)))*vec3(.97,1.,1.04),.5)*mix(1.02,1.,wNight);return mix(sky,b.rgb*F,b.a);}
+ sky=mix(sky,vec3(dot(sky,vec3(.3,.59,.11)))*vec3(.97,1.,1.04),.28)*mix(.74,1.,wNight);return mix(sky,b.rgb*F,b.a);}
 `;
 const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
 // (merge.js draws them in one batch: there the room's number is the copy's colour and its turn is in the batch's own matrix. Until 2026-12-25 neither
@@ -138,7 +138,7 @@ float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007
 wCoat=skG;float sh=skI.y<.5&&fS.x>-.5?1.:0.;vec4 k=wLook(skF,d,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z),sh,dx,dy);totalEmissiveRadiance+=k.rgb*skQ.x*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`)
       .replace('#include <envmap_physical_pars_fragment>','#include <envmap_physical_pars_fragment>')
       .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>')
-      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(mix(.7,.6,skQ.x),.85,skG);if(skQ.x>.02)reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,wMirror(reflectedLight.indirectSpecular,normalize((vec4(normal,0.)*viewMatrix).xyz),vWP,mix(vec3(.05),vec3(.19,.235,.265),skG)),skQ.x);');};   // a street of towers mirrors other towers, not only open sky: they had washed out to white by day
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(mix(.7,.6,skQ.x),.85,skG);if(fS.y>'+(LAYER.glass_bay-.5).toFixed(1)+')reflectedLight.indirectSpecular=mix(mix(vec3(dot(reflectedLight.indirectSpecular,vec3(.3,.59,.11))),reflectedLight.indirectSpecular,.3)*.45,reflectedLight.indirectSpecular,skQ.x);if(skQ.x>.02)reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,wMirror(reflectedLight.indirectSpecular,normalize((vec4(normal,0.)*viewMatrix).xyz),vWP,mix(vec3(.05),vec3(.19,.235,.265),skG)),skQ.x);');};   // a street of towers mirrors other towers, not only open sky: they had washed out to white by day (the smooth panels between the floors threw back raw sky too: dimmed like the modelled frames near him, facadeKit.js frame())
   m.customProgramCacheKey=()=>'towerskin';return SK=m;}
 // Empire Tower's own wall (tower.js): uv = (bay, floor counted down from the office). Offices behind coated glass, and at every floor line the
 // dark back-painted band that hides the slab. Until 2026-12-25 it was one flat blue mirror
