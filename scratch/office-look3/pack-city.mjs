@@ -13,6 +13,8 @@ import {NEON_GLB} from './src/neonCatalog.js';
 import {BRIDGE_GLB} from './src/bridgeCatalog.js';
 import {ARMS_GLB} from './src/armsCatalog.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
+// the third, smallest detail (bake-tiny.mjs), where one has been made
+const tiny=d=>{const t=d.lod.replace(/_lod\.glb$/,'_tiny.glb');return fs.existsSync(t)?[t]:[];};
 export const FACADES=['018','019','020','021','022','023','024','025'];
 export const SURFACES=['cobbles','brickway','sand','clay','metalroof','deck','asphalt','rs_walk','rs_road','rs_wear','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
 export function packCity(){const files=[];
@@ -32,9 +34,9 @@ export function packCity(){const files=[];
   // the traffic vehicles (tools/vehicles/vehicles.py, Blender): full model + LOD
   for(const d of Object.values(VEH_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/vehicles/vehicles.py)');models.push(f);}
   // street furniture (tools/city/street.py, Blender): signals, lamps, bus shelters
-  for(const d of Object.values(STREET_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/street.py)');models.push(f);}
+  for(const d of Object.values(STREET_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/street.py)');models.push(f);}
   // the marina (tools/city/marine.py, Blender): boats, docks, pilings
-  for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
+  for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
   // the river bridges (tools/city/bridge.py, Blender)
   // the light bodies of the street's people (pack-crowd.mjs)
   for(const n of ['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven']){const f=`../../assets/models/crowd/${n}.glb`;if(!fs.existsSync(f))throw new Error('missing '+f+' (node pack-crowd.mjs)');models.push(f);}
@@ -44,7 +46,7 @@ export function packCity(){const files=[];
   for(const d of Object.values(BRIDGE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/bridge.py)');models.push(f);}
   // neon signs (tools/city/neon.py, Blender)
   for(const d of Object.values(ARMS_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/weapons/arms.py)');models.push(f);}
-  for(const d of Object.values(NEON_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/neon.py)');models.push(f);}
+  for(const d of Object.values(NEON_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/neon.py)');models.push(f);}
   // the downtown facade kit (tools/city/facade_kit2.py, Blender), its bays photographed for the towers far off, and the rooms behind the glass
   {const f='assets/models/city/facade_kit2.glb';if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/facade_kit2.py)');models.push(f);}
   const kitPics=['rooms','shops','bay_col','bay_nrm','bay_rwp'].map(k=>`assets/city/kit/${k}.jpg`);for(const f of kitPics)if(!fs.existsSync(f))throw new Error('missing asset '+f+' (tools/city/kit_pack.sh)');

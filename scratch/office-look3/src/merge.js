@@ -72,8 +72,10 @@ export class Many extends THREE.Mesh{
   setRoll(q,roll,steer){this.data[q*16+15]=Math.round((roll+7)*1000)+(Math.max(-.6,Math.min(.6,steer))+.7)/1.5;this._matricesTexture.needsUpdate=true;}
   setTint(q,r,g,b){const d=this.data,o=q*16;d[o+3]=r;d[o+7]=g;d[o+11]=b;this._matricesTexture.needsUpdate=true;}
   // what this camera (or the sun's) can see
-  cull(cam){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes;let last=0;
-    for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){c=this.shapes[this.of[q]].ni;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3];for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
+  cull(cam){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
+    for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3],D=(x-cx)**2+(y-cy)**2+(z-cz)**2;c=r*r<D*K?0:this.shapes[this.of[q]].ni;
+      if(c&&K&&r>-3&&D>14400)for(const I of R)if(y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}
+      if(c)for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
       this._multiDrawCounts[q]=c;if(c)last=q+1;}this._multiDrawCount=last;}
   onBeforeRender(r,s,cam){this.cull(cam);}
   onBeforeShadow(r,o,cam,shadowCam){this.cull(shadowCam);if(Many.sweep)this.unseen(cam,shadowCam);}
@@ -88,7 +90,9 @@ export class Many extends THREE.Mesh{
       if(out)this._multiDrawCounts[q]=0;else last=q+1;}this._multiDrawCount=last;}
   raycast(){}
   dispose(){this.geometry.dispose();this._matricesTexture.dispose();}}
-Many.sweep=true;Many.skip=0;Many.inside=null;   // inside: a furnished floor high in a building; seen from below it, its furniture casts no shadow anyone sees
+// speck: a copy smaller than about a dot and a half on a 1000-line screen isn't drawn. rooms: furnished floors high in a building; from 120 m off, behind
+// their glass, nobody can make out a chair (on campus the office's desks, books and lamps downtown were a third of the picture, 2026-12-25)
+Many.speck=.0015;Many.rooms=[];Many.sweep=true;Many.skip=0;Many.inside=null;   // inside: a furnished floor high in a building; seen from below it, its furniture casts no shadow anyone sees
 // the same material, live (what the game changes on the real one shows here), with room for a colour per copy
 function tinted(m){const t=Object.create(m);if(!m.vertexColors)t.defines={...m.defines,BATCH_PLAIN:''};t.vertexColors=true;t.uuid=THREE.MathUtils.generateUUID();return t;}
 

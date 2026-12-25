@@ -2337,6 +2337,44 @@ export const FRONTS_GLB={
   },
   "tris": 48040
  },
+ "ct_a": {
+  "url": "assets/models/fronts/ct_a.glb",
+  "lod": "assets/models/fronts/ct_a_lod.glb",
+  "imp": "assets/models/fronts/ct_a_tiny.glb",
+  "tiny": 1,
+  "size": [
+   27.69,
+   19.72,
+   16.889
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 449811
+ },
+ "ct_b": {
+  "url": "assets/models/fronts/ct_b.glb",
+  "lod": "assets/models/fronts/ct_b_lod.glb",
+  "imp": "assets/models/fronts/ct_b_tiny.glb",
+  "tiny": 1,
+  "size": [
+   33.09,
+   18.37,
+   15.889
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 557366
+ },
  "dion_court": {
   "url": "assets/models/fronts/dion_court.glb",
   "lod": "assets/models/fronts/dion_court_lod.glb",

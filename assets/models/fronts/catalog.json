@@ -2252,8 +2252,8 @@
     ],
     "triangles": 161157,
     "lodTriangles": 35453,
-    "bytes": 8392236,
-    "lodBytes": 2315768,
+    "bytes": 8392308,
+    "lodBytes": 2315744,
     "description": "Abraham's Chapel: walls, porch and tower",
     "anchors": {
       "origin": [
@@ -2901,6 +2901,48 @@
     "bytes": 2278076,
     "lodBytes": 644328,
     "description": "container ship Empire Meridian",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ct_a": {
+    "file": "ct_a.glb",
+    "lod": "ct_a_lod.glb",
+    "size": [
+      27.69,
+      19.72,
+      16.889
+    ],
+    "triangles": 449811,
+    "lodTriangles": 89962,
+    "bytes": 15893744,
+    "lodBytes": 4665640,
+    "description": "Collegetown: Gate Hall, shops under four floors of student flats",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ct_b": {
+    "file": "ct_b.glb",
+    "lod": "ct_b_lod.glb",
+    "size": [
+      33.09,
+      18.37,
+      15.889
+    ],
+    "triangles": 557366,
+    "lodTriangles": 111472,
+    "bytes": 18927960,
+    "lodBytes": 5558632,
+    "description": "Collegetown: the Avenue, six shopfronts under a slate mansard",
     "anchors": {
       "origin": [
         0,

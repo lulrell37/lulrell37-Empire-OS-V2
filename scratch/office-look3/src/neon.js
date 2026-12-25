@@ -5,12 +5,13 @@
 // night (night(k) from main.js, with the bloom picking it up). Only the area he is in draws.
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
+import {levels,ready,tinyUrl} from './levels.js';
 import {NEON_GLB} from './neonCatalog.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {OUT as OOUT} from './facadeKit.js';
 
-const NEAR=80;
+const NEAR=80;const TINY=150,MAX={script_open:220,cocktail:380,script_nights:480,script_cocktails:480,flamingo:480};   // past TINY metres its speck, past MAX nothing (levels.js)
 function hash(x,z,s){const h=Math.sin(x*127.1+z*311.7+s*74.7)*43758.5453;return h-Math.floor(h);}
 
 // where the signs go: pure layout from the kit jobs (exported for tests)
@@ -36,13 +37,13 @@ export class NeonKit{
   constructor(scene,{world,areaOf=null}){this.group=new THREE.Group();this.group.name='neon';this.group.userData.areaShared=true;scene.add(this.group);
     this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.glow=new Set();this.k=0;
     for(const it of neonLayout(world.kitJobs||[]))(this.items[it.id]||(this.items[it.id]=[])).push(it);
-    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
+    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null,tiny:null};
     this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3(1,1,1);this.T=new THREE.Matrix4();this.O=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
   setArea(a){{this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=NEON_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{d[kind]=parts.map(p=>{
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?tinyUrl(gl):gl.lod).then(parts=>{d[kind]=parts.map(p=>{
         if(/^neon_|marquee_bulb/.test(p.mat.name)){this.glow.add(p.mat);p.mat.toneMapped=false;this.night(this.k);}
         if(p.mat.name==='tube_support'){p.mat.transparent=true;p.mat.opacity=.35;p.mat.depthWrite=false;}
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!/^neon_/.test(p.mat.name);m.receiveShadow=true;
@@ -53,9 +54,8 @@ export class NeonKit{
   update(){if(!this.dirty)return;this.dirty=false;const cam=this.cam;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id];
       const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));if(vis.length)this.build(id,'far');
-      const near=cam?vis.filter(it=>Math.hypot(it.x-cam[0],it.z-cam[1])<NEAR):[];if(near.length)this.build(id,'near');
-      const nearOk=!!d.near,sets={near:nearOk?near:[],far:nearOk?vis.filter(it=>!near.includes(it)):vis};
-      for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
+      const sets=levels(vis,cam,{near:NEAR,tiny:tinyUrl(NEON_GLB[id])?TINY:1e9,max:MAX[id]});if(!sets.tiny.length&&MAX[id])sets.far=sets.far.filter(it=>!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<MAX[id]);if(sets.near.length)this.build(id,'near');if(sets.tiny.length)this.build(id,'tiny');ready(sets,d);
+      for(const kind of ['near','far','tiny']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
         for(const m of ms){m.count=L.length;L.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;m.visible=L.length>0;}}}}
   // the glow: a soft lit-glass look by day, full neon at night
   night(k){this.k=k;for(const m of this.glow)m.emissiveIntensity=(/bulb/.test(m.name)?.3:.55)+k*(/bulb/.test(m.name)?2.2:3.2);}

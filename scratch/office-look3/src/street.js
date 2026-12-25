@@ -8,13 +8,14 @@
 //  - Every model is instanced: the full model within NEAR metres of the camera, its LOD further out; only the area he is in draws.
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
+import {levels,ready,tinyUrl} from './levels.js';
 import {STREET_GLB} from './streetCatalog.js';
 import {hillY} from './hills.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {rsLight} from './rsLight.js';
 
-const NEAR=55,LAND_Y=.1;
+const NEAR=55,LAND_Y=.1;const TINY=120,MAX={signal_head:330,ped_head:170,bus_sign:210,bus_shelter:450,street_lamp:560,signal_pole:460,signal_arm:460};   // past TINY metres its speck, past MAX nothing (levels.js)
 const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.008,.008,.008),WHITE=new THREE.Color(1,1,1);
 const LENS={lens_red:'r',lens_amber:'y',lens_green:'g',lens_hand:'hand',lens_walk:'walk'};
 // a lens glows only when its instance colour says so: emissive (and the lens itself) scaled by the instance colour
@@ -59,13 +60,13 @@ export class StreetKit{
     // they stand there for real (owner, 2026-12-24: "player should not be able to walk through car or other objects")
     if(world.nav&&world.nav.solid){for(const [k,r] of [['street_lamp',.17],['signal_pole',.17],['bus_sign',.08]])for(const it of this.items[k]||[])world.nav.solid(it.x,it.z,r,r);
       for(const it of this.items.bus_shelter||[])world.nav.solid(it.x-Math.sin(it.yaw)*.62,it.z-Math.cos(it.yaw)*.62,2.05,.1,it.yaw);}
-    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
+    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null,tiny:null};
     this.M=new THREE.Matrix4();this.R=new THREE.Matrix4();this.S=new THREE.Matrix4();this.O=new THREE.Matrix4();this.Tm=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
   setArea(a){{this.area=a;this.dirty=true;}}
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?tinyUrl(gl):gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
         if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
@@ -81,9 +82,8 @@ export class StreetKit{
     if(this.dirty){this.dirty=false;this.heads.length=0;this.peds.length=0;
       for(const [id,list] of Object.entries(this.items)){const d=this.models[id];this.build(id,'far');
         const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));
-        const near=cam?vis.filter(it=>Math.hypot(it.x-cam[0],it.z-cam[1])<NEAR):[];if(near.length)this.build(id,'near');
-        const nearOk=!!d.near,sets={near:nearOk?near:[],far:nearOk?vis.filter(it=>!near.includes(it)):vis};
-        for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
+        const sets=levels(vis,cam,{near:NEAR,tiny:tinyUrl(STREET_GLB[id])?TINY:1e9,max:MAX[id]});if(!sets.tiny.length&&MAX[id])sets.far=sets.far.filter(it=>!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<MAX[id]);if(sets.near.length)this.build(id,'near');if(sets.tiny.length)this.build(id,'tiny');ready(sets,d);
+        for(const kind of ['near','far','tiny']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
           for(const m of ms){m.count=L.length;L.forEach((it,i)=>{m.setMatrixAt(i,this.Tm.copy(this.matrixOf(id,it)).multiply(m.userData.local));});
             m.instanceMatrix.needsUpdate=true;m.visible=L.length>0;}
           if(id==='signal_head')for(const m of ms)if(m.userData.lens)this.heads.push([m,L]);
