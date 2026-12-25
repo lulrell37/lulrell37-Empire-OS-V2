@@ -143,6 +143,10 @@ export const FILL=.42;
 export function downlights(home,fi=home.viewFloor??home.floor??0){const f=home.floors&&home.floors[fi],L=[],OX=home.ox||0,OZ=home.oz||0;if(!f||!f.rooms)return L;let a=1e9,b=1e9,c=-1e9,d=-1e9;const C=new THREE.Color();
   for(const r of f.rooms){if(r.void||r.x1==null)continue;a=Math.min(a,r.x0);b=Math.min(b,r.z0);c=Math.max(c,r.x1);d=Math.max(d,r.z1);const dark=r.lights===false||r.lamp===false||r.ceil===false;const w=r.x1-r.x0,e=r.z1-r.z0,h=r.ch||f.h||2.8;
     const step=Math.max(1.9,Math.sqrt(w*e/20)),nx=Math.max(1,Math.round(w/step)),nz=Math.max(1,Math.round(e/step)),gap=Math.max(w/nx,e/nz),i=dark?0:1.5*gap*gap*Math.max(.7,Math.min(1.35,(r.lamp||10)/10))*Math.min(1.6,h/2.8);C.set(r.lampColor||0xffdfb8);
+    // wash: colours thrown down the walls by lamps hidden at the ceiling's edge (a club: dark overhead, the walls and the floor by them in colour)
+    if(r.wash){const W=r.wash,box=[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07],put=(x,z,n)=>{C.set(W.c[n%W.c.length]);L.push({x:OX+x,y:f.y+h-.25,z:OZ+z,R:h*1.5,i:W.i,c:[C.r,C.g,C.b],y0:f.y,box});};let n=0;
+      for(const z of [r.z0+.75,r.z1-.75])for(let k=0,m=Math.round(w/3.2);k<m;k++)put(r.x0+(k+.5)*w/m,z,n++);for(const x of [r.x0+.75,r.x1-.75])for(let k=0,m=Math.round(e/3.2);k<m;k++)put(x,r.z0+(k+.5)*e/m,n++);}
+    if(dark)continue;
     for(let x=0;x<nx;x++)for(let z=0;z<nz;z++)L.push({x:OX+r.x0+(x+.5)*w/nx,y:f.y+h-.03,z:OZ+r.z0+(z+.5)*e/nz,R:Math.max(5.5,h*2.1),i,c:[C.r,C.g,C.b],y0:f.y,box:[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07]});}
   L.mid=[OX+(a+c)/2,OZ+(b+d)/2];return L;}
 // ---------------------------------------------------------------- the builder
@@ -194,6 +198,7 @@ export function buildInterior(scene,plan,o={}){
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
       if(r.ceil!==false){const w=r.well,HC=r.ch||H;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
         for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+HC,Z(b),X(c),fy+HC+.02,Z(d),{faces:'y'});
+        if(r.ceilCol&&!w){const c=hex(r.ceilCol);gc.box('door',X(r.x0),fy+HC-.012,Z(r.z0),X(r.x1),fy+HC-.004,Z(r.z1),{faces:'y',col:()=>c});}   // a painted ceiling (the club's: black, so only the show is seen)
         const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
         // coffer (a colour): a beamed ceiling, each beam with a stepped moulding, the lamps in the middle of their coffers
         if(r.coffer&&!w){const col=hex(r.coffer),dk=()=>col,y=fy+HC,sx=nx%2?1:2,sz=nz%2?1:2,B=(a,b,c,d,h)=>gc.box('door',X(a),y-h,Z(b),X(c),y,Z(d),{faces:'xXyzZ',col:dk});

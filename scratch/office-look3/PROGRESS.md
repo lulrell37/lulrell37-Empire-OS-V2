@@ -1153,6 +1153,10 @@ A full `build.mjs` had been leaving out the manor family and their suits (`pack-
 changes nothing he sees) -> confirm it is live -> then go on with the apartments. This is his OK for that one push, at that point, not before and not for later work. Before pushing, look at what else is on the branch (`git diff --stat main`): `src/` starts a paid APK build, `server/` needs a redeploy; tell him.
 
 
+## Done 2026-12-25 midday: the club and the label
+"The Velvet Crown" and "Lyman Records" are built outside and inside: all nl_* / lb_* furniture baked and in the check build, `test-night.mjs` ALL PASS in the browser, `test-venues.mjs` ALL PASS (43,470; it caught 15 plaques, guitars and the stage going into walls once the real sizes were known). New: `wash` (coloured lamps down a room's walls) and `ceilCol` (a painted ceiling) on a room in `interior.js`; `nboard` letter boards dim enough to read. `shot-night.mjs` = their pictures; `tour.mjs <tag> <areas> [day|night]` = several areas on one page load. **Picture scripts must draw frames, not only step**: the camera moves and models join their batches only in `render`; too few frames showed an empty lot and dark lamps that no player sees (the Crown is up 2 frames after arriving). Not pushed, not published.
+**Next:** tour the ten areas with no recent pictures (westgate, airport, port, beach, lakeside, fort, empirewood, gotham, gothcity, latveria), bring each to East Avenue's level, the mall first.
+
 ## Next step (current, 2026-12-24 evening; he said "save here, well continue later")
 
 **Nothing since the 12:03 PM publish is live.** Everything below is committed on this machine only (branch `fix/jarvis-ara-reliability`). Push and publish need a new yes from him. No APK.

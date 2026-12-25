@@ -25,6 +25,7 @@ F.Lazy.MAKE.update({
     'nroof': lambda: C.pbr('nt_roof', asset='Concrete034', tint=(.13, .13, .135), mix=.7, rough=.95, normal=.8),
     'nvinyl': lambda: flat('nt_vinyl', (.012, .012, .014), .22, coat=.7),
     'npink': lambda: glow('neon_rose', (1.0, .45, .72), (1.0, .10, .42), 3.4), 'nviolet': lambda: glow('neon_violet', (.78, .55, 1.0), (.42, .12, 1.0), 3.2),
+    'nboard': lambda: glow('crown_board', (.90, .85, .74), (1.0, .86, .62), .6),   # the letter boards: lit, dim enough to read
     'ngold': lambda: glow('neon_gold', (1.0, .86, .55), (1.0, .60, .16), 3.2), 'nbulb': lambda: glow('lit_bulb', (1.0, .90, .70), (1.0, .72, .38), 3.0),
     'nroom': lambda: glow('hill_room', (.16, .12, .09), (1.0, .72, .42), .9),
 })
@@ -210,12 +211,12 @@ def crown():
         q('nblack', (sx, sy, 1.5), (x, y, 5.13), .01)
         for z in (4.42, 5.84):
             q('nbrass', (sx + .06, sy + .06, .10), (x, y, z), .015)
-    q('lightbox', (8.7, .05, 1.06), (0, y1 - .08, 5.13), .004)
+    q('nboard', (8.7, .05, 1.06), (0, y1 - .08, 5.13), .004)
     P.append(letters('THE VELVET CROWN', .56, M['nplum'], (0, y1 - .11, 5.24), depth=.02, bevel=.003, spacing=1.06))
     P.append(letters('TONIGHT   LIVE ON THE MAIN STAGE   DOORS AT NINE', .19, M['nblack'], (0, y1 - .11, 4.80), depth=.012, bevel=.002, spacing=1.1))
     for s in (-1, 1):
         T = Matrix.Translation((s * 4.79, yf - 1.7, 0)) @ RZ(90 * s)
-        ST.add('lightbox', (3.0, .05, 1.06), (0, 0, 5.13), .004, T)
+        ST.add('nboard', (3.0, .05, 1.06), (0, 0, 5.13), .004, T)
         o = at(letters('VIP', .62, M['nplum'], (0, 0, 0), depth=.02, bevel=.003, spacing=1.2), (s * 4.83, yf - 1.7, 4.92), RZ(90 * s))
         P.append(o)
     ring = [(-4.6 + i * .4, y1 - .1, z) for i in range(24) for z in (4.42, 5.84)] + [(s * 4.8, yf - .15 - i * .4, z) for i in range(9) for z in (4.42, 5.84) for s in (-1, 1)]
@@ -227,8 +228,8 @@ def crown():
         for e in (0, 1):
             P.append(C.poly_tube('stay', [(x, y1 + .5 + e * 1.4, 5.98), (x, yf + .02, 8.1)], .022, M['nbrass'], closed=False))
     # ---- the neon over it: the crown, and the name in script
-    crown_neon(M, P, q, 0, yf - .34, 8.0, 4.3, 'ngold', True, .042)
-    P.append(letters('Velvet Crown', 1.15, M['npink'], (0, yf - .30, 6.72), font=SCRIPT, depth=.05, bevel=.022, spacing=1.04))
+    crown_neon(M, P, q, 0, yf - .34, 8.2, 4.2, 'ngold', True, .042)
+    P.append(letters('Velvet Crown', .95, M['npink'], (0, yf - .30, 7.18), font=SCRIPT, depth=.05, bevel=.022, spacing=1.04))
     for s in (-1, 1):
         for k in range(3):
             P.append(C.poly_tube('neon', [(s * 5.95, yf - .06, 6.3 + k * .16), (s * (4.6 - k * .35), yf - .06, 6.3 + k * .16)], .018, M['nviolet'], closed=False))
@@ -375,6 +376,9 @@ def label():
     for i in range(8):
         P.append(C.lathe('dl', [(0, 0), (.075, 0), (.09, .012), (.09, .04)], segs=20, mat=M['nbulb']))
         P[-1].location = (-3.3 + i * .943, yf - .95, 3.625)
+    q('nblack', (6.9, .07, .98), (0, yf - 1.84, 4.45), .012)      # the board its name stands on: gold on cream was lost in the light over the door
+    for z in (3.985, 4.915):
+        q('ngold', (6.9, .09, .03), (0, yf - 1.85, z), .005)
     P.append(letters('LYMAN RECORDS', .62, M['ngold'], (0, yf - 1.92, 4.34), font=DECO, depth=.08, bevel=.012, spacing=1.12))
     q('nblack', (6.7, .16, .06), (0, yf - 1.86, 3.95), .006)
     q('nblack', (5.6, .5, .3), (0, yf - .1, H + 1.5), .02)

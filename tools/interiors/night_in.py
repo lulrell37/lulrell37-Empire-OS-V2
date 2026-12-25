@@ -15,17 +15,27 @@ SCRIPT, DECO = os.path.join(FN, 'Pacifico-Regular.ttf'), os.path.join(FN, 'Poire
 ME = lambda n, t, r=0.3, m=1.0, k=0.2: (lambda: pbr('nt_' + n, asset='Metal049A', tint=t, rough=r, metal=m, normal=k, size=512))
 WD = lambda n, t, r=0.32, a='Wood051': (lambda: pbr('nt_' + n, asset=a, tint=t, mix=0.7, rough=r, normal=0.4, size=1024))
 LE = lambda n, t, r=0.4: (lambda: pbr('nt_' + n, asset='Leather026', tint=t, mix=0.9, rough=r, normal=0.5, size=512))
+# velvet: a smooth deep pile that lights up at the edges in its own colour (the cloth photos are ribbed: they read as ridges on the chairs)
+def velvet(n, t):
+    m = pbr('nt_velvet_' + n, color=t, rough=0.82, sheen=0.4)
+    i = m.node_tree.nodes['Principled BSDF'].inputs
+    i['Sheen Tint'].default_value = (*[min(1, c * 2.6 + 0.02) for c in t], 1)
+    i['Sheen Roughness'].default_value = 0.42
+    return m
+
+
+VL = lambda n, t: (lambda: velvet(n, t))
 GL = lambda n, c, e, s=2.4: (lambda: glow('nt_' + n, c, e, s))
 D.MAKE.update({
     'gold': ME('gold', (0.83, 0.60, 0.27), 0.22), 'chr': ME('chrome', (0.88, 0.89, 0.91), 0.08), 'stl': ME('steel', (0.55, 0.56, 0.58), 0.35), 'gun': ME('gun', (0.09, 0.09, 0.10), 0.38, 0.9), 'blkm': ME('blackmetal', (0.025, 0.025, 0.028), 0.45, 0.6),
     'wal': WD('walnut', (0.17, 0.085, 0.042)), 'ebo': WD('ebony', (0.035, 0.024, 0.02), 0.22), 'map': WD('maple', (0.62, 0.42, 0.22), 0.3), 'oak': WD('oak', (0.42, 0.27, 0.14), 0.45),
     'sun': lambda: flat('nt_sunburst', (0.45, 0.13, 0.02), 0.08, coat=1.0), 'rdl': lambda: flat('nt_redlacquer', (0.42, 0.012, 0.02), 0.08, coat=1.0), 'wtl': lambda: flat('nt_whitelacquer', (0.86, 0.85, 0.82), 0.1, coat=1.0), 'bll': lambda: flat('nt_bluelacquer', (0.02, 0.08, 0.30), 0.08, coat=1.0),
     'lac': lambda: flat('nt_blacklacquer', (0.012, 0.012, 0.014), 0.06, coat=1.0), 'deck': WD('stagedeck', (0.022, 0.018, 0.022), 0.12), 'mrb': lambda: pbr('nt_marble', asset='Marble012', tint=(0.035, 0.03, 0.035), mix=0.7, rough=0.08, normal=0.05, size=1024),
-    'plum': fab('ntplum', (0.17, 0.018, 0.075), 0.72, 0.5), 'wine': fab('ntwine', (0.20, 0.012, 0.03), 0.72, 0.5), 'vel': fab('ntvelvet', (0.26, 0.012, 0.04), 0.7, 0.4), 'char': fab('ntchar', (0.05, 0.05, 0.056), 0.95, 0.8), 'crm': fab('ntcream', (0.74, 0.66, 0.54), 0.9, 0.7),
+    'plum': VL('plum', (0.085, 0.007, 0.036)), 'wine': VL('wine', (0.11, 0.006, 0.014)), 'vel': VL('vel', (0.15, 0.006, 0.014)), 'char': fab('ntchar', (0.05, 0.05, 0.056), 0.95, 0.8), 'crm': fab('ntcream', (0.74, 0.66, 0.54), 0.9, 0.7),
     'oxb': LE('oxblood', (0.16, 0.02, 0.022)), 'bkl': LE('blackleather', (0.022, 0.022, 0.024)), 'tan': LE('tan', (0.36, 0.17, 0.07)),
     'blk': lambda: flat('nt_black', (0.018, 0.018, 0.02), 0.5), 'rub': lambda: flat('nt_rubber', (0.022, 0.022, 0.024), 0.85), 'wht': lambda: flat('nt_white', (0.84, 0.84, 0.82), 0.4), 'pap': lambda: flat('nt_paper', (0.80, 0.78, 0.72), 0.85), 'cash': lambda: flat('nt_cash', (0.30, 0.42, 0.29), 0.85), 'band': lambda: flat('nt_band', (0.62, 0.46, 0.20), 0.8),
     'red': lambda: flat('nt_red', (0.60, 0.03, 0.03), 0.4), 'grn': lambda: flat('nt_green', (0.05, 0.30, 0.12), 0.45), 'blu': lambda: flat('nt_blue', (0.04, 0.14, 0.50), 0.4), 'yel': lambda: flat('nt_yellow', (0.80, 0.55, 0.05), 0.4), 'pnk': lambda: flat('nt_pink', (0.80, 0.22, 0.42), 0.5), 'pur': lambda: flat('nt_purple', (0.20, 0.06, 0.36), 0.5),
-    'gls': lambda: flat('nt_glass', (0.86, 0.92, 0.94), 0.03, alpha=0.14), 'gls2': lambda: flat('nt_glass2', (0.82, 0.88, 0.9), 0.05, alpha=0.4), 'smk': lambda: flat('nt_smoke', (0.03, 0.03, 0.036), 0.05, alpha=0.7), 'mir': lambda: flat('nt_mirror', (0.80, 0.82, 0.84), 0.03, metal=1.0), 'skin': lambda: pbr('nt_drumhead', asset='Fabric026', tint=(0.84, 0.82, 0.76), mix=0.96, rough=0.6, normal=0.1, size=512),
+    'gls': lambda: flat('nt_glass', (0.03, 0.036, 0.036), 0.03, alpha=0.10), 'gls2': lambda: flat('nt_glass2', (0.82, 0.88, 0.9), 0.05, alpha=0.4), 'smk': lambda: flat('nt_smoke', (0.03, 0.03, 0.036), 0.05, alpha=0.7), 'mir': lambda: flat('nt_mirror', (0.80, 0.82, 0.84), 0.03, metal=1.0), 'skin': lambda: pbr('nt_drumhead', asset='Fabric026', tint=(0.84, 0.82, 0.76), mix=0.96, rough=0.6, normal=0.1, size=512),
     'cym': ME('cymbal', (0.80, 0.60, 0.25), 0.28), 'plat': lambda: flat('nt_platinum', (0.86, 0.86, 0.88), 0.14, metal=1.0), 'gdsc': lambda: flat('nt_golddisc', (0.96, 0.68, 0.24), 0.15, metal=1.0),
     'b1': lambda: flat('nt_b1', (0.32, 0.13, 0.02), 0.06, alpha=0.8), 'b2': lambda: flat('nt_b2', (0.02, 0.13, 0.05), 0.06, alpha=0.85), 'b3': lambda: flat('nt_b3', (0.74, 0.82, 0.84), 0.05, alpha=0.4), 'b4': lambda: flat('nt_b4', (0.05, 0.10, 0.42), 0.06, alpha=0.8), 'b5': lambda: flat('nt_b5', (0.60, 0.40, 0.10), 0.12, metal=0.9),
     'gP': GL('neonpink', (1.0, 0.35, 0.68), (1.0, 0.12, 0.5), 3.0), 'gV': GL('neonviolet', (0.72, 0.42, 1.0), (0.5, 0.16, 1.0), 2.8), 'gB': GL('neonblue', (0.35, 0.65, 1.0), (0.1, 0.4, 1.0), 2.8), 'gW': GL('warm', (1.0, 0.86, 0.62), (1.0, 0.74, 0.44), 2.4), 'gG': GL('goldlight', (1.0, 0.78, 0.36), (1.0, 0.58, 0.14), 2.6), 'gR': GL('redlight', (1.0, 0.2, 0.14), (1.0, 0.07, 0.04), 2.4), 'gN': GL('greenlight', (0.3, 1.0, 0.45), (0.1, 0.95, 0.3), 1.8),
@@ -47,7 +57,23 @@ def beam(M, m, a, b, r=0.02, n=10):
 
 
 def plan_prism(M, m, pts, z0, z1, o=0.0):
-    ob = loft('pr', [[(x, y, z) for x, y in pts] for z in (z0, z1)], M[m], cap_start=True, cap_end=True, smooth=False)
+    """a slab with this outline, inward corners included (a T-shaped stage: a cap fanned from the middle covers its corners)"""
+    bm = bmesh.new()
+    P = [V((x, y, z0)) for x, y in pts]
+    P = [q for i, q in enumerate(P) if (q - P[i - 1]).length > 1e-5]
+    f = bm.faces.new([bm.verts.new(q) for q in P])
+    f.normal_update()
+    if f.normal.z > 0:
+        f.normal_flip()
+    top = [e for e in bmesh.ops.extrude_face_region(bm, geom=[f])['geom'] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=top, vec=(0, 0, z1 - z0))
+    bmesh.ops.triangulate(bm, faces=[g for g in bm.faces if len(g.verts) > 4], ngon_method='EAR_CLIP')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new('pr')
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(M[m])
+    ob = C.link(bpy.data.objects.new('pr', me))
     C.uv_box(ob, 1.4)
     return ob
 
@@ -104,7 +130,7 @@ def b_stage():
             q = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
             P.append(at(softbox('pad', (L / n - 0.012, 0.07, 0.5), radius=0.03, step=0.06, mat=M['plum']), (x, y, 0.47), RZ(q)))
     # inlaid lines of light in the floor, marquee bulbs along the lip
-    ln(-0.22, H + 0.001, 'gold', 0.006)
+    ln(-0.22, H - 0.003, 'gold', 0.011)
     acc, last = 0.0, None
     E = off(S, 0.055)
     for a, b in zip(E, E[1:]):
@@ -116,10 +142,10 @@ def b_stage():
         acc -= L
     cy = -SY + 2.1
     for R_ in (0.62, 1.1, 1.58):
-        P.append(ring(M, 'gold', R_, 0.006, (0, cy, H), n=72))
+        P.append(ring(M, 'gold', R_, 0.011, (0, cy, H - 0.003), n=72))
     for k in range(12):
         a = TAU * k / 12
-        P.append(beam(M, 'gold', (0.62 * math.cos(a), cy + 0.62 * math.sin(a), H), (1.58 * math.cos(a), cy + 1.58 * math.sin(a), H), 0.005))
+        P.append(beam(M, 'gold', (0.62 * math.cos(a), cy + 0.62 * math.sin(a), H - 0.003), (1.58 * math.cos(a), cy + 1.58 * math.sin(a), H - 0.003), 0.01))
     P += pole(M, 0, cy, H, 5.38) + pole(M, -3.2, SY - 2.0, H, 5.38) + pole(M, 3.2, SY - 2.0, H, 5.38)
     # steps up at the side, for the performers
     for k in range(4):
@@ -134,8 +160,8 @@ def drape_(M, m, w, h, x, y, z, n, deep=0.07, seed=1):
     row = lambda k, zz: [(x - w / 2 + w * i / N, y - deep * k * (0.5 + 0.5 * math.sin(TAU * i / 10 + ph[i // 10] * k)), zz) for i in range(N + 1)]
     o = loft('drape', [row(0.7, z + h), row(0.85, z + h * 0.6), row(1.0, z + h * 0.25), row(1.12, z)], M[m], closed=False)
     C.uv_box(o, 0.5)
-    so = C.solidify(o, 0.012)
-    return so or o
+    C.solidify(o, 0.012)
+    return o
 
 
 def crown(M, m, s, loc, r=0.016, lines=True):
@@ -178,6 +204,14 @@ def b_speaker():
     return P, 'a loudspeaker tower', {}
 
 
+def cush(M, m, r, z0, z1, loc=(0, 0, 0), n=56, crown=0.012):
+    """a round stuffed seat: domed top, a full rolled edge"""
+    e = (z1 - z0) * 0.5
+    q = lambda k: math.pi / 2 - math.pi * k / 12
+    edge = [(r - e * 0.9 + e * 0.9 * math.cos(q(k)), z0 + e + e * math.sin(q(k))) for k in range(13)]
+    return turned(M, m, [(0, z1 + crown), (r * 0.45, z1 + crown * 0.72)] + edge + [(0, z0)], loc, None, n)
+
+
 def channel_chair(M, m, w, h, n, z0=0.0):
     """a tub chair: upright channels round a seat"""
     P = []
@@ -187,7 +221,7 @@ def channel_chair(M, m, w, h, n, z0=0.0):
         x, y = R_ * math.cos(a), R_ * math.sin(a)
         hh = h * (0.72 + 0.28 * max(0, math.sin(a)) ** 0.8)
         P.append(at(softbox('ch', (2.0 * R_ * math.radians(220 / (n - 1)) * 0.56, 0.11, hh - 0.2), 0.045, 0.045, M[m]), (x, y, z0 + 0.2 + (hh - 0.2) / 2), RZ(math.degrees(a) + 90)))
-    P += [turned(M, m, [(0, 0.46), (R_ * 0.8, 0.455), (R_ * 0.97, 0.42), (R_, 0.37), (R_ * 0.96, 0.3), (0, 0.3)], (0, -0.015, z0), None, 40), turned(M, m, [(0, 0.3), (R_ * 1.02, 0.3), (R_ * 1.02, 0.2), (0, 0.2)], (0, 0, z0), None, 40)]
+    P += [cush(M, m, R_, 0.3, 0.45, (0, -0.015, z0)), turned(M, m, [(0, 0.3), (R_ * 1.02, 0.3), (R_ * 1.02, 0.2), (0, 0.2)], (0, 0, z0), None, 40)]
     return P
 
 
@@ -304,7 +338,7 @@ def b_backbar():
 def b_stool():
     """a bar stool: velvet seat with a low back, gold foot ring"""
     M, P = Lz(), []
-    P += [turned(M, 'plum', [(0, 0.84), (0.16, 0.835), (0.195, 0.81), (0.2, 0.775), (0.18, 0.745), (0, 0.745)], (0, 0, 0), None, 40), turned(M, 'gold', [(0, 0.745), (0.17, 0.745), (0.17, 0.725), (0.03, 0.71), (0.03, 0.03), (0.2, 0.015), (0.205, 0), (0, 0)], (0, 0, 0), None, 40), ring(M, 'gold', 0.16, 0.011, (0, 0, 0.3), n=48)]
+    P += [cush(M, 'plum', 0.2, 0.745, 0.83), turned(M, 'gold', [(0, 0.745), (0.17, 0.745), (0.17, 0.725), (0.03, 0.71), (0.03, 0.03), (0.2, 0.015), (0.205, 0), (0, 0)], (0, 0, 0), None, 40), ring(M, 'gold', 0.16, 0.011, (0, 0, 0.3), n=48)]
     P += [pipe(M, 'gold', [(0.16 * math.cos(a), 0.16 * math.sin(a), 0.3), (0.02 * math.cos(a), 0.02 * math.sin(a), 0.3)], 0.008) for a in (0.5, 2.6, 4.7)]
     P += [at(softbox('b', (0.085, 0.06, 0.2), 0.026, 0.03, M['plum']), (0.185 * math.cos(a), 0.185 * math.sin(a), 0.93), RZ(math.degrees(a) + 90)) for a in [math.radians(35 + 110 * k / 5) for k in range(6)]]
     P.append(pipe(M, 'gold', [(0.2 * math.cos(a), 0.2 * math.sin(a), 0.84) for a in [math.radians(28 + 124 * k / 10) for k in range(11)]], 0.008))
@@ -318,7 +352,7 @@ def b_high():
     for k in range(3):
         a = TAU * k / 3 + 0.5
         x, y = 0.6 * math.cos(a), 0.6 * math.sin(a)
-        P += [turned(M, 'plum', [(0, 0.8), (0.14, 0.795), (0.17, 0.77), (0.165, 0.72), (0, 0.72)], (x, y, 0), None, 32), turned(M, 'gold', [(0, 0.72), (0.14, 0.72), (0.03, 0.69), (0.025, 0.03), (0.17, 0.014), (0.175, 0), (0, 0)], (x, y, 0), None, 32), ring(M, 'gold', 0.13, 0.009, (x, y, 0.28), n=40), pipe(M, 'gold', [(x - 0.13, y, 0.28), (x + 0.13, y, 0.28)], 0.007)]
+        P += [cush(M, 'plum', 0.172, 0.72, 0.79, (x, y, 0), 48), turned(M, 'gold', [(0, 0.72), (0.14, 0.72), (0.03, 0.69), (0.025, 0.03), (0.17, 0.014), (0.175, 0), (0, 0)], (x, y, 0), None, 32), ring(M, 'gold', 0.13, 0.009, (x, y, 0.28), n=40), pipe(M, 'gold', [(x - 0.13, y, 0.28), (x + 0.13, y, 0.28)], 0.007)]
     P += [glass(M, 0.14, 0.05, 1.086, 1.2), glass(M, -0.1, -0.13, 1.086), turned(M, 'bulb', [(0, 0.0), (0.035, 0.0), (0.03, 0.05), (0, 0.055)], (0.0, 0.1, 1.086), None, 18)]
     return P, 'a standing table', {}
 
@@ -538,7 +572,7 @@ def b_vanity():
 def b_pouf():
     """a round velvet stool"""
     M = Lz()
-    return [turned(M, 'plum', [(0, 0.45), (0.17, 0.445), (0.215, 0.41), (0.22, 0.35), (0.2, 0.3), (0, 0.3)], (0, 0, 0), None, 40), turned(M, 'gold', [(0.2, 0.3), (0.205, 0.3), (0.205, 0.27), (0, 0.27)], (0, 0, 0), None, 40)] + [pipe(M, 'gold', [(0.15 * math.cos(a), 0.15 * math.sin(a), 0.28), (0.19 * math.cos(a), 0.19 * math.sin(a), 0.0)], 0.011) for a in (0.78, 2.35, 3.92, 5.5)], 'a stool', {}
+    return [cush(M, 'plum', 0.22, 0.3, 0.44), turned(M, 'gold', [(0.2, 0.3), (0.205, 0.3), (0.205, 0.27), (0, 0.27)], (0, 0, 0), None, 40)] + [pipe(M, 'gold', [(0.15 * math.cos(a), 0.15 * math.sin(a), 0.28), (0.19 * math.cos(a), 0.19 * math.sin(a), 0.0)], 0.011) for a in (0.78, 2.35, 3.92, 5.5)], 'a stool', {}
 
 
 def b_cams():

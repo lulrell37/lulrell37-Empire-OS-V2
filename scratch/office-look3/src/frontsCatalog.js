@@ -8783,6 +8783,44 @@ export const FRONTS_GLB={
   },
   "tris": 2934
  },
+ "nt_crown": {
+  "url": "assets/models/fronts/nt_crown.glb",
+  "lod": "assets/models/fronts/nt_crown_lod.glb",
+  "imp": "assets/models/fronts/nt_crown_tiny.glb",
+  "tiny": 1,
+  "size": [
+   38.38,
+   13.085,
+   32.05
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 123200
+ },
+ "nt_label": {
+  "url": "assets/models/fronts/nt_label.glb",
+  "lod": "assets/models/fronts/nt_label_lod.glb",
+  "imp": "assets/models/fronts/nt_label_tiny.glb",
+  "tiny": 1,
+  "size": [
+   31,
+   14.145,
+   22
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 88460
+ },
  "papi": {
   "url": "assets/models/fronts/papi.glb",
   "lod": "assets/models/fronts/papi_lod.glb",
