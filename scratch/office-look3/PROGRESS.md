@@ -28,6 +28,10 @@ The lighter street is saved in `.tools/street-light`.
   the club and the label (`night*.js`, `tools/city/night.py`, `tools/interiors/night_in.py`) are written; plain tests pass; the browser tests are queued.
 - Lag: third, far-off copies of 235 models (`bake-tiny.mjs`), shadows redrawn every 2nd-3rd frame, no shadow work for what can't be seen. By Dion's house 6.24 M -> 3.38 M
   triangles, 639 -> 494 draws (q=low with shadows and the picture pass on).
+- Downtown (2026-12-25 midday): the rooms and shops show behind the glass again (they were lost when the panes were merged into one draw), every shop has a
+  door and a name that matches the shop behind it (`src/shopSigns.js`), grey poles, faded paint, stone towers. Collegetown is done: add nothing more there.
+- Lag, second round: 231 light third models for cars past 48 m (`_tiny`, `VTINY` in people.js; 2.42 M -> 0.40 M over all of them), street furniture, neon and boats too,
+  office and penthouse furniture not drawn from the street or from afar, no draw for an empty batch. Campus looking at the city: 7.56 M / 841 draws -> 2.96 M / 584.
 - Next: read the queued pictures and tests, area by area; cars; then before / after speed numbers.
 
 ## His ask (2026-12-17, his own words condensed; the full voice transcripts are in the chat of that day)
