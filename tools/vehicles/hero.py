@@ -621,7 +621,13 @@ class Car:
             out.append(C.poly_tube('wiper', [tuple(p) for p in a], .007, M['rubber'], closed=False, sides=6))
         if not k.get('open') and not s.get('old'):
             t = K.pt('top', 0, .86)
-            out.append(C.softbox('fin', (.045, .15, .055), radius=.02, step=.02, mat=M['gloss'], loc=(0, t.y, t.z + .018), uv=0))
+            fin = C.softbox('fin', (.045, .16, .062), radius=.02, step=.008, mat=M['gloss'], loc=(0, 0, 0), uv=0)
+            for v in fin.data.vertices:      # a shark fin: narrow at the top, its front edge swept back, its foot spread on the roof
+                u = min(1, max(0, (v.co.z + .031) / .062))
+                v.co.x *= (1 - u) ** .8 * .95 + .16
+                v.co.y = v.co.y * (1 - .62 * u ** 1.2) + .05 * u ** 1.3 + (t.y)
+                v.co.z += t.z + .018
+            out.append(fin)
         if k.get('rack'):
             for sg in (-1, 1):
                 p = [K.pt('top', sg * .84, t) + Vector((0, 0, .045)) for t in np.linspace(.1, .92, 9)]
