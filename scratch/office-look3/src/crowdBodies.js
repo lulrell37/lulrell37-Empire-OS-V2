@@ -30,6 +30,9 @@ export class CrowdBodies{
   constructor(scene,crowd,anims){this.scene=scene;this.crowd=crowd;this.anims=anims;this.on=new Map();this.busy=false;this.acc=9;this.max=MAX;this.fails=0;this.full=Infinity;}   // full: how many of the nearest wear their full-detail body (the rest the lighter one)
   drop(p){const e=this.on.get(p);if(!e)return;this.on.delete(p);p.rig=false;this.scene.remove(e.g);if(e.b)e.b.dispose();}
   clear(){for(const p of [...this.on.keys()])this.drop(p);}
+  // someone he talks to, or who is knocked down, keeps the body they already have: it goes to the figure that acts for them (main.js) and comes back after
+  take(p){const e=this.on.get(p);if(!e||!e.b)return null;this.on.delete(p);p.rig=false;this.scene.remove(e.g);e.g.remove(e.b.group);return e.b;}
+  give(p,b){if(this.max<1||this.on.has(p)||this.on.size>=this.max){b.dispose();return;}const g=new THREE.Group();g.name='crowd-body';g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=p.yaw||0;b.group.visible=true;g.add(b.group);this.scene.add(g);this.on.set(p,{g,b});p.rig=true;}
   async add(p){this.busy=true;const e={g:new THREE.Group(),b:null};e.g.name='crowd-body';this.on.set(p,e);
     try{const b=await new SimBody(crowdSpec(p),this.anims,{casual:true}).init();await photos(b.group);if(this.on.get(p)!==e)b.dispose();else{e.b=b;e.g.add(b.group);this.scene.add(e.g);p.rig=true;}}
     catch(x){this.fails++;this.on.delete(p);p.noRig=true;console.warn('crowd body failed',p.i,x&&x.message);}

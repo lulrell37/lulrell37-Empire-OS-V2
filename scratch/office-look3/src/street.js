@@ -15,7 +15,7 @@ import {SHADOWS} from './quality.js';
 import {rsLight} from './rsLight.js';
 
 const NEAR=55,LAND_Y=.1;
-const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.06,.06,.06),WHITE=new THREE.Color(1,1,1);
+const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.008,.008,.008),WHITE=new THREE.Color(1,1,1);
 const LENS={lens_red:'r',lens_amber:'y',lens_green:'g',lens_hand:'hand',lens_walk:'walk'};
 // a lens glows only when its instance colour says so: emissive (and the lens itself) scaled by the instance colour
 function patchLens(m){if(m.userData.lensPatched)return;m.userData.lensPatched=true;m.emissiveIntensity=Math.max(m.emissiveIntensity||1,2.2);
@@ -40,8 +40,9 @@ export class StreetKit{
         else{e2=g.e;t2=m;const s=g.atA?g.s+.3:g.s-.3;base=e2.line.at(s);lanes=g.e.t.lanes;lw=g.e.t.lw;m2=g.e.t.median/2;}           // a T: the near corner
         const r=right(t2),hw=e2.hw,px=base[0]+r[0]*(hw+.9),pz=base[1]+r[1]*(hw+.9);
         const f=[-t2[0],-t2[1]],yaw=Math.atan2(f[0],f[1]);                                     // heads face the drivers coming in
-        const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw);
-        const ax=px-r[0]*armX,az=pz-r[1]*armX;add('signal_arm',ax,y0+armY,az,yaw,{sx:reach/10});
+        const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw+Math.PI);   // the arm and its clamp are built along +X, and the road is on the pole's other side (it reached over the pavement after the lanes changed sides, 2026-12-19, and the lights hung on nothing)
+       
+        const ax=px-r[0]*armX,az=pz-r[1]*armX;add('signal_arm',ax,y0+armY,az,yaw+Math.PI,{sx:reach/10});
         for(let i=0;i<lanes;i++){const off=m2+lw*(i+.5),d=hw+.9-off;if(d<.6)continue;const t=Math.min(1,(d-armX)/reach);
           const hx=px-r[0]*d,hz=pz-r[1]*d;add('signal_head',hx,y0+armY+.32*t*t-.12,hz,yaw,{meta:{node:k.id,leg:li}});}
         // the pedestrian head on the pole, facing along the crosswalk across this road

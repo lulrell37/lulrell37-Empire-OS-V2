@@ -23,6 +23,7 @@ for(const f of process.argv.slice(2).filter(f=>f.startsWith('surf/')))for(const 
 // shop: the build catalogue's pictures (bake-shop.mjs)
 if(process.argv.includes('shop'))files['assets/city/shop/home-shop.webp']={buf:fs.readFileSync('assets/city/shop/home-shop.webp'),mime:'image/webp',ext:'.webp'};
 // kitpics: the rooms behind the glass and the photographed bays (tools/city/kit_pack.sh)
+if(process.argv.includes('kitpics'))files['assets/models/city/facade_kit2.glb']={buf:fs.readFileSync('assets/models/city/facade_kit2.glb'),mime:'model/gltf-binary',ext:'.glb'};
 if(process.argv.includes('kitpics'))for(const k of ['rooms','shops','bay_col','bay_nrm','bay_rwp']){const p=`assets/city/kit/${k}.jpg`;files[p]={buf:fs.readFileSync(p),mime:'image/jpeg',ext:'.jpg'};}
 if(process.argv.includes('crowd'))for(const n of fs.readdirSync('../../assets/models/crowd'))files['../../assets/models/crowd/'+n]={buf:fs.readFileSync('../../assets/models/crowd/'+n),mime:'model/gltf-binary',ext:'.glb'};
 const want=Object.keys(files);splitGlbs(files);

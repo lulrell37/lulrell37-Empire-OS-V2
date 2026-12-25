@@ -32,21 +32,25 @@ export const nightWindows=k=>{U.wNight.value=k;};
 export function setNear(n,f){const t=U.kNear.value;if(t&&n<1024&&t.image.data[n]!==f){t.image.data[n]=f;t.needsUpdate=true;}}
 const LOOK=`
 uniform float wNight;uniform mediump sampler2DArray wRooms;uniform mediump sampler2DArray wShops;
+float wOn=.46;   // how many are up of an evening
 float wH(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 // where in the bay (0..1), the way of looking in room axes (right, up, in), the bay's own number, shop 1 / room 0
 vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
- vec3 S=mix(vec3(3.,3.6,3.4),vec3(3.,3.6,3.0),shop);float dist=9.;
+ // one picture is a room two bays wide (6 m), as it was photographed; a shop is one open floor of two of them, the second mirrored so they join up
+ float gw=shop>.5?4.:2.,gx=mod(id.x,gw);id.x-=gx;vec3 bay=vec3(id.x+gx,id.yz);
+ vec3 S=vec3(3.*gw,3.6,mix(3.8,3.4,shop));float dist=9.;
  float h1=wH(id),h2=wH(id+17.3),h3=wH(id+41.7);bool fl=h2>.5;
- vec3 p=vec3(q*S.xy,0.);d.z=max(d.z,.02);vec3 t=vec3(((d.x>0.?S.x:0.)-p.x)/(abs(d.x)<1e-4?1e-4:d.x),((d.y>0.?S.y:0.)-p.y)/(abs(d.y)<1e-4?1e-4:d.y),S.z/d.z);
- float k=min(t.x,min(t.y,t.z));vec3 e=p+d*k;float s=dist/(dist+e.z);vec2 r=vec2(.5)+(e.xy/S.xy-.5)*s;if(fl)r.x=1.-r.x;
+ vec3 p=vec3((gx+q.x)*3.,q.y*3.6,0.);d.z=max(d.z,.02);vec3 t=vec3(((d.x>0.?S.x:0.)-p.x)/(abs(d.x)<1e-4?1e-4:d.x),((d.y>0.?S.y:0.)-p.y)/(abs(d.y)<1e-4?1e-4:d.y),S.z/d.z);
+ float k=min(t.x,min(t.y,t.z));vec3 e=p+d*k;float zz=e.z/S.z*mix(3.4,3.,shop),s=dist/(dist+zz),bx=clamp(floor(e.x/6.),0.,gw*.5-1.),fx=clamp(e.x/6.-bx,0.,1.);
+ vec2 r=vec2(.5)+(vec2(fx,e.y/3.6)-.5)*s;if(bx>.5)r.x=1.-r.x;if(fl)r.x=1.-r.x;dx.x*=.5;dy.x*=.5;
  vec3 c=shop>.5?textureGrad(wShops,vec3(r,floor(h1*7.99)),dx,dy).rgb:textureGrad(wRooms,vec3(r,floor(h1*15.99)),dx,dy).rgb;
- float on=shop>.5?1.:step(h3,.46);                                  // who is up
- float day=mix(.16,.40,shop)*(1.-wNight),nite=wNight*mix(on*(.55+.75*h2),1.15,shop)+wNight*.012;
- c*=day+nite;c*=mix(vec3(1.),mix(vec3(1.,.86,.66),vec3(.80,.92,1.),step(.86,h2)),wNight*(1.-shop)*.6);
+ float on=shop>.5?1.:step(h3,wOn);                                  // who is up
+ float day=mix(.16,.40,shop)*(1.-wNight),nite=wNight*mix(on*(.30+.42*h2),.46,shop)+wNight*.008;
+ c=pow(c,vec3(1.22))*1.12;c*=day+nite;c*=mix(vec3(1.),mix(vec3(1.,.86,.66),vec3(.80,.92,1.),step(.86,h2)),wNight*(1.-shop)*.6);
  float near=0.;
- if(shop<.5){float half_=step(.5,q.x),b=wH(id+vec3(7.,half_*3.,1.)),drop=b<.34?0.:b<.62?.30:b<.80?.55:1.;   // blinds: up, a third, half, down
+ if(shop<.5){float half_=step(.5,q.x),b=wH(bay+vec3(7.,half_*3.,1.)),drop=b<.52?0.:b<.78?.26:b<.92?.52:1.;   // blinds: up, a third, half, down
   float y=1.-q.y,edge=.08+drop*.72;if(drop>0.&&y<edge){float sl=fract(q.y*46.),w=fwidth(q.y*46.);float a=mix(smoothstep(0.,.25,sl)*(1.-smoothstep(.75,1.,sl)),.6,clamp(w*1.4,0.,1.));
-   vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.30+.24*a)*(1.-wNight)+wNight*on*(.18+.20*a)*vec3(1.,.72,.42)+.004);}}
+   vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.30+.24*a)*(1.-wNight)+wNight*on*(.10+.13*a)*vec3(1.,.72,.42)+.004);}}
  return vec4(c,near);}
 `;
 const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
@@ -60,6 +64,28 @@ function pane(shop){load();const m=new THREE.MeshStandardMaterial({color:0x07090
 vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);};
   m.customProgramCacheKey=()=>'kitpane'+(shop?1:0);return m;}
 let P0,P1;export const roomPane=()=>P0||(P0=pane(false)),shopPane=()=>P1||(P1=pane(true));
+// the windows of everything else (houses, the apartments, schools, the hospital, Gotham's blocks, the manor…): their models had one flat glowing
+// colour behind each pane. The room is told from where on the wall the glass is: 3 m wide, 3.6 m a floor, counted from the building's own foot. on = how many are lit of an evening
+export const ROOM_GLASS={lat_window:.7,hill_room:.8,hill_room_dark:.12,gt_lit:.95,gt_lit_cool:.95,uni_window_lit:.8,uni_pane_dim:.12,ap_lit:.85,wy_glass_lit:.8,term_glass_lit:.95};
+const GL={};
+export function roomGlass(name){if(GL[name])return GL[name];load();const m=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.05,metalness:0,envMapIntensity:1.7});m.name=name;cutaway(m);const cut=m.onBeforeCompile,on=ROOM_GLASS[name];
+  m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wFoot;')
+      .replace('#include <begin_vertex>',`
+#ifdef USE_BATCHING
+mat4 wM=modelMatrix*batchingMatrix;
+#elif defined(USE_INSTANCING)
+mat4 wM=modelMatrix*instanceMatrix;
+#else
+mat4 wM=modelMatrix;
+#endif
+wN=mat3(wM)*normal;wFoot=wM[3].xyz;
+#include <begin_vertex>`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wFoot;'+LOOK)
+      .replace('#include <emissivemap_fragment>',`{vec3 n=vec3(wN.x,0.,wN.z);float nl=length(n);if(nl>.2){n/=nl;vec3 v=normalize(vWP-cameraPosition),R=vec3(n.z,0.,-n.x);vec3 d=vec3(dot(v,R),v.y,-dot(v,n));
+vec2 g=vec2(dot(vWP-wFoot,R)/3.,(vWP.y-wFoot.y)/3.6),I=floor(g);wOn=${on.toFixed(2)};
+vec4 k=wLook(g-I,d,vec3(I.x+floor(n.x*2.+n.z*5.+8.3)*64.,I.y,floor(wFoot.x*.37+wFoot.z*.73)),0.,dFdx(g),dFdy(g));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}}`);};
+  m.customProgramCacheKey=()=>'roomglass'+on;return GL[name]=m;}
 // ---- the towers' own walls. uv = (bay, floor) along the wall; aS = (shop layer, first bay layer, how many bay designs, pattern);
 // aF = (pattern shift, bays in the wall, building number, 1 = leaves out the floors that are modelled near him); color, aAcc, aTrim = its paints
 let SK=null;

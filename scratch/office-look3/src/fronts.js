@@ -3,7 +3,7 @@
 // replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
 // LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
 import {isDrawn} from './areas.js';
-import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
+import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';import {ROOM_GLASS,roomGlass} from './windows.js';
 import {FRONTS_GLB} from './frontsCatalog.js';
 import {loadParts,unloadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
@@ -73,7 +73,7 @@ export class FrontsKit{
       for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
       d.nearOk=d.impOk=false;}}
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name,G=GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);weather(p.mat);if(/^rs_/.test(id)&&!GLOW[n])rsLight(p.mat);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name;if(ROOM_GLASS[n]!=null&&kind!=='imp')p={...p,mat:roomGlass(n)};const G=ROOM_GLASS[n]!=null&&kind!=='imp'?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(/^rs_/.test(id)&&!GLOW[n])rsLight(p.mat);
         if(G&&!this.glow.has(p.mat)){this.glow.set(p.mat,G);this.night(this.k);}
         {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
         if(n==='rs_glass'){p.mat.transparent=true;p.mat.opacity=.2;p.mat.depthWrite=false;p.mat.envMapIntensity=1.6;}if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;}

@@ -46,7 +46,7 @@ export class Side{
       const pa=world.nav.path(P.x,P.z,x,z);if(pa&&pa.length)return [x,z];}return null;}
   newCall(){const {scene,makeFigure,labelSprite,groundY,toast}=this.h,p=this.patrol;const sp=this.callSpot();if(!sp){toast('Batman: "Quiet night so far." (No reachable call right now; try another street.)');p.state='idle';p.idleT=8;return;}
     const crime=pickCrime(Math.random,this.hero.xp);const g=new THREE.Group();
-    const perp=makeFigure({shirt:'#7a1f1f',pants:'#202020',skin:'#a87250',hair:'#111',label:'SUSPECT',labelColor:'#ff6b6b',big:true});g.add(perp);
+    const perp=makeFigure({shirt:'#7a1f1f',pants:'#202020',skin:'#a87250',hair:'#111',label:'SUSPECT',labelColor:'#ff6b6b',big:true});g.add(perp);if(this.h.rig)this.h.rig(perp,'suspect'+p.calls,{gender:'m',base:'deandre',now:1,clothes:{clothes_elvs_male_logo_tshirt1:{color:'#7a1f1f'},clothes_punkduck_male_classic_jeans:{color:'#202020'}}});
     const ring=new THREE.Mesh(new THREE.TorusGeometry(2.2,.12,8,32),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.9,depthTest:false,fog:false}));ring.rotation.x=Math.PI/2;ring.position.y=.15;ring.renderOrder=15;g.add(ring);
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,40,8,1,true),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.28,depthWrite:false,fog:false}));beam.position.y=23.5;g.add(beam);
     const tag=labelSprite('🚨 '+crime.label.toUpperCase(),'#ff6b6b','',1.4);tag.position.y=4.2;g.add(tag);

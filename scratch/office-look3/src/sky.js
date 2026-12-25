@@ -41,7 +41,7 @@ const GREY=new THREE.Color(.55,.58,.62),GREY_N=new THREE.Color(.06,.07,.09);
 // hour, and dusk that goes peach -> coral -> hot pink -> violet before the night's deep blue
 const G_SKY=new THREE.Color('#5a6a8c'),G_GND=new THREE.Color('#3a3230'),G_MOON=new THREE.Color('#a9bbe0');
 const KEYS=[
- [0,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
+ [0,'#050b1e','#16203d','#8fa8ff',.6,'#3a4a78','#2c2620',.95,1.15],
  [5,'#0c1630','#3b3d68','#ffb08a',.25,'#2a3558','#161a28',.5,1.0],
  [6.2,'#4a5c98','#ff9a8c','#ffb07a',.9,'#8a90b8','#4a3a3a',.6,.65],
  [7.2,'#4f86c8','#ffd2a8','#ffd2a0',1.7,'#c9c8dc','#7a6452',.75,.3],
@@ -52,8 +52,8 @@ const KEYS=[
  [18.4,'#55609e','#ff9c6c','#ff9058',1.3,'#b49cbc','#5c4438',.68,.4],
  [19.0,'#3a3a86','#ff6f92','#ff6a5a',.7,'#7a5a96','#3a2632',.6,.7],
  [19.6,'#1d2460','#a8488c','#d0709c',.45,'#4a4480','#2a2032',.55,.9],
- [21,'#080f26','#1f2748','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15],
- [24,'#050b1e','#16203d','#8fa8ff',.35,'#1b2a52','#0b0f1c',.5,1.15]];
+ [21,'#080f26','#1f2748','#8fa8ff',.6,'#3a4a78','#2c2620',.95,1.15],
+ [24,'#050b1e','#16203d','#8fa8ff',.6,'#3a4a78','#2c2620',.95,1.15]];
 const K=KEYS.map(k=>({h:k[0],top:C(k[1]),hor:C(k[2]),sun:C(k[3]),si:k[4],hs:C(k[5]),hg:C(k[6]),hi:k[7],win:k[8]}));
 export function skyAt(hour){let a=K[0],b=K[1];for(let i=0;i<K.length-1;i++){if(hour>=K[i].h&&hour<=K[i+1].h){a=K[i];b=K[i+1];break;}}
   const t=(hour-a.h)/(b.h-a.h||1);const o={top:a.top.clone().lerp(b.top,t),hor:a.hor.clone().lerp(b.hor,t),sun:a.sun.clone().lerp(b.sun,t),si:lerp(a.si,b.si,t),hs:a.hs.clone().lerp(b.hs,t),hg:a.hg.clone().lerp(b.hg,t),hi:lerp(a.hi,b.hi,t),win:lerp(a.win,b.win,t)};
@@ -72,6 +72,7 @@ export function skyMaterial(){return new THREE.ShaderMaterial({side:THREE.BackSi
     gl_FragColor=vec4(c,1.);}`});}
 // look test 2's office light: warm sun, blue-sky / warm-floor fill (night: its blue-violet values)
 const WARM=new THREE.Color(0xfff1d6),FILL_SKY=new THREE.Color(0xbcd6ff),FILL_GND=new THREE.Color(0x8a7a68),NIGHT_SKY=new THREE.Color(0x2a3a66),NIGHT_GND=new THREE.Color(0x1a1420);
+const ROOM_SUN=1.05,ROOM_C=new THREE.Color(1,.90,.76);
 export class Sky{
   constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=etHour();this.auto=true;this.real=true;this.speed=.04; // real: Eastern time now; auto without real (?t / tests): game hours per real second
     this.wx={cloud:0,rain:0,snow:0,fog:0,storm:0,label:'',temp:null};this.outdoor=true;this.flash=0;this.fetchWeather();setInterval(()=>this.fetchWeather(),15*60e3);
@@ -95,7 +96,7 @@ export class Sky{
   set(h,force){this.hour=((h%24)+24)%24;const H=this.gloom&&this.hour>4.4&&this.hour<20.6?20.6:this.hour;const s=skyAt(H);this.s=s;const a=(H-6)/12*Math.PI;const day=H>5.2&&H<19.8;
     const dir=day?new THREE.Vector3(-Math.cos(a)*.9,Math.sin(a),-.35):new THREE.Vector3(.4,.7,.3);dir.normalize();this.dir=dir;
     for(const m of [this.mat,this.envMat]){m.uniforms.top.value.copy(s.top);m.uniforms.hor.value.copy(s.hor);m.uniforms.sunDir.value.copy(dir);m.uniforms.sunCol.value.copy(s.sun).multiplyScalar(day?1:.35);m.uniforms.night.value=s.night;m.uniforms.glow.value=day?Math.max(0,1-s.si/2.2):0;}
-    this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
+    this.sunL.color.copy(s.sun);this.sunL.intensity=s.si;this.lastSi=s.si;this.hemi.color.copy(s.hs);this.hemi.groundColor.copy(s.hg);this.hemi.intensity=s.hi;
     this.scene.fog.color.copy(s.hor).lerp(s.top,.12);this.win=s.win;
     {const w=this.wxNow,g=Math.min(1,w.cloud*.75+w.rain*.25+w.snow*.2+w.fog*.3),grey=GREY.clone().lerp(GREY_N,s.night);
       if(g>0){for(const m of [this.mat,this.envMat]){m.uniforms.top.value.lerp(grey,g*.8);m.uniforms.hor.value.lerp(grey,g*.7);m.uniforms.sunCol.value.multiplyScalar(1-g*.85);}
@@ -147,6 +148,7 @@ export class Sky{
   makeCaveEnv(){const sc=new THREE.Scene(),geo=new THREE.BoxGeometry(1,1,1),add=(c,k,x,y,z,w,h,d,side)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:side||THREE.FrontSide}));m.position.set(x,y,z);m.scale.set(w,h,d);sc.add(m);};
     add('#3a3128',.62,0,.9,0,9,5,14,THREE.BackSide);add('#2a2520',.40,0,-1.5,0,8.9,.1,13.9);for(const [x,z] of [[-3.6,-5],[3.7,-1.5],[-3.7,2.5],[3.5,5.6]])for(let i=0;i<3;i++)add('#ffb060',5.5,x+(i-1)*.25,-.5+.18*i,z,.09,.22,.09);
     const t=this.pm.fromScene(sc,.02,.1,60).texture;sc.traverse(o=>{if(o.material)o.material.dispose();});geo.dispose();return t;}
+  setRoom(on){if(!!this.room===on)return;this.room=on;this.set(this.hour,true);}
   setInterior(on){if(this.interior===on)return;this.interior=on;if(on)this.loadHdr();this.envHour=-99;this.set(this.hour,true);}
   async fetchWeather(){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,weather_code,cloud_cover,precipitation,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${encodeURIComponent(TZ)}`);
       if(!r.ok)throw new Error('weather '+r.status);const c=(await r.json()).current||{};const l=looks(c.weather_code);
@@ -174,5 +176,7 @@ export class Sky{
     this.precipTick(dt,renderCam);
     this.dome.position.copy(renderCam.position);
     this.sunL.position.set(focus.x+this.dir.x*120,focus.y+this.dir.y*120+10,focus.z+this.dir.z*120);this.sunL.target.position.copy(focus);this.sunL.target.updateMatrixWorld();
+    // in a home the light comes from the ceiling: from nearly overhead, so the furniture's shadow sits under it (the sun came in slantwise through walls that aren't drawn)
+    if(this.room){this.outK=Math.max(.05,this.lastSi)/ROOM_SUN;this.sunL.position.set(focus.x+9,focus.y+120,focus.z+13);this.sunL.intensity=ROOM_SUN;this.sunL.color.copy(ROOM_C);}
     for(const c of this.clouds){c.position.x+=c.userData.v*dt;if(c.position.x>1800)c.position.x=-1800;}}
 }

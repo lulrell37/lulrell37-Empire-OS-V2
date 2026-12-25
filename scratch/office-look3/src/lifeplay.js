@@ -152,13 +152,14 @@ export class LifePlay {
       const kind = p.stage === 'baby' ? 'baby' : 'body', canon = !!LINES[id];
       const fig = new THREE.Group(); fig.name = 'family-' + id;
       const lab = this.labelSprite(String(p.name).toUpperCase().slice(0, 24), COLOR[id] || (p.gender === 'f' ? '#ffc2da' : '#a8d8ff'), '', .5); lab.position.y = 2.1; fig.add(lab);
-      const cp = (this.life.s.chars[id] || {}).pos, last = cp && cp.mode === 'home' && cp.home === p.home && Number.isFinite(cp.x) && kind !== 'baby' ? cp : null;   // where they were last
+      const cp = (this.life.s.chars[id] || {}).pos, last = cp && cp.mode === 'home' && cp.home === p.home && Number.isFinite(cp.x) && kind !== 'baby' && !(APTS[p.home] && !cp.floor) ? cp : null;   // (nobody lives in the building's lobby)
+        // where they were last
       const n = this.members.filter((m) => m.home === p.home).length;
       const hn = h.floors ? h.floors[APTS[p.home] ? 1 : 0].nav : h.nav; const start = last && h.floors && h.floors[last.floor || 0] ? [last.x, last.z] : (kind === 'baby' ? hn.nearest(h.ox + 3.2 + n * .2, h.oz + 2.4, 12) : hn.nearest(h.ox + (n - 1.5) * 1.6, h.oz - 1, 12)) || [h.ox, h.oz];
       const kidRole = () => { const ps = p.parents.map((x) => s.name(x)).filter(Boolean); return (p.gender === 'f' ? 'Daughter' : 'Son') + (ps.length ? ' of ' + ps.join(' and ') : ''); };
       const m = { id, kind, home: p.home, fig, lab, x: start[0], z: start[1], yaw: Math.PI, path: null, wait: 1 + Math.random() * 4, body: null, inside: true, name: p.name, role: ROLE[id] || kidRole(),
         lines: canon ? LINES[id] : KID_LINES[p.stage] || KID_LINES.grown, family: true, mode: 'home', speed: 1.1 };
-      if (last && h.floors && h.floors[last.floor || 0]) { m.fl = last.floor || 0; m.yaw = last.yaw || 0; }
+      if (last && h.floors && h.floors[last.floor || 0]) { m.fl = last.floor || 0; m.yaw = last.yaw || 0; } else if (APTS[p.home]) m.fl = 1;
       this.g.add(fig); this.members.push(m);
       if (kind === 'baby') { fig.add(this.bassinet(p)); lab.position.y = 1.25; continue; }
       // their own photo body, else a Create-A-SIM body of the right kind with their own look (sim.js lookSpec): never a block figure

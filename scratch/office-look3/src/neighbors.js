@@ -2,7 +2,7 @@
 // (neighborPlans.js: a floor plan per design), with the people who live there (neighborFolk.js) going about their day in it. One house exists
 // at a time: it is built when somebody lets him in and taken down once he has left, so eighteen homes cost nothing while he's outside.
 import * as THREE from 'three';import {lakeView} from './lakeside.js';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
-import {buildInterior} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
+import {buildInterior,FILL} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {neighborPlan} from './neighborPlans.js';import {household,isHome,hashKey} from './neighborFolk.js';
 import {lotKey,DESIGNS} from './houses.js';import {SimBody} from './simBody.js';import {lookSpec,STAGES} from './sim.js';
 import {answers,line} from './visit.js';import {USES} from './amenities.js';
@@ -50,7 +50,7 @@ export class Neighbors{
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
     while(lamps.length<LAMPS){const l=new THREE.PointLight(0xffe2bd,0,10,1.6);lamps.push(l);}const lg=new THREE.Group();lg.name='nb-lamps';for(const l of lamps)lg.add(l);home.root.add(lg);
     const aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>(b.x1-b.x0)*(b.z1-b.z0)-(a.x1-a.x0)*(a.z1-a.z0));
-      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=r.lamp||(w*d>30?13:8);l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(X_(r),f.y+f.h-.35,Z_(r));});};
+      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=FILL*(r.lamp||(w*d>30?13:8));l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(X_(r),f.y+f.h-.35,Z_(r));});};
     const X_=r=>NB.ox+(r.x0+r.x1)/2,Z_=r=>NB.oz+(r.z0+r.z1)/2,r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     if(it.design.startsWith('lk_'))lakeView(home.root);else home.root.add(yard(NB.ox,NB.oz,{door:[plan.door[0],plan.door[1],0,1]}));
     home.title=it.H.title;homes.nb=home;home.refresh();const photos=scope(()=>register(home.root));   // the floors' photos (stream.js register: the start set was registered long ago)

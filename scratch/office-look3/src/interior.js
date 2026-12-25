@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {Nav} from './util.js';
 import {surface} from './pbr.js';
 import {cutaway} from './textures.js';
-import {wallMap} from './wallCut.js';
+import {wallMap} from './wallCut.js';import {compact} from './compact.js';
 
 // ---------------------------------------------------------------- geometry buckets (one merged mesh per material)
 // A bucket writes straight into packed arrays that grow (2026-12-24, "still very laggy"): four corners a face instead of six, normals in 3 bytes instead of 12, colours in 6.
@@ -73,7 +73,7 @@ class Geo{
     const b=this.get(k),v0=b.v,n=P.length/3,w=col||WHITE;for(let i=0;i<n;i++)b.vert(P[i*3],P[i*3+1],P[i*3+2],N?N[i*3]:0,N?N[i*3+1]:1,N?N[i*3+2]:0,U?U[i*2]:0,U?U[i*2+1]:0,w);
     if(g.index)for(const q of g.index.array)b.i.push(v0+q);else for(let i=0;i<n;i++)b.i.push(v0+i);g.dispose();}
   meshes(mats){const out=[];for(const [k,g] of this.b){if(!g.i.length)continue;const geo=g.geo();
-    const m=new THREE.Mesh(geo,mats(k));m.name='int:'+k;m.castShadow=!/glass|ceil|light/.test(k);m.receiveShadow=true;out.push(m);}return out;}
+    const m=new THREE.Mesh(geo,mats(k));m.name='int:'+k;m.castShadow=!/glass|ceil|light/.test(k);m.receiveShadow=true;compact(m);out.push(m);}return out;}
 }
 const WHITE=[1,1,1];const hex=h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b];};
 
@@ -95,7 +95,7 @@ const roundRect=(w,h,r,seg=3)=>{const p=[];const c=[[w/2-r,h/2-r,0],[-w/2+r,h/2-
 
 // ---------------------------------------------------------------- materials
 const MATDEF={
-  paint:()=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,vertexColors:true}),                 // walls, tinted per face
+  paint:()=>surface('render',{map:null,color:0xffffff,roughness:.93,normalScale:.16}),                 // walls, tinted per face, with the fine nap a roller leaves (their old map-less paint was as smooth as plastic)
   trim:()=>new THREE.MeshStandardMaterial({color:0xf6f3ec,roughness:.38,vertexColors:true}),                  // satin enamel woodwork
   door:()=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:.42,vertexColors:true}),
   brass:()=>new THREE.MeshStandardMaterial({color:0xc9a15a,roughness:.28,metalness:1}),
@@ -136,6 +136,13 @@ function matFor(k){if(matCache[k])return matCache[k];let m;
   return matCache[k]=m;}
 const tileOf=k=>k.startsWith('floor:')?((FLOORDEF[k.slice(6)]||FLOORDEF.oak)[2]):1;
 
+// the ceiling's downlights as lights (lampLight.js): one per lamp the ceiling shows, each kept to its own room. FILL = what is left of the old lamp in the middle of the room, now only the light the walls throw back
+export const FILL=.42;
+export function downlights(home,fi=home.viewFloor??home.floor??0){const f=home.floors&&home.floors[fi],L=[],OX=home.ox||0,OZ=home.oz||0;if(!f||!f.rooms)return L;let a=1e9,b=1e9,c=-1e9,d=-1e9;const C=new THREE.Color();
+  for(const r of f.rooms){if(r.void||r.x1==null)continue;a=Math.min(a,r.x0);b=Math.min(b,r.z0);c=Math.max(c,r.x1);d=Math.max(d,r.z1);const dark=r.lights===false||r.lamp===false||r.ceil===false;const w=r.x1-r.x0,e=r.z1-r.z0,h=r.ch||f.h||2.8;
+    const step=Math.max(1.9,Math.sqrt(w*e/20)),nx=Math.max(1,Math.round(w/step)),nz=Math.max(1,Math.round(e/step)),gap=Math.max(w/nx,e/nz),i=dark?0:1.5*gap*gap*Math.max(.7,Math.min(1.35,(r.lamp||10)/10))*Math.min(1.6,h/2.8);C.set(r.lampColor||0xffdfb8);
+    for(let x=0;x<nx;x++)for(let z=0;z<nz;z++)L.push({x:OX+r.x0+(x+.5)*w/nx,y:f.y+h-.03,z:OZ+r.z0+(z+.5)*e/nz,R:Math.max(5.5,h*2.1),i,c:[C.r,C.g,C.b],y0:f.y,box:[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07]});}
+  L.mid=[OX+(a+c)/2,OZ+(b+d)/2];return L;}
 // ---------------------------------------------------------------- the builder
 // plan: {name, floors:[{y, h, rooms:[{id,name,x0,z0,x1,z1,floor,wall,ceil?,lights?}], walls:[{a:[x,z],b:[x,z],t?,l?,r?,
 //   open:[{at,w,h?,kind:'door'|'arch'|'pass'|'window',sill?,leaf?,swing?}], glass?, half?}], stairs:[{x,z,dir,w,to,rail}]}],
@@ -253,7 +260,7 @@ export function buildInterior(scene,plan,o={}){
     const fur=new THREE.Group();fur.name='furniture';grp.add(fur);
     // room lights: one warm light per big room (none in closets / halls), off the ceiling
     const lights=[];for(const r of F.rooms){if(r.void||r.lamp===false)continue;const a=(r.x1-r.x0)*(r.z1-r.z0);if(a<9&&!r.lamp)continue;
-      const L=new THREE.PointLight(r.lampColor||0xffe2bd,r.lamp||(a>40?14:8),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+(r.ch||H)-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
+      const L=new THREE.PointLight(r.lampColor||0xffe2bd,FILL*(r.lamp||(a>40?14:8)),Math.max(r.x1-r.x0,r.z1-r.z0)*1.6,1.6);L.position.set(X((r.x0+r.x1)/2),fy+(r.ch||H)-.35,Z((r.z0+r.z1)/2));grp.add(L);lights.push(L);}
     return {i:fi,y:fy,h:H,nav,bare:nav.walk.slice(),doors,group:grp,ceil:cg,furniture:fur,lights,rooms:F.rooms,walls:F.walls||[],stairs:F.stairs||[]};};   // bare = where he could walk with no furniture in
   plan.floors.forEach((F,fi)=>floors.push(shell(F,fi)));
   // ---- the roof (a physical home seen from outside): a slab over every top-floor room that has a ceiling, a parapet cap round
@@ -285,7 +292,7 @@ export function buildInterior(scene,plan,o={}){
       for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);
       for(const c of [...n.group.children])if(c.userData.shell)f.group.add(c);for(const c of [...n.ceil.children])f.ceil.add(c);n.group.removeFromParent();
       f.doors=n.doors;f.rooms=n.rooms;f.walls=n.walls;f.bare=n.bare;const A=r=>(r.x1-r.x0)*(r.z1-r.z0),R=f.rooms.filter(r=>!r.void&&r.lamp!==false&&(A(r)>=9||r.lamp)).sort((a,b)=>A(b)-A(a));
-      f.lights.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}l.color.set(r.lampColor||0xffe2bd);l.intensity=r.lamp||(A(r)>40?14:8);l.distance=Math.max(r.x1-r.x0,r.z1-r.z0)*1.6;l.position.set(X((r.x0+r.x1)/2),f.y+f.h-.35,Z((r.z0+r.z1)/2));});
+      f.lights.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}l.color.set(r.lampColor||0xffe2bd);l.intensity=FILL*(r.lamp||(A(r)>40?14:8));l.distance=Math.max(r.x1-r.x0,r.z1-r.z0)*1.6;l.position.set(X((r.x0+r.x1)/2),f.y+f.h-.35,Z((r.z0+r.z1)/2));});
       return this.refresh();},
     refresh(){const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=!inside&&false;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the floor's map of its walls, for cutaway (wallCut.js); made again when build mode changes the walls
@@ -320,12 +327,14 @@ export function buildInterior(scene,plan,o={}){
 // a stretch of wall from s0 to s1 (along), y0 to y1, painted colL on the left face and colR on the right; open ends get a
 // rounded plaster end (bullnose) instead of a flat cut
 function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
+  s0-=.004;s1+=.004;   // slices lap a little: edge to edge, a pixel of what is behind showed through where a short one meets a tall one
   const q=(side,col)=>{const N=[nx*side,0,nz*side];const a=P(s0,y0,side),b=P(s1,y0,side),c=P(s1,y1,side),d=P(s0,y1,side);g.quad('paint',a,b,c,d,N,[[s0,y0],[s1,y0],[s1,y1],[s0,y1]],col);};
   q(1,colL);q(-1,colR);
   // the top (only shows on half walls and in cut-away views): a plaster cap
   const tL=P(s0,y1,1),tR=P(s1,y1,1),bR=P(s1,y1,-1),bL=P(s0,y1,-1);g.quad('paint',tL,tR,bR,bL,[0,1,0],[[0,0],[1,0],[1,1],[0,1]],hex('#f1ede6'));
   // ends: a flat return (they meet other walls or a jamb lining covers them)
-  for(const [s,dir] of [[s0,-1],[s1,1]]){const N=[ux*dir,0,uz*dir];const a=P(s,y0,1),b=P(s,y0,-1),c=P(s,y1,-1),d=P(s,y1,1);g.quad('paint',a,b,c,d,N,[[0,y0],[t,y0],[t,y1],[0,y1]],colL);}
+  for(const [s,dir] of [[s0,-1],[s1,1]]){const N=[ux*dir,0,uz*dir];const I=.97,a=P(s,y0,I),b=P(s,y0,-I),c=P(s,y1,-I),d=P(s,y1,I);   // a hair inside the faces: flush with them it showed as a line down every wall where a slice ends
+    g.quad('paint',a,b,c,d,N,[[0,y0],[t,y0],[t,y1],[0,y1]],colL);}
   // the underside of a header over an opening
   if(y0>.01){const a=P(s0,y0,1),b=P(s1,y0,1),c=P(s1,y0,-1),d=P(s0,y0,-1);g.quad('paint',a,b,c,d,[0,-1,0],[[0,0],[1,0],[1,1],[0,1]],colL);}}
 

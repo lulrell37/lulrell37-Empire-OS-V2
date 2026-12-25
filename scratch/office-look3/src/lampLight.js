@@ -5,39 +5,58 @@
 // the shader skips it. One small data texture: row 0..LR-1 the lamps (place + reach, colour), the rest the squares.
 import * as THREE from 'three';
 import {isDrawn} from './areas.js';
-const CELL=4,N=128,PER=8,W=N*2,LR=8,H=LR+N,MAXL=W*LR/2-1;   // 512 m across, up to 1023 lamps
+const CELL=4,CELL_=CELL,N=128,PER=8,W=N*2,LR=16,H=LR+N,MAXL=W*LR/4-1;   // 512 m across, up to 1023 lamps, four dots each: place + reach, colour + floor, its room's box, spare
 const data=new Float32Array(W*H*4),tex=new THREE.DataTexture(data,W,H,THREE.RGBAFormat,THREE.FloatType);
 tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;tex.clone=()=>tex;   // three clones a material's own values: these stay the one shared copy
-const K=new THREE.Vector4(0,0,0,0);K.clone=()=>K;        // strength, the grid's corner x, z
-for(const id of ['physical','standard','lambert','phong','toon']){const s=THREE.ShaderLib[id];if(s)Object.assign(s.uniforms,{clT:{value:tex},clK:{value:K}});}
+const K=new THREE.Vector4(0,0,0,0);K.clone=()=>K;const O=new THREE.Vector4(1,0,0,0);O.clone=()=>O;        // strength, the grid's corner x, z
+for(const id of ['physical','standard','lambert','phong','toon']){const s=THREE.ShaderLib[id];if(s)Object.assign(s.uniforms,{clT:{value:tex},clK:{value:K},clO:{value:O}});}
 const C=THREE.ShaderChunk;
 C.lights_pars_begin+=`
-uniform highp sampler2D clT;uniform highp vec4 clK;
+uniform highp sampler2D clT;uniform highp vec4 clK;uniform vec4 clO;
+float clAO=1.,clIn=1.;
 `;
 C.lights_fragment_begin+=`
-if(clK.x>0.){highp vec3 clW=(vec4(geometryPosition,1.)*viewMatrix).xyz+cameraPosition;   // view space back to the world (a camera only turns and moves)
-ivec2 clC=ivec2(floor((clW.xz-clK.yz)/${CELL}.));if(clC.x>=0&&clC.y>=0&&clC.x<${N}&&clC.y<${N}){IncidentLight clL;clL.visible=true;
+clAO=1.;clIn=1.;if(clK.x>0.){highp vec3 clW=(vec4(geometryPosition,1.)*viewMatrix).xyz+cameraPosition;   // view space back to the world (a camera only turns and moves)
+ivec2 clC=ivec2(floor((clW.xz-clK.yz)/(clK.w>0.?clK.w:${CELL}.)));bool clRoom=false;if(clC.x>=0&&clC.y>=0&&clC.x<${N}&&clC.y<${N}){IncidentLight clL;clL.visible=true;
 for(int j=0;j<2;j++){vec4 ids=texelFetch(clT,ivec2(clC.x*2+j,clC.y+${LR}),0);
-for(int i=0;i<4;i++){int id=int(ids[i]);if(id==0){j=2;break;}ivec2 at=ivec2((id*2)%${W},(id*2)/${W});
-highp vec4 clP=texelFetch(clT,at,0);highp vec3 d=clP.xyz-clW;float q=dot(d,d),R=clP.w*clP.w;if(q<R){float w=1.-q/R;
-clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=texelFetch(clT,at+ivec2(1,0),0).rgb*(clK.x*w*w/(q+.35));
+for(int i=0;i<4;i++){int id=int(ids[i]);if(id==0){j=2;break;}ivec2 at=ivec2((id*4)%${W},(id*4)/${W});
+highp vec4 clP=texelFetch(clT,at,0);highp vec3 d=clP.xyz-clW;float q=dot(d,d),R=clP.w*clP.w;if(q<R){float w=1.-q/R,k=1.;highp vec4 clI=texelFetch(clT,at+ivec2(1,0),0);
+if(clK.w>0.){   // indoors: a downlight shines down in a cone, and only in its own room (walls and floors stop it)
+highp vec4 B=texelFetch(clT,at+ivec2(2,0),0);if(clW.x<B.x||clW.z<B.y||clW.x>B.z||clW.z>B.w||clW.y<clI.w-.06||clW.y>clP.y+.12)continue;
+if(!clRoom){clRoom=true;clIn=.40;   // the corners of the room get less of the soft light: the second nearest of wall, wall, floor or ceiling tells how deep in a corner this is
+vec3 e=vec3(min(clW.x-B.x,B.z-clW.x),min(clW.z-B.y,B.w-clW.z),min(clW.y-clI.w,clP.y+.04-clW.y))-vec3(.07,.07,0.);float m=max(min(e.x,e.y),min(max(e.x,e.y),e.z));clAO=mix(.46,1.,smoothstep(-.02,.85,m));}
+float c=d.y/sqrt(q);k=.10+.90*smoothstep(.52,.90,c);}
+clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=clI.rgb*(k*clK.x*w*w/(q+.35));
 RE_Direct(clL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
-reflectedLight.indirectDiffuse+=clL.color*material.diffuseColor*.045;}}}}}   // what the paving and the walls throw back
+reflectedLight.indirectDiffuse+=clL.color*material.diffuseColor*.06;}}}
+if(clK.w>0.&&!clRoom)reflectedLight.directDiffuse*=clO.x;}}   // what the paving and the walls throw back
+`;
+C.lights_fragment_maps+=`
+#if defined(RE_IndirectDiffuse)
+irradiance*=clAO*mix(1.,clIn,.4);
+#if defined(USE_ENVMAP)&&defined(STANDARD)
+iblIrradiance*=clAO*clIn;radiance*=mix(1.,clIn*.5,step(clIn,.99));
+#endif
+#endif
 `;
 export class LampLight{
   // lamps: [{x, y (the ground), z, r (metres it lights), k (strength), h (its height), c ([r,g,b])}] or exact ones: {p:[x,y,z], i, R, c}
   constructor(scene,lamps,{areaOf=null}={}){this.areaOf=areaOf;this.area=null;this.cam=null;this.dirty=true;this.sets={};this.add('lamps',lamps);this.stat={};}
   add(name,list){this.sets[name]=list.map(l=>{if(l.p)return {x:l.p[0],y:l.p[1],z:l.p[2],R:l.R,i:l.i,c:l.c||WARM};const h=l.h||Math.max(2.6,l.r*.5);
-      return {x:l.x,y:l.y+h,z:l.z,R:l.R||Math.max(l.r*2,h*2.4),i:l.i||2.5*(l.k||7)/7*h*h,c:l.c||WARM};});this.dirty=true;}
+      return {x:l.x,y:l.y+h,z:l.z,R:l.R||Math.max(l.r*2,h*2.4),i:l.i||3.4*(l.k||7)/7*h*h,c:l.c||WARM};});this.dirty=true;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>48){this.cam=[x,z];this.dirty=true;}}
+  // indoors the same grid holds the downlights of the floor he is on (finer squares: more lamps, closer together): list = downlights() of interior.js, or null for outside
+  indoor(key,list){if(this.inKey===key)return;this.inKey=key;this.room=key?list():null;this.dirty=true;}
+  // in a home the sun stands in for the light of the ceiling (sky.js room): the city out of the window keeps its own strength
+  outside(k){O.x=k;}
   setArea(a){this.area=a;this.dirty=true;}
-  night(k){K.x=k>.02?k:0;if(K.x&&this.dirty&&this.cam)this.lay();}
-  lay(){this.dirty=false;const [cx,cz]=this.cam,x0=Math.floor(cx/CELL)*CELL-N*CELL/2,z0=Math.floor(cz/CELL)*CELL-N*CELL/2,half=N*CELL/2;data.fill(0);
-    const L=[];for(const s of Object.values(this.sets))for(const l of s){const d=Math.max(Math.abs(l.x-cx),Math.abs(l.z-cz));if(d<half+l.R&&(!this.areaOf||isDrawn(this.areaOf(l.x,l.z))))L.push([d,l]);}
+  night(k){K.x=k>.02?k:0;K.w=this.room?1:0;if(K.x&&this.dirty&&this.cam)this.lay();}
+  lay(){this.dirty=false;const CELL=this.room?1:CELL_,[cx,cz]=this.room&&this.room.length?[this.room.mid[0],this.room.mid[1]]:this.cam,x0=Math.floor(cx/CELL)*CELL-N*CELL/2,z0=Math.floor(cz/CELL)*CELL-N*CELL/2,half=N*CELL/2;data.fill(0);
+    const L=[];for(const s of this.room?[this.room]:Object.values(this.sets))for(const l of s){const d=Math.max(Math.abs(l.x-cx),Math.abs(l.z-cz));if(d<half+l.R&&(this.room||!this.areaOf||isDrawn(this.areaOf(l.x,l.z))))L.push([d,l]);}
     L.sort((a,b)=>a[0]-b[0]);if(L.length>MAXL)L.length=MAXL;const cells=new Map();
-    L.forEach(([,l],n)=>{const id=n+1,o=id*8;data[o]=l.x;data[o+1]=l.y;data[o+2]=l.z;data[o+3]=l.R;data[o+4]=l.c[0]*l.i;data[o+5]=l.c[1]*l.i;data[o+6]=l.c[2]*l.i;
+    L.forEach(([,l],n)=>{const id=n+1,o=id*16;data[o]=l.x;data[o+1]=l.y;data[o+2]=l.z;data[o+3]=l.R;data[o+4]=l.c[0]*l.i;data[o+5]=l.c[1]*l.i;data[o+6]=l.c[2]*l.i;data[o+7]=l.y0||0;if(l.box)for(let i=0;i<4;i++)data[o+8+i]=l.box[i];
       const a=Math.max(0,Math.floor((l.x-l.R-x0)/CELL)),b=Math.min(N-1,Math.floor((l.x+l.R-x0)/CELL)),c=Math.max(0,Math.floor((l.z-l.R-z0)/CELL)),e=Math.min(N-1,Math.floor((l.z+l.R-z0)/CELL));
-      for(let j=c;j<=e;j++)for(let i=a;i<=b;i++){const dx=Math.max(0,Math.abs(x0+(i+.5)*CELL-l.x)-CELL/2),dz=Math.max(0,Math.abs(z0+(j+.5)*CELL-l.z)-CELL/2),q=dx*dx+dz*dz;if(q>=l.R*l.R)continue;
+      for(let j=c;j<=e;j++)for(let i=a;i<=b;i++){if(l.box&&(x0+(i+1)*CELL<l.box[0]||x0+i*CELL>l.box[2]||z0+(j+1)*CELL<l.box[1]||z0+j*CELL>l.box[3]))continue;const dx=Math.max(0,Math.abs(x0+(i+.5)*CELL-l.x)-CELL/2),dz=Math.max(0,Math.abs(z0+(j+.5)*CELL-l.z)-CELL/2),q=dx*dx+dz*dz;if(q>=l.R*l.R)continue;
         const w=1-q/(l.R*l.R),v=l.i*w*w/(q+4),key=j*N+i;let g=cells.get(key);if(!g)cells.set(key,g=[]);g.push([v,id]);}});
     let over=0;for(const [key,g] of cells){g.sort((a,b)=>b[0]-a[0]);if(g.length>PER)over++;const o=((LR+Math.floor(key/N))*W+(key%N)*2)*4;for(let i=0;i<Math.min(PER,g.length);i++)data[o+i]=g[i][1];}
     K.y=x0;K.z=z0;tex.needsUpdate=true;this.stat={lamps:L.length,cells:cells.size,over};}

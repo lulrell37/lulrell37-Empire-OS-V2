@@ -75,11 +75,13 @@ export class Nav{
 }
 
 // ---- merged-geometry batches: addQuad/addBox write straight into arrays, then build one BufferGeometry per batch
+// once the city stands, the lists its batches were written in go (2026-12-25: every road and wall was kept twice, the second time as plain lists, about 60 MB)
+let loose=[];export function dropLists(){let n=0;for(const b of loose||[])if(b.made){n+=b.p.length+b.n.length+b.u.length+b.c.length+b.i.length;b.p=[];b.n=[];b.u=[];b.c=[];b.i=[];}loose=null;return n;}
 export class Batch{
-  constructor(){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[];}
+  constructor(){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[];if(loose)loose.push(this);}
   quad(a,b,c,d,nx,ny,nz,u0,v0,u1,v1,color,top){const base=this.p.length/3;this.p.push(...a,...b,...c,...d);const t=top||color;for(let k=0;k<4;k++){this.n.push(nx,ny,nz);const cc=k<2?color:t;this.c.push(cc.r,cc.g,cc.b);}
     this.u.push(u0,v0,u1,v0,u1,v1,u0,v1);this.i.push(base,base+1,base+2,base,base+2,base+3);}
-  geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
+  geo(){this.made=true;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setIndex(this.i);g.computeBoundingSphere();return g;}
   get empty(){return !this.p.length;}
 }

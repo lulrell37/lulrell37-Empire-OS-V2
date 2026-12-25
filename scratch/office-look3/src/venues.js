@@ -2,7 +2,7 @@
 // model (tools/city/civic.py) standing on its own lot, drawn by fronts.js; the inside is a floor plan (venuePlans.js) built when somebody
 // goes in and taken down once they have left, like the neighbours' houses (neighbors.js): one at a time, off the map at VN.
 import * as THREE from 'three';import {surface} from './pbr.js';
-import {buildInterior} from './interior.js';import {place,stand,forget} from './estateProps.js';import {scope,register} from './stream.js';
+import {buildInterior,FILL} from './interior.js';import {place,stand,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {VENUE_PLANS} from './venuePlans.js';
 import {VENUES,venue,venueAt} from './venueSites.js';
 import {HOME_AREA} from './areas.js';
@@ -25,7 +25,7 @@ export class Venues{
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
     while(lamps.length<LAMPS)lamps.push(new THREE.PointLight(0xfff0dc,0,10,1.6));const lg=new THREE.Group();lg.name='vn-lamps';for(const l of lamps)lg.add(l);home.root.add(lg);
     const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
-      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+(r.ch||f.h)-.35,VN.oz+(r.z0+r.z1)/2);});};
+      lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45*FILL;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+(r.ch||f.h)-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1)),plan.apron));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();
     // its floors and grounds get their photos now (the start set was registered long ago) and give them back when it comes down

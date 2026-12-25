@@ -35,6 +35,7 @@ diffuseColor*=c0;diffuseColor.rgb*=1.+${amt.toFixed(3)}*(n1*.9+n2*.5+n3*.8-1.1);
 #endif`).replace('#include <map_pars_fragment>','#include <map_pars_fragment>\nfloat gH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1.,0.)),f.x),mix(gH(i+vec2(0.,1.)),gH(i+vec2(1.,1.)),f.x),f.y);}');};
   m.customProgramCacheKey=()=>key+'gnd'+(turn?1:0)+amt;return m;}
 // the city's worn asphalt (8 m to a repeat) and poured pavement (6 m), for every place that lays its own ground
-let RD,WK;export const rsRoad=()=>RD||(RD=ground(surface('rs_road',{envMapIntensity:.5,normalScale:1.25}),{turn:true}));
+export const ROAD=new THREE.Color(2.1,2.1,2.12);   // the photo reads as fresh tar (3.5%); a used street gives back 7-8%
+let RD,WK;export const rsRoad=()=>RD||(RD=ground(surface('rs_road',{envMapIntensity:.5,normalScale:1.25,color:ROAD}),{turn:true}));
 export const rsWalk=()=>WK||(WK=ground(surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)})));
 export const rsKerb=()=>surface('rs_walk',{envMapIntensity:.4,color:new THREE.Color(1.45,1.62,1.8)});

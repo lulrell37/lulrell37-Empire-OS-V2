@@ -16,7 +16,7 @@ export class Riders{
     const right=[Math.cos(c.yaw),-Math.sin(c.yaw)],side=(vx*right[0]+vz*right[1])>=0?1:-1;
     c.down=true;c.side=side;c.fallT=0;c.v=0;c.hitStop=Math.max(c.hitStop||0,600);
     const p={x:c.x+right[0]*side*.5,z:c.z+right[1]*side*.5,yaw:Math.atan2(-vx,-vz),name:'the rider',shirt:TOPS[n],skin:SKINS[(n*3+1)%4],hp:100,hidden:true};
-    const f=h.makeFigure({shirt:p.shirt,skin:p.skin,pants:'#1d2733',hair:'#1a1410'});h.scene.add(f);p.fig=f;this.helmet(f,c.type);
+    const f=h.makeFigure({shirt:p.shirt,skin:p.skin,pants:'#1d2733',hair:'#1a1410'});h.scene.add(f);p.fig=f;if(h.rig)h.rig(f,'rider'+(c.id||0),{gender:'m',base:'deandre',now:1,clothes:{clothes_elvs_male_logo_tshirt1:{color:p.shirt},clothes_punkduck_male_classic_jeans:{color:'#1d2733'}},done:()=>this.helmet(f,c.type)});else this.helmet(f,c.type);
     p.lastHit={id:by,t:h.health.t+1.5};p.fly={vx:vx/L*d/dur+right[0]*side*1.2,vz:vz/L*d/dur+right[1]*side*1.2,left:dur};h.health.hurt(p,Math.round(impactDamage(v)*.55));p.downT=Math.max(3.4,downFor(v),p.downT||0);
     const R={c,p,f,st:'down',t:0};this.list.push(R);playAct(f,'knockback',.7);setTimeout(()=>{if(R.st==='down')playAct(f,'lie',60);},650);return R;}
   // his own helmet, taken from the bike's model and set on the figure's head

@@ -117,6 +117,8 @@ export class Post{
       if(own&&c.renderTarget2.depthTexture){ao.setGBuffer(c.renderTarget2.depthTexture);this.own=true;}
       c.addPass(ao);
       const bloom=this.bloom=new UnrealBloomPass(new THREE.Vector2(s.x,s.y),.32,.45,1.0);c.addPass(bloom);
+      // three stops each blur at one sigma, so a small bright lamp glowed as a square: a full bell curve instead, a kernel wider each step
+      for(const m of bloom.separableBlurMaterials){const R=m.uniforms.gaussianCoefficients.value.length,S=R/2.7,g=[];let sum=0;for(let i=0;i<R;i++){g[i]=Math.exp(-.5*i*i/(S*S));sum+=i?2*g[i]:g[i];}m.uniforms.gaussianCoefficients.value=g.map(v=>v/sum);}
       const sa=q.get('sharp')!=null?+q.get('sharp'):.3;
       if(q.get('finish')!=='0'){const f=this.grade=new FinishPass(Math.max(0,sa));f.uniforms.px.value.set(1/s.x,1/s.y);if(sa>0)this.sharp=f;c.addPass(f);}
       else{c.addPass(new OutputPass());

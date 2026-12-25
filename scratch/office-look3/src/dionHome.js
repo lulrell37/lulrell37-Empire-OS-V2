@@ -1,7 +1,7 @@
 // Dion's mansion as a home he can be in: the plan (dionIn.js) built inside the real house on its hill. Outside, only the model shows (fronts.js dion_house +
 // dion_court); inside, that shell steps aside for the rooms, and the terrace, the pool and the hills stay as they are behind the glass.
 import * as THREE from 'three';
-import {buildInterior} from './interior.js';
+import {buildInterior,FILL} from './interior.js';
 import {dionPlan} from './dionIn.js';
 import {DION,spin} from './hillsLayout.js';
 import {place,forget} from './estateProps.js';
@@ -28,9 +28,10 @@ export function buildLiveHome(scene,plan,o){const OX=o.ox,OZ=o.oz,X=x=>OX+x,Z=z=
   for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
   const lamps=Array.from({length:LAMPS},()=>new THREE.PointLight(0xfff0dc,0,10,1.6)),lg=new THREE.Group();lg.name=plan.name+'-lamps';lamps.forEach(l=>lg.add(l));home.root.add(lg);
   const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
-    lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.color.set(r.lampColor||0xfff0dc);l.intensity=(r.lamp||(w*d>30?13:8))*.5;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(OX+(r.x0+r.x1)/2,f.y+f.h-1.05,OZ+(r.z0+r.z1)/2);});};
+    lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.color.set(r.lampColor||0xfff0dc);l.intensity=(r.lamp||(w*d>30?13:8))*.5*FILL;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(OX+(r.x0+r.x1)/2,f.y+f.h-1.05,OZ+(r.z0+r.z1)/2);});};
   // the storey above keeps the sun off the floor he is on (nothing to see, only its shadow): daylight comes in at the glass, and the white marble isn't washed out
   const lid=new THREE.Mesh(new THREE.BoxGeometry(o.lid[0],.12,o.lid[1]),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));lid.name=plan.name+'-lid';lid.castShadow=true;lid.position.set(OX,0,OZ);home.root.add(lid);
-  const cover=()=>{const f=home.floors[home.viewFloor];lid.visible=home.viewFloor<o.lids;lid.position.y=f.y+f.h+.1;};
+  const cover=()=>{const f=home.floors[home.viewFloor];lid.visible=false;   // it kept the slanting sun out; indoors the light now comes from the ceiling (sky.setRoom), and the lid shaded every room under it
+   lid.position.y=f.y+f.h+.1;};
   const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();cover();home.root.visible=home.isInside;if(home.onView)home.onView(home.isInside,home.viewFloor);return f;};
   home.inside(false);return home;}

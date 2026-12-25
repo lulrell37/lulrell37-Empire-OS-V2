@@ -58,7 +58,7 @@ export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=
   const name=(m,n)=>{if(m){m.name=n;m.receiveShadow=true;}return m;};
   const land=new Batch(),road=new Batch();G.fill(land,G.land,LAND,6,W);G.fill(road,G.road,ROAD,8,W);
   name(mk(land,surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)})),'rs-walk');
-  name(mk(road,surface('rs_road',{envMapIntensity:.5,normalScale:1.25})),'rs-road');
+  name(mk(road,surface('rs_road',{envMapIntensity:.5,normalScale:1.25,color:new THREE.Color(1.8,1.8,1.82)})),'rs-road');
   // ---- kerb and gutter: one swept section round every land edge. u runs along it, so the slab photo's joints fall every 1.5 m
   const kerb=new Batch(),yel=new Batch(),SEC=[[-.17,LAND+.003],[-.022,LAND+.003],[-.006,LAND-.003],[.002,LAND-.02],[.018,ROAD+.014],[.024,ROAD+.010],[.40,ROAD+.004]],kc=col('#ffffff'),dk=col('#55524e'),yc=col('#e0a92c');
   const inside=(p,polys)=>polys.some(poly=>{let c=false;for(const r of poly)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;});

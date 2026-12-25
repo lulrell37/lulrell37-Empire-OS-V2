@@ -39,7 +39,8 @@ export const kit=F=>{const put=(k,x,z,y=0,h=0,fit)=>F.put(k,x,z,y,h,fit),blk=(x,
   wall=(k,x,z,f,w,dp,h=0,floor=!h)=>{const s=F.set(x,z,f);s.p(k,0,dp/2+.01,0,h);if(floor)s.b(-w/2,0,w/2,dp);return s;},
   art=(k,x,z,f,h=1.35)=>F.set(x,z,f).p(k,0,/^unPaint/.test(k)?.067*h/1.322+.02:.05,0,h),   // unPaint: its picture light sticks out in front, so its middle stands further off the wall
  
-  pot=(x,z,k='pplant2',r=.35)=>{put(k,x,z);blk(x,z,r*2,r*2);},
+  // no two corners alike: a fiddle fig, or one of the two scanned plants (the kentia is wide and needs open floor: put it by name)
+  pot=(x,z,k,r=.35)=>{const n=Math.abs(Math.round(x*13+z*29))%3;put(k&&!/^pplant/.test(k)?k:n===0?'grFig':n===1?'pplant1':'pplant2',x,z,n*2+x);blk(x,z,r*2,r*2);},
   // a sheer curtain and its pole beside a stretch of glass
   drape=(x,z,f)=>F.set(x,z,f).p('xCurtain',0,.2);
   return {put,blk,use,wall,art,pot,drape};};
