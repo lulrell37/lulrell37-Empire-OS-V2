@@ -1,6 +1,6 @@
 // node test-merge.mjs : merge.js without a browser. Every copy a kit asks for is in the batch at the same place, colour and shape; hiding,
 // moving, adding and removing pieces follow; odd data layouts (interleaved, 16-bit coordinates) read back the same numbers.
-import * as THREE from 'three';import {Merge} from './src/merge.js';
+import * as THREE from 'three';import {Merge,FarRooms} from './src/merge.js';
 let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++;};
 const quant=(n,seed)=>{const g=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(new Int16Array(n*4).map((_,i)=>((i*7919+seed*31)%65000)-32000),4),nb=new THREE.InterleavedBuffer(new Int16Array(n*4).map((_,i)=>(i*131+seed)%30000),4);
   g.setAttribute('position',new THREE.InterleavedBufferAttribute(ib,3,0,true));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(nb,3,0,true));
@@ -37,4 +37,8 @@ G.remove(S[5]);S.push(kit(quant(400,77),mats[0],30,30,true),kit(quant(31,1),mats
   const two=new THREE.Mesh(quant(60,4),[mt,red]);two.geometry.addGroup(0,90,0);two.geometry.addGroup(90,90,1);L.add(two);L.add(two.clone());scene.updateMatrixWorld(true);m.tick(1);const kids=two.userData.mgKids;
   let same=kids.length===2;for(const [q,k] of kids.entries())for(let i=0;i<90;i++){const a=two.geometry.index.getX(q*90+i),b=k.geometry.index.getX(i);if(Math.abs(two.geometry.attributes.position.getX(a)-k.geometry.attributes.position.getX(b))>1e-6)same=false;}
   ok(same&&two.layers.mask===0&&kids.every(k=>k.userData.mg),'a piece in two materials is cut in two, same triangles, both drawn with others');}
+// furniture in a high room: gone from the street and from afar, all back when he is up there, and what was hidden for another reason stays so
+{const R=new THREE.Group(),mk=(r,x)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),new THREE.MeshStandardMaterial());o.position.set(x,71,0);R.add(o);return o;},chair=mk(.6,0),wall=mk(6,0),off=mk(.5,1),mine=mk(.5,2);off.layers.mask=0;mine.userData.mg={};R.updateMatrixWorld(true);
+  const box={x0:-14,x1:14,y0:70,y1:74,z0:-9,z1:9},F=new FarRooms([R]),cam=new THREE.PerspectiveCamera(),at=(x,y,z)=>{cam.position.set(x,y,z);cam.updateMatrixWorld(true);F.tick(1,cam,box);return [chair,wall,off,mine].map(o=>o.layers.mask).join('');};
+  ok(at(0,72,0)==='1101','up there: all of it');ok(at(0,2,20)==='0101','from the street: the chair is gone, the wall stays');ok(at(200,72,0)==='0101','from afar too');ok(at(0,72,3)==='1101','back up there: all of it again');}
 console.log(bad?bad+' FAILED':'ALL PASSED');process.exit(bad?1:0);
