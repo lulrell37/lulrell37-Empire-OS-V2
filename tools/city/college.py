@@ -74,7 +74,8 @@ def block(L, D, nf, kinds, names, lobby, canvas, mansard):
             f.put(letters(lobby, .22, M['letters'], (m, -1.52, 3.5), depth=.02, bevel=.004, spacing=1.08))
         else:
             RS.awning(f, m, wd + .3, 4.1, drop=.9, out=1.3)
-            f.put(letters(names[i], .2, M['brz'], (m, -.012, G - .21), depth=.014, bevel=.003, spacing=1.1))
+            f.b('brz', (wd + .3, .09, .56), (m, -.05, G - .19), .012)      # a sign board: the names read from across the avenue
+            f.put(letters(names[i], min(.36, (wd + .1) / (len(names[i]) * .74)), M['letters'], (m, -.1, G - .19), depth=.016, bevel=.004, spacing=1.06))
     for w, vv in ((s, vs), (n, vs)):
         for u in vv:
             RS.column(w, u, cw, .6, G, m='pale')

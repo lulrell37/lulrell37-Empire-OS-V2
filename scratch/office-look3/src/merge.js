@@ -26,6 +26,9 @@ const verts=(g)=>g.attributes.position.count,idx=(g)=>g.index?g.index.count:vert
 // that is hidden or out of view is a draw of 0 triangles.
 let patched=false;
 export function canMerge(renderer){const gl=renderer.getContext();if(!gl.getExtension('WEBGL_multi_draw'))return false;if(patched)return true;patched=true;
+  // a batch of which this camera (or the sun) sees nothing: no draw, no shader or picture switched for it. 720 draws in a look across the campus
+  // had some 200 of them, the office's and the penthouse's furniture across town, once for the picture and once for its shadows (2026-12-25)
+  const draw=renderer.renderBufferDirect;renderer.renderBufferDirect=function(cam,sc,geo,mat,o,gr){if(o.isBatchedMesh&&o._multiDrawCount===0&&o.n!==undefined&&o.on)return;return draw.call(this,cam,sc,geo,mat,o,gr);};
   const C=THREE.ShaderChunk;
   C.batching_pars_vertex=`#ifdef USE_BATCHING
     uniform highp sampler2D batchingTexture;
@@ -197,3 +200,10 @@ export class Merge{
   stats(){let pieces=0,drawn=0;for(const b of this.by.values()){pieces+=b.src.size;if(b.mesh&&b.mesh.visible)drawn++;}return {on:this.on,batches:this.by.size,drawn,pieces,failed:this.failed.size};}
 }
 const I=new THREE.Matrix4();
+
+// the small loose things of a furnished floor high in a building (a cup, a lamp, a screen: what no batch draws) aren't drawn from 130 m off
+export class FarRooms{constructor(roots){this.roots=roots;this.out=null;this.t=0;}
+  tick(dt,cam,box){this.t-=dt;if(this.t>0)return;this.t=.4;const e=cam.matrixWorld.elements,d=Math.hypot(e[12]-(box.x0+box.x1)/2,e[13]-box.y0,e[14]-(box.z0+box.z1)/2);
+    if(this.out&&d<115){for(const m of this.out)if(!m.userData.mg)m.layers.mask=1;this.out=null;}
+    else if(!this.out&&d>130){this.out=[];for(const r of this.roots)r.traverse(m=>{if(!(m.isMesh||m.isSprite)||m.layers.mask!==1||m.userData.mg||m.isBatchedMesh||m.isInstancedMesh)return;
+      let r=1;if(m.isMesh){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();r=m.geometry.boundingSphere.radius*m.matrixWorld.getMaxScaleOnAxis();}if(r<2.2){m.layers.mask=0;this.out.push(m);}});}}}

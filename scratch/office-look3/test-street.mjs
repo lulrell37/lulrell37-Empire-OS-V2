@@ -5,7 +5,7 @@ import {launch,pageUrl} from './lib.mjs';
 const b=await launch({w:640,h:360});let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
 await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await (async()=>{${js}})())})()`));
-let r=await J(`const S=g.streetKit();return {counts:S.counts(),signals:g.world.street.signals.length,lamps:g.world.street.lamps.length,stops:g.cars.sim.busStops.length}`);
+let r=await J(`const S=g.streetKit();return {counts:S.counts(),signals:g.world.street.signals.length,lamps:g.world.street.lamps.filter(L=>!L.rs).length,stops:g.cars.sim.busStops.length}`);
 console.log('  ',JSON.stringify(r));
 const c=r.counts;
 ok(c.signal_pole>0&&c.signal_pole===c.signal_arm,`${c.signal_pole} signal poles, each with its mast arm`);

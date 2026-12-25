@@ -2354,7 +2354,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 449811
+  "tris": 449987
  },
  "ct_b": {
   "url": "assets/models/fronts/ct_b.glb",
@@ -2373,7 +2373,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 557366
+  "tris": 557586
  },
  "dion_court": {
   "url": "assets/models/fronts/dion_court.glb",
