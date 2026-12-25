@@ -464,7 +464,7 @@ def porch(M):
     r0, r1 = y + .42, Y0
     P += [roof_side(M, 'slate', (-hw - .3, r1, zl + .1), (-hw - .3, r0, zl + .1), (0, r0, ze + hw * k + .1), (0, r1, ze + hw * k + .1), step=.24), roof_side(M, 'slate', (hw + .3, r0, zl + .1), (hw + .3, r1, zl + .1), (0, r1, ze + hw * k + .1), (0, r0, ze + hw * k + .1), step=.24)]
     P += ridge(M, 'dressed', (0, r0, ze + hw * k + .13), (0, r1, ze + hw * k + .13), .11)
-    P.append(mesh(M, 'board', [[(-hw, y + .8, ze), (-hw, Y0, ze), (0, Y0, ze + hw * k), (0, y + .8, ze + hw * k)][::-1], [(hw, Y0, ze), (hw, y + .8, ze), (0, y + .8, ze + hw * k), (0, Y0, ze + hw * k)][::-1]], 1.0))
+    P.append(mesh(M, 'board', [[(-hw, y + .8, ze), (-hw, Y0, ze), (0, Y0, ze + hw * k), (0, y + .8, ze + hw * k)], [(hw, Y0, ze), (hw, y + .8, ze), (0, y + .8, ze + hw * k), (0, Y0, ze + hw * k)]], 1.0))
     for i in range(3):                    # three little arch-braced trusses
         yy = y + 1.3 + i * 1.4
         q = [curve(M, 'oak', [(s * (2.6 - 2.6 * math.sin(t * 1.57)), 2.6 + 3.2 * (1 - math.cos(t * 1.57))) for t in [j / 7 for j in range(8)]], .14, .12) for s in (-1, 1)] + [beam(M, (0, ze + hw * k - .12), (s * 2.7, ze + .65), .16, .14, y=.07) for s in (-1, 1)]
@@ -571,7 +571,7 @@ def ch_roof():
     # boarded underside, purlins, common rafters
     xi, zi = HW - .6, H + .02
     top = RZ_ - .12
-    P.append(mesh(M, 'board', [[(-xi - .1, ya, zi), (-xi - .1, yb, zi), (0, yb, top), (0, ya, top)][::-1], [(xi + .1, yb, zi), (xi + .1, ya, zi), (0, ya, top), (0, yb, top)][::-1]], 1.1, 'soffit'))
+    P.append(mesh(M, 'board', [[(-xi - .1, ya, zi), (-xi - .1, yb, zi), (0, yb, top), (0, ya, top)], [(xi + .1, yb, zi), (xi + .1, ya, zi), (0, ya, top), (0, yb, top)]], 1.1, 'soffit'))
     for s in (-1, 1):
         for t in (.0, .27, .52, .77):
             x, z = s * xi * (1 - t), zi + (top - zi) * t - .10
@@ -890,7 +890,7 @@ def ch_lychgate():
     xe = hw + .95
     zl = 5.15 - xe * k
     P += [roof_side(M, 'slate', (-xe, r1, zl), (-xe, r0, zl), (0, r0, 5.15), (0, r1, 5.15), step=.22), roof_side(M, 'slate', (xe, r0, zl), (xe, r1, zl), (0, r1, 5.15), (0, r0, 5.15), step=.22)] + ridge(M, 'weathered', (0, r0, 5.18), (0, r1, 5.18), .10)
-    P.append(mesh(M, 'board', [[(-xe, r0, zl - .02), (-xe, r1, zl - .02), (0, r1, 5.12), (0, r0, 5.12)][::-1], [(xe, r1, zl - .02), (xe, r0, zl - .02), (0, r0, 5.12), (0, r1, 5.12)][::-1]], .9))
+    P.append(mesh(M, 'board', [[(-xe, r0, zl - .02), (-xe, r1, zl - .02), (0, r1, 5.12), (0, r0, 5.12)], [(xe, r1, zl - .02), (xe, r0, zl - .02), (0, r0, 5.12), (0, r1, 5.12)]], .9))
     P += [F.letters('ENTER IN PEACE', .20, M['gilt'], (0, -hd - .135, 2.95), depth=.008, bevel=.002, spacing=1.15)] + [at(o, (0, r0 + .1, 5.2)) for o in cross(M, 0, .5, 0, 'oak', base=False)]
     P += [pipe(M, 'iron', [(0, 0, 5.0), (0, 0, 3.0)], .01)] + [at(o, (0, 0, 2.72)) for o in lantern(M, .9)]
     return done(P, 'Chapel lychgate', dir=(0.6, -1.0, 0.3), zoom=1.0)

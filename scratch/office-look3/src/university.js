@@ -4,7 +4,7 @@ import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
 import {hash} from './trees.js';
 import {col} from './util.js';
-import {UN,UNI_KERB,PADS,WALKS,HUB_R,hubRing,HALLS,walkGap,hallGap,uniStalls,uniCars,HEDGE_Z} from './universityPlan.js';
+import {UN,TOWN,UNI_KERB,PADS,WALKS,HUB_R,hubRing,HALLS,walkGap,hallGap,uniStalls,uniCars,HEDGE_Z} from './universityPlan.js';
 const PI=Math.PI,h=hash;
 export function buildUniversity(scene){const S=new Site(scene,'university',UNI_KERB),{white,yel}=S.C,[x0,z0,x1,z1]=UN.box,[HX,HZ]=UN.hub,L=UN.lot,R=UN.road,za=R.z-R.w/2,zb=R.z+R.w/2;
   // ---- College Avenue, the car park and the lane into it
@@ -42,8 +42,12 @@ export function buildUniversity(scene){const S=new Site(scene,'university',UNI_K
   for(const k of ['hallA','hallB'])W(k,[...row(-19,-3.2,8.1),...row(3.2,19,8.1),...row(-19,-2,-8.1),...row(2,19,-8.1),...side(-21.2,-6,6),...side(21.2,-6,6)]);
   for(let x=-517;x<-391;x+=1.15)if(Math.abs(x-HX)>13.6)S.plant(h(x,4,9)<.8?'shrub_02':'shrub_01',x,HEDGE_Z+(h(x,5,9)-.5)*.2,.95+h(x,6,9)*.2,.05);
   for(let x=-389;x<-336;x+=1.7)S.plant('shrub_02',x,L.z0-1.5+(h(x,7,9)-.5)*.3,.9+h(x,8,9)*.3,.05);
-  for(let x=x0+6;x<x1-4;x+=12.4)if(Math.abs(x-HX)>9)S.plant('oak_live',x,zb+4+h(x,3,12)*1.4,7.4+h(x,4,12)*2,0);
+  // ---- Collegetown over the avenue: the raised block, its brick square with a stone edge, a clipped hedge and elms behind it, oaks either side
+  {const [a,b,c,d]=TOWN.pad,[p,q,r,t]=TOWN.square,y=UNI_KERB;S.pad(a,b,c,d,[1.2,1.2,1.2,1.2]);S.flat('stone',rect(p,q,r,t),y+.012,1.6,'#d9cfb8');S.flat('brickway',rect(p+.35,q+.35,r-.35,t-.35),y+.02,2,'#f2ddd2');
+    for(let x=a+.6;x<c;x+=1.15)S.plant(h(x,14,9)<.8?'shrub_02':'shrub_01',x,d+.8+(h(x,15,9)-.5)*.2,.95+h(x,16,9)*.25,.05);
+    for(let x=a+4;x<c;x+=11.8)S.plant(h(x,3,21)<.6?'oak_live':'jacaranda_tree',x,d+6+h(x,3,22)*3,7.6+h(x,4,22)*2.2,0);}
+  for(let x=x0+6;x<x1-4;x+=12.4)if(x<TOWN.pad[0]-4||x>TOWN.pad[2]+4)S.plant('oak_live',x,zb+4+h(x,3,12)*1.4,7.4+h(x,4,12)*2,0);
   S.finish(uniCars());return S;}
 // the street's lamps: the car park and the avenue (street.js draws them); the walks have the campus's own, UNI_LAMPS
 export function universityLamps(){const o=[],add=(x,z,dx,dz)=>o.push({x,z,dir:[dx,dz],style:'airport'});
-  for(const x of [-376,-352])add(x,-136.5,0,1);for(const x of [-510,-478,-446,-404,-372,-331])add(x,-110.3,0,1);return o;}
+  for(const x of [-376,-352])add(x,-136.5,0,1);for(const x of [-510,-478,-446,-404,-372,-331])add(x,-110.3,0,1);for(const x of [-456,-440,-409,-392])add(x,-98,0,-1);return o;}

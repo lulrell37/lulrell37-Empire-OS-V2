@@ -21,6 +21,15 @@ Pictures: Drive > Claude code > "Empire City – All-out street – 1…". Views
 breaks up from far away. **Not tested:** the tablet, driving out of the garage, how fast any of it runs. Nothing is published.
 The lighter street is saved in `.tools/street-light`.
 
+### Where it stands (2026-12-25 morning; all local commits, nothing pushed or published)
+- Done to the new level and seen in pictures: East Avenue, the suburbs (homes with real models, yards, roads), the chapel inside and out. University: brick paths,
+  Collegetown across the avenue (`tools/city/college.py`, `TOWN` in universityPlan.js) going in now.
+- Weapons (`src/arms.js`, `armory.js`), the law (`law.js`, `heli.js`), facing people, robbing (`placeRob.js`), gangs (`gangs.js`, `gangPlay.js`), rides (`rides.js`),
+  the club and the label (`night*.js`, `tools/city/night.py`, `tools/interiors/night_in.py`) are written; plain tests pass; the browser tests are queued.
+- Lag: third, far-off copies of 235 models (`bake-tiny.mjs`), shadows redrawn every 2nd-3rd frame, no shadow work for what can't be seen. By Dion's house 6.24 M -> 3.38 M
+  triangles, 639 -> 494 draws (q=low with shadows and the picture pass on).
+- Next: read the queued pictures and tests, area by area; cars; then before / after speed numbers.
+
 ## His ask (2026-12-17, his own words condensed; the full voice transcripts are in the chat of that day)
 
 "I'm going to leave Claude Code running… take as much time as you need… do not rush on anything… highest quality on everything."

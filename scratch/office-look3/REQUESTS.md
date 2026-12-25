@@ -795,7 +795,7 @@ weapon wheel like GTA." This is the design for "Robbing places and people" above
 built yet: today there are only police heat numbers and dialogue at the precinct, no weapon, no officer who responds. From fan guides read 2026-12-22 (they
 disagree on details, not Rockstar's own words): the idea is taken, every model, name, icon and layout here is our own.
 Build in this order, each finished and tested, all of it played by him, never a cut scene:
-1. [NOT STARTED] **Weapons + wheel.** Hold (touch button, PS5 L1) = the wheel, world slowed; tabs Weapons / Items (R1). Carries 2 handguns, 2 long guns (one on
+1. [BUILT 2026-12-25, browser tests still to pass on the new build] **Weapons + wheel.** Hold (touch button, PS5 L1) = the wheel, world slowed; tabs Weapons / Items (R1). Carries 2 handguns, 2 long guns (one on
    the back, one in hand, both seen on the body), 1 melee, throwables, fists. Items tab: masks, hats, glasses, bags, food, med kits. The rest lives in the car's
    trunk, home, or the gun shop's locker. Aim L2 / fire R2, reload, recoil, cover, holster, own sounds and flashes. Gun store + range (Empire Arms), ammo,
    attachments. Real detailed models. Hangs on the inventory (build that first).
@@ -807,19 +807,19 @@ Build in this order, each finished and tested, all of it played by him, never a 
    1 melee, throwables, some health / energy items. Trunk: stand at the back of his own car, it opens, hold the wheel button = storage; guns AND clothes (change to
    lose the police). Gun shop locker is linked to the trunk. Bought guns stay his if lost or dropped; picked-up ones don't. People don't panic at a gun on the back,
    they do at one in the hands. Crimes need a witness or an alarm.
-2. [NOT STARTED] **People you face.** ("I don't want the NPC interaction to change what's there already, just add to it": every action, menu and conversation stays exactly as it is.) Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
+2. [BUILT 2026-12-25, browser tests still to pass on the new build] **People you face.** ("I don't want the NPC interaction to change what's there already, just add to it": every action, menu and conversation stays exactly as it is.) Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
    hand it over, run, or draw their own. A gun out or a mask on makes people nervous, a shop more so. They remember him, and talk.
-3. [NOT STARTED] **Witnesses.** No crime is known until somebody sees it or a camera / alarm catches it. A witness takes out the phone and calls: he sees it
+3. [BUILT 2026-12-25, browser tests still to pass on the new build] **Witnesses.** No crime is known until somebody sees it or a camera / alarm catches it. A witness takes out the phone and calls: he sees it
    happening and can talk them down, scare them or leave. Self-defence isn't a crime.
-4. [NOT STARTED] **Police.** Up to 6 stars, plus icons for what they KNOW: face, clothes, car, weapon, accomplice, camera. Stars show the state: chasing (seen),
+4. [BUILT 2026-12-25, browser tests still to pass on the new build] **Police.** Up to 6 stars, plus icons for what they KNOW: face, clothes, car, weapon, accomplice, camera. Stars show the state: chasing (seen),
    searching (lost him), known but gone, unknown suspect. They search where he was last seen for that description, no dots on the map. 1-2 officers on foot and
    tasers, "hands up" first; 3 cars and roadblocks; 4 helicopter and tactical; 5-6 the army base. Losing them = change what they know: clothes, mask off, other
    car, split up, back door. Give up = cuffs, ride to the precinct, cells, bail. Then a hot zone stays on that block and a record grows.
-5. [NOT STARTED] **Robbing a place.** Case it, mask, walk in, aim, shout; the clerk fills the bag, stalls, reaches for the alarm or a gun, by nerve. Till, then the safe
+5. [BUILT 2026-12-25, browser tests still to pass on the new build] **Robbing a place.** Case it, mask, walk in, aim, shout; the clerk fills the bag, stalls, reaches for the alarm or a gun, by nerve. Till, then the safe
    (code found on a note or from staff, or blown open: burns some cash). Back-office alarm panel and camera recorder. Every stack and item is picked up by
    hand into a bag seen on him. Shop shut for days after. Small shops, jeweller (Regalia), the mall, then the bank as a planned job with a crew.
-6. [NOT STARTED] **After.** Stolen goods sold to a fence, cash carried is lost if arrested, his household, friends and personas hear about it and react.
-7. [NOT STARTED] **Gangs by product, and smoking** (his words, 2026-12-22): "I want the gangs to be specific to a certain product. I want gangs to also be
+6. [BUILT 2026-12-25: fence, lost cash, and his people reacting (`src/word.js`, `test-word.mjs` passes); not yet played in the browser] **After.** Stolen goods sold to a fence, cash carried is lost if arrested, his household, friends and personas hear about it and react.
+7. [BUILT 2026-12-25, browser tests still to pass on the new build] **Gangs by product, and smoking** (his words, 2026-12-22): "I want the gangs to be specific to a certain product. I want gangs to also be
    able to form on their own as NPCs. If I am playing I want to be able to choose what product: weed, cocaine, meth, pills, LSD, etc. Similar to the Sims drugs
    and gangs mod, look that up if you need reference. Dion started with weed, they eventually did weed and cocaine. Dion is out the game now so Koby is the head
    of the gang now selling weed and cocaine. Koby should be able to sell to people on the street just like the Sims mods and have his gang sell or rob too. If

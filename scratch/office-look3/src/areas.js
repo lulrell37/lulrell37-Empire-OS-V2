@@ -27,7 +27,7 @@ export const AREAS={
   // out past the airport on the Beltway (2026-12-22, westgatePlan.js): he comes in on the forecourt in front of the doors
   westgate:  {name:'Westgate',      sub:'Westgate Mall · shops, food court, cinema', box:[-1150,-90,-925,112],entry:{x:-1030,z:9,yaw:Math.PI},color:'#f0a3c2'},
   // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
-  university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-92],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
+  university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-58],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall
   port:      {name:'Industrial District & Port', sub:'Empire Works · Warehouse 7 · the container terminal', box:[888,108,1152,404],entry:{x:1070,z:239.8,yaw:-Math.PI/2},color:'#e08a3c'},
   // south of the Beltway round Lake Serene (2026-12-23, lakePlan.js): he comes in on Lakeshore Drive by the green, the lake in front of him

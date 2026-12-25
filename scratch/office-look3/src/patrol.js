@@ -33,7 +33,7 @@ export class Patrol{
     for(const o of this.cops)this.act(o,dt,me);for(const o of this.foes)this.act(o,dt,me);this.heli.update(dt,L,me);this.show(dt,me);this.hud();}
   out(p){return !!(p.downT>0||p.ko||p.gone>0);}
   event(e){const h=this.h,w=e.who;if(e.kind==='witness')h.runs(w);else if(e.kind==='calling'){w.path=null;w.talking=e.s+1;w.calling=true;}else if(e.kind==='called'||e.kind==='hungup'){w.calling=false;w.talking=0;if(e.kind==='called')h.runs(w);}
-    else if(e.kind==='stars'){policeSound.radio();h.heat(e.n);}else if(e.kind==='gone')h.status('The police have lost you. That block stays hot for a while.',3600);else if(e.kind==='learned')h.status('They got a better look at you.',2200);}
+    else if(e.kind==='stars'){policeSound.radio();h.heat(e.n);}else if(e.kind==='gone'){h.status('The police have lost you. That block stays hot for a while.',3600);if(e.n>=3&&this.law.known.face&&h.news)h.news(e.n);}else if(e.kind==='learned')h.status('They got a better look at you.',2200);}
   // who is needed, and what every officer should be doing
   orders(T,me){const h=this.h,L=this.law,n=L.stars,C=h.cars,alive=this.cops.filter(o=>!this.out(o.p));
     this.units=this.units.filter(u=>{const on=C.sim.cars.includes(u.c);if(on&&n){u.c.goal=u.men?u.c.goal:{...(u.c.goal||{}),x:L.last.x,z:L.last.z};}return on||u.men&&u.men.some(o=>this.cops.includes(o));});

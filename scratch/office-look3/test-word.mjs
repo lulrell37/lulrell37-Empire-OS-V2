@@ -1,0 +1,25 @@
+// node test-word.mjs : word gets round after an arrest or a chase on the news (src/word.js), without a browser
+import {Word} from './src/word.js';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};const H=36e5;
+let now=1e12;const st={},rel={wife:{friend:80},mom:{friend:70},kid:{friend:60},pal:{friend:40},boy:{friend:50},rival:{friend:-60},stranger:{friend:0},desk:{friend:65}};
+const P={me:{home:'h1',stage:'adult'},wife:{home:'h1',stage:'adult'},mom:{home:'h2',stage:'elder'},kid:{home:'h1',stage:'child'},pal:{home:'h3',stage:'adult'},boy:{home:'h4',stage:'adult'},rival:{home:'h5',stage:'adult'},stranger:{home:'h6',stage:'adult'}};
+const K={wife:'wife',mom:'mother',kid:'daughter'};let saved=0;
+const sim={me:'me',street:()=>st,save(){saved++;},person:i=>P[i]||null,relation:o=>K[o]||''};
+const w=new Word({sim:()=>sim,rel:i=>rel[i],now:()=>now,crew:i=>i==='desk',street:i=>i==='boy'},()=>0);
+ok(w.line('wife')===null,'nothing happened: nobody brings anything up');
+w.add('arrest',{stars:3,hours:7});
+const a=w.line('wife');ok(a&&/7 hours/.test(a.text)&&rel.wife.friend<80,'the one he lives with knows at once, says so, and it costs him: '+(a&&a.text));
+ok(w.line('wife')===null,'she says it once');
+{const k=w.line('kid');ok(k.w==='kid'&&/jail/.test(k.text),'his child asks about it');}P.tot={home:'h1',stage:'toddler'};rel.tot={friend:80};ok(w.line('tot')===null,'a toddler says nothing about it');
+ok(w.line('mom')===null&&w.line('pal')===null,'his mother and a friend have not heard yet');
+now+=6*H;ok(w.line('mom').w==='parent'&&w.line('pal')===null,'his mother hears the same day, the friend not yet');
+now+=10*H;ok(w.line('pal').w==='friend','the friend hears by the next');
+const b=w.line('boy');ok(b.w==='street'&&rel.boy.friend>50,'someone from the street thinks more of him');
+ok(w.line('rival').w==='foe'&&rel.rival.friend===-60,'someone who hates him enjoys it');
+ok(w.line('stranger')===null&&w.line('me')===null,'a stranger says nothing');
+const d=w.line('desk');ok(d.w==='work'&&d.d===0&&rel.desk.friend===65,'someone who works for him stays professional, nothing changes between them');
+w.add('news',{stars:4});w.add('arrest',{stars:1,hours:1});const c=w.line('wife');ok(c.kind==='arrest'&&w.line('wife')===null,'two things at once: the newest is said, the older is old news');
+now+=7*24*H;ok(w.line('pal')===null,'after a week nobody brings it up');
+for(let i=0;i<20;i++)w.add('news');ok(st.word.length<=6&&saved>0,'the list stays short, and it is saved');
+const flat=JSON.stringify(JSON.parse(JSON.stringify(st.word)));ok(flat.length>10,'it survives the save');
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);
