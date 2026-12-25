@@ -6569,6 +6569,70 @@
       ]
     ]
   },
+  "h_marauder": {
+    "file": "h_marauder.glb",
+    "lod": "h_marauder_lod.glb",
+    "size": [
+      1.95,
+      1.362,
+      5.03
+    ],
+    "triangles": 162672,
+    "lodTriangles": 35750,
+    "bytes": 3722980,
+    "lodBytes": 1043184,
+    "description": "Brawn Marauder 427: late-sixties muscle fastback",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0d2f63",
+    "family": "hero",
+    "name": "Marauder 427",
+    "maker": "Brawn",
+    "wheels": [
+      [
+        0,
+        0.345,
+        1.46
+      ],
+      [
+        0,
+        0.345,
+        -1.28
+      ]
+    ]
+  },
+  "h_tempesta": {
+    "file": "h_tempesta.glb",
+    "lod": "h_tempesta_lod.glb",
+    "size": [
+      2.379,
+      1.2,
+      4.647
+    ],
+    "triangles": 174990,
+    "lodTriangles": 38421,
+    "bytes": 4058816,
+    "lodBytes": 1202248,
+    "description": "Corsario Tempesta: mid-engined supercar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e8b500",
+    "family": "hero",
+    "name": "Tempesta",
+    "maker": "Corsario",
+    "wheels": [
+      [
+        0,
+        0.352,
+        1.29
+      ],
+      [
+        0,
+        0.352,
+        -1.38
+      ]
+    ]
+  },
   "pickup": {
     "file": "pickup.glb",
     "lod": "pickup_lod.glb",

@@ -2617,6 +2617,48 @@
       ]
     }
   },
+  "dl_empire": {
+    "file": "dl_empire.glb",
+    "lod": "dl_empire_lod.glb",
+    "size": [
+      42.4,
+      9.75,
+      33.9
+    ],
+    "triangles": 64928,
+    "lodTriangles": 14283,
+    "bytes": 2572668,
+    "lodBytes": 897436,
+    "description": "EMPIRE MOTORCARS, a car dealership",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dl_westgate": {
+    "file": "dl_westgate.glb",
+    "lod": "dl_westgate_lod.glb",
+    "size": [
+      42.4,
+      9.75,
+      45.8
+    ],
+    "triangles": 61532,
+    "lodTriangles": 13537,
+    "bytes": 2441760,
+    "lodBytes": 840268,
+    "description": "WESTGATE MOTORS, a car dealership",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "dockhall": {
     "file": "dockhall.glb",
     "lod": "dockhall_lod.glb",

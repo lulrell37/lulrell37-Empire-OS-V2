@@ -2006,6 +2006,40 @@ export const FRONTS_GLB={
   },
   "tris": 135230
  },
+ "dl_empire": {
+  "url": "assets/models/fronts/dl_empire.glb",
+  "lod": "assets/models/fronts/dl_empire_lod.glb",
+  "size": [
+   42.4,
+   9.75,
+   33.9
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 64928
+ },
+ "dl_westgate": {
+  "url": "assets/models/fronts/dl_westgate.glb",
+  "lod": "assets/models/fronts/dl_westgate_lod.glb",
+  "size": [
+   42.4,
+   9.75,
+   45.8
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 61532
+ },
  "dockhall": {
   "url": "assets/models/fronts/dockhall.glb",
   "lod": "assets/models/fronts/dockhall_lod.glb",
