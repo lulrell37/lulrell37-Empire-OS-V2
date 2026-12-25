@@ -1,7 +1,7 @@
 // The crews on the street (gangs.js has the rules): their people stand on their corners in the crew's colour, he can buy from them, sell to people he
 // walks up to, run a crew of his own, and light up alone or with somebody. All of it in the pie menus already there. Kobe and Mook themselves
 // are not drawn until their faces are picked.
-import * as THREE from 'three';import {Gangs,Habits,PRODUCTS,CORNERS,SMOKES} from './gangs.js';import {reachTo,bonesOf} from './contact.js';import {play as act} from './anim.js';
+import * as THREE from 'three';import {Gangs,Habits,PRODUCTS,CORNERS,SMOKES} from './gangs.js';import {fenceOffer,cleaned} from './holdup.js';import {reachTo,bonesOf} from './contact.js';import {play as act} from './anim.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),wp=o=>o.getWorldPosition(V()),cap=s=>s[0].toUpperCase()+s.slice(1);
 const LINES={hi:['What do you need?','You lost?','Keep it moving or say something.'],city:'These streets? They belong to somebody. Remember that.',tip:'Mind your business. That is the tip.'};
 export class GangPlay{
@@ -17,17 +17,24 @@ export class GangPlay{
   spend(n){const S=this.h.sim(),st=S.street(),d=Math.min(st.dirty||0,n);if(S.cash(S.me)<n-d)return false;st.dirty=(st.dirty||0)-d;if(n>d)S.pay(S.me,-(n-d));S.save();return true;}
   // ---- what is added to somebody's pie (a crew's man, or anyone)
   options(p){if(p.police||p.age<18||!this.grown()||!this.G)return [];const o=[],mine=this.G.his(this.h.who());
-    if(p.crew){const g=this.G.of(p.crew);if(!g)return [];o.push({label:g===mine?'📦 Take product':'📦 Buy product',k:'g:buy'},{label:'🗺 Who runs what?',k:'g:map'});if(g!==mine)o.push({label:'🕊 Talk peace',k:'g:peace'});else o.push({label:'📋 Put them to work',k:'g:work'},{label:'💵 Pay them $200',k:'g:pay'});}
+    if(p.crew){const g=this.G.of(p.crew);if(!g)return [];o.push({label:g===mine?'📦 Take product':'📦 Buy product',k:'g:buy'},{label:'🗺 Who runs what?',k:'g:map'});if(this.goods()||(this.h.sim().street().dirty||0)>=50)o.push({label:'💰 Clean money, sell goods',k:'g:fence'});if(g!==mine)o.push({label:'🕊 Talk peace',k:'g:peace'});else o.push({label:'📋 Put them to work',k:'g:work'},{label:'💵 Pay them $200',k:'g:pay'});}
     else{for(const k of Object.keys(PRODUCTS))if(this.stock(k))o.push({label:`${PRODUCTS[k].icon} Offer ${PRODUCTS[k].name.toLowerCase()}`,k:'g:offer',p:k});if(mine)o.push({label:'🤝 Ask them to join',k:'g:join'});}
     if(this.smokes().length)o.push({label:'🚬 Smoke together',k:'g:smoke'});return o;}
   smokes(){const L=this.h.bag().of(this.h.who()).items;return Object.keys(SMOKES).filter(k=>k!=='hookah').filter(k=>L.some(e=>e.id==='s_'+k)||k==='weed'&&this.stock('weed')>0);}
   // the vendors sell them too
   buySmokes(k){const n=k==='cigar'?1:20,c=Math.ceil(SMOKES[k].price*n),B=this.h.bag(),me=this.h.who();if(!this.grown())return 'Not to a kid.';const why=B.cant(me,{id:'s_'+k,n});if(why)return why;if(!this.spend(c))return `That is $${c}.`;B.give(me,{id:'s_'+k,n});return k==='cigar'?'One cigar. Enjoy it.':'There you go.';}
+  goods(){const e=this.h.bag().of(this.h.who()).items.find(q=>q.id==='o_jewels');return e?e.n||1:0;}
+  // he brings what was taken: goods for part of their worth, dirty cash back as the game's own clean money, less their cut; both better the longer they know him
+  fence(op){const S=this.h.sim(),st=S.street(),B=this.h.bag(),me=this.h.who(),rep=Math.min(100,(st.fence||0)*4+(st.rep||0)*.3),seed=Math.floor(S.now()/864e5),n=this.goods(),bid=n?fenceOffer([{id:'o_jewels',n}],rep,seed):0,d=Math.floor(st.dirty||0),out=d>=50?cleaned(d,rep):0;
+    if(op.w==='goods'&&n){const i=B.of(me).items.findIndex(e=>e.id==='o_jewels');B.remove(me,i,n);S.pay(S.me,bid);st.fence=(st.fence||0)+1;S.save();return {text:`$${bid.toLocaleString()}, clean. Pleasure.`,opts:[...(out?[{label:`Clean $${d.toLocaleString()} for $${out.toLocaleString()}`,k:'g:fence',w:'cash'}]:[]),{label:'Leave',end:true}]};}
+    if(op.w==='cash'&&out){st.dirty-=d;S.pay(S.me,out);st.fence=(st.fence||0)+1;S.save();return {text:`$${out.toLocaleString()} you can spend anywhere.`,opts:[...(n?[{label:`Sell the jewellery, $${bid.toLocaleString()}`,k:'g:fence',w:'goods'}]:[]),{label:'Leave',end:true}]};}
+    return {text:n||out?'Let me see it.':'You have nothing I want.',opts:[...(n?[{label:`Sell the jewellery (${n}), $${bid.toLocaleString()}`,k:'g:fence',w:'goods'}]:[]),...(out?[{label:`Clean $${d.toLocaleString()} for $${out.toLocaleString()}`,k:'g:fence',w:'cash'}]:[]),{label:'Leave',end:true}]};}
   // a pick in the pie: returns {text, opts} to stay in it
   pick(p,op){const G=this.G,k=op.k.slice(2),S=this.h.sim(),end=[{label:'Leave',end:true}],g=p.crew&&G.of(p.crew),me=this.h.who(),B=this.h.bag(),mine=G.his(me);
     if(k==='map')return {text:G.list().map(q=>`${q.name}: ${q.products.map(x=>PRODUCTS[x].name.toLowerCase()).join(' and ')}, ${q.corners.length} corner${q.corners.length===1?'':'s'}`).join('. ')+'.',opts:end};
     if(k==='buy'){const L=g.products.flatMap(x=>[5,20].map(n=>({label:`${PRODUCTS[x].icon} ${n} ${PRODUCTS[x].name.toLowerCase()}, $${this.cost(g,x,n)}`,k:'g:get',p:x,n})));return {text:g===mine?'It comes out of what the crew has.':'Cash first.',opts:[...L,...end]};}
     if(k==='get'){const c=this.cost(g,op.p,op.n),why=B.cant(me,{id:'p_'+op.p,n:op.n});if(why)return {text:why,opts:end};if(!this.spend(c))return {text:`That is $${c}. You do not have it.`,opts:end};B.give(me,{id:'p_'+op.p,n:op.n});g.cash+=c;act(this.h.player(),'use',1);const f=this.fig(p);if(f)act(f,'offer',1.2);this.h.patrol().crime('deal',{});return {text:`${op.n} ${PRODUCTS[op.p].name.toLowerCase()}. Be careful out there.`,opts:end};}
+    if(k==='fence')return this.fence(op);
     if(k==='peace'){const o=mine||G.of('lyman'),ok=G.peace(o.id,g.id,me);return {text:ok?`All right. ${o.name} and ${g.name} leave each other alone for now.`:'We are done talking.',opts:end};}
     if(k==='pay'){const i=mine.members.findIndex(q=>q.name===p.name);if(i<0||!this.spend(200))return {text:'Not enough on you.',opts:end};mine.members[i].loyal=Math.min(100,mine.members[i].loyal+5);S.save();return {text:'Appreciate it, boss.',opts:end};}
     if(k==='work'){const open=CORNERS.filter(c=>{const q=G.holder(c.id);return q!==mine;}).slice(0,5);return {text:'Where do you want them?',opts:[...open.map(c=>({label:`📍 ${cap(c.name)}${G.holder(c.id)?' ('+G.holder(c.id).name+')':''}`,k:'g:send',job:'corner',at:c.id})),{label:'🔫 Send them on a stick-up',k:'g:send',job:'rob'},{label:'🛡 Stay with me',k:'g:send',job:'with'},...end]};}

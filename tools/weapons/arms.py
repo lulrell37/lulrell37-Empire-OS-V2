@@ -525,6 +525,106 @@ def c_belt():
     return out(P, 'Duty belt')
 
 
-BUILDERS = {k: v for k, v in list(globals().items()) if k[:2] in ('g_', 'm_', 't_', 'b_', 'c_') and callable(v) and getattr(v, '__module__', '') == __name__}
+def lbl(txt, size, mat, x, y, z):
+    """raised lettering on a face that looks to -Y"""
+    cu = bpy.data.curves.new('mark', 'FONT')
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = txt, size, .0005, 'CENTER', 'CENTER', 2
+    cu.materials.append(mat)
+    o = C.apply_mods(C.link(bpy.data.objects.new('mark', cu)))
+    o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    return o
+
+
+def dial(m, prof, x, y, z, segs=48):
+    o = C.lathe('dial', prof, segs=segs, mat=m)
+    o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    return o
+
+
+# ------------------------------------------------------------------ what is in the back of a place: a floor safe (box and door), the alarm box, the recorder
+SW, SD, SH = .56, .52, .74
+
+
+def v_safe():
+    """open in front (-Y), the door is its own piece hung at the left"""
+    m = M()
+    G, S, K = m['park'], m['steel'], m['rub']
+    t = .055
+    P = [C.rbox('side', (t, SD, SH), (s * (SW - t) / 2, 0, SH / 2 + .03), G, bev=.006) for s in (-1, 1)]
+    P += [C.rbox('top', (SW - .01, SD, t), (0, 0, z), G, bev=.006) for z in (.03 + t / 2, .03 + SH - t / 2)]
+    P += [C.rbox('back', (SW - .02, t, SH - .02), (0, SD / 2 - t / 2, SH / 2 + .03), G, bev=.004)]
+    P += [C.rbox('lip', (.012, .02, SH - 2 * t), (s * (SW / 2 - t - .004), -SD / 2 + .075, SH / 2 + .03), S, bev=.002) for s in (-1, 1)]
+    P += [C.rbox('shelf', (SW - 2 * t, SD - .16, .008), (0, .03, .43), S, bev=.002)]
+    P += [dial(S, [(0, 0), (.011, 0), (.011, -.004), (0, -.006)], SW / 2 - t / 2, -SD / 2 + .0, z, 20) for z in (.2, .4, .6)]
+    P += [C.lathe('foot', [(0, 0), (.026, 0), (.028, .004), (.024, .03), (0, .03)], segs=24, mat=K) for _ in range(4)]
+    for o, (x, y) in zip(P[-4:], ((-.22, -.2), (.22, -.2), (-.22, .2), (.22, .2))):
+        o.data.transform(Matrix.Translation((x, y, 0)))
+    for z in (.19, .61):
+        P.append(C.lathe('hinge', [(0, -.045), (.011, -.045), (.013, -.04), (.013, .04), (.011, .045), (0, .045)], segs=20, mat=S))
+        P[-1].data.transform(Matrix.Translation((-SW / 2 - .006, -SD / 2 - .004, z)))
+    return out(P, 'Floor safe')
+
+
+def v_safedoor():
+    """hinge line at the origin, the door runs to +X, its face looks to -Y"""
+    m = M()
+    G, S, K, W = m['park'], m['steel'], m['rub'], m['white']
+    w, h, cx, cz = SW - .012, SH - .012, SW / 2, SH / 2 + .03
+    P = [C.rbox('leaf', (w, .034, h), (cx, -.017, cz), G, bev=.007, segs=4), C.rbox('plug', (w - .13, .05, h - .13), (cx, .025, cz), G, bev=.005),
+         C.rbox('frame', (w - .07, .004, h - .07), (cx, -.0355, cz), G, bev=.0015)]
+    P += [dial(S, [(0, 0), (.014, 0), (.014, .05), (.012, .054), (0, .054)], 0, 0, 0, 20) for _ in range(3)]
+    for o, z in zip(P[-3:], (.2, .4, .6)):
+        o.data.transform(Matrix.Translation((cx + w / 2 - .075, .03, z)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    dx, dz = cx - .06, .52         # the combination dial, its ring of marks
+    P += [dial(S, [(0, .004), (.058, .004), (.060, 0), (.058, .012), (0, .012)], dx, -.036, dz), dial(K, [(0, .012), (.046, .012), (.044, .022), (.026, .026), (.024, .044), (.020, .048), (0, .048)], dx, -.036, dz)]
+    for i in range(40):
+        a, L = TAU * i / 40, (.008 if i % 5 == 0 else .0045)
+        o = C.rbox('tick', (.0011, .0009, L), (0, 0, .040 - L / 2), W, bev=0)
+        o.data.transform(Matrix.Translation((dx, -.0585 + .0005, dz)) @ Matrix.Rotation(a, 4, 'Y'))
+        P.append(o)
+    hx, hz = cx + .07, .33         # the three-spoke wheel
+    P += [dial(S, [(0, 0), (.030, 0), (.031, .006), (.016, .012), (.015, .046), (.019, .052), (.015, .060), (0, .063)], hx, -.036, hz)]
+    for i in range(3):
+        a = TAU * i / 3 + .5
+        P.append(C.tube('spoke', [(hx + math.cos(a) * .012, -.087, hz + math.sin(a) * .012), (hx + math.cos(a) * .078, -.092, hz + math.sin(a) * .078)], radius=.0062, mat=S, res=4, bevel_res=4, smooth_path=False))
+        P.append(C.softbox('ball', (.024, .024, .024), radius=.0119, step=.004, mat=K, loc=(hx + math.cos(a) * .084, -.0925, hz + math.sin(a) * .084), uv=0))
+    P += [C.rbox('plate', (.13, .003, .036), (cx, -.0385, .66), S, bev=.001), lbl('BRANNOCK', .017, K, cx, -.0403, .660)]
+    return out(P, 'Floor safe door')
+
+
+def v_alarm():
+    """on a wall behind it (+Y): the keypad with its little screen, the lit keys, the horn slots"""
+    m = M()
+    W, K, S = m['white'], m['rub'], m['steel']
+    P = [C.softbox('case', (.155, .030, .205), radius=.012, step=.006, mat=W, loc=(0, -.015, 0), uv=0), C.rbox('screen', (.112, .003, .040), (0, -.0305, .066), m['glass'], bev=.0012), C.rbox('bezel', (.122, .002, .050), (0, -.0295, .066), K, bev=.001)]
+    for r in range(4):
+        for c in range(3):
+            x, z = (c - 1) * .034, .022 - r * .026
+            P += [C.softbox('key', (.027, .008, .019), radius=.0035, step=.004, mat=K, loc=(x, -.0325, z), uv=0), lbl('123456789*0#'[r * 3 + c], .010, W, x, -.0368, z)]
+    P += [C.rbox('slot', (.05, .002, .0022), (0, -.0302, -.078 - i * .0048), K, bev=.0004) for i in range(4)]
+    P += [dial(m['red'], [(0, 0), (.0035, 0), (.0032, .002), (0, .003)], .058, -.030, .096, 16)]
+    P += [C.tube('lead', [(.0, -.006, .10), (.0, -.006, .32)], radius=.0055, mat=W, res=4, bevel_res=3, smooth_path=False)]
+    return out(P, 'Alarm keypad')
+
+
+def v_dvr():
+    """the recorder on a shelf: four camera leads out of the back, a small screen on top showing nothing"""
+    m = M()
+    K, S, G = m['rub'], m['steel'], m['poly']
+    P = [C.rbox('case', (.38, .30, .062), (0, 0, .043), m['park'], bev=.004), C.rbox('face', (.38, .012, .058), (0, -.154, .043), G, bev=.004), C.rbox('tray', (.15, .002, .016), (-.09, -.161, .052), K, bev=.0008)]
+    P += [dial(S, [(0, 0), (.013, 0), (.012, .006), (0, .007)], .150, -.160, .043, 32), dial(m['lit'], [(0, 0), (.0022, 0), (0, .001)], .02, -.160, .056, 12), dial(m['red'], [(0, 0), (.0022, 0), (0, .001)], .035, -.160, .056, 12)]
+    P += [C.softbox('btn', (.014, .005, .008), radius=.002, step=.003, mat=S, loc=(.02 + i * .021, -.161, .034), uv=0) for i in range(4)]
+    P += [C.rbox('vent', (.0022, .15, .001), (-.14 + i * .011, .03, .0742), K, bev=0) for i in range(26)]
+    P += [C.lathe('foot', [(0, 0), (.014, 0), (.013, .012), (0, .012)], segs=20, mat=K) for _ in range(4)]
+    for o, (x, y) in zip(P[-4:], ((-.16, -.12), (.16, -.12), (-.16, .12), (.16, .12))):
+        o.data.transform(Matrix.Translation((x, y, 0)))
+    for i in range(4):
+        x = -.10 + i * .045
+        P += [C.tube('lead', [(x, .15, .045), (x, .185, .042), (x * .6 - .02, .21, .004), (x * .3 - .09, .24, .004)], radius=.0032, mat=K, res=8, bevel_res=3), ]
+    P += [C.softbox('monitor', (.24, .030, .165), radius=.008, step=.008, mat=G, loc=(.03, .02, .185), uv=0), C.rbox('panel', (.215, .002, .130), (.03, .0045, .190), m['glass'], bev=.0008), C.rbox('neck', (.05, .02, .05), (.03, .04, .095), G, bev=.004), C.rbox('base', (.15, .10, .008), (.03, .03, .079), G, bev=.003)]
+    return out(P, 'Camera recorder')
+
+
+BUILDERS = {k: v for k, v in list(globals().items()) if k[:2] in ('g_', 'm_', 't_', 'b_', 'c_', 'v_') and callable(v) and getattr(v, '__module__', '') == __name__}
 if __name__ == '__main__':
     C.run(BUILDERS)
