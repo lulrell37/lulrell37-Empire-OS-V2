@@ -30,6 +30,7 @@ F.Lazy.MAKE.update({
     'tar': pbr('roof', 'Asphalt010', (0.12, 0.12, 0.125), mix=0.85, rough=0.95, normal=0.8), 'apg': lambda: F.flat('ap_glass', (0.045, 0.07, 0.09), 0.06, metal=0.35), 'apl': lambda: F.glow('ap_lit', (0.20, 0.17, 0.13), (1.0, 0.72, 0.42), 0.4),
     'span': lambda: F.flat('ap_spandrel', (0.022, 0.024, 0.028), 0.2, metal=0.4), 'wine': lambda: F.flat('ap_wine', (0.20, 0.014, 0.03), 0.9), 'timber': H.F.Lazy.MAKE['walnut'],
     'yellow': lambda: F.flat('ap_yellow', (0.62, 0.40, 0.03), 0.5), 'rubber': lambda: F.flat('ap_rubber', (0.02, 0.02, 0.02), 0.85), 'zinc': pbr('zinc', 'Metal032', (0.42, 0.43, 0.44), mix=0.85, rough=0.45, metal=0.7, normal=0.5),
+    'awn': lambda: F.flat('ap_awning', (0.022, 0.085, 0.062), 0.92), 'awnlite': lambda: F.flat('ap_awning_trim', (0.62, 0.50, 0.27), 0.9),
     'redneon': lambda: F.glow('neon_red', (1.0, 0.18, 0.12), (1.0, 0.08, 0.04), 3.0),
 })
 G.UV.update({'brick': 2.2, 'brickd': 2.2, 'white': 2.6, 'lime': 2.4, 'limed': 2.0, 'black': 2.6, 'tar': 4.0, 'bronze': 1.0, 'verd': 1.2, 'trim': 1.8})
@@ -257,6 +258,49 @@ def ap_koby_top():
 
 
 # ================================================================ The Lexington
+def arcade(M, key, lo=0.0, hi=LOB):
+    """The Lexington's three working sides were a plain stone wall with lines on it (owner's target photo, 2026-12-25: stone piers, canvas awnings,
+    a lamp washing every pier): fluted piers with stepped gold caps and a lamp each, and between them lit show windows in brass under green canvas"""
+    P, n = [], 0
+    for s, half, put in (('N', HW, lambda P: J.back(P, HD)), ('W', HD, lambda P: J.west(P, -HW)), ('E', HD, lambda P: J.east(P, HW))):
+        cut = sorted((-g[1], -g[0]) if s in 'NE' else (g[0], g[1]) for g in A[key]['glass'][0][s])
+        x, spans, O = -half + .1, [], []
+        for a, b in cut + [(half - .1, half)]:
+            if a - .3 - x > 1.6: spans.append((x, a - .3))
+            x = b + .3
+        piers = set()
+        for a, b in spans:
+            k = max(1, round((b - a) / 3.4)); w = (b - a) / k
+            piers.update(round(min(b - .32, max(a + .32, a + i * w)), 3) for i in range(k + 1))
+            for i in range(k):
+                x0, x1 = a + i * w + (.72 if i == 0 else .42), a + (i + 1) * w - (.72 if i == k - 1 else .42); c, W = (x0 + x1) / 2, x1 - x0; n += 1
+                if W < .7: continue
+                # the show window: a lit back, a dark stone sill, brass frame and bars, a stepped pattern of brass at the head
+                O += [bx(M, 'span', (W, .05, 2.3), (c, -.03, 1.85), .004), bx(M, 'apl', (W - .16, .03, 2.1), (c, -.065, 1.85), .003), bx(M, 'limed', (W + .24, .26, .16), (c, -.13, .62), .02), bx(M, 'limed', (W + .06, .1, .5), (c, -.05, .29), .02)]
+                O += [bx(M, 'gold', (.06, .1, 2.34), (xx, -.1, 1.87), .008) for xx in (x0, x1)] + [bx(M, 'gold', (W, .1, .06), (c, -.1, zz), .008) for zz in (.73, 3.02)]
+                m = max(2, round(W / .62)); O += [bx(M, 'verd', (.03, .06, 2.25), (x0 + W * j / m, -.09, 1.87), .004) for j in range(1, m)] + [bx(M, 'verd', (W, .05, .03), (c, -.09, 2.5), .004)]
+                O += [bx(M, 'gold', (W * f, .025, .05), (c, -.1, 2.62 + q * .1), .004) for q, f in enumerate((.86, .58, .3))]
+                # what stands in it: pedestals with vases, a fan of brass
+                R = random.Random(n * 13)
+                for j in range(m):
+                    xx = x0 + W * (j + .5) / m; h = R.uniform(.35, .8); O.append(bx(M, 'black', (.26, .06, h), (xx, -.1, .76 + h / 2), .006))
+                    O.append(turned(M, R.choice(['gold', 'verd', 'white']), [(0, 0), (.05, 0), (.085, .1), (.07, .2), (.03, .27), (.045, .32), (0, .32)], (xx, -.1, .76 + h), None, 14))
+                # the awning: canvas on a steel frame, a pale stripe along its scalloped edge
+                y0, y1, z0, z1 = -.06, -1.05, 3.86, 3.28; u0, u1 = x0 - .12, x1 + .12; t = .025
+                V = [(u0, y0, z0), (u1, y0, z0), (u1, y1, z1), (u0, y1, z1), (u0, y0, z0 - t), (u1, y0, z0 - t), (u1, y1, z1 - t), (u0, y1, z1 - t)]
+                O.append(C.mesh_obj('awn', V, [(3, 2, 1, 0), (4, 5, 6, 7)], M['awn']))
+                for u, f in ((u0, 1), (u1, -1)): O.append(C.mesh_obj('awnside', [(u, y0, z0), (u, y1, z1), (u, y1, z1 - .2), (u, y0, z1 - .2)] * 2, [(0, 1, 2, 3), (7, 6, 5, 4)], M['awn']))
+                g_ = max(4, round((u1 - u0) / .26)); d = (u1 - u0) / g_
+                O += [bx(M, 'awnlite' if j % 2 else 'awn', (d, .018, .2 + .045 * (j % 2)), (u0 + (j + .5) * d, y1, z1 - .11 - .022 * (j % 2)), .003) for j in range(g_)]
+                O += [pipe(M, 'iron', [(u, y0, z1 - .2), (u, y1 + .03, z1 - .2)], .014) for u in (u0 + .03, u1 - .03)]
+        for x in sorted(piers):
+            O += [bx(M, 'lime', (.62, .2, hi - .5), (x, -.1, (hi - .5) / 2 + .32), .025), bx(M, 'limed', (.76, .3, .5), (x, -.15, .25), .025), bx(M, 'limed', (.74, .28, .2), (x, -.14, hi - .12), .02)]
+            O += [bx(M, 'lime', (.075, .06, hi - 1.35), (x + j * .15, -.22, hi / 2 + .12), .02) for j in (-1.4, -.47, .47, 1.4)] + [bx(M, 'gold', (.5 - q * .13, .05, .1), (x, -.225 - q * .012, hi - .34 - q * .13), .006) for q in range(3)]
+            O += [bx(M, 'gold', (.16, .06, .42), (x, -.27, 2.42), .012), turned(M, 'gold', [(0, 0), (.05, 0), (.12, .12), (.15, .2), (.13, .21), (0, .2)], (x, -.38, 2.36), None, 16), turned(M, 'cove', [(0, 0), (.12, 0), (.15, .24), (.08, .4), (0, .43)], (x, -.38, 2.56), None, 16)]
+        P += put([settle(o) for o in O])
+    return P
+
+
 LEX = dict(G.BASE, wall='lime', pier='lime', spand='verd', trim='limed', bay=2.75, pw=0.95, fh=FH, wh=2.3, sill=0.75, deep=0.36, pr=0.42, over=0.0, rib=1, flute=1, k=0.2, cols=2, rows=3)
 
 
@@ -266,7 +310,7 @@ def ap_aisha_base():
     for S in sides(g, HW, HD):
         S.bar('limed', -0.12, S.L + 0.12, 0, 0.32, 0, 0.12, 'ft'); S.quad('lime', 0, S.L, LOB, B0, 0); S.bar('limed', -0.2, S.L + 0.2, LOB, LOB + 0.3, 0, 0.3); S.bar('limed', -0.35, S.L + 0.35, B0 - 0.42, B0, 0, 0.5); n = round(S.L / 0.9)
         for i in range(n): c = (i + .5) * S.L / n; [S.bar('verd' if i % 2 else 'gold', c - w, c + w, LOB + 0.5 + k * 0.42, LOB + 0.86 + k * 0.42, 0, 0.09 - k * 0.012) for k, w in enumerate((0.34, 0.25, 0.16, 0.08))]
-    P += lid(M, 'tar', B0 - 0.1, -0.1, 0.1, 0.01)
+    P += lid(M, 'tar', B0 - 0.1, -0.1, 0.1, 0.01) + arcade(M, 'apt_aisha')
     # the doorway: a stepped stone surround up two storeys, a gold sunburst over a bronze canopy
     for k in range(4): P += [bx(M, 'limed' if k % 2 else 'lime', (0.42, 0.5 + 0.22 * (3 - k), 5.6 - k * 0.5), (x0 + s * (3.42 + k * 0.42), -HD - (0.25 + 0.11 * (3 - k)), (5.6 - k * 0.5) / 2), 0.02) for s in (-1, 1)]
     P += slab(M, 'verd', x0 - 3.3, -HD - 2.9, x0 + 3.3, -HD + 0.1, 0.12, 3.5, 3.86, 'cove') + [bx(M, 'gold', (6.7, 0.06, 0.07), (x0, -HD - 2.92, zz), 0.01) for zz in (3.52, 3.84)]

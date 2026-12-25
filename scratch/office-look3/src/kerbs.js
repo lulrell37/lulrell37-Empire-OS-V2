@@ -3,15 +3,15 @@
 import * as THREE from 'three';
 import {col} from './util.js';
 import {surface} from './pbr.js';
-const STONE=col('#ffffff'),WET=col('#a39f98');
+const STONE=col('#ffffff'),WET=col('#97a0ad');
 // the section: [out from the edge toward the road, height]; h = the height of the land behind it, y = the road
 const sec=(h,y)=>[[-.17,h+.003],[-.014,h+.003],[.004,h-.02],[.022,y+.012],[.40,y+.004]];
 // run: [{p:[x,z], n:[x,z] unit toward the road}]; one strip a face, u along the run so the slab joints fall every 1.5 m
-export function sweepKerb(b,run,h=.15,y=.02,closed=false){const S=sec(h,y);let u=0;const R=closed?[...run,run[0]]:run;
+export function sweepKerb(b,run,h=.15,y=.02,closed=false){const S=sec(h,y),D=[0];for(let k=1;k<S.length;k++)D[k]=D[k-1]+Math.hypot(S[k][0]-S[k-1][0],S[k][1]-S[k-1][1]);/* the photo at its true size across it: a tenth of a metre stretched over the gutter's forty centimetres read as planks (2026-12-25) */let u=0;const R=closed?[...run,run[0]]:run;
   for(let i=0;i<R.length-1;i++){const A=R[i],B=R[i+1],L=Math.hypot(B.p[0]-A.p[0],B.p[1]-A.p[1]);if(L<1e-4)continue;
     for(let k=0;k<S.length-1;k++){const [o0,h0]=S[k],[o1,h1]=S[k+1],q=(V,o,hh)=>[V.p[0]+V.n[0]*o,hh,V.p[1]+V.n[1]*o],a=q(A,o0,h0),c=q(B,o0,h0),d=q(B,o1,h1),e=q(A,o1,h1);
       const nl=Math.hypot(o1-o0,h1-h0)||1,ny=(o1-o0)/nl,no=(h0-h1)/nl,base=b.p.length/3,f=k===3?WET:STONE;
-      for(const [v,V,uu,kk] of [[a,A,u,k],[c,B,u+L,k],[d,B,u+L,k+1],[e,A,u,k+1]]){b.p.push(...v);b.n.push(V.n[0]*no,ny,V.n[1]*no);b.u.push(uu/6,(.45+kk*.1)/6);b.c.push(f.r,f.g,f.b);}
+      for(const [v,V,uu,kk] of [[a,A,u,k],[c,B,u+L,k],[d,B,u+L,k+1],[e,A,u,k+1]]){b.p.push(...v);b.n.push(V.n[0]*no,ny,V.n[1]*no);b.u.push(uu/6,(.45+D[kk])/6);b.c.push(f.r,f.g,f.b);}
       const ab=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],ad=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],cy=ab[2]*ad[0]-ab[0]*ad[2],cx=ab[1]*ad[2]-ab[2]*ad[1],cz=ab[0]*ad[1]-ab[1]*ad[0];
       if(cy*ny+(cx*A.n[0]+cz*A.n[1])*no>0)b.i.push(base,base+1,base+2,base,base+2,base+3);else b.i.push(base,base+2,base+1,base,base+3,base+2);}
     u+=L;}}

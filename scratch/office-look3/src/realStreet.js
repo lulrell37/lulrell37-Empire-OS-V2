@@ -62,12 +62,12 @@ export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=
   name(mk(land,surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)})),'rs-walk');
   name(mk(road,surface('rs_road',{envMapIntensity:.5,normalScale:1.25,color:new THREE.Color(1.8,1.8,1.82)})),'rs-road');
   // ---- kerb and gutter: one swept section round every land edge. u runs along it, so the slab photo's joints fall every 1.5 m
-  const kerb=new Batch(),yel=new Batch(),SEC=[[-.17,LAND+.003],[-.022,LAND+.003],[-.006,LAND-.003],[.002,LAND-.02],[.018,ROAD+.014],[.024,ROAD+.010],[.40,ROAD+.004]],kc=col('#ffffff'),dk=col('#a39f98'),yc=col('#e0a92c');
+  const kerb=new Batch(),yel=new Batch(),SEC=[[-.17,LAND+.003],[-.022,LAND+.003],[-.006,LAND-.003],[.002,LAND-.02],[.018,ROAD+.014],[.024,ROAD+.010],[.40,ROAD+.004]],kc=col('#ffffff'),dk=col('#97a0ad'),yc=col('#e0a92c');
   const inside=(p,polys)=>polys.some(poly=>{let c=false;for(const r of poly)for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;});
-  const sweep=(b,run,sec,color,lift,uvy)=>{let u=0;for(let i=0;i<run.length-1;i++){const A=run[i],B=run[i+1],L=Math.hypot(B.p[0]-A.p[0],B.p[1]-A.p[1]);
+  const sweep=(b,run,sec,color,lift,uvy)=>{let u=0;const D=[0];for(let k=1;k<sec.length;k++)D[k]=D[k-1]+Math.hypot(sec[k][0]-sec[k-1][0],sec[k][1]-sec[k-1][1]);for(let i=0;i<run.length-1;i++){const A=run[i],B=run[i+1],L=Math.hypot(B.p[0]-A.p[0],B.p[1]-A.p[1]);
       for(let k=0;k<sec.length-1;k++){const [o0,h0]=sec[k],[o1,h1]=sec[k+1],q=(V,o,h)=>[V.p[0]+V.n[0]*o,h+lift,V.p[1]+V.n[1]*o],a=q(A,o0,h0),c=q(B,o0,h0),d=q(B,o1,h1),e=q(A,o1,h1);
         const nl=Math.hypot(o1-o0,h1-h0)||1,ny=(o1-o0)/nl,no=(h0-h1)/nl,base=b.p.length/3,f=typeof color==='function'?color(k):color;
-        for(const [v,V,uu,vv] of [[a,A,u,uvy+k*.1],[c,B,u+L,uvy+k*.1],[d,B,u+L,uvy+k*.1+.1],[e,A,u,uvy+k*.1+.1]]){b.p.push(...v);b.n.push(V.n[0]*no,ny,V.n[1]*no);b.u.push(uu/6,vv/6);b.c.push(f.r,f.g,f.b);}
+        for(const [v,V,uu,vv] of [[a,A,u,uvy+D[k]],[c,B,u+L,uvy+D[k]],[d,B,u+L,uvy+D[k+1]],[e,A,u,uvy+D[k+1]]]){b.p.push(...v);b.n.push(V.n[0]*no,ny,V.n[1]*no);b.u.push(uu/6,vv/6);b.c.push(f.r,f.g,f.b);}
         const ab=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],ad=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],cy=ab[2]*ad[0]-ab[0]*ad[2],cx=ab[1]*ad[2]-ab[2]*ad[1],cz=ab[0]*ad[1]-ab[1]*ad[0];
         if(cy*ny+(cx*A.n[0]+cz*A.n[1])*no>0)b.i.push(base,base+1,base+2,base,base+2,base+3);else b.i.push(base,base+2,base+1,base,base+3,base+2);}
       u+=L;}};
