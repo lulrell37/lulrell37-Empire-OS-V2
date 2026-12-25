@@ -1,5 +1,21 @@
 # Empire OS V2 — build notes
 
+## Grade your own work; under an A gets redone until it is an A+ (owner's standing rule for EVERY Claude, 2026-12-25)
+
+"i want tyou to check your work after you finish something and give it a grade. if its less than an A redo it until ut is an A+" and "make that a
+standing [rule] for any claude that works on this project". It applies to every session, code job and persona working on this project:
+
+1. When a piece is finished, check it yourself before saying it's done: run it and its tests, and for anything seen, look at pictures of it.
+2. Give it an honest letter grade against what he asked for. Name what cost it points. Never grade from the code alone, and never grade up to finish.
+3. Under an A: fix what cost the points, check again, grade again, until it is an A+. If something outside your reach stops it (a key, his OK, a
+   service), say so plainly with the grade it has now; don't call it an A+.
+4. Tell him the final grade, and what changed to get there. This never replaces his OK to push, publish, redeploy, build an APK, or touch money or trading.
+
+**Empire City (the game), what an A+ is:** every place, outside AND inside, held beside his target photo (Drive › Claude code › "comparison ", the X
+screenshot; local copy `scratch/office-look3/out/compare/target.jpg`): "thats what everything should look like". He means graphics and realism
+(materials, models, people, cars, trees), not only lighting. Look up photos of the real kind of place before designing ("dont just guess"). Grade
+materials, modelled detail, light, how full it is, people and faults. "i dont want to have to go over anything again."
+
 ## Expo / React Native version
 
 This project is pinned to **Expo SDK 51** (`expo` ~51.0.0, `react-native` 0.74.5,
