@@ -277,6 +277,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(const [bx,bz] of [[PX-12,PZ-11],[PX,PZ+11],[-58,128],[-58,112]]){box(pg,bx-1.2,.4,bz,bx+1.2,.55,bz+.6,col('#8a5a35'));box(pg,bx-1.2,.4,bz+.5,bx+1.2,1.1,bz+.6,col('#8a5a35'));box(pg,bx-1.1,0,bz+.1,bx-.9,.4,bz+.5,col('#444'));box(pg,bx+.9,0,bz+.1,bx+1.1,.4,bz+.5,col('#444'));}
   nav.block(PX-12,PZ+2,PX-7,PZ+7,0);
   // ---------- suburb houses ----------
+  const wallC=['#f2ead8','#e6d3b3','#c9d8e6','#d7c2b0','#b8c9a8','#efe0c8','#e4b9a8','#cfd6dd'],roofC=['#5a3a30','#3d4249','#6b3a2a','#4a4f58'];
   // houses on lots along the residential streets (Palm Crescent, Coral Ridge, Sunset Lane, Westway, Eastway); the park, his house
   // and Dion's house (both fixed, facing Palm Crescent's straight stretch) are kept clear
   reserve(occ,-94,102,-12,148);reserve(occ,52,120,76,146);reserve(occ,50,156,78,182);

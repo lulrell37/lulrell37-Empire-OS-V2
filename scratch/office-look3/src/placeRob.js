@@ -17,7 +17,7 @@ export class PlaceRob{
   at(p){const v=this.h.open();return [v.home.ox+p.x,v.home.oz+p.z];}
   gun(){const A=this.h.arms(),e=A&&A.held();return A&&A.g.visible&&e?e:null;}
   m(){const e=this.gun(),S=this.h.sim();return menace({gun:e&&e.id[0]==='g'?e.id:null,melee:!!e&&e.id[0]==='m',mask:!!this.h.P.masked,skill:S.skillLv(S.me,'street')||0});}
-  aimed(){const A=this.h.arms();return !!(A&&A.aim>.5&&A.isGun());}
+  aimed(){const A=this.h.arms();return !!(!(this.h.busy&&this.h.busy())&&A&&A.aim>.5&&A.isGun());}
   // the clerk he is pointing at
   target(r=7){const P=this.h.P;let b=null,bd=r;for(const p of this.tills()){if(!p.fig.visible)continue;const [x,z]=this.at(p),d=Math.hypot(x-P.x,z-P.z);if(d<bd&&Math.abs(wrap(Math.atan2(x-P.x,z-P.z)-P.yaw))<.8){bd=d;b=p;}}return b;}
   begin(p){const v=this.h.open(),key=v.id+':'+p.id,[x,z]=this.at(p),who={i:[...key].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0,name:p.name,kind:{job:'clerk'}},S=new Stickup(key,p.rob,who,{saved:this.saved(),day:this.day()});this.s=S;S.p=p;S.who=who;S.v=v.id;S.x=x;S.z=z;S.y=v.home.floors[0].y||0;S.wd=v.home;this.props(S,v);return S;}

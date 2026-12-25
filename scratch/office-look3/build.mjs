@@ -5,7 +5,8 @@
 // SINGLE=1 node build.mjs  ->  dist/empire-look3.html, the old one self-contained file (every asset inlined as a data URI;
 //   opens by double-click, no server needed). Both builds read the same manifest: window.__PACK maps each asset's path to its URL.
 // Fetch the free model packs first: node fetch-office-assets.mjs && node fetch-city-assets.mjs
-import {build} from 'esbuild';import {createRequire} from 'module';import fs from 'fs';import crypto from 'crypto';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';import {splitGlbs} from './split-glb.mjs';
+import {build} from 'esbuild';import {checkNames} from './check-names.mjs';import {createRequire} from 'module';import fs from 'fs';import crypto from 'crypto';import {packOffice} from './pack-office.mjs';import {packCity} from './pack-city.mjs';import {splitGlbs} from './split-glb.mjs';
+if(checkNames()){console.error('NOT BUILT: a name nobody declared would stop the page while it loads');process.exit(1);}
 const SINGLE=!!process.env.SINGLE;
 // The one-file build holds every asset several times over in memory (buffers, base64, the page string; 174 MB on disk by
 // 2026-12-13) and ran this 8 GB machine out of memory. Only on purpose, and only with room to spare.
