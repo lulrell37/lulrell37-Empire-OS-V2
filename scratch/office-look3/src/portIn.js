@@ -85,7 +85,7 @@ export function worksPlan(){const H=8.4,W='#b9bcb8',O={lamp:14,ch:3.4,trim:'#8b8
   F.set(-11.3,11,'n').p('pwClock',0,.12,0,1);use('pwclock','The time clock',-11.3,10.9,-11.3,9.7,1.7,.3,2,.95);F.set(-17.2,11,'n').p('pwVests',0,.18,0,1);use('pwvest','Vests and hats',-17.2,10.8,-17.2,9.9,2.4,.4,2.1,.9);
   // the lobby: the car they build, the desk
   put('ciRug',-4.6,15.6,E,0,{w:5.6});put('pwCar',-4.6,15.6,.5);blk(-4.6,15.6,3.6,5);use('pwshow','The car they build',-4.6,15.6,-1.9,15.6,2.4,4.6,1.4);put('ciDesk',5.4,14,-E);blk(5.4,14,.86,2.75);put('officechair',6.6,14,-E);blk(6.6,14,.7,.7);use('pwdesk','Reception',5.4,14,4.1,14,.9,2.7,1.4);
-  pot(8.4,19.4,'calathea',.42);pot(-8.4,19.4,'calathea',.42);pot(8.4,11.7,'calathea',.42);art('unPaint2',-9,18.4,'e',1.5);art('unPaint3',9,18.6,'w',1.5);
+  pot(8.3,19.3,'calathea',.42);pot(-8.3,19.3,'calathea',.42);pot(8.3,11.75,'calathea',.42);art('unPaint2',-9,18.4,'e',1.5);art('unPaint3',9,18.6,'w',1.5);
   // the manager's office, the canteen, the lockers, first aid
   F.desk(13,11,'s',{});F.books(17,17,'w',2);put('ciRug',12.6,16.6,E);for(const z of [15.8,17.4]){put('ciWing',10.6,z,E);blk(10.6,z,1,1);}use('mlread','Armchair',10.6,17.4,11.8,17.4,.95,.95,1.15);pot(16.4,19.4,'calathea',.42);
   F.kitchen(29,14,'w','fsdbcb',{style:'x'});for(const [x,z] of [[19.8,17.6],[24.2,17.6],[23,13.6]])F.dining(x,z,'x',{pend:false});use('pwlunch','The canteen',24.2,17.6,24.2,16.3,2.8,1.6,1);
@@ -117,7 +117,7 @@ export function warePlan(){const H=8.6,W='#b7bcc0',O={lamp:14,ch:3.4,trim:'#8b8f
   for(const x of [-24,-14.4,-4.8,4.8,14.4,24])for(const z of [-17.2,-10.6,-2.6,5])F.hang('pwHighbay',x,z,1.7);for(const x of [-24,-14.4,-4.8,4.8])F.hang('pwHighbay',x,17,1.7);
   // the way in: the time clock, vests, lockers, the shift desk
   F.set(11,17,'e').p('pwClock',0,.12,0,1);use('pwclock','The time clock',11.1,17,12.3,17,.3,1.7,2,.95);F.set(11,13.6,'e').p('pwVests',0,.18,0,1);use('pwvest','Vests and hats',11.2,13.6,12.1,13.6,.4,2.4,2.1,.9);
-  for(const x of [17.2,18.8,20.3].slice(0,2))F.set(x,11,'s').p('pwLockers',0,.29);blk(18,11.34,3.25,.66);use('pwlocker','Your locker',18,11.4,18,12.4,3.2,.6,1.9);put('ciDesk',19.2,19.2,-E);blk(19.2,19.2,.86,2.75);use('pwforeman','The shift office',19.2,19.2,18,18.6,.9,2.7,1.4);pot(20.4,12,'calathea',.42);
+  for(const x of [17.2,18.8,20.3].slice(0,2))F.set(x,11,'s').p('pwLockers',0,.29);blk(18,11.34,3.25,.66);use('pwlocker','Your locker',18,11.4,18,12.4,3.2,.6,1.9);put('ciDesk',19.2,19.2,-E);blk(19.2,19.2,.86,2.75);use('pwforeman','The shift office',19.2,19.2,18,18.6,.9,2.7,1.4);pot(20.28,12,'calathea',.42);
   F.kitchen(29,18.2,'w','fsdb',{style:'x'});F.dining(24.6,18.6,'x',{pend:false});use('pwlunch','The break room',24.6,18.6,24.6,17.3,2.8,1.6,1);F.toilet(21.8,11,'s');F.toilet(23.2,11,'s');F.sink(25,13.6,'w');F.toilet(26.8,11,'s');F.toilet(28.2,11,'s');F.sink(25,13.6,'e');
   return done(F,R,op,{name:'ware7',title:'Warehouse 7',spawn:[17.4,19.6,0],door:[17.4,20.9,0,0,-.9]});}
 // ---------------------------------------------------------------- what moves in the plant: every 14 s the line steps on one place (6 m in 4 s); while it stands, the robots weld.

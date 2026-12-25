@@ -15,7 +15,7 @@ try{ok(await b.open(pageUrl()+`?q=low&t=${process.env.T||22}&capture=1&stream=1&
 const go=async id=>J(`for(let i=0;i<200;i++){if(g.travel('${id}'))break;await run(2);}await until(()=>!g.busy&&g.area==='city');await run(20);const d=g.interactables().find(i=>i.k==='venue'&&i.id==='${id}');return {door:!!d,mode:P.mode,at:[P.x,P.z],free:g.world.nav.free(P.x,P.z)}`);
 const drawn=m=>J(`let n=0;g.scene.traverse(o=>{if(o.name&&o.name.startsWith('front-${m}-')&&o.visible&&o.count>0)n++;});return n`);
 const enter=id=>J(`const d=g.interactables().find(i=>i.k==='venue'&&i.id==='${id}');g.act('venue',d);const ok=await until(()=>P.mode==='home'&&P.home==='vn'&&!g.busy);for(let i=0;i<40;i++){await run(2);await wait(100);}return {ok,uses:g.interactables().filter(i=>i.k==='use').length}`);
-const out=()=>J(`const e=g.interactables().find(i=>i.k==='exit'||i.k==='door');const h=g.homes.vn;P.x=h.exit?P.x:P.x;g.act(e?e.k:'exit',e);await until(()=>P.mode==='city'&&!g.busy);return P.mode`);
+const out=()=>J(`g.act('leave',{});await until(()=>P.mode==='city'&&!g.busy);return P.mode`);
 const H=(x,y,z,a,c,d)=>J(`const h=g.homes.vn,y=h.floors[0].y;return [h.ox+${x},y+${y},h.oz+${z},h.ox+${a},y+${c},h.oz+${d}]`);
 let r=await go('crown');ok(r.door&&r.free&&r.mode==='city','he is outside the club '+JSON.stringify(r));ok(await drawn('nt_crown')>0,'the building is drawn');await shot('crown-out',[-64,4,-36,-80,5,-64]);await shot('crown-front',[-78.5,2.2,-40,-78.5,6,-64]);
 r=await J(`const s=S(),p=s.person(s.me),was=p.stage,wd=p.stageDay;p.stage='teen';p.stageDay=0;const d=g.interactables().find(i=>i.k==='venue'&&i.id==='crown');g.act('venue',d);await run(40);const m=P.mode;p.stage=was;p.stageDay=wd;return m`);ok(r==='city','a teenager stops at the rope');

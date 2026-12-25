@@ -39,7 +39,7 @@ export function clubPlan(){const H=CLUBIN.H,W='#efe6d3',OAK='#5b3c26',r=(id,name
   put('ciWing',-1.75,-3.25,-E*1.1);put('ciWing',-1.75,-4.6,-E*.9);blk(-1.72,-3.92,1.05,2.4);use('mlread','Wing chair',-1.75,-3.9,-2.75,-3.9,.9,2,1.15);
   put('ciRug',4.2,-4.3,E);for(const [a,b,q] of [[2.9,-5.6,.75],[5.5,-5.6,-.75],[2.9,-3,2.4],[5.5,-3,-2.4]]){put('ciWing',a,b,q);blk(a,b,1.05,1.05);}put('ciLow',4.2,-4.3,E);blk(4.2,-4.3,.85,1.4);use('mlread','Wing chair',5.5,-5.6,4.3,-6.2,.9,.9,1.15);
   put('ciRug',-3.6,1.0,0);for(const [a,b,q] of [[-5.1,.1,.75],[-2.1,.1,-.75],[-5.1,1.9,2.4],[-2.1,1.9,-2.4]]){put('ciWing',a,b,q);blk(a,b,1.05,1.05);}put('ciLow',-3.6,1.0,0);blk(-3.6,1,1.4,.85);use('mlread','Wing chair',-2.1,.1,-3.4,-.3,.9,.9,1.15);
-  pot(-7.35,-7.4,'calathea',.42);pot(7.35,-7.4,'calathea',.42);
+  pot(-7.25,-7.2,'calathea',.42);pot(7.22,-7.32,'calathea',.42);
   put('xPiano',5.7,1.6,-E*.7);blk(5.9,1.7,2.3,2.3);use('scpiano','The grand piano',5.8,1.6,4.2,2.3,1.9,1.9,1.4);
   for(const [x,z] of [[-4,-3.9],[4.2,-4.3],[-3.6,1.0],[4.4,1.2]])chand(x,z);
   put('stable',-5.75,-2.0);put('alamp',-5.75,-2.0,0,.7);blk(-5.75,-2,.5,.5);put('stable',-5.75,-5.8);put('alamp',-5.75,-5.8,0,.7);blk(-5.75,-5.8,.5,.5);

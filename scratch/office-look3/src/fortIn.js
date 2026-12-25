@@ -37,7 +37,7 @@ export function fortHqPlan(){const H=4,C='#e3dcc8',W={style:'frames',fill:'#3b24
   put('ciRug',10,3.1,0);put('ciDesk',10.4,4.7,PI);blk(10.4,4.7,2.75,.85);put('xOChair',10.4,5.9,PI);blk(10.4,5.95,.7,.7);use('ftcol',"The Colonel's desk",10.4,4.7,10.4,3.3,2.7,.8,1.4);
   for(const [x,t] of [[8.9,.35],[11.7,-.35]]){put('ciWing',x,1.7,t);blk(x,1.7,.95,.95);}put('unGlobe',6.1,6.6);blk(6.1,6.6,1.05,1.05);F.set(14.8,1.8,'w').p('ciCups',0,.28);blk(14.5,1.8,.58,2.1);put('pdFlags',13.7,6.95,PI);blk(13.7,7,1.1,.45);art('unPaint2',8.2,-1,'s',1.5);
   // the adjutant, the washroom
-  put('pdDesk',12.3,-5.3,0);blk(12.3,-5.3,1.65,.8);put('xOChair',12.3,-6.4,0);blk(12.3,-6.45,.7,.7);F.set(9,-6,'e').p('pdFiles',0,.36);blk(9.36,-6,.72,.98);F.set(9,-4.9,'e').p('pdFiles',0,.36);blk(9.36,-4.9,.72,.98);F.set(14.8,-2.3,'w').p('pdNotice',0,.03,0,1.25);pot(14.3,-7.3,'pplant2',.35);
+  put('pdDesk',12.3,-5.3,0);blk(12.3,-5.3,1.65,.8);put('xOChair',12.3,-6.4,0);blk(12.3,-6.45,.7,.7);F.set(9,-6,'e').p('pdFiles',0,.36);blk(9.36,-6,.72,.98);F.set(9,-4.9,'e').p('pdFiles',0,.36);blk(9.36,-4.9,.72,.98);F.set(14.8,-2.3,'w').p('pdNotice',0,.03,0,1.25);pot(14.2,-7.2,'pplant2',.35);
   stalls(F,blk,[5.85,7.35],-7.8,'s',8.85);F.sink(9,-4.9,'w');F.towel(9,-3.4,'w');
   return done(F,R,op,{name:'forthq',title:'Fort Empire Headquarters',spawn:[0,6.5,0],door:[0,7.7,0,0,-.9]});}
 // ---------------------------------------------------------------- the barracks
@@ -51,7 +51,7 @@ export function fortBarracksPlan(){const H=3.3,C='#d6d2bf',R=[
   F.set(-2.4,5.2,'w').p('pdNotice',0,.03,0,1.25);F.set(-16.8,3.2,'e').p('pdMap',0,.03,0,1.2);
   // the day room: a pool table, a television, two settles, letters home
   put('dnPool',3.6,2.9);blk(3.6,2.9,3.25,1.6);use('dnpool','The pool table',3.6,2.9,3.6,4.3,3.2,1.6,1);F.hang('pwLamp',2.9,2.9,1.2);F.hang('pwLamp',4.3,2.9,1.2);F.set(7.6,5,'w').p('xTV',0,.09,0,1.35);use('tv','The day room television',7.5,5,6.4,5,.3,1.9,2.4,1.2);
-  F.set(-1.35,0,'s').p('unSettle',0,.3);blk(-1.35,.3,2,.6);F.set(2.6,0,'s').p('scBulletin',0,.03,0,1.2);pot(-1.95,5.8,'pplant2',.3);
+  F.set(-1.35,0,'s').p('unSettle',0,.3);blk(-1.35,.3,2,.6);F.set(2.6,0,'s').p('scBulletin',0,.03,0,1.2);pot(-1.88,5.72,'pplant2',.3);
   // the sergeant's room, squared away
   put('unBed',1.85,-5.1,0);blk(1.85,-5.1,1.2,2.25);put('pdDesk',-1.2,-3.2,E);blk(-1.2,-3.2,.85,1.65);put('pdChair',-.4,-3.2,-E);F.set(2.6,-2,'w').p('pdLock',0,.29);blk(2.3,-2,.6,.95);art('unPaint3',-2.4,-3.2,'e',1.5);
   F.set(7.6,-3.8,'w').p('dnLaundry',0,.6);blk(7,-3.8,1.2,3.45);use('ftwash','The washing machines',7,-3.8,5.7,-3.8,1.1,3.3,2.2);F.set(2.6,-3.4,'e').p('ciBench',0,.23);blk(2.83,-3.4,.46,1.75);

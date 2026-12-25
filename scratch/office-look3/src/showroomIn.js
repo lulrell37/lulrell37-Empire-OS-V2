@@ -35,12 +35,12 @@ function plan(id,title,c){const H=6.2,low={ch:3.4},fr=(fill,rail,step=1.6)=>({st
   use('shpaper','The paperwork',-13.6,-9.2,-12.3,-8.1,1.8,.9,1.2);F.set(-19.6,-8.4,'e').p('unPaint2',0,.11,0,1.4);pot(-19.0,-5.9);
   // the clients' lounge: sofas, the engine, coffee, the paint wall
   F.set(-11.6,-8.6,'e').p('fdSofa',0,.55);blk(-10.9,-8.6,1.2,2.9);put('dnCtable',-9.2,-8.6);blk(-9.2,-8.6,1.7,1.1);use('nap','Sofa',-10.9,-8.6,-10.0,-7.1,1.1,2.8,.9);
-  F.set(-2.6,-8.7,'w').p('shChips',0,.08);use('shchips','The paint wall',-2.75,-8.7,-3.7,-8.7,.3,3.2,2.4,.3);put('shEngine',-5.4,-10.7);blk(-5.4,-10.7,1.15,.85);pot(-3.2,-5.9);
+  F.set(-2.6,-8.7,'w').p('shChips',0,.12);use('shchips','The paint wall',-2.75,-8.7,-3.7,-8.7,.3,3.2,2.4,.3);put('shEngine',-5.4,-10.7);blk(-5.4,-10.7,1.15,.85);pot(-3.2,-5.9);
   F.set(-10.4,-5.2,'n').p('xTV',0,.09,0,1.1);
   // the washrooms
   for(const x of [2.0,3.4])F.toilet(x,-11.8,'s');F.sink(4.4,-7.4,'w');F.towel(1.2,-9.3,'e');for(const x of [5.2,6.7])F.toilet(x,-11.8,'s');F.sink(7.6,-8.0,'w',true);F.towel(4.4,-8.8,'e');
   // the handover bay: the wheel wall, tyres, a bench
-  F.set(19.6,-8.6,'w').p('shWheels',0,.08);blk(19.3,-8.6,.6,3.4);use('shwheels','The wheel wall',19.3,-8.6,18.2,-8.6,.5,3.2,2.5);F.set(10.5,-11.8,'s').p('shWheels',0,.08);blk(10.5,-11.5,3.4,.6);F.set(16.2,-11.8,'s').p('shChips',0,.08);blk(16.2,-11.65,3.4,.3);
+  F.set(19.6,-8.6,'w').p('shWheels',0,.21);blk(19.3,-8.6,.6,3.4);use('shwheels','The wheel wall',19.3,-8.6,18.2,-8.6,.5,3.2,2.5);F.set(10.5,-11.8,'s').p('shWheels',0,.21);blk(10.5,-11.5,3.4,.6);F.set(16.2,-11.8,'s').p('shChips',0,.12);blk(16.2,-11.65,3.4,.3);
   for(const [x,z] of [[-18.9,-4.5],[18.9,-4.5],[-3.6,8.6],[3.6,8.6]])pot(x,z);
   const w=walls(R,op);for(const q of w.walls)for(const o of q.open||[])if(o.kind!=='window'&&o.w>2.4)o.h=o.w>4?3.05:2.9;
   return {name:id,title,cell:.25,floors:[{y:0,h:H,rooms:R,walls:w.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:w.lost,spawn:[0,7.9,0],door:[0,9.3,0,0,-.9],moves:(home,X,Z)=>show(home,X,Z,id)};}
