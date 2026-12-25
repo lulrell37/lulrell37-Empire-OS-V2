@@ -45,6 +45,8 @@ const LIST={living:['books','chair','cabinet','green','lights','console','arm','
   dining:['cabinet','green','lights','console','fern'],library:['books','globe','chair','specimens','green','cabinet','lights'],kitchen:['fern','little'],works:[],bath:['bathside','bathgreen','little'],gym:['glass','weights','cooler','bike','glass','bench','fern'],
   game:['arcade','guitars','green','books','chair'],kids:['toys','basket','fern','little','arm'],mail:['bench','fern','little','shelf'],laundry:['basket','fern'],closet:['fern','little']};
 const GAP={living:.55,library:.4,lobby:1.1,hall:1.2,gym:.5};   // how much bare wall is left between two
+// only the walls (homes furnished by hand)
+export function finishes(plan,{kinds={},own={},leave=[]}={}){for(const f of plan.floors)for(const r of f.rooms){if(leave.includes(r.id)||r.finish)continue;const k=kinds[r.id]||kindOf(r),F=own[r.id]||(k!=='skip'&&finishFor(k,r));if(F)r.finish=F;}return plan;}
 export function dress(plan,o={}){let n=o.seed||0;for(const [fi,f] of plan.floors.entries())for(const r of f.rooms){const kind=(o.kinds&&o.kinds[r.id])||kindOf(r);if(kind==='skip'||o.leave&&o.leave.includes(r.id))continue;
     if(!r.finish&&!r.plain){const F=finishFor(kind,r);if(F)r.finish=F;}n+=7;
     const inside=(x,z,m=0)=>x>r.x0-m&&x<r.x1+m&&z>r.z0-m&&z<r.z1+m;

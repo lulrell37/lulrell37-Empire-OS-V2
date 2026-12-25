@@ -1,4 +1,4 @@
-import {slim} from './slimProps.js';
+import {slim} from './slimProps.js';import {ECAT} from './estateCatalog.js';
 // One mixed catalog (all CC0): Poly Haven (ph), Kenney Furniture Kit (ken), KayKit Furniture Bits (kay).
 // fit: {h|w|d: meters} scales uniformly; rot: extra Y rotation (radians)
 const K='assets/kenney/', Y='assets/kaykit/', P='assets/ph/';
@@ -23,5 +23,14 @@ export const CAT={
  toilet:ken('toilet',{h:.8}), bathSink:ken('bathroomSink',{h:.92}), shower:ken('shower',{h:2.1}), bathtub:ken('bathtub',{w:1.7}),
  mirror:ken('bathroomMirror',{h:.8}), bathCab:ken('bathroomCabinet',{h:.85}), fridgeBig:ken('kitchenFridge',{h:1.9}),
  stove:ken('kitchenStove',{h:.92}), kSink:ken('kitchenSink',{h:.92}), washer:ken('washer',{h:.9})};
+// The toy furniture is out (2026-12-25): the office, the public restrooms and the staff kitchens use the same modelled pieces the homes do. fit.box = [w,h,d] stretches a
+// cabinet to the place it has to fill; anything the game no longer asks for is not loaded.
+const est=(k,fit,rot=0)=>({...ECAT[k],type:'gltf',fit:fit||(ECAT[k].fit&&Object.keys(ECAT[k].fit).length?ECAT[k].fit:{k:1}),rot,src:ECAT[k].src||'ours'});
+Object.assign(CAT,{chair:est('xOChair',null,Math.PI),laptop:est('laptop'),sofa:est('jkSofa',{w:2.4}),armchair:est('jkArm',{w:1.1}),coffee:est('jkTable',{w:1.3}),rug:est('xRug',{w:3.2}),bookcase:est('xBooks',{h:2.2}),bookcaseC:est('xBooks',{h:2.2}),
+ plant:est('grFig',{h:1.9}),lamp:est('fdTorch'),relax:est('unWing',null,Math.PI),books:est('ebooks',{w:.34}),bookset:est('ebooks',{w:.42}),filing:est('pdFiles',{h:1.1}),coffeeMachine:est('jkCoffee',{h:.42}),kmicro:est('kettle',{h:.27}),
+ fridge:est('jkFridge'),fridgeBig:est('jkFridge'),cab:est('jkBase',{box:[1,.92,.66]}),cabD:est('jkBase',{box:[1,.92,.66]}),kSink:est('jkSink',{box:[1,1.215,.66]}),stove:est('xRange'),stool:est('jkStool'),cactus:est('anthurium',{h:.36}),pillow:est('pillows',{w:.5}),
+ safe:est('nlSafe',{h:.95}),print:est('pdPrinter'),cooler:est('pdCooler'),globe:est('unGlobe',{h:.5}),camrig:est('lbCam'),pend:est('mlPend1'),cabinet:est('mcab',{w:2}),paint1:est('unPaint2',{w:1.3}),paint2:est('mlArt4',{w:1.8}),trough:est('grTrough'),
+ toilet:est('xToilet'),bathSink:est('xVan1'),mirror:est('xMirO'),shower:est('xShower')});
+for(const k of ['screen','kb','speaker','trash','box','radio','blender','tv','sideTable','cabUp','washer','bathCab','bathtub','art','shelf','dart','coatrack'])delete CAT[k];
 // the heaviest Poly Haven props use their slim copies (slimProps.js)
 slim(CAT);

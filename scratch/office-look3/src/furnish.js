@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import {place, tint} from './estateProps.js';
 import {calendarOn} from './seasons.js';
+import {dress} from './dress.js';import {Floor} from './neighborPlans.js';import {PENTHOUSE} from './homePlans.js';
 
 // the Blender fixture library's entries (bedK, xSect, …) live in estateCatalog.js, so the build packs their files
 
@@ -20,7 +21,8 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   const queue = []; home.items = fl.map(() => []);   // the same pieces as data, in the plan's own metres (build mode: homeLive.js)
   const put = (fi, key, x, z, yaw = 0, y = 0, fit) => { const a = [fl[fi].furniture, key, X(x), fl[fi].y + y, Z(z), yaw, fit]; home.items[fi].push({ key, x, z, yaw, y, fit }); if (lazy) queue.push(a); else place(...a); };
   home.furnishNow = () => { if (home.edits) { queue.length = 0; return home.edits.fillAll(); } const q = queue.splice(0); for (const a of q) place(...a); return q.length; };
-  const block = (fi, x0, z0, x1, z1) => fl[fi].nav.block(X(x0), Z(z0), X(x1), Z(z1), 0);
+  const taken = fl.map(() => []);
+  const block = (fi, x0, z0, x1, z1) => { taken[fi].push([x0, z0, x1, z1]); fl[fi].nav.block(X(x0), Z(z0), X(x1), Z(z1), 0); };
 
   // ======================================================= LEVEL 1
   // ---- great room, living side (owner 2026-12-17: "too much open space… I don't see a TV"): the living room faces its own
@@ -156,6 +158,17 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   put(1, 'patio', 7, -6.5, 0); block(1, 5.8, -7.6, 8.2, -5.4);
   for (const x of [1, 4, 10, 13]) put(1, 'planter', x, -10.45, 0); put(1, 'pplant1', 14.3, -10.3, 0); put(1, 'pplant2', 14.3, -1.7, 0);
   put(1, 'lounge', 11.5, -5.2, Wd + .3); put(1, 'lounge', 11.5, -7.6, Wd - .3);
+
+  // ---- and what fills the walls and corners between all that (dress.js), clear of every piece above and of where he stands to use a thing
+  const F = penthouseDress(home.items, taken); F.forEach((q, fi) => { for (const i of q.items) put(fi, i.key, i.x, i.z, i.yaw, i.y, i.fit); for (const b of q.blocks) block(fi, ...b); });
+}
+// data only (test-penthouse-dress.mjs)
+export function penthouseDress(items, taken) {
+  const FL = PENTHOUSE.floors.map((f, i) => { const q = new Floor(i, [15, -11, 11]); q.items.push(...items[i]); q.blocks.push(...taken[i]); return q; }), n = FL.map(q => [q.items.length, q.blocks.length]);
+  const keep = [[0, 10.2, 1.6, 12.8, 5], [0, 8.6, -1, 10.2, 2.6], [0, -11, -4.4, -8, 1], [0, 3, -11, 15, -7], [0, -9, 9.4, -7, 11], [0, -9, 6.4, -7.4, 8.2], [0, -2, 8.6, 0, 11], [0, -15, 3, -12.6, 5.4],
+    [1, -15, 8, -11.8, 11], [1, -11.6, 9, -7.4, 11], [1, -8, 3, -6, 5.4], [1, -13.6, 1, -11, 3], [1, 10, 5.8, 13, 11], [1, -10, -11, -6, -7.4], [1, -6, 1, -1, 11]];
+  dress({ floors: PENTHOUSE.floors.map((f, i) => ({ ...f, items: FL[i].items, blocks: FL[i].blocks, uses: [] })), spawn: PENTHOUSE.spawn }, { floors: FL, keep, seed: 2, kinds: { media: 'game', study: 'library', great: 'living', lounge: 'living' }, leave: ['terrace', 'wine', 'kitchen', 'closet', 'hallB', 'hallC', 'hallD'] });
+  return FL.map((q, i) => ({ items: q.items.slice(n[i][0]), blocks: q.blocks.slice(n[i][1]) }));
 }
 
 // ---- his private garage (homePlans.js PENT_GARAGE; the models are tools/interiors/garage.py). Bay lines are painted on the epoxy

@@ -302,9 +302,9 @@ function kit(P, nav, out, area, M) { // M = { inst, group, y }: real models when
     floor(x0, z0, x1, z1) { P.box('tile', x0, 0, z0, x1, .035, z1); },
     // fixtures: (x,z) is the fixture, face = direction you stand to use it ('n','s','e','w' = -z,+z,+x,-x)
     toilet(x, z, face) { const [dx, dz] = dir(face); const bx = x - dx * .25, bz = z - dz * .25;
-      if (!model('toilet', x, z, face)) PB.box('porcelain', x - .2, 0, z - .2, x + .2, .42, z + .2); PB.box('porcelain', bx - (dz ? .22 : .09), .42, bz - (dx ? .22 : .09), bx + (dz ? .22 : .09), .85, bz + (dx ? .22 : .09));
+      if (!model('toilet', x, z, face)) { PB.box('porcelain', x - .2, 0, z - .2, x + .2, .42, z + .2); PB.box('porcelain', bx - (dz ? .22 : .09), .42, bz - (dx ? .22 : .09), bx + (dz ? .22 : .09), .85, bz + (dx ? .22 : .09)); }
       block(x - .35, z - .35, x + .35, z + .35); spot('toilet', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .4, x + .4, 1.1, z + .4]); },
-    sink(x, z, face) { if (model('bathSink', x, z, face)) { model('mirror', x - dir(face)[0] * .32, z - dir(face)[1] * .32, face, 1.25); } else PB.box('wood', x - .35, 0, z - .25, x + .35, .8, z + .25); PB.box('porcelain', x - .3, .8, z - .22, x + .3, .88, z + .22);
+    sink(x, z, face) { if (model('bathSink', x, z, face)) { model('mirror', x - dir(face)[0] * .32, z - dir(face)[1] * .32, face, 1.25); } else { PB.box('wood', x - .35, 0, z - .25, x + .35, .8, z + .25); PB.box('porcelain', x - .3, .8, z - .22, x + .3, .88, z + .22); }
       const [dx, dz] = dir(face); if (!BARE && (!M || !M.inst || !M.inst('bathSink'))) PB.box('steel', x - dx * .18 - .03, .88, z - dz * .18 - .03, x - dx * .18 + .03, 1.08, z - dz * .18 + .03);
       block(x - .4, z - .3, x + .4, z + .3); spot('sink', x, z, x + dx * .8, z + dz * .8, null, [x - .4, 0, z - .35, x + .4, 1.9, z + .35]); },
     shower(x0, z0, x1, z1, face) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, [dx, dz] = dir(face);

@@ -6,6 +6,7 @@
 // Level 1 (main): private elevator foyer, great room (living + dining) with a glass wall on two sides, chef's kitchen, study
 // (his computer), wine room, powder room, stair hall, media room, laundry. Level 2: the primary suite (bedroom, spa bath,
 // walk-in closet), an upper hall round the stair, a lounge, and a roof terrace with a glass balustrade.
+import {finishes} from './dress.js';
 const PAINT={warm:'#ece6dc',greige:'#ddd6cb',deep:'#3b4049',ink:'#2a2d33',sage:'#c9cfc4',study:'#2f3a33',wine:'#3a2326',bath:'#efece6',stone:'#d9d2c6'};
 export const PENTHOUSE={name:'penthouse',cell:.25,
   floors:[
@@ -106,3 +107,6 @@ export const PENT_GARAGE={name:'garage',cell:.25,
 // the bays (local metres): the car's middle and its heading (nose to the north wall); the wash bay is the 5th
 export const GARAGE_BAYS=[[-7.6,-4.9],[-4.4,-4.9],[-1.2,-4.9],[2.0,-4.9],[7.4,-4.9]];
 export const GARAGE_ELEV=[-15.75,-3];
+// his walls (2026-12-25): panels, timber in the media room, marble in the bathrooms. The furniture that fills the rooms: furnish.js.
+{const M={style:'tile',mat:'calacatta',tile:1.8,y1:2.7,tint:'#cfcac2'};finishes(PENTHOUSE,{kinds:{media:'game',study:'library',great:'living',lounge:'living'},leave:['terrace','wine','kitchen'],
+  own:{bath:M,powder:{style:'tile',mat:'blackmarble',tile:1.6,y1:2.7},closet:{style:'frames',fill:'#e2dbd0',rail:'#efe9df',step:1.4}}});}
