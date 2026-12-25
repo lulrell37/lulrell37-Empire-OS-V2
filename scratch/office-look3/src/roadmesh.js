@@ -115,6 +115,9 @@ export function roadMeshes(net,{cityLand,suburb,bridges=[]}){
     // yield lines where each leg meets the ring (dashed)
     }
   splitPaint(out);
+  // a kerb run that turns tighter than it is wide folds over itself: those few slivers are turned back to face the way their normals say
+  {const {p,n,i}=out.kerb;for(let k=0;k<i.length;k+=3){const a=i[k]*3,b=i[k+1]*3,c=i[k+2]*3,ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+    if((uy*vz-uz*vy)*n[a]+(uz*vx-ux*vz)*n[a+1]+(ux*vy-uy*vx)*n[a+2]<-1e-9){const t=i[k+1];i[k+1]=i[k+2];i[k+2]=t;}}}
   return out;
 
   function offAt(e,s,o){const p=e.line.at(s),t=e.line.tan(s);return [p[0]-t[1]*o,p[1]+t[0]*o];}

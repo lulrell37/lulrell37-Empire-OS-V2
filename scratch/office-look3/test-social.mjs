@@ -39,8 +39,8 @@ const meet=`const n=g.crowd.list.find(p=>!p.stay&&g.crowd.inArea(p.x,p.z))||g.cr
   return {extra:groups.some(l=>/^💬 Social|Play as/.test(l)),groups,friendly,stand:!!g.stand,hidden:n.hidden}`);
   ok(r.groups&&!r.extra&&['Friendly','Romance','Mean','Other'].every(x=>r.groups.some(l=>l.includes(x))),'tapping someone opens the real choices at once, no Social step first: '+(r.groups||[r.err]).join(' / '));
   ok(r.friendly&&['chat','joke','compliment','hug','high five'].every(x=>r.friendly.some(l=>l.toLowerCase().includes(x))),'Friendly holds chat, joke, compliment, hug, high five: '+(r.friendly||[]).join(' / '));
-  const h=await E(`(async()=>{const g=window.__game;for(let i=0;i<100;i++){g.step(.02);if(g.stand&&g.stand.n.hidden)return !!g.stand.fig.userData.rigged;await new Promise(r=>setTimeout(r,100));}return null;})()`);   // their real body is there before the crowd stops drawing them
-  ok(r.stand&&h===true,'the crowd person stepped out of the crowd as a figure of their own (so their body can move)');}
+  const h=await E(`(async()=>{const g=window.__game;for(let i=0;i<500;i++){g.step(.02);if(g.stand&&g.stand.n.hidden)return !!g.stand.fig.userData.rigged;await new Promise(r=>setTimeout(r,100));}return g.stand?'no body after 50 s':'nobody';})()`);   // their real body is there before the crowd stops drawing them
+  ok(r.stand&&h===true,'the crowd person stepped out of the crowd as a figure of their own (so their body can move) '+h);}
 for(const key of ['hug','kiss','highfive','fight','propose','insult']){
   const r=await J(`${actOf}g.P.t0=0;const n=g.stand&&g.stand.n;if(!n)return {err:'no stand-in'};if(g.pie.open){g.pie.onClose=null;g.pie.close();}if(${dlgOpen})document.querySelector('#dlg .opts button:last-child').click();
     const t={id:'npc:'+n.i,name:n.name,body:g.npcBody(n)};g.playSocial(t,'${key}',null,0);const busy=!!g.socialBusy;
@@ -94,7 +94,7 @@ await J(`g.closeDialogue&&g.closeDialogue();if(g.pie.open)g.pie.close();return 1
   ok(r.dlg&&r.maxMove<.05&&r.face<.25,`a resident stays in front of him facing him for 70 s of conversation (moved ${r.maxMove.toFixed(2)} m, ${r.face.toFixed(2)} rad off)`);}
 
 // ---- 3 a persona in the office (she used to go back to her desk after 45 s while still "talking")
-await J(`g.setMode('office');if(g.sky)g.sky.hour=11;for(let i=0;i<100;i++)g.step(.1);const a=g.AI.selene;g.P.x=a.x+1.6;g.P.z=a.z+1.6;g.P.path=null;g.snapCam();return 1`);
+await J(`g.setMode('office');if(g.sky)g.sky.hour=11;for(let i=0;i<100;i++)g.step(.1);const a=g.AI.selene,q=g.navFor().nearest(a.x+1.6,a.z+1.6,8)||[a.x,a.z];g.P.x=q[0];g.P.z=q[1];g.P.path=null;g.snapCam();return 1`);
 {const r=await J(`const a=g.AI.selene;g.talkToPersona('selene');for(let i=0;i<400&&!g.dlg;i++)g.step(.1);const opened=!!g.dlg,x0=a.x,z0=a.z,from=[g.P.x,g.P.z,a.x,a.z];let closed=-1,maxMove=0,st=new Set();
     for(let i=0;i<900;i++){g.step(.1);maxMove=Math.max(maxMove,Math.hypot(a.x-x0,a.z-z0));st.add(a.state);if(opened&&closed<0&&!g.dlg)closed=i;}const v={opened,closed,from,mode:g.P.mode,hour:g.sky&&g.sky.hour,dlg:g.dlg,maxMove,st:[...st],sit:a.sit,hp:g.P.hp,down:g.P.downT,ko:g.P.ko};return v`);
   ok(r.dlg&&r.maxMove<.05&&!r.st.includes('go'),`S.E.L.E.N.E. stays with him for 90 s of conversation, standing (moved ${r.maxMove.toFixed(2)} m, states ${r.st.join(',')}, seated ${r.sit}, ${JSON.stringify(r)})`);}

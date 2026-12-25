@@ -116,6 +116,7 @@ F.Lazy.MAKE.update({
     'ashlar': lambda: surf('ch_stone', 'castle', rough=0.9, tint=(0.50, 0.46, 0.38), mix=0.45),
     'coping': lambda: C.pbr('ch_dressing', asset='Travertine009', tint=(0.64, 0.58, 0.47), mix=0.75, rough=0.82, normal=0.9),
     'dressed': lambda: C.pbr('ch_dressing', asset='Travertine009', tint=(0.64, 0.58, 0.47), mix=0.75, rough=0.82, normal=0.9),
+    'weathered': lambda: C.pbr('ch_weathered', asset='Concrete034', tint=(0.42, 0.40, 0.33), mix=0.6, contrast=1.25, rough=0.93, rough_tex=False, normal=1.3),
     'slate': lambda: C.pbr('ch_slate', asset='RoofingTiles003', tint=(0.20, 0.22, 0.25), mix=0.8, rough=0.55, normal=1.1),
     'limewash': lambda: C.pbr('ch_limewash', asset='Travertine009', tint=(0.80, 0.755, 0.65), mix=0.92, rough=0.95, normal=0.35),
     'timber': lambda: C.pbr('ch_oak', asset='Wood049', tint=(0.25, 0.14, 0.07), mix=0.8, rough=0.55, normal=0.9),
@@ -300,8 +301,9 @@ def coping(M, hw, ze, k, y=0.0, over=.35):
     return P
 
 
-def cross(M, z, s=1.0, y=0.0, m='dressed'):
-    P = [box(M, m, (.55 * s, .55 * s, .34 * s), (0, y, z + .17 * s), .06 * s, 2), box(M, m, (.17 * s, .17 * s, 1.55 * s), (0, y, z + 1.0 * s), .03 * s, 2), box(M, m, (1.0 * s, .17 * s, .17 * s), (0, y, z + 1.22 * s), .03 * s, 2)]
+def cross(M, z, s=1.0, y=0.0, m='dressed', base=True):   # (the arms are a little thinner than the shaft: level faces baked black where they crossed)
+    P = [box(M, m, (.55 * s, .55 * s, .34 * s), (0, y, z + .17 * s), .06 * s, 2)] if base else []   # (made only when wanted: a spare one stayed behind on the floor)
+    P += [box(M, m, (.17 * s, .17 * s, 1.55 * s), (0, y, z + 1.0 * s), .03 * s, 2), box(M, m, (1.0 * s, .145 * s, .165 * s), (0, y, z + 1.22 * s), .03 * s, 2)]
     P.append(at(C.lathe('halo', [(.25 * s, -.06 * s), (.25 * s, .06 * s), (.33 * s, .06 * s), (.33 * s, -.06 * s), (.25 * s, -.06 * s)], segs=20, mat=M[m], cap=False), (0, y, z + 1.22 * s), RX(90)))
     return P
 
@@ -404,7 +406,7 @@ def ch_body():
     for i in range(7):
         x = (i - 3) * 1.0
         q += [archivolt(M, 'oak', x, .74, 1.75, 'gothic', -.05, .07, .07, n=10, jamb=.7), mesh(M, 'gilt' if i % 2 else 'frontal', [[(x - .36, -.055, .72), (x + .36, -.055, .72), (x + .36, -.055, 1.75), (x + .18, -.055, 2.13), (x, -.055, 2.36), (x - .18, -.055, 2.13), (x - .36, -.055, 1.75)]], .5)]
-        q += [at(o, (x, -.08, 1.05)) for o in cross(M, 0, .52, 0, 'gilt' if i % 2 == 0 else 'oak')[1:]]
+        q += [at(o, (x, -.08, 1.05)) for o in cross(M, 0, .52, 0, 'gilt' if i % 2 == 0 else 'oak', base=False)]
         q += [at(finial(M, (0, 0, 0), .55, 'oak'), (x, -.04, 2.96))]
     P += [at(o, (0, Y1 - .75, .32)) for o in q]
     # ---- floor: stone flags, two chancel steps, the red runner with its gold lines
@@ -448,7 +450,7 @@ def porch(M):
     P = [at(o, (0, y, 0)) for o in [gable(M, 'ashlar', hw, ze, k, [(0, 3.2, -1, 2.1)], 0, .8, 2.6), archivolt(M, 'dressed', 0, 3.2, 2.1, 'gothic', 0, .26, .07, n=16, jamb=0), archivolt(M, 'dressed', 0, 3.72, 2.1, 'gothic', 0, .16, .18, n=16, jamb=2.0)] + quoins(M, hw, ze - .6) + coping(M, hw, ze, k) + [at(o, (0, .2, ze + hw * k + .3)) for o in cross(M, 0, .7)]]
     P += [at(gable(M, 'limewash', hw - .8, ze, k, [(0, 3.2, -1, 2.1)], 0, .02, 2.2), (0, y + .8, 0), RZ(180))]
     n = turned(M, 'dressed', [(0, 0), (.34, 0), (.38, .05), (.34, .10), (0, .10)], segs=20)    # a small carved roundel with a cross over the arch
-    P += [at(n, (0, y + .02, 5.45), RX(90))] + [at(o, (0, y - .09, 5.20)) for o in cross(M, 0, .32, 0, 'gilt')[1:]]
+    P += [at(n, (0, y + .02, 5.45), RX(90))] + [at(o, (0, y - .09, 5.20)) for o in cross(M, 0, .32, 0, 'gilt', base=False)]
     L_ = 4.6
     for s in (-1, 1):
         op = [(1.5, 3.1, 1.5, 2.2, 'gothic')]
@@ -550,7 +552,7 @@ def tower(M):
         q += [roof_side(M, 'slate', (-.55, 1.3, 1.2), (-.55, -.12, 1.2), (0, -.12, 2.2), (0, 1.9, 2.2), step=.2), roof_side(M, 'slate', (.55, -.12, 1.2), (.55, 1.3, 1.2), (0, 1.9, 2.2), (0, -.12, 2.2), step=.2), mesh(M, 'board', [[(-.42, -.02, 1.25), (.42, -.02, 1.25), (0, -.02, 2.1)]], 1.0), finial(M, (0, -.05, 2.2), .6)]
         P += [at(o, (c[0], c[1], zs + 1.5), RZ(a) @ Matrix.Translation((0, -2.72, 0))) for o in q]
     z = zs + sh
-    P += [turned(M, 'gilt', [(0, 0), (.13, .02), (.22, .2), (.13, .38), (.05, .45), (.04, .9), (0, .9)], (c[0], c[1], z - .15), segs=16)] + [at(o, (c[0], c[1], z + .3)) for o in cross(M, 0, 1.25, 0, 'gilt')[1:]]
+    P += [turned(M, 'gilt', [(0, 0), (.13, .02), (.22, .2), (.13, .38), (.05, .45), (.04, .9), (0, .9)], (c[0], c[1], z - .15), segs=16)] + [at(o, (c[0], c[1], z + .3)) for o in cross(M, 0, 1.25, 0, 'gilt', base=False)]
     return P
 
 
@@ -645,7 +647,7 @@ def ch_altar():
     P = [box(M, 'dressed', (6.4, .95, .16), (0, 0, .08), .03, 2), box(M, 'dressed', (6.2, .80, .74), (0, 0, .52), .02, 2, uv=.9), box(M, 'dressed', (6.8, 1.10, .13), (0, 0, .955), .035, 3)]
     for i in range(7):
         x = (i - 3) * .9
-        P.append(archivolt(M, 'dressed', x, .62, .52, 'gothic', -.40, .07, .05, n=10, jamb=.16))
+        P.append(archivolt(M, 'dressed', x, .62, .86 - rise(.62, 'gothic'), 'gothic', -.40, .07, .05, n=10, jamb=.16))
     P += [C.softbox('cloth', (6.9, 1.16, .02), radius=.009, step=.12, mat=M['linen'], loc=(0, 0, 1.032), uv=.5)]
     for s in (-1, 1):
         V = [[(s * 3.45, -.58 + 1.16 * i / 20, 1.03), (s * (3.46 + .02 * math.sin(i * 1.9)), -.58 + 1.16 * i / 20, .45)] for i in range(21)]
@@ -654,10 +656,10 @@ def ch_altar():
     fr = [(-1.6 + 3.2 * i / n, -.575 - .012 * math.sin(i * 1.3)) for i in range(n + 1)]
     P.append(mesh(M, 'frontal', [[(a[0], a[1], .22), (b[0], b[1], .22), (b[0], b[1], 1.035), (a[0], a[1], 1.035)] for a, b in zip(fr, fr[1:])], .5))
     P.append(mesh(M, 'gilt', [[(a[0], a[1] - .004, z), (b[0], b[1] - .004, z), (b[0], b[1] - .004, z + w), (a[0], a[1] - .004, z + w)] for a, b in zip(fr, fr[1:]) for z, w in ((.24, .03), (.92, .03))], 1.0))
-    P += [at(o, (0, -.600, .36)) for o in cross(M, 0, .42, 0, 'gilt')[1:]]
+    P += [at(o, (0, -.600, .36)) for o in cross(M, 0, .42, 0, 'gilt', base=False)]
     for i in range(54):                   # the frontal's fringe
         P.append(box(M, 'gilt', (.018, .008, .07), (-1.58 + i * 3.16 / 53, -.582, .19), 0, 1))
-    P += [turned(M, 'brass', [(0, 0), (.17, 0), (.16, .03), (.07, .06), (.035, .12), (.05, .18), (.03, .24), (0, .24)], (0, .22, 1.04), segs=20)] + [at(o, (0, .22, 1.12)) for o in cross(M, 0, .72, 0, 'brass')[1:]]
+    P += [turned(M, 'brass', [(0, 0), (.17, 0), (.16, .03), (.07, .06), (.035, .12), (.05, .18), (.03, .24), (0, .24)], (0, .22, 1.04), segs=20)] + [at(o, (0, .22, 1.12)) for o in cross(M, 0, .72, 0, 'brass', base=False)]
     for s in (-1, 1):
         for i, h in enumerate((.42, .36, .30)):
             x = s * (.95 + i * .55)
@@ -757,7 +759,7 @@ def ch_font():
         C.uv_cyl(o, .9)
     for k in range(8):
         a = 45 * k + 22.5
-        q = [at(o, (0, -.485, .91)) for o in cross(M, 0, .16, 0, 'dressed')[1:]] if k % 2 else [at(C.lathe('rose', [(0, .02), (.05, .03), (.09, .015), (.10, 0)], segs=10, mat=M['dressed'], cap=False), (0, -.482, 1.03), RX(90))]
+        q = [at(o, (0, -.485, .91)) for o in cross(M, 0, .16, 0, 'dressed', base=False)] if k % 2 else [at(C.lathe('rose', [(0, .02), (.05, .03), (.09, .015), (.10, 0)], segs=10, mat=M['dressed'], cap=False), (0, -.482, 1.03), RX(90))]
         P += [at(o, (0, 0, 0), RZ(a)) for o in q] + [at(turned(M, 'dressed', [(.035, .30), (.028, .34), (.028, .74), (.045, .80)], (0, -.30, 0), segs=8), (0, 0, 0), RZ(a + 22.5))]
     P += [oct_([(0, 1.72), (.05, 1.66), (.10, 1.52), (.30, 1.34), (.50, 1.29), (.52, 1.24), (0, 1.24)], 'oak'), finial(M, (0, 0, 1.68), .5, 'gilt')]
     for k in range(8):
@@ -859,7 +861,7 @@ def ch_candlestand():
                 P.append(at(C.lathe('fl', [(0, 0), (.007, .01), (.009, .02), (.004, .035), (0, .048)], segs=8, mat=M['flame']), (x, y, z + .046)))
     for s in (-1, 1):
         P += [pipe(M, 'iron', [(s * .5, -.24, 0), (s * .5, -.20, .60), (s * .5, .26, 1.06), (s * .5, .30, 1.25)], .014), pipe(M, 'iron', [(s * .5, .34, 0), (s * .5, .27, 1.05)], .014), pipe(M, 'iron', [(s * .5, -.23, .12), (s * .5, .335, .12)], .010)]
-    P += [pipe(M, 'iron', [(-.5, .30, 1.25), (0, .30, 1.42), (.5, .30, 1.25)], .012, True)] + [at(o, (0, .30, 1.36)) for o in cross(M, 0, .22, 0, 'gilt')[1:]] + [box(M, 'iron', (.24, .14, .16), (0, -.24, .40), .01, 1), pipe(M, 'iron', [(-.5, -.23, .12), (.5, -.23, .12)], .010)]
+    P += [pipe(M, 'iron', [(-.5, .30, 1.25), (0, .30, 1.42), (.5, .30, 1.25)], .012, True)] + [at(o, (0, .30, 1.36)) for o in cross(M, 0, .22, 0, 'gilt', base=False)] + [box(M, 'iron', (.24, .14, .16), (0, -.24, .40), .01, 1), pipe(M, 'iron', [(-.5, -.23, .12), (.5, -.23, .12)], .010)]
     return done(P, 'Chapel prayer candles', dir=(0.6, -1.0, 0.4), zoom=1.0)
 
 
@@ -869,7 +871,7 @@ def ch_lychgate():
     P = []
     hw, hd = 3.0, 1.5
     for sx in (-1, 1):
-        P += [box(M, 'ashlar', (.62, 2 * hd + .7, .8), (sx * hw, 0, .4), .04, 2, uv=2.6), box(M, 'dressed', (.74, 2 * hd + .82, .12), (sx * hw, 0, .86), .04, 3)]
+        P += [box(M, 'ashlar', (.62, 2 * hd + .7, .8), (sx * hw, 0, .4), .04, 2, uv=2.6), box(M, 'weathered', (.74, 2 * hd + .82, .12), (sx * hw, 0, .86), .04, 3)]
         for sy in (-1, 1):
             P.append(box(M, 'oak', (.26, .26, 1.9), (sx * hw, sy * hd, 1.85), .03, 2, uv=.8))
             q = [curve(M, 'oak', [(sx * (hw - .05 - 1.35 * (1 - math.cos(t * 1.57))), 1.55 + 1.25 * math.sin(t * 1.57)) for t in [i / 8 for i in range(9)]], .17, .14)]
@@ -887,9 +889,9 @@ def ch_lychgate():
     r0, r1 = -hd - .75, hd + .75
     xe = hw + .95
     zl = 5.15 - xe * k
-    P += [roof_side(M, 'slate', (-xe, r1, zl), (-xe, r0, zl), (0, r0, 5.15), (0, r1, 5.15), step=.22), roof_side(M, 'slate', (xe, r0, zl), (xe, r1, zl), (0, r1, 5.15), (0, r0, 5.15), step=.22)] + ridge(M, 'dressed', (0, r0, 5.18), (0, r1, 5.18), .10)
+    P += [roof_side(M, 'slate', (-xe, r1, zl), (-xe, r0, zl), (0, r0, 5.15), (0, r1, 5.15), step=.22), roof_side(M, 'slate', (xe, r0, zl), (xe, r1, zl), (0, r1, 5.15), (0, r0, 5.15), step=.22)] + ridge(M, 'weathered', (0, r0, 5.18), (0, r1, 5.18), .10)
     P.append(mesh(M, 'board', [[(-xe, r0, zl - .02), (-xe, r1, zl - .02), (0, r1, 5.12), (0, r0, 5.12)][::-1], [(xe, r1, zl - .02), (xe, r0, zl - .02), (0, r0, 5.12), (0, r1, 5.12)][::-1]], .9))
-    P += [F.letters('ENTER IN PEACE', .20, M['gilt'], (0, -hd - .135, 2.95), depth=.008, bevel=.002, spacing=1.15)] + [at(o, (0, r0 + .1, 5.2)) for o in cross(M, 0, .5, 0, 'oak')[1:]]
+    P += [F.letters('ENTER IN PEACE', .20, M['gilt'], (0, -hd - .135, 2.95), depth=.008, bevel=.002, spacing=1.15)] + [at(o, (0, r0 + .1, 5.2)) for o in cross(M, 0, .5, 0, 'oak', base=False)]
     P += [pipe(M, 'iron', [(0, 0, 5.0), (0, 0, 3.0)], .01)] + [at(o, (0, 0, 2.72)) for o in lantern(M, .9)]
     return done(P, 'Chapel lychgate', dir=(0.6, -1.0, 0.3), zoom=1.0)
 
@@ -898,13 +900,13 @@ def ch_wall():
     """3 m of churchyard wall: rubble with a half-round coping, moss on top"""
     M = F.Lazy()
     R = random.Random(8)
-    P = [box(M, 'ashlar', (3.0, .50, .95), (0, 0, .475), .01, 1, uv=2.6), box(M, 'dressed', (3.0, .62, .10), (0, 0, .12), .03, 1)]
+    P = [box(M, 'ashlar', (3.0, .50, .95), (0, 0, .475), .01, 1, uv=2.6), box(M, 'weathered', (3.0, .62, .10), (0, 0, .12), .03, 1)]
     for i in range(5):
-        o = C.lathe('cope', [(.31, -.297), (.31, .297)], segs=20, mat=M['dressed'], smooth=True)
+        o = C.lathe('cope', [(.31, -.297), (.31, .297)], segs=20, mat=M['weathered'], smooth=True)
         P.append(at(o, ((i - 2) * .6, 0, .95), Matrix.Diagonal((1, 1, .62, 1)) @ RY(90)))
-    for i in range(16):
-        x, a = R.uniform(-1.4, 1.4), R.uniform(-1, 1)
-        P.append(at(C.lathe('moss', [(0, .018), (.05, .014), (.085, 0)], segs=9, mat=M['moss'], cap=False), (x, a * .22, .95 + .19 * math.sqrt(1 - (a * .22 / .31) ** 2)), RX(-a * 38) @ Matrix.Diagonal((R.uniform(.6, 1.9), R.uniform(.6, 1.3), 1, 1))))
+    for i in range(70):
+        x, a = R.gauss((-.9, .2, 1.05)[i % 3], .16), R.uniform(-1, 1)
+        P.append(at(C.lathe('moss', [(0, .012), (.016, .009), (.028, 0)], segs=6, mat=M['moss'], cap=False), (x, a * .22, .95 + .19 * math.sqrt(1 - (a * .22 / .31) ** 2)), RX(-a * 38) @ Matrix.Diagonal((R.uniform(.6, 1.9), R.uniform(.6, 1.3), 1, 1))))
     return done(P, 'Churchyard wall', dir=(0.6, -1.0, 0.35), zoom=1.0)
 
 
@@ -921,7 +923,7 @@ def stone(M, w, h, t, top, seed):
             z = h - w * .5 + arch_h(s, w, 'round')
         pts.append((s * w / 2, z))
     ring = [(-w / 2, 0), (w / 2, 0)] + pts
-    o = C.loft('stone', [[(x, t / 2, z) for x, z in ring], [(x, -t / 2, z) for x, z in ring]], M['dressed'], cap_start=True, cap_end=True, smooth=False, uv=.7)
+    o = C.loft('stone', [[(x, t / 2, z) for x, z in ring], [(x, -t / 2, z) for x, z in ring]], M['weathered'], cap_start=True, cap_end=True, smooth=False, uv=.7)
     C.bevel(o, .015, 2)
     return o
 
@@ -931,16 +933,16 @@ def grave(kind):
     R = random.Random(len(kind) * 7 + ord(kind[0]))
     P = []
     if kind == 'cross':
-        P += [box(M, 'dressed', (.80, .55, .18), (0, 0, .09), .03, 2), box(M, 'dressed', (.58, .40, .18), (0, 0, .27), .03, 2)] + [at(o, (0, 0, .22)) for o in cross(M, 0, .82)[1:]]
+        P += [box(M, 'weathered', (.80, .55, .18), (0, 0, .09), .03, 2), box(M, 'weathered', (.58, .40, .18), (0, 0, .27), .03, 2)] + [at(o, (0, 0, .22)) for o in cross(M, 0, .82, 0, 'weathered', base=False)]
     else:
         w, h = {'gothic': (.72, 1.12), 'round': (.66, .86), 'shoulder': (.84, 1.0)}[kind]
-        P += [stone(M, w, h, .13, kind, 1), box(M, 'dressed', (w + .24, .36, .13), (0, 0, .065), .025, 2)]
+        P += [stone(M, w, h, .13, kind, 1), box(M, 'weathered', (w + .24, .36, .13), (0, 0, .065), .025, 2)]
         nm, d = {'gothic': ('BELOVED', '1871 - 1934'), 'round': ('AT REST', '1902 - 1969'), 'shoulder': ('IN GOD WE TRUST', '1888 - 1951')}[kind]
-        P += [F.letters(nm, .085 if len(nm) < 9 else .062, M['dark'], (0, -.066, h * .55), depth=.002, bevel=0), F.letters(d, .055, M['dark'], (0, -.066, h * .42), depth=.002, bevel=0)] + [at(o, (0, -.075, h * .60)) for o in cross(M, 0, .16, 0, 'dressed')[1:]]
-        P.append(box(M, 'dressed', (w * .66, .012, .012), (0, -.068, h * .49), 0, 1))
-    for i in range(9):
-        a = R.random() * TAU
-        P.append(at(C.lathe('moss', [(0, .02), (.04, .014), (.07, 0)], segs=8, mat=M['moss'], cap=False), (math.cos(a) * R.uniform(.12, .4), -abs(math.sin(a)) * .14 - .02, .13), Matrix.Diagonal((R.uniform(.6, 1.6), R.uniform(.5, 1), 1, 1))))
+        P += [F.letters(nm, .085 if len(nm) < 9 else .062, M['dark'], (0, -.066, h * .55), depth=.002, bevel=0), F.letters(d, .055, M['dark'], (0, -.066, h * .42), depth=.002, bevel=0)] + [at(o, (0, -.075, h * .60)) for o in cross(M, 0, .16, 0, 'weathered', base=False)]
+        P.append(box(M, 'weathered', (w * .66, .012, .012), (0, -.068, h * .49), 0, 1))
+    for i in range(46):
+        a = (.6, 2.3, 4.4)[i % 3] + R.gauss(0, .16)
+        P.append(at(C.lathe('moss', [(0, .011), (.012, .008), (.022, 0)], segs=6, mat=M['moss'], cap=False), (math.cos(a) * R.uniform(.12, .4), -abs(math.sin(a)) * .14 - .02, .13), Matrix.Diagonal((R.uniform(.6, 1.6), R.uniform(.5, 1), 1, 1))))
     if kind in ('round', 'cross'):        # somebody still brings flowers
         P += lilies(M, .22, -.32, 0, 9)
     return done(P, 'Headstone, ' + kind, dir=(0.5, -1.0, 0.3), zoom=1.0)

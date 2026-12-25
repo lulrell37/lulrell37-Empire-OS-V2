@@ -186,7 +186,7 @@ export class Traffic{
     if(this.hisDriving)return;for(const h of this.hisWas){const put=!was.some(w=>Math.hypot(w[0]-h[0],w[1]-h[1])<40);
       for(const [id,l] of this.parkedOn){if(String(id).startsWith('lot:'))continue;const out=l.filter(c=>!(this.boxesIn(h,c)&&(put||c.vis===false)));if(out.length!==l.length)this.parkedOn.set(id,out);}}}
   // ---- one step
-  place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.poseXY(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.round&&c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
+  place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.poseXY(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
     if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move
   stopKey(e,dir){const K=e._sk||(e._sk=[]);return K[dir>0?1:0]||(K[dir>0?1:0]=`${e.id}|${dir}`);}
   // lane key: made once per edge, direction and lane and kept on the edge (a new string per car per frame was most of the traffic's
@@ -314,16 +314,16 @@ export class Traffic{
     const was=c.round||0;
     if(!b){c.waitT=0;c.roundTo=0;if(Math.abs(was)<.7||c.path)c.ask=null;   // still half over there: they go on holding back until he's home
       if(was){const d=dt*(.15+c.v*.3);c.round=Math.abs(was)<=d?0:was-Math.sign(was)*d;}}
-    else{if(!c.roundTo)c.tight=(c.waitT||0)>12;const need=k.ext+w+(c.tight?.2:.4)+(c.len>7?.2:0),   // a long truck swings its corners wider; boxed in for a while (his car across both lanes): he squeezes by the kerb
+    else{if(!c.roundTo)c.tight=(c.waitT||0)>12;const need=k.ext+w+(c.tight?.25:.4)+(c.len>7?.2:0),   // a long truck swings its corners wider; boxed in for a while (his car across both lanes): he squeezes by the kerb
         left=Math.max(0,k.l+need),right=Math.min(0,k.l-need);
       if(!c.roundTo){if(c.v<.4&&c.why==='blocker'&&!(c.hitStop>0))c.waitT=(c.waitT||0)+dt;if(!(c.waitT>4)||c.shift)return;
         const room=c.lane===c.e.t.lanes-1?Math.max(0,c.e.t.lw/2-w)+(c.tight?.65:.35):0,go=right>=-room?right:c.lane<c.e.t.lanes-1?right:left,S=Math.sign(go),sx=Math.sin(c.yaw),sz=Math.cos(c.yaw);   // the inside lane uses the lane beside it, not the oncoming side
         const ln=c.lane-S;c.ask=(S<0&&right>=-room)||ln<0||ln>=c.e.t.lanes?null:{e:c.e,dir:c.dir,lane:ln};
         if(go>0||c.ask)for(const o of this.cars){if(o===c)continue;const dx=o.x-c.x,dz=o.z-c.z,f=dx*sx+dz*sz,l=(dx*sz-dz*sx)*S,same=Math.cos(o.yaw-c.yaw)>0;if(f>-(c.len+o.len)/2-1-(same?Math.max(o.v,o.v*o.v/6+o.v*.3):0)&&f<(same?(c.len+o.len)/2+3:32)&&l>.8&&l<Math.abs(go)+2.6&&(same||!c.ask&&(o.v>.5||f<14)))return;}
         c.roundTo=go||.01;}
-      else if(k.f>0)c.roundTo=(c.roundTo>0?left:right)||Math.sign(c.roundTo)*.01;
+      else if(k.f>0){const q=(c.roundTo>0?left:right)||Math.sign(c.roundTo)*.01;if(Math.abs(q)>Math.abs(c.roundTo))c.roundTo=q;}   // never back in while he is still beside it
       const d=dt*(.2+c.v*.55),t=c.roundTo-was;c.round=was+Math.sign(t)*Math.min(Math.abs(t),d);}
-    c.roundV=((c.round||0)-was)/Math.max(dt,1e-3);}
+    const rv=((c.round||0)-was)/Math.max(dt,1e-3);c.roundV=(c.roundV||0)+(rv-(c.roundV||0))*Math.min(1,dt*5);if(!c.round&&Math.abs(c.roundV)<.02)c.roundV=0;}   // the nose comes round smoothly (it used to snap straight, and once inward, in one frame)
   // held up for no good reason: honk (green light and the car ahead not moving, or someone standing in the road)
   honk(c,dt){const stuck=c.v<.3&&(c.why==='blocker'||c.why==='ped'||(c.why==='lead'&&c.blocker&&c.blocker.v<.3&&((c.blocker.why==='lead'&&this.greenAhead(c.blocker)&&c.blocker.blocker&&c.blocker.blocker.v>2)||c.blocker.why==='deliver')));
     c.held=stuck?(c.held||0)+dt:0;c.honkT=Math.max(0,(c.honkT||0)-dt);

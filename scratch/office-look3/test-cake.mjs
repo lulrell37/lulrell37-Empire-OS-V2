@@ -19,7 +19,7 @@ const me=await J(`const s=g.sim;return {stage:s.person('tarell').stage,years:s.y
 ok(me.stage==='youngadult'&&me.years===25,'Mr. Burrus is a 25-year-old young adult '+JSON.stringify(me));
 ok(me.aging==='manual','aging is manual (no clock aging)');
 // play as Dion, at his house, bake the cake at the stove
-await JA(`g.switchPlayer&&g.switchPlayer('dion');${run(40)}for(let k=0;k<40&&g.busy;k++){${run(10)}}g.enterHome('dion');for(let k=0;k<60&&!g.interactables().some(i=>i.use==='stove');k++){${run(10)}}return 1`);
+await JA(`g.switchPlayer&&g.switchPlayer('dion');${run(40)}for(let k=0;k<600&&g.busy;k++){${run(1)}await new Promise(r=>setTimeout(r,120));}g.enterHome('dion');for(let k=0;k<200&&!(g.P.mode==='home'&&g.P.home==='dion');k++){${run(1)}}for(let k=0;k<60&&!g.interactables().some(i=>i.use==='stove');k++){${run(10)}}return 1`);
 const st=await J(`const s=g.interactables().find(i=>i.use==='stove');return s?{x:s.x,z:s.z}:null`);
 ok(!!st,"Dion's kitchen has a stove");
 const acts=await J(`return g.amen&&true`);

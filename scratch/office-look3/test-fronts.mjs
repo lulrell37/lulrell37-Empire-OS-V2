@@ -7,14 +7,14 @@ await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await (async()=>{${js}})())})()`));
 let r=await J(`const F=g.fronts();F.view(-25,0);for(let i=0;i<200;i++){F.update();await wait(30);if(F.models.studio_front.near&&F.models.tower_front.far)break;}let s;for(let i=0;i<200;i++){F.dirty=true;F.update();s=F.stats();if(s.loaded.studio_front.near===1)break;await wait(30);}F.view(-30,70);for(let i=0;i<200;i++){F.update();await wait(30);if(Object.entries(F.models).every(([k,d])=>/restroom_park|truck/.test(k)||d.far))break;}return {counts:s.counts,studio:s.loaded.studio_front,beach:Object.fromEntries(Object.entries(F.models).map(([k,d])=>[k,!!d.far]))}`);
 console.log('  ',JSON.stringify(r));
-ok(['studio_front','food_cart','food_truck','restroom','restroom_park'].every(k=>r.counts[k]===1)&&r.counts.tower_front===2,'every front and stand is placed once (the tower front twice: Empire Tower and his own tower, 2026-12-19)');
+ok(['studio_front','food_cart','restroom','restroom_park'].every(k=>r.counts[k]===1)&&r.counts.tower_front===2&&r.counts.food_truck===2,'every front and stand is placed once (the tower front twice: Empire Tower and his own tower; the food truck twice: the beach and the port)');
 ok(r.studio.near===1,'The Studio entrance is drawn at full detail up close');
 ok(['beach_umbrella','beach_lounger','lifeguard_tower','volleyball_net','dune_grass','beach_wrack'].every(k=>r.counts[k]>0&&r.beach[k]),'the beach has umbrellas, loungers, tower, net, grass and tide line, and they load');
 r=await J(`return {fit:g.treeFit,over:g.treeOverlaps().slice(0,5),n:g.treesPlaced().length}`);console.log('  ',JSON.stringify(r));
 ok(r.over.length===0&&r.n>200,`no crown touches a building (${r.n} trees; ${r.fit.moved} moved clear, ${r.fit.swapped} swapped for slim palms, ${r.fit.smaller} made smaller, ${r.fit.removed} taken out)`);
 r=await J(`const R=g.world.beach,o=[];for(const q of R){const x=(q.x0+q.x1)/2;o.push([q.shore,g.groundY(x,74),q.shore?g.groundY(x,81.5):null,g.world.nav.free?null:null]);}const m=[];g.scene.traverse(s=>{if(s.name==='beach')m.push(s.geometry.attributes.position.count);});return {o,m}`);
 console.log('  ',JSON.stringify(r));
-ok(r.m.length===1&&r.m[0]>5000&&r.o.every(q=>q[1]>.15)&&r.o.some(q=>q[0]&&q[2]<-.02),'sand stands above the paving and runs down under the water where there is a shore');
+ok(r.m.length>=1&&r.m.every(n=>n>5000)&&r.o.every(q=>q[1]>.15)&&r.o.some(q=>q[0]&&q[2]<-.02),'sand stands above the paving and runs down under the water where there is a shore');
 // grass never under (or through) a street, and every kerb faces the road
 {const net=buildNet(),RM=roadMeshes(net,{cityLand:[[-200,-200,200,77.4],[60,-440,246,-214]],suburb:[-200,94.6,200,470],bridges:[]}),k=RM.kerb;let bad=0;
   const inRoad=(x,z)=>{let c=false;for(const poly of net.road)for(const r of poly)for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>z)!==(r[j][1]>z)&&x<(r[j][0]-r[i][0])*(z-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c;};

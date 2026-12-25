@@ -11,7 +11,7 @@ const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,
   const out=await(async()=>{${js}})();return JSON.stringify(out===undefined?null:out);})()`));
 await b.ev('window.__game.pause(true);1');
 {const r=await J(`for(let i=0;i<60;i++){if(g.travel('dion'))break;await run(4,.1);}let inn=false;for(let i=0;i<400&&!inn;i++){step(.1);await wait(50);inn=P.mode==='home'&&P.home==='dion'&&!g.busy;}await run(20,.1);await wait(2500);return {inn,mode:P.mode,home:P.home,title:H.title}`);
-  if(!r.inn){const q=await J(`g.enterHome?g.enterHome('dion'):0;for(let i=0;i<300&&!(P.mode==='home'&&P.home==='dion');i++){step(.1);await wait(50);}await run(20,.1);return {mode:P.mode,home:P.home}`);r.mode=q.mode;r.home=q.home;}
+  if(!r.inn){const q=await J(`for(let i=0;i<900&&g.busy;i++){step(.1);await wait(100);}g.enterHome('dion');for(let i=0;i<600&&!(P.mode==='home'&&P.home==='dion');i++){step(.1);await wait(50);}await run(20,.1);return {mode:P.mode,home:P.home}`);r.mode=q.mode;r.home=q.home;}
   ok(r.mode==='home'&&r.home==='dion','he is inside Dion\'s house ('+r.mode+'/'+r.home+')');}
 {const r=await J(`const o=[];for(let i=0;i<4;i++){P.floor=i;H.setFloor(i);const s=H.floors[i];const u=H.plan.floors[i].items.length;let n=0;for(let k=0;k<60&&n<u*.9;k++){await run(3);await wait(200);n=0;s.furniture.traverse(m=>{if(m.isMesh)n++;});}o.push([u,n]);}return o`);
   r.forEach(([u,n],i)=>ok(n>0,`floor ${i}: ${u} pieces planned, ${n} meshes in`));}

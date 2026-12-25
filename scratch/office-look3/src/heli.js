@@ -28,8 +28,10 @@ export class Heli{
     const seen=!this.leaving&&law.mode==='chase'&&this.sees(me),T=this.leaving?{x:this.x+Math.sin(this.yaw)*120,z:this.z+Math.cos(this.yaw)*120}:seen?me:law.last||me;
     // where it wants to be: a point running round the ring, wider while it is only searching
     this.a+=dt*(seen?.32:.24);const R=AIR.ring*(seen?1:1.35),gx=this.leaving?T.x:T.x+Math.sin(this.a)*R,gz=this.leaving?T.z:T.z+Math.cos(this.a)*R,dx=gx-this.x,dz=gz-this.z,d=Math.hypot(dx,dz)||1,want=Math.min(AIR.speed,d*.7),k=1-Math.exp(-dt*.9),ox=this.vx,oz=this.vz;
-    this.vx+=(dx/d*want-this.vx)*k;this.vz+=(dz/d*want-this.vz)*k;this.x+=this.vx*dt;this.z+=this.vz*dt;
-    const fl=this.h.ground(this.x,this.z),need=this.leaving?95:Math.max(AIR.height,this.over(this.x,this.z)+ROOM+3,this.over(this.x+this.vx*2.4,this.z+this.vz*2.4)+ROOM+3);this.y+=Math.max(-7*dt,Math.min(16*dt,(fl+need-this.y)*dt*1.1));
+    this.vx+=(dx/d*want-this.vx)*k;this.vz+=(dz/d*want-this.vz)*k;// a tower ahead it isn't above yet: it holds back and climbs first
+    if(!this.leaving)for(const q of [1,2]){const top=this.over(this.x+this.vx*q,this.z+this.vz*q);if(top&&this.y<top+4){const b=1-Math.min(1,dt*2.6);this.vx*=b;this.vz*=b;break;}}
+    this.x+=this.vx*dt;this.z+=this.vz*dt;
+    const fl=this.h.ground(this.x,this.z),need=this.leaving?95:Math.max(AIR.height,...[0,.8,1.6,2.4,3.4].map(q=>this.over(this.x+this.vx*q,this.z+this.vz*q)+ROOM+3));this.y+=Math.max(-7*dt,Math.min(16*dt,(fl+need-this.y)*dt*1.1));
     const look=this.leaving?Math.atan2(this.vx,this.vz):Math.atan2(T.x-this.x,T.z-this.z);let q=look-this.yaw;q=Math.atan2(Math.sin(q),Math.cos(q));this.yaw+=q*(1-Math.exp(-dt*1.3));
     // it leans the way it is being pushed
     const ax=(this.vx-ox)/Math.max(dt,.001),az=(this.vz-oz)/Math.max(dt,.001),s=Math.sin(this.yaw),c=Math.cos(this.yaw),fw=this.vx*s+this.vz*c,sd=this.vx*c-this.vz*s;this.pitch+=(Math.max(-.3,Math.min(.3,fw*.011+(ax*s+az*c)*.02))-this.pitch)*k;this.bank+=(Math.max(-.4,Math.min(.4,-(sd*.014+(ax*c-az*s)*.02)))-this.bank)*k;
