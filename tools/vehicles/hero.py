@@ -516,9 +516,9 @@ class Car:
     def windows(self):
         k = self.cab
         p = k.get('pillar', .075)
-        W = {'front': [soft([(-.93, .2), (.93, .2), (.9, .93), (-.9, .93)], .1)]}
+        W = {'front': [soft(k.get('frontwin', [(-.9, .2), (.9, .2), (.85, .92), (-.85, .92)]), .1)]}
         if k.get('back', True):
-            W['rear'] = [soft(k.get('rearwin', [(-.86, .26), (.86, .26), (.8, .9), (-.8, .9)]), .12)]
+            W['rear'] = [soft(k.get('rearwin', [(-.82, .26), (.82, .26), (.77, .9), (-.77, .9)]), .12)]
         W['side'] = [soft(q, k.get('wsoft', .12)) for q in k['side']]
         return W
 
@@ -533,7 +533,7 @@ class Car:
         for f, polys in W.items():
             for face in (('left', 'right') if f == 'side' else (f,)):
                 for q in polys:
-                    cuts.append(K.plug(face, q, .06, .16, M['rubber'], rings=3))
+                    cuts.append(K.plug(face, q, .06, .11, M['rubber'], rings=3))
         shell = cut(shell, cuts)
         if k.get('open'):        # a convertible: only the windscreen frame stays
             yc = -self.L / 2 + k['open']

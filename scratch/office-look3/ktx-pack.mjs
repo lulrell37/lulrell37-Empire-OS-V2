@@ -19,10 +19,10 @@ export async function ktxPack(dir='dist/city'){
   for(const [k,v] of Object.entries(pack)){if(!/\.(glb|gltf)$/.test(v))continue;const j=jsonOf(fs.readFileSync(dir+'/'+v)),at=i=>{const s=(j.textures||[])[i]&&(j.images||[])[j.textures[i].source];if(!s||!s.uri)return null;
       return /^assets\//.test(s.uri)?s.uri:path.posix.join(path.posix.dirname(k),decodeURI(s.uri));};
     for(const mt of j.materials||[])for(const t of [(mt.pbrMetallicRoughness||{}).baseColorTexture,mt.emissiveTexture]){const p=t&&at(t.index);if(p){colour.add(p);if((j.skins||[]).length)person.add(p);}}}
-  const todo=[];for(const [k,v] of Object.entries(pack)){if(!/\.(jpe?g|png|webp)$/.test(v)||k.includes('@')||person.has(k)||!/^assets\/(tex|ph|city)\//.test(k)||/impostor/.test(k))continue;
-    const flip=/^assets\/city\/(surf|facade)\//.test(k);   // pbr.js photos are drawn bottom-up, glTF ones top-down
-    if(flip&&!/(color|normal|rough|metal|emission)\.(jpg|png|webp)$/.test(k))continue;
-    const srgb=flip?/(color|emission)\./.test(k):colour.has(k);todo.push({k,src:dir+'/'+v,id:path.basename(v).replace(/\..*/,'')+(flip?'f':'')+(srgb?'s':'l'),flip,srgb});}
+  const todo=[];for(const [k,v] of Object.entries(pack)){if(!/\.(jpe?g|png|webp)$/.test(v)||k.includes('@')||person.has(k)||!/^assets\/(tex|ph|city)\//.test(k))continue;
+    const tree=/^assets\/city\/impostor\//.test(k),flip=tree||/^assets\/city\/(surf|facade)\//.test(k);   // pbr.js photos are drawn bottom-up, glTF ones top-down
+    if(flip&&!tree&&!/(color|normal|rough|metal|emission)\.(jpg|png|webp)$/.test(k))continue;
+    const srgb=tree||(flip?/(color|emission)\./.test(k):colour.has(k));todo.push({k,src:dir+'/'+v,id:path.basename(v).replace(/\..*/,'')+(flip?'f':'')+(srgb?'s':'l'),flip,srgb});}
   let made=0,small=0,bytes=0,fail=[];const by=new Map();for(const t of todo)(by.get(t.id)||by.set(t.id,[]).get(t.id)).push(t);
   const q=[...by.values()];await Promise.all(Array.from({length:JOBS},async()=>{let g;while((g=q.shift())){const t=g[0],out=CACHE+'/'+t.id+'.ktx2';try{
     if(!fs.existsSync(out)&&!fs.existsSync(out+'.small')){const im=sharp(t.src),md=await im.metadata();

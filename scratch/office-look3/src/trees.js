@@ -4,6 +4,7 @@
 // two nearest), so walking round a tree turns it the way the real one would. One draw call per species (instanced), shadows included.
 // world.js / kit.js call plant() where they used to build a cone tree; plant() returns false when the bake isn't in this build,
 // and the caller draws the old cone tree instead. buildTrees(scene) adds them all once the world is built.
+import {hasKtx,loadKtx,wear,photo} from './ktx.js';
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
 import {url,manager,fetchBuf,track} from './stream.js';import {loadParts,unloadParts} from './homeModels.js';
@@ -90,10 +91,12 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
 // height reference: a tree planted at h is h tall (meta.height); a shrub at h is h wide (they're spread, not height)
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
 
+// a species' picture, in the graphics chip's own form where the build has one (2026-12-25): a quarter of the 22 MB each took, and no decoded copy beside it
+async function picture(p){const d=hasKtx(p)?await loadKtx(p):null;if(!d)return new THREE.TextureLoader(manager).loadAsync(p);const t=new THREE.Texture(photo(d));wear(t,d);t.needsUpdate=true;return t;}
 const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on screen yet)}
 const mats=new Map();
 const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
-      const map=await new THREE.TextureLoader(manager).loadAsync(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
+      const map=await picture(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(1.7,1.7,1.6),alphaTest:.5,roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
 // an area's tree pictures (16 MB each in memory) are fetched the first time he is there, not for the whole map at the start (2026-12-23)
