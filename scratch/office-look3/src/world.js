@@ -116,7 +116,7 @@ export function buildWorld(scene,mobile,quality=1){
     const y=kind==='street'?LAND_Y:LAND_Y+.05;
     if(kind==='median')plantOne(ROYAL,x,z,12.5,y)||plantOne(PALMS,x,z,10.5,y);
     else if(kind==='medianShrub')plantOne(SHRUBS,x,z,1.3+h*.6,y);   // low tropical planting between the palms
-    else if(kind==='centre')plantOne(ROYAL,x,z,15,y);
+    else if(kind==='centre'){if(!(Math.abs(x)<150&&z>0&&z<77))plantOne(ROYAL,x,z,15,y);}   // downtown's has the fountain (downtownPlan.js)
     else if(kind==='island')plantOne(PALMS,x,z,10+h*2.5,y);
     // half the streets have shade trees, one kind to a street, the others their palms (2026-12-25: it was palms and nothing else)
     else if(z<25&&x>-199&&x<199&&z>-199&&streetKind(x,z)){if(h<.86)plantOne([streetKind(x,z)],x,z,7.6+h*1.8,y);}

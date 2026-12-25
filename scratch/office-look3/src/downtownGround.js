@@ -27,12 +27,20 @@ export function buildDowntownGround(scene){
   add(lawn,surface('lawn',{color:0xe2ecd2}),'dt-lawn');{const m=surface('concrete',{envMapIntensity:.4,color:new THREE.Color(.62,.60,.57)});m.side=THREE.DoubleSide;add(st,m,'dt-edging');}
   water(scene);strings(scene);mural(scene);}
 // the falling water: two sheets of threads running down at different speeds over the wet slate, foam where it lands, the trough below
-function water(scene){if(!DT.waters.length)return;const S=256,cv=document.createElement('canvas');cv.width=S;cv.height=S;const g=cv.getContext('2d');g.clearRect(0,0,S,S);let k=7;const r=()=>(k=(k*16807)%2147483647)/2147483647;
+function water(scene){if(!DT.waters.length&&!DT.fountains.length)return;const S=256,cv=document.createElement('canvas');cv.width=S;cv.height=S;const g=cv.getContext('2d');g.clearRect(0,0,S,S);let k=7;const r=()=>(k=(k*16807)%2147483647)/2147483647;
   for(let i=0;i<620;i++){const x=r()*S,y=r()*S,h=18+r()*90,w=.5+r()*1.7,a=.10+r()*.42;for(const dy of [0,-S]){const q=g.createLinearGradient(0,y+dy,0,y+dy+h);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(.6,`rgba(245,250,252,${a})`);q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(x,y+dy,w,h);}}
   const mk=(rx,ry)=>{const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
   const sheet=new Batch(),foam=new Batch(),pool=new Batch();
   for(const w of DT.waters){const q=(b,a0,a1,z0,y0,z1,y1,u=1)=>{const A=spin(w,a0,z0),B=spin(w,a1,z0),C=spin(w,a1,z1),D=spin(w,a0,z1),n=[Math.sin(w.yaw),Math.cos(w.yaw)],up=Math.abs(z1-z0)>Math.abs(y1-y0);b.quad([A[0],Y+y0,A[1]],[B[0],Y+y0,B[1]],[C[0],Y+y1,C[1]],[D[0],Y+y1,D[1]],up?0:n[0],up?1:0,up?0:n[1],0,0,u,1,WHITE);};
     q(sheet,-3.27,3.27,-.10,.3,-.16,3.2,3);q(foam,-3.27,3.27,.02,.33,-.14,.62,4);q(pool,-3.3,3.3,.56,.33,-.2,.33,3);}
+  // the fountain: two curtains off the lips of the bowls, bowls and basin full, white water where it lands, eight jets leaning in and four spouts
+  for(const f of DT.fountains){const P=(a,r,y)=>[f.x+Math.cos(a)*r,f.y+y,f.z+Math.sin(a)*r],n=64,
+      round=(b,r0,y0,r1,y1,v0,v1,rep,up)=>{for(let i=0;i<n;i++){const a=i/n*6.28318,c=(i+1)/n*6.28318,m=(a+c)/2;b.quad(P(a,r0,y0),P(c,r0,y0),P(c,r1,y1),P(a,r1,y1),up?0:Math.cos(m),up?1:0,up?0:Math.sin(m),i/n*rep,v0,(i+1)/n*rep,v1,WHITE);}},
+      fall=(r0,y0,r1,y1,rep)=>{const K=5;for(let k=0;k<K;k++){const t=k/K,u=(k+1)/K,at=q=>[r0+(r1-r0)*q,y0+(y1-y0)*q*q];const A=at(t),B=at(u);round(sheet,B[0],B[1],A[0],A[1],1-u,1-t,rep);}},
+      jet=(a,r0,y0,r1,y1,top,w)=>{const K=9,p=q=>{const y=y0+(y1-y0)*q+4*top*q*(1-q);return [r0+(r1-r0)*q,y];};for(let k=0;k<K;k++){const A=p(k/K),B=p((k+1)/K),c=Math.cos(a),s=Math.sin(a),e=w*(1+k*.12);for(const [ex,ey,ez] of [[-s*e,0,c*e],[c*e*.6,e*.6,s*e*.6]]){const o=(q,d)=>{const v=P(a,q[0],q[1]);return [v[0]+ex*d,v[1]+ey*d,v[2]+ez*d];};for(const b of [sheet,foam])b.quad(o(B,-1),o(B,1),o(A,1),o(A,-1),-s,.3,c,0,1-(k+1)/K,.12,1-k/K,WHITE);}}};
+    fall(2.01,2.505,2.42,.54,5);fall(1.115,4.03,1.36,2.48,3);round(pool,4.07,.52,.6,.52,0,1,8,1);round(pool,1.88,2.47,.4,2.47,0,1,5,1);round(pool,1.03,3.995,.18,3.995,0,1,3,1);
+    round(foam,2.78,.535,2.12,.535,0,1,7,1);round(foam,1.6,2.485,1.15,2.485,0,1,4,1);
+    for(let k=0;k<8;k++)jet((k+.5)*Math.PI/4,3.62,.5,2.75,.52,.95,.035);for(let k=0;k<4;k++)jet(-(2*k+.5)*Math.PI/4,1.02,1.25,1.75,.53,.10,.045);}
   const T=[mk(1,.9),mk(1.7,.6),mk(2,.25)],M=t=>new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.25,envMapIntensity:.7,side:THREE.DoubleSide});
   const add=(b,m,n,o)=>{const q=new THREE.Mesh(b.geo(),m);q.name=n;q.renderOrder=o;q.receiveShadow=true;scene.add(q);return q;};
   const a=add(sheet,M(T[0]),'dt-water',3);add(sheet,Object.assign(M(T[1]),{opacity:.8}),'dt-water2',4);add(foam,M(T[2]),'dt-foam',5);

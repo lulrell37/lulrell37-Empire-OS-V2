@@ -347,8 +347,72 @@ def dt_post():
     return K.bake(P), 'a bollard light', ORIGIN
 
 
-B = {'dt_bed': bed(5.6, 2.0, 4), 'dt_beds': bed(2.8, 1.7, 7), 'dt_grate': dt_grate, 'dt_cafe': dt_cafe, 'dt_parasol': dt_parasol, 'dt_water': dt_water, 'dt_bowl': dt_bowl, 'dt_kiosk': dt_kiosk, 'dt_post': dt_post}
-VIEWS = {'dt_bed': [((2.4, -4.6, 1.7), (0, 0, .45), 30)], 'dt_beds': [((1.6, -3.2, 1.6), (0, 0, .45), 32)], 'dt_grate': [((.6, -1.6, 1.5), (0, 0, 0), 35)], 'dt_cafe': [((1.3, -2.6, 1.6), (0, 0, .4), 35)],
+def dt_fountain():
+    """the roundabout's centrepiece, 12.6 m across: a ring of yellow flowers, a granite basin with a seat-wide rim, a panelled pedestal with bronze shells, two bowls
+    one over the other and a bronze bud. Looked at first: the fountain in Coral Gables' De Soto circle (a pedestal, flowers all round, lit at night); the design is ours.
+    The water is the game's (downtownGround.js fountain): rims at r 2.02 z 2.50 and r 1.12 z 4.02, the pool at z .52"""
+    ST.by.clear()
+    M, P, r = F.Lazy(), [], random.Random(31)
+    b = lambda m, s, l, rot=None, bv=.012: P.append(at(C.rbox('b', s, (0, 0, 0), M[m], bev=bv, segs=2), l, rot))
+    # the flower ring: a low kerb, earth, three rows of planting
+    P.append(turned(M, 'gran', [(6.02, 0), (6.30, 0), (6.30, .24), (6.27, .27), (6.05, .27), (6.02, .24), (6.02, .10)], segs=128))
+    P.append(turned(M, 'earth', [(4.62, .20), (5.3, .25), (6.03, .19)], segs=96))
+    pts = []
+    for i in range(1500):
+        a, d = r.random() * TAU, math.sqrt(r.uniform(4.75 ** 2, 5.95 ** 2)); q = 1 - abs(d - 5.35) / .62
+        pts.append((d * math.cos(a), d * math.sin(a), .20, .10 + .20 * q))
+    leaves(M, P, pts, r, .085, 4)
+    blooms(M, P, [(x + r.gauss(0, .04), y + r.gauss(0, .04), z + h + r.uniform(.01, .07)) for x, y, z, h in pts for _ in range(2)], 'pet_y', r, .042)
+    # the basin: a plinth step, a bowed wall, a wide rounded rim, the floor dark so the water reads deep
+    P.append(turned(M, 'gran', [(4.62, 0), (4.62, .12), (4.56, .15), (4.44, .16), (4.40, .22), (4.44, .34), (4.50, .46), (4.52, .50), (4.60, .52), (4.64, .56), (4.64, .60), (4.60, .635), (4.10, .635), (4.06, .60), (4.06, .20)], segs=144))
+    P.append(turned(M, 'grand', [(4.08, .20), (1.2, .20)], segs=96))
+    for k in range(24):                                              # the joints of the rim's stones
+        a = TAU * k / 24
+        b('grand', (.56, .008, .004), (4.35 * math.cos(a), 4.35 * math.sin(a), .636), RZ(math.degrees(a)), 0)
+    for k in range(16):                                              # lights in the floor, under the falling water
+        a = TAU * (k + .5) / 16; q = 2.15 if k % 2 else 3.35
+        P.append(turned(M, 'iron', [(0, .20), (.12, .20), (.12, .25), (.095, .26)], (q * math.cos(a), q * math.sin(a), 0), segs=20))
+        P.append(turned(M, 'lit', [(0, .262), (.092, .262)], (q * math.cos(a), q * math.sin(a), 0), segs=20))
+    # the pedestal: eight sides, sunk panels, a shell of bronze on every other one
+    oct_ = lambda R, z0, z1, m='gran': P.append(turned(M, m, [(0, z0), (R, z0), (R, z1), (0, z1)], segs=8))
+    P.append(turned(M, 'gran', [(1.42, .20), (1.42, .58), (1.36, .64), (1.22, .68), (1.10, .78)], segs=8))
+    P.append(turned(M, 'gran', [(1.02, .76), (.94, .82), (.90, 1.92), (.98, 1.98), (1.10, 2.02), (1.10, 2.08), (.80, 2.12)], segs=8))
+    for k in range(8):
+        a = TAU * (k + .5) / 8; q = .845
+        rot = RZ(math.degrees(a) + 90)
+        for s in (-1, 1):
+            b('gran', (.045, .05, .90), (q * math.cos(a) - s * .27 * math.sin(a), q * math.sin(a) + s * .27 * math.cos(a), 1.36), rot, .01)
+        for z in (.93, 1.79):
+            b('gran', (.585, .05, .045), (q * math.cos(a), q * math.sin(a), z), rot, .01)
+        if k % 2 == 0:                                               # a scallop: thirteen ribs opening from the hinge, the spout below
+            for j in range(13):
+                t = (j - 6) / 6 * 1.15; l = .25 - .035 * abs(j - 6) / 6
+                dx, dz = math.sin(t) * l, math.cos(t) * l
+                o = lambda u, z, y: ((q + y) * math.cos(a) - u * math.sin(a), (q + y) * math.sin(a) + u * math.cos(a), z)
+                P.append(pipe(M, 'bronze', [o(0, 1.30, .03), o(dx * .5, 1.30 + dz * .5, .085), o(dx, 1.30 + dz, .05)], .017))
+            P.append(pipe(M, 'bronze', [((q + .02) * math.cos(a), (q + .02) * math.sin(a), 1.27), ((q + .16) * math.cos(a), (q + .16) * math.sin(a), 1.25)], .032))
+    # the bowls: gadrooned underneath, thin at the lip
+    def bowl(R, z, rise, n):
+        prof = [(.30 * R, z), (.42 * R, z + .04), (.66 * R, z + rise * .34), (.88 * R, z + rise * .74), (.97 * R, z + rise * .93)]
+        P.append(turned(M, 'gran', prof + [(R, z + rise), (R, z + rise + .045), (.985 * R, z + rise + .06), (.93 * R, z + rise + .045), (.88 * R, z + rise - .05), (.5 * R, z + rise * .42 + .06), (0, z + rise * .36 + .06)], segs=96))
+        for k in range(n):
+            a = TAU * k / n
+            P.append(pipe(M, 'gran', [(d * math.cos(a), d * math.sin(a), h - .012) for d, h in prof[1:]], .045 * R / 2 + .012))
+    bowl(2.0, 2.06, .40, 32)
+    P.append(turned(M, 'gran', [(.46, 2.24), (.46, 2.62), (.40, 2.68), (.28, 2.76), (.23, 2.95), (.21, 3.2), (.24, 3.42), (.33, 3.52), (.40, 3.56), (.40, 3.62), (.30, 3.66)], segs=40))
+    for k in range(10):
+        a = TAU * k / 10
+        P.append(pipe(M, 'bronze', [(q * math.cos(a), q * math.sin(a), z) for q, z in ((.44, 2.66), (.34, 2.74), (.27, 2.92), (.31, 3.06))], .022))
+    bowl(1.1, 3.62, .36, 24)
+    P.append(turned(M, 'bronze', [(.20, 3.78), (.20, 4.05), (.14, 4.10), (.10, 4.2), (.13, 4.27), (.21, 4.36), (.235, 4.48), (.20, 4.62), (.12, 4.76), (.04, 4.85), (0, 4.87)], segs=32))
+    for k in range(9):
+        a = TAU * k / 9
+        P.append(pipe(M, 'bronze', [(q * math.cos(a + t), q * math.sin(a + t), z) for q, z, t in ((.15, 4.28, 0), (.235, 4.38, .15), (.25, 4.50, .35), (.20, 4.64, .55), (.10, 4.79, .75))], .018))
+    return K.bake(P), 'the fountain on the roundabout', ORIGIN
+
+
+B = {'dt_fountain': dt_fountain, 'dt_bed': bed(5.6, 2.0, 4), 'dt_beds': bed(2.8, 1.7, 7), 'dt_grate': dt_grate, 'dt_cafe': dt_cafe, 'dt_parasol': dt_parasol, 'dt_water': dt_water, 'dt_bowl': dt_bowl, 'dt_kiosk': dt_kiosk, 'dt_post': dt_post}
+VIEWS = {'dt_fountain': [((6.5, -12.5, 3.2), (0, 0, 1.7), 40), ((2.6, -5.4, 1.7), (0, 0, 1.9), 40)], 'dt_bed': [((2.4, -4.6, 1.7), (0, 0, .45), 30)], 'dt_beds': [((1.6, -3.2, 1.6), (0, 0, .45), 32)], 'dt_grate': [((.6, -1.6, 1.5), (0, 0, 0), 35)], 'dt_cafe': [((1.3, -2.6, 1.6), (0, 0, .4), 35)],
          'dt_parasol': [((2.2, -4.4, 1.6), (0, 0, 1.6), 32)], 'dt_water': [((3.4, -8, 1.7), (0, 0, 1.6), 30)], 'dt_bowl': [((.9, -1.9, 1.3), (0, 0, .4), 38)], 'dt_kiosk': [((2.6, -5.2, 1.7), (0, 0, 1.5), 30)], 'dt_post': [((.5, -1.6, 1.1), (0, 0, .5), 38)]}
 
 if __name__ == '__main__':

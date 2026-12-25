@@ -8,12 +8,12 @@ import {lotGap,hash,plant,have,SPREAD,treesPlaced} from './trees.js';
 import {inRS,dressed} from './realStreet.js';
 import {WAYS} from './highways.js';
 const Y=.158,X0=-200,Z0=-200,W=400,H=278,BOX=[-200,-200,200,77.4];
-export const DT={items:[],lights:[],parks:[],waters:[],lawns:[],yards:[],strips:[],strings:[],trees:0,count:{}};
+export const DT={items:[],lights:[],parks:[],waters:[],lawns:[],yards:[],strips:[],strings:[],fountains:[],trees:0,count:{}};
 // half sizes of what stands (across, deep) and how it stops him
-const SIZE={dt_bed:[2.9,1.1],dt_beds:[1.5,.95],dt_cafe:[1.35,1.35],dt_parasol:[.3,.3],dt_water:[4.1,.95],dt_bowl:[.55,.55],dt_kiosk:[1.75,1.35],dt_post:[.13,.13],pz_bench:[.95,.4],pz_bikes:[1.8,.45],pz_bin:[.68,.33],rs_planter:[.7,.7]};
+const SIZE={dt_bed:[2.9,1.1],dt_beds:[1.5,.95],dt_cafe:[1.35,1.35],dt_parasol:[.3,.3],dt_water:[4.1,.95],dt_bowl:[.55,.55],dt_kiosk:[1.75,1.35],dt_post:[.13,.13],dt_fountain:[4.35,4.35],pz_bench:[.95,.4],pz_bikes:[1.8,.45],pz_bin:[.68,.33],rs_planter:[.7,.7]};
 const spin=(x,z,yaw,a,b)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [x+a*c+b*s,z-a*s+b*c];};
 const dist=(p,x,z)=>Math.hypot(p[0]-x,p[1]-z);
-export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items','lights','parks','waters','lawns','yards','strips','strings'])DT[k].length=0;DT.trees=0;
+export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items','lights','parks','waters','lawns','yards','strips','strings','fountains'])DT[k].length=0;DT.trees=0;
   const near=lots.filter(l=>l.x1>X0-20&&l.x0<X0+W+20&&l.z1>Z0-20&&l.z0<Z0+H+20);
   const cells=new Map(),C=16;for(const l of near)for(let i=Math.floor((l.x0-14)/C);i<=Math.floor((l.x1+14)/C);i++)for(let j=Math.floor((l.z0-14)/C);j<=Math.floor((l.z1+14)/C);j++){const k=i+','+j;(cells.get(k)||cells.set(k,[]).get(k)).push(l);}
   const at=(x,z)=>cells.get(Math.floor(x/C)+','+Math.floor(z/C))||[];
@@ -57,6 +57,10 @@ export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items'
     if(kind!==1){const M=[[-w+.35,-d+.4],[w-.35,-d+.4],[w-.35,d-.35],[-w+.35,d-.35]].map(([a,b])=>L(a,b));for(const [a,b] of M)nav.solid(a,b,.07,.07);const E=[[0,2],[1,3],[0,1],[3,2]];DT.strings.push({masts:M,runs:E.map(([a,b])=>[M[a],M[b]])});
       for(const [a,b] of E)for(const t of [.2,.5,.8])DT.lights.push({p:[M[a][0]+(M[b][0]-M[a][0])*t,Y+4.1,M[a][1]+(M[b][1]-M[a][1])*t],i:8.5,R:9,c:[1,.74,.42]});}
     shut(x,z,yaw,w,d,1.5);}
+  // ---- the roundabout's fountain, on its island (world.js leaves the middle palm out), lit from its own floor
+  for(const k of net.nodes)if(k.kind==='ring'&&Math.abs(k.c[0])<150&&k.c[1]>0&&k.c[1]<77&&k.r0>8){const [x,z]=k.c,y=Y+.04;put('dt_fountain',x,z,0,{y});DT.fountains.push({x,y,z});
+    for(let q=0;q<6;q++){const a=q*Math.PI/3;DT.lights.push({p:[x+Math.cos(a)*3.0,y+.95,z+Math.sin(a)*3.0],i:11,R:7,c:[1,.80,.54]});}
+    for(let q=0;q<3;q++){const a=q*Math.PI*2/3;DT.lights.push({p:[x+Math.cos(a)*1.5,y+2.9,z+Math.sin(a)*1.5],i:6,R:5,c:[1,.82,.58]});}}
   // ---- raised beds with a tree, a bench or a light by them
   const beds=[];for(const [g,x,z] of order){if(g<2)break;if(!far(beds,x,z,8.5)||free(x,z)<2)continue;const yaw=facing(x,z);let y=yaw;const o=[yaw,yaw+Math.PI/2].find(q=>fits(x,z,q,3.5,1.6,.1));let id='dt_bed',s=[3.5,1.6];
     if(o==null){const b=[yaw,yaw+Math.PI/2].find(q=>fits(x,z,q,2,1.4,.1));if(b==null)continue;y=b;id='dt_beds';s=[2,1.4];}else y=o;

@@ -2,7 +2,7 @@
 // corner (two floors: the studios down, the offices up; Joaquin le Chien produces there) and the Velvet Crown, his club. The performers wear full stage
 // costumes. Outsides: tools/city/night.py; furniture: tools/interiors/night_in.py (lb…, nl…); what happens in them: nightAct.js. The front is +z in both.
 // Checked by test-venues.mjs, played by test-night.mjs.
-import {walls} from './neighborPlans.js';import {ClubFloor} from './clubIn.js';import {kit} from './dionIn.js';
+import {walls} from './neighborPlans.js';import {ClubFloor} from './clubIn.js';import {kit} from './dionIn.js';import {dress} from './dress.js';
 const PI=Math.PI,E=PI/2,GOLD='#b98f45';
 const r=(id,name,x0,z0,x1,z1,floor,wall,o={})=>({id,name,x0,z0,x1,z1,floor,wall,trim:'#1b1719',crown:false,door:'#241a1c',...o});
 class Hall extends ClubFloor{constructor(R){super(R);this.over=[];}hang(k,x,z,d,yaw=0){this.over.push({key:k,x,z,y:-d,yaw});}}
@@ -62,7 +62,7 @@ export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',f
   F.set(9,-13,'s').p('lbAward1',0,.10,0,1.0);put('xDesk',9,-10.6,0);put('xOChair',9,-11.6,0);blk(9,-10.9,1.95,1.9);use('nldesk',"Dion's desk",9,-10.6,9,-9.4,1.8,.9,1.2);for(const x of [8.2,9.8]){put('nlChair',x,-8.7,PI);blk(x,-8.7,.86,.86);}F.set(12.5,-11.8,'w').p('nlSafe',0,.4);blk(12.05,-11.8,.8,1.0);F.set(6.6,-7,'n').p('nlCams',0,.09,0,1.05);pot(6.0,-12.4);
   put('nlCount',15.8,-10);blk(15.8,-10,2.5,1.3);use('nlcount','The counting table',15.8,-10,15.8,-8.8,2.4,1.2,1.2);F.set(19,-10,'w').p('nlSafe',0,.4);blk(18.5,-10,.85,1.0);F.set(16,-13,'s').p('nlCrates',0,.42);blk(16,-12.55,1.45,.8);
   const w=walls(R,op);for(const q of w.walls)for(const o of q.open||[])if(o.kind!=='window'&&o.w>2.4)o.h=2.9;
-  const plan={name:'crown',title:'The Velvet Crown',cell:.25,floors:[{y:0,h:H,lamps:[[-4,4.3,1.6,46,13,'#ff9a78'],[-4,4.2,-4.2,30,10,'#ff7fa8'],[4.9,3.9,1.6,36,11,'#ffb27a'],[-15.6,3.6,-1.8,18,8,'#ffb468'],[-14.6,3.6,4.6,16,9,'#ff9a78'],[4.2,3.8,6.6,14,8,'#ff9a78'],[15,3.7,3.4,22,9,'#ff9a68'],[0,3.0,10.8,14,8,'#ffc9a0'],[14,2.9,10.7,12,8,'#ffc88a']],rooms:R,walls:w.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:w.lost,spawn:[0,11.4,0],door:[0,12.9,0,0,-.9],moves:(home,X,Z)=>show(home,X,Z,plan)};return plan;}
+  const plan={name:'crown',title:'The Velvet Crown',cell:.25,floors:[{y:0,h:H,lamps:[[-4,4.3,1.6,46,13,'#ff9a78'],[-4,4.2,-4.2,30,10,'#ff7fa8'],[4.9,3.9,1.6,36,11,'#ffb27a'],[-15.6,3.6,-1.8,18,8,'#ffb468'],[-14.6,3.6,4.6,16,9,'#ff9a78'],[4.2,3.8,6.6,14,8,'#ff9a78'],[15,3.7,3.4,22,9,'#ff9a68'],[0,3.0,10.8,14,8,'#ffc9a0'],[14,2.9,10.7,12,8,'#ffc88a']],rooms:R,walls:w.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:w.lost,spawn:[0,11.4,0],door:[0,12.9,0,0,-.9],moves:(home,X,Z)=>show(home,X,Z,plan)};return dress(plan,{floors:[F],seed:4,kinds:{art:'living',kit:'works'},leave:['main','vip','ent','coat','stock','cor','cor2','cash']});}
 // ---------------------------------------------------------------- Lyman Records
 export function labelPlan(){const H=3.8,U=4.1,HU=3.42,W='#d9d2c6',DK='#23262b',o={trim:'#1d1d20',crown:false,door:'#2a2320'},R=(...a)=>({...r(...a.slice(0,8),a[8]||{}),...o}),fr=(fill,rail)=>({style:'frames',fill,rail,step:1.6});
   const st={x:7.7,z:7.6,dir:'n',w:1.4,to:1,steps:20,run:.25,rail:'r',tread:'floor:oak'},v0=st.z-5.05,v1=st.z-1.15,s0=st.x-.8,s1=st.x+.8;
@@ -104,5 +104,5 @@ export function labelPlan(){const H=3.8,U=4.1,HU=3.42,W='#d9d2c6',DK='#23262b',o
   const uo=[['d',-7.4,c1,1.1],['D',0,c1,1.8],['a',7.7,c1,1.6],['d',10.2,c1,1],['d',-5,c0,1.1],['d',.4,c0,1],['d',5.2,c0,.95],['d',8.2,c0,.95],['d',11.2,c0,1]];
   for(const x of [-13,-10.5,-8,-4,-1.35,1.35,4,11,13.4])uo.push(['w',x,9,1.7,.7,2.75]);uo.push(['w',7.7,9,1.4,.7,2.75]);
   const a=walls(g,go),b=walls(u,uo);
-  return {name:'label',title:'Lyman Records',cell:.25,floors:[{y:0,h:H,rooms:g,walls:a.walls,stairs:[st],items:G.items,over:G.over,blocks:G.blocks,uses:G.uses},{y:U,h:HU,rooms:u,walls:b.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:[...a.lost,...b.lost],spawn:[0,7.4,0],door:[0,8.9,0,0,-.9]};}
+  return dress({name:'label',title:'Lyman Records',cell:.25,floors:[{y:0,h:H,rooms:g,walls:a.walls,stairs:[st],items:G.items,over:G.over,blocks:G.blocks,uses:G.uses},{y:U,h:HU,rooms:u,walls:b.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:[...a.lost,...b.lost],spawn:[0,7.4,0],door:[0,8.9,0,0,-.9]},{floors:[G,F],seed:5});}
 let show=()=>null;export const setShow=f=>{show=f;};

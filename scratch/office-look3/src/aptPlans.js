@@ -4,7 +4,7 @@
 // test-apts.mjs proves every room and piece can be walked to. The glass is where the model outside has it (tools/city/apts.py). Front = +z, the street.
 import {walls,Floor} from './neighborPlans.js';
 import {facade,kit} from './dionIn.js';
-import {robe} from './stephIn.js';
+import {robe} from './stephIn.js';import {dress} from './dress.js';
 const PI=Math.PI,E=PI/2;
 export {HX,HZ,LOBBY_H,APT_H,APTS,APT_IDS} from './aptSites.js';import {HX,HZ,LOBBY_H,APT_H,APTS,APT_IDS} from './aptSites.js';
 const FC=A=>A.glass.map(f=>({S:{at:HZ,k:f.S},N:{at:-HZ,k:f.N},W:{at:-HX,k:f.W},E:{at:HX,k:f.E}}));
@@ -19,7 +19,7 @@ function home(id,F,extra){const A=APTS[id],fc=FC(A),lost=[];
     const t=f.set(lx,lz,face);t.use('aplift',i?'Elevator: down to the lobby':'Elevator: up to the apartment',0,.05,0,1.1,[-.75,0,.95,.3],0,2.4);
     const ws=facade(i,rs,q.walls,doors,fc,extra.out);for(const d of doors)if(!d.used)lost.push(d);
     return {y:i?A.y:0,h:i?APT_H:LOBBY_H,rooms:rs,walls:ws,stairs:[],items:f.items,blocks:f.blocks,uses:f.uses,rods:f.rods||[]};});
-  return {name:id,title:A.title,cell:.25,floors,lost,spawn:[0,9.2,0],door:[A.door,HZ-.1,0,0,-1.1],bed:extra.bed.slice(0,5),bedBox:extra.bed[5],spots:extra.spots};}
+  return dress({name:id,title:A.title,cell:.25,floors,lost,spawn:[0,9.2,0],door:[A.door,HZ-.1,0,0,-1.1],bed:extra.bed.slice(0,5),bedBox:extra.bed[5],spots:extra.spots},{floors:F.map(q=>q[0]),seed:id.length});}
 // a big bed with nightstands: k piece, d its length, w half its width
 const bigbed=(F,x,z,f,label,{k='bedK',w=1.25,d=2.5,mid=1.38,night='night',lamp='alamp'}={})=>{const q=F.set(x,z,f);q.p(k,0,mid);q.b(-w-.05,0,w+.05,d);for(const v of [-w-.38,w+.38]){q.p(night,v,.36);q.p(lamp,v,.34,0,.58);q.b(v-.3,0,v+.3,.6);}
   const p=F.pt(x,z,f,0,mid),go=F.pt(x,z,f,w+.55,1.5),a=F.pt(x,z,f,-w,0),b=F.pt(x,z,f,w,d);F.uses.push({use:'bed',label,x:p[0],z:p[1],go,box:[Math.min(a[0],b[0]),0,Math.min(a[1],b[1]),Math.max(a[0],b[0]),1.2,Math.max(a[1],b[1])]});F.bedAt={f:F.i};

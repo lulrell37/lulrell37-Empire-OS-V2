@@ -7,7 +7,7 @@ import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js'
 import {Traffic} from './traffic.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
-import {loadParts,unloadParts} from './homeModels.js';
+import {loadParts,unloadParts} from './homeModels.js';import {CarGlow,lensAt} from './carGlow.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const WHITE_C=new THREE.Color(1,1,1);
 import {labelSprite} from './textures.js';
@@ -187,7 +187,7 @@ const VTINY=48,TINYCAR=gl=>tinyUrl(gl);
 export const RIDER=/^(rider|helmet|visor)/;
 export class Cars{
   constructor(scene,count,mobile){this.group=new THREE.Group();this.group.name='traffic';this.group.userData.areaShared=true;scene.add(this.group);
-    this.body=this.lights=this.group;this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
+    this.body=this.lights=this.group;this.glow=new CarGlow(this.group);this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
     this.all=Object.entries(VEH_GLB).map(([id,g])=>{const fam=g.family;const fw=fam&&FAMW[fam]!=null?FAMW[fam]:null;
       const nFam=fam?Object.values(VEH_GLB).filter(x=>x.family===fam).length:1;
       return {id,len:g.size[2],kind:VKIND[id]||(fam==='taxi'?'taxi':fam==='police'?'police':fam==='motorbike'?'bike':(fam==='stepvan'||fam==='cargovan'||fam==='boxtruck')?'delivery':'car'),family:fam||id,
@@ -241,7 +241,7 @@ export class Cars{
         const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):rsLight(turns?wheelMat(p.mat):p.mat),cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
         m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.rider=RIDER.test(p.mat.name);m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
-      d.parts=parts;const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
+      d.parts=parts;{const h=lensAt(parts,'lamp_head'),q=lensAt(parts,'lamp_tail');d.lens={...(h&&{hx:h.x,hy:h.y,hz:h.z}),...(q&&{tx:q.x,ty:q.y,tz:q.z})};}const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
       if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
   // camera position (main.js, every quarter second): traffic is kept full around it; full models near, LODs far
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
@@ -259,6 +259,7 @@ export class Cars{
       if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');c.wee=dd>(c.wee?VTINY-6:VTINY);}
       {const T=this.types[c.type];c.ghost=!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
+    this.glow.update(all.filter(c=>c.vis&&!c.wreckOn&&!c.ghost),cam,this.nightK,c=>this.size(c),t=>this.types[t]&&this.types[t].lens,(this.sim.time*1.6)%1<.5);
     for(const [t,d] of Object.entries(this.types)){const mine=by.get(t)||[],nearOk=!!d.near;
       for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',mine.filter(c=>!(nearOk&&c.near)&&!(d.tiny&&c.wee))],['tiny',mine.filter(c=>c.wee&&!(nearOk&&c.near))]]){const ms=d[kind];if(!ms)continue;const list1=list0.slice(0,this.cap),bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
         for(const m of ms){const list=m.userData.rider?bare:list1;const key=m.userData.paint,L=m.userData.local;m.count=list.length;

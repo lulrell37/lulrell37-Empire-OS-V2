@@ -5,13 +5,13 @@ import {launch,pageUrl} from './lib.mjs';
 const b=await launch({w:640,h:360});let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
 await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;const wait=ms=>new Promise(r=>setTimeout(r,ms));return JSON.stringify(await (async()=>{${js}})())})()`));
-let r=await J(`const S=g.streetKit();return {counts:S.counts(),signals:g.world.street.signals.length,lamps:g.world.street.lamps.filter(L=>!L.rs).length,stops:g.cars.sim.busStops.length}`);
+let r=await J(`const S=g.streetKit();const P=new Set(S.items.signal_pole.map(i=>i.x+','+i.z)),mast=S.items.street_lamp.filter(i=>P.has(i.x+','+i.z)).length;return {mast,counts:S.counts(),signals:g.world.street.signals.length,lamps:g.world.street.lamps.filter(L=>!L.rs).length,stops:g.cars.sim.busStops.length}`);
 console.log('  ',JSON.stringify(r));
 const c=r.counts;
 ok(c.signal_pole>0&&c.signal_pole===c.signal_arm,`${c.signal_pole} signal poles, each with its mast arm`);
 ok(c.signal_head>=c.signal_pole,`${c.signal_head} signal heads over the lanes`);
 ok(c.ped_head===c.signal_pole,`${c.ped_head} pedestrian heads`);
-ok(c.street_lamp===r.lamps,`${c.street_lamp} lamps on ${r.lamps} lamp spots`);
+ok(r.mast>0&&r.mast<=r.signals&&c.street_lamp===r.lamps+r.mast,`${c.street_lamp} lamps: ${r.lamps} on lamp spots, ${r.mast} on signal masts`);   // the masts carry a lamp too since 2026-12-25
 ok(c.bus_shelter===r.stops&&c.bus_sign===r.stops,`${c.bus_shelter} shelters and signs at ${r.stops} bus stops`);
 // put the camera at a signalled junction in the area he's in and let the near models load
 r=await J(`const S=g.streetKit();const it=S.items.signal_head.find(i=>!S.areaOf||S.areaOf(i.x,i.z)===S.area)||S.items.signal_head[0];
