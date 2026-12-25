@@ -36,15 +36,15 @@ export function araPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ
   {const K=kit(L),{put,blk,use,wall,art,pot,drape}=K;
     put('dnChand',0,4.6,0,.55);put('cxCtable',0,4.6,0,0,{w:1.5});blk(0,4.6,1.5,1.5);put('cvase1',0,4.6,0,.76);
     put('fdDesk',3.7,1.2,-E,0,{w:2.8});blk(3.7,1.2,1.2,2.9);use('hwait','The doorman’s desk',3.7,1.2,2.2,1.2,1.1,2.8,1.2);
-    wall('unSettle',-6,.2,'e',1.96,.6);use('hwait','Bench',-5.6,.2,-4.6,.2,.6,1.9,1);art('mlArt1',-6,2.6,'e',1.5);art('mlArt5',6,4.6,'w',1.5);for(const x of [-5.3,5.3])pot(x,10.2);for(const x of [-5.2,5.2])pot(x,-3.6,'pplant1');
+    wall('unSettle',-6,.2,'e',1.96,.6);use('hwait','Bench',-5.6,.2,-4.6,.2,.6,1.9,1);art('jkArt1',-6,2.6,'e',1.5);art('hframe1',6,4.6,'w',1.5);for(const x of [-5.3,5.3])pot(x,10.2);for(const x of [-5.2,5.2])pot(x,-3.6,'pplant1');
     wall('console',3.6,-7.4,'s',1.4,.42);art('mirror',3.6,-7.4,'s',1.1);wall('console',-3.6,-7.4,'s',1.4,.42);art('mirror',-3.6,-7.4,'s',1.1);
     // the wine lounge
     put('dnRug',-10,6.3);put('unChester',-10,8.3,PI,0,{w:2.4});blk(-10,8.3,2.5,1.1);use('nap','Leather sofa',-10,8.3,-10,7.1,2.4,1,1);put('mtable2',-10,6.2,0,0,{w:1.3});blk(-10,6.2,1.35,.8);seat(K,'unWing','Wing chair',-12.4,5.8,E,.9,.9,-12.4,4.8);seat(K,'unWing','Wing chair',-7.8,5.2,-E,.9,.9,-7.8,4.2);
     wall('mkWine',-14,9.6,'e',.6,.6);wall('mkWine',-14,3.2,'e',.6,.6);wall('unBookwall',-12.2,1.5,'s',3.05,1.1);pot(-6.7,10.3);for(const x of [-13.2,-6.9])drape(x,11,'n');
     // the bar
-    put('dnBar',-10.4,-9.2,0,0);blk(-10.4,-9.3,4.5,2.4);use('clbar','The residents’ bar',-10.4,-9,-10.4,-7.2,4.3,1.8,1.3);for(const [x,z] of [[-12,-3.2],[-8.4,-3.2]]){L.nook(x,z,{t:'rtable2'});}pot(-6.8,-10.3);pot(-13.3,.8);art('mlArt2',-14,-1.4,'e',1.35);
+    put('dnBar',-10.4,-9.2,0,0);blk(-10.4,-9.3,4.5,2.4);use('clbar','The residents’ bar',-10.4,-9,-10.4,-7.2,4.3,1.8,1.3);for(const [x,z] of [[-12,-3.2],[-8.4,-3.2]]){L.nook(x,z,{t:'rtable2'});}pot(-6.8,-10.3);pot(-13.3,.8);art('jkArt2',-14,-1.4,'e',1.35);
     // mail
-    wall('pwLockers',9,3.4,'s',1.9,.6);wall('pwLockers',11.2,3.4,'s',1.9,.6);use('hwait','Your mailbox',9,3.9,9,4.9,1.8,.6,2);wall('mlBench',14,8,'w',1.8,.5).use('mlsit','Bench',0,.25,0,1.1,[-.9,0,.9,.5],0,.7);put('mtable2',10,8.2,0,0,{w:1.4});blk(10,8.2,1.5,.9);pot(13.2,10.2);art('mlArt4',14,5.4,'w',1.4);
+    wall('pwLockers',9,3.4,'s',1.9,.6);wall('pwLockers',11.2,3.4,'s',1.9,.6);use('hwait','Your mailbox',9,3.9,9,4.9,1.8,.6,2);wall('mlBench',14,8,'w',1.8,.5).use('mlsit','Bench',0,.25,0,1.1,[-.9,0,.9,.5],0,.7);put('mtable2',10,8.2,0,0,{w:1.4});blk(10,8.2,1.5,.9);pot(13.2,10.2);art('hframe3',14,5.4,'w',1.4);
     // restroom, gym
     L.toilet(13.2,-1.2,'s');L.toilet(11.6,-1.2,'s');L.sink(9.6,3.4,'n',true);L.towel(7.6,3.4,'n');pot(13.3,2.7,'pplant1',.3);
     for(let k=0;k<3;k++){put('dnTread',8.1+k*1.5,-9.4,PI);blk(8.1+k*1.5,-9.4,1.05,2.05);}use('dntread','Treadmill',8.1,-9.4,8.1,-7.9,1,1.9,1.6);put('dnRack',12.2,-4.2,-E);blk(12.2,-4.2,2.6,2.7);use('dnrack','Power rack',12.2,-4.2,10.4,-4.2,2.4,2.4,2.4);put('dnBike',13,-9.4,PI);blk(13,-9.4,.75,1.4);use('dnbike','Spin bike',13,-9.4,13,-8.2,.7,1.3,1.5);wall('mlWeights',8.4,-1.2,'n',1.9,.6).use('mllift','Dumbbells',0,.3,0,1.3,[-.9,0,.9,.6],0,1.3);}
@@ -64,14 +64,14 @@ export function araPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-HZ
     put('xPiano',-2.4,9.6,.6);blk(-2.4,9.6,2.1,2.1);use('scpiano','Her piano',-2.4,9.6,-2.7,8.0,1.7,1.7,1.4);pot(7.3,10.2);put('xArc',5.2,9.0,-E);blk(5.2,9,.6,.6);for(const x of [-3.0,7.6])drape(x,11,'n');
     // gallery: the fire, the television, paintings
     wall('xFire',4.4,-2.6,'s',2.84,.86).use('mlread','The fire',0,.4,0,1.7,[-1.4,0,1.4,.9],0,1.2);put('xTV',4.4,-2.44,0,1.42);use('tv','TV',4.4,-2.4,4.4,-.7,2.2,.4,2.4,1.3);
-    wall('mcab',-4,0,'e',2.4,.5);art('mlArt2',-4,0,'e',1.4);art('mlArt3',14,-2.2,'w',1.4);pot(13.3,2.1,'pplant1');use('dnview','The skyline',13.6,0,12.6,0,.4,3,2.6);
+    wall('mcab',-4,0,'e',2.4,.5);art('jkArt2',-4,0,'e',1.4);art('jkArt3',14,-2.2,'w',1.4);pot(13.3,2.1,'pplant1');use('dnview','The skyline',13.6,0,12.6,0,.4,3,2.6);
     // dining
     put('jkRug',11,6.6);put('dnDtable',11,6.6,E,0,{w:3.6});blk(11,6.6,2.5,4);use('dndine','The dining table',11,6.6,9.2,6.6,2.2,3.6,1.1);for(const q of [-.9,0,.9])put('mlPend1',11,6.6+q,0,1.95);for(const x of [9.2,13.1])drape(x,11,'n');pot(13.3,3.4);
     // kitchen: black and gold, the island
     U.kitchen(14,-6.8,'w','opfdschb');U.island(8.2,-6.9,'w',{k:'mkIsland',stools:4});wall('mkWine',3,-9.6,'e',.6,.6);wall('mcab',3,-5.2,'e',2.4,.5);put('kcoffee',3.34,-5.2,E,.7);use('coffee','The espresso machine',3.35,-5.2,4.5,-5.2,.5,.6,1.2,.7);pot(3.7,-10.3);pot(12.9,-10.4,'anthurium',.25);
     // office
-    U.desk(-14,-6.8,'e',{k:'unPdesk'});wall('unBookwall',-11.6,-2.6,'n',3.05,1.1);use('mlread','Her books',-11.6,-3.2,-11.6,-4.6,3,1,2.6);wall('jkConsole',-7,-8.6,'w',2,.48);art('mlArt4',-7,-8.6,'w',1.4);seat(K,'unWing','Reading chair',-8.2,-3.8,PI+.6,.9,.9,-8.9,-4.8);pot(-13.3,-10.3);pot(-7.7,-10.3,'pplant1');
-    U.toilet(-6.2,-11,'s');U.sink(-3,-9.4,'w',false);U.towel(-4.4,-11,'s');art('mlArt5',-7,-3.4,'e',1.4);
+    U.desk(-14,-6.8,'e',{k:'unPdesk'});wall('unBookwall',-11.6,-2.6,'n',3.05,1.1);use('mlread','Her books',-11.6,-3.2,-11.6,-4.6,3,1,2.6);wall('jkConsole',-7,-8.6,'w',2,.48);art('hframe3',-7,-8.6,'w',1.4);seat(K,'unWing','Reading chair',-8.2,-3.8,PI+.6,.9,.9,-8.9,-4.8);pot(-13.3,-10.3);pot(-7.7,-10.3,'pplant1');
+    U.toilet(-6.2,-11,'s');U.sink(-3,-9.4,'w',false);U.towel(-4.4,-11,'s');art('hframe1',-7,-3.4,'e',1.4);
     // bathroom: the tub in the middle, a rain shower, two basins
     {const t=U.set(-11.5,.2,'s');t.p('xTub',0,0);t.b(-.95,-.5,.95,.5);U.uses.push({use:'shower',label:'Her bathtub',x:-11.5,z:.2,go:[-11.5,1.3],box:[-12.45,0,-.3,-10.55,.8,.7]});}U.shower(-13.1,-2.6,'s');U.toilet(-9.6,-2.6,'s');U.sink(-14,1.2,'e',false);U.towel(-9,1.2,'w');put('mlPend2',-11.5,.2,0,2.1,{w:.8});
     // dressing room
@@ -90,12 +90,12 @@ export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-H
   l[3]={...l[3],x1:-6};l[4]={...l[4],x0:-6};lo[1]=['a',-3,-3,1.6];lo[2]=null;
   {const K=kit(L),{put,blk,use,wall,art,pot,drape}=K;
     put('dnRug',5.6,6.4,0,0,{w:6});put('stSofa',5.6,8.4,PI);blk(5.6,8.4,3,1.2);use('nap','Lobby sofa',5.6,8.4,5.6,7.1,2.8,1.1,1);put('mtable2',5.6,6.4);blk(5.6,6.4,1.7,.9);seat(K,'xArm','Armchair',2.8,6.2,E,.9,.9,2.8,5.2,'hwait');seat(K,'xArm','Armchair',8.4,6.2,-E,.9,.9,8.4,5.2,'hwait');
-    put('hsReception',2.6,-.6,0,0,{w:3.6});blk(2.6,-.7,3.7,1.4);use('hwait','The front desk',2.6,-.6,2.6,.9,3.5,1.1,1.2);put('dnChand',1.4,3.2,0,.6);for(const [x,z] of [[-5.3,10.2],[9.6,10.2],[-5.3,.2],[9.6,-2.2]])pot(x,z);art('mlArt3',10.4,2.6,'w',1.5);art('mlArt5',-6,1.4,'e',1.5);put('cvase1',3.6,-.6,0,1.05);
-    put('dnSofa',-10,8.9,PI);blk(-10,8.85,4.5,1.6);use('nap','Sofa',-10,8.8,-10,7.4,4.4,1.5,1);put('jkRugpat',-10,6.4);put('dnCtable',-10,6.2);blk(-9.9,6.2,1.9,1.4);wall('unBookwall',-12.3,-1,'s',3.05,1.1);wall('mcab',-7.4,-1,'s',2.4,.5);art('mlArt1',-7.4,-1,'s',1.4);pot(-13.3,10.2);pot(-6.8,3.2,'pplant1');drape(-13.2,11,'n');drape(-6.9,11,'n');
+    put('hsReception',2.6,-.6,0,0,{w:3.6});blk(2.6,-.7,3.7,1.4);use('hwait','The front desk',2.6,-.6,2.6,.9,3.5,1.1,1.2);put('dnChand',1.4,3.2,0,.6);for(const [x,z] of [[-5.3,10.2],[9.6,10.2],[-5.3,.2],[9.6,-2.2]])pot(x,z);art('jkArt3',10.4,2.6,'w',1.5);art('hframe1',-6,1.4,'e',1.5);put('cvase1',3.6,-.6,0,1.05);
+    put('dnSofa',-10,8.9,PI);blk(-10,8.85,4.5,1.6);use('nap','Sofa',-10,8.8,-10,7.4,4.4,1.5,1);put('jkRugpat',-10,6.4);put('dnCtable',-10,6.2);blk(-9.9,6.2,1.9,1.4);wall('unBookwall',-12.3,-1,'s',3.05,1.1);wall('mcab',-7.4,-1,'s',2.4,.5);art('jkArt1',-7.4,-1,'s',1.4);pot(-13.3,10.2);pot(-6.8,3.2,'pplant1');drape(-13.2,11,'n');drape(-6.9,11,'n');
     // the playroom
     put('scSrug',-10,-6);put('mlBigbear',-13,-10,.7);blk(-13,-10,1.2,1.1);use('mlbear','The big bear',-13,-10,-11.8,-9,1.2,1.1,1.6);wall('scCubby',-14,-5,'e',1.94,.5);put('scKtable',-8.4,-8.8);blk(-8.4,-8.8,2.6,2.6);use('hwait','The craft table',-8.4,-8.8,-8.4,-7,1.8,1.7,.8);wall('scEasel',-6,-5.4,'w',.7,.6);wall('mlToys',-10.6,-11,'s',2.8,.6).use('jkcrib','The toy wall',0,.3,0,1.4,[-1.3,0,1.3,.6],0,2.2);put('stPuptoys',-11.6,-3.4);pot(-13.3,-1.7,'pplant1');
     // mail, gym
-    wall('pwLockers',-3.2,-11,'s',1.9,.6);wall('pwLockers',-.9,-11,'s',1.9,.6);wall('pwLockers',1.4,-11,'s',1.9,.6);use('hwait','Your mailbox',-.9,-10.6,-.9,-9.4,1.8,.6,2);wall('mlBench',3,-7.4,'w',1.8,.5);put('mtable2',-3.2,-6.6,E,0,{w:1.4});blk(-3.2,-6.6,.9,1.5);pot(2.3,-3.7);art('mlArt4',-6,-6.5,'e',1.4);
+    wall('pwLockers',-3.2,-11,'s',1.9,.6);wall('pwLockers',-.9,-11,'s',1.9,.6);wall('pwLockers',1.4,-11,'s',1.9,.6);use('hwait','Your mailbox',-.9,-10.6,-.9,-9.4,1.8,.6,2);wall('mlBench',3,-7.4,'w',1.8,.5);put('mtable2',-3.2,-6.6,E,0,{w:1.4});blk(-3.2,-6.6,.9,1.5);pot(2.3,-3.7);art('hframe3',-6,-6.5,'e',1.4);
     for(let k=0;k<3;k++){put('dnTread',4.4+k*1.5,-9.4,PI);blk(4.4+k*1.5,-9.4,1.05,2.05);}use('dntread','Treadmill',4.4,-9.4,4.4,-7.9,1,1.9,1.6);put('dnRack',12.3,-9.2);blk(12.3,-9.3,2.7,2.7);use('dnrack','Power rack',12.3,-9.2,12.3,-7.2,2.4,2.4,2.4);put('dnBike',10,-9.6,PI);blk(10,-9.6,.75,1.4);use('dnbike','Spin bike',10,-9.6,10,-8.2,.7,1.3,1.5);wall('mlWeights',11.6,-3,'n',1.9,.6).use('mllift','Dumbbells',0,.3,0,1.3,[-.9,0,.9,.6],0,1.3);
     L.toilet(14,4,'w');L.sink(12.2,7,'n',false);L.towel(14,5.8,'w');L.desk(14,9,'w',{k:'xDesk'});}
   const u=[r('core','Elevator shaft',10.4,-3,14,3,'sealed',W,closed),r('foyer','Entrance',5,-3,10.4,3,'calacatta',W,{g:'hall',lamp:12}),r('hall','Hall',-14,-1.5,5,1.5,'calacatta',W,{g:'hall',lamp:11}),r('hallb','Hall',-5,1.5,5,3,'calacatta',W,{g:'hall',lamp:false}),r('hallc','Hall',3,-3,5,-1.5,'calacatta',W,{g:'hall',lamp:false}),
@@ -104,7 +104,7 @@ export function kobyPlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX,-H
     r('ens','Their bathroom',-14,1.5,-9.5,5.5,'calacatta','#e6e8e7',{lamp:10}),r('closet','Walk-in closet',-9.5,1.5,-5,5.5,'oak','#e8e6e1',{lamp:9}),r('main','Kobe and India’s bedroom',-14,5.5,-5,11,'carpetw','#d5dadd',{lamp:15,finish:slats('lightoak',{face:[1,0],back:'#3a2c22'})})];
   const uo=[['p',0,3,5],['p',8,3,4],['p',8,-3,3.6],['d',-11.2,-1.5,.95],['d',-6.8,-1.5,.95],['d',-1,-1.5,.95],['d',-12,5.5,.95],['d',-7.2,5.5,.95],['d',-5,8.4,1.05]];let bed;
   {const K=kit(U),{put,blk,use,wall,art,pot,drape}=K;
-    wall('console',10.4,-2.0,'w',1.4,.42);put('mlPend2',7.6,0,0,1.7);pot(9.7,2.3);art('mlArt1',-3.2,-1.5,'s',1.4);art('mlArt3',2.0,-1.5,'s',1.4);wall('mcab',-9.5,1.5,'n',2.4,.4);art('mlArt4',-9.5,1.5,'n',1.35);
+    wall('console',10.4,-2.0,'w',1.4,.42);put('mlPend2',7.6,0,0,1.7);pot(9.7,2.3);art('jkArt1',-3.2,-1.5,'s',1.4);art('jkArt3',2.0,-1.5,'s',1.4);wall('mcab',-9.5,1.5,'n',2.4,.4);art('hframe3',-9.5,1.5,'n',1.35);
     // the living room: white sectional, the TV wall, the table for six by the glass
     {const q=U.set(-5,5.4,'e');q.p('stMedia',0,.26);q.b(-2.2,0,2.2,.52);q.use('tv','The smart wall',0,.3,0,1.6,[-2.2,0,2.2,.55],0,2.7);}U.items.pop();U.blocks.pop();U.uses.pop();
     
@@ -164,7 +164,7 @@ export function deandrePlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX
   const lo=[['p',-2,-7.4,3],['p',4,7.6,3.6],['p',4,-3,2.4],['a',9,1,2]],ld=[['S',-3.8,2.6]];
   {const K=kit(L),{put,blk,use,wall,art,pot,drape}=K;
     put('dnRug',-8.6,5.4);put('unChester',-8.6,7.6,PI,0,{w:2.4});blk(-8.6,7.6,2.5,1.1);use('nap','Leather sofa',-8.6,7.6,-8.6,6.4,2.4,1,1);put('unChester',-11.6,5.2,E);blk(-11.6,5.2,1,2.2);use('hwait','Leather sofa',-11.6,5.2,-10.4,5.2,.9,2,1);put('mtable2',-8.6,5.2);blk(-8.6,5.2,1.7,.9);
-    put('pwBar',-3,-1.6,0,0,{w:3});blk(-3,-1.7,3.1,1.1);use('hwait','The front desk',-3,-1.6,-3,-.1,2.9,.9,1.2);art('mlArt2',-14,-2.8,'e',1.5);art('mlArt4',4,1.2,'w',1.5);for(const z of [-5,0,5])put('pwLamp',-3.4,z,0,2.7);for(const [x,z] of [[-13.2,10.2],[3.2,10.2],[-13.2,2.2],[3.2,-6.6]])pot(x,z);wall('unSettle',4,3.6,'w',1.96,.6);put('stNeonblue',-13.86,.4,E,2.0);
+    put('pwBar',-3,-1.6,0,0,{w:3});blk(-3,-1.7,3.1,1.1);use('hwait','The front desk',-3,-1.6,-3,-.1,2.9,.9,1.2);art('jkArt2',-14,-2.8,'e',1.5);art('hframe3',4,1.2,'w',1.5);for(const z of [-5,0,5])put('pwLamp',-3.4,z,0,2.7);for(const [x,z] of [[-13.2,10.2],[3.2,10.2],[-13.2,2.2],[3.2,-6.6]])pot(x,z);wall('unSettle',4,3.6,'w',1.96,.6);put('stNeonblue',-13.86,.4,E,2.0);
     wall('pwLockers',-6.6,-11,'s',1.9,.6);wall('pwLockers',-4.4,-11,'s',1.9,.6);use('hwait','Your mailbox',-5.5,-10.6,-5.5,-9.4,3,.6,2);for(const x of [0,1,2,3])put('dnBike',x+.1,-10.0,0);blk(1.6,-10,4.2,1.5);
     put('pwBar',11.6,5.2,-E,0,{w:3.6});blk(11.6,5.2,1.1,3.7);wall('pwBackbar',14,5.2,'w',3,.5);use('clbar','The coffee bar',11.6,5.2,10.2,5.2,1,3.5,1.3);put('kcoffee',11.7,6.2,-E,1.08);for(const z of [4,5.2,6.4])put('fdStool',10.6,z,E);for(const [x,z] of [[6.4,3.6],[6.6,9]])L.nook(x,z,{t:'rtable1'});pot(13.2,10.2);pot(4.8,10.3,'pplant1');
     put('dnPool',9,-6.6,E);blk(9,-6.4,1.75,3.1);use('dnpool','Pool table',9,-6.4,7.4,-6.4,1.5,2.9,1);for(const q of [-.7,.7])put('xPend',9,-6.4+q,0,2.2);wall('dnArcade',14,-8.8,'w',.8,.8);wall('dnArcade',14,-7.6,'w',.8,.8);use('dnarcade','Arcade machines',13.6,-8.2,12.4,-8.2,.9,2.2,1.9);put('unFoos',12.2,-3.2,E);blk(12.2,-3.2,1.4,1.7);use('unfoos','Foosball',12.2,-3.2,12.2,-4.9,1.2,1.5,1);wall('pwJuke',5.2,-11,'s',1,.8);wall('mlBench',4,-7.6,'e',1.8,.5);pot(13.2,.2);}
@@ -180,7 +180,7 @@ export function deandrePlan(){const L=new Floor(0,[HX,-HZ,HZ]),U=new Floor(1,[HX
     put('dnRug',-7.4,6.4);put('dnSofa',-7.4,8.8,PI);blk(-7.4,8.75,4.5,1.6);use('nap','The big couch',-7.4,8.7,-7.4,7.3,4.4,1.5,1);put('dnCtable',-7.5,6.2);blk(-7.35,6.15,1.9,1.3);{const q=U.set(1,6.4,'w');q.p('stMedia',0,.26);q.b(-2.6,0,2.6,.52);q.use('tv','The TV wall',0,.3,0,1.6,[-2.4,0,2.4,.55],0,2.7);}seat(K,'jkArm','Red armchair',-3.4,6.4,E,1.05,1.05,-3.4,5.2);seat(K,'xArm','Armchair',-11.2,6.4,E,.95,.95,-11.2,5.3);put('xArc',-10.4,9,E);blk(-10.4,9,.6,.6);pot(-13.3,10.3);pot(.3,10.3);pot(-13.3,2.4,'pplant1');
     U.dining(-6.6,-.4,'x',{n:3});use('dndine','The dining table',-6.6,-.4,-6.6,-1.9,2.4,1.5,1.1);
     U.kitchen(-3.6,-11,'s','opfdbschb');U.island(-3.6,-6.8,'s',{k:'mkIsland',stools:4});wall('jkConsole',1,-5,'w',2,.48);put('jkCoffee',.7,-5,-E,.78);use('coffee','Coffee maker',.7,-5,-.5,-5,.5,.5,1.2,.7);pot(-7.3,-10.3,'pplant1',.3);
-    art('mlArt5',14,0,'w',1.3);
+    art('hframe1',14,0,'w',1.3);
     // his stream room: three screens, the ring light, the mic, foam on the walls, a couch for guests
     put('dnConsole',2.35,6.2,E,0,{w:2.6});blk(2.3,6.2,1.3,2.7);for(const z of [5.5,6.2,6.9])put('monitor',2.2,z,E,.9);put('dnMic',3.0,7.7,-E);blk(3,7.7,.7,.6);put('xOChair',3.7,6.2,-E);use('pc','His streaming setup',2.6,6.2,3.9,6.4,1.6,2.6,1.7);art('dnAcoustic',1,6.2,'e',1.5);art('dnAcoustic',7,8.6,'w',1.4);put('stNeonblue',6.86,3.6,-E,1.7);put('unChester',5.9,8.2,-E);blk(5.9,8.2,1.0,2.2);use('nap','The guests’ couch',5.9,8.2,4.7,8.2,.9,2,1);wall('dnArcade',6.3,1.4,'s',.8,.8);pot(1.7,10.3,'pplant1',.3);drape(6.0,11,'n');
     // their bedroom, bathroom

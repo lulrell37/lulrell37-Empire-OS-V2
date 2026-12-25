@@ -8,7 +8,7 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} f
 import {ECAT} from './estateCatalog.js';
 import {cutaway} from './textures.js';
 import {manager as mgr,whenNear,EAGER,url as packed} from './stream.js';
-import {dye} from './dye.js';import {footOf,touch,underfoot} from './underfoot.js';
+import {dye} from './dye.js';import {silver} from './mirrors.js';import {footOf,touch,underfoot} from './underfoot.js';
 const cache={};
 // Light and full (owner, 2026-12-21: the lag): the Blender-made pieces (estateCatalog.js LIB) come in two versions, and the light one, about
 // a fifth of the triangles and a quarter of the photos, is what stands in a room. The full one is swapped in when the camera is within
@@ -36,7 +36,7 @@ function template(key,light=false){const ck=light?key+'@light':key;if(cache[ck])
     if(key==='xRugO')s.traverse(o=>{const n=o.isMesh&&o.geometry.attributes.normal;if(!n)return;for(let i=0;i<n.count;i++)if(n.getY(i)>.55)n.setXYZ(i,0,1,0);n.needsUpdate=true;});   // its scan's normals lean out from the middle: it shone like a dome
     
     s.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of[].concat(o.material)){if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;cutaway(m,d.part?{}:d.wall?{wall:true}:{prop:true});}});
-    shareTextures(s);   // one copy of each photo texture across every fixture file
+    silver(s,key);shareTextures(s);   // mirrors get the shared glass (mirrors.js); one copy of each photo texture across every fixture file
     const size=new THREE.Box3().setFromObject(s).getSize(new THREE.Vector3());return{s,size};});}
 // place(group, key, x, y, z, yaw, {h|w|d}): bottom-centre at (x, y, z), front (+z in the model) turned by yaw
 // Leaving its area (areas.js) takes the copy out of the scene; coming back puts the same object back (references held elsewhere stay good).

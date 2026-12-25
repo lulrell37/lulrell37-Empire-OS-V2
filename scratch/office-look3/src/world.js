@@ -307,7 +307,7 @@ export function buildWorld(scene,mobile,quality=1){
   // ---------- far skyline & far suburbs ----------
   const clusters=[[540,-760,190],[-1000,200,120],[900,-200,150],[100,-1200,200]];
   const farN=quality<1?.7:1;
-  for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){const x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
+  for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){let x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
       if(Math.abs(x)<200&&z>-200&&z<475)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
       if(x>-1240&&x<-850&&z>-190&&z<200)continue;   // Westgate
       if(x>-610&&x<-262&&z>-330&&z<-70)continue;   // the university
@@ -319,6 +319,8 @@ export function buildWorld(scene,mobile,quality=1){
       if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
       if(riverDist(x,z)<34||wayDist(x,z,null,40)<26||(Math.abs(x)<130&&z>-420&&z<-190)||(x>30&&x<290&&z>-490&&z<-180))continue;   // not in the river, on a highway, or in the way out of downtown
       if(R()>.92*farN)continue;
+      // the park round downtown (cityPark.js): what fell on its lawns stands further out instead (2026-12-25; a tower on bare grass, across the path)
+      if(x>-275&&x<345&&z>-348&&z<34){const at=[[0,-170],[0,-250],[0,-340],[170,0],[230,-90]].map(([a,b])=>[x+a,z+b]).find(([a,b])=>!(a>-275&&a<345&&b>-360&&b<34)&&riverDist(a,b)>34&&wayDist(a,b,null,40)>26&&Math.hypot(a+560,b+435)>300)||[x,z-520];[x,z]=at;}
       (out.far||(out.far=[])).push([x,z]);   // landscape.js keeps its woods off them
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);

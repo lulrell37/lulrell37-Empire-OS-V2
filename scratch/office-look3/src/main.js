@@ -1,3 +1,4 @@
+import {Mirrors} from './mirrors.js';
 import {underRoof} from './chapelLot.js';import {rsLight} from './rsLight.js';
 import {Blades} from './turf.js';
 import {tileWorld} from './tiles.js';import {compact,saved} from './compact.js';import {Harness} from './harness.js';import {ownWear,ownKey} from './ownFit.js';import {QuestPlay} from './questPlay.js';import {GothamPlay,newGotham,W as GOTH_WARDROBE} from './gothamPlay.js';import {CaveSuits,caveTalk} from './caveSuits.js';import {SuitUp,SUIT_OF} from './suitUp.js';import {Cast} from './cast.js';import {BatSpar,BAT_BOUTS} from './batSpar.js';import {SavagePlay,newCastaway} from './savagePlay.js';import * as savagePlan from './savagePlan.js';import {SALLY} from './castle.js';import {questSound} from './horns.js';import {Resume,readResume} from './resume.js';
@@ -1891,6 +1892,7 @@ function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.
 // Everyone on the office floor was drawn, eyelashes and all, while he was down in the street: 70 m up behind the glass, close to half of
 // every picture's separate drawings (measured 2026-12-23: 157 of 378). From the street, or anywhere over 60 m from them, they go on
 // with their day undrawn and unposed; the moment he is up there or near, they are drawn as before.
+const mirrors=new Mirrors(renderer,q.get('q')==='low');
 const farOffice=q.get('farrooms')==='0'?null:new FarRooms(OFFICE_ROOTS),farPent=new FarRooms([homes.tarell.root]);
 let upL=null,upT=0;const _upV=new THREE.Vector3();
 function upstairs(){if(!upL||++upT>240){upT=0;upL=[];const add=(o,d)=>{if(o.userData&&o.userData.setPose){upL.push(o);return;}if(d&&o.isGroup)for(const c of o.children)add(c,d-1);};for(const o of [...OFFICE_ROOTS,...WALKER_ROOTS])add(o,2);}
@@ -1901,7 +1903,7 @@ function render(dt=0.016,snap=false){placeCamera(dt,snap);if(arms&&!arms.view())
   needFliesTick(clock.t);holoTable.tick(dt);if(woo.active){woo.update(dt,wooHeads);if(woo.done()&&wooEnd)wooEnd();}
   if(blades&&!busy)tagsG.visible=P.mode==='city';blades.update(dt,P.mode==='city'&&area!=='savage'&&area!=='marches'&&!!player,P.x,groundY(P.x,P.z),P.z,[player]);
   if(shadowEvery&&!snap){const m=renderer.shadowMap;m.autoUpdate=false;if(shadowN--<=0){m.needsUpdate=true;shadowN=sharp&&sharp.move<=.6?2:1;}}else renderer.shadowMap.autoUpdate=true;
-  split.rest();const up=upstairs();post.render();for(const f of up)f.visible=true;talkTick();}
+  split.rest();const up=upstairs();if(P.mode!=='city'&&!busy)mirrors.tick(scene,camera,[tagsG],snap);post.render();for(const f of up)f.visible=true;talkTick();}
 function talkTick(){
   if(chatFocus){if(talkKeep)talkKeep();if(Math.hypot(chatFocus.x()-P.x,chatFocus.z()-P.z)>16){closeChat();chatFocus=null;chatFrac=0;camera.clearViewOffset();}return;}
   if(!talk.open){if(!chatFrac)talkKeep=null;return;}if(talkKeep)talkKeep();const n=talk.near&&talk.near();if(n&&Math.hypot(n[0]-P.x,n[1]-P.z)>16){talk.close();return;}talk.place();}

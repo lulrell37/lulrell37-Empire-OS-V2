@@ -3224,6 +3224,27 @@
       ]
     }
   },
+  "dt_fountain": {
+    "file": "dt_fountain.glb",
+    "lod": "dt_fountain_lod.glb",
+    "size": [
+      12.6,
+      4.87,
+      12.6
+    ],
+    "triangles": 134360,
+    "lodTriangles": 22959,
+    "bytes": 6185404,
+    "lodBytes": 1668656,
+    "description": "the fountain on the roundabout",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "dt_grate": {
     "file": "dt_grate.glb",
     "lod": "dt_grate_lod.glb",

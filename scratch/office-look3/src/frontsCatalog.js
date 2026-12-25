@@ -2622,6 +2622,25 @@ export const FRONTS_GLB={
   },
   "tris": 11592
  },
+ "dt_fountain": {
+  "url": "assets/models/fronts/dt_fountain.glb",
+  "lod": "assets/models/fronts/dt_fountain_lod.glb",
+  "imp": "assets/models/fronts/dt_fountain_tiny.glb",
+  "tiny": 1,
+  "size": [
+   12.6,
+   4.87,
+   12.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 134360
+ },
  "dt_grate": {
   "url": "assets/models/fronts/dt_grate.glb",
   "lod": "assets/models/fronts/dt_grate_lod.glb",

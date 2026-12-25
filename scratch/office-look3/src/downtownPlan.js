@@ -59,8 +59,8 @@ export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items'
     shut(x,z,yaw,w,d,1.5);}
   // ---- the roundabout's fountain, on its island (world.js leaves the middle palm out), lit from its own floor
   for(const k of net.nodes)if(k.kind==='ring'&&Math.abs(k.c[0])<150&&k.c[1]>0&&k.c[1]<77&&k.r0>8){const [x,z]=k.c,y=Y+.04;put('dt_fountain',x,z,0,{y});DT.fountains.push({x,y,z});
-    for(let q=0;q<6;q++){const a=q*Math.PI/3;DT.lights.push({p:[x+Math.cos(a)*3.0,y+.95,z+Math.sin(a)*3.0],i:11,R:7,c:[1,.80,.54]});}
-    for(let q=0;q<3;q++){const a=q*Math.PI*2/3;DT.lights.push({p:[x+Math.cos(a)*1.5,y+2.9,z+Math.sin(a)*1.5],i:6,R:5,c:[1,.82,.58]});}}
+    for(let q=0;q<6;q++){const a=q*Math.PI/3;DT.lights.push({p:[x+Math.cos(a)*3.0,y+.95,z+Math.sin(a)*3.0],i:4.5,R:6,c:[1,.80,.54]});}
+    for(let q=0;q<3;q++){const a=q*Math.PI*2/3;DT.lights.push({p:[x+Math.cos(a)*1.5,y+2.9,z+Math.sin(a)*1.5],i:2.6,R:4.5,c:[1,.82,.58]});}}
   // ---- raised beds with a tree, a bench or a light by them
   const beds=[];for(const [g,x,z] of order){if(g<2)break;if(!far(beds,x,z,8.5)||free(x,z)<2)continue;const yaw=facing(x,z);let y=yaw;const o=[yaw,yaw+Math.PI/2].find(q=>fits(x,z,q,3.5,1.6,.1));let id='dt_bed',s=[3.5,1.6];
     if(o==null){const b=[yaw,yaw+Math.PI/2].find(q=>fits(x,z,q,2,1.4,.1));if(b==null)continue;y=b;id='dt_beds';s=[2,1.4];}else y=o;

@@ -11,6 +11,7 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-25 night): DOWNTOWN, outside and in, then Westgate mall. One area at a time; people wait
+- **HIS ORDER, 2026-12-25: "dont do insides of homes".** No rooms of the penthouse, apartments or houses, in downtown or any later area. Outsides, and insides of PUBLIC places (clubs, label, office, mall, shops), still count.
 - **New downtown ground plan** (`src/downtownPlan.js`, `src/downtownGround.js`, models `tools/city/downtown.py` = `dt_*`): yards paved block by block, brick kerb strips, pocket
   parks (falling water, cafe tables, umbrellas, bulb strings), raised beds, iron grates, shade trees on half the streets. East Avenue's bare sides are kit fronts; glass mirrors
   the buildings opposite (`wMirror`, windows.js); a street light on every city signal mast.

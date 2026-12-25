@@ -113,7 +113,7 @@ const MATDEF={
   walllight:()=>new THREE.MeshBasicMaterial({color:0xffe9c4,toneMapped:false}),   // a lit strip that belongs to a wall (it drops with it)
 };
 const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
-  marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],clubmarble:['blackmarble',{roughness:.62},1.6],
+  marble:['whitemarble',{roughness:.18},1.6],calacatta:['marbleslab',{roughness:.9,color:0xe4e0da},2.4],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],clubmarble:['blackmarble',{roughness:.62},1.6],
   carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
   checker:['checker',{roughness:.3},2],rubber:['epoxyflake',{roughness:.6,color:0x5c625c},2],
   epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3],
@@ -125,7 +125,7 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   // Westgate Mall (mallIn.js)
   labresin:['terrazzo',{roughness:.2,color:0xe9edf2},.8],labdark:['epoxyflake',{roughness:.42,color:0x6b6d70},2.6],vulcanrug:['carpet',{roughness:1,color:0x4a3f40},1.2],epoxylight:['terrazzo',{roughness:.22,color:0xe9edf2},3.2],toyblue:['carpet',{roughness:1,color:0x58aee0},1.2],taupecarpet:['carpet',{roughness:1,color:0xa8977c},1.2],rosecarpet:['carpet',{roughness:1,color:0xb98d88},1.2],cinemared:['carpet',{roughness:1,color:0x9c3a44},1.2],foodtile:['terrazzo',{roughness:.3,color:0xd9d2c2},2.2],
   roofdeck:['concrete',{roughness:.9,color:0x55585d},2.4],   // a dark sealed roof
-  marblehome:['calacatta',{roughness:.2,color:0xa8a297},1.8],   // white marble indoors: real white marble gives back about half the light, so its veins show and it doesn't glare
+  marblehome:['marbleslab',{roughness:.9,color:0xb4aea4},2.4],   // white marble indoors: real white marble gives back about half the light, so its veins show and it doesn't glare
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
   station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],plumcarpet:['carpet',{roughness:1,color:0x7a3550},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
@@ -214,7 +214,7 @@ export function buildInterior(scene,plan,o={}){
     for(const [a,b,c,d,q] of F.paint||[]){const pc=hex(q);g.box('trim',X(a),fy,Z(b),X(c),fy+.004,Z(d),{faces:'Y',col:()=>pc});}
     // ---- walls
     const wallCol=(r,def)=>hex((r&&r.wall)||def||'#ece7de');
-    for(const W of F.walls||[]){const [ax,az]=W.a,[bx,bz]=W.b,t=W.t||.14,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
+    for(const W of byRoom(F.walls||[],F.rooms)){const [ax,az]=W.a,[bx,bz]=W.b,t=W.t||.14,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
       const ux=(bx-ax)/L,uz=(bz-az)/L,nx=-uz,nz=ux;   // n = the wall's "left" side
       const hgt=W.half?1.05:H;
       // which room is on each side (for its paint colour and whether it gets trim): sampled 0.3 m off the wall's middle
@@ -346,6 +346,13 @@ export function buildInterior(scene,plan,o={}){
 // ---------------------------------------------------------------- pieces
 // a stretch of wall from s0 to s1 (along), y0 to y1, painted colL on the left face and colR on the right; open ends get a
 // rounded plaster end (bullnose) instead of a flat cut
+// one long wall past several rooms is drawn room by room, so each takes its own paint, trim and finish (2026-12-25: the wine room's red ran on through
+// the penthouse's foyer, study and powder room). Never cut inside an opening. The plan's own walls stay whole, for build mode.
+function byRoom(walls,rooms){const out=[];for(const W of walls){if(W.glass||W.rail||W.half||W.l||W.r){out.push(W);continue;}const [ax,az]=W.a,[bx,bz]=W.b,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;const ux=(bx-ax)/L,uz=(bz-az)/L,nx=-uz,nz=ux;
+    const cuts=new Set();for(const r of rooms){const span=ux?[r.x0,r.x1]:[r.z0,r.z1],off=ux?[r.z0,r.z1]:[r.x0,r.x1],o=ux?az:ax;if(Math.abs(ux)>.01&&Math.abs(uz)>.01)continue;if(o<off[0]-.35||o>off[1]+.35)continue;for(const v of span){const s=ux?(v-ax)/ux:(v-az)/uz;if(s>.25&&s<L-.25&&!(W.open||[]).some(p=>Math.abs(p.at-s)<(p.w||.9)/2+.12))cuts.add(+s.toFixed(3));}}
+    const S=[0,...[...cuts].sort((a,b)=>a-b),L],at=s=>[ax+ux*s,az+uz*s];if(S.length===2){out.push(W);continue;}
+    for(let i=0;i<S.length-1;i++)out.push({...W,a:at(S[i]),b:at(S[i+1]),open:(W.open||[]).filter(p=>p.at>=S[i]&&p.at<S[i+1]).map(p=>({...p,at:p.at-S[i]}))});}
+  return out;}
 function wallPiece(g,P,ux,uz,nx,nz,t,s0,s1,y0,y1,colL,colR,startEnd,endEnd){
   s0-=.004;s1+=.004;y1+=.004;   // slices lap a little, sideways and up into the ceiling: edge to edge, a pixel of what is behind showed through
   const q=(side,col)=>{const N=[nx*side,0,nz*side];const a=P(s0,y0,side),b=P(s1,y0,side),c=P(s1,y1,side),d=P(s0,y1,side);g.quad('paint',a,b,c,d,N,[[s0,y0],[s1,y0],[s1,y1],[s0,y1]],col);};

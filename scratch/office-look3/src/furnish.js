@@ -44,7 +44,7 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   put(0, 'xArm', -13.9, -8.4, E + .5); put(0, 'xArc', -14.5, -9.4, E); put(0, 'stable', -13.6, -9.4, 0); put(0, 'goblets', -13.6, -9.4, 0, .7);
   block(0, -14.5, -9, -13.3, -7.8); put(0, 'pplant1', -14.4, -10.4, 0); put(0, 'xRugO', -13.6, -8.6, 0);
   // a bar cabinet against the west wall between the two windows, art above it
-  put(0, 'dshelf', -14.7, -5.1, E); block(0, -15, -5.8, -14.3, -4.4); put(0, 'hframe3', -14.9, -5.1, E, 1.85);
+  put(0, 'dshelf', -14.7, -5.1, E); block(0, -15, -5.8, -14.3, -4.4); put(0, 'hframe3', -14.93, -5.1, E, 2.0);
   put(0, 'calathea', -14.3, -.2, 0); put(0, 'pplant2', 2.2, -10.4, 0); put(0, 'pplant2', -6.2, .45, 0);
   // the grand piano by the skyline glass between the living and dining sides
   put(0, 'xPiano', -4.6, -9.3, S + .55); block(0, -5.7, -10.6, -3.5, -8.0);
@@ -58,7 +58,7 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   for (const dz of [-.8, 0, .8]) { put(0, 'xDChair', -2.35, -5.2 + dz, E); put(0, 'xDChair', -.65, -5.2 + dz, Wd); }
   put(0, 'xDChair', -1.5, -6.85, S); put(0, 'xDChair', -1.5, -3.55, N);
   put(0, 'xPend', -1.5, -5.8, 0, 2.41); put(0, 'xPend', -1.5, -4.6, 0, 2.41); put(0, 'cvase4', -1.5, -5.2, 0, .77);
-  put(0, 'hframe3', -4.2, .88, N, 1.55);   // art on the south wall by the foyer arch
+  put(0, 'hframe3', -4.2, .92, N, 1.2);   // art on the south wall by the foyer arch
 
   // ---- study: his desk facing the room (the computer), a bookcase wall, a reading chair, a plant
   put(0, 'xDesk', -14.55, 4.2, E); block(0, -15, 3.3, -13.6, 5.1); put(0, 'xOChair', -13.4, 4.2, Wd);
@@ -67,8 +67,11 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   put(0, 'xBooks', -14.8, 8.4, E); put(0, 'xBooks', -14.8, 9.7, E); block(0, -15, 7.7, -14.4, 10.4);
   put(0, 'marm', -10.3, 9.6, Wd - .6); put(0, 'stable', -10.2, 10.5, 0); put(0, 'calathea', -9.6, 1.6, 0);
   // ---- wine room: shelving on two walls, a tasting table with goblets
-  put(0, 'dshelf', -8.6, 3.5, E); put(0, 'dshelf', -7, 1.4, S); block(0, -9, 2, -8.2, 5); block(0, -8, 1, -6, 1.8);
-  put(0, 'rtable2', -6.9, 4.1, 0); put(0, 'goblets', -6.9, 4.1, 0, .76); block(0, -7.4, 3.6, -6.4, 4.6);
+  // (the cellar wall, tools/interiors/pent_in.py: bays of walnut racking down the west wall and either side of a cabinet on the north)
+  for (const z of [1.7, 2.9, 4.1, 5.3]) put(0, 'ptRack', -8.74, z, E); block(0, -9, 1, -8.45, 6);
+  for (const x of [-7.7, -5.72]) put(0, 'ptRack', x, 1.26, S); put(0, 'mkWine', -6.71, 1.36, S); block(0, -8.4, 1, -5, 1.55);
+  put(0, 'console', -6.9, 5.7, N); put(0, 'cvase1', -7.35, 5.7, 0, .85); put(0, 'goblets', -6.5, 5.7, 0, .85); put(0, 'hframe3', -6.9, 5.92, N, 1.35); block(0, -7.7, 5.4, -6.1, 6);
+  put(0, 'rtable2', -6.9, 3.5, 0); put(0, 'goblets', -6.9, 3.5, 0, .76); block(0, -7.4, 3.0, -6.4, 4.0);
   // ---- foyer: a round table with flowers in the middle, a mirror and a console by the elevator
   put(0, 'rtable1', -1, 5.4, 0); put(0, 'cvase1', -1, 5.4, 0, .76); put(0, 'anthurium', -1.25, 5.25, 0, .76); block(0, -1.6, 4.8, -.4, 6.0);
   put(0, 'stable', -4.5, 9.8, E); put(0, 'mirror', -4.85, 9.8, E, 0, {h: 1.9}); put(0, 'ray', -4.5, 9.8, E, .7);
@@ -94,6 +97,7 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
       k.spot('nap', X(-9.5), Z(-3.4), X(-9.5), Z(-2.3), 'Sofa', [X(-11), 0, Z(-4.2), X(-8), 1.0, Z(-2.6)]);
       // the great room's TV over the fireplace: watched from the sofa
       k.spot('tv', X(-9.5), Z(.55), X(-9.5), Z(-2.2), 'TV', [X(-10.45), 1.4, Z(.3), X(-8.55), 2.5, Z(.95)]);
+      k.spot('unwash', X(10.6), Z(10.3), X(10.6), Z(9.2), 'Washer and dryer', [X(9.8), 0, Z(9.75), X(12), 1.2, Z(10.95)]);
       // the powder room: toilet against the south wall, a sink on the west
       k.room({x0: X(-9), z0: Z(6), x1: X(-5), z1: Z(11), door: {side: 'e', at: Z(8.5)}});   // its doorway, for the walk in (pick.js routeTo)
       k.toilet(X(-8.4), Z(10.5), 'n'); k.sink(X(-8.65), Z(7.2), 'e');
@@ -131,11 +135,15 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
     for (const [dx, dz, yaw] of [[0, -.85, S], [0, .85, N], [-.85, 0, E], [.85, 0, Wd]]) put(0, 'xDChair', 12 + dx, -4.2 + dz, yaw);
     put(0, 'cvase1', 12, -4.2, 0, .76); put(0, 'xPend', 12, -4.2, 0, 2.41); block(0, 11.1, -5.1, 12.9, -3.3);
     put(0, 'calathea', 14.4, -1.6, 0); put(0, 'pplant1', 4.0, -1.6, 0); }
+  // ---- the laundry: washer, dryer and sink under a stone top on the south wall, linen cupboards opposite, a runner between
+  put(0, 'dnLaundry', 11.5, 10.32, N); block(0, 9.75, 9.7, 13.25, 11);
+  for (const x of [10.0, 12.25]) put(0, 'wardrobe', x, 5.42, S, 0, {w: 2.2}); block(0, 8.9, 5, 13.4, 5.95);
+  put(0, 'xRugO', 11.5, 7.9, 0); put(0, 'basket', 13.75, 10.4, 0); put(0, 'basket', 14.3, 9.9, .5);
   // ---- the powder room: a wall-hung toilet look, a single vanity with a round mirror
-  put(0, 'xToilet', -8.4, 10.62, N); put(0, 'xVan1', -8.72, 7.2, E); put(0, 'xMirO', -8.98, 7.2, E);
+  put(0, 'xToilet', -8.4, 10.62, N); put(0, 'xVan1', -8.72, 7.2, E); put(0, 'xMirO', -8.9, 7.2, E, 1.13);
   // ---- the primary bath (level 2): walk-in shower, freestanding tub, double vanity under a lit mirror, towels, toilet
   put(1, 'xShower', -13.78, 9.68, E); put(1, 'xTub', -12.4, 1.6, 0); block(1, -13.4, 1.1, -11.4, 2.1);
-  put(1, 'xVan2', -9.5, 10.72, N); put(1, 'xMirR', -9.5, 10.98, N); put(1, 'xTowel', -14.94, 7.4, E); put(1, 'xToilet', -6.36, 4.2, Wd);
+  put(1, 'xVan2', -9.5, 10.72, N); put(1, 'xMirR', -9.5, 10.9, N, 1.06); put(1, 'xTowel', -14.87, 7.4, E, .58); put(1, 'xToilet', -6.36, 4.2, Wd);
   // media room's TV, cabinet and sofa models (the spots above are their tap points)
   put(0, 'mcab', 11.5, 4.6, N); put(0, 'xTV', 11.5, 4.7, N, 1.15); put(0, 'xBar', 11.5, 4.6, N, .58); put(0, 'xRug', 11.5, 2.4, 0); put(0, 'xSect', 11.5, .9, S); block(0, 10.0, .1, 13.0, 1.7);
   put(0, 'console2', 12.4, 4.5, N, .6); put(0, 'pplant2', 14.4, 4.4, 0);
@@ -144,7 +152,7 @@ export function furnishPenthouse(home, {lazy = false} = {}) {
   // ---- the primary bedroom: the king bed against the west half's north glass, nightstands, a dresser, a chair by the window
   put(1, 'bedK', -8, -9.6, S); block(1, -9.25, -10.9, -6.75, -8.35);
   put(1, 'night', -9.65, -10.5, S); put(1, 'night', -6.35, -10.5, S); put(1, 'aclock', -6.35, -10.5, S, .58); put(1, 'cvase3', -9.65, -10.5, 0, .58);
-  put(1, 'dresser', -13.2, .55, N); block(1, -14.0, .1, -12.4, .95); put(1, 'hframe2', -13.2, .9, N, 1.5); put(1, 'sframe2', -13.6, .5, N, .82);
+  put(1, 'dresser', -13.2, .55, N); block(1, -14.0, .1, -12.4, .95); put(1, 'hframe2', -13.2, .92, N, 1.3); put(1, 'sframe2', -13.6, .5, N, .82);
   put(1, 'marm', -13.6, -9.4, E + .5); put(1, 'stable', -14.3, -8.4, 0); put(1, 'pplant1', -14.4, -.4, 0); put(1, 'basket', -11.2, -10.6, 0);
   // ---- the walk-in closet: wardrobes on both long walls, a chest of drawers in the middle
   for (const z of [2.6, 5.0, 7.4, 9.8]) { put(1, 'wardrobe', -5.55, z, Wd, 0, {w: 2.2}); put(1, 'wardrobe', -1.45, z, E, 0, {w: 2.2}); }

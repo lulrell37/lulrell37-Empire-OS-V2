@@ -34,6 +34,7 @@ materials, modelled detail, light, how full it is, people and faults. "i dont wa
 9. **One area at a time, start to finish.** (owner, 2026-12-25: "Do not jump back and forth, finish an area then [move] on") Outside and inside, graded and
    tested, before the next one is touched. **People wait** ("stop focusing on people. we will fix people later. I need the city done"): no work on bodies, faces,
    hair or clothes until the city's places are done.
+   **No insides of homes** (owner, 2026-12-25: "dont do insides of homes"): penthouse, apartments and houses. Public places' insides still count.
 8. **Nothing is pushed, published, redeployed or built into an APK without his own yes for that one time.** Finished pictures go to Drive › "Claude code".
 
 ## Expo / React Native version

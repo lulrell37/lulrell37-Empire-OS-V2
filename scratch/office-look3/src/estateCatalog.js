@@ -51,8 +51,8 @@ Object.assign(ECAT,{
   shelf1:{url:P('Shelf_01'),fit:{h:1.8}}, tv1:{url:P('Television_01'),fit:{w:1.4}}, fan:{url:P('ceiling_fan'),fit:{w:1.3}}, console2:{url:P('gaming_console'),fit:{w:.3}},
   pplant1:{url:P('potted_plant_01'),fit:{h:1.2}}, pplant2:{url:P('potted_plant_02'),fit:{h:.9}}, cvase1:{url:P('ceramic_vase_01'),fit:{h:.4}},
   cvase3:{url:P('ceramic_vase_03'),fit:{h:.35}}, cvase4:{url:P('ceramic_vase_04'),fit:{h:.5}},
-  ebooks:{url:P('book_encyclopedia_set_01'),fit:{w:.6}}, hframe1:{url:P('hanging_picture_frame_01'),fit:{w:1.0}}, hframe2:{url:P('hanging_picture_frame_02'),fit:{w:.8}},
-  hframe3:{url:P('hanging_picture_frame_03'),fit:{w:1.2}}, sframe2:{url:P('standing_picture_frame_02'),fit:{h:.25}}, wclock:{url:P('wall_clock'),fit:{w:.45}},
+  ebooks:{url:P('book_encyclopedia_set_01'),fit:{w:.6}}, hframe1:{url:'assets/models/interior/pt_photo1.glb',fit:{w:1.0}}, hframe2:{url:'assets/models/interior/pt_photo2.glb',fit:{w:.8}},
+  hframe3:{url:'assets/models/interior/pt_photo3.glb',fit:{w:1.2}}, sframe2:{url:P('standing_picture_frame_02'),fit:{h:.25}}, wclock:{url:P('wall_clock'),fit:{w:.45}},
   aclock:{url:P('alarm_clock_01'),fit:{h:.12}}, ray:{url:P('bronze_ray_statue'),fit:{h:.5}}, whale:{url:P('bronze_whale_statue'),fit:{w:.6}},
   basket:{url:P('wicker_basket_01'),fit:{h:.35}}, planter:{url:P('planter_box_01'),fit:{w:1.0}}, laptop:{url:P('classic_laptop'),fit:{w:.34}},
   calathea:{url:P('calathea_orbifolia_01'),fit:{h:.9}}, anthurium:{url:P('anthurium_botany_01'),fit:{h:.6}}, kettle:{url:P('vintage_electric_kettle'),fit:{h:.25}},
@@ -159,7 +159,7 @@ Object.assign(ECAT, {
   grPalm: LIB('gr_palm', {}), grFig: LIB('gr_fig', {}), grTrough: LIB('gr_trough', {}), grHang: LIB('gr_hang', {}), grBed: LIB('gr_bed', {}),
   // the police precinct (tools/interiors/police.py)
   pdBars: LIB('pd_bars', {w: 3.43}), pdBench: LIB('pd_bench', {w: 1.808}), pdBoard: LIB('pd_board', {w: 2.2}), pdBunk: LIB('pd_bunk', {w: 1.98}), pdCamera: LIB('pd_camera', {w: 0.403}), pdCase: LIB('pd_case', {w: 2.301}), pdChair: LIB('pd_chair', {w: 0.454}), pdCombi: LIB('pd_combi', {w: 0.62}), pdConsole: LIB('pd_console', {w: 1.8}), pdCooler: LIB('pd_cooler', {w: 0.32}), pdCounter: LIB('pd_counter', {w: 9.73}), pdDesk: LIB('pd_desk', {w: 1.608}), pdFiles: LIB('pd_files', {w: 0.932}), pdFlags: LIB('pd_flags', {w: 1.108}), pdGuns: LIB('pd_guns', {w: 1.6}), pdHeight: LIB('pd_height', {w: 1.3}), pdITable: LIB('pd_itable', {w: 1.25}), pdLBench: LIB('pd_lbench', {w: 2.0}), pdLab: LIB('pd_lab', {w: 2.4}), pdLectern: LIB('pd_lectern', {w: 0.64}), pdLock: LIB('pd_lock', {w: 0.915}), pdMap: LIB('pd_map', {w: 1.9}), pdNotice: LIB('pd_notice', {w: 1.5}), pdPrinter: LIB('pd_printer', {w: 0.6}), pdProperty: LIB('pd_property', {w: 2.0}), pdSally: LIB('pd_sally', {w: 1.375}), pdScan: LIB('pd_scan', {w: 0.64}), pdSeal: LIB('pd_seal', {w: 1.252}), pdShelf: LIB('pd_shelf', {w: 2.103}), pdVend: LIB('pd_vend', {w: 0.98}),
-  mkWine: LIB('mk_wine_50', {w: .5}), mkShelf: LIB('mk_shelves_120', {w: 1.2}), mkIsland: LIB('mk_island_300', {w: 3.0}), mkSet: LIB('mk_counter_set', {w: 2.38}),
+  ptRack: LIB('pt_rack', {w: 1.2}), mkWine: LIB('mk_wine_50', {w: .5}), mkShelf: LIB('mk_shelves_120', {w: 1.2}), mkIsland: LIB('mk_island_300', {w: 3.0}), mkSet: LIB('mk_counter_set', {w: 2.38}),
 });
 // hung on a wall: these drop with the walls inside a home (Sims walls cutaway / down) instead of floating
 for (const k of ['jkBrick', 'jkHood', 'jkRecords', 'dnRecords', 'dnJerseys', 'dnAcoustic', 'hsHeadwall', 'hsSign', 'hsXray', 'hsEyechart', 'gLetters', 'gEV', 'gReel', 'gPeg', 'gTyres', 'xMirR', 'xMirO', 'mkHood', 'mkShelf', 'mkUp50', 'mkUp60', 'mkUp80', 'xTowel', 'xmasWreath', 'xCurtain'])

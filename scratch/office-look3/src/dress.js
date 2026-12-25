@@ -21,7 +21,7 @@ function finishFor(kind,r){const w=r.wall||'#e8e4dc',dark=lum(w)<.35,rail=dark?m
   if(kind==='mail')return {style:'flush',fill:mul(w,dark?1.1:.97),low:mul(w,dark?.85:.82),step:1.4};
   return {style:'frames',fill,rail,step:kind==='lobby'?1.8:1.5};}
 // ---- sets against a wall: [width, depth, the most of a run it wants, build(s, n)]. s.p(piece, along, out, turn, height)
-const ART=['jkArt1','mlArt2','unPaint2','jkArt3','mlArt4','unPaint4','jkArt2','mlArt1','unPaint1','mlArt5','unPaint3','mlArt3'],pic=(s,n,y=1.38)=>{const k=ART[n%ART.length];s.p(k,0,/^unPaint/.test(k)?.09:.05,0,y);},small=(s,n,x=0,y=1.75)=>s.p(['hframe1','hframe3'][n%2],x,.04,0,y);
+const ART=['jkArt1','hframe3','unPaint2','jkArt3','hframe1','unPaint4','jkArt2','hframe2','unPaint1','hframe3','unPaint3','hframe1'],pic=(s,n,y=1.38)=>{const k=ART[n%ART.length];s.p(k,0,/^unPaint/.test(k)?.09:.05,0,y);},small=(s,n,x=0,y=1.4)=>s.p(['hframe1','hframe3'][n%2],x,.04,0,y);
 const SETS={
   console:[1.5,.56,(s,n)=>{s.p('console',0,.3);s.p(['cvase4','cvase'][n%2],-.46,.28,0,.85);s.p('ebooks',.2,.26,0,.85);s.p('sframe2',.56,.3,E+.25,.85);pic(s,n);}],
   cabinet:[2.45,.56,(s,n)=>{s.p('mcab',0,.28);s.p('cvase4',-.95,.28,0,.67);s.p('bowl',.1,.28,0,.67);s.p('candles',.85,.28,0,.67);pic(s,n+1);}],
@@ -39,7 +39,7 @@ const SETS={
   weights:[2.0,.56,s=>s.p('mlWeights',0,.27)],glass:[1.0,.3,s=>s.p('mlMirror',0,.14)],bike:[.8,1.4,s=>s.p('dnBike',0,.7)],cooler:[.5,.5,s=>s.p('pdCooler',0,.22)],
   arcade:[1.6,.84,s=>{s.p('dnArcade',-.4,.42);s.p('dnArcade',.4,.42);}],guitars:[2.25,.5,s=>s.p('lbGuitars',0,.24)],records:[3.2,.2,s=>s.p('dnRecords',0,.1,0,1.0)],
   toys:[1.25,.46,s=>s.p('xBooks',0,.22)],basket:[1.2,.95,(s,n)=>{s.p('basket',0,.48);small(s,n);}],
-  bathside:[.9,.5,(s,n)=>{s.p('stable',-.12,.24);s.p('candles',-.12,.24,0,.7,{h:.28});s.p('hframe2',0,.03,0,1.6);}],bathgreen:[.8,1.0,(s,n)=>s.p('calathea',0,.56,n,0,{h:.8})],
+  bathside:[.9,.5,(s,n)=>{s.p('stable',-.12,.24);s.p('candles',-.12,.24,0,.7,{h:.28});s.p('hframe2',0,.03,0,1.3);}],bathgreen:[.8,1.0,(s,n)=>s.p('calathea',0,.56,n,0,{h:.8})],
   art:[2.4,0,(s,n)=>pic(s,n)],lights:[3.4,0,(s,n)=>{pic(s,n);for(const q of [-1.5,1.5])s.p('mlSconce',q,.07,0,1.55);}],little:[1.2,0,(s,n)=>small(s,n)]};
 const LIST={living:['books','chair','cabinet','green','lights','console','arm','shelf','bench'],lobby:['bench','green','console','chair','lights','trough','cabinet','arm'],hall:['console','lights','green','bench','fern'],bed:['dresser','chair','green','bench','lights','books'],
   dining:['cabinet','green','lights','console','fern'],library:['books','globe','chair','specimens','green','cabinet','lights'],kitchen:['fern','little'],works:[],bath:['bathside','bathgreen','little'],gym:['glass','weights','cooler','bike','glass','bench','fern'],
