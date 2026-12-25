@@ -6,7 +6,7 @@
 import {nearestEdge,onRoad,polygonClipping} from './roads.js';
 import {lotGap,hash,plant,have,SPREAD,treesPlaced} from './trees.js';
 import {inRS,dressed} from './realStreet.js';
-import {WAYS} from './highways.js';
+import {WAYS} from './highways.js';import {planPark} from './cityPark.js';
 const Y=.158,X0=-200,Z0=-200,W=400,H=278,BOX=[-200,-200,200,77.4];
 export const DT={items:[],lights:[],parks:[],waters:[],lawns:[],yards:[],strips:[],strings:[],fountains:[],trees:0,count:{}};
 // half sizes of what stands (across, deep) and how it stops him
@@ -84,6 +84,7 @@ export function planDowntown({net,nav,lots,bad,keep=[]}){for(const k of ['items'
   const area=r=>{let a=0;for(let i=0;i<r.length-1;i++)a+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return Math.abs(a/2);};
   for(const p of land)if(area(p[0])>40){let x=0,z=0;for(const q of p[0]){x+=q[0];z+=q[1];}x/=p[0].length;z/=p[0].length;{const i=Math.floor(x-X0);if(z>(shore[Math.max(0,Math.min(W-1,i))]||0)-4&&shore[Math.max(0,Math.min(W-1,i))]<1e8)continue;}DT.yards.push({poly:p,kind:Math.floor(hash(Math.round(x/9),Math.round(z/9),71)*4)%4});}
   DT.strips=DT.strips.map(r=>polygonClipping.difference(r,net.road,RSB)).flat();
+  planPark(DT,nav);
   for(const it of DT.items)DT.count[it.id]=0;for(const it of DT.items)DT.count[it.id]++;
   return DT;}
 // an iron grate round every tree that stands in the pavement (after trees.js has moved them clear of the walls)

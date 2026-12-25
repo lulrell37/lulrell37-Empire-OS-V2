@@ -4,7 +4,7 @@ import {Batch,col} from './util.js';
 import {fillPolys} from './roadmesh.js';
 import {surface} from './pbr.js';
 import {ground} from './kerbs.js';
-import {DT} from './downtownPlan.js';
+import {DT} from './downtownPlan.js';import {buildPark} from './cityPark.js';
 const Y=.158,WHITE=col('#ffffff');
 const spin=(o,a,b)=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw);return [o.x+a*c+b*s,o.z-a*s+b*c];};
 // a strip w wide just inside a ring's edge
@@ -25,7 +25,7 @@ export function buildDowntownGround(scene){
     for(let k=0;k<4;k++){const j=(k+1)%4;fillPolys(st,[[[o[k],o[j],i[j],i[k],o[k]]]],Y+.09,1.6,WHITE);const d=[o[j][0]-o[k][0],o[j][1]-o[k][1]],L=Math.hypot(...d),n=[d[1]/L,-d[0]/L];
       for(const [p,q,s] of [[o[k],o[j],1],[i[j],i[k],-1]])st.quad([p[0],Y,p[1]],[q[0],Y,q[1]],[q[0],Y+.09,q[1]],[p[0],Y+.09,p[1]],n[0]*s,0,n[1]*s,0,0,L/1.6,.06,WHITE);}}
   add(lawn,surface('lawn',{color:0xe2ecd2}),'dt-lawn');{const m=surface('concrete',{envMapIntensity:.4,color:new THREE.Color(.62,.60,.57)});m.side=THREE.DoubleSide;add(st,m,'dt-edging');}
-  water(scene);strings(scene);mural(scene);}
+  water(scene);strings(scene);mural(scene);buildPark(scene);}
 // the falling water: two sheets of threads running down at different speeds over the wet slate, foam where it lands, the trough below
 function water(scene){if(!DT.waters.length&&!DT.fountains.length)return;const S=256,cv=document.createElement('canvas');cv.width=S;cv.height=S;const g=cv.getContext('2d');g.clearRect(0,0,S,S);let k=7;const r=()=>(k=(k*16807)%2147483647)/2147483647;
   for(let i=0;i<620;i++){const x=r()*S,y=r()*S,h=18+r()*90,w=.5+r()*1.7,a=.10+r()*.42;for(const dy of [0,-S]){const q=g.createLinearGradient(0,y+dy,0,y+dy+h);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(.6,`rgba(245,250,252,${a})`);q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(x,y+dy,w,h);}}

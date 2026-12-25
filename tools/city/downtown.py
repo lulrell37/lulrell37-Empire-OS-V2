@@ -375,7 +375,7 @@ def dt_fountain():
         P.append(turned(M, 'lit', [(0, .262), (.092, .262)], (q * math.cos(a), q * math.sin(a), 0), segs=20))
     # the pedestal: eight sides, sunk panels, a shell of bronze on every other one
     oct_ = lambda R, z0, z1, m='gran': P.append(turned(M, m, [(0, z0), (R, z0), (R, z1), (0, z1)], segs=8))
-    P.append(turned(M, 'gran', [(1.42, .20), (1.42, .58), (1.36, .64), (1.22, .68), (1.10, .78)], segs=8))
+    P.append(turned(M, 'gran', [(1.42, .20), (1.42, .58), (1.36, .64), (1.22, .68), (1.10, .78), (.70, .79)], segs=8))
     P.append(turned(M, 'gran', [(1.02, .76), (.94, .82), (.90, 1.92), (.98, 1.98), (1.10, 2.02), (1.10, 2.08), (.80, 2.12)], segs=8))
     for k in range(8):
         a = TAU * (k + .5) / 8; q = .845

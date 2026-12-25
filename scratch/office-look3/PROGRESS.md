@@ -20,7 +20,13 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 - Added since: whole street trees up close (`WHOLE`, trees.js), woods on the bare field north / west / east (`GROVES.city`, landscape.js), painted wall behind the label
   (`mural`), restrooms and the two apartment bases redone (`blind()`, apts.py), leaves drawn from both sides (fronts.js), fewer identical tree tubs (`grates`, downtownPlan.js).
   live.mjs waits for the near trees and sends traffic off the camera. GTA 6 list is in REQUESTS.md: SAVED ONLY, start nothing from it.
-- **Left:** grade, the tests (street, facades, fronts, solid, areas, traffic, venues, night), pictures to Drive, then insides downtown.
+- **Since (local commits b42f911a, 3ebf345a and the next one; NOT all seen in pictures yet):** `src/dress.js` furnishes every room of the four apartments, both clubs and the label and
+  gives walls a finish by kind of room; the penthouse too (`penthouseDress`, furnish.js); the office's toy furniture swapped for modelled pieces (`officeCatalog.js`), real floors, a
+  coffee bar; the roundabout fountain (`dt_fountain`, baked); headlamp glow (`carGlow.js`); a park of gravel paths round the city (`src/cityPark.js`). Mini map fix: the new road
+  photo was not on areaMap.js's list, so the map and waypoints missed most streets. `out/dt/next.sh` = rebuild + outside tour r8 + room tour in8 (`/rooms`, live.mjs).
+  Browser tests on the build before: street 10/11 (stale count, corrected), facades, fronts, solid, areas, traffic, night all pass; open 46/49 (Shore Road out, Wayne Estate Road
+  back, Canyon Bridge out: rerun `node test-open.mjs "shore road,wayne estate,canyon"`); minimap 12/13 (fixed, rerun).
+- **Left:** look at r8 / in8 / the office, fix, grade, rerun the tests (street, facades, fronts, solid, areas, traffic, venues, night), pictures to Drive, then insides downtown.
 
 ## Next step (2026-12-25): THE WHOLE GAME like East Avenue, then lag — HIS ORDER
 His words, after the East Avenue pictures: "looks better. lets go all out all entire game and then i want yu to accomedate for lag anywhere you can. do
