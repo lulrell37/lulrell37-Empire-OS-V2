@@ -68,11 +68,7 @@ export function makeFigure(o){const g=new THREE.Group();const skin=M(o.skin||'#c
   if(o.label){const s=labelSprite(o.label,o.labelColor||'#fff',o.sub||'',o.big?1.0:.55);s.position.y=2.25;g.add(s);g.userData.label=s;}
   return g;}
 
-// ---------- crowd (instanced, two draw calls) ----------
-function crowdGeos(){const b=new Batch(),h=new Batch();const add=(bt,x0,y0,z0,x1,y1,z1,c)=>{const q=(a,bb,cc,d,nx,ny,nz)=>bt.quad(a,bb,cc,d,nx,ny,nz,0,0,1,1,c);
-    q([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],0,0,1);q([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],0,0,-1);q([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],1,0,0);q([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],-1,0,0);q([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],0,1,0);};
-  const dark=col('#2a2a33'),w=col('#ffffff');add(b,-.17,0,-.08,-.03,.85,.08,dark);add(b,.03,0,-.08,.17,.85,.08,dark);add(b,-.22,.85,-.12,.22,1.5,.12,w);add(b,-.31,.85,-.07,-.22,1.4,.07,w);add(b,.22,.85,-.07,.31,1.4,.07,w);
-  add(h,-.12,1.5,-.12,.12,1.74,.12,w);add(h,-.13,1.66,-.13,.13,1.78,.13,col('#2b2018'));return[b.geo(),h.geo()];}
+// ---------- crowd (drawn by crowdFar.js from far, crowdBodies.js near: real bodies, no block figures) ----------
 const NAMES=['Marcus','Dee','Priya','Tomás','Keisha','Owen','Mei','Andre','Sofia','Jamal','Rita','Hank','Zoe','Luis','Nia','Gus','Tasha','Ravi','Ivy','Cal','June','Omar','Bea','Dre','Lena'];
 const KINDS=[
  {job:'hot dog vendor',stay:true,lines:{hi:["Best dogs downtown, boss. Hungry?","Ayy, Mr. Burrus! Dog with everything?"],city:"Business is great since Empire Tower lit up that top floor every night.",tip:"Pro tip: the elevator to the penthouse is that gold door at the Empire Tower, north of the plaza."}},
@@ -95,32 +91,30 @@ export function crowdIdentity(p,where){const job=p.kind.job,[lo,hi]=AGES[job]||[
 const LIE=new THREE.Euler(0,0,0,'YXZ');
 const BEAT=10;
 export class Crowd{
-  constructor(scene,nav,count,mobile){this.nav=nav;this.n=count;const[bg,hg]=crowdGeos();const bm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),hm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7});
-    this.body=new THREE.InstancedMesh(bg,bm,count);this.head=new THREE.InstancedMesh(hg,hm,count);for(const m of[this.body,this.head]){m.frustumCulled=false;m.castShadow=!mobile;scene.add(m);}
+  constructor(scene,nav,count,mobile){this.nav=nav;this.n=count;this.far=null;
     const R=rng(99),shirts=['#d9473a','#3a7bd9','#f2c230','#3aa655','#e07b39','#8e5ac8','#e8e8e8','#222','#e377a0','#4a8f8f'],skins=['#f1c8a0','#d9a273','#b57a52','#8a5a3a','#6b4429'];this.list=[];const d=new THREE.Color();
     for(let i=0;i<count;i++){let x,z,t=0;do{x=-130+R()*260;z=-140+R()*(i%4===0?420:180);t++;}while(!nav.at(x,z)&&t<80);if(i%4===0&&R()<.6){z=100+R()*150;x=-140+R()*280;}
       if(!nav.at(x,z)){const nn=nav.nearest(x,z,40);if(nn){x=nn[0];z=nn[1];}}
       const k=KINDS[i%KINDS.length];const p={i,x,z,yaw:R()*6.28,speed:1.3+R()*.9,path:null,wait:R()*4,stay:!!k.stay,kind:k,name:NAMES[i%NAMES.length],phase:R()*6,talking:0,sx:x,sz:z};this.list.push(p);
-      p.shirt=shirts[Math.floor(R()*shirts.length)];p.skin=skins[Math.floor(R()*skins.length)];this.body.setColorAt(i,d.set(p.shirt));this.head.setColorAt(i,d.set(p.skin));}
+      p.shirt=shirts[Math.floor(R()*shirts.length)];p.skin=skins[Math.floor(R()*skins.length)];}
     this.beat(nav);
-    this.body.instanceColor.needsUpdate=true;this.head.instanceColor.needsUpdate=true;this.m=new THREE.Matrix4();this.q=new THREE.Quaternion();this.R=R;this.tmp=new THREE.Vector3();this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.acc=0;}
+    this.m=new THREE.Matrix4();this.q=new THREE.Quaternion();this.R=R;this.tmp=new THREE.Vector3();this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.acc=0;}
   // the last of them keep to the real-look street, up and down its two pavements (owner, 2026-12-25)
   beat(nav){const L=this.list.slice(-BEAT);L.forEach((p,k)=>{if(k>=BEAT)return;const x=k%3===2?91.95:108.75+(k%2)*.75,z=-60-(k*7.3)%30,n=nav.at(x,z)?[x,z]:nav.nearest(x,z,6);if(!n)return;p.x=p.sx=n[0];p.z=p.sz=n[1];p.stay=false;p.beat=k%3===2?91.95:109.1;p.speed=1.15+(k%4)*.09;p.wait=0;});}
   pickDest(p){if(p.beat){const x=p.beat+(p.beat>100?(this.R()-.5)*1.1:0),z=p.z<-75?-56-this.R()*12:-84-this.R()*12;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}const R=this.R;for(let t=0;t<12;t++){const a=R()*6.28,r=15+R()*70;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
-  update(dt,time){const n=this.nav;for(const p of this.list){
+  update(dt,time){const n=this.nav,far=this.far;if(far)far.begin(dt);for(const p of this.list){
     // hurt (health.js): knocked down, being thrown or taken away by the ambulance = no walking. Down far from the camera they lie flat
     // here; near it main.js shows a full body doing the fall and the get-up instead (p.hidden).
     if(p.downT>0||p.fly||p.gone>0){p.path=null;const lying=p.downT>0&&!p.gone;LIE.set(lying?-Math.PI/2:0,p.yaw,0);this.q.setFromEuler(LIE);   /* yaw first, then tipped over along it */
-      this.tmp.set(p.x,groundY(p.x,p.z)+(lying?.2:0),p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden&&!p.rig&&!p.gone?this.sc:ZERO);
-      this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);continue;}
+      this.tmp.set(p.x,groundY(p.x,p.z)+(lying?.2:0),p.z);if(far&&this.inArea(p.x,p.z)&&!p.hidden&&!p.rig&&!p.gone){this.m.compose(this.tmp,this.q,this.sc);far.put(p,this.m,false,dt);}continue;}
     if(p.talking>0){p.talking-=dt;}
     else if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.4)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);p.phase+=dt*p.speed*3;}}
     else{p.wait-=dt;if(p.wait<=0){if(p.stay){p.wait=6;if(Math.hypot(p.x-p.sx,p.z-p.sz)>6){p.path=n.path(p.x,p.z,p.sx,p.sz);}else{p.yaw+=.6;}}else{p.wait=1+this.R()*4;this.pickDest(p);}}}
     const moving=p.path&&p.path.length&&p.talking<=0;const gp=!moving&&p.gesture?gesturePose(p.gesture):null,gw=gp?gp.w:0;
     // a social action on a crowd person (gestures.js): no limbs, so the whole body leans in, bobs, sways and drops for a knee
-    const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0)+(gp?((gp.bob||0)*1.5-(gp.kneel||0)*.45)*gw:0);
-    this.e.set(moving?Math.sin(p.phase)*.04:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?Math.sin(p.phase*.5)*.05:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden&&!p.rig?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
-    this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
+    const y=groundY(p.x,p.z)+(gp?((gp.bob||0)*1.5-(gp.kneel||0)*.45)*gw:0);
+    this.e.set(moving?0:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?0:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);if(far&&this.inArea(p.x,p.z)&&!p.hidden&&!p.rig){this.m.compose(this.tmp,this.q,this.sc);far.put(p,this.m,!!moving,dt);}}
+    if(far)far.end();}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}
   nearest(x,z,r=1.8){let best=null,bd=r*r;for(const p of this.list){if(!this.inArea(p.x,p.z))continue;const d=(p.x-x)**2+(p.z-z)**2;if(d<bd){bd=d;best=p;}}return best;}

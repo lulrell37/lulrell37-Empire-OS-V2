@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {hillY} from './hills.js';
 import {riverDist} from './river.js';
-import {surface} from './pbr.js';
+import {surface} from './pbr.js';import {rsRoad} from './kerbs.js';
 import {col} from './util.js';
 import {hash} from './trees.js';
 const KIND={highway:{hw:8,lanes:2,lw:3.6,med:1.6,sh:2.2,cut:16},ave:{hw:6,lanes:2,lw:3,med:0,sh:1.4,cut:12},country:{hw:3.4,lanes:1,lw:3.4,med:0,sh:1.2,cut:9},gravel:{hw:3.4,sh:1,cut:8},path:{hw:2.6,sh:.35,cut:6}};
@@ -107,7 +107,7 @@ export function buildHighways(scene){for(const w of WAYS)if(w.air){const y0=hill
         const tx=p.nz,tz=-p.nx,R=[[-3,1.5,.8],[y-2.6,1.5,.8],[y-1.5,2.1,.9],[y-.5,hw*.52,1.15],[y+.05,hw*.6,1.25]],N=20;let b=S.P.length/3;   // rounded-end wall pier, flaring into the girder
         R.forEach(([yy,a,c],r)=>{for(let j=0;j<=N;j++){const t=j/N*Math.PI*2,ca=Math.cos(t),sa=Math.sin(t),ex=Math.sign(ca)*Math.pow(Math.abs(ca),.6)*a,ez=Math.sign(sa)*Math.pow(Math.abs(sa),.75)*c;S.P.push(p.x+p.nx*ex+tx*ez,yy,p.z+p.nz*ex+tz*ez);S.U.push(j/N*3,yy/3);S.C.push(concD.r,concD.g,concD.b);
           if(r&&j<N){const q=b+r*(N+1)+j,o=q-N-1;S.I.push(o,q,o+1,o+1,q,q+1);}}});}}}
-  const mats={asphalt:surface('asphalt',{envMapIntensity:.25}),gravel:surface('gravel',{envMapIntensity:.35}),grass:surface('grass'),concrete:surface('concrete',{envMapIntensity:.4,side:THREE.DoubleSide}),
+  const mats={asphalt:rsRoad(),gravel:surface('gravel',{envMapIntensity:.35}),grass:surface('grass'),concrete:surface('concrete',{envMapIntensity:.4,side:THREE.DoubleSide}),
     steel:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.75,roughness:.42,side:THREE.DoubleSide}),paint:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
   for(const S of sets.values()){const {P,I}=S;if(!I.length)continue;const flat=S.mat==='asphalt'||S.mat==='gravel'||S.mat==='grass'||S.mat==='paint';
     if(flat)for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3;if((P[b+2]-P[a+2])*(P[c]-P[a])-(P[b]-P[a])*(P[c+2]-P[a+2])<0){const q=I[t+1];I[t+1]=I[t+2];I[t+2]=q;}}

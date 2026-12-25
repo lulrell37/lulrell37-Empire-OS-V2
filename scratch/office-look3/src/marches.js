@@ -2,7 +2,7 @@
 // and bare rock, black water in the low places, wind-blown grass round him, the woods closing it in, mountains past them, and ash and mist in the air.
 import * as THREE from 'three';
 import {surface} from './pbr.js';import {cardSet,hash,have} from './trees.js';import {col} from './util.js';
-import {MR,SITES,FEN,OSS,LAMPS,lands,under,mereR,roadD,marchY,pitY,fbm,solid,marchItems} from './marchesPlan.js';import {Ground,fenWater,mereIce,molten,weights,CLOCK} from './marchesGround.js';
+import {whenNear} from './stream.js';import {MR,SITES,FEN,OSS,LAMPS,lands,under,mereR,roadD,marchY,pitY,fbm,solid,marchItems} from './marchesPlan.js';import {Ground,fenWater,mereIce,molten,weights,CLOCK} from './marchesGround.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},[X0,Z0,X1,Z1]=MR.box;
 const fix=(o,n)=>{o.name='marches-'+n;o.userData.areaFixed='marches';return o;};
 // the land he is in, eased from one to the next: [fen, white, cinder, under the hill]. The sky, the air and the light all go by it
@@ -15,7 +15,7 @@ export class Marches{
   // the lawn the whole map stands on lies over the fen and the quarry's floor: down out of sight while he is here
   sink(on){const g=this.lawn||(this.lawn=this.scene.getObjectByName('grass-land'));if(g&&!!g.userData.sunk!==on){g.userData.sunk=on;g.position.y+=on?-9:9;g.updateMatrix();g.updateMatrixWorld(true);}}
   arrive(x,z){if(!this.built)return;this.sink(true);if(!under(x,z))this.land.at(x,z);this.gx=null;const L=under(x,z)?[0,0,0,1]:[...lands(x,z),0];for(let i=0;i<4;i++)HERE[i]=L[i];}
-  ground(){this.land=new Ground(this.scene,fix);}
+  ground(){this.land=new Ground(this.scene,fix);const L=this.land.mat.userData.stream||[],[a,b,c,d]=MR.box;if(L.length)whenNear(a,b,c,d,()=>Promise.all(L.map(e=>{e.used=true;return e.acquire();})),()=>L.forEach(e=>e.release()));}
   // the black pond of Drowned Hallow, and rain standing in the ruts
   water(){const S=SITES.village,mat=new THREE.MeshStandardMaterial({color:0x0d1210,roughness:.045,metalness:.1,envMapIntensity:1.1,transparent:true,opacity:.93});const blob=(x,z,rx,rz,y,k)=>{const s=new THREE.Shape(),n=30;for(let i=0;i<=n;i++){const a=i/n*PI*2,r=.78+.42*fbm(Math.cos(a)*1.3+k,Math.sin(a)*1.3,k);s[i?'lineTo':'moveTo'](Math.cos(a)*r*rx,Math.sin(a)*r*rz);}const m=fix(new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-PI/2),mat),'water');m.position.set(x,y,z);this.scene.add(m);};
     for(let i=0;i<1500;i++){const x=X0+20+hash(i,31,2)*(X1-X0-40),z=Z0+20+hash(i,32,2)*(Z1-Z0-40),r=roadD(x,z),L=lands(x,z);if((r<2.6||Math.hypot(x-S.x,z-S.z)<S.r-4)&&L[1]<.2&&L[2]<.3&&marchY(x,z)>FEN.y+.1&&!solid(x,z,.9)&&pitY(x,z)==null)blob(x,z,.5+hash(i,33,2)*1.1,.4+hash(i,34,2)*.7,marchY(x,z)+.022,i);}

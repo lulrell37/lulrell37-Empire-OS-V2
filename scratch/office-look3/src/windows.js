@@ -1,0 +1,88 @@
+// What is behind the glass, and the towers themselves from any distance (owner, 2026-12-25: "all out, entire game", outsides first).
+//   room / shop panes: a real furnished room, photographed straight on (tools/city/kit_rooms.py), stands behind every pane with its true depth:
+//     the shader follows the line of sight through the glass to the floor, wall or ceiling it meets and looks that spot up in the picture.
+//     Each bay has its own room, blinds and hours, from its building's number, its floor and its place, so a window keeps its room from
+//     across the bay to right under it.
+//   skin(): the walls of every tower drawn from the same modelled bays the facade kit builds near him (tools/city/facade_kit2.py bake):
+//     colour, relief, shine, where the glass is and what the building's paint covers. One material and four quads a building, instead of eight
+//     sets of facade photos and three drawn ones; facadeKit.js stands the real pieces in front of it and the skin steps back there.
+import * as THREE from 'three';
+import {track,manager,url} from './stream.js';
+import {cutaway} from './textures.js';
+const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='rs';
+export const BAKED=['deco_shop','deco_awning','deco_bay','deco_balcony','deco_port','deco_corner','deco_cornice','brick_shop','brick_awning','brick_bay','brick_arch','brick_ac','brick_corner','brick_cornice',
+  'modern_shop','modern_bay','modern_balcony','modern_corner','modern_cornice','glass_shop','glass_bay','glass_corner','glass_cornice'];   // the order of tools/city/kit_pack.sh
+export const LAYER=Object.fromEntries(BAKED.map((n,i)=>[n,i]));
+// a sheet of equal pictures as one layered texture: no picture bleeds into its neighbour however far away it is seen
+function sheet(file,cols,rows,n,srgb){const t=new THREE.DataArrayTexture(new Uint8Array(4*n).fill(srgb?90:128),1,1,n);t.format=THREE.RGBAFormat;t.needsUpdate=true;
+  t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+  const u=url(file);if(!u){console.warn('no picture',file);return t;}
+  track(new Promise(done=>new THREE.ImageLoader(manager).load(u,im=>{const k=LOW?.5:1,w=Math.round(im.width/cols*k),h=Math.round(im.height/rows*k),c=document.createElement('canvas');c.width=w;c.height=h;
+    const g=c.getContext('2d',{willReadFrequently:true}),d=new Uint8Array(w*h*4*n);
+    for(let i=0;i<n;i++){g.setTransform(1,0,0,-1,0,h);g.drawImage(im,(i%cols)*im.width/cols,Math.floor(i/cols)*im.height/rows,im.width/cols,im.height/rows,0,0,w,h);d.set(g.getImageData(0,0,w,h).data,i*w*h*4);}
+    t.dispose();t.image={data:d,width:w,height:h,depth:n};t.needsUpdate=true;t.onUpdate=()=>{t.image.data=null;t.onUpdate=null;};done();},undefined,()=>{console.warn('picture failed',file);done();})));
+  return t;}
+const U={wNight:{value:0},wRooms:{value:null},wShops:{value:null},kCol:{value:null},kNrm:{value:null},kRwp:{value:null},kNear:{value:null}};
+let loaded=false;
+function load(){if(loaded)return;loaded=true;const d='assets/city/kit/';U.wRooms.value=sheet(d+'rooms.jpg',4,4,16,true);U.wShops.value=sheet(d+'shops.jpg',4,2,8,true);
+  const n=BAKED.length;U.kCol.value=sheet(d+'bay_col.jpg',5,5,n,true);U.kNrm.value=sheet(d+'bay_nrm.jpg',5,5,n,false);U.kRwp.value=sheet(d+'bay_rwp.jpg',5,5,n,false);
+  const t=new THREE.DataTexture(new Uint8Array(1024),1024,1,THREE.RedFormat);t.needsUpdate=true;U.kNear.value=t;}
+export const nightWindows=k=>{U.wNight.value=k;};
+// building no. n has its lower f floors modelled right now: its skin leaves them out
+export function setNear(n,f){const t=U.kNear.value;if(t&&n<1024&&t.image.data[n]!==f){t.image.data[n]=f;t.needsUpdate=true;}}
+const LOOK=`
+uniform float wNight;uniform mediump sampler2DArray wRooms;uniform mediump sampler2DArray wShops;
+float wH(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+// where in the bay (0..1), the way of looking in room axes (right, up, in), the bay's own number, shop 1 / room 0
+vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
+ vec3 S=mix(vec3(3.,3.6,3.4),vec3(3.,3.6,3.0),shop);float dist=9.;
+ float h1=wH(id),h2=wH(id+17.3),h3=wH(id+41.7);bool fl=h2>.5;
+ vec3 p=vec3(q*S.xy,0.);d.z=max(d.z,.02);vec3 t=vec3(((d.x>0.?S.x:0.)-p.x)/(abs(d.x)<1e-4?1e-4:d.x),((d.y>0.?S.y:0.)-p.y)/(abs(d.y)<1e-4?1e-4:d.y),S.z/d.z);
+ float k=min(t.x,min(t.y,t.z));vec3 e=p+d*k;float s=dist/(dist+e.z);vec2 r=vec2(.5)+(e.xy/S.xy-.5)*s;if(fl)r.x=1.-r.x;
+ vec3 c=shop>.5?textureGrad(wShops,vec3(r,floor(h1*7.99)),dx,dy).rgb:textureGrad(wRooms,vec3(r,floor(h1*15.99)),dx,dy).rgb;
+ float on=shop>.5?1.:step(h3,.46);                                  // who is up
+ float day=mix(.16,.40,shop)*(1.-wNight),nite=wNight*mix(on*(.55+.75*h2),1.15,shop)+wNight*.012;
+ c*=day+nite;c*=mix(vec3(1.),mix(vec3(1.,.86,.66),vec3(.80,.92,1.),step(.86,h2)),wNight*(1.-shop)*.6);
+ float near=0.;
+ if(shop<.5){float half_=step(.5,q.x),b=wH(id+vec3(7.,half_*3.,1.)),drop=b<.34?0.:b<.62?.30:b<.80?.55:1.;   // blinds: up, a third, half, down
+  float y=1.-q.y,edge=.08+drop*.72;if(drop>0.&&y<edge){float sl=fract(q.y*46.),w=fwidth(q.y*46.);float a=mix(smoothstep(0.,.25,sl)*(1.-smoothstep(.75,1.,sl)),.6,clamp(w*1.4,0.,1.));
+   vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.30+.24*a)*(1.-wNight)+wNight*on*(.18+.20*a)*vec3(1.,.72,.42)+.004);}}
+ return vec4(c,near);}
+`;
+const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
+// kit panes: uv = the place in the bay, the instance colour = (place along the wall, floor, building number)
+function pane(shop){load();const m=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.045,metalness:0,envMapIntensity:1.9});m.name=shop?'kit_shop':'kit_room';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
+  m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;').replace('#include <color_vertex>','#ifdef USE_INSTANCING_COLOR\nwId=instanceColor;\n#else\nwId=vec3(1.);\n#endif')
+      .replace('#include <begin_vertex>','wUv=uv;\n#ifdef USE_INSTANCING\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;'+LOOK).replace('#include <color_fragment>','')
+      .replace('#include <emissivemap_fragment>',`{vec3 n=normalize(vec3(wN.x,0.,wN.z)),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
+vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);};
+  m.customProgramCacheKey=()=>'kitpane'+(shop?1:0);return m;}
+let P0,P1;export const roomPane=()=>P0||(P0=pane(false)),shopPane=()=>P1||(P1=pane(true));
+// ---- the towers' own walls. uv = (bay, floor) along the wall; aS = (shop layer, first bay layer, how many bay designs, pattern);
+// aF = (pattern shift, bays in the wall, building number, 1 = leaves out the floors that are modelled near him); color, aAcc, aTrim = its paints
+let SK=null;
+export function skin(){if(SK)return SK;load();const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,vertexColors:true,envMapIntensity:1});m.name='tower-skin';cutaway(m);const cut=m.onBeforeCompile;
+  m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aS;attribute vec4 aF;attribute vec3 aAcc;attribute vec3 aTrim;varying vec3 vTrim;varying vec3 wN;varying vec2 wUv;varying vec3 vAcc;flat varying vec4 fS;flat varying vec4 fF;')
+      .replace('#include <begin_vertex>','wUv=uv;wN=mat3(modelMatrix)*normal;vAcc=aAcc;vTrim=aTrim;fS=aS;fF=aF;\n#include <begin_vertex>');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec2 wUv;varying vec3 vAcc;varying vec3 vTrim;flat varying vec4 fS;flat varying vec4 fF;uniform mediump sampler2DArray kCol;uniform mediump sampler2DArray kNrm;uniform mediump sampler2DArray kRwp;uniform sampler2D kNear;'+LOOK+'\nvec3 skN,skR,skQ;vec2 skF;')
+      .replace('#include <color_fragment>',`
+vec2 skI=floor(wUv);skF=wUv-skI;if(fF.w>.5&&skI.y<floor(texelFetch(kNear,ivec2(int(fF.z+.5),0),0).r*255.+.5))discard;
+if(vWP.x>89.3&&vWP.x<92.2&&vWP.z>-86.6&&vWP.z<-63.4&&vWP.y<10.7)discard;   // his own tower's stone front stands here (realStreet.js)
+float L=fS.z,m_=fS.w,k_=0.;if(L>1.5){k_=m_<.5?0.:m_<1.5?mod(skI.x+skI.y,L):m_<2.5?mod(skI.y+fF.x,L):(skI.x<.5||skI.x>fF.y-1.5)?1.+mod(fF.x,L-1.):0.;}
+float lay=skI.y<.5&&fS.x>-.5?fS.x:fS.y+k_;vec2 dx=dFdx(wUv),dy=dFdy(wUv);vec3 at=vec3(skF,floor(lay+.5));
+vec3 kc=textureGrad(kCol,at,dx,dy).rgb;skR=textureGrad(kRwp,at,dx,dy).rgb;skN=textureGrad(kNrm,at,dx,dy).rgb*2.-1.;
+float pb=skR.b;vec3 pt=pb<.33?mix(vec3(1.),vTrim,pb*3.):pb<.66?mix(vTrim,vAcc,pb*3.-1.):mix(vAcc,vColor,pb*3.-2.);diffuseColor.rgb=kc*pt;   // unpainted, trim, accent, wall
+
+float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007,.009,.011),gl);skQ=vec3(gl,skI);`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(skR.r,.05,skQ.x);')
+      .replace('#include <normal_fragment_maps>',`{vec3 n=normalize(wN),rt=vec3(n.z,0.,-n.x);vec3 b=normalize(vec3(skN.xy,max(skN.z,.15)));normal=normalize((viewMatrix*vec4(rt*b.x+vec3(0.,1.,0.)*b.y+n*b.z,0.)).xyz);}`)
+      .replace('#include <emissivemap_fragment>',`if(skQ.x>.02){vec3 n=normalize(wN),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
+float sh=skI.y<.5&&fS.x>-.5?1.:0.;vec4 k=wLook(skF,d,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z),sh,dx,dy);totalEmissiveRadiance+=k.rgb*skQ.x*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`)
+      .replace('#include <envmap_physical_pars_fragment>','#include <envmap_physical_pars_fragment>')
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>');};
+  m.customProgramCacheKey=()=>'towerskin';return SK=m;}
+// the number a bay's room is drawn from, the same near and far: which wall it is on is told by the way it faces
+export const wallNo=(nx,nz)=>Math.floor(nx*2+nz*5+8.3);

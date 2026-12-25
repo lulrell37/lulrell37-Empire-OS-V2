@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {Batch,col,cv,CT} from './util.js';
 import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
-import {surface} from './pbr.js';
+import {surface} from './pbr.js';import {rsRoad,rsWalk} from './kerbs.js';import {wornPaint} from './realStreet.js';
 import {hash,plantFixed} from './trees.js';
 import {AIRPORT,GATES,WALKS,KERB_Y,LOT,stalls,FENCES,FLIGHTS,flightAt} from './airportPlan.js';
 const {rwy,taxi,links,apron,term}=AIRPORT,PI=Math.PI;
@@ -25,13 +25,13 @@ function link(x,w=9,f=15){const za=rwy.z+rwy.hw-.5,zb=taxi.z-taxi.hw+.5,m=(za+zb
 const ROAD={in:smooth([[-233,277.5],[-262,277.5],[-300,277.5],[-400,277.5],[-430,277]]),drop:smooth([[-425,277],[-440,276.6],[-515,276.6],[-590,276.6],[-603,277.5]]),back:smooth([[-425,277.5],[-438,282],[-450,289.2],[-470,290.2],[-560,290.2],[-580,289.2],[-592,282.5],[-603,278]]),out:smooth([[-600,277.4],[-612,279],[-624,287],[-629,300],[-630,320]])};
 export function buildAirport(scene,world){const out={meshes:[]};const W=col('#ffffff');
   const mesh=(b,mat,name,o={})=>{if(b.empty)return;const m=new THREE.Mesh(b.geo(),mat);m.name='airport-'+name;m.receiveShadow=true;m.castShadow=!!o.cast;m.userData.areaFixed='airport';scene.add(m);out.meshes.push(m);return m;};
-  const paintMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const paintMat=wornPaint();
   // ---- paving. The runway and the roads are asphalt, the taxiways and the apron concrete laid in slabs
   const asph=new Batch(),conc=new Batch(),joint=new Batch(),shoulder=new Batch();
   const rw=[rect(rwy.x0-8,rwy.z-rwy.hw,rwy.x1+8,rwy.z+rwy.hw)],tx=polygonClipping.union([round(-756,taxi.z-taxi.hw,-268,taxi.z+taxi.hw,8)],[round(apron[0],apron[1],apron[2],apron[3],[2,2,10,10])],...links.map(x=>[link(x)]),[rect(-655,236,-601,241.5)],[rect(-709,236,-655,241.5)]);
   const txo=polygonClipping.difference(tx,rw);
-  fillPolys(shoulder,polygonClipping.difference(polygonClipping.union([rect(rwy.x0-14,rwy.z-rwy.hw-5,rwy.x1+14,rwy.z+rwy.hw+5)],...links.map(x=>[link(x,12.5,16)]),[round(-760,taxi.z-taxi.hw-4,-264,taxi.z+taxi.hw+4,10)]),rw,txo),.004,5,col('#8b8b86'));
-  fillPolys(asph,[rw],.02,7,col('#a9abad'));fillPolys(conc,txo,.014,6,col('#dedbd2'));
+  fillPolys(shoulder,polygonClipping.difference(polygonClipping.union([rect(rwy.x0-14,rwy.z-rwy.hw-5,rwy.x1+14,rwy.z+rwy.hw+5)],...links.map(x=>[link(x,12.5,16)]),[round(-760,taxi.z-taxi.hw-4,-264,taxi.z+taxi.hw+4,10)]),rw,txo),.004,8,col('#8b8b86'));
+  fillPolys(asph,[rw],.02,8,W);fillPolys(conc,txo,.014,6,col('#dedbd2'));
   // slab joints, 7.5 m apart, sealed dark; now and then a slab cast later, a shade off
   {const inside=(x,z)=>x>apron[0]&&x<apron[2]&&z>apron[1]-9&&z<apron[3],line=(x0,z0,x1,z1)=>fillPolys(joint,[[rect(x0,z0,x1,z1)]],.017,1,col('#77746d'));
     for(let x=apron[0]+7.5;x<apron[2];x+=7.5)line(x-.03,154,x+.03,apron[3]-.4);for(let z=160.5;z<apron[3]-1;z+=7.5)line(apron[0]+.5,z-.03,apron[2]-.5,z+.03);
@@ -40,12 +40,12 @@ export function buildAirport(scene,world){const out={meshes:[]};const W=col('#ff
   // the loop, the car park and its way in
   const roads=polygonClipping.union([strip(ROAD.in,12.4)],[strip(ROAD.drop,11.4)],[strip(ROAD.back,7.6)],[strip(ROAD.out,9)],[round(LOT.x0-1,LOT.z0,LOT.x1+7,LOT.z1,3)],[strip(smooth([[-462,288],[-452,291],[-443,296],[-441,303]]),6.6)],[strip(smooth([[-570,290],[-578,292],[-585,296.5],[-586,303]]),6)]);
   const islP=[round(...WALKS.island,1.75)],frontP=[round(...WALKS.front,[.5,.5,4,4])],apr=[round(-601,257.6,-429,262,1)];
-  fillPolys(asph,roads,.016,6,col('#c2c3c4'));
+  fillPolys(asph,roads,.016,8,W);
   // ---- raised paving with kerbs: the front walk, the island, the car park's islands
   const pave=new Batch(),kerb=new Batch(),soil=new Batch();const wall=(ring,y0,y1)=>{let area=0;for(let i=0;i<ring.length-1;i++)area+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];const sg=area>0?1:-1;for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-4)continue;const nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,P=[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]];if(sg>0)kerb.quad(P[1],P[0],P[3],P[2],nx,0,nz,0,0,l/2,.1,W);else kerb.quad(...P,nx,0,nz,0,0,l/2,.1,W);}};
-  const raised=(x0,z0,x1,z1,r,{top='pave',y=KERB_Y}={})=>{const o=round(x0,z0,x1,z1,r),rr=(Array.isArray(r)?r:[r,r,r,r]).map(q=>Math.max(.05,q-.18)),i=round(x0+.18,z0+.18,x1-.18,z1-.18,rr);wall(o,0,y);fillPolys(kerb,polygonClipping.difference([o],[i]),y,2,col('#e4e1d8'));fillPolys(top==='pave'?pave:soil,[[i]],y-(top==='pave'?.002:.02),top==='pave'?2.4:3,W);};
+  const raised=(x0,z0,x1,z1,r,{top='pave',y=KERB_Y}={})=>{const o=round(x0,z0,x1,z1,r),rr=(Array.isArray(r)?r:[r,r,r,r]).map(q=>Math.max(.05,q-.18)),i=round(x0+.18,z0+.18,x1-.18,z1-.18,rr);wall(o,0,y);fillPolys(kerb,polygonClipping.difference([o],[i]),y,2,col('#e4e1d8'));fillPolys(top==='pave'?pave:soil,[[i]],y-(top==='pave'?.002:.02),top==='pave'?6:3,W);};
   raised(...WALKS.front,[.5,.5,4,4]);raised(...WALKS.island,1.75);
-  fillPolys(pave,polygonClipping.difference(apr,frontP),.008,2.4,col('#e8e6e0'));
+  fillPolys(pave,polygonClipping.difference(apr,frontP),.008,6,W);
   for(let i=13;i<Math.floor((LOT.x1-LOT.x0)/LOT.stall);i+=14){const x=LOT.x0+(i+.5)*LOT.stall;for(const z0 of [LOT.z0+.15,LOT.z1-5.15]){raised(x-1.1,z0,x+1.1,z0+5,1,{top:'soil'});plantFixed('airport',hash(x,z0,5)<.5?'oak_live':'jacaranda_tree',x,z0+2.5,6+hash(x,z0,6)*1.6,.1);plantFixed('airport','shrub_02',x-.2,z0+.95,.8,.12);plantFixed('airport','shrub_04',x+.2,z0+4.1,.75,.12);}}
   // the planted verge between the loop and the car park
   raised(-572,294.4,-466,296.6,1,{top:'soil'});for(let x=-568;x<-469;x+=3.1)plantFixed('airport',hash(x,1,7)<.6?'shrub_02':'shrub_01',x+hash(x,2,7),295.5,.9+hash(x,3,7)*.5,.1);for(const x of [-566,-551,-542,-526,-504,-487,-478])plantFixed('airport','palm_royal',x,295.5,10+hash(x,4,7)*1.6,.1);
@@ -92,8 +92,8 @@ export function buildAirport(scene,world){const out={meshes:[]};const W=col('#ff
     const [k2,g2]=cv(128,128);for(let i=0;i<46;i++){const a=hash(i,1,33)*6.28,d=Math.sqrt(hash(i,2,33))*44,x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,r=3+hash(i,3,33)*12,q=g2.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(24,22,20,.34)');q.addColorStop(1,'rgba(24,22,20,0)');g2.fillStyle=q;g2.fillRect(0,0,128,128);}
     const m2=new THREE.MeshStandardMaterial({map:CT(k2),transparent:true,roughness:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),geo=new THREE.PlaneGeometry(1,1).rotateX(-PI/2),L=[];for(const g of GATES)for(const [a,b,s] of [[-5.8,-3,7],[5.8,-3,7],[0,11,5]])L.push([g.x+a,g.z+b,s]);for(const s of stalls())if(hash(s.x,s.z,3)<.55)L.push([s.x,s.z,2.6]);
     const im=new THREE.InstancedMesh(geo,m2,L.length),M=new THREE.Matrix4();L.forEach(([x,z,s],i)=>im.setMatrixAt(i,M.makeScale(s,1,s*1.2).setPosition(x,.033,z)));im.name='airport-oil';im.userData.areaFixed='airport';scene.add(im);out.meshes.push(im);}
-  mesh(shoulder,surface('asphalt',{envMapIntensity:.25}),'shoulder');mesh(asph,surface('asphalt',{envMapIntensity:.25}),'asphalt');mesh(conc,surface('concrete',{envMapIntensity:.35}),'concrete');mesh(joint,paintMat,'joints');mesh(P,paintMat,'paint');
-  mesh(pave,surface('paving',{envMapIntensity:.35}),'walk');mesh(kerb,surface('concrete',{envMapIntensity:.35}),'kerb',{cast:true});mesh(soil,surface('grass'),'verge');
+  mesh(shoulder,rsRoad(),'shoulder');mesh(asph,rsRoad(),'asphalt');mesh(conc,surface('concrete',{envMapIntensity:.35}),'concrete');mesh(joint,paintMat,'joints');mesh(P,paintMat,'paint');
+  mesh(pave,rsWalk(),'walk');mesh(kerb,surface('concrete',{envMapIntensity:.35}),'kerb',{cast:true});mesh(soil,surface('grass'),'verge');
   // ---- chain-link: galvanised posts with their domed caps, rails, the mesh a see-through weave, three strands leaning out on top
   {const posts=[],F=new Batch(),rail=[];const [k,g]=cv(128,128);g.strokeStyle='#aeb4b8';g.lineWidth=5;for(const [a,b,c,d] of [[0,64,64,0],[64,0,128,64],[128,64,64,128],[64,128,0,64]]){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();}
     const t=CT(k);t.wrapS=t.wrapT=THREE.RepeatWrapping;

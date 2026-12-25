@@ -17,7 +17,7 @@ def two(m): m.use_backface_culling = False; return m
 F.Lazy.MAKE.update({
     'jbark': lambda: C.pbr('sv_bark', asset='Bark014', tint=(.20, .155, .115), mix=.45, rough=.92, rough_tex=False, normal=1.7), 'jpale': lambda: C.pbr('sv_bark_pale', asset='Bark006', tint=(.34, .32, .27), mix=.5, rough=.9, rough_tex=False, normal=1.3),
     'gone': lambda: C.pbr('sv_dead', asset='Bark012', tint=(.27, .255, .225), mix=.85, rough=.95, rough_tex=False, normal=1.6), 'pole': lambda: C.pbr('sv_pole', asset='Bark012', tint=(.31, .235, .15), mix=.72, rough=.85, rough_tex=False, normal=1.3), 'hewn': lambda: C.pbr('sv_hewn', asset='Wood049', tint=(.40, .29, .17), mix=.8, rough=.85, normal=1.3),
-    'la': lambda: two(flat('sv_leaf_a', (.055, .155, .030), .48)), 'lb': lambda: two(flat('sv_leaf_b', (.105, .235, .045), .46)), 'lc': lambda: two(flat('sv_leaf_c', (.190, .310, .070), .5)), 'ld': lambda: two(flat('sv_leaf_d', (.026, .082, .024), .55)), 'dry': lambda: two(flat('sv_dry', (.33, .25, .115), .9)), 'reedl': lambda: two(flat('sv_reed', (.20, .27, .085), .7)),
+    'la': lambda: two(flat('sv_leaf_a', (.055, .155, .030), .48)), 'lb': lambda: two(flat('sv_leaf_b', (.105, .235, .045), .46)), 'lc': lambda: two(flat('sv_leaf_c', (.190, .310, .070), .5)), 'ld': lambda: two(flat('sv_leaf_d', (.026, .082, .024), .55)), 'fa': lambda: two(flat('sv_leaf_e', (.205, .105, .048), .92)), 'fb': lambda: two(flat('sv_leaf_f', (.120, .066, .034), .94)), 'fc': lambda: two(flat('sv_leaf_g', (.330, .205, .085), .9)), 'dry': lambda: two(flat('sv_dry', (.33, .25, .115), .9)), 'reedl': lambda: two(flat('sv_reed', (.20, .27, .085), .7)),
     'mossy': lambda: two(flat('sv_hang', (.20, .235, .125), .95)), 'berry': lambda: flat('sv_berry', (.17, .02, .11), .22), 'thatch': lambda: two(C.pbr('sv_thatch', asset='Wood049', tint=(.40, .31, .165), mix=.9, rough=1., rough_tex=False, normal=1.6)), 'rope': lambda: C.pbr('sv_rope', asset='Fabric026', tint=(.42, .33, .19), mix=.9, rough=.95, normal=1.2),
     'jrock': lambda: C.pbr('sv_rock', asset='Rock030', tint=(.27, .255, .225), mix=.72, rough=.95, normal=1.6), 'glass': lambda: flat('sv_obsidian', (.012, .011, .016), .10, metal=.2), 'ironr': lambda: C.pbr('sv_ironrock', asset='Rock030', tint=(.34, .17, .095), mix=.72, rough=.9, normal=1.6), 'flint': lambda: flat('sv_flint', (.085, .088, .092), .52),
     'fur': lambda: C.pbr('sv_hide', asset='Leather026', tint=(.27, .165, .085), mix=.9, rough=.85, normal=1.2), 'hidel': lambda: C.pbr('sv_hide_light', asset='Leather026', tint=(.46, .34, .21), mix=.88, rough=.85, normal=1.1), 'bonem': lambda: C.pbr('sv_bone', asset='Rock030', tint=(.66, .60, .47), mix=.9, rough=.7, normal=.5), 'smith': lambda: C.pbr('sv_iron', asset='Metal032', tint=(.20, .18, .165), mix=.8, rough=.5, metal=.75, normal=1.), 'ember': lambda: glow('sv_ember', (.5, .12, .02), (1., .32, .06), 2.0), 'charred': lambda: C.pbr('sv_char', asset='Bark014', tint=(.03, .027, .025), mix=.92, rough=.9, rough_tex=False, normal=1.5)})
@@ -67,19 +67,34 @@ class Leaves:
     """leaves gathered by their green, each a folded, drooping blade"""
     def __init__(s, M, R): s.M = M; s.R = R; s.B = {}
     def blade(s, p, d, L, w, mat='lb', droop=.35, n=2, fold=.3, up=None):
-        V, Fc = s.B.setdefault(mat, ([], [])); d = d.normalized(); u = (up or Vector((0, 0, 1))); x = d.cross(u); x = x.normalized() if x.length > 1e-3 else Vector((1, 0, 0)); nrm = x.cross(d); b = len(V); prof = (.10, .78, 1., .66) if n == 4 else (.16, 1., .62, .30) if n > 2 else (.2, 1.)
+        V, Fc, U = s.B.setdefault(mat, ([], [], [])); s.n = getattr(s, 'n', 0) + 1; I = (s.n % 61) * 2; d = d.normalized(); u = (up or Vector((0, 0, 1))); x = d.cross(u); x = x.normalized() if x.length > 1e-3 else Vector((1, 0, 0)); nrm = x.cross(d); b = len(V); prof = (.10, .78, 1., .66) if n == 4 else (.14, .92, .74, .30) if n > 2 else (.2, 1.)
         for i in range(n):
-            t = i / n; c = p + d * L * t - Vector((0, 0, 1)) * droop * L * t * t; ww = w * prof[min(i, len(prof) - 1)]; V += [c - x * ww + nrm * ww * fold, c, c + x * ww + nrm * ww * fold]
-        V.append(p + d * L - Vector((0, 0, 1)) * droop * L); e = len(V) - 1
+            t = i / n; c = p + d * L * t - Vector((0, 0, 1)) * droop * L * t * t; ww = w * prof[min(i, len(prof) - 1)]; V += [c - x * ww + nrm * ww * fold, c, c + x * ww + nrm * ww * fold]; U += [(I, 1 - t), (I + .5, 1 - t), (I + 1, 1 - t)]
+        V.append(p + d * L - Vector((0, 0, 1)) * droop * L); U.append((I + .5, 0)); e = len(V) - 1
         for i in range(n - 1): a = b + i * 3; Fc += [(a, a + 1, a + 4, a + 3), (a + 1, a + 2, a + 5, a + 4)]
         a = b + (n - 1) * 3; Fc += [(a, a + 1, e), (a + 1, a + 2, e)]
-    def crown(s, c, r, n, L, flatz=.55, tones=('ld', 'la', 'lb', 'lc'), out=.9, seg=2):
+    def pinna(s, p, d, L, w, mat, droop=.4, teeth=5, up=None):
+        """one side-leaf of a fern: cut nearly to its rib into leaflets that point to the tip"""
+        V, Fc, U = s.B.setdefault(mat, ([], [], [])); s.n = getattr(s, 'n', 0) + 1; I = (s.n % 61) * 2; d = d.normalized(); x = d.cross(up or Vector((0, 0, 1))); x = x.normalized() if x.length > 1e-3 else Vector((1, 0, 0)); nrm = x.cross(d)
+        at_ = lambda t: p + d * L * t - Vector((0, 0, 1)) * droop * L * t * t
+        for i in range(teeth):
+            a, m, e = i / teeth, (i + .86) / teeth, (i + 1) / teeth; ww = w * (1 - (i / teeth) ** 1.8 * .86) * (.80 if i == 0 else 1); b = len(V); V += [at_(a), at_(m)]; U += [(I + .5, 1 - a), (I + .5, 1 - m)]
+            for sd in (-1, 1): V += [at_((i + .52) / teeth) + x * sd * ww * .92 - nrm * ww * .10, at_(min(1, (i + 1.12) / teeth)) + x * sd * ww * .84 - nrm * ww * .22]; U += [(I + .5 + sd * .46, 1 - (i + .52) / teeth), (I + .5 + sd * .42, 1 - min(1, (i + 1.12) / teeth))]
+            Fc += [(b, b + 1, b + 3, b + 2), (b, b + 4, b + 5, b + 1)]
+        b = len(V); V += [at_((teeth - .4) / teeth) - x * w * .10, at_((teeth - .4) / teeth) + x * w * .10, at_(1.05)]; U += [(I + .4, .1), (I + .6, .1), (I + .5, 0)]; Fc.append((b, b + 1, b + 2))
+    def crown(s, c, r, n, L, flatz=.55, tones=('ld', 'la', 'lb', 'lc'), out=.9, seg=3):
         R = s.R
         for i in range(n):
             z = 1 - 1.72 * (i + .5) / n; a = i * GA + R.random() * .5; q = math.sqrt(max(0, 1 - z * z)); o = Vector((math.cos(a) * q, math.sin(a) * q, z)); k = .72 + .30 * R.random(); p = c + Vector((o.x * r * k, o.y * r * k, o.z * r * k * flatz)); d = (o * out + V3(R.random() * TAU, R.uniform(-.5, .5), .8)).normalized(); lit = cl(.5 * z + .45 + R.uniform(-.28, .28)); s.blade(p, d, L * R.uniform(.75, 1.25), L * .27, tones[min(len(tones) - 1, int(lit * len(tones)))], .35, seg)
     def done(s):
         o = []
-        for m, (V, Fc) in s.B.items(): ob = C.mesh_obj('leaves', V, Fc, s.M[m], True); C.uv_box(ob, .5); o.append(ob)
+        for m, (V, Fc, U) in s.B.items():
+            ob = C.mesh_obj('leaves', V, Fc, s.M[m], True)
+            if s.M[m].name.startswith('sv_leaf'):
+                u = (ob.data.uv_layers.active or ob.data.uv_layers.new(name='UVMap')).data
+                for l in ob.data.loops: u[l.index].uv = U[l.vertex_index]
+            else: C.uv_box(ob, .5)
+            o.append(ob)
         s.B = {}; return o
 
 
@@ -121,8 +136,8 @@ def jtree(seed, H, spread, tones, bark='jbark', vines=6):
     M = Lz(); R = random.Random(seed); P = []; L = Leaves(M, R); lean = V3(seed, 0, H * .06); T = [lean * (i / 11) ** 1.5 + Vector((.12 * math.sin(i + seed), .12 * math.cos(i * .8), -.4 + (H * .70 + .4) * i / 11)) for i in range(12)]; P.append(trunk(M, bark, T, H * .026, H * .013, 22, seed, H * .032, 5)); top = T[-1]
     for i in range(6):
         a = i * GA + R.random() * .4; s = T[7 + i % 5]; e = top + V3(a, R.uniform(.15, .8), H * spread * R.uniform(.75, 1.05)); Q = curve(s, e, R, .09, 6, .3); P.append(limb(M, bark, Q, tap(H * .010, H * .0032, 7), 7, .08, i, False))
-        for q in (Q[4], Q[6]): L.crown(q + V3(R.random() * TAU, .4, H * .03), H * R.uniform(.075, .105), 74, .46, .6, tones)
-    L.crown(top + Vector((0, 0, H * .15)), H * .16, 150, .48, .7, tones)
+        for q in (Q[4], Q[6]): L.crown(q + V3(R.random() * TAU, .4, H * .03), H * R.uniform(.080, .110), 112, .36, .6, tones)
+    L.crown(top + Vector((0, 0, H * .15)), H * .16, 240, .37, .7, tones)
     for i in range(vines):
         q = T[4 + i % 7] + V3(i * GA, 0, H * .10 * R.random()); n = 7
         for k in range(n): L.blade(q - Vector((0, 0, k * .32)), V3(k * GA + i, -.2), .30, .09, 'la', .7)
@@ -131,26 +146,28 @@ def jtree(seed, H, spread, tones, bark='jbark', vines=6):
     return P + L.done()
 
 
-def frond(L, p, a, e, ln, wide, mats, n=13, droop=.55, up=.0):
+def frond(L, p, a, e, ln, wide, mats, n=13, droop=.55, up=.0, teeth=0):
     """one feathered leaf: a bending rib with a pair of blades at every step"""
     d = V3(a, e); x = V3(a + math.pi / 2, 0); prev = p
     for i in range(n):
         t = (i + 1) / n; c = p + d * ln * t + Vector((0, 0, up * ln * math.sin(t * math.pi) - droop * ln * t * t)); g = (c - prev).normalized(); w = wide * math.sin(min(1, t * 1.12) * math.pi * .93 + .12) ** .7 + .03; m = mats[i % len(mats)]
-        for s in (1, -1): L.blade(prev.lerp(c, .5), x * s + g * .55 - Vector((0, 0, .18)), w, w * .075 + ln * .0045, m, .30, 2)
+        for s in (1, -1):
+            if teeth: L.pinna(prev.lerp(c, .5), x * s + g * .42 - Vector((0, 0, .14)), w, ln / n * .62, m, .26, max(2, round(teeth * (.45 + .55 * w / wide))))
+            else: L.blade(prev.lerp(c, .5), x * s + g * .55 - Vector((0, 0, .18)), w, ln / n * .30, m, .42, 3)
         prev = c
 def rib(M, m, p, a, e, ln, r, droop=.55, up=.0): d = V3(a, e); return limb(M, m, [p + d * ln * t + Vector((0, 0, up * ln * math.sin(t * math.pi) - droop * ln * t * t)) for t in (0, .2, .4, .6, .8, .97)], tap(r, r * .2, 6), 4, .02, 1, False)
 
 
 def treefern():
     M = Lz(); R = random.Random(4); L = Leaves(M, R); P = [limb(M, 'jbark', [Vector((.18 * math.sin(i * .5), .1 * i / 7, -.3 + i * .56)) for i in range(8)], [.20, .155, .14, .13, .13, .135, .15, .17], 12, .25, 3)]; top = Vector((.18 * math.sin(3.5), .1, 3.6))
-    for i in range(17): a = i * GA; e = 1.0 - .85 * i / 17; ln = R.uniform(2.1, 2.6); P.append(rib(M, 'jbark', top, a, e, ln, .02)); frond(L, top, a, e, ln, .52, ('la', 'lb', 'lb'), 17)
+    for i in range(17): a = i * GA; e = 1.0 - .85 * i / 17; ln = R.uniform(2.1, 2.6); P.append(rib(M, 'jbark', top, a, e, ln, .02)); frond(L, top, a, e, ln, .50, ('la', 'lb', 'la', 'lb'), 25, teeth=7)
     for i in range(12): L.blade(top - Vector((0, 0, .1)), V3(i * GA, -.5), 1.1, .07, 'dry', .9, 3)
     return out(P + L.done(), 'tree fern')
 
 
 def palm():
     M = Lz(); R = random.Random(5); L = Leaves(M, R); n = 16; T = [Vector((1.5 * (i / 15) ** 1.7, .25 * math.sin(i * .3), -.4 + 8.4 * i / 15)) for i in range(n)]; P = [limb(M, 'jpale', T, [.24 * math.exp(-i * .5) + .145 - .002 * i + (.012 if i % 2 else 0) for i in range(n)], 14, .05, 5, uv=(1, 1.2))]; top = T[-1]
-    for i in range(17): a = i * GA; e = 1.15 - 1.35 * i / 17; ln = R.uniform(2.9, 3.5); P.append(rib(M, 'jpale', top, a, e, ln, .026, .5)); frond(L, top, a, e, ln, .70, ('lb', 'lc', 'la') if i < 14 else ('dry', 'lc'), 21, .5)
+    for i in range(17): a = i * GA; e = 1.15 - 1.35 * i / 17; ln = R.uniform(2.9, 3.5); P.append(rib(M, 'jpale', top, a, e, ln, .026, .5)); frond(L, top, a, e, ln, .70, ('lb', 'lc', 'la') if i < 14 else ('dry', 'lc'), 34, .5)
     for i in range(6): P += move([turned(M['jbark'], [(.004, -.11), (.07, -.09), (.105, 0), (.075, .09), (.004, .12)], 10)], tuple(top + V3(i * 1.05, -.9, .22)))
     return out(P + L.done(), 'palm, leaning to the sea')
 
@@ -167,8 +184,32 @@ def dead():
 
 def fern():
     M = Lz(); R = random.Random(7); L = Leaves(M, R); P = []
-    for i in range(15): a = i * GA; e = 1.15 - .75 * i / 15; ln = R.uniform(.75, 1.1); P.append(rib(M, 'jbark', Vector((0, 0, .02)), a, e, ln, .008, .65)); frond(L, Vector((0, 0, .02)), a, e, ln, .19, ('la', 'lb', 'lb', 'lc'), 22, .65)
+    for i in range(15): a = i * GA; e = 1.15 - .75 * i / 15; ln = R.uniform(.75, 1.1); P.append(rib(M, 'jbark', Vector((0, 0, .02)), a, e, ln, .008, .65)); frond(L, Vector((0, 0, .02)), a, e, ln, .20, ('la', 'lb', 'lb', 'lc'), 19, .65, teeth=4)
     return out(P + L.done(), 'fern')
+
+
+def litter():
+    """what the trees let fall: leaves gone brown and curling, twigs, a strip of bark"""
+    M = Lz(); R = random.Random(21); L = Leaves(M, R); P = []
+    for i in range(74):
+        r = math.sqrt(R.random()) * .92; q = V3(R.random() * TAU, 0, r) + Vector((0, 0, .006 + .022 * R.random())); tilt = Vector((R.gauss(0, .30), R.gauss(0, .30), 1)).normalized(); d = V3(R.random() * TAU, 0); d = (d - tilt * d.dot(tilt)).normalized(); ln = R.uniform(.07, .19)
+        L.blade(q, d, ln, ln * R.uniform(.20, .31), R.choice(('fa', 'fa', 'fb', 'fb', 'fc')), R.uniform(-.28, .12), 4, R.choice((1, 1, -1)) * R.uniform(.25, .75), tilt)
+    for i in range(9):
+        q = V3(R.random() * TAU, 0, .75 * R.random()); a = R.random() * TAU; ln = R.uniform(.16, .52); r = R.uniform(.004, .010); Q = curve(q + Vector((0, 0, r)), q + V3(a, 0, ln) + Vector((0, 0, r + .012)), R, .10, 5); P.append(limb(M, 'gone' if i % 3 else 'jbark', Q, tap(r, r * .4, 6), 5, .15, i))
+        if i % 2: P.append(limb(M, 'gone', curve(Q[3], Q[3] + V3(a + .8, .1, ln * .35), R, .08, 3), tap(r * .55, r * .2, 4), 4, .1, i))
+    return out(P + L.done(), 'fallen leaves and twigs', {'dir': (.4, -1, 1.1), 'zoom': .9})
+
+
+def sprouts():
+    """seedlings and creeping leaves a hand high"""
+    M = Lz(); R = random.Random(22); L = Leaves(M, R); P = []
+    for i in range(12):
+        q = V3(i * GA, 0, .20 * math.sqrt(i)); h = R.uniform(.07, .30); t = q + Vector((R.uniform(-.04, .04), R.uniform(-.04, .04), h)); P.append(limb(M, 'lb', curve(q - Vector((0, 0, .03)), t, R, .06, 3), tap(.0035, .002, 4), 4, .05, i, False)); a0 = R.random() * TAU
+        for k in range(R.choice((3, 4, 5, 6))): L.blade(q.lerp(t, 1 - k * .13), V3(a0 + k * GA, .35 - k * .08), h * .32 + .05, h * .085 + .014, ('lc', 'lb', 'lb', 'la')[k % 4], .45, 4, .25)
+    for i in range(110):
+        c = V3(R.random() * TAU, 0, math.sqrt(R.random()) * .78); s_ = .013 + .014 * R.random(); a = R.random() * TAU
+        for k in range(3): L.blade(c + Vector((0, 0, .02 + s_ * .9)), V3(a + k * 2.094, .15), s_ * 1.7, s_ * .85, ('lb', 'la', 'lc')[i % 3], .25, 2, .2)
+    return out(P + L.done(), 'seedlings', {'dir': (.4, -1, .9), 'zoom': .9})
 
 
 def bush():
@@ -191,11 +232,11 @@ def reed():
 
 def ear(L, p, d, ln, w, mat, sag, R):
     """an elephant ear: heart shaped, lobed behind its stalk, the halves cupped along the rib, a wavy rim and a drip tip"""
-    V, Fc = L.B.setdefault(mat, ([], [])); d = d.normalized(); x = d.cross(Vector((0, 0, 1))).normalized(); n = x.cross(d); b = len(V); N, K = 11, 9; ph = R.random() * 9
+    V, Fc, U = L.B.setdefault(mat, ([], [], [])); L.n = getattr(L, 'n', 0) + 1; I = (L.n % 61) * 2; d = d.normalized(); x = d.cross(Vector((0, 0, 1))).normalized(); n = x.cross(d); b = len(V); N, K = 11, 9; ph = R.random() * 9
     for i in range(N + 1):
         t = i / N; u = t * 1.24 - .24; c = p + d * ln * u - Vector((0, 0, 1)) * sag * ln * max(0, u) ** 1.9; ww = w * (math.sin(math.pi * min(1, (t + .02) / 1.02) ** .62) ** .8 * (1 - t ** 5 * .6) + .004)
         for k in range(K):
-            v = k / (K - 1) * 2 - 1; notch = max(0, -u) * (1 - abs(v)) ** 2 * 2.6; edge = abs(v) ** 3; V.append(c + x * ww * v + d * ln * notch * .5 + n * (ww * (.30 * abs(v) - .16 * v * v) + edge * .035 * w * 3 * math.sin(t * 17 + ph + v * 2) + .012 * w * 3 * abs(math.sin(t * 15 - abs(v) * 5)) * (1 - edge)))
+            v = k / (K - 1) * 2 - 1; U.append((I + .5 + v * .5, 1 - t)); notch = max(0, -u) * (1 - abs(v)) ** 2 * 2.6; edge = abs(v) ** 3; V.append(c + x * ww * v + d * ln * notch * .5 + n * (ww * (.30 * abs(v) - .16 * v * v) + edge * .035 * w * 3 * math.sin(t * 17 + ph + v * 2) + .012 * w * 3 * abs(math.sin(t * 15 - abs(v) * 5)) * (1 - edge)))
     for i in range(N):
         for k in range(K - 1): a = b + i * K + k; Fc.append((a, a + 1, a + K + 1, a + K))
 
@@ -383,7 +424,7 @@ def saddle(R0, ln, big):
     return f
 
 
-ALL = dict(sv_kapok=kapok, sv_tree=lambda: out(jtree(1, 13.5, .30, ('ld', 'la', 'lb', 'lc')), 'jungle tree'), sv_tree_b=lambda: out(jtree(3, 11, .36, ('la', 'lb', 'lb', 'lc'), 'jpale', 3), 'spreading tree'), sv_treefern=treefern, sv_palm=palm, sv_dead=dead, sv_fern=fern, sv_bush=bush, sv_reed=reed, sv_broad=broad, sv_rock=rocks('rock'), sv_boulder=rocks('boulder'), sv_loose=rocks('loose'), sv_iron=rocks('iron'), sv_obsidian=rocks('obsidian'), sv_drift=drift, sv_ribs=ribs,
+ALL = dict(sv_kapok=kapok, sv_tree=lambda: out(jtree(1, 13.5, .30, ('ld', 'la', 'lb', 'lc')), 'jungle tree'), sv_tree_b=lambda: out(jtree(3, 11, .36, ('la', 'lb', 'lb', 'lc'), 'jpale', 3), 'spreading tree'), sv_treefern=treefern, sv_palm=palm, sv_dead=dead, sv_fern=fern, sv_bush=bush, sv_reed=reed, sv_broad=broad, sv_litter=litter, sv_sprouts=sprouts, sv_rock=rocks('rock'), sv_boulder=rocks('boulder'), sv_loose=rocks('loose'), sv_iron=rocks('iron'), sv_obsidian=rocks('obsidian'), sv_drift=drift, sv_ribs=ribs,
            sv_floor=floor, sv_wall=wall, sv_window=window, sv_doorway=doorway, sv_door=door, sv_roof=roof, sv_ramp=ramp, sv_fence=fence, sv_fire=fire, sv_bed=bed, sv_chest=chest, sv_bench=bench, sv_saddle_s=saddle(.24, .70, 0), sv_saddle_l=saddle(.62, 1.15, 1), sv_saddle_x=saddle(.80, 1.4, 1),
            hw_stoneaxe=stoneaxe, hw_ironaxe=ironaxe, hw_stonepick=pick('flint'), hw_ironpick=pick('smith'), hw_flintspear=spear('flint'), hw_ironspear=spear('smith'), hw_club=club, hw_torch=torch, hw_bow=bow(0), hw_longbow=bow(1), hw_arrow=arrow)
 if __name__ == '__main__': F.run_all(ALL) if hasattr(F, 'run_all') else C.run(ALL)

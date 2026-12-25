@@ -799,6 +799,14 @@ Build in this order, each finished and tested, all of it played by him, never a 
    the back, one in hand, both seen on the body), 1 melee, throwables, fists. Items tab: masks, hats, glasses, bags, food, med kits. The rest lives in the car's
    trunk, home, or the gun shop's locker. Aim L2 / fire R2, reload, recoil, cover, holster, own sounds and flashes. Gun store + range (Empire Arms), ammo,
    attachments. Real detailed models. Hangs on the inventory (build that first).
+   Added 2026-12-25 (his words): "how you can store stuff and weapons in your trunk also. and i like the way the gta charaters hold 2 gubs they have out and
+   one goes on theirbak hanfing off their shoulder". So: walk to the back of the car, the trunk opens, put in / take out weapons AND anything else (bags, goods,
+   clothes); each car's trunk is its own and holds what it can. Two long guns out at once: one in the hands, the other on a sling over the shoulder on the back,
+   really on the body, swapped with a real motion (gun swings round, the other goes back).
+   Looked up 2026-12-25 (guides and previews, may be off in detail): on the body 2 concealed handguns + 2 long guns (one slung on the back, the other in the hands),
+   1 melee, throwables, some health / energy items. Trunk: stand at the back of his own car, it opens, hold the wheel button = storage; guns AND clothes (change to
+   lose the police). Gun shop locker is linked to the trunk. Bought guns stay his if lost or dropped; picked-up ones don't. People don't panic at a gun on the back,
+   they do at one in the hands. Crimes need a witness or an alarm.
 2. [NOT STARTED] **People you face.** ("I don't want the NPC interaction to change what's there already, just add to it": every action, menu and conversation stays exactly as it is.) Look at anyone: Greet / Taunt / Calm down / Rob (gun or fist out). By who they are they chat, laugh, shove back, fight, freeze,
    hand it over, run, or draw their own. A gun out or a mask on makes people nervous, a shop more so. They remember him, and talk.
 3. [NOT STARTED] **Witnesses.** No crime is known until somebody sees it or a camera / alarm catches it. A witness takes out the phone and calls: he sees it
@@ -986,3 +994,13 @@ His words: "im goin to update some names, deondre girlfrind is Payton Forte. Dau
 - "then put the packs in the ame" → [NEXT, right after the two buildings] the Sims packs he said "add all" to (PROGRESS.md "Sims pack comparison"; section 16 above): everything still NOT STARTED / PARTLY there.
 - "save sabage land for later lets focus on these first" → [ON HOLD, by his word] the Savage Land and the dinosaurs. Where it stands: raptor (head he approved) baked in assets/models/creatures, not yet put in the game (`node gen-fronts-catalog.mjs; bash try.sh creatures raptor`); triceratops sculpt `tools/creatures/trike.py` at its third look (`out/creatures/trike2_*`), not baked; Savage Land fixes in `src/savage.js` written, not checked in the game; findings on the green strip and black trunks in `out/probe-sv.txt`.
 - 2026-12-24 8:56 PM: Drive "Claude code/comparison": "That what our gae looks like now and this si what i want it to look like" → [IN PROGRESS: "do a street and show me", no PC, no rental; ONE street in the present game, before/after to Drive, label/club/packs wait for his verdict] he means GRAPHICS and REALISM overall (materials, models, people, cars, trees), NOT lighting: "no lightng is going t amke our game look like that. when i say look like that im talking graphixs, realism, etc".
+
+## Romance, beyond the bed scene (offered 2026-12-25, his answer: "that can be last just focus on the game")
+He asked for WickedWhims (explicit) with blur: told no, blur does not change it. Offered instead, base-Sims style: slow dance, couch, longer kiss, led by the hand;
+hot tub / steamed shower / fogged car seen from outside; cuddle, morning-after moods, texts; getting caught, jealousy, gossip, exes. LAST, after everything else.
+
+## Order of work after the outsides (his words, 2026-12-25)
+"then i want you to do cars. we need dealerships, real cars but chage them like gta, cars of all times, then i want you to work on the gts style stuff we
+talked about." So: (1) all the outsides, (2) cars: car dealerships you walk into and buy from; cars based on real ones but changed the GTA way (own shape
+details, own names and badges, never a real logo or name); ALL TYPES (he corrected "all times" to "all types"), plus some cool old ones; (3) the GTA-style list above ("Crime, police,
+people and weapons, the GTA 6 way" + taxi / Uber and the minimap, section 0e), (4) romance. INSIDES are done WITH the outsides, place by place (his change, 2026-12-25 night: "lets d insides tooit dont make sense not too since your alrady doig outside").

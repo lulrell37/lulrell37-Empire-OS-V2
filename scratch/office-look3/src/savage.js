@@ -2,21 +2,36 @@
 // its foam, a lake, a river and a swamp in one water; every tree, rock and bush that can be gathered, whole when he is near and a turning card far off; undergrowth and
 // long grass that grow round him; and Old Ember smoking over all of it.
 import * as THREE from 'three';
-import {surface} from './pbr.js';import {cardSet,hash,have,EYE} from './trees.js';import {col} from './util.js';import {FRONTS_GLB} from './frontsCatalog.js';import {loadParts} from './homeModels.js';import {SHADOWS} from './quality.js';
-import {SV,VOLCANO,LAKE,SWAMP,RIVER,fbm,inland,river,savageY,waterY,biome,slope,allNodes} from './savagePlan.js';
+import {surface,blends} from './pbr.js';import {register} from './stream.js';import {cardSet,hash,have,EYE} from './trees.js';import {col} from './util.js';import {FRONTS_GLB} from './frontsCatalog.js';import {loadParts} from './homeModels.js';import {SHADOWS} from './quality.js';
+import {SV,VOLCANO,LAKE,SWAMP,RIVER,fbm,inland,river,savageY,waterY,biome,slope,allNodes,nodesNear,LANDING} from './savagePlan.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},hyp=Math.hypot,[X0,Z0,X1,Z1]=SV.box;
 const fix=(o,n)=>{o.name='savage-'+n;o.userData.areaFixed='savage';o.userData.noMerge=true;return o;};
 // ---- the ground
-function groundMaterial(){const m=surface('grass',{envMapIntensity:.25}),T={f:surface('junglefloor').map,s:surface('sand').map,r:surface('rock').map};if(!m.map||!T.f||!T.s||!T.r)return m;const was=m.onBeforeCompile;
+function groundMaterial(){const m=surface('grass',{envMapIntensity:.25}),F=surface('junglefloor'),S=surface('sand'),R=surface('rock'),T={f:F.map,s:S.map,r:R.map,fn:F.normalMap,sn:S.normalMap,rn:R.normalMap};if(!m.map||!T.f||!T.s||!T.r)return m;blends(m,...Object.values(T));const was=m.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{if(was)was.call(m,s,r);for(const k in T)s.uniforms['sv_'+k]={value:T[k]};
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 mix4;varying vec4 vMix;varying vec3 vMP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMix=mix4;vMP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D sv_f,sv_s,sv_r;varying vec4 vMix;varying vec3 vMP;').replace('#include <map_fragment>',`#include <map_fragment>
-    { vec2 q=vMP.xz; vec3 gr=texture2D(map,q*.23).rgb*.55+texture2D(map,q*.057).rgb*.45; float l=dot(gr,vec3(.33)); gr=mix(gr,vec3(l)*vec3(1.12,1.08,.58),.42);
-      vec3 fl=texture2D(sv_f,q*.27).rgb*.6+texture2D(sv_f,q*.071+.3).rgb*.4; vec3 sd=texture2D(sv_s,q*.21).rgb*.6+texture2D(sv_s,q*.047).rgb*.4; sd=mix(sd,vec3(dot(sd,vec3(.33))),.25)*vec3(1.08,1.03,.93);
-      vec3 n=abs(normalize(cross(dFdx(vMP),dFdy(vMP)))); vec3 rk=(texture2D(sv_r,vMP.xz*.12).rgb*n.y+texture2D(sv_r,vMP.xy*.12).rgb*n.z+texture2D(sv_r,vMP.zy*.12).rgb*n.x)/(n.x+n.y+n.z); rk=mix(vec3(dot(rk,vec3(.33))),rk,.35)*vec3(.46,.42,.40);
-      float h=dot(fl,vec3(.33))*1.3-.35; vec3 w=clamp((vMix.xyz-.5+h*.4)*2.6+.5,0.,1.); vec3 c=mix(gr,fl,w.x);c=mix(c,sd,w.y);c=mix(c,rk,w.z);
-      c*=1.-.42*vMix.w; diffuseColor.rgb=c*vColor.rgb*(.84+.32*texture2D(map,q*.013).g); }`).replace('#include <color_fragment>','').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.34,vMix.w);');};
-  m.customProgramCacheKey=()=>'savage-ground';return m;}
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 mix4;attribute float ash;varying vec4 vMix;varying vec3 vMP;varying float vAsh;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMix=mix4;vMP=position;vAsh=ash;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+uniform sampler2D sv_f,sv_s,sv_r,sv_fn,sv_sn,sv_rn;varying vec4 vMix;varying vec3 vMP;varying float vAsh;
+float gh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y);}
+const mat2 RT=mat2(.7986,.6018,-.6018,.7986);`).replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 gq=vMP.xz,gt=RT*gq; float far=smoothstep(18.,70.,length(vViewPosition)),pa=gn(gq*.31)*.6+gn(gq*1.13+7.)*.4,pb=gn(gq*.043+3.),sw=smoothstep(.40,.60,gn(gq*.17+11.)); vec3 lu=vec3(.30,.55,.15);
+    // each soil laid twice, turned, one giving way to the other, so no patch is seen again
+    vec3 gr=mix(texture2D(map,gq*.31).rgb,texture2D(map,gt*.23).rgb,sw); gr=mix(gr,texture2D(map,gt*.047).rgb,far*.55); float gl=dot(gr,lu); gr=mix(gr*vec3(.86,.84,.62),vec3(gl)*vec3(1.55,1.22,.62),.25+.5*pb);
+    vec3 fl=mix(texture2D(sv_f,gq*.27).rgb,texture2D(sv_f,gt*.21+.37).rgb,sw); fl=mix(fl,texture2D(sv_f,gt*.061+.3).rgb,far*.5); float f0=dot(fl,lu),green=clamp((fl.g-fl.r)*5.+.25,0.,1.);
+    // moss lies in patches; between them last year's leaves, going to black soil
+    vec3 moss=fl*vec3(.50,.62,.36),leaf=f0*mix(vec3(.62,.40,.22),vec3(.92,.62,.36),gn(gq*5.3)),soil=f0*vec3(.36,.27,.19); float mo=smoothstep(.36,.66,pa*.75+pb*.35+green*.12-.08); fl=mix(mix(soil,leaf,smoothstep(.30,.62,gn(gq*.83+5.)+f0*.25)),moss,mo);
+    vec3 sd=mix(texture2D(sv_s,gq*.21).rgb,texture2D(sv_s,gt*.13).rgb,sw)*vec3(.92,.86,.76); sd*=.90+.16*gn(gq*38.)*(1.-far)+.10*pa; float nr=1.-smoothstep(5.,16.,length(vViewPosition)); sd=mix(sd,vec3(.74,.70,.62),step(.988,gh(floor(gq*70.)))*nr*.6); sd=mix(sd,vec3(.16,.13,.10),step(.991,gh(floor(gq*52.)+9.))*nr*.6);
+    sd*=1.+.07*sin(dot(gq,vec2(5.1,1.7))+gn(gq*.9)*5.)*(1.-smoothstep(14.,40.,length(vViewPosition)))*smoothstep(.3,.7,gn(gq*.12+5.)); sd*=mix(vec3(1.),vec3(1.06,.97,.86),gn(gq*.055+40.)); {float td=abs(vMP.y-.82-(gn(gq*.16+2.)-.5)*.5);float wr=smoothstep(.085,.0,td)*smoothstep(.42,.66,gn(gq*3.1)*.6+gn(gq*9.)*.4);sd=mix(sd,mix(vec3(.085,.062,.036),vec3(.20,.17,.09),gn(gq*17.)),wr*.85);}
+    vec3 wn=abs(normalize(cross(dFdx(vMP),dFdy(vMP)))); wn/=wn.x+wn.y+wn.z; vec3 rk=texture2D(sv_r,vMP.xz*.16).rgb*wn.y+texture2D(sv_r,vMP.xy*.16).rgb*wn.z+texture2D(sv_r,vMP.zy*.16).rgb*wn.x; rk=mix(rk,texture2D(sv_r,gt*.037).rgb,.35);
+    float rl=dot(rk,lu); vec3 mossr=rk*vec3(.62,.74,.42)*1.15; rk=mix(rk*vec3(1.15,1.08,1.),mossr,smoothstep(.45,.75,pa)*(1.-vAsh)*wn.y); vec3 cinder=rl*mix(vec3(.62,.55,.51),vec3(1.05,.98,.92),smoothstep(.52,.80,pb+pa*.3)); cinder=mix(cinder,rl*vec3(1.15,.52,.26),smoothstep(.62,.82,gn(gq*.11+21.))*.55); rk=mix(rk,cinder,vAsh);
+    vec3 gw=vec3(vMix.x+(f0-.35)*.5+(pa-.5)*.25,vMix.y+(pa-.5)*.18,vMix.z+(rl-.22)*1.1); gw=clamp((gw-.5)*3.6+.5,0.,1.);
+    vec3 gc=mix(mix(mix(gr,fl,gw.x),sd,gw.y),rk,gw.z); float wet=clamp(vMix.w*1.25-.12+(pa-.5)*.35,0.,1.)*(1.-gw.z*.6);
+    gc=mix(gc,gc*vec3(.50,.47,.43),wet); diffuseColor.rgb=gc*vColor.rgb*(.80+.38*gn(gq*.021+2.));`).replace('#include <color_fragment>','')
+     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(mix(.94,.82,gw.z),.30,wet*wet);')
+     .replace('#include <normal_fragment_maps>',`{ vec2 a=texture2D(normalMap,gq*.31).xy*2.-1.,b=texture2D(sv_fn,gq*.27).xy*2.-1.,c=texture2D(sv_sn,gq*.21).xy*2.-1.,d=texture2D(sv_rn,gq*.16).xy*2.-1.; vec3 e=vec3(texture2D(sv_rn,vMP.zy*.16).xy*2.-1.,0.),f=vec3(texture2D(sv_rn,vMP.xy*.16).xy*2.-1.,0.);
+      vec2 so=mix(mix(a*.8,b*1.35,gw.x),c*1.1,gw.y); vec3 dn=mix(vec3(so.x,0.,so.y),(vec3(d.x,0.,d.y)*wn.y+vec3(0.,e.y,e.x)*wn.x+vec3(f.x,f.y,0.)*wn.z)*1.7,gw.z); dn*=(1.-far*.55)*(1.-wet*.45); normal=normalize(normal+(viewMatrix*vec4(dn,0.)).xyz); }`);};
+  m.customProgramCacheKey=()=>'savage-ground3';return m;}
 // [forest floor, sand, rock, wet]
 export function weights(x,z){const s=inland(x,z),y=savageY(x,z),e=1.2,sl=hyp(savageY(x+e,z)-y,savageY(x,z+e)-y)/e,j=(fbm(x/9,z/9,71)-.5),b=biome(x,z),v=hyp(x-VOLCANO.x,z-VOLCANO.z)/VOLCANO.r,p=b==='plain'?0:1,R=river(x,z),l=hyp(x-LAKE.x,z-LAKE.z);
   const sand=Math.max(sm((.088+j*.04-s)/.022),sm((R.w+2.2+j*4-R.d)/1.8)*sm((3.2-R.y)/1.4),sm((LAKE.r+3.5+j*5-l)/2.4)*.7),rock=Math.max(sm((sl-.62)/.4),sm((.74-v+j*.35)/.12),sm((fbm(x/17,z/17,73)-.72)/.06)*.7*(s>.1?1:0));
@@ -30,37 +45,60 @@ function waterMaterial(){const m=new THREE.MeshPhysicalMaterial({color:0xffffff,
     s.vertexShader='attribute vec4 aW;varying vec4 vWk;varying vec3 vW;uniform float uT;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position;float sea=aW.y<.5?1.:0.;transformed.y+=sea*(sin(position.x*.05+uT*.7)*.09+sin(position.z*.083-uT*.9+position.x*.02)*.07)*smoothstep(.0,2.5,aW.x);vWk=aW;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader='varying vec4 vWk;varying vec3 vW;\n'+WGL+'\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  float dep=vWk.x,k=vWk.y,dist=length(vW-cameraPosition);if(dep<.0)discard;float sea=k<.5?1.:0.,sw=smoothstep(1.4,1.9,k);
- vec3 a=mix(vec3(.20,.34,.24),vec3(.40,.80,.72),sea),b=mix(vec3(.035,.13,.10),vec3(.03,.42,.47),sea),d=mix(vec3(.012,.05,.05),vec3(.010,.12,.21),sea);a=mix(a,vec3(.12,.13,.05),sw);b=mix(b,vec3(.045,.055,.02),sw);d=mix(d,vec3(.02,.028,.012),sw);
+ vec3 a=mix(vec3(.20,.34,.24),vec3(.40,.80,.72),sea),b=mix(vec3(.035,.13,.10),vec3(.03,.42,.47),sea),d=mix(vec3(.012,.05,.05),vec3(.010,.12,.21),sea);a=mix(a,vec3(.075,.058,.024),sw);b=mix(b,vec3(.030,.030,.012),sw);d=mix(d,vec3(.014,.016,.007),sw);
  vec3 wc=mix(a,b,smoothstep(.1,1.7,dep));wc=mix(wc,d,smoothstep(1.6,5.2,dep));wc*=.85+.3*wn(vW.xz*.025+uT*.01);
- float al=clamp(1.-exp(-dep*mix(1.5,3.4,sw)),0.,1.)*.98+.02;
+ float al=clamp(1.-exp(-dep*mix(1.5,9.,sw)),0.,1.)*.98+.02;
  float wave=sin(dep*3.6+uT*.75+wn(vW.xz*.08)*5.),n=wn(vW.xz*3.2+uT*.25),fo=sea*(smoothstep(.55,1.,wave)*smoothstep(1.7,.3,dep)*smoothstep(.35,.75,n)+(1.-smoothstep(.02,.16,dep))*(.55+.4*n));
  float run=(1.-sea)*(1.-sw);fo+=run*smoothstep(.30,.0,dep)*smoothstep(.55,.8,wn(vW.xz*2.1+vWk.zw*uT*1.6))*.45*step(.01,length(vWk.zw));
  fo=max(fo,sea*.6*smoothstep(.8,.9,wn(vec2(vW.x*.05,vW.z*.12+uT*.16)))*smoothstep(.62,.8,wn(vW.xz*.9+uT*.2))*smoothstep(3.,6.,dep));
  float scum=sw*smoothstep(.52,.70,wn(vW.xz*.34+uT*.01)*.65+.35*wn(vW.xz*2.3));wc=mix(wc,vec3(.16,.22,.055)*(.7+.6*wn(vW.xz*9.)),scum);al=max(al,scum*.95);
  fo=clamp(fo,0.,1.);diffuseColor.rgb=mix(wc,vec3(.92,.95,.94),fo);diffuseColor.a=max(al,fo*.95);`)
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n {float up=smoothstep(.0,.5,normalize(cameraPosition-vW).y);vec3 tr=mix(vec3(1.),mix(vec3(.10,.13,.07),vec3(.42,.46,.40),smoothstep(.35,.75,wn(vW.xz*.09)*.6+up*.5)),sw*(1.-scum));tr=mix(tr,vec3(.62,.70,.66),(1.-sea)*(1.-sw));reflectedLight.indirectSpecular*=tr;}')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(mix(.06,.22,smoothstep(60.,900.,dist)),.8,max(fo,scum));')
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n {vec2 g=rip(vW.xz-vWk.zw*uT*1.3,dist)*mix(.45,1.,sea)*(1.-sw*.75)*(1.-smoothstep(200.,1500.,dist)*.7);normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);if(!gl_FrontFacing)normal=-normal;}');};
-  m.customProgramCacheKey=()=>'savage-water';return m;}
+  m.customProgramCacheKey=()=>'savage-water2';return m;}
 // ---- what stands at each place there is something to gather
 const KINDS={tree:n=>['sv_tree','sv_tree_b','sv_tree','sv_treefern'][n.v],palm:()=>'sv_palm',giant:()=>'sv_kapok',dead:()=>'sv_dead',bush:()=>'sv_bush',fern:n=>n.v%2?'sv_broad':'sv_fern',rock:()=>'sv_rock',boulder:()=>'sv_boulder',obsidian:()=>'sv_obsidian',ironrock:()=>'sv_iron',loose:()=>'sv_loose',drift:()=>'sv_drift',reed:()=>'sv_reed'};
+// ---- a leaf in the light: its own green, a rib and veins, the tip browning, the sun coming through it from behind, and never quite still. A leaf's model
+// says where on it a point is: u across (with the leaf's number in the whole part, by twos), v from the stalk to the tip.
+function leafy(m){if(!m||m.userData.leafy||!/leaf/.test(m.name))return m;m.userData.leafy=true;m.side=THREE.DoubleSide;m.roughness=/_e|_f|_g/.test(m.name)?.92:.55;m.envMapIntensity=.45;const was=m.onBeforeCompile;m.onBeforeCompile=(s,r)=>{if(was)was.call(m,s,r);s.uniforms.uT=T;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLf;uniform float uT;').replace('#include <begin_vertex>',`#include <begin_vertex>
+vLf=uv;
+#ifdef USE_INSTANCING
+{float id=floor(uv.x*.5);vec3 o=instanceMatrix[3].xyz;float k=uv.y*uv.y*.05/max(length(modelMatrix[0].xyz)*length(instanceMatrix[0].xyz),1e-6);transformed+=normal*k*(sin(uT*1.7+id*2.4+o.x)*.6+sin(uT*4.1+id*1.3+o.z)*.25);}
+#endif`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vLf;').replace('#include <color_fragment>',`#include <color_fragment>
+float lid=floor(vLf.x*.5),lx=abs(vLf.x-lid*2.-.5)*2.,lh=fract(sin(lid*12.9898+.7)*43758.5453),lt=vLf.y,lfw=fwidth(lx);
+{ vec3 c=diffuseColor.rgb;c*=.66+.68*lh;c=mix(c,c*vec3(1.55,1.12,.55),smoothstep(.72,1.,lh)*.75);
+  float near=1.-smoothstep(.10,.45,lfw),v=abs(fract((lt*1.15-lx*.32)*7.)-.5)*2.;c*=1.-near*.20*smoothstep(.80,1.,v)*step(.1,lx);c*=1.+near*.55*(1.-smoothstep(.03,.03+max(lfw*1.5,.05),lx));c*=.82+.30*lx;
+  c=mix(c,vec3(.17,.095,.035),smoothstep(.80,1.02,lt+lh*.10)*.55*step(.45,fract(lh*7.3)));diffuseColor.rgb=c; }`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ float bk=pow(clamp(dot(-normal,directionalLights[0].direction)*.8+.2,0.,1.),1.4);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.25,1.35,.45)*directionalLights[0].color*bk*.16; }
+#endif`);};m.customProgramCacheKey=()=>'savage-leaf';m.needsUpdate=true;return m;}
+// what grows and lies on the forest floor that nobody gathers: [how far apart, how much of it, smallest, and how much bigger]
+const FLOOR={sv_fern:[2.0,.42,.42,.50],sv_broad:[2.3,.30,.40,.48],sv_litter:[1.45,.80,.8,.45],sv_sprouts:[1.8,.46,.75,.6]};
 const TREES=['sv_tree','sv_tree_b','sv_treefern','sv_palm','sv_kapok','sv_dead'];
 // metres to which the whole model is drawn, and its lighter self
-const RANGE={sv_kapok:[34,78],sv_tree:[30,66],sv_tree_b:[30,66],sv_treefern:[26,58],sv_palm:[36,80],sv_dead:[30,70],sv_rock:[30,130],sv_boulder:[42,190],sv_obsidian:[34,130],sv_iron:[36,150],sv_drift:[26,80],sv_loose:[16,44],sv_reed:[18,62],sv_bush:[22,70],sv_fern:[16,52],sv_broad:[16,52]};
+const RANGE={sv_kapok:[34,78],sv_tree:[30,66],sv_tree_b:[30,66],sv_treefern:[26,58],sv_palm:[36,80],sv_dead:[30,70],sv_rock:[30,130],sv_boulder:[42,190],sv_obsidian:[34,130],sv_iron:[36,150],sv_drift:[26,80],sv_loose:[16,44],sv_reed:[18,62],sv_bush:[22,70],sv_fern:[16,52],sv_broad:[16,52],sv_litter:[7,22],sv_sprouts:[9,26]};
 export const SINK={sv_rock:.12,sv_boulder:.25,sv_kapok:.3,sv_tree:.12,sv_tree_b:.12};
+const UP=new THREE.Vector3(0,1,0),TILT=new THREE.Quaternion();
 class Flora{
-  constructor(scene,gone){this.scene=scene;this.gone=gone;this.sets={};this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.T=new THREE.Matrix4();this.E=new THREE.Euler();this.at=new Map();this.hits=[];this.falls=[];
+  constructor(scene,gone,land){this.scene=scene;this.gone=gone;this.land=land;this.sets={};this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.T=new THREE.Matrix4();this.E=new THREE.Euler();this.at=new Map();this.hits=[];this.falls=[];
     for(const n of allNodes()){const id=KINDS[n.k](n);if(!FRONTS_GLB[id])continue;const y=savageY(n.x,n.z)-(SINK[id]||.03);(this.sets[id]||(this.sets[id]={id,L:[],near:null,lod:null})).L.push({n,x:n.x,y,z:n.z,s:n.s,yaw:n.yaw,tilt:/rock|boulder|loose|drift|iron|obsid/.test(id)?.6:0});}
+    // young trees and tree ferns crowding up under the canopy, thick here, thin there: nobody gathers them, and they are cards sooner than the grown ones
+    const G=4.4;for(let i=Math.floor(X0/G);i<=X1/G;i++)for(let j=Math.floor(Z0/G);j<=Z1/G;j++){if(hash(i,j,301)>.62)continue;const x=(i+hash(i,j,302))*G,z=(j+hash(i,j,303))*G,b=biome(x,z);if(b!=='jungle'||fbm(x/19,z/19,305)<.40||slope(x,z)>.9||waterY(x,z)!=null||hyp(x-LANDING.x,z-LANDING.z)<12||nodesNear(x,z,2.4).length)continue;const id=hash(i,j,304)<.42?'sv_treefern':'sv_tree_b';if(!FRONTS_GLB[id])continue;const s=id==='sv_treefern'?.42+hash(i,j,306)*.40:.26+hash(i,j,306)*.26;
+      (this.sets[id]||(this.sets[id]={id,L:[],near:null,lod:null})).L.push({n:{id:`y${i},${j}`,k:'young',x,z},young:true,x,y:savageY(x,z)-.05,z,s,yaw:hash(i,j,307)*6.283,tilt:0});}
     // little things nobody gathers, thick on the forest floor
-    this.under=['sv_fern','sv_broad'].filter(id=>FRONTS_GLB[id]);
+    this.under=Object.keys(FLOOR).filter(id=>FRONTS_GLB[id]);for(const id of this.under)this.sets[id]||={id,L:[],near:null,lod:null};
     this.cards={};for(const id of TREES){const q=this.sets[id];if(!q||!have(id))continue;const H=this.high(id),a=[];q.L.forEach((it,i)=>{it.c=i;it.h=H*it.s;a.push(it.x,it.y,it.z,it.h,it.yaw);});const m=cardSet(scene,id,a,'savage',true);if(m){m.userData.noMerge=true;this.cards[id]=m;}}}
   high(id){const g=FRONTS_GLB[id];return g.size?g.size[1]:9;}
-  load(q,k){if(q[k+'P'])return;const g=FRONTS_GLB[q.id],cap=Math.min(q.L.length+(this.under.includes(q.id)?420:0),k==='near'?160:640);q[k+'P']=loadParts(k==='near'?g.url:g.lod).then(parts=>{q[k]=parts.map(p=>{if(/leaf|frond|blade|fern|moss|berry/.test(p.mat.name))p.mat.side=THREE.DoubleSide;const m=fix(new THREE.InstancedMesh(p.geo,p.mat,cap),`${q.id}-${k}`);m.count=0;m.castShadow=SHADOWS&&k==='near';m.receiveShadow=true;m.frustumCulled=false;m.userData.local=this.local(q.id,p.local);m.userData.cap=cap;this.scene.add(m);return m;});this.dirty=true;}).catch(e=>{q[k+'P']=null;console.warn('savage',q.id,k,e&&e.message);});}
+  load(q,k){if(q[k+'P'])return;const g=FRONTS_GLB[q.id],cap=Math.min(q.L.length+(this.under.includes(q.id)?420:0),k==='near'?160:640);q[k+'P']=loadParts(k==='near'?g.url:g.lod).then(parts=>{q[k]=parts.map(p=>{if(/leaf|frond|blade|fern|moss|berry/.test(p.mat.name))p.mat.side=THREE.DoubleSide;leafy(p.mat);const m=fix(new THREE.InstancedMesh(p.geo,p.mat,cap),`${q.id}-${k}`);m.count=0;m.castShadow=SHADOWS&&k==='near';m.receiveShadow=true;m.frustumCulled=false;m.userData.local=this.local(q.id,p.local);m.userData.cap=cap;this.scene.add(m);return m;});this.dirty=true;}).catch(e=>{q[k+'P']=null;console.warn('savage',q.id,k,e&&e.message);});}
   local(id,m){const o=(FRONTS_GLB[id].anchors||{}).origin||[0,0,0];return new THREE.Matrix4().makeTranslation(-o[0],-o[1],-o[2]).multiply(m);}   // a model is saved round its middle; its foot is the origin
-  mat(it,lean=0,la=0){const s=it.s;this.E.set(it.tilt?(hash(it.x,it.z,8)-.5)*it.tilt:0,it.yaw,it.tilt?(hash(it.x,it.z,9)-.5)*it.tilt:0,'YXZ');this.Q.setFromEuler(this.E);if(lean){const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(la),0,-Math.sin(la)),lean);this.Q.premultiply(q);}return this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));}
-  undergrowth(id,x,z,R){const o=[],G=2.7,k=id==='sv_fern'?1:2;for(let i=Math.floor((x-R)/G);i<=(x+R)/G;i++)for(let j=Math.floor((z-R)/G);j<=(z+R)/G;j++){if(hash(i,j,200+k)>.30)continue;const u=(i+hash(i,j,203+k))*G,v=(j+hash(i,j,206+k))*G;if(hyp(u-x,v-z)>R)continue;const b=biome(u,v);if(b!=='jungle'&&!(b==='swamp'&&hash(i,j,209)<.3)||fbm(u/8,v/8,77)<.42||slope(u,v)>.9||waterY(u,v)!=null)continue;o.push({x:u,y:savageY(u,v)-.04,z:v,s:.42+hash(i,j,212)*.42,yaw:hash(i,j,213)*6.283});}return o;}
-  place(x,z){this.px=x;this.pz=z;this.dirty=false;this.at.clear();for(const id in this.sets){const q=this.sets[id],[a,b]=RANGE[id]||[30,80],near=[],lod=[];for(const it of q.L){const d=hyp(it.x-x,it.z-z);if(d>b&&!it.hid)continue;const g=this.gone(it.n)<=0;if(d<b&&!g)(d<a?near:lod).push(it);it.d=d;}
+  mat(it,lean=0,la=0){const s=it.s;this.E.set(it.tilt?(hash(it.x,it.z,8)-.5)*it.tilt:0,it.yaw,it.tilt?(hash(it.x,it.z,9)-.5)*it.tilt:0,'YXZ');this.Q.setFromEuler(this.E);if(it.up)this.Q.premultiply(TILT.setFromUnitVectors(UP,it.up));if(lean){const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(la),0,-Math.sin(la)),lean);this.Q.premultiply(q);}return this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s,s,s));}
+  undergrowth(id,x,z,R){const o=[],[G,much,s0,s1]=FLOOR[id],k=1+Object.keys(FLOOR).indexOf(id),low=k>2;for(let i=Math.floor((x-R)/G);i<=(x+R)/G;i++)for(let j=Math.floor((z-R)/G);j<=(z+R)/G;j++){if(hash(i,j,200+k)>much)continue;const u=(i+hash(i,j,203+k))*G,v=(j+hash(i,j,206+k))*G;if(hyp(u-x,v-z)>R)continue;const b=biome(u,v);if(b!=='jungle'&&!(b==='swamp'&&hash(i,j,209)<.3)||(low?fbm(u/6,v/6,77+k)<.34:fbm(u/8,v/8,77)<.42)||slope(u,v)>.9||waterY(u,v)!=null)continue;if(low){const [y,up]=this.land(u,v);o.push({x:u,y:y+.004,z:v,s:s0+hash(i,j,212)*s1,yaw:hash(i,j,213+k)*6.283,up});}else o.push({x:u,y:savageY(u,v)-.04,z:v,s:s0+hash(i,j,212)*s1,yaw:hash(i,j,213)*6.283});}return o;}
+  place(x,z){this.px=x;this.pz=z;this.dirty=false;this.at.clear();for(const id in this.sets){const q=this.sets[id],[a,b]=RANGE[id]||[30,80],near=[],lod=[];for(const it of q.L){const d=hyp(it.x-x,it.z-z)*(it.young?1.9:1);if(d>b&&!it.hid)continue;const g=!it.young&&this.gone(it.n)<=0;if(d<b&&!g)(d<a?near:lod).push(it);it.d=d;}
       if(near.length||this.under.includes(id))this.load(q,'near');if(lod.length||near.length)this.load(q,'lod');
-      const card=this.cards[id],A=card&&card.geometry.attributes.aTree;if(A){let up=false;for(const it of q.L){const hid=this.gone(it.n)<=0||!!(q.lod&&it.d!=null&&it.d<b&&hyp(it.x-x,it.z-z)<b);if(hid!==!!it.hid){it.hid=hid;A.setW(it.c,hid?0:it.h);up=true;}}if(up)A.needsUpdate=true;}
+      const card=this.cards[id],A=card&&card.geometry.attributes.aTree;if(A){let up=false;for(const it of q.L){const hid=!it.young&&this.gone(it.n)<=0||!!(q.lod&&it.d!=null&&it.d<b&&hyp(it.x-x,it.z-z)*(it.young?1.9:1)<b);if(hid!==!!it.hid){it.hid=hid;A.setW(it.c,hid?0:it.h);up=true;}}if(up)A.needsUpdate=true;}
       if(this.under.includes(id)){const U=this.undergrowth(id,x,z,RANGE[id][1]*.8);for(const it of U)(hyp(it.x-x,it.z-z)<a*.8?near:lod).push(it);}
       const put=(ms,L,k)=>{if(!ms)return;L=L.slice(0,ms[0].userData.cap);L.forEach((it,i)=>{const m=this.mat(it);for(const q2 of ms)q2.setMatrixAt(i,this.T.multiplyMatrices(m,q2.userData.local));if(it.n)this.at.set(it.n.id,{ms,i,it});});for(const q2 of ms){q2.count=L.length;q2.visible=L.length>0;q2.instanceMatrix.needsUpdate=true;}};
       put(q.near,q.near?near:[],'near');put(q.lod,q.near?lod:lod.concat(near),'lod');}}
@@ -74,9 +112,14 @@ class Flora{
 }
 export class Savage{
   constructor(scene,{gone=()=>1}={}){this.scene=scene;this.t=0;this.built=false;this.gone=gone;}
-  build(){if(this.built)return;this.built=true;this.ground();this.water();this.flora=new Flora(this.scene,n=>this.gone(n));this.grass();this.ember();this.air();}
-  ground(){const c=2.2,nx=Math.round((X1-X0)/c),nz=Math.round((Z1-Z0)/c),P=[],C=[],W=[],U=[],I=[],t=new THREE.Color(),a=col('#ffffff'),b=col('#d8dcc4'),ash=col('#8f8984');for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=X0+i*c,z=Z0+j*c,y=savageY(x,z);P.push(x,y,z);U.push(x/4,-z/4);W.push(...weights(x,z));t.copy(a).lerp(b,fbm(x/31,z/31,79)).lerp(ash,sm((1.02-hyp(x-VOLCANO.x,z-VOLCANO.z)/VOLCANO.r)/.35)*.75);C.push(t.r,t.g,t.b);if(i<nx&&j<nz&&inland(x,z)>-.32){const q=j*(nx+1)+i;I.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}}
-    const g=new THREE.BufferGeometry();for(const [n,A,s] of [['position',P,3],['uv',U,2],['color',C,3],['mix4',W,4]])g.setAttribute(n,new THREE.Float32BufferAttribute(A,s));g.setIndex(I);g.computeVertexNormals();const m=fix(new THREE.Mesh(g,groundMaterial()),'ground');m.receiveShadow=true;m.castShadow=false;this.scene.add(m);this.land=m;}
+  build(){if(this.built)return;this.built=true;this.ground();this.water();this.flora=new Flora(this.scene,n=>this.gone(n),(x,z)=>this.lie(x,z));this.grass();this.ember();this.air();}
+  ground(){const c=2.2,nx=Math.round((X1-X0)/c),nz=Math.round((Z1-Z0)/c),nv=(nx+1)*(nz+1),P=new Float32Array(nv*3),C=new Float32Array(nv*3),W=new Float32Array(nv*4),U=new Float32Array(nv*2),H=new Float32Array(nv),K=new Float32Array(nv).fill(1),I=[];
+    // a crown keeps the light off the ground under it, darkest at the trunk
+    for(const n of allNodes()){const r=({giant:11,tree:4.6,palm:2.6,dead:1.8,bush:1.5,boulder:2.6,rock:1.7,ironrock:1.8})[n.k]*n.s,k=n.k==='giant'?.50:n.k==='tree'?.40:.30;if(!r)continue;for(let i=Math.max(0,Math.ceil((n.x-r-X0)/c));i<=Math.min(nx,(n.x+r-X0)/c);i++)for(let j=Math.max(0,Math.ceil((n.z-r-Z0)/c));j<=Math.min(nz,(n.z+r-Z0)/c);j++){const d=hyp(X0+i*c-n.x,Z0+j*c-n.z)/r;if(d<1)K[j*(nx+1)+i]*=1-k*(1-d*d);}}
+    for(let j=0,q=0;j<=nz;j++)for(let i=0;i<=nx;i++,q++){const x=X0+i*c,z=Z0+j*c;P[q*3]=x;P[q*3+1]=savageY(x,z);P[q*3+2]=z;U[q*2]=x/4;U[q*2+1]=-z/4;W.set(weights(x,z),q*4);C[q*3]=C[q*3+1]=C[q*3+2]=Math.max(.42,K[q]);H[q]=sm((1.02-hyp(x-VOLCANO.x,z-VOLCANO.z)/VOLCANO.r)/.35);if(i<nx&&j<nz&&inland(x,z)>-.32)I.push(q,q+nx+1,q+1,q+1,q+nx+1,q+nx+2);}
+    const g=new THREE.BufferGeometry();for(const [n,A,s] of [['position',P,3],['uv',U,2],['color',C,3],['mix4',W,4],['ash',H,1]])g.setAttribute(n,new THREE.BufferAttribute(A,s));g.setIndex(I);g.computeVertexNormals();const m=fix(new THREE.Mesh(g,groundMaterial()),'ground');m.receiveShadow=true;m.castShadow=false;this.scene.add(m);this.land=m;register(m);this.grid=[c,nx,P];}
+  // the ground as it is drawn (flat between its corners): how high at a place, and which way is up there
+  lie(x,z){const [c,nx,P]=this.grid,u=(x-X0)/c,v=(z-Z0)/c,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,q=j*(nx+1)+i,y=k=>P[k*3+1],A=y(q),B=y(q+1),C=y(q+nx+1),D=y(q+nx+2),lo=a+b<1,dx=lo?B-A:D-C,dz=lo?C-A:D-B;return [lo?A+dx*a+dz*b:D-dx*(1-a)-dz*(1-b),new THREE.Vector3(-dx,c,-dz).normalize()];}
   water(){const mat=waterMaterial(),mesh=(P,A,I,n,o=3)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((_,i)=>i%3===1?1:0),3));g.setAttribute('aW',new THREE.Float32BufferAttribute(A,4));g.setIndex(I);const m=fix(new THREE.Mesh(g,mat),n);m.renderOrder=o;m.receiveShadow=true;this.scene.add(m);return m;};
     // the sea: fine round the island, then rings out to the horizon
     const xs=[],zs=[],ax=(o,a,b)=>{for(let d=700,q=a-2600;q<a-1;q+=d){o.push(q);d=Math.max(12,d*.72);if(q+d>a-12)break;}for(let q=a;q<=b;q+=3.2)o.push(q);for(let d=12,q=b+12;q<b+2700;q+=d){o.push(q);d*=1.4;}};ax(xs,X0,X1);ax(zs,Z0,Z1);const P=[],A=[],I=[],n=zs.length;for(const x of xs)for(const z of zs){const y=x<X0||x>X1||z<Z0||z>Z1?-9:savageY(x,z);P.push(x,SV.sea,z);A.push(-y,0,0,0);}

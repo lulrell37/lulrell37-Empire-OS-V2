@@ -23,7 +23,21 @@ export function rsStreet(RM){
   for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6]])RM.lamps.push({x,z,dir:[x<100?1:-1,0],style:'city',rs:true});}
 const PLANT=[[92.95,-89.6,.3],[92.95,-82.6,2.1],[92.95,-63.4,4.0],[107.05,-87.6,1.2],[107.05,-79.4,5.1],[107.05,-72.6,3.0],[107.05,-67.2,.7]];
 const y0=LAND+.004,P=Math.PI;
-export function realStreetItems(){const o=[{id:'rs_east',x:100,y:y0-.004,z:-75,yaw:0},{id:'rs_west',x:100,y:y0-.004,z:-75,yaw:0}];
+// every other downtown and Midtown street is dressed the same way (owner, 2026-12-25: "all out, entire game"): planted trees, hydrants, bins, power boxes, parked
+// scooters, drain covers and leaves in the gutter, each at its own spot along the kerb, never in a crossing, a doorway or a driveway
+const DRESS=[];
+export function dressCity(net,bad){DRESS.length=0;const h=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
+  net.edges.forEach((e,n)=>{const t=e.t;if(t.style!=='city'||!t.walk||e.s1-e.s0<24)return;
+    for(const sd of [1,-1]){const at=(s,o)=>{const p=e.line.at(s),q=e.line.tan(s);return [p[0]-q[1]*o*sd,p[1]+q[0]*o*sd,-q[1]*sd,q[0]*sd];};   // x, z, and the way out from the road
+      const put=(id,s,o,yaw,x={})=>{if(s<e.s0+8||s>e.s1-8)return;const [X,Z,nx,nz]=at(s,o);if(inRS(X,Z,3)||bad(X,Z))return;DRESS.push({id,x:X,y:y0,z:Z,yaw:Math.atan2(nx,nz)+yaw,...x});};
+      let k=Math.floor(h(n,sd)*5);
+      for(let s=e.s0+12;s<e.s1-8;s+=26,k++){put('rs_planter',s+8.6,e.hw+1.05,h(s,n)*6.28,{s:.94+.12*h(n,s),post:.62});
+        const w=k%5,s2=s+17.2;if(w===0)put('rs_hydrant',s2,e.hw+.45,P,{post:.2});else if(w===1)put('rs_bin',s2,e.hw+.8,h(s,3)*.4-.2,{post:.4});else if(w===2)put('rs_ubox',s2,e.hw+.65,P,{post:.4});
+        else if(w===3)for(let i=0;i<2+Math.floor(h(s,7)*2);i++)put('rs_scooter',s2+i*.75,e.hw+.95,P/2+.2+h(s+i,5)*.4,{post:.22});else put('rs_planter',s2,e.hw+1.05,h(s,9)*6.28,{s:.94+.12*h(s,n),post:.62});
+        if(h(s,11+sd)<.7)put('rs_litter',s+4+h(s,2)*9,e.hw-.22,0,{y:ROAD+.012});if(h(s,13+sd)<.35)put('rs_litter',s+3+h(s,4)*14,e.hw+t.walk+.2,0);
+        if(sd>0&&h(s,17)<.8)put('rs_manhole',s+h(s,19)*20,(t.median/2||0)+t.lw*(.5+(h(s,21)<.5?0:t.lanes>1?1:0)),h(s,23)*6,{y:ROAD+.008-.062,flush:true});}}});
+  return DRESS.length;}
+export function realStreetItems(){const o=[...DRESS,{id:'rs_east',x:100,y:y0-.004,z:-75,yaw:0},{id:'rs_west',x:100,y:y0-.004,z:-75,yaw:0}];
   for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6],[106.5,-57.2]])o.push({id:'rs_lamp',x,y:y0,z,yaw:P/2,post:.24});
   for(const [x,z,yaw] of PLANT)o.push({id:'rs_planter',x,y:y0,z,yaw,s:.94+.1*((yaw*7)%1),post:.62});
   for(const [x,z,yaw] of [[106.9,-76.1,.35],[106.75,-75.3,.12],[91.75,-79.6,1.72]])o.push({id:'rs_scooter',x,y:y0,z,yaw,post:.22});
@@ -37,6 +51,8 @@ export function realStreetItems(){const o=[{id:'rs_east',x:100,y:y0-.004,z:-75,y
 export function rsNav(nav,lots){nav.block(110.45,-86,128.4,-60,0);nav.block(90,-86,91.0,-77.6,0);nav.block(90,-72.4,91.0,-64,0);nav.block(103.45,-64.6,105.75,-58.2,0);lots.push({x0:110.4,z0:-86,x1:128.4,z1:-60,h:31.5});}
 export function rsPosts(nav){if(!nav.solid)return;for(const it of realStreetItems())if(it.post)nav.solid(it.x,it.z,it.post,it.post);}
 
+// street paint worn by tyres and rain
+export function wornPaint(){const m=surface('rs_wear',{transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,roughness:.7,envMapIntensity:.4});m.alphaMap=m.map;m.map=null;m.normalMap=null;m.roughnessMap=null;m.color.set(0xffffff);return m;}
 const AO=[];
 export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=col('#ffffff');
   const name=(m,n)=>{if(m){m.name=n;m.receiveShadow=true;}return m;};
@@ -65,7 +81,7 @@ export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=
         const lo=Math.max(z0,Math.min(a.p[1],b.p[1])),hi=Math.min(z1,Math.max(a.p[1],b.p[1]));if(hi-lo<.2)continue;const at=z=>({p:[a.p[0]+(b.p[0]-a.p[0])*(z-a.p[1])/(b.p[1]-a.p[1]),z],n:a.n});sweep(yel,[at(lo),at(hi)],SEC.slice(0,5),yc,.003,.2);}}}
   name(mk(kerb,surface('rs_walk',{envMapIntensity:.4,color:new THREE.Color(1.45,1.62,1.8)})),'rs-kerb');
   // ---- paint worn by tyres and rain
-  const worn=()=>{const m=surface('rs_wear',{transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,roughness:.7,envMapIntensity:.4});m.alphaMap=m.map;m.map=null;m.normalMap=null;m.roughnessMap=null;m.color.set(0xffffff);return m;},wm=worn();
+  const wm=wornPaint();
   const pnt=RM.rsPaint;if(pnt&&!pnt.empty)name(mk(pnt,wm),'rs-paint');if(!yel.empty)name(mk(yel,wm),'rs-yellow');
   // ---- the dark where things meet the ground
   const p=[],c=[],ix=[];const quad=(A,B,C,D,a0,a1)=>{const b=p.length/3;for(const [q,a] of [[A,a0],[B,a0],[C,a1],[D,a1]]){p.push(...q);c.push(0,0,0,a);}ix.push(b,b+1,b+2,b,b+2,b+3);};

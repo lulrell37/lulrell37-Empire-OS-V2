@@ -13,7 +13,7 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 ## Next step (2026-12-25): THE WHOLE GAME like East Avenue, then lag — HIS ORDER
 His words, after the East Avenue pictures: "looks better. lets go all out all entire game and then i want yu to accomedate for lag anywhere you can. do
 eerything ossible there is to do for lag". So: (1) every area and place brought to the street's level (real stone / paving / glass materials, modelled detail,
-real people, lit surfaces at night), (2) then every lag measure there is. Record label, club and the Sims packs come within or after this.
+real people, lit surfaces at night), (2) then every lag measure there is. Record label, club and the Sims packs come within or after this. HIS ORDER (2026-12-25): "do all outsidework. we can do insides later" (CHANGED the same night: insides too, place by place with the outsides): every outside in every area first, insides after; romance last.
 **East Avenue is the standard.** Done there: full-detail rs_* models (tools/city/rstreet.py, FULL=4), the van (tools/city/rs_van.py), real bodies on the
 nearest crowd people anywhere in the game (src/crowdBodies.js), ten regulars on the street (people.js `beat`), rsLight on stone, cars, people and street poles.
 Pictures: Drive > Claude code > "Empire City – All-out street – 1…". Views: shot-block.mjs (`PEOPLE=8 W=1280 H=720`, one view a browser).

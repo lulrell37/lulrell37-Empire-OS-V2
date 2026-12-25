@@ -15,7 +15,6 @@ import fs from 'fs';import path from 'path';import {execFileSync} from 'child_pr
 export const FACADES=['018','019','020','021','022','023','024','025'];
 export const SURFACES=['cobbles','sand','clay','metalroof','deck','asphalt','rs_walk','rs_road','rs_wear','paving','grass','siding','shingles','gravel','concrete','bricks','castle','ashlar','slate','scales','rock','setts','lawn','checker','parquet','panel','velvet','flags','blackmarble','cloth','render','walnut','travertine','terrazzo','labwall','epoxy','epoxyflake','steelplate','darkoak','whitemarble','calacatta','lightoak','herring','carpet','carpetw','bathtile','subway','porcelain','junglefloor'];
 export function packCity(){const files=[];
-  for(const f of FACADES)for(const k of['color','normal','rough','metal','emission'])files.push(`assets/city/facade/${f}/${k}.jpg`);
   for(const s of SURFACES)for(const k of['color','normal','rough'])files.push(`assets/city/surf/${s}/${k}.jpg`);
   // the estates' furniture: glTF + .bin as they are, textures 512 px
   const MIME={'.glb':'model/gltf-binary','.obj':'text/plain','.mtl':'text/plain','.webp':'image/webp','.json':'application/json','.gltf':'model/gltf+json','.bin':'application/octet-stream','.jpg':'image/jpeg','.png':'image/png'};const models=[];
@@ -36,14 +35,17 @@ export function packCity(){const files=[];
   // the marina (tools/city/marine.py, Blender): boats, docks, pilings
   for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
   // the river bridges (tools/city/bridge.py, Blender)
+  // the light bodies of the street's people (pack-crowd.mjs)
+  for(const n of ['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven']){const f=`../../assets/models/crowd/${n}.glb`;if(!fs.existsSync(f))throw new Error('missing '+f+' (node pack-crowd.mjs)');models.push(f);}
   for(const d of Object.values(FRONTS_GLB))for(const f of [d.url,d.lod,d.imp].filter(Boolean)){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/fronts.py)');models.push(f);}
   // the Savage Land's animals (tools/creatures/dinos.py, Blender)
   for(const d of Object.values(CREATURE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/creatures/dinos.py)');models.push(f);}
   for(const d of Object.values(BRIDGE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/bridge.py)');models.push(f);}
   // neon signs (tools/city/neon.py, Blender)
   for(const d of Object.values(NEON_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/neon.py)');models.push(f);}
-  // the downtown facade kit (tools/city/facade_kit.py, Blender)
-  {const f='assets/models/city/facade_kit.glb';if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/facade_kit.py)');models.push(f);}
+  // the downtown facade kit (tools/city/facade_kit2.py, Blender), its bays photographed for the towers far off, and the rooms behind the glass
+  {const f='assets/models/city/facade_kit2.glb';if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/facade_kit2.py)');models.push(f);}
+  const kitPics=['rooms','shops','bay_col','bay_nrm','bay_rwp'].map(k=>`assets/city/kit/${k}.jpg`);for(const f of kitPics)if(!fs.existsSync(f))throw new Error('missing asset '+f+' (tools/city/kit_pack.sh)');
   // the baked trees (bake-trees.mjs): atlas + its numbers, as they are. None baked = the game draws its cone trees.
   if(fs.existsSync('assets/city/car/CarConcept.glb'))models.push('assets/city/car/CarConcept.glb');   // the drivable car (car.js); missing = no driving, never a box car
   const IMP='assets/city/impostor';if(fs.existsSync(IMP))for(const f of fs.readdirSync(IMP))if(/\.(webp|json)$/.test(f))models.push(IMP+'/'+f);
@@ -55,6 +57,7 @@ export function packCity(){const files=[];
     // a small copy for ?q=low (weak devices, the build machine's checks), so it never downloads or decodes the 2048 one: the old sizes
     if(!process.env.LEAN){const lo=/color\.jpg$/.test(f)?1024:512,pl=p+'.lo.jpg';execFileSync('magick',[p,'-resize',`${lo}x${lo}>`,'-quality','84',pl]);
       const bl=fs.readFileSync(pl);bytes+=bl.length;n++;pack[f+'@lo']={buf:bl,ext:'.jpg',mime:'image/jpeg',avg};}}
+  for(const f of kitPics){const b=fs.readFileSync(f);bytes+=b.length;n++;pack[f]={buf:b,ext:'.jpg',mime:'image/jpeg'};}
   const CAPS=photoCaps();   // small things need small photos (sizes.mjs)
   for(const f of models){let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const mp=process.env.LEAN?512:CAPS[f]||1024;execFileSync('magick',[f,'-resize',`${mp}x${mp}>`,'-quality','88',p]);}
     const b=fs.readFileSync(p);bytes+=b.length;n++;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}

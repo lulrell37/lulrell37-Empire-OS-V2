@@ -3,17 +3,18 @@ import {SHADOWS} from './quality.js';
 import {Batch,sideBox,gable,cyl,Nav,rng,clamp,smooth,col,cv,CT} from './util.js';
 import {wallMaterials,cutaway,TILE_W,TILE_H,grassTex,asphaltTex} from './textures.js';
 import {towerFacade} from './tower.js';
-import {facade,surface,FACADE,track} from './pbr.js';
+import {surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
 import {buildNet,TYPES,onRoad} from './roads.js';import {wayneY} from './wayneLot.js';
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
-import {FacadeKit} from './facadeKit.js';
+import {rsRoad,rsWalk,rsKerb} from './kerbs.js';
+import {FacadeKit,towerSkins} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
-import {rsStreet,rsNav,rsPosts,onRS,buildRealStreet} from './realStreet.js';import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
+import {rsStreet,rsNav,rsPosts,onRS,buildRealStreet,wornPaint,dressCity} from './realStreet.js';import {Neighborhood} from './houses.js';import {venueLots,venueProps,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
 import {buildGotham} from './gotham.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
@@ -78,15 +79,15 @@ export function buildWorld(scene,mobile,quality=1){
   const shop=new Batch(),flat=new Batch(),roadB=new Batch(),waterB=new Batch(),lamps=new Batch(),lampHeads=new Batch();
   // photo materials (2026-12-12, owner: "I hate the block and cylinder concept, need more realism"): real building facades, paving, grass,
   // siding and shingles, all at life size (arch.js world UVs). The procedural window textures stay only as a fallback when a pack is missing.
-  const FAC=Object.keys(FACADE).filter(id=>facade(id)),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
-  const FB={},FBF={};for(const id of FAC){FB[id]=new Batch();FBF[id]=new Batch();}
+  const FAC=Object.keys(FACADE),MID=FAC.filter(id=>FACADE[id].look==='mid'),TALL=FAC.filter(id=>FACADE[id].look==='tall');
+  
   const S={paving:new Batch(),lawn:new Batch(),gravel:new Batch(),siding:new Batch(),shingles:new Batch(),concrete:new Batch(),trim:new Batch(),glass:new Batch()};
   // the whole land is open (owner, 2026-12-24: "No barriers at all"): only water, buildings and what really stands there are shut. Two places are filled in by
   // their own builders, which open what can be walked: Latveria's country (its river and town wall) and Lakeside round the lake
   const nav=new Nav(-2600,-2860,2800,2410,2);/* x -2600..3000, z -2860..1960 */waterNav(nav);nav.wall=landWall;
   nav.block(LVW[0]+8,LVW[1]+8,LVW[2]-8,LVW[3]-8);latvNav(nav);nav.block(LK.box[0]+7,LK.box[1]+7,LK.box[2]-7,LK.box[3]-7);airportNav(nav);westgateNav(nav);universityNav(nav);portNav(nav);lakeNav(nav);fortNav(nav);oceanNav(nav);gothamNav(nav);hillsNav(nav);
   for(const e of ESTATES){const [w,d]=HH[e.k]||[30,18];nav.turned(e.x,e.z,w/2,d/2,e.yaw);}   // the houses on the hills beyond: he drives up to them, not through them
-  const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[]};
+  const out={nav,mats,doors:{},interact:[],lampMat:null,lots:[],kitJobs:[],farJobs:[]};
   const tints={glass:['#ffffff','#e4f2ff','#cfe6fb','#fff1d6','#d9ecf2','#e9e4ff'],brick:['#ffe9dc','#f6cdb4','#e9b896','#f2d2a8','#d9a58c'],concrete:['#fbf6ea','#efe6d2','#e2e6ea','#f1dfc6','#dfe9e0']};
   const trim=['#f4efe4','#e9e2d2','#d8d4cc'],stone=['#6c6760','#5d6168','#74685c'];
   const roofCols=['#6b6b68','#7d7a74','#58585a'];
@@ -155,14 +156,15 @@ export function buildWorld(scene,mobile,quality=1){
     // the facade kit (facadeKit.js) dresses this building up close: its style from the material (concrete blocks are Miami deco
     // or modern), its colours from the lot; the old box trims (plinth, shopfront, pilasters, cornice, awnings) are left off
     const kitStyle=mat==='glass'?'glass':mat==='brick'?'brick':(hash(x0+XF(0,0)[0],z0+XF(0,0)[1],7)<.62?'deco':'modern');
-    if(near){const xf=XF,hp=hash(xf(0,0)[0],xf(0,0)[1],9);
+    {const xf=XF,hp=hash(xf(0,0)[0],xf(0,0)[1],9);
       const DECO=[['#f6c9c4','#5fb8ad'],['#f9e3a8','#e08a5a'],['#bfe3e0','#e96f8a'],['#d9c9ef','#4fa3a5'],['#fbd9b7','#3c8fb0'],['#c7e6c4','#d96b9a'],['#f4f1ea','#4cb3c4']];
       const BR=['#1f2a22','#2b2b2b','#e9e2d0','#5a1f1f','#1d2b3a'];const dp=DECO[Math.floor(hp*DECO.length)%DECO.length];
-      const pal=kitStyle==='deco'?{wall:col(dp[0]),acc:col(dp[1]),trim:col('#fbfaf6')}:kitStyle==='brick'?{trim:col(BR[Math.floor(hp*BR.length)%BR.length])}:{trim:col('#f2f2f0')};
-      out.kitJobs.push({style:kitStyle,tiers:tiers.map(([a0,b0,a1,b1,h])=>[a0,b0,a1,b1,snap(h,3.6)]),xf:(px,pz)=>xf(px,pz),pal});}
+      const BW=['#ffffff','#e6cdb8','#c9a08c','#ead9bd','#b98b78','#f2ece2'],SW=['#ffffff','#f1e2cc','#dfe4e8','#d3bfa6','#efe9dd','#c8ccd0'],hq=hash(xf(0,0)[0],xf(0,0)[1],12),of=L=>col(L[Math.floor(hq*L.length)%L.length]);
+      const pal=kitStyle==='deco'?{wall:col(dp[0]),acc:col(dp[1]),trim:col('#fbfaf6')}:kitStyle==='brick'?{wall:of(BW),trim:col(BR[Math.floor(hp*BR.length)%BR.length])}:{wall:of(SW),trim:col('#f2f2f0')};
+      (near?out.kitJobs:out.farJobs).push({style:kitStyle,tiers:tiers.map(([a0,b0,a1,b1,h])=>[a0,b0,a1,b1,snap(h,3.6)]),xf:(px,pz)=>xf(px,pz),pal});}
     const kit=near;
     for(const [a0,b0,a1,b1,h] of tiers){const hh=snap(h,3.6);
-      if(fid){block((near?FB:FBF)[fid],a0,b0,a1,b1,0,hh,ft,ftint,{noTop:true,shade:.86});topQ(near?S.gravel:rb,a0,b0,a1,b1,hh,5,near?'#8f8c86':rc);}
+      if(fid){topQ(near?S.gravel:rb,a0,b0,a1,b1,hh,5,near?'#8f8c86':rc);}
       else sideBox(wb,rb,a0,b0,a1,b1,0,hh,tint,rc,TILE_W,TILE_H,off());
       if(near){if(!kit)dress(a0,b0,a1,b1,hh,a0===tiers[0][0]&&b0===tiers[0][1]);// rooftop gear
         const rw=a1-a0,rd2=b1-b0;const gear=1+Math.floor(R()*3);for(let g=0;g<gear;g++){const gx=a0+1.5+R()*(rw-5),gz=b0+1.5+R()*(rd2-5),gs=1.2+R()*2.2;box(rb,gx,hh,gz,gx+gs,hh+1.4+R()*1.6,gz+gs*.8,col(pick(['#8a8a86','#6d7076','#9b9588'])));}
@@ -188,7 +190,7 @@ export function buildWorld(scene,mobile,quality=1){
     {// MR. BURRUS'S TOWER (owner, 2026-12-17: "give me a penthouse in the city"): a glass tower whose
       // top two floors are his penthouse (homePlans.js PENTHOUSE, built physically on it by interior.js), the street entrance facing
       // south with a glass canopy, a private lobby door and planters
-      building(PENT.x0,PENT.z0,PENT.x1,PENT.z1,PENT.h,'glass','box',true);
+      building(PENT.x0,PENT.z0,PENT.x1,PENT.z1,PENT.h,'glass','box',true);out.kitJobs[out.kitJobs.length-1].noTop=true;
       out.doors.pent={x:PENT.door[0],z:PENT.door[1]+1.6,face:[PENT.door[0],PENT.door[1]+3.4]};
       }
     {// THE STUDIO (owner, 2026-12-13: "the studio is its own building"): content's home, opens the app's
@@ -201,7 +203,7 @@ export function buildWorld(scene,mobile,quality=1){
       }
   // every other building stands on a lot along a road (lots.js), its front to the street, turned to it on a curve. onLot builds it at
   // the origin with the old builder and moves the new geometry onto the lot (positions, normals), so facades keep their life-size UVs.
-  const ALL=()=>[...Object.values(B),...Object.values(FAR),...Object.values(FB),...Object.values(FBF),...Object.values(S),shop,flat,lamps,lampHeads];
+  const ALL=()=>[...Object.values(B),...Object.values(FAR),...Object.values(S),shop,flat,lamps,lampHeads];
   function onLot(l,build,keep=()=>true){const all=ALL(),full=all.map(b=>[b.p.length,b.n.length,b.u.length,b.c.length,b.i.length]),jobs=out.kitJobs.length,mark=all.map(b=>b.p.length);const nb=nav.block,nl=out.lots.length;nav.block=()=>{};
     const c=Math.cos(l.yaw),s=Math.sin(l.yaw);XF=(x,z)=>[l.cx+x*c+z*s,l.cz-x*s+z*c];
     try{build();}finally{nav.block=nb;XF=(x,z)=>[x,z];out.lots.length=nl;}
@@ -227,7 +229,7 @@ export function buildWorld(scene,mobile,quality=1){
   out.cityLots=cityLots;
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
-    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b)&&!onRS(b));if(bb)out.lots.push({...bb,h:H,obb:l});}rsNav(nav,out.lots);rsPosts(nav);
+    const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b)&&!onRS(b));if(bb)out.lots.push({...bb,h:H,obb:l});}rsNav(nav,out.lots);dressCity(net,(x,z)=>inWay(x,z,1.2)||Math.hypot(x-25,z+4)<9||Math.hypot(x+25,z+6)<9);rsPosts(nav);
   for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);}
   // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
   // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
@@ -358,12 +360,13 @@ export function buildWorld(scene,mobile,quality=1){
       rg.fillStyle='rgba(232,195,74,.92)';rg.fillRect(W/2-7,0,5,H);rg.fillRect(W/2+2,0,5,H);rg.fillStyle='rgba(236,236,232,.9)';for(let y=0;y<H;y+=96)rg.fillRect(W/4-3,y,5,48),rg.fillRect(3*W/4-2,y,5,48);
       rg.fillStyle='#a9a69e';rg.fillRect(0,0,6,H);rg.fillRect(W-6,0,6,H);rt.needsUpdate=true;res();};img.src=src;}));}}
   const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';if(/^(road|kerb|median|sidewalk|shoulder|s-)/.test(me.name))me.userData.areaSplit=true;   /* one mesh over every area: each area draws its own part */scene.add(me);return me;};
-  {const asph=surface('asphalt',{envMapIntensity:.25});mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
-   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});mk(RM.paint,paint,false,'road-paint');
-   buildRealStreet(RM,mk,scene);mk(RM.land,surface('paving',{envMapIntensity:.4}),false,'city-land');mk(RM.kerb,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),false,'kerbs');
-   mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,surface('concrete',{envMapIntensity:.3}),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
+  {const asph=rsRoad();mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
+   const paint=wornPaint();mk(RM.paint,paint,false,'road-paint');
+   buildRealStreet(RM,mk,scene);mk(RM.land,rsWalk(),false,'city-land');mk(RM.kerb,rsKerb(),false,'kerbs');
+   mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,rsWalk(),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
    const sand=buildSand(surface('sand',{envMapIntensity:.2}),{low:mobile});if(sand)scene.add(sand);}
-  for(const id of FAC){const m=facade(id);mk(FB[id],m,!mobile,'facade-'+id);mk(FBF[id],m,false,'far-facade-'+id);}
+  {[...out.kitJobs,...out.farJobs].forEach((q,i)=>{q.no=i;});const T=towerSkins([...out.kitJobs,...out.farJobs]);const m=new THREE.Mesh(T.geo,T.mat);m.name='tower-skin';m.receiveShadow=true;scene.add(m);
+   mk(T.core,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),!mobile,'tower-core');mk(T.cap,mats.roof,false,'tower-cap');}
   const SM={paving:surface('paving',{envMapIntensity:.4}),lawn:surface('lawn',{color:0xe2ecd2}),gravel:surface('gravel'),siding:surface('siding'),shingles:surface('shingles')};
   for(const k in SM)mk(S[k],SM[k],!mobile&&k!=='paving'&&k!=='lawn','s-'+k);
   mk(S.trim,mats.roof,!mobile,'s-trim');
@@ -374,8 +377,8 @@ export function buildWorld(scene,mobile,quality=1){
   const sm=cutaway(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.08,metalness:.7,emissive:0xd89a50,emissiveIntensity:0,envMapIntensity:1.4}),{lot:true});mk(shop,sm,false,'shop');out.shopMat=sm;out.ground=ground;
   mk(lamps,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}));
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
-  out.farTown=scene.children.filter(o=>o.isMesh&&/^(facade-|near-)/.test(o.name)).concat([].concat(out.towerMeshes||[]).flatMap(o=>{const L=[];if(o&&o.traverse)o.traverse(q=>{if(q.isMesh&&!q.isInstancedMesh)L.push(q);});return L;}));   // horizon.js: the skyline seen from the other areas
-  out.winMats=[mats.glass,mats.brick,mats.concrete,...FAC.map(id=>facade(id)),winGlass];
+  out.farTown=scene.children.filter(o=>o.isMesh&&/^(tower-(skin|cap)|near-)/.test(o.name)).concat([].concat(out.towerMeshes||[]).flatMap(o=>{const L=[];if(o&&o.traverse)o.traverse(q=>{if(q.isMesh&&!q.isInstancedMesh)L.push(q);});return L;}));   // horizon.js: the skyline seen from the other areas
+  out.winMats=[mats.glass,mats.brick,mats.concrete,winGlass];
   out.airport=buildAirport(scene,out);out.street.lamps.push(...airportLamps());out.westgate=buildWestgate(scene);out.street.lamps.push(...westgateLamps());out.university=buildUniversity(scene);out.hillsHomes=buildHillsHomes(scene);out.street.lamps.push(...universityLamps());out.port=buildPort(scene);out.street.lamps.push(...portLamps());out.lakeside=buildLakeside(scene);out.street.lamps.push(...lakesideLamps());out.fort=buildFort(scene);out.street.lamps.push(...fortLamps());out.latveria=buildLatveriaLand(scene);out.gotham=buildGotham(scene,{low:mobile});out.beachfront=buildBeachfront(scene,{low:mobile});out.street.lamps.push(...beachLamps());out.bay=buildBay(scene,wt,water.material,mats);
   out.edges=buildEdges(scene);
   out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {Batch,col,cv,CT} from './util.js';
 import {fillPolys} from './roadmesh.js';
 import {polygonClipping} from './roads.js';
-import {surface} from './pbr.js';
+import {surface} from './pbr.js';import {rsRoad,rsWalk,rsKerb,sweepKerb} from './kerbs.js';import {wornPaint} from './realStreet.js';
 import {hash,plantFixed} from './trees.js';
 const PI=Math.PI;
 export const close=p=>[...p,p[0]],rect=(x0,z0,x1,z1)=>close([[x0,z0],[x1,z0],[x1,z1],[x0,z1]]);
@@ -24,13 +24,14 @@ export class Site{
   flat(k,ring,y,tile,c){fillPolys(this.b(k),[[ring]],y,tile,typeof c==='string'?col(c):c||W);}
   // a raised piece with a concrete kerb: top 'pave', 'stone' or 'soil'; holes = rings left open (a building, a bed)
   raised(ring,{top='pave',y=this.y,inner,holes=[]}={}){const kerb=this.b('kerb');let area=0;for(let i=0;i<ring.length-1;i++)area+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];const sg=area>0?1:-1;
-    for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-4)continue;const nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,P=[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],y,b[1]],[a[0],y,a[1]]];if(sg>0)kerb.quad(P[1],P[0],P[3],P[2],nx,0,nz,0,0,l/2,.1,W);else kerb.quad(...P,nx,0,nz,0,0,l/2,.1,W);}
-    fillPolys(kerb,polygonClipping.difference([ring],[inner]),y,2,col('#e4e1d8'));const soil=top==='soil';fillPolys(this.b(top),holes.length?polygonClipping.difference([inner],...holes.map(h=>[h])):[[inner]],y-(soil?.02:.002),soil?3:2.4,W);}
+    const q=ring.slice(0,-1).filter((p,i,a)=>{const o=a[(i+1)%a.length];return Math.hypot(o[0]-p[0],o[1]-p[1])>1e-3;}),E=q.map((a,i)=>{const b=q[(i+1)%q.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[1]-a[1])/l*sg,-(b[0]-a[0])/l*sg];});
+    sweepKerb(kerb,q.map((p,i)=>{const a=E[(i+q.length-1)%q.length],b=E[i],v=[a[0]+b[0],a[1]+b[1]],L=Math.hypot(...v)||1,k=1/Math.max(.5,(v[0]*a[0]+v[1]*a[1])/L);return {p,n:[v[0]/L*k,v[1]/L*k]};}),y,.016,true);
+    fillPolys(kerb,polygonClipping.difference([ring],[inner]),y,6,W);const soil=top==='soil';fillPolys(this.b(top==='pave'?'walk':top),holes.length?polygonClipping.difference([inner],...holes.map(h=>[h])):[[inner]],y-(soil?.02:.002),soil?3:top==='pave'?6:2.4,W);}
   pad(x0,z0,x1,z1,r,o={}){const R=(Array.isArray(r)?r:[r,r,r,r]).map(q=>Math.max(.05,q-.18));this.raised(round(x0,z0,x1,z1,r),{...o,inner:round(x0+.18,z0+.18,x1-.18,z1-.18,R)});}
   // paint
-  pr(x0,z0,x1,z1,c=WHITE,y=.03){fillPolys(this.b('paint'),[[rect(x0,z0,x1,z1)]],y,1,c);}
-  ps(pts,w,c=WHITE,off=0,y=.03){fillPolys(this.b('paint'),[[strip(pts,w,off)]],y,1,c);}
-  poly(ring,c=WHITE,y=.03){fillPolys(this.b('paint'),[[ring]],y,1,c);}
+  pr(x0,z0,x1,z1,c=WHITE,y=.03){fillPolys(this.b('paint'),[[rect(x0,z0,x1,z1)]],y,4,c);}
+  ps(pts,w,c=WHITE,off=0,y=.03){fillPolys(this.b('paint'),[[strip(pts,w,off)]],y,4,c);}
+  poly(ring,c=WHITE,y=.03){fillPolys(this.b('paint'),[[ring]],y,4,c);}
   dash(pts,w,on,gap,c=WHITE,off=0){let s=0,cur=[pts[0]],draw=true;for(let i=1;i<pts.length;i++){let a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);while(l>0){const left=(draw?on:gap)-s;if(l<left){s+=l;if(draw)cur.push(b);break;}const t=left/l;a=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(draw){cur.push(a);if(cur.length>1)this.ps(cur,w,c,off);}l-=left;s=0;draw=!draw;cur=[a];}}if(draw&&cur.length>1&&s>.2)this.ps(cur,w,c,off);}
   arrow(x,z,yaw=0,c=WHITE){const s=Math.sin(yaw),q=Math.cos(yaw);this.poly(close([[-.12,0],[-.12,2.2],[-.5,2.2],[0,3.4],[.5,2.2],[.12,2.2],[.12,0]].map(([a,b])=>[x+a*q+b*s,z-a*s+b*q])),c);}
   zebra(x0,z0,x1,z1,along='z'){if(along==='z')for(let z=z0;z<z1-.3;z+=1.1)this.pr(x0,z,x1,Math.min(z1,z+.55));else for(let x=x0;x<x1-.3;x+=1.1)this.pr(x,z0,Math.min(x1,x+.55),z1);}
@@ -53,9 +54,9 @@ export class Site{
     for(const [m,n] of [[im,'fence-posts'],[ai,'fence-arms'],[ri,'fence-rails']]){m.castShadow=true;m.frustumCulled=false;this.add(m,n);}
     this.add(new THREE.Mesh(F.geo(),new THREE.MeshStandardMaterial({map:t,alphaTest:.35,side:THREE.DoubleSide,metalness:.6,roughness:.5})),'fence');}
   finish(spots=[]){const done=(k,mat,name,cast)=>{const b=this.B[k];if(!b||b.empty)return;const m=new THREE.Mesh(b.geo(),mat);m.receiveShadow=true;m.castShadow=!!cast;this.add(m,name);};
-    if(this.roads.length)fillPolys(this.b('asph'),polygonClipping.union(...this.roads),.016,6,col('#c2c3c4'));
-    done('asph',surface('asphalt',{envMapIntensity:.25}),'asphalt');done('pave',surface('paving',{envMapIntensity:.35}),'walk');done('stone',surface('concrete',{envMapIntensity:.35}),'stone');done('kerb',surface('concrete',{envMapIntensity:.35}),'kerb',true);done('soil',surface('grass'),'verge');done('gravel',surface('gravel',{envMapIntensity:.3}),'gravel');done('conc',surface('concrete',{envMapIntensity:.3}),'concrete');
-    done('paint',new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'paint');
+    if(this.roads.length)fillPolys(this.b('asph'),polygonClipping.union(...this.roads),.016,8,W);
+    done('asph',rsRoad(),'asphalt');done('walk',rsWalk(),'walk');done('pave',surface('paving',{envMapIntensity:.35}),'pavers');done('stone',surface('concrete',{envMapIntensity:.35}),'stone');done('kerb',rsKerb(),'kerb');done('soil',surface('grass'),'verge');done('gravel',surface('gravel',{envMapIntensity:.3}),'gravel');done('conc',surface('concrete',{envMapIntensity:.3}),'concrete');
+    done('paint',wornPaint(),'paint');
     // oil under parked cars
     const L=spots.filter(s=>hash(s.x,s.z,3)<.5);if(L.length){const [k,g]=cv(128,128);for(let i=0;i<46;i++){const a=hash(i,1,33)*6.28,d=Math.sqrt(hash(i,2,33))*44,x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,r=3+hash(i,3,33)*12,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(24,22,20,.34)');q.addColorStop(1,'rgba(24,22,20,0)');g.fillStyle=q;g.fillRect(0,0,128,128);}
       const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),new THREE.MeshStandardMaterial({map:CT(k),transparent:true,roughness:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),L.length),M=new THREE.Matrix4();L.forEach((s,i)=>im.setMatrixAt(i,M.makeScale(2.6,1,3.1).setPosition(s.x,.033,s.z)));im.computeBoundingSphere();this.add(im,'oil');}

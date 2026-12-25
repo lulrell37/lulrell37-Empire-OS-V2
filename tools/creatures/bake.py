@@ -127,7 +127,8 @@ def run(name):
     for part in ('head', 'body'):
         mt = baked(f'{name}_{part}', {'color': picture(f'{name}_{part}_c', N), 'normal': picture(f'{name}_{part}_n', N, True), 'rough': picture(f'{name}_{part}_r', N // 2, True)}); mats.append(mt); low.data.materials.append(mt)
     cut = R['head_from']
-    for f in low.data.polygons: f.material_index = 0 if -f.center[1] > cut else 1
+    ctr = np.array([tuple(f.center) for f in low.data.polygons]); ctr = np.stack([-ctr[:, 1], ctr[:, 0], ctr[:, 2]], 1); hd = R['is_head'](ctr) if 'is_head' in R else ctr[:, 0] > cut
+    for f, k in zip(low.data.polygons, hd): f.material_index = 0 if k else 1
     charts(low, R['charts']); [flatten(low, i) for i in (0, 1)]
     lap('unwrapped'); bake(('color', 'rough', 'normal'), mats, high, low)
     # claws and teeth keep their shape; their grain is baked onto them. The eye has a picture of its own
