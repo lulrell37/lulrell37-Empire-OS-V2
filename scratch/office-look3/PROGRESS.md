@@ -11,6 +11,9 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-25, saved at his "save your place we'll continue later"): DOWNTOWN STREETS AND BUILDINGS to an A+
+- **Session of 2026-12-25, 23:15 on:** EVERY downtown picture before this had NO SUN SHADOWS: the photo camera never moved the sun's shadow box off the spot he first stood on (the game itself was right), and test pages capped it
+  at 512. Fixed (`placeCamera` main.js; `__texMax`, lib.mjs). Old day pictures are not a fair grade; judge from z2a / z2b on. Also: brick was orange (`BW` world.js, `ap_brick` in `TONE` fronts.js), window frames lighter (`FIN`),
+  trees down in the canyon no longer stop cars on the Canyon Bridge (`wayDist`, main.js). Views: out/dt/z2a.json, z2b.json. Tests: `out/dt/tests2.sh` ONCE on the final build. LEFT: look at z2a / z2b, nights, tests, test-glow, AA=1 pictures, grade, Drive, tell him.
 - **HIS ORDER: "yes finish downtown streets and buildings to an A+".** Streets and buildings only until then. **Show him pictures of each finished place (Drive > "Claude code", real jpg:
   `disableConversionToGoogleType: true`) BEFORE starting the next one** ("i havent seen any completed pictures of anything"). Sent 2026-12-25: "Downtown outside - DAY / NIGHT (Dec 25).jpg",
   taken before the fixes below; my grade then A-.
