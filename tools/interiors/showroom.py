@@ -73,7 +73,7 @@ def b_desk():
     slab('gls2', R - .02, R + .0, 1.03, 1.13)
     for k in range(97):
         t = -a0 + 2 * a0 * (k + .5) / 97
-        P.append(at(softbox('fl', (.022, .03, .82), .009, .05, M['wal'], loc=(0, 0, 0)), (0, 0, 0), Matrix.Translation(((R + .03) * math.sin(t), R - (R + .03) * math.cos(t), .555)) @ RZ(math.degrees(t))))
+        P.append(at(rb(M, 'wal', (.022, .03, .82), (0, 0, 0), .008), (0, 0, 0), Matrix.Translation(((R + .03) * math.sin(t), R - (R + .03) * math.cos(t), .555)) @ RZ(math.degrees(t))))
     for x in (-.85, .75):
         P += [rb(M, 'blkm', (.56, .02, .34), (x, .32, 1.36), .008), rb(M, 'scr', (.53, .003, .31), (x, .332, 1.36), .0), rb(M, 'blkm', (.05, .03, .2), (x, .315, 1.13), .006), cyl(M, 'blkm', .11, .012, (x, .32, 1.03), 36, .004),
               rb(M, 'blkm', (.42, .13, .014), (x, .5, 1.038), .004), softbox('ms', (.06, .1, .03), .014, .02, M['blkm'], loc=(x + .3, .5, 1.045))]

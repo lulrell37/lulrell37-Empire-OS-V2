@@ -28,6 +28,7 @@ F.Lazy.MAKE.update({
     'iron': pbr('black_steel', 'Metal032', (0.05, 0.05, 0.055), mix=0.9, rough=0.5, metal=0.6, normal=0.5), 'trim': pbr('cast_stone', 'Concrete034', (0.56, 0.53, 0.47), mix=0.88, rough=0.7, normal=0.8),
     'tar': pbr('roof', 'Asphalt010', (0.12, 0.12, 0.125), mix=0.85, rough=0.95, normal=0.8), 'apg': lambda: F.flat('ap_glass', (0.045, 0.07, 0.09), 0.06, metal=0.35), 'apl': lambda: F.glow('ap_lit', (0.20, 0.17, 0.13), (1.0, 0.72, 0.42), 0.4),
     'span': lambda: F.flat('ap_spandrel', (0.022, 0.024, 0.028), 0.2, metal=0.4), 'wine': lambda: F.flat('ap_wine', (0.20, 0.014, 0.03), 0.9), 'timber': H.F.Lazy.MAKE['walnut'],
+    'yellow': lambda: F.flat('ap_yellow', (0.62, 0.40, 0.03), 0.5), 'rubber': lambda: F.flat('ap_rubber', (0.02, 0.02, 0.02), 0.85), 'zinc': pbr('zinc', 'Metal032', (0.42, 0.43, 0.44), mix=0.85, rough=0.45, metal=0.7, normal=0.5),
     'redneon': lambda: F.glow('neon_red', (1.0, 0.18, 0.12), (1.0, 0.08, 0.04), 3.0),
 })
 G.UV.update({'brick': 2.2, 'brickd': 2.2, 'white': 2.6, 'lime': 2.4, 'limed': 2.0, 'black': 2.6, 'tar': 4.0, 'bronze': 1.0, 'verd': 1.2, 'trim': 1.8})
@@ -260,11 +261,45 @@ def ap_aisha_top():
 FND = dict(G.BASE, wall='brick', pier='brick', spand='brick', trim='trim', bay=3.9, pw=0.85, fh=FH, wh=2.55, sill=0.62, deep=0.34, pr=0.16, over=0.0, k=0.22, cols=4, rows=4)
 
 
+def yard(S, g):
+    """the brick over the lobby on one side: on the three working sides a row of low steel windows between brick piers, set back in the wall"""
+    if S.o == (-HW, -HD): S.quad('brick', 0, S.L, LOB, B0, 0); return
+    c = S.L / 2; at_ = [0.4, c - 7.6, c - 2.55, c + 2.55, c + 7.6, S.L - 0.4] if S.L < 24 else [0.4, c - 9.2, c - 4.9, c, c + 4.9, c + 9.2, S.L - 0.4]
+    z0, z1, d = LOB + 0.8, B0 - 1.0, 0.3; S.quad('brick', 0, S.L, LOB, z0, 0); S.quad('brick', 0, S.L, z1, B0, 0); e = 0.0
+    for a, b in zip(at_, at_[1:]):
+        s0, s1 = a + 0.75, b - 0.75; S.quad('brick', e, s0, z0, z1, 0); e = s1; S.quad('apl' if round(a) % 3 == 0 else 'apg', s0, s1, z0, z1, -d)
+        S.bar('brick', s0 - 0.001, s0, z0, z1, -d, 0, 'r'); S.bar('brick', s1, s1 + 0.001, z0, z1, -d, 0, 'l'); S.bar('trim', s0 - 0.12, s1 + 0.12, z0 - 0.16, z0, -d, 0.09); S.bar('brickd', s0 - 0.15, s1 + 0.15, z1, z1 + 0.34, 0, 0.035); S.bar('brickd', s0, s1, z1 - 0.001, z1, -d, 0, 'b')
+        n = max(2, round((s1 - s0) / 0.55))
+        for i in range(n + 1): q = s0 + (s1 - s0) * i / n; w = 0.045 if i in (0, n) or i % 3 == 0 else 0.018; S.bar('iron', max(s0, q - w), min(s1, q + w), z0, z1, -d, -d + 0.05, 'flr')
+        for zz in (z0 + 0.03, (z0 + z1) / 2, z1 - 0.03): S.bar('iron', s0, s1, zz - 0.022, zz + 0.022, -d, -d + 0.045, 'ftb')
+    S.quad('brick', e, S.L, z0, z1, 0)
+    for a in at_: S.bar('brick', max(0.0, a - 0.36), min(S.L, a + 0.36), 0.5, B0 - 0.74, 0, 0.15); S.bar('trim', max(0.0, a - 0.42), min(S.L, a + 0.42), LOB - 0.32, LOB - 0.02, 0, 0.2)
+
+
+def dock(M):
+    """the back street: a loading dock with two ribbed shutters, a steel stair up to it, lamps on brackets, the works' old name on the brick, pipes and meters"""
+    P, K, y = [], Mass(), HD; S = Side(K, (HW, HD), (-1, 0), 2 * HW); X = lambda x: HW - x      # x as on the plan; s runs the other way
+    for x in (-2.45, 2.45):
+        S.bar('iron', X(x) - 1.85, X(x) + 1.85, 0.95, 3.75, 0.0, 0.1); S.bar('trim', X(x) - 2.05, X(x) + 2.05, 3.75, 4.0, 0, 0.16)
+        for i in range(26): S.bar('zinc', X(x) - 1.66, X(x) + 1.66, 0.98 + i * 0.104, 1.055 + i * 0.104, 0.1, 0.135, 'ftb')
+        P += [bx(M, 'iron', (3.8, 1.25, 0.1), (x, y + 0.62, 3.98), 0.01)] + [pipe(M, 'iron', [(x + e * 1.7, y + 1.1, 4.0), (x + e * 1.7, y + 0.05, 4.75)], 0.018) for e in (-1, 1)] + [bx(M, 'cove', (0.9, 0.09, 0.05), (x, y + 0.5, 3.9), 0.01)]
+        P += [bx(M, 'rubber', (0.24, 0.12, 0.42), (x + e * 1.3, y + 1.52, 0.6), 0.02) for e in (-1, 1)]
+    P += [bx(M, 'trim', (9.2, 1.5, 0.92), (0, y + 0.72, 0.46), 0.02), bx(M, 'iron', (9.24, 0.06, 0.12), (0, y + 1.48, 0.87), 0.01)]
+    for k in range(4): P.append(bx(M, 'iron', (0.3, 1.1, 0.04), (-4.78 - 0.3 * k, y + 0.8, 0.74 - 0.2 * k), 0.006))
+    for e in (0.28, 1.34): P += [pipe(M, 'iron', [(-4.6, y + e, 0.92), (-4.6, y + e, 1.85), (-5.9, y + e, 1.0), (-5.9, y + e, 0.0)], 0.02), pipe(M, 'iron', [(-4.6, y + e, 1.38), (-5.9, y + e, 0.53)], 0.014), pipe(M, 'iron', [(-4.62, y + e, 0.86), (-5.95, y + e, 0.02)], 0.03)]
+    for x in (-9.2, 4.9, -4.9, 9.2): P += [pipe(M, 'iron', [(x, y + 0.14, 3.2), (x, y + 0.34, 3.42), (x, y + 0.62, 3.42), (x, y + 0.72, 3.3)], 0.022), turned(M, 'iron', [(0.2, 0), (0.17, 0.06), (0.06, 0.15), (0.03, 0.2), (0, 0.2)], (x, y + 0.72, 3.12), None, 24), turned(M, 'cove', [(0, 0), (0.06, 0.03), (0.065, 0.09), (0, 0.13)], (x, y + 0.72, 3.06), None, 14)]
+    P += J.back([letters('ATLANTIC FOUNDRY', 0.52, M['cream'], (9.0, -0.02, 3.15), depth=0.006, bevel=0, spacing=1.1), letters('CASTINGS  -  BOILERS  -  RAIL', 0.24, M['cream'], (9.0, -0.02, 2.6), depth=0.006, bevel=0, spacing=1.1), letters('SINCE 1911', 0.3, M['cream'], (9.0, -0.02, 2.1), depth=0.006, bevel=0, spacing=1.1)], y)
+    for x in (-13.35, 13.35): P += [pipe(M, 'zinc', [(x, y + 0.24, 0.25), (x, y + 0.24, B0 - 0.9)], 0.055)] + [bx(M, 'iron', (0.18, 0.14, 0.04), (x, y + 0.18, z), 0.005) for z in (0.6, 2.4, 4.6)]
+    for k in range(3): P += [bx(M, 'zinc', (0.3, 0.16, 0.42), (-6.9 - k * 0.42, y + 0.08, 1.35), 0.02), pipe(M, 'zinc', [(-6.9 - k * 0.42, y + 0.08, 1.56), (-6.9 - k * 0.42, y + 0.08, 1.95)], 0.02)]
+    for x in (-4.2, 0.0, 4.2): P.append(turned(M, 'yellow', [(0, 0), (0.09, 0), (0.09, 0.95), (0.06, 1.02), (0, 1.04)], (x, y + 2.1, 0), None, 20))
+    return P + K.out(M)
+
+
 def ap_deandre_base():
     M, P, g = Lz(), [], Mass(); dark(M, frame='iron'); x0 = -3.8
     P += storey(M, 'brick', 'apt_deandre', 0, 0, LOB + 0.05, ['wood', 'lounge', 'art'], 3, 99, depth=(6.0, 4.0)) + entrance(M, x0, 'iron', 2.6)
     for S in sides(g, HW, HD):
-        S.bar('trim', -0.1, S.L + 0.1, 0, 0.5, 0, 0.1, 'ft'); S.quad('brick', 0, S.L, LOB, B0, 0); S.bar('iron', -0.05, S.L + 0.05, LOB, LOB + 0.36, 0, 0.14); S.bar('trim', -0.25, S.L + 0.25, B0 - 0.3, B0, 0, 0.32); n = round(S.L / 0.5)
+        S.bar('trim', -0.1, S.L + 0.1, 0, 0.5, 0, 0.1, 'ft'); yard(S, g); S.bar('iron', -0.05, S.L + 0.05, LOB, LOB + 0.36, 0, 0.14); S.bar('trim', -0.25, S.L + 0.25, B0 - 0.3, B0, 0, 0.32); n = round(S.L / 0.5)
         [S.bar('brick', (i + .5) * S.L / n - 0.12, (i + .5) * S.L / n + 0.12, B0 - 0.72, B0 - 0.3, 0, 0.17, 'flrb') for i in range(n)]
         m = round(S.L / 0.36); [S.bar('iron', (i + .5) * S.L / m - 0.035, (i + .5) * S.L / m + 0.035, LOB + 0.14, LOB + 0.21, 0.14, 0.17, 'flrtb') for i in range(m)] if S.L > 24 else None
     P += lid(M, 'tar', B0 - 0.1, -0.1, 0.1, 0.01)
@@ -274,6 +309,7 @@ def ap_deandre_base():
     P += [letters('THE FOUNDRY LOFTS', 0.78, M['cream'], (0.6, -HD - 0.03, 5.62), depth=0.01, bevel=0.0, spacing=1.12)]
     P += [C.loft('awn', [[(4.7, -HD - 0.05, 3.72), (13.3, -HD - 0.05, 3.72)], [(4.7, -HD - 1.5, 3.05), (13.3, -HD - 1.5, 3.05)], [(4.7, -HD - 1.5, 2.8), (13.3, -HD - 1.5, 2.8)]], M['cloth'], closed=False, smooth=False), letters('COFFEE BAR', 0.2, M['cream'], (9, -HD - 1.51, 2.93), depth=0.004, bevel=0)]
     for x in (x0 - 2.3, x0 + 2.3, -12.2): P += F.planter(M, (x, -HD - 0.75, 0), 0.4, 0.7, int(x * 5), 'iron', 0.9)
+    P += dock(M)
     return cube(P + g.out(M), 'The Foundry Lofts: the lobby storeys')
 
 

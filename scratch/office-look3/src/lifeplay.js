@@ -14,6 +14,7 @@ import {RiggedBody} from './rigged.js';
 import {PlayerCar} from './car.js';
 import {withAct} from './anim.js';
 import * as Locks from './locks.js';
+import {Bag,nameOf,sizeOf,trunkSpot} from './bag.js';
 
 const LINES = {
   elisa: { hi: 'Hey, sweetheart. Dinner\'s almost ready.', a: 'Same as always: keeping this house running and keeping Dion in line.', b: 'Stephanie called. That girl never sleeps; she lives in that lab.' },
@@ -106,6 +107,36 @@ export class LifePlay {
     if (Math.hypot(s.x - this.P.x, s.z - this.P.z) < 4 || !this.walkTo) return this.carMenu();
     if (!this.walkTo(s.x, s.z, () => this.carMenu(), 2.4)) this.carMenu(); else this.toast('Walking to your car…');
   }
+  // ---- the trunk (bag.js; owner, 2026-12-25: "you can store stuff and weapons in your trunk also"): he walks round to the back of his car, it
+  // opens, and what he carries, what he bought at the shops and what is in there go in and out, one pick at a time
+  bag() { return new Bag(this.sim.s, () => this.sim.save()); }
+  toTrunk() {
+    const who = this.car.who(), rec = this.sim.car(who), s = this.car.spot(); if (!rec || !s || this.P.mode !== 'city') return;
+    const D = this.car.D, q = trunkSpot({ x: s.x, z: s.z, yaw: s.yaw || 0 }, D && D.box ? D.box(who).hl * 2 : 4.6);
+    const go = () => { this.P.yaw = Math.atan2(s.x - this.P.x, s.z - this.P.z); Locks.setCar(this.life.s, who, false); this.act && this.act('use', 1); this.trunkMenu(rec); };
+    // backed against a wall: he reaches in from as near as he can stand
+    if (Math.hypot(q.x - this.P.x, q.z - this.P.z) < .8 || !this.walkTo || !this.walkTo(q.x, q.z, go, 1.2)) go();
+  }
+  trunkMenu(rec) {
+    if (!this.dialog) return; const B = this.bag(), me = this.sim.me, own = () => { const p = this.sim.person(me); return p ? p.things || (p.things = []) : []; }, D = CARS[rec.model] || {};
+    const back = { label: '‹ Back', k: 'main' }, PER = 7;
+    const carried = () => { const b = B.of(me); return [...['h1', 'h2', 'l1', 'l2', 'm'].filter((k) => b.on[k]).map((k) => ({ label: nameOf(b.on[k]), v: k, f: 'body' })), ...b.items.map((e, i) => ({ label: nameOf(e), v: i, f: 'body' })), ...own().map((t, i) => ({ label: t.n + (t.q > 1 ? ` ×${t.q}` : ''), v: i, f: 'things' }))]; };
+    const main = (line = '') => { const r = B.trunkRoom(rec), n = B.trunk(rec).length;
+      return { text: (line ? ESC(line) + '<br>' : '') + `${n ? 'In the trunk: ' + B.trunk(rec).slice(0, 6).map((e) => ESC(nameOf(e))).join(', ') + (n > 6 ? ` and ${n - 6} more` : '') + '.' : 'The trunk is empty.'} ${Math.round(r.used)} of ${r.max} full.`,
+        opts: [...(carried().length ? [{ label: '⬇️ Put something in', k: 'in', p: 0 }] : []), ...(n ? [{ label: '⬆️ Take something out', k: 'out', p: 0 }] : []), { label: 'Close the trunk', end: true }] }; };
+    const page = (L, k, p) => { const N = Math.max(1, Math.ceil(L.length / PER)); p = Math.min(p, N - 1); return [...L.slice(p * PER, p * PER + PER), ...(N > 1 ? [{ label: `More (${p + 1} of ${N})`, k, p: (p + 1) % N }] : []), back]; };
+    const v = main(); this.dialog({ who: `The trunk, ${ESC(D.name || 'your car')}`, text: v.text, options: v.opts }, (op) => {
+      if (op.k === 'in') return { text: 'What goes in?', opts: page(carried().map((e) => ({ ...e, k: 'put' })), 'in', op.p || 0) };
+      if (op.k === 'out') return { text: 'What comes out?', opts: page(B.trunk(rec).map((e, i) => ({ label: nameOf(e), k: 'take', v: i })), 'out', op.p || 0) };
+      if (op.k === 'put') { this.act && this.act('use', .9);
+        if (op.f === 'things') { const L = own(), t = L[op.v]; if (!t) return main(); const r = B.trunkRoom(rec), e = { name: t.n, n: 1, size: { home: 4, sport: 2.5, toy: 1.5, style: 1, tech: 1, book: .5, gem: .3 }[t.k] || 1, kind: t.k, paid: t.p };
+          if (r.used + sizeOf(e) > r.max) return main('The trunk is full.'); const f = B.trunk(rec).find((q) => !q.id && q.name === e.name); if (f) f.n = (f.n || 1) + 1; else B.trunk(rec).push(e); if (t.q > 1) t.q--; else L.splice(op.v, 1); this.sim.save(); return main(`${t.n} goes in.`); }
+        const r = B.putIn(me, rec, op.v); return main(r.ok ? `${r.name} goes in.` : r.text); }
+      if (op.k === 'take') { this.act && this.act('use', .9); const e = B.trunk(rec)[op.v]; if (!e) return main();
+        if (!e.id) { const L = own(), had = L.find((t) => t.n === e.name); if (had) had.q = (had.q || 1) + 1; else L.push({ n: e.name, k: e.kind || 'gift', p: e.paid || 0, at: this.sim.now() }); if ((e.n || 1) > 1) e.n--; else B.trunk(rec).splice(op.v, 1); this.sim.save(); return main(`${e.name} comes out.`); }
+        const r = B.takeOut(me, rec, op.v); return main(r.ok ? `${r.name} comes out.` : r.text); }
+      return main(); });
+  }
   // at the car: drive, or lock / unlock it with the key fob (locks.js; owner, 2026-12-17: "you would need to lock your cars").
   // Getting in unlocks it; a car he leaves unlocked out in the open can be broken into (Locks.breakInRisk).
   carMenu() {
@@ -114,10 +145,11 @@ export class LifePlay {
     const D = () => this.car.D, fix = () => D() ? repairCost(D().damage(owner), (CARS[(this.sim.car(owner) || {}).model] || {}).price) : 0;
     const view = (line) => { const lk = Locks.carLocked(st, owner);
       return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.') + (fix() ? `<br>🔧 Condition ${Math.round(D().damage(owner).hp)}%.` : ''),
-        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [{ label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
+        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: '🎒 Open the trunk', k: 'trunk' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [{ label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
     const v = view('');
     this.dialog({ who: 'Your car', text: v.text, options: v.opts }, (op) => {
       if (op.k === 'drive') { if (Locks.carLocked(st, owner)) Locks.setCar(st, owner, false); this.life.save(); this.closeDialog && this.closeDialog(); this.later(() => this.car.enter(), 10); return { text: '', opts: [] }; }
+      if (op.k === 'trunk') { this.closeDialog && this.closeDialog(); this.later(() => this.toTrunk(), 10); return { text: '', opts: [] }; }
       if (op.k === 'lock') { const on = Locks.toggleCar(st, owner); this.life.save(); this.act && this.act('use', .8); return view(on ? '*beep beep* The lights flash.' : '*chirp* Unlocked.'); }
       if (op.k === 'fix') { const $ = fix(); if (!$) return view(''); const done = (say) => { D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view(say); };
         if (this.sim.spend(owner, $)) return done('Good as new.');

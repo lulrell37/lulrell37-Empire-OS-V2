@@ -230,7 +230,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
     const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b)&&!onRS(b));if(bb)out.lots.push({...bb,h:H,obb:l});}rsNav(nav,out.lots);dressCity(net,(x,z)=>inWay(x,z,1.2)||Math.hypot(x-25,z+4)<9||Math.hypot(x+25,z+6)<9);rsPosts(nav);
-  for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);}
+  for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);if(id==='apt_deandre')nav.block(A.x-6.1,z0-2.3,A.x+4.9,z0,0);}
   // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
   // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
 
