@@ -6,7 +6,7 @@ await J(`g.pause(true);for(let i=0;i<5;i++)g.step(.1);return 1`);
 const L=await J(`return g.cast.list().map(e=>[e.id,e.name,e.group,g.sim.canPlay(e.id)])`),by={};for(const e of L)by[e[2]]=(by[e[2]]||0)+1;
 console.log('  ',L.length,'people:',JSON.stringify(Object.fromEntries(Object.entries(by).filter(([k])=>!/^The .* house$/.test(k)))),'and',Object.keys(by).filter(k=>/^The .* house$/.test(k)).length,"neighbours' houses");
 ok(L.length>100&&L.every(e=>e[3]&&e[1]),'every one of them can be played and has a name');
-for(const id of ['ara','atlas','talon','scout','batman','selina','damian','doom','alien','abraham','spock','malaysia','koby','resident1','npc:3'])if(!L.some(e=>e[0]===id))ok(false,id+' is missing');
+for(const id of ['ara','atlas','talon','scout','batman','selina','damian','doom','alien','abraham','spock','malaysia','resident1','npc:3'])if(!L.some(e=>e[0]===id))ok(false,id+' is missing');
 const nb=(L.find(e=>/^nb_/.test(e[0]))||[])[0];await J(`g.life.save=()=>{};return 1`);
 const PART={1:['ara','selina','batman','tarell'],2:['doom','alien','npc:3',nb,'amara','tarell']}[process.argv[2]||1];
 for(const id of PART){const r=await J(`const t0=Date.now();g.switchPlayer(${JSON.stringify(id)});

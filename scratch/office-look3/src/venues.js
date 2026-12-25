@@ -19,7 +19,7 @@ export class Venues{
     const drop=scope(()=>{home=buildInterior(scene,plan,{...VN,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw}});
       plan.floors.forEach((f,i)=>{const F=home.floors[i];for(const b of f.blocks)F.nav.block(X(b[0]),Z(b[1]),X(b[2]),Z(b[3]),0);for(const t of f.items)place(F.furniture,t.key,X(t.x),F.y+t.y,Z(t.z),t.yaw,t.fit);
         for(const t of f.over||[])place(F.ceil,t.key,X(t.x),F.y+f.h+(t.y||0),Z(t.z),t.yaw||0);} );
-      uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,car:u.car,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
+      uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,car:u.car,item:u.item,lane:u.lane,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));});
     amen.spots.push(...uses);const moving=plan.escalators?escalators(home,X(0),home.floors[0].y,Z(0)):plan.moves?plan.moves(home,X,Z,stand):null;
     // a fixed number of lamps for every building and floor (a different number makes every material compile again): they go to the biggest rooms
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
@@ -36,7 +36,7 @@ export class Venues{
   buildLive(id,v){const {scene,homes,amen}=this.h,plan=half({bed:[0,0,0,0,0,null],spots:{},...VENUE_PLANS[id]()}),door=this.doors().find(d=>d.id===id),X=x=>v.x+x,Z=z=>v.z+z;delete plan.bed;delete plan.bedBox;let home=null;
     const drop=scope(()=>{home=buildLiveHome(scene,plan,{ox:v.x,oz:v.z,y0:v.y,area:v.area,exit:{x:door.go[0],z:door.go[1],yaw:v.yaw},yaw:v.yaw+Math.PI,lid:v.lid||[v.lot[2],v.lot[3]],lids:1});});
     home.onView=inside=>{if(this.h.shell)this.h.shell(v.shell||[],inside);};home.title=v.title;home.venue=id;homes.vn=home;const photos=scope(()=>register(home.root));
-    const uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,car:u.car,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));amen.spots.push(...uses);
+    const uses=plan.floors.flatMap((f,fi)=>f.uses.map(u=>({k:'use',use:u.use,car:u.car,item:u.item,lane:u.lane,name:u.label,x:X(u.x),z:Z(u.z),r:1.4,go:[X(u.go[0]),Z(u.go[1])],area:'home:vn',floor:fi,box:[X(u.box[0]),u.box[1],Z(u.box[2]),X(u.box[3]),u.box[4],Z(u.box[5])]})));amen.spots.push(...uses);
     this.open={id,home,moving:dt=>home.tick(dt),plan,drop,photos,uses,cells:[],beds:[],birth:null,gone:0,live:true};return home;}
   update(dt){const O=this.open;if(!O)return;if(O.moving)O.moving(dt);const {P}=this.h;if(P.mode==='home'&&P.home==='vn'){O.gone=0;return;}if((O.gone+=dt)>2.5)this.close();}
   // where a save should put him: outside the entrance (the inside only exists while he's in it)

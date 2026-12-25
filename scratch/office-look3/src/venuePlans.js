@@ -5,7 +5,7 @@ import {elementaryPlan,highPlan} from './schools.js';
 import {airportPlan} from './airportIn.js';import {mallPlan} from './mallIn.js';
 import {clubPlan} from './clubIn.js';import {boathousePlan} from './boathouseIn.js';import {flamingoPlan} from './decoIn.js';import {fortHqPlan,fortBarracksPlan,fortMessPlan,fortArmouryPlan} from './fortIn.js';
 import {anchorPlan,dockhallPlan,worksPlan,warePlan} from './portIn.js';
-import {crownPlan,labelPlan} from './nightIn.js';import {motorcarsPlan,westgatecarsPlan} from './showroomIn.js';
+import {crownPlan,labelPlan} from './nightIn.js';import {motorcarsPlan,westgatecarsPlan} from './showroomIn.js';import {armsPlan} from './armoryIn.js';
 import {libraryPlan,sciencePlan,foundersPlan,hallPlan} from './universityIn.js';
 // The shared kitchens and dining tables are made for a 3 m room; a public building's is higher or lower: the pendants get their cords
 // up to its real ceiling, and the wall cupboards stay under it.
@@ -15,5 +15,5 @@ const fit=f=>(...a)=>{const p=f(...a);for(const F of p.floors){for(const it of F
     for(const it of F.items.filter(up))U.items.push({...it,y:it.y-d});F.items=F.items.filter(q=>!up(q));
     for(const q of (F.rods||[]).filter(rod))(U.rods||(U.rods=[])).push({...q,y0:q.y0-d,y1:q.y1-d});if(F.rods)F.rods=F.rods.filter(q=>!rod(q));});
   return p;};
-const PLANS={motorcars:motorcarsPlan,westgatecars:westgatecarsPlan,police:precinctPlan,hospital:hospitalPlan,elementary:elementaryPlan,high:highPlan,airport:airportPlan,mall:mallPlan,library:libraryPlan,science:sciencePlan,founders:foundersPlan,hallA:hallPlan,hallB:hallPlan,club:clubPlan,boathouse:boathousePlan,flamingo:flamingoPlan,forthq:fortHqPlan,fortbarracks:fortBarracksPlan,fortmess:fortMessPlan,fortarmoury:fortArmouryPlan,anchor:anchorPlan,dockhall:dockhallPlan,works:worksPlan,ware7:warePlan,crown:crownPlan,label:labelPlan};
+const PLANS={arms:armsPlan,motorcars:motorcarsPlan,westgatecars:westgatecarsPlan,police:precinctPlan,hospital:hospitalPlan,elementary:elementaryPlan,high:highPlan,airport:airportPlan,mall:mallPlan,library:libraryPlan,science:sciencePlan,founders:foundersPlan,hallA:hallPlan,hallB:hallPlan,club:clubPlan,boathouse:boathousePlan,flamingo:flamingoPlan,forthq:fortHqPlan,fortbarracks:fortBarracksPlan,fortmess:fortMessPlan,fortarmoury:fortArmouryPlan,anchor:anchorPlan,dockhall:dockhallPlan,works:worksPlan,ware7:warePlan,crown:crownPlan,label:labelPlan};
 export const VENUE_PLANS=Object.fromEntries(Object.entries(PLANS).map(([k,f])=>[k,fit(f)]));

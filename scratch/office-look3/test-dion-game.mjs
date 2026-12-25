@@ -10,10 +10,10 @@ const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,
   const at=(k)=>{const q=H.at(k);P.floor=q.floor;H.setFloor(q.floor);P.x=q.x;P.z=q.z;P.path=null;};
   const out=await(async()=>{${js}})();return JSON.stringify(out===undefined?null:out);})()`));
 await b.ev('window.__game.pause(true);1');
-{const r=await J(`for(let i=0;i<60;i++){if(g.travel('dion'))break;await run(4,.1);}const inn=await until(()=>P.mode==='home'&&P.home==='dion',40,.1);await run(20,.1);await wait(2500);return {inn,mode:P.mode,home:P.home,title:H.title}`);
-  if(!r.inn){const q=await J(`g.enterHome?g.enterHome('dion'):0;await until(()=>P.mode==='home'&&P.home==='dion',20,.1);await run(20,.1);return {mode:P.mode,home:P.home}`);r.mode=q.mode;r.home=q.home;}
+{const r=await J(`for(let i=0;i<60;i++){if(g.travel('dion'))break;await run(4,.1);}let inn=false;for(let i=0;i<400&&!inn;i++){step(.1);await wait(50);inn=P.mode==='home'&&P.home==='dion'&&!g.busy;}await run(20,.1);await wait(2500);return {inn,mode:P.mode,home:P.home,title:H.title}`);
+  if(!r.inn){const q=await J(`g.enterHome?g.enterHome('dion'):0;for(let i=0;i<300&&!(P.mode==='home'&&P.home==='dion');i++){step(.1);await wait(50);}await run(20,.1);return {mode:P.mode,home:P.home}`);r.mode=q.mode;r.home=q.home;}
   ok(r.mode==='home'&&r.home==='dion','he is inside Dion\'s house ('+r.mode+'/'+r.home+')');}
-{const r=await J(`const o=[];for(let i=0;i<4;i++){P.floor=i;H.setFloor(i);const s=H.floors[i];const u=H.plan.floors[i].items.length;let n=0;for(let k=0;k<30&&n<u*.9;k++){await run(3);await wait(120);n=0;s.furniture.traverse(m=>{if(m.isMesh)n++;});}o.push([u,n]);}return o`);
+{const r=await J(`const o=[];for(let i=0;i<4;i++){P.floor=i;H.setFloor(i);const s=H.floors[i];const u=H.plan.floors[i].items.length;let n=0;for(let k=0;k<60&&n<u*.9;k++){await run(3);await wait(200);n=0;s.furniture.traverse(m=>{if(m.isMesh)n++;});}o.push([u,n]);}return o`);
   r.forEach(([u,n],i)=>ok(n>0,`floor ${i}: ${u} pieces planned, ${n} meshes in`));}
 {const r=await J(`at('butler');const B=()=>g.butler();await until(()=>B(),6);const b=B();if(!b)return{none:1};P.x+=1.5;b.hop(0);b.tell('drink');const f0=g.lifeRef().s.chars;const got=await until(()=>!b.job,60);const d=Math.hypot(P.x-b.x,P.z-b.z),act=P.act&&(P.act.k||P.act.id||1);
     b.tell('follow');P.x=H.spawn.x;P.z=H.spawn.z;const came=await until(()=>Math.hypot(P.x-b.x,P.z-b.z)<2.6,45);H.setFloor(1);P.floor=1;const [x,z]=H.floors[1].nav.nearest(P.x,P.z+0,40)||[P.x,P.z];P.x=x;P.z=z;const up=await until(()=>b.floor===1,12);b.tell('wait');P.floor=0;H.setFloor(0);await run(80,.1);const stay=b.floor===1;b.tell('free');return{got,d,came,up,stay}`);

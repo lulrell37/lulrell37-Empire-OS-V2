@@ -11,6 +11,9 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   blocks:[[0,1,20.1,10.1],[-14.3,12.5,5.3,.95],[14.3,12.5,5.3,.95],[-13.4,17.6,4.4,.85],[13.4,17.6,4.4,.85],[-16.9,14.1,1,.4],[-11.7,14.1,1,.4],[11.7,14.1,1,.4],[16.9,14.1,1,.4],
     ...[-6.2,6.2].flatMap(x=>[12.8,17.4].map(z=>[x,z,.45,.45])),[26.1,.7,.25,.25],[26.1,8.5,.25,.25]],lot:[3,5,60,31],
   lights:[[-4.4,13,6,9],[4.4,13,6,9],[0,17,6,9],[23.3,3,6,9],[23.3,7,6,9]]},
+  // Empire Arms, the gun store and range (tools/city/armsstore.py, inside armoryIn.js), across the boulevard from Westgate Motors
+  {id:'arms',model:'ea_store',name:'Empire Arms',title:'Empire Arms',area:'westgate',x:-949.5,y:.02,z:48.5,yaw:Math.PI,clear:[[-11,12,11,23]],door:[0,10.8],go:[0,13.4],size:[3.4,3],lot:[0,4.6,25,32.5],
+    lights:[[0,12.6,8,8],[-7.3,12.4,5,7],[7.3,12.4,5,7]],blocks:[[0,0,11.45,11.45],...[-9.6,-7.3,-5,5,7.3,9.6].map(q=>[q,12.8,.14,.14])]},
   // the car dealerships (2026-12-25; tools/city/dealer.py, insides showroomIn.js): the exotics by the hospital in Midtown, the rest beside the mall
   ...[['motorcars','dl_empire','Empire Motorcars','midtown',133,.15,-273.5],['westgatecars','dl_westgate','Westgate Motors','westgate',-949.5,.02,-21]].map(([id,model,name,area,x,y,z])=>({id,model,name,title:name,area,x,y,z,yaw:0,
     clear:[[-20,12,20,34]],door:[0,9.5],go:[0,11.6],size:[5,3],lot:[0,4.4,43.5,33.5],park:[5.6,17.4],lights:[[-6,12,7,8],[6,12,7,8],[-13.5,16.4,5,9],[13.5,16.4,5,9]],
