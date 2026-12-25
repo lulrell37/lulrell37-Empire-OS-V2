@@ -276,7 +276,7 @@ def solid_out(ob):
     bm.free()
 
 
-def cut(ob, cutters):
+def cut(ob, cutters, keep=0.3):
     for c in cutters:
         before, nm = len(ob.data.polygons), c.name
         a0 = sum(p.area for p in ob.data.polygons)
@@ -289,7 +289,7 @@ def cut(ob, cutters):
         a1 = sum(p.area for p in ob.data.polygons)
         if abs(a1 - a0) < 1e-4:
             print('CUT did nothing:', nm)
-        if len(ob.data.polygons) < before * 0.3:
+        if len(ob.data.polygons) < before * keep:
             raise RuntimeError('a cut ate the body')
     return ob
 
@@ -537,7 +537,7 @@ class Car:
         shell = cut(shell, cuts)
         if k.get('open'):        # a convertible: only the windscreen frame stays
             yc = -self.L / 2 + k['open']
-            shell = cut(shell, [C.apply_mods(C.rbox('roofoff', (3, 4, 2), (0, yc + 2, 1.5), M['rubber'], bev=0))])
+            shell = cut(shell, [C.apply_mods(C.rbox('roofoff', (3, 4, 2), (0, yc + 2, 1.5), M['rubber'], bev=0))], keep=.02)      # an open car keeps only its windscreen frame
         C.smooth_by_angle(shell, 38)
         out.append(shell)
         for f, polys in W.items():
