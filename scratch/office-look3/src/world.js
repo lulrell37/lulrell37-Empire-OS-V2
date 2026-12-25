@@ -163,8 +163,8 @@ export function buildWorld(scene,mobile,quality=1){
       const DECO=[['#ecdcd0','#93695f'],['#efe5cd','#a87650'],['#dbe3dd','#5c7b78'],['#dfdae0','#6b6d80'],['#ebd9c3','#527183'],['#dde3d3','#76835f'],['#f0ede5','#768a92']];
       const BR=['#1f2a22','#2b2b2b','#e9e2d0','#5a1f1f','#1d2b3a'];// old paint, faded by the sun, not candy: lilac and mint blocks looked like toys (2026-12-25); a high-rise is limestone, cream or sand
       const STONE=[['#efe6d6','#8a6f52'],['#e6dccb','#5d6f6a'],['#d9d5cc','#74594a'],['#e4d3bc','#3f5c66'],['#ece8de','#8d7a58'],['#d8c6ad','#4a4f55']],DP=H>26?STONE:DECO,dp=DP[Math.floor(hp*DP.length)%DP.length];
-      const FIN=['#7d7f82','#8a7462','#5b5d60','#c6bba6','#94979a','#6b5a4c'];   // frames over the kit's own mid grey: charcoal, bronze, black, champagne, silver, dark bronze
-      const BW=['#ffffff','#e6cdb8','#c9a08c','#ead9bd','#b98b78','#f2ece2'],SW=['#ffffff','#f1e2cc','#dfe4e8','#d3bfa6','#efe9dd','#c8ccd0'],hq=hash(xf(0,0)[0],xf(0,0)[1],12),of=L=>col(L[Math.floor(hq*L.length)%L.length]);
+      const FIN=['#96989b','#9d8570','#7f8286','#cbc1ae','#a4a7aa','#87735f'];   // frames over the kit's own mid grey: charcoal, bronze, black, champagne, silver, dark bronze
+      const /* the brick photo is orange by itself and warm paints on top made it a pumpkin (2026-12-25): these cool it to clay red, burgundy, brown, buff, plum and weathered */BW=['#c3c0dd','#a596b6','#a9b1cc','#cfd2ee','#b3a6c4','#bcc0cc'],SW=['#ffffff','#f1e2cc','#dfe4e8','#d3bfa6','#efe9dd','#c8ccd0'],hq=hash(xf(0,0)[0],xf(0,0)[1],12),of=L=>col(L[Math.floor(hq*L.length)%L.length]);
       const pal=kitStyle==='deco'?{wall:col(dp[0]),acc:col(dp[1]),trim:col('#fbfaf6')}:kitStyle==='brick'?{wall:of(BW),trim:col(BR[Math.floor(hp*BR.length)%BR.length])}:kitStyle==='glass'?{wall:of(SW),trim:col(FIN[Math.floor(hq*FIN.length)%FIN.length])}:{wall:of(SW),trim:col('#f2f2f0')};
       (near?out.kitJobs:out.farJobs).push({style:kitStyle,tiers:tiers.map(([a0,b0,a1,b1,h])=>[a0,b0,a1,b1,snap(h,3.6)]),xf:(px,pz)=>xf(px,pz),pal});}
     const kit=near;

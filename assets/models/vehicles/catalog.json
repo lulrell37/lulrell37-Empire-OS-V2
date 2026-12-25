@@ -3,18 +3,18 @@
     "file": "bus.glb",
     "lod": "bus_lod.glb",
     "size": [
-      2.78,
-      3.146,
-      12.074
+      3.08,
+      3.359,
+      12.548
     ],
-    "triangles": 42740,
-    "lodTriangles": 9401,
-    "bytes": 1435716,
-    "lodBytes": 307748,
+    "triangles": 77488,
+    "lodTriangles": 17047,
+    "bytes": 2318952,
+    "lodBytes": 607804,
     "description": "12 m city bus",
     "anchors": {},
     "paint": "paint_body",
-    "tint": null,
+    "tint": "#e4e3dc",
     "wheels": [
       [
         0,
