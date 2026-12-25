@@ -1198,3 +1198,13 @@ compared by what they look like. (2) `getComponent` missing on packed attributes
 **Still under an A+:** clubs' insides (dancers' poses alike, guests stiff close up); palms still a flat green from far (cards); towers from far; street empty near him by day after a jump.
 **Look at:** a black mirror wall can show until a dropped picture is back (`ktx.js` dropBitmap); a front can come up after the loading screen has gone (seen at the Crown on this slow browser).
 **Then:** people's skin and cloth, trees, ground, cars; East Avenue again; places in and out, Westgate mall first (bake `mall.py` "mall mallpylon").
+
+## SAVED PLAN, NOT TO BE BUILT YET (owner, 2026-12-25: "thats the plan but dont do it yet. save it"): the Crown's costumes
+Wait for the owner's go. Agreed with the owner, from three photos they put in Drive > Claude code (il_fullxfull…, images.jpeg, Desktop_Flocked_Mesh…). Our own versions, not copies; the dancers don't look like the women in the photos.
+- **Solitaire** (main stage): royal blue halter, crystals, lace on stomach and sides with the waist cut-outs, leg straps, long high-low open skirt, matching dance shorts under it.
+- **Marquise**: black long-sleeve crop top and high-waisted shorts, SOLID fabric (not see-through), crystals.
+- **Briolette** (round stage): wine red crossover crop top, bare waist, long flowing skirt, matching dance shorts under it.
+- **Baguette**: violet crystal jumpsuit, feather fan. **Cabochon** (Crown Room): silver gown, mask, feathered cape.
+- No lingerie, bras or underwear on the stage. Each dancer her own routine, entrance, spotlight and name on the screen.
+How: `tools/characters/fit_crown.py` (not written) in the way of `fit_gotham.py`, garments grown from `resident3.glb`'s body (rest pose arms out, z up, front -y; waist 1.05, bust 1.25, fork ~.86), exported as `assets/models/characters/crown_*.glb`;
+bound to her bones the way `harness.js` `clothe` does; the skirts swing in the vertex shader (lag of the turn, flare with spin speed). Routines: `userData.setPose({gesture:{w:1,clip:'dance',R,L,…}})` over the walk and dance clips. Dancers are `CAST` in `src/nightAct.js`.
