@@ -53,7 +53,9 @@ export const WOODS={
 };
 // country seen past an area's edge, drawn only from there: [box, mix, step, share left open, kept clear]
 const COAST=[['palm_coconut',.20,8,12],['palm_royal',.10,10,14],['oak_live',.34,8,12],['pine_stone',.16,10,14],['tree_small_02',.20,6,9]];
-export const GROVES={beach:{box:[-260,1010,900,1428],mix:COAST,step:11.5,open:.36}};
+// city (2026-12-25): downtown ended at a bare field on its north, west and east; thick by the edge, thinning out into meadow
+export const GROVES={beach:{boxes:[[-260,1010,900,1428]],mix:COAST,step:11.5,open:.36},
+  city:{boxes:[[-262,-330,58,-207],[-262,-207,-207,-2],[248,-330,330,-207],[207,-207,330,24]],mix:MEADOW,step:9.5,open:.40,lots:true}};
 // ---- smooth noise 0..1 from a position
 const sm=t=>t*t*(3-2*t);
 function noise(x,z,k){const i=Math.floor(x),j=Math.floor(z),u=sm(x-i),v=sm(z-j),a=hash(i,j,k),b=hash(i+1,j,k),c=hash(i,j+1,k),d=hash(i+1,j+1,k);return (a*(1-u)+b*u)*(1-v)+(c*(1-u)+d*u)*v;}
@@ -84,15 +86,15 @@ export function buildEdges(scene){const out={};
 function pick(mix,x,z){const L=mix.filter(m=>have(m[0]));if(!L.length)return null;let t=hash(x,z,61)*L.reduce((s,m)=>s+m[1],0);for(const m of L){t-=m[1];if(t<=0)return m;}return L[L.length-1];}
 const tall=(m,x,z)=>m[2]+(m[3]-m[2])*hash(x,z,62);
 // nav: the walking map (trunks can't be walked through). spots: places that stay clear, [x, z, metres] (arrivals, signs, doors)
-export function plantLandscape({net,nav,spots=[]}){const st={ridge:0,woods:0,avenue:0,shrubs:0};
+export function plantLandscape({net,nav,spots=[],far=[]}){const st={ridge:0,woods:0,avenue:0,shrubs:0};
   // woods on the ridges: thick on the side that faces the area, up to a little past the crest; what's behind can't be seen
   for(const [area,list] of Object.entries(EDGES)){const W=WOODS[area];if(!W)continue;const all=list,cx=(Math.min(...all.map(r=>r[0]))+Math.max(...all.map(r=>r[2])))/2,cz=(Math.min(...all.map(r=>r[1]))+Math.max(...all.map(r=>r[3])))/2;
     const S=7.6;for(const r of list){const [x0,z0,x1,z1,along]=r,mid=along==='x'?(z0+z1)/2:(x0+x1)/2,inward=area==='city'?(along==='x'?-1:-1):area==='suburbs'?(along==='x'?1:-1):Math.sign((along==='x'?cz:cx)-mid)||1,half=(along==='x'?z1-z0:x1-x0)/2;
       for(let gx=x0+S/2;gx<x1;gx+=S)for(let gz=z0+S/2;gz<z1;gz+=S){const x=gx+(hash(gx,gz,63)-.5)*S*.9,z=gz+(hash(gx,gz,64)-.5)*S*.9,o=((along==='x'?z:x)-mid)/half*inward;   // o: -1 the far foot, 0 the crest, 1 the near foot
         if(Math.abs(o)>.93)continue;const y=ridgeY(r,x,z,area);if(y<.6||wayDist(x,z,area,9,true)<4)continue;if(list.some(q=>q!==r&&!(along==="x"&&q[4]==="x"&&q[1]===r[1])&&ridgeY(q,x,z,area)>y))continue;   // under a neighbouring ridge
         if(fbm(x/33,z/33,71)<.30+(o>.7?.16:0))continue;const m=pick(W.mix,x,z);if(!m)continue;plantFixed(area,m[0],x,z,tall(m,x,z),y-.25);st.ridge++;}}}
-  for(const [area,G] of Object.entries(GROVES)){const [x0,z0,x1,z1]=G.box,S=G.step;for(let gx=x0;gx<x1;gx+=S)for(let gz=z0;gz<z1;gz+=S){const x=gx+(hash(gx,gz,81)-.5)*S,z=gz+(hash(gx,gz,82)-.5)*S;
-      if(fbm(x/62,z/62,83)<.28+G.open*.45||onRoad(net,x,z)||wayDist(x,z,null,12)<6||riverGap(x,z)<.9)continue;const q=nearestEdge(net,x,z,30);if(q&&q.d<q.e.hw+6)continue;const m=pick(G.mix,x,z);if(m){plantFixed(area,m[0],x,z,tall(m,x,z),-.1);st.grove=(st.grove||0)+1;}}}
+  for(const [area,G] of Object.entries(GROVES)){const S=G.step,LV=G.lots?venueLots():[];for(const [x0,z0,x1,z1] of G.boxes)for(let gx=x0;gx<x1;gx+=S)for(let gz=z0;gz<z1;gz+=S){const x=gx+(hash(gx,gz,81)-.5)*S,z=gz+(hash(gx,gz,82)-.5)*S;
+      if(fbm(x/62,z/62,83)<.28+G.open*.45||onRoad(net,x,z)||wayDist(x,z,null,12)<6||riverGap(x,z)<.9)continue;const q=nearestEdge(net,x,z,30);if(q&&q.d<q.e.hw+6)continue;if(G.lots&&(far.some(f=>Math.abs(f[0]-x)<24&&Math.abs(f[1]-z)<24)||LV.some(l=>Math.hypot(x-l.cx,z-l.cz)<Math.hypot(l.w,l.d)/2+8)||spots.some(p=>Math.hypot(x-p[0],z-p[1])<p[2]+5)))continue;const m=pick(G.mix,x,z);if(m){plantFixed(area,m[0],x,z,tall(m,x,z),-.1);st.grove=(st.grove||0)+1;}}}
   // where nothing may be planted
   const near=(x,z,d)=>{const q=nearestEdge(net,x,z,40);return q&&q.d<q.e.hw+d;};
   const placed=treesPlaced().map(t=>[t.x,t.z]);

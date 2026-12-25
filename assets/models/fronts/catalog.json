@@ -112,10 +112,10 @@
       7.2,
       26.07
     ],
-    "triangles": 37312,
-    "lodTriangles": 7726,
-    "bytes": 3062928,
-    "lodBytes": 452704,
+    "triangles": 62964,
+    "lodTriangles": 12317,
+    "bytes": 4113328,
+    "lodBytes": 700812,
     "description": "The Obsidian: the lobby storeys",
     "anchors": {
       "origin": [
@@ -238,10 +238,10 @@
       8.1,
       26.628
     ],
-    "triangles": 42290,
-    "lodTriangles": 8089,
-    "bytes": 2734988,
-    "lodBytes": 433612,
+    "triangles": 61370,
+    "lodTriangles": 11519,
+    "bytes": 3509624,
+    "lodBytes": 618420,
     "description": "Harbor White: the lobby storeys",
     "anchors": {
       "origin": [
@@ -3132,6 +3132,195 @@
     "bytes": 5076564,
     "lodBytes": 1840096,
     "description": "dockworkers' hall and The Anchor bar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_bed": {
+    "file": "dt_bed.glb",
+    "lod": "dt_bed_lod.glb",
+    "size": [
+      5.68,
+      1.34,
+      2.09
+    ],
+    "triangles": 64100,
+    "lodTriangles": 13178,
+    "bytes": 5107152,
+    "lodBytes": 1039396,
+    "description": "a raised granite bed with a teak seat, planted",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_beds": {
+    "file": "dt_beds.glb",
+    "lod": "dt_beds_lod.glb",
+    "size": [
+      2.88,
+      1.342,
+      1.79
+    ],
+    "triangles": 22898,
+    "lodTriangles": 4729,
+    "bytes": 3929788,
+    "lodBytes": 603132,
+    "description": "a raised granite bed with a teak seat, planted",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_bowl": {
+    "file": "dt_bowl.glb",
+    "lod": "dt_bowl_lod.glb",
+    "size": [
+      1.272,
+      0.852,
+      1.304
+    ],
+    "triangles": 19856,
+    "lodTriangles": 3444,
+    "bytes": 5752252,
+    "lodBytes": 523812,
+    "description": "a cast bowl of yellow flowers",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_cafe": {
+    "file": "dt_cafe.glb",
+    "lod": "dt_cafe_lod.glb",
+    "size": [
+      2.341,
+      0.86,
+      2.069
+    ],
+    "triangles": 11592,
+    "lodTriangles": 2550,
+    "bytes": 319948,
+    "lodBytes": 86148,
+    "description": "a cafe table with four loose chairs",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_grate": {
+    "file": "dt_grate.glb",
+    "lod": "dt_grate_lod.glb",
+    "size": [
+      1.5,
+      0.033,
+      1.5
+    ],
+    "triangles": 3068,
+    "lodTriangles": 674,
+    "bytes": 1328440,
+    "lodBytes": 94624,
+    "description": "cast-iron tree grate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_kiosk": {
+    "file": "dt_kiosk.glb",
+    "lod": "dt_kiosk_lod.glb",
+    "size": [
+      4.4,
+      3.243,
+      3.226
+    ],
+    "triangles": 22396,
+    "lodTriangles": 4927,
+    "bytes": 7895684,
+    "lodBytes": 602324,
+    "description": "a news and coffee kiosk",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_parasol": {
+    "file": "dt_parasol.glb",
+    "lod": "dt_parasol_lod.glb",
+    "size": [
+      2.856,
+      2.86,
+      2.856
+    ],
+    "triangles": 3118,
+    "lodTriangles": 684,
+    "bytes": 2207476,
+    "lodBytes": 200580,
+    "description": "a cream market umbrella",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_post": {
+    "file": "dt_post.glb",
+    "lod": "dt_post_lod.glb",
+    "size": [
+      0.24,
+      0.99,
+      0.24
+    ],
+    "triangles": 1456,
+    "lodTriangles": 319,
+    "bytes": 105092,
+    "lodBytes": 19256,
+    "description": "a bollard light",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "dt_water": {
+    "file": "dt_water.glb",
+    "lod": "dt_water_lod.glb",
+    "size": [
+      8.1,
+      3.51,
+      1.74
+    ],
+    "triangles": 30936,
+    "lodTriangles": 6804,
+    "bytes": 2561260,
+    "lodBytes": 429860,
+    "description": "a wall of water between granite piers",
     "anchors": {
       "origin": [
         0,
@@ -10817,15 +11006,36 @@
     "file": "nt_crown.glb",
     "lod": "nt_crown_lod.glb",
     "size": [
-      38.38,
-      13.085,
+      38.8,
+      14.65,
       32.05
     ],
-    "triangles": 123200,
-    "lodTriangles": 27103,
-    "bytes": 4167852,
-    "lodBytes": 1462184,
+    "triangles": 213964,
+    "lodTriangles": 47071,
+    "bytes": 21672420,
+    "lodBytes": 3127344,
     "description": "The Velvet Crown, a club",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "nt_glow": {
+    "file": "nt_glow.glb",
+    "lod": "nt_glow_lod.glb",
+    "size": [
+      36.69,
+      14.55,
+      30.545
+    ],
+    "triangles": 145884,
+    "lodTriangles": 32094,
+    "bytes": 17578332,
+    "lodBytes": 2094072,
+    "description": "Afterglow, a nightclub",
     "anchors": {
       "origin": [
         0,
@@ -10842,10 +11052,10 @@
       14.145,
       22.0
     ],
-    "triangles": 88328,
-    "lodTriangles": 19432,
-    "bytes": 3129980,
-    "lodBytes": 1097164,
+    "triangles": 88460,
+    "lodTriangles": 19460,
+    "bytes": 3137684,
+    "lodBytes": 1099804,
     "description": "Lyman Records, a record label",
     "anchors": {
       "origin": [
@@ -11139,9 +11349,9 @@
       3.56
     ],
     "triangles": 45484,
-    "lodTriangles": 10006,
-    "bytes": 1924848,
-    "lodBytes": 480068,
+    "lodTriangles": 10005,
+    "bytes": 2576204,
+    "lodBytes": 465820,
     "description": "public restroom pavilion",
     "anchors": {
       "origin": [
@@ -11161,8 +11371,8 @@
     ],
     "triangles": 66708,
     "lodTriangles": 14674,
-    "bytes": 2330820,
-    "lodBytes": 586644,
+    "bytes": 2230984,
+    "lodBytes": 571072,
     "description": "public restroom pavilion",
     "anchors": {
       "origin": [
@@ -11416,6 +11626,132 @@
     "bytes": 6447164,
     "lodBytes": 993084,
     "description": "the street front of his tower, round the garage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_ahu": {
+    "file": "rt_ahu.glb",
+    "lod": "rt_ahu_lod.glb",
+    "size": [
+      10.235,
+      2.929,
+      5.6
+    ],
+    "triangles": 19204,
+    "lodTriangles": 3839,
+    "bytes": 1028492,
+    "lodBytes": 206668,
+    "description": "packaged rooftop air unit with its fans, duct and pipes",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_mast": {
+    "file": "rt_mast.glb",
+    "lod": "rt_mast_lod.glb",
+    "size": [
+      6.635,
+      18.48,
+      5.8
+    ],
+    "triangles": 7356,
+    "lodTriangles": 1471,
+    "bytes": 861916,
+    "lodBytes": 128700,
+    "description": "guyed lattice mast with aerials and a red lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_stair": {
+    "file": "rt_stair.glb",
+    "lod": "rt_stair_lod.glb",
+    "size": [
+      5.44,
+      4.25,
+      4.641
+    ],
+    "triangles": 6966,
+    "lodTriangles": 1392,
+    "bytes": 998212,
+    "lodBytes": 124040,
+    "description": "stair house with its door, louvres and lamp",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_tank": {
+    "file": "rt_tank.glb",
+    "lod": "rt_tank_lod.glb",
+    "size": [
+      4.285,
+      8.22,
+      4.182
+    ],
+    "triangles": 19800,
+    "lodTriangles": 3960,
+    "bytes": 1948772,
+    "lodBytes": 280060,
+    "description": "cedar water tank on its steel frame",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_tower": {
+    "file": "rt_tower.glb",
+    "lod": "rt_tower_lod.glb",
+    "size": [
+      7.55,
+      5.12,
+      5.544
+    ],
+    "triangles": 18556,
+    "lodTriangles": 3711,
+    "bytes": 1348160,
+    "lodBytes": 230908,
+    "description": "two-cell cooling tower on its steel",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rt_vents": {
+    "file": "rt_vents.glb",
+    "lod": "rt_vents_lod.glb",
+    "size": [
+      6.21,
+      1.16,
+      3.86
+    ],
+    "triangles": 6616,
+    "lodTriangles": 1323,
+    "bytes": 664812,
+    "lodBytes": 89840,
+    "description": "roof fans, vent pipes, split units and a skylight",
     "anchors": {
       "origin": [
         0,
@@ -12619,18 +12955,18 @@
     "size": [
       17.4,
       6.55,
-      3.222
+      3.245
     ],
     "triangles": 55120,
-    "lodTriangles": 12125,
-    "bytes": 2336276,
-    "lodBytes": 447980,
+    "lodTriangles": 12126,
+    "bytes": 2338724,
+    "lodBytes": 448176,
     "description": "Empire Tower street entrance with its bronze elevator",
     "anchors": {
       "origin": [
         0.0,
         0.0,
-        -1.561
+        -1.5725
       ]
     }
   },

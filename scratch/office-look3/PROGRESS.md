@@ -3,12 +3,24 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
-**The newest "Next step" is the LAST section of this file (2026-12-24 evening).**
+**The newest "Next step" is the first one below (2026-12-25 night).**
 
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
+
+## Next step (NEWEST, 2026-12-25 night): DOWNTOWN, outside and in, then Westgate mall. One area at a time; people wait
+- **New downtown ground plan** (`src/downtownPlan.js`, `src/downtownGround.js`, models `tools/city/downtown.py` = `dt_*`): yards paved block by block, brick kerb strips, pocket
+  parks (falling water, cafe tables, umbrellas, bulb strings), raised beds, iron grates, shade trees on half the streets. East Avenue's bare sides are kit fronts; glass mirrors
+  the buildings opposite (`wMirror`, windows.js); a street light on every city signal mast.
+- **Fast way to work (his order: "do what you can just don't crash the machine, still keep our level of quality"):** group the fixes, `./dtre.sh` once (code-only build + fresh
+  test browser), then `./tour.sh name "$(cat out/dt/views.json)"` in the background: every view by day and night from one browser, one sheet at `out/live/name.jpg`. Write the next
+  fixes while it runs. It stops by itself under 900 MB free. Never beside a Blender bake.
+- Added since: whole street trees up close (`WHOLE`, trees.js), woods on the bare field north / west / east (`GROVES.city`, landscape.js), painted wall behind the label
+  (`mural`), restrooms and the two apartment bases redone (`blind()`, apts.py), leaves drawn from both sides (fronts.js), fewer identical tree tubs (`grates`, downtownPlan.js).
+  live.mjs waits for the near trees and sends traffic off the camera. GTA 6 list is in REQUESTS.md: SAVED ONLY, start nothing from it.
+- **Left:** grade, the tests (street, facades, fronts, solid, areas, traffic, venues, night), pictures to Drive, then insides downtown.
 
 ## Next step (2026-12-25): THE WHOLE GAME like East Avenue, then lag — HIS ORDER
 His words, after the East Avenue pictures: "looks better. lets go all out all entire game and then i want yu to accomedate for lag anywhere you can. do

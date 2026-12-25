@@ -25,7 +25,7 @@ const PLANT=[[92.95,-89.6,.3],[92.95,-82.6,2.1],[92.95,-63.4,4.0],[107.05,-87.6,
 const y0=LAND+.004,P=Math.PI;
 // every other downtown and Midtown street is dressed the same way (owner, 2026-12-25: "all out, entire game"): planted trees, hydrants, bins, power boxes, parked
 // scooters, drain covers and leaves in the gutter, each at its own spot along the kerb, never in a crossing, a doorway or a driveway
-const DRESS=[];
+const DRESS=[];export const dressed=()=>DRESS;
 export function dressCity(net,bad){DRESS.length=0;const h=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
   net.edges.forEach((e,n)=>{const t=e.t;if(t.style!=='city'||!t.walk||e.s1-e.s0<24)return;
     for(const sd of [1,-1]){const at=(s,o)=>{const p=e.line.at(s),q=e.line.tan(s);return [p[0]-q[1]*o*sd,p[1]+q[0]*o*sd,-q[1]*sd,q[0]*sd];};   // x, z, and the way out from the road

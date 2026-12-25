@@ -8,10 +8,10 @@ import {surface,FACADE,track} from './pbr.js';
 import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
-import {buildNet,TYPES,onRoad} from './roads.js';import {wayneY} from './wayneLot.js';
+import {buildNet,TYPES,onRoad,nearestEdge} from './roads.js';import {wayneY} from './wayneLot.js';
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
-import {rsRoad,rsWalk,rsKerb} from './kerbs.js';
+import {rsRoad,rsWalk,rsKerb} from './kerbs.js';import {planDowntown} from './downtownPlan.js';import {buildDowntownGround} from './downtownGround.js';
 import {FacadeKit,towerSkins} from './facadeKit.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
@@ -111,12 +111,15 @@ export function buildWorld(scene,mobile,quality=1){
   // city sidewalks; never on the asphalt
   // median, centre and island spots stand on the raised strip inside the road's footprint, so only sidewalk spots are checked
   rsStreet(RM);RM.lamps=RM.lamps.filter(l=>l.rs||!inWay(l.x,l.z,.6));
+  const streetKind=(x,z)=>{const e=nearestEdge(net,x,z,30);return e&&e.e.type!=='blvd'?[null,'street_gum','tree_small_02','street_fig'][Math.floor(hash(e.e.name.length*7.3,e.e.name.charCodeAt(0)+e.e.name.charCodeAt(2),5)*4)]:null;};
   for(const [x,z,kind] of RM.palms){if(kind==='street'&&(onRoad(net,x,z)||inWay(x,z,1.5)))continue;const h=hash(x,z,9);
     const y=kind==='street'?LAND_Y:LAND_Y+.05;
     if(kind==='median')plantOne(ROYAL,x,z,12.5,y)||plantOne(PALMS,x,z,10.5,y);
     else if(kind==='medianShrub')plantOne(SHRUBS,x,z,1.3+h*.6,y);   // low tropical planting between the palms
     else if(kind==='centre')plantOne(ROYAL,x,z,15,y);
     else if(kind==='island')plantOne(PALMS,x,z,10+h*2.5,y);
+    // half the streets have shade trees, one kind to a street, the others their palms (2026-12-25: it was palms and nothing else)
+    else if(z<25&&x>-199&&x<199&&z>-199&&streetKind(x,z)){if(h<.86)plantOne([streetKind(x,z)],x,z,7.6+h*1.8,y);}
     else if(h<.8)plantOne(h<.25?ROYAL:PALMS,x,z,h<.25?12.5:9.5+h*3,y);}
   // ---------- the Bayshore beach (the Miami waterfront): a 9 m promenade along the boulevard's south kerb, then pale sand down to the
   // water, coconut palms along the promenade. The bridges' landings stay paved.
@@ -230,7 +233,9 @@ export function buildWorld(scene,mobile,quality=1){
   for(const l of cityLots){const dd=dc(l.cx,l.cz),sup=supers.some(q=>Math.hypot(q[0]-l.cx,q[1]-l.cz)<34);let H=snap((14+78*Math.exp(-((dd/105)**2)))*(.55+R()*.9)*(sup?1.45:1),3.6);H=clamp(H,10.8,130);
     const mat=H>70||sup?'glass':(R()<.38?'glass':R()<.6?'brick':'concrete');const st=H>55&&R()<.5?'stepped':R()<.2?'lshape':R()<.18&&H>30?'podium':'box';
     const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,st,true),b=>!onApt(b)&&!onRS(b)&&!onLate(b));if(bb)out.lots.push({...bb,h:H,obb:l});}rsNav(nav,out.lots);dressCity(net,(x,z)=>inWay(x,z,1.2)||Math.hypot(x-25,z+4)<9||Math.hypot(x+25,z+6)<9);rsPosts(nav);
-  for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);if(id==='apt_deandre')nav.block(A.x-6.1,z0-2.3,A.x+4.9,z0,0);}
+  for(const id of APT_IDS){const A=APTS[id],x0=A.x-AX,x1=A.x+AX,z0=A.z-AZ,z1=A.z+AZ;out.lots.push({x0,z0,x1,z1,h:A.y+8,bare:true,obb:{cx:A.x,cz:A.z,w:x1-x0,d:z1-z0,yaw:0}});nav.block(x0-.2,z0-.2,x1+.2,z1+.2,0);nav.block(x0,z1,A.x+A.door-2.1,z1+1.2,0);nav.block(A.x+A.door+2.1,z1,x1,z1+1.2,0);if(id==='apt_deandre')nav.block(A.x-6.1,z0-2.3,A.x+4.9,z0,0);}
+  // the yards between the buildings (downtownPlan.js); kept clear: the plazas' doors, the stands, the roads out
+  out.downtown=planDowntown({net,nav,lots:[...out.lots,...venueLots().map(l=>{const c=Math.abs(Math.cos(l.yaw)),s=Math.abs(Math.sin(l.yaw)),w=(l.w*c+l.d*s)/2,d=(l.w*s+l.d*c)/2;return {x0:l.cx-w,x1:l.cx+w,z0:l.cz-d,z1:l.cz+d,h:9,obb:{cx:l.cx,cz:l.cz,w:l.w,d:l.d,yaw:l.yaw}};})],bad:(x,z)=>inWay(x,z,1.2),keep:[[25,-11,6],[25,-6,5],[-25,-8,7],[75,-60,6],[9,-13,3.4],[41.2,-12,3.6],...venueProps().filter(p=>p.x>-200&&p.x<200&&p.z>-200&&p.z<78).map(p=>[p.x,p.z,/car|van|truck|bus/.test(p.model)?3.6:2.4])]});
   // ---------- street lamps (spots from roadmesh.js, on the kerb, arm over the road) ----------
   // drawn by street.js now (Blender cobra-head lamps, tools/city/street.py)
 
@@ -314,6 +319,7 @@ export function buildWorld(scene,mobile,quality=1){
       if(Math.hypot(x+560,z+435)<300)continue;   // the chapel's hill (2026-12-22)
       if(riverDist(x,z)<34||wayDist(x,z,null,40)<26||(Math.abs(x)<130&&z>-420&&z<-190)||(x>30&&x<290&&z>-490&&z<-180))continue;   // not in the river, on a highway, or in the way out of downtown
       if(R()>.92*farN)continue;
+      (out.far||(out.far=[])).push([x,z]);   // landscape.js keeps its woods off them
       const south=z>60&&z<1400;let H=10+R()*14;let near=0;for(const c of clusters){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2]*2)near=Math.max(near,Math.exp(-((d/c[2])**2)));}
       H+=near*(70+R()*100)+Math.max(0,1-r/700)*(R()*45);
       if(z>90&&near<.1)H=Math.min(H,16);// south = low rise
@@ -344,9 +350,11 @@ export function buildWorld(scene,mobile,quality=1){
   const mk=(b,m,shadow=false,name)=>{if(b.empty)return;const me=new THREE.Mesh(b.geo(),m);me.castShadow=shadow;me.receiveShadow=true;me.name=name||'';if(/^(road|kerb|median|sidewalk|shoulder|s-)/.test(me.name))me.userData.areaSplit=true;   /* one mesh over every area: each area draws its own part */scene.add(me);return me;};
   {const asph=rsRoad();mk(RM.asphalt,asph.map?asph:new THREE.MeshStandardMaterial({map:rt,roughness:1,vertexColors:true}),false,'road-asphalt');
    const paint=wornPaint();mk(RM.paint,paint,false,'road-paint');
-   buildRealStreet(RM,mk,scene);mk(RM.land,rsWalk(),false,'city-land');mk(RM.kerb,rsKerb(),false,'kerbs');
+   buildRealStreet(RM,mk,scene);buildDowntownGround(scene);mk(RM.land,rsWalk(),false,'city-land');mk(RM.kerb,rsKerb(),false,'kerbs');
    mk(RM.medianTop,surface('lawn',{color:0xe2ecd2}),false,'medians');mk(RM.walk,rsWalk(),false,'sidewalks');mk(RM.shoulder,surface('gravel'),false,'shoulders');
    const sand=buildSand(surface('sand',{envMapIntensity:.2}),{low:mobile});if(sand)scene.add(sand);}
+  // East Avenue's east block showed bare stone to the plazas behind it: the same modelled fronts on its other three sides (its front is realStreet.js's own)
+  out.kitJobs.push({style:'deco',tiers:[[-13.45,-6.6,13.05,10.45,32.4]],xf:(a,b)=>[118+b,-73-a],noTop:true,noRoof:true,pal:{wall:col('#e2d6c4'),acc:col('#5d4a3a'),trim:col('#f3eee4')}});
   setRoofs(out.kitJobs);
   {[...out.kitJobs,...out.farJobs].forEach((q,i)=>{q.no=i;});const T=towerSkins([...out.kitJobs,...out.farJobs]);const m=new THREE.Mesh(T.geo,T.mat);m.name='tower-skin';m.receiveShadow=true;scene.add(m);
    mk(T.core,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),!mobile,'tower-core');mk(T.cap,mats.roof,false,'tower-cap');}

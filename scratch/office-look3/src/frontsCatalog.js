@@ -110,7 +110,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 37312
+  "tris": 62964
  },
  "ap_ara_shaft": {
   "url": "assets/models/fronts/ap_ara_shaft.glb",
@@ -220,7 +220,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 42290
+  "tris": 61370
  },
  "ap_koby_shaft": {
   "url": "assets/models/fronts/ap_koby_shaft.glb",
@@ -2545,6 +2545,171 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 99688
+ },
+ "dt_bed": {
+  "url": "assets/models/fronts/dt_bed.glb",
+  "lod": "assets/models/fronts/dt_bed_lod.glb",
+  "imp": "assets/models/fronts/dt_bed_tiny.glb",
+  "tiny": 1,
+  "size": [
+   5.68,
+   1.34,
+   2.09
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 64100
+ },
+ "dt_beds": {
+  "url": "assets/models/fronts/dt_beds.glb",
+  "lod": "assets/models/fronts/dt_beds_lod.glb",
+  "imp": "assets/models/fronts/dt_beds_tiny.glb",
+  "tiny": 1,
+  "size": [
+   2.88,
+   1.342,
+   1.79
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22898
+ },
+ "dt_bowl": {
+  "url": "assets/models/fronts/dt_bowl.glb",
+  "lod": "assets/models/fronts/dt_bowl_lod.glb",
+  "imp": "assets/models/fronts/dt_bowl_tiny.glb",
+  "tiny": 1,
+  "size": [
+   1.272,
+   0.852,
+   1.304
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19856
+ },
+ "dt_cafe": {
+  "url": "assets/models/fronts/dt_cafe.glb",
+  "lod": "assets/models/fronts/dt_cafe_lod.glb",
+  "imp": "assets/models/fronts/dt_cafe_tiny.glb",
+  "tiny": 1,
+  "size": [
+   2.341,
+   0.86,
+   2.069
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 11592
+ },
+ "dt_grate": {
+  "url": "assets/models/fronts/dt_grate.glb",
+  "lod": "assets/models/fronts/dt_grate_lod.glb",
+  "size": [
+   1.5,
+   0.033,
+   1.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3068
+ },
+ "dt_kiosk": {
+  "url": "assets/models/fronts/dt_kiosk.glb",
+  "lod": "assets/models/fronts/dt_kiosk_lod.glb",
+  "imp": "assets/models/fronts/dt_kiosk_tiny.glb",
+  "tiny": 1,
+  "size": [
+   4.4,
+   3.243,
+   3.226
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22396
+ },
+ "dt_parasol": {
+  "url": "assets/models/fronts/dt_parasol.glb",
+  "lod": "assets/models/fronts/dt_parasol_lod.glb",
+  "size": [
+   2.856,
+   2.86,
+   2.856
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3118
+ },
+ "dt_post": {
+  "url": "assets/models/fronts/dt_post.glb",
+  "lod": "assets/models/fronts/dt_post_lod.glb",
+  "size": [
+   0.24,
+   0.99,
+   0.24
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1456
+ },
+ "dt_water": {
+  "url": "assets/models/fronts/dt_water.glb",
+  "lod": "assets/models/fronts/dt_water_lod.glb",
+  "imp": "assets/models/fronts/dt_water_tiny.glb",
+  "tiny": 1,
+  "size": [
+   8.1,
+   3.51,
+   1.74
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 30936
  },
  "dune_grass": {
   "url": "assets/models/fronts/dune_grass.glb",

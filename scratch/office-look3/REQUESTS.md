@@ -1009,3 +1009,35 @@ hot tub / steamed shower / fogged car seen from outside; cuddle, morning-after m
 talked about." So: (1) all the outsides, (2) cars: car dealerships you walk into and buy from; cars based on real ones but changed the GTA way (own shape
 details, own names and badges, never a real logo or name); ALL TYPES (he corrected "all times" to "all types"), plus some cool old ones; (3) the GTA-style list above ("Crime, police,
 people and weapons, the GTA 6 way" + taxi / Uber and the minimap, section 0e), (4) romance. INSIDES are done WITH the outsides, place by place (his change, 2026-12-25 night: "lets d insides tooit dont make sense not too since your alrady doig outside").
+
+## Offroading in the mountains (owner, 2026-12-25 night)
+His words, with a video (x.com/rewind02/status/2136442300293120332; frames in `out/compare/offroad-ref.jpg`): "we need something like this in the game i love offroading / i want
+to see all the suspenion of the truck, movement etc"
+- [NOT STARTED] **The truck:** a lifted crew-cab pickup of our own design (no real maker): roof rack, bull bar, big mud tyres. The suspension is modelled and seen working: every wheel
+  follows the ground by itself, coil springs squeeze and stretch, shocks slide, control arms and the rear axle swing, driveshaft turns, the body rolls, dives and squats, tyres bulge.
+- [NOT STARTED] **How it drives off the road:** each wheel its own spring, grip by ground (dirt, mud, rock, grass, water), wheel lift, bottoming out, getting stuck and spinning, low
+  range and locked axles, dust, mud thrown up and staying on the paint, ruts and tyre marks, splashes. Cameras that show it: low beside the wheel, chase, hood.
+- [NOT STARTED] **The place:** a rough trail with ruts, rocks, fallen logs, puddles that mirror the sky, a creek to ford, climbs; tall pines with sun shafts and mist, ferns, yellow
+  bushes, fallen leaves, mushrooms, long grass that moves; out on foot to a lake under snowy peaks with waterfalls and deer.
+- When: cars step of his order (after the places and lag), unless he moves it up. Our own design; the clip shows the quality, not a copy.
+
+## GTA 6 comparison (owner, 2026-12-25: "just like we looked at sims to see what we dont have tat they have i want you to look at gta 6 and do the same")
+GTA 6 came out 2026-11-19. Read: Wikipedia, Vice, allthings.how, timesaver.gg, gameleap, gamerpapers (they disagree on small things). Ideas only: every name, model, icon and joke
+here is ours. **SAVED ONLY** (his answer, 2026-12-25: "no, just save that. continue wit the city"): start nothing here until he says.
+**We have it or it is built, some still to be tested:** weapon wheel, two long guns (one slung), trunk storage; six stars, police who search for what they know, witnesses, surrender and cells;
+robbing shops and people, fences, lost cash; helicopter; gangs; taxi / ride app; round minimap; dense traffic; car damage; playing several people; weather; fishing, boats, jet skis,
+hoops, tennis, golf; dealerships. Ours and not theirs: real talking personas, a whole life sim, homes to build, five other worlds, romance and families.
+**Missing:**
+1. Cars: [ ] ways to steal a parked one (window, slim jim, hot-wire, key cloner) with alarms and trackers; an app that scans a car (lock, tracker, worth) [ ] fuel and gas stations that also fix the
+   car [ ] mod shops, respray that loses the police (on the cars list) [ ] garages to buy, car delivered or recovered by phone, impound [ ] push a stuck car, shot tires, crash camera [ ] real
+   difference in handling by drive, tires and suspension (goes with the offroading) [ ] dirt bikes, airboats, e-scooters.
+2. Races and stunts: [ ] street races day and night with crews [ ] dirt track / mud club, medals [ ] stunt jumps [ ] drone courses [ ] base jumping and parachute [ ] planes and helicopters he flies.
+3. The city alive: [ ] things that happen on the street by themselves (stick-ups, arrests, breakdowns, odd characters) he can join or walk past [ ] strangers with a string of small stories
+   [ ] a social app of the city's own posts and videos that point at things really happening now [ ] buildings that open: many more small insides [ ] drive-thrus.
+4. Himself: [ ] body changes with food, gym and sleep [ ] gym with real sets [ ] barber, tattoos, nails, shaving at the mirror [ ] sweat, sunburn, sand and wet clothes [ ] a reputation by how he acts
+   (careful / violent) that people react to.
+5. Money: [ ] cash on him, bank, ATM; carried cash lost [ ] big planned jobs with a crew: armoured van, jeweller, bank (the bank is on the crime list) [ ] odd jobs: debt collecting, repossessing, package flights.
+6. Things to do: [ ] pool as a real game, mini golf, arcade and console games, boxing / wrestling, shooting range medals [ ] scuba and wrecks, hunting, birds and animals to spot, zoo.
+7. Phone and media: [ ] camera and photo mode [ ] car radio with stations and podcasts (his own songs and shows), TV shows of our own.
+8. Fighting and moving: [ ] slow-motion aim, limb hits and disarm [ ] real falling bodies (ragdoll) [ ] break glass and cover [ ] dive, crawl, carry a body [ ] binoculars.
+9. Secrets: [ ] hidden places, legends and jokes of our own all over the map.

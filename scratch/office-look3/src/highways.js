@@ -36,11 +36,7 @@ export const WAYS=[
   {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2050,60],[2016,120],[2004,200],[2008,300],[2008,374]]},
   // from the end of Empire Hills Drive on the summit, over the canyon, to the houses on the hills beyond (2026-12-24). air: its deck runs straight from one end's height to the other's
   {name:'Canyon Bridge',kind:'country',air:45.6,p:[[-987,-1149],[-986,-1172],[-982,-1220],[-977,-1290],[-975,-1338]]},
-  // each side of the river sees its own way on
-  {area:'city',name:'Empire Avenue',kind:'ave',p:[[0,99.9],[0,112],[5,126],[20,146],[48,164],[90,180],[150,192]]},
-  {area:'city',name:'Park Walk',kind:'path',p:[[-57,99],[-57,108],[-61,118],[-73,132],[-95,146],[-130,156]]},
-  {area:'suburbs',name:'Empire Avenue',kind:'ave',p:[[0,72.1],[0,62],[5,50],[20,32],[48,14],[90,0],[150,-10]]},
-  {area:'suburbs',name:'Park Walk',kind:'path',p:[[-57,73],[-57,64],[-61,54],[-73,40],[-95,26],[-130,16]]},
+  // (each side of the river used to have a make-believe way on, for when the other side was hidden; both are drawn since 2026-12-24 and they lay across downtown)
 ];
 // ---- centre lines, a point every ~5 m: {x, z, nx, nz, s, h}
 for(const w of WAYS){const P=w.p,n=P.length,L=!!w.loop,at=i=>L?P[(i+n)%n]:P[Math.max(0,Math.min(n-1,i))],o=[];

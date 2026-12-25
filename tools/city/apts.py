@@ -9,6 +9,7 @@ written from src/aptPlans.js (APTS.glass).
   deandre  The Foundry Lofts: brick, big steel windows, fire escapes, tanks and the old sign on the roof
 """
 import os, sys, math, random, json
+from mathutils import Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import jackie as J
@@ -75,6 +76,47 @@ def drawn(P, M, g, low, name, desc):
     return H.bake([p for p in P if p] + g.out(M)), desc, *[dict(k) for k in KEEP], {'dir': (.75, -1., .1), 'zoom': .95}
 
 
+def settle(o):
+    o = C.apply_mods(o) or o; o.data.transform(o.matrix_basis); o.matrix_basis = Matrix.Identity(4); return o
+
+
+def blind(M, key, stone, post, light='cove', lo=0.0, hi=LOB):
+    """the lobby walls with no glass in them were bare plaster at eye level: a dark plinth, fluted panels, and between them steel trellises with
+    climbing jasmine, a line of light over each. Only where the rooms have no window, on the three sides away from the street door"""
+    P, n = [], 0
+    for s, half, put in (('N', HW, lambda P: J.back(P, HD)), ('W', HD, lambda P: J.west(P, -HW)), ('E', HD, lambda P: J.east(P, HW))):
+        flip = s in 'NE'
+        cut = sorted((-g[1], -g[0]) if flip else (g[0], g[1]) for g in A[key]['glass'][0][s])
+        x, spans = -half + .35, []
+        for a, b in cut + [(half - .35, half)]:
+            if a - .4 - x > 1.4: spans.append((x, a - .4))
+            x = b + .4
+        O = [bx(M, 'span', (2 * half, .1, .42), (0, -.05, .21), .012)]
+        for a, b in spans:
+            k = max(1, round((b - a) / 2.6)); w = (b - a) / k
+            for i in range(k):
+                x0, x1 = a + i * w + .12, a + (i + 1) * w - .12; n += 1
+                if n % 2:
+                    m = max(3, round((x1 - x0) / .17)); d = (x1 - x0) / m
+                    O += [bx(M, stone, (d * .62, .09, hi - lo - .95), (x0 + (j + .5) * d, -.045, (hi + lo) / 2 + .16), .02) for j in range(m)]
+                    continue
+                O += [bx(M, post, (.05, .07, hi - .95), (x, -.16, (hi + .1) / 2 + .1), .006) for x in (x0, x1)] + [bx(M, post, (x1 - x0, .05, .05), (( x0 + x1) / 2, -.16, z), .006) for z in (.62, hi - .3)]
+                O += [pipe(M, post, [(x0 + (x1 - x0) * j / 5, -.16, .6), (x0 + (x1 - x0) * j / 5, -.16, hi - .3)], .006) for j in range(1, 5)]
+                O += [bx(M, light, (x1 - x0 - .2, .03, .025), ((x0 + x1) / 2, -.22, hi - .34), .004), bx(M, 'span', (x1 - x0, .42, .5), ((x0 + x1) / 2, -.21, .25), .02)]
+                R = random.Random(n * 31)                             # leaves thick at the foot and thinner on top, in wandering stems
+                V, Q, W2, Q2 = [], [], [], []
+                for q in range(620):
+                    t = R.random() ** 1.35; st = R.randrange(9); top = (.62 + .38 * math.sin(st * 2.4 + n) ** 2); z = .5 + t * top * (hi - 1.0)
+                    x = x0 + .06 + (x1 - x0 - .12) * min(1, max(0, (st + .5) / 9 + .06 * math.sin(z * 2.1 + st) + R.gauss(0, .035))); y = -.18 - R.random() * (.17 - .1 * t)
+                    L, lw = R.uniform(.07, .13), R.uniform(.025, .042); an = R.uniform(-2.7, -.4); dx, dz = math.cos(an) * L, math.sin(an) * L; o = R.uniform(.02, .07)
+                    A2, B2 = (V, Q) if q % 3 else (W2, Q2); c = len(A2); nx, nz = -dz / L * lw, dx / L * lw
+                    A2 += [(x, y, z), (x + dx * .5 + nx, y - o * .7, z + dz * .5 + nz), (x + dx, y - o, z + dz), (x + dx * .5 - nx, y - o * .7, z + dz * .5 - nz)]; B2 += [(c, c + 1, c + 2, c + 3)]
+                O += [C.mesh_obj('vine', V, Q, M['leaf']), C.mesh_obj('vine2', W2, Q2, M['leaf_lite'])]
+        O = [settle(o) for o in O]                                    # a part's own place first, or the wall's move overwrites it
+        P += put(O)
+    return P
+
+
 # ================================================================ The Obsidian
 def fins(g, S, z0, z1, bay=1.4, d=0.34, top=None):
     n = round(S.L / bay)
@@ -103,6 +145,7 @@ def ap_ara_base():
     P += storey(M, 'black', 'apt_ara', 0, 0, LOB + 0.05, ['lounge', 'wood', 'lounge'], 3, 1.4, depth=(6.0, 4.0)) + entrance(M, 0, 'bronze')
     for S in sides(g, HW, HD):                                    # the high band over the lobby: fins over black stone, a line of light under it
         S.quad('black', 0, S.L, LOB, B0, 0); fins(g, S, LOB + 0.5, B0, 0.7, 0.26); S.bar('bronze', -0.2, S.L + 0.2, LOB + 0.1, LOB + 0.5, 0, 0.36); S.bar('cove', 0, S.L, LOB + 0.05, LOB + 0.1, 0, 0.3, 'fb'); S.bar('bronze', -0.2, S.L + 0.2, B0 - 0.22, B0, 0, 0.42)
+    P += blind(M, 'apt_ara', 'black', 'bronze')
     P += lid(M, 'tar', B0 - 0.1, -0.1, 0.1, 0.01)
     # the canopy: a bronze blade hung from two rods, light along its edge; black marble steps of light either side of a wine carpet
     P += slab(M, 'bronze', -4.6, -HD - 3.3, 4.6, -HD + 0.1, (0.9, 0.9, 0.05, 0.05), 3.62, 3.86) + [bx(M, 'cove', (8.4, 0.05, 0.04), (0, -HD - 3.05, 3.6), 0.004), bx(M, 'cove', (8.4, 0.05, 0.04), (0, -HD - 0.4, 3.6), 0.004)]
@@ -181,6 +224,7 @@ def ap_koby_base():
     M, P, g = Lz(), [], Mass(); dark(M, frame='white')
     P += storey(M, 'white', 'apt_koby', 0, 0, LOB + 0.05, ['lounge', 'art', 'lounge'], 3, 99, depth=(6.0, 4.0)) + entrance(M, 0, 'steel', 2.6)
     P += deckring(M, 2, LOB + 0.35, True)
+    P += blind(M, 'apt_koby', 'white', 'steel')
     glassy(g, LOB + 0.3, LOB + 0.3 + FH, random.Random(2), True); P += lid(M, 'tar', B0 - 0.1, -0.1, 0.1, 0.01)
     # a white wave over the door on two slim legs, the name in blue light, planters
     n = 24; prof = [(-5.4 + 10.8 * i / n, 3.42 + 0.34 * math.sin(i / n * TAU)) for i in range(n + 1)]

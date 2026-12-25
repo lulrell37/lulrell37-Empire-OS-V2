@@ -41,7 +41,9 @@ export class StreetKit{
         else{e2=g.e;t2=m;const s=g.atA?g.s+.3:g.s-.3;base=e2.line.at(s);lanes=g.e.t.lanes;lw=g.e.t.lw;m2=g.e.t.median/2;}           // a T: the near corner
         const r=right(t2),hw=e2.hw,px=base[0]+r[0]*(hw+.9),pz=base[1]+r[1]*(hw+.9);
         const f=[-t2[0],-t2[1]],yaw=Math.atan2(f[0],f[1]);                                     // heads face the drivers coming in
-        const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw+Math.PI);   // the arm and its clamp are built along +X, and the road is on the pole's other side (it reached over the pavement after the lanes changed sides, 2026-12-19, and the lights hung on nothing)
+        const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw+Math.PI);
+        if(e2.t.style==='city')add('street_lamp',px,y0,pz,0,{meta:{lampDir:[-r[0],-r[1]]}});   // the same mast carries a street light: the middle of every crossing was black at night (2026-12-25)
+          // the arm and its clamp are built along +X, and the road is on the pole's other side (it reached over the pavement after the lanes changed sides, 2026-12-19, and the lights hung on nothing)
        
         const ax=px-r[0]*armX,az=pz-r[1]*armX;add('signal_arm',ax,y0+armY,az,yaw+Math.PI,{sx:reach/10});
         for(let i=0;i<lanes;i++){const off=m2+lw*(i+.5),d=hw+.9-off;if(d<.6)continue;const t=Math.min(1,(d-armX)/reach);

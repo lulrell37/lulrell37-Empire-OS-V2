@@ -52,6 +52,9 @@ class Lazy(dict):
         'clear': lambda: flat('clear_pane', (0.85, 0.92, 0.95), 0.04, alpha=0.28, ior=1.5),
         'red': lambda: flat('cart_red', (0.62, 0.035, 0.025), 0.3, coat=0.5),
         'cream': lambda: flat('cart_cream', (0.93, 0.87, 0.74), 0.35, coat=0.4),
+        'wcdoor': lambda: flat('wc_door', (0.045, 0.085, 0.075), 0.38, coat=0.3),
+        'wcslat': lambda: C.pbr('wc_slats', asset='Wood049', tint=(0.30, 0.215, 0.15), mix=0.6, rough=0.7, normal=0.9),
+        'wctile': lambda: C.pbr('wc_tile_green', asset='Tiles074', tint=(0.10, 0.20, 0.165), mix=0.8, rough=0.2, normal=0.6),
         'teal': lambda: flat('truck_teal', (0.02, 0.36, 0.38), 0.28, coat=0.6),
         'yellow': lambda: flat('mustard', (0.93, 0.62, 0.05), 0.35, coat=0.2),
         'white': lambda: flat('clean_white', (0.92, 0.92, 0.9), 0.35),
@@ -417,7 +420,7 @@ def restroom_of(W, D, park):
     H = 2.75
     P.append(box(M, 'granite', (W + 0.3, D + 0.3, 0.06), (0, 0, 0.03), 0.015))
     P.append(box(M, 'concrete', (W - 0.1, D - 0.1, H - 0.4), (0, 0, 0.06 + (H - 0.4) / 2), 0.015, uv=1.2))
-    P.append(box(M, 'brick', (W - 0.06, 0.04, 1.3), (0, -D / 2 + 0.035, 0.71), 0.004, uv=0.6))
+    P.append(box(M, 'wctile', (W - 0.06, 0.04, 1.3), (0, -D / 2 + 0.035, 0.71), 0.004, uv=0.6))
     P.append(box(M, 'steel', (W - 0.04, 0.05, 0.03), (0, -D / 2 + 0.03, 1.375), 0.006))
     n = int(W / 0.095)       # slats above the tiles and round the sides
     dw = 0.96
@@ -426,11 +429,11 @@ def restroom_of(W, D, park):
         x = -W / 2 + 0.06 + k * (W - 0.12) / (n - 1)
         if any(abs(x - s * dx) < dw / 2 + 0.08 for s in (-1, 1)):
             continue
-        P.append(C.rbox('slat', (0.05, 0.04, 0.95), (x, -D / 2 + 0.02, 1.87), M['cedar'], bev=0.006, segs=1, uv=0.5, uv_rot=True))
+        P.append(C.rbox('slat', (0.05, 0.04, 0.95), (x, -D / 2 + 0.02, 1.87), M['wcslat'], bev=0.006, segs=1, uv=0.5, uv_rot=True))
     m = int(D / 0.095)
     for sx in (-1, 1):
         for k in range(m):
-            P.append(C.rbox('slat', (0.04, 0.05, 2.2), (sx * (W / 2 - 0.03), -D / 2 + 0.1 + k * (D - 0.2) / (m - 1), 1.2), M['cedar'], bev=0.006, segs=1, uv=0.5, uv_rot=True))
+            P.append(C.rbox('slat', (0.04, 0.05, 2.2), (sx * (W / 2 - 0.03), -D / 2 + 0.1 + k * (D - 0.2) / (m - 1), 1.2), M['wcslat'], bev=0.006, segs=1, uv=0.5, uv_rot=True))
     # clerestory glass band under the roof, roof with a thick rounded fascia, gutter and downpipe, skylight
     P.append(box(M, 'clear', (W - 0.2, D - 0.2, 0.28), (0, 0, H - 0.2), 0.004))
     P.append(box(M, 'warm', (W - 0.8, 0.06, 0.05), (0, -D / 2 + 0.3, H - 0.13), 0.01))
@@ -439,7 +442,7 @@ def restroom_of(W, D, park):
             P.append(box(M, 'dark', (0.07, 0.07, 0.3), (sx * (W / 2 - 0.12), sy * (D / 2 - 0.12), H - 0.2), 0.01))
     P.append(C.softbox('roof', (W + 0.9, D + 0.9, 0.16), radius=0.05, step=0.12, mat=M['concrete'], loc=(0, 0, H + 0.02)))
     P.append(C.softbox('fascia', (W + 0.96, D + 0.96, 0.07), radius=0.03, step=0.14, mat=M['dark'], loc=(0, 0, H - 0.04)))
-    P.append(box(M, 'cedar', (W + 0.7, D + 0.7, 0.02), (0, 0, H - 0.085), 0.004))
+    P.append(box(M, 'wcslat', (W + 0.7, D + 0.7, 0.02), (0, 0, H - 0.085), 0.004))
     for k in range(4 if W > 4 else 2):
         c = 4 if W > 4 else 2
         P.append(turned(M, 'warm', [(0, 0), (0.06, 0), (0.06, 0.012), (0, 0.012)], (-W / 2 + (k + 0.5) * W / c, -D / 2 - 0.22, H - 0.108), segs=20))
@@ -448,9 +451,9 @@ def restroom_of(W, D, park):
     # doors: steel frame, panelled leaf, kick plate, lever handle, pictogram sign lit on its own plate
     for s in (-1, 1):
         x, y = s * dx, -D / 2 + 0.01
-        P.append(C.softbox('leaf', (dw - 0.06, 0.05, 2.08), radius=0.012, step=0.1, mat=M['teal'], loc=(x, y, 1.12)))
+        P.append(C.softbox('leaf', (dw - 0.06, 0.05, 2.08), radius=0.012, step=0.1, mat=M['wcdoor'], loc=(x, y, 1.12)))
         for zz, hh in ((1.62, 0.78), (0.82, 0.62)):
-            P.append(C.poly_tube('mould', [(x + a, y - 0.03, zz + b) for a, b in ((-0.32, -hh / 2), (0.32, -hh / 2), (0.32, hh / 2), (-0.32, hh / 2))], 0.01, M['teal']))
+            P.append(C.poly_tube('mould', [(x + a, y - 0.03, zz + b) for a, b in ((-0.32, -hh / 2), (0.32, -hh / 2), (0.32, hh / 2), (-0.32, hh / 2))], 0.01, M['wcdoor']))
         P.append(box(M, 'steel', (dw - 0.12, 0.012, 0.26), (x, y - 0.03, 0.25), 0.004))
         for a in (-1, 1):
             P.append(box(M, 'dark', (0.05, 0.1, 2.16), (x + a * dw / 2, y - 0.01, 1.13), 0.01))
@@ -460,7 +463,7 @@ def restroom_of(W, D, park):
         # the pictogram, floating on a dark disc beside the head
         px = x
         pz = 1.62
-        P.append(turned(M, 'white', [(0, 0), (0.2, 0), (0.2, 0.01), (0, 0.012)], (px, y - 0.03, pz), RX(90), 40))
+        P.append(turned(M, 'white', [(0, 0), (0.155, 0), (0.155, 0.01), (0, 0.012)], (px, y - 0.03, pz), RX(90), 40))
         P.append(turned(M, 'dark', [(0, 0), (0.03, 0), (0.03, 0.006), (0, 0.006)], (px, y - 0.043, pz + 0.115), RX(90), 20))
         if s < 0:
             P.append(box(M, 'dark', (0.085, 0.008, 0.1), (px, y - 0.046, pz + 0.025), 0.002))

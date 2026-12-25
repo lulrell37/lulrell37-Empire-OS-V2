@@ -39,7 +39,7 @@ float an=h3*6.2832,ca=cos(an),sa=sin(an);mat2 ro=mat2(ca,sa,-sa,ca);vec2 md=ro*m
 vec4 g=gAt(md);float ok=step(-90.,g.x);for(int i=0;i<4;i++){vec2 e=i==0?vec2(.09,0.):i==1?vec2(-.09,0.):i==2?vec2(0.,.09):vec2(0.,-.09);ok*=step(-90.,gAt(md+e).x);}
 float ds=distance(o,uP.xz),k=ok*(1.-smoothstep(uR*.55,uR*.98,ds))*(.62+.75*tN(o*.55+3.)*h2+.35*tN(o*.11));k*=step(.08,k);
 float wd=(1.+ds*.16)*step(.001,k);vec2 sw=vec2(sin(uT*1.6+o.x*.6+o.y*.4),cos(uT*1.3+o.y*.7))*.35*position.y*position.y*6.;
-vUp=clamp(position.y/.075,0.,1.);vG=turf(g.yzw,md)*(.86+.3*h1);vec3 transformed=vec3(md.x+of.x*wd+sw.x,g.x*ok+uC.w+position.y*k-.004,md.y+of.y*wd+sw.y);if(ok<.5)transformed=vec3(uP.x,-500.,uP.z);`);
+vUp=clamp(position.y/.075,0.,1.);vG=turf(g.yzw,md)*(.88+.3*h1)*(1.+.16*smoothstep(uR*.3,uR*.95,ds));vec3 transformed=vec3(md.x+of.x*wd+sw.x,g.x*ok+uC.w+position.y*k-.004,md.y+of.y*wd+sw.y);if(ok<.5)transformed=vec3(uP.x,-500.,uP.z);`);
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vG;varying float vUp;').replace('#include <color_fragment>','diffuseColor.rgb=vG*mix(.85,1.85,vUp);').replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;');};
     m.customProgramCacheKey=()=>'blades';
     const b=this.mesh=new THREE.Mesh(g,m);b.name='grass-blades';b.frustumCulled=false;b.receiveShadow=true;b.castShadow=false;b.matrixAutoUpdate=false;b.visible=false;b.userData.noMerge=true;b.userData.areaShared=true;b.raycast=()=>{};scene.add(b);}

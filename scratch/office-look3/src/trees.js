@@ -14,7 +14,7 @@ export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=[
 // the downloaded shrubs are a sheet of loose sprigs side by side, not a bush (found 2026-12-22): our own full ones (tools/city/trees.py) are drawn for them
 const BUSH={shrub_01:'bush_bloom',shrub_02:'bush_box',shrub_04:'bush_lav'},TREE={tree_small_02:'street_gum',jacaranda_tree:'street_gum',island_tree_02:'street_fig'},DRAW=n=>{const b=BUSH[n]||TREE[n];return b&&have(b)?b:n;};
 // whole trees for the ones he can walk up to (tools/city/near_trees.py); the card, baked from the same model, takes over at NEAR_R
-const NEAR_GLB=n=>'assets/models/fronts/nt_'+DRAW(n)+'.glb',WHOLE=new Set(['tree_small_02','jacaranda_tree','island_tree_02','palm_coconut','palm_coconut_b','palm_royal']);
+const NEAR_GLB=n=>'assets/models/fronts/nt_'+DRAW(n)+'.glb',WHOLE=new Set(['street_gum','street_fig','tree_small_02','jacaranda_tree','island_tree_02','palm_coconut','palm_coconut_b','palm_royal']);
 // palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
 export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
 const placed=new Map();   // name -> [x,y,z,height,rot, ...]
