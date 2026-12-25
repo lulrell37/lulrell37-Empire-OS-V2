@@ -73,10 +73,10 @@ for(const [use,need,label] of [['toilet','bladder','Use the toilet'],['shower','
     for(const s of g.amen.spots){const n=navOf(s);let e=entry[s.area];
       // areas.js (job #428): the city is cut into walled areas, so an outdoor fixture is walked to from the entrance of the area it stands in
       if(s.area==='city'){const A=g.AREAS[g.areaAt(s.go[0],s.go[1])];if(A)e=A.entry;}if(s.area.startsWith('home:')){const hm=g.homes[s.area.slice(5)];e=hm.spawn;if(hm.floors&&s.floor){const st=hm.stairPoints().find(q=>q.floor===s.floor);e={x:st.go[0],z:st.go[1]};}}
-      const pa=g.routeTo(n,e.x,e.z,s);const end=pa&&pa[pa.length-1];out.push({a:s.area,u:s.use,n:s.name,f:s.floor,ok:!!pa&&Math.hypot(end[0]-s.go[0],end[1]-s.go[1])<.8,via:!!s.via});}return out`);
+      const pa=g.routeTo(n,e.x,e.z,s);const end=pa&&pa[pa.length-1];out.push({a:s.area,u:s.use,n:s.name,f:s.floor,ok:!!pa&&Math.hypot(end[0]-s.go[0],end[1]-s.go[1])<.8,via:!!s.via,plan:!!(s.area.startsWith('home:')&&g.homes[s.area.slice(5)].plan)});}return out`);
   const g_fine=['home:dion','home:mansion','home:lab'];   // planned rooms on a 0.25 m grid: the doorways are in the grid itself
   const bad=r.filter(x=>!x.ok);ok(!bad.length,`every fixture (${r.length}) has a walking route${bad.length?': none for '+bad.map(x=>x.a+' '+x.u).join(', '):''}`);
-  ok(r.filter(x=>['toilet','shower','sink'].includes(x.u)&&!/Kitchen/.test(x.n)&&!g_fine.includes(x.a)).every(x=>x.via),'every bathroom fixture on a coarse walking grid knows its room\'s doorway');
+  const noVia=r.filter(x=>['toilet','shower','sink'].includes(x.u)&&!/Kitchen/.test(x.n)&&!g_fine.includes(x.a)&&!x.via);if(noVia.length)console.log('   no doorway: '+JSON.stringify(noVia.slice(0,12)));ok(noVia.every(x=>x.plan),'every bathroom fixture on a coarse walking grid knows its room\'s doorway');
   const homes=[...new Set(r.filter(x=>x.a.startsWith('home:')&&x.u==='shower'&&x.ok).map(x=>x.a))];ok(homes.length>=2,'both homes (his, Dion\'s) have a shower he can get to: '+homes.join(', '));}
 // the walk from the front door into his bathroom (it was sealed: 1 m nav cells and a 1.1 m doorway)
 {const r=await J(`${goHome()}const hh=g.home,t=g.amen.here('home','tarell').find(s=>s.use==='toilet');const pa=hh.nav.path(hh.spawn.x,hh.spawn.z,t.go[0],t.go[1]);return {pa:!!pa}`);

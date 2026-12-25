@@ -41,6 +41,258 @@
       ]
     }
   },
+  "ap_aisha_base": {
+    "file": "ap_aisha_base.glb",
+    "lod": "ap_aisha_base_lod.glb",
+    "size": [
+      29.0,
+      7.2,
+      25.496
+    ],
+    "triangles": 28502,
+    "lodTriangles": 5788,
+    "bytes": 2435848,
+    "lodBytes": 401124,
+    "description": "The Lexington: the lobby storeys",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_aisha_shaft": {
+    "file": "ap_aisha_shaft.glb",
+    "lod": "ap_aisha_shaft_lod.glb",
+    "size": [
+      29.1,
+      29.458,
+      23.1
+    ],
+    "triangles": 23458,
+    "lodTriangles": 3482,
+    "bytes": 2961020,
+    "lodBytes": 306856,
+    "description": "The Lexington: the shaft",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_aisha_top": {
+    "file": "ap_aisha_top.glb",
+    "lod": "ap_aisha_top_lod.glb",
+    "size": [
+      29.0,
+      33.19,
+      23.0
+    ],
+    "triangles": 22442,
+    "lodTriangles": 4937,
+    "bytes": 2804752,
+    "lodBytes": 395472,
+    "description": "The Lexington: A.I.S.H.A.'s apartment and the crown",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_ara_base": {
+    "file": "ap_ara_base.glb",
+    "lod": "ap_ara_base_lod.glb",
+    "size": [
+      28.84,
+      7.2,
+      26.07
+    ],
+    "triangles": 37312,
+    "lodTriangles": 7726,
+    "bytes": 3062928,
+    "lodBytes": 452704,
+    "description": "The Obsidian: the lobby storeys",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_ara_shaft": {
+    "file": "ap_ara_shaft.glb",
+    "lod": "ap_ara_shaft_lod.glb",
+    "size": [
+      29.24,
+      57.63,
+      23.24
+    ],
+    "triangles": 3906,
+    "lodTriangles": 2754,
+    "bytes": 1121488,
+    "lodBytes": 189944,
+    "description": "The Obsidian: the shaft",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_ara_top": {
+    "file": "ap_ara_top.glb",
+    "lod": "ap_ara_top_lod.glb",
+    "size": [
+      29.4,
+      24.94,
+      23.4
+    ],
+    "triangles": 83246,
+    "lodTriangles": 18313,
+    "bytes": 3692172,
+    "lodBytes": 708572,
+    "description": "The Obsidian: A.R.A.'s apartment and the crown",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_deandre_base": {
+    "file": "ap_deandre_base.glb",
+    "lod": "ap_deandre_base_lod.glb",
+    "size": [
+      28.64,
+      7.2,
+      25.29
+    ],
+    "triangles": 31368,
+    "lodTriangles": 6178,
+    "bytes": 3424600,
+    "lodBytes": 467560,
+    "description": "The Foundry Lofts: the lobby storeys",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_deandre_shaft": {
+    "file": "ap_deandre_shaft.glb",
+    "lod": "ap_deandre_shaft_lod.glb",
+    "size": [
+      30.3,
+      20.084,
+      22.44
+    ],
+    "triangles": 12362,
+    "lodTriangles": 1634,
+    "bytes": 2616460,
+    "lodBytes": 217784,
+    "description": "The Foundry Lofts: the shaft",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_deandre_top": {
+    "file": "ap_deandre_top.glb",
+    "lod": "ap_deandre_top_lod.glb",
+    "size": [
+      28.28,
+      10.14,
+      22.28
+    ],
+    "triangles": 16838,
+    "lodTriangles": 3704,
+    "bytes": 3738216,
+    "lodBytes": 412132,
+    "description": "The Foundry Lofts: DeAndre's loft and the roof",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_koby_base": {
+    "file": "ap_koby_base.glb",
+    "lod": "ap_koby_base_lod.glb",
+    "size": [
+      30.449,
+      8.1,
+      26.628
+    ],
+    "triangles": 42290,
+    "lodTriangles": 8089,
+    "bytes": 2734988,
+    "lodBytes": 433612,
+    "description": "Harbor White: the lobby storeys",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_koby_shaft": {
+    "file": "ap_koby_shaft.glb",
+    "lod": "ap_koby_shaft_lod.glb",
+    "size": [
+      31.268,
+      36.3,
+      25.622
+    ],
+    "triangles": 57534,
+    "lodTriangles": 1642,
+    "bytes": 3609676,
+    "lodBytes": 167760,
+    "description": "Harbor White: the shaft",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ap_koby_top": {
+    "file": "ap_koby_top.glb",
+    "lod": "ap_koby_top_lod.glb",
+    "size": [
+      30.67,
+      7.56,
+      25.108
+    ],
+    "triangles": 130140,
+    "lodTriangles": 24435,
+    "bytes": 4998464,
+    "lodBytes": 1076684,
+    "description": "Harbor White: the apartment and the roof garden",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "apronmast": {
     "file": "apronmast.glb",
     "lod": "apronmast_lod.glb",

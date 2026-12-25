@@ -76,16 +76,16 @@ const CANON = [
   { id: 'denise', name: 'Millie Cortes', last: 'Cortes', gender: 'f', stage: 'adult' },
   { id: 'kiana', name: 'Tayran', last: 'Forte', gender: 'f', stage: 'youngadult', parents: ['denise'], dad: 'forte', twin: 'kiara' },
   // Owner, 2026-12-25 (names and new people). The twins share a father; Hande, their baby sister, has another one (`dad` tells full from half).
-  { id: 'hande', name: 'Hande', last: 'Cortes', gender: 'f', stage: 'teen', parents: ['denise'], dad: 'other' },
+  { id: 'hande', name: 'Hande', last: 'Cortes', gender: 'f', stage: 'toddler', parents: ['denise'], dad: 'other' },
   // Marceline is a vampire; Tala is her daughter, not by blood, and not a vampire yet; Marceline turned Prisha. The rest of her crew has no names yet.
   { id: 'marceline', name: 'Marceline', last: 'Abadeer', gender: 'f', stage: 'adult', vampire: true },
-  { id: 'tala', name: 'Tala', last: 'Abadeer', gender: 'f', stage: 'teen', parents: ['marceline'], adopted: true },
+  { id: 'tala', name: 'Tala', last: 'Abadeer', gender: 'f', stage: 'child', parents: ['marceline'], adopted: true },
   { id: 'prisha', name: 'Prisha', gender: 'f', stage: 'youngadult', vampire: true, turnedBy: 'marceline' },
   // Joaquin produces at Dion's record label. Alysha is his daughter with Rubi Rose; Caitlyn, his wife, doesn't know (HUSH).
   { id: 'joaquin', name: 'Joaquin', last: 'le Chien', gender: 'm', stage: 'adult', work: 'Producer at Dion’s record label' },
   { id: 'caitlyn', name: 'Caitlyn', last: 'le Chien', gender: 'f', stage: 'adult' },
   { id: 'rubi', name: 'Rubi', last: 'Rose', gender: 'f', stage: 'adult' },
-  { id: 'alysha', name: 'Alysha', last: 'Rose', gender: 'f', stage: 'child', parents: ['joaquin', 'rubi'] },
+  { id: 'alysha', name: 'Alysha', last: 'Rose', gender: 'f', stage: 'toddler', parents: ['joaquin', 'rubi'] },
 ];
 // Dion is married to both (owner, 2026-12-11: "a three-way relationship"); Joanne and Dina are each other's sister-wives.
 // Joanne and Dina are partners in it too (living together; married to Dion, not to each other).
