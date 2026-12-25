@@ -12,6 +12,7 @@ import {STREET_GLB} from './streetCatalog.js';
 import {hillY} from './hills.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
+import {rsLight} from './rsLight.js';
 
 const NEAR=55,LAND_Y=.1;
 const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.06,.06,.06),WHITE=new THREE.Color(1,1,1);
@@ -65,7 +66,7 @@ export class StreetKit{
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
-        if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}
+        if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
         m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
         if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});

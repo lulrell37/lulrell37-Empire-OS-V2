@@ -8260,14 +8260,14 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 223446
+  "tris": 457891
  },
  "rs_hydrant": {
   "url": "assets/models/fronts/rs_hydrant.glb",
   "lod": "assets/models/fronts/rs_hydrant_lod.glb",
   "size": [
-   0.274,
-   0.8,
+   0.275,
+   0.799,
    0.318
   ],
   "anchors": {
@@ -8277,7 +8277,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 9000
+  "tris": 28732
  },
  "rs_lamp": {
   "url": "assets/models/fronts/rs_lamp.glb",
@@ -8334,9 +8334,9 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/rs_planter.glb",
   "lod": "assets/models/fronts/rs_planter_lod.glb",
   "size": [
-   2.767,
-   2.885,
-   2.759
+   2.25,
+   3.121,
+   2.796
   ],
   "anchors": {
    "origin": [
@@ -8380,6 +8380,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 4404
+ },
+ "rs_van": {
+  "url": "assets/models/fronts/rs_van.glb",
+  "lod": "assets/models/fronts/rs_van_lod.glb",
+  "size": [
+   2.46,
+   2.561,
+   6.1
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 91310
  },
  "rs_west": {
   "url": "assets/models/fronts/rs_west.glb",

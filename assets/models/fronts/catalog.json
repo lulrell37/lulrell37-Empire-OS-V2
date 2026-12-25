@@ -10563,6 +10563,237 @@
       ]
     }
   },
+  "rs_bin": {
+    "file": "rs_bin.glb",
+    "lod": "rs_bin_lod.glb",
+    "size": [
+      1.778,
+      0.906,
+      0.555
+    ],
+    "triangles": 6999,
+    "lodTriangles": 1399,
+    "bytes": 4761452,
+    "lodBytes": 181936,
+    "description": "dented bins (Poly Haven scan)",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_east": {
+    "file": "rs_east.glb",
+    "lod": "rs_east_lod.glb",
+    "size": [
+      20.089,
+      33.92,
+      27.02
+    ],
+    "triangles": 457891,
+    "lodTriangles": 91577,
+    "bytes": 28865336,
+    "lodBytes": 4916616,
+    "description": "the Meridian: five shops under green awnings, flats above",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_hydrant": {
+    "file": "rs_hydrant.glb",
+    "lod": "rs_hydrant_lod.glb",
+    "size": [
+      0.275,
+      0.799,
+      0.318
+    ],
+    "triangles": 28732,
+    "lodTriangles": 5746,
+    "bytes": 2367976,
+    "lodBytes": 192312,
+    "description": "fire hydrant (Poly Haven scan)",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_lamp": {
+    "file": "rs_lamp.glb",
+    "lod": "rs_lamp_lod.glb",
+    "size": [
+      1.65,
+      5.34,
+      0.57
+    ],
+    "triangles": 12212,
+    "lodTriangles": 2442,
+    "bytes": 361884,
+    "lodBytes": 78928,
+    "description": "cast-iron street lamp with two globes",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_litter": {
+    "file": "rs_litter.glb",
+    "lod": "rs_litter_lod.glb",
+    "size": [
+      8.97,
+      0.097,
+      1.814
+    ],
+    "triangles": 4172,
+    "lodTriangles": 834,
+    "bytes": 644284,
+    "lodBytes": 202132,
+    "description": "leaves and litter along a kerb",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_manhole": {
+    "file": "rs_manhole.glb",
+    "lod": "rs_manhole_lod.glb",
+    "size": [
+      0.691,
+      0.068,
+      0.691
+    ],
+    "triangles": 2999,
+    "lodTriangles": 599,
+    "bytes": 2215972,
+    "lodBytes": 75384,
+    "description": "manhole cover (Poly Haven scan)",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_planter": {
+    "file": "rs_planter.glb",
+    "lod": "rs_planter_lod.glb",
+    "size": [
+      2.25,
+      3.121,
+      2.796
+    ],
+    "triangles": 102332,
+    "lodTriangles": 20466,
+    "bytes": 10009320,
+    "lodBytes": 1425880,
+    "description": "a big ribbed planter with a leafy tree and bromeliads",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_scooter": {
+    "file": "rs_scooter.glb",
+    "lod": "rs_scooter_lod.glb",
+    "size": [
+      1.231,
+      1.143,
+      0.504
+    ],
+    "triangles": 3892,
+    "lodTriangles": 777,
+    "bytes": 248624,
+    "lodBytes": 40172,
+    "description": "an electric scooter on its stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_ubox": {
+    "file": "rs_ubox.glb",
+    "lod": "rs_ubox_lod.glb",
+    "size": [
+      0.52,
+      1.12,
+      0.432
+    ],
+    "triangles": 4404,
+    "lodTriangles": 880,
+    "bytes": 1932796,
+    "lodBytes": 87072,
+    "description": "street cabinet (Poly Haven scan)",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_van": {
+    "file": "rs_van.glb",
+    "lod": "rs_van_lod.glb",
+    "size": [
+      2.46,
+      2.561,
+      6.1
+    ],
+    "triangles": 91310,
+    "lodTriangles": 18262,
+    "bytes": 2026680,
+    "lodBytes": 536412,
+    "description": "a parked blue delivery van",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rs_west": {
+    "file": "rs_west.glb",
+    "lod": "rs_west_lod.glb",
+    "size": [
+      1.733,
+      10.97,
+      22.07
+    ],
+    "triangles": 61156,
+    "lodTriangles": 12230,
+    "bytes": 6447164,
+    "lodBytes": 993084,
+    "description": "the street front of his tower, round the garage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "rtg": {
     "file": "rtg.glb",
     "lod": "rtg_lod.glb",
@@ -11017,8 +11248,8 @@
     ],
     "triangles": 3840,
     "lodTriangles": 844,
-    "bytes": 88692,
-    "lodBytes": 27340,
+    "bytes": 82980,
+    "lodBytes": 24508,
     "description": "elephant leaves",
     "anchors": {
       "origin": [
@@ -11039,8 +11270,8 @@
     ],
     "triangles": 12146,
     "lodTriangles": 2672,
-    "bytes": 966640,
-    "lodBytes": 180852,
+    "bytes": 942088,
+    "lodBytes": 175548,
     "description": "berry bush",
     "anchors": {
       "origin": [
@@ -11079,18 +11310,18 @@
     "size": [
       3.969,
       9.272,
-      5.453
+      5.452
     ],
     "triangles": 7176,
-    "lodTriangles": 1578,
+    "lodTriangles": 1577,
     "bytes": 1158896,
-    "lodBytes": 122112,
+    "lodBytes": 122276,
     "description": "drowned tree, hung with moss",
     "anchors": {
       "origin": [
         -0.4027,
         0.9809,
-        -0.0855
+        -0.086
       ]
     },
     "_none": 0
@@ -11187,20 +11418,20 @@
     "file": "sv_fern.glb",
     "lod": "sv_fern_lod.glb",
     "size": [
-      1.601,
-      0.493,
-      1.249
+      1.615,
+      0.489,
+      1.261
     ],
-    "triangles": 4560,
-    "lodTriangles": 1003,
-    "bytes": 763868,
-    "lodBytes": 113596,
+    "triangles": 11250,
+    "lodTriangles": 2475,
+    "bytes": 1055444,
+    "lodBytes": 212660,
     "description": "fern",
     "anchors": {
       "origin": [
-        -0.1046,
-        0.1897,
-        0.0165
+        -0.1056,
+        0.184,
+        0.0159
       ]
     },
     "_none": 0
@@ -11279,16 +11510,38 @@
       26.491,
       19.219
     ],
-    "triangles": 53284,
-    "lodTriangles": 11722,
-    "bytes": 3523356,
-    "lodBytes": 900048,
+    "triangles": 87004,
+    "lodTriangles": 19140,
+    "bytes": 4177164,
+    "lodBytes": 1105696,
     "description": "old giant: a kapok on roots like walls",
     "anchors": {
       "origin": [
         -0.9347,
         0.7352,
         -0.4844
+      ]
+    },
+    "_none": 0
+  },
+  "sv_litter": {
+    "file": "sv_litter.glb",
+    "lod": "sv_litter_lod.glb",
+    "size": [
+      1.902,
+      0.251,
+      1.838
+    ],
+    "triangles": 2990,
+    "lodTriangles": 657,
+    "bytes": 1672620,
+    "lodBytes": 149632,
+    "description": "fallen leaves and twigs",
+    "anchors": {
+      "origin": [
+        -0.0495,
+        0.0647,
+        0.0579
       ]
     },
     "_none": 0
@@ -11341,20 +11594,20 @@
     "file": "sv_palm.glb",
     "lod": "sv_palm_lod.glb",
     "size": [
-      5.779,
+      5.831,
       9.816,
-      5.971
+      6.024
     ],
-    "triangles": 7928,
-    "lodTriangles": 1744,
-    "bytes": 1854212,
-    "lodBytes": 231744,
+    "triangles": 15204,
+    "lodTriangles": 3344,
+    "bytes": 2058912,
+    "lodBytes": 301452,
     "description": "palm, leaning to the sea",
     "anchors": {
       "origin": [
-        -1.5832,
+        -1.5841,
         0.4521,
-        -0.4685
+        -0.4708
       ]
     },
     "_none": 0
@@ -11391,13 +11644,13 @@
     ],
     "triangles": 1312,
     "lodTriangles": 288,
-    "bytes": 652264,
-    "lodBytes": 73744,
+    "bytes": 651784,
+    "lodBytes": 73684,
     "description": "reeds",
     "anchors": {
       "origin": [
         0.0536,
-        0.5005,
+        0.5004,
         -0.1238
       ]
     },
@@ -11535,24 +11788,46 @@
     },
     "_none": 0
   },
+  "sv_sprouts": {
+    "file": "sv_sprouts.glb",
+    "lod": "sv_sprouts_lod.glb",
+    "size": [
+      1.491,
+      0.347,
+      1.496
+    ],
+    "triangles": 3786,
+    "lodTriangles": 832,
+    "bytes": 115424,
+    "lodBytes": 46700,
+    "description": "seedlings",
+    "anchors": {
+      "origin": [
+        -0.0318,
+        0.0311,
+        0.0181
+      ]
+    },
+    "_none": 0
+  },
   "sv_tree": {
     "file": "sv_tree.glb",
     "lod": "sv_tree_lod.glb",
     "size": [
-      9.726,
-      13.599,
-      11.252
+      9.04,
+      13.57,
+      8.725
     ],
-    "triangles": 10240,
-    "lodTriangles": 2252,
-    "bytes": 936104,
-    "lodBytes": 186752,
+    "triangles": 19852,
+    "lodTriangles": 4367,
+    "bytes": 1175900,
+    "lodBytes": 268932,
     "description": "jungle tree",
     "anchors": {
       "origin": [
-        -0.3513,
+        -0.6723,
         0.4128,
-        0.8188
+        1.0366
       ]
     },
     "_none": 0
@@ -11561,20 +11836,20 @@
     "file": "sv_tree_b.glb",
     "lod": "sv_tree_b_lod.glb",
     "size": [
-      8.688,
-      11.31,
-      9.075
+      9.174,
+      11.223,
+      7.813
     ],
-    "triangles": 7762,
-    "lodTriangles": 1707,
-    "bytes": 1893576,
-    "lodBytes": 251892,
+    "triangles": 18742,
+    "lodTriangles": 4123,
+    "bytes": 2164696,
+    "lodBytes": 347920,
     "description": "spreading tree",
     "anchors": {
       "origin": [
-        0.6692,
+        0.9892,
         0.4989,
-        -0.3954
+        -0.0197
       ]
     },
     "_none": 0
@@ -11583,20 +11858,20 @@
     "file": "sv_treefern.glb",
     "lod": "sv_treefern_lod.glb",
     "size": [
-      3.777,
-      4.647,
-      4.399
+      3.827,
+      4.648,
+      4.463
     ],
-    "triangles": 4456,
-    "lodTriangles": 980,
-    "bytes": 755784,
-    "lodBytes": 110712,
+    "triangles": 24142,
+    "lodTriangles": 5311,
+    "bytes": 1596464,
+    "lodBytes": 409992,
     "description": "tree fern",
     "anchors": {
       "origin": [
-        -0.0364,
+        -0.0387,
         0.3293,
-        -0.1519
+        -0.1575
       ]
     },
     "_none": 0

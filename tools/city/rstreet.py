@@ -14,14 +14,16 @@ import fronts as F
 import common as C
 from fronts import flat, glow, letters, pipe, turned, RX, RY, RZ, TAU
 at, ST = K.at, K.ST
-C.MAX_BYTES = 16 * 1024 * 1024
+# nothing held back for the tablet (owner, 2026-12-25: "go all out"); the lighter set is kept in .tools/street-light
+C.MAX_BYTES = 48 * 1024 * 1024
+FULL = 4
 C.PREVIEW_DIR = os.path.join(C.ROOT if hasattr(C, 'ROOT') else F.ROOT, 'scratch', 'office-look3', 'out', 'real2')
 CACHE = '/home/runner/workspace/.tools'
 R = random.Random(5)
 
 
 def con(name, asset, **k):
-    return lambda: C.pbr(name, asset=asset, size=1024, nsize=1024, **k)
+    return lambda: C.pbr(name, asset=asset, size=2048, nsize=2048, **k)
 
 
 def rooms(name, lit):
@@ -95,21 +97,21 @@ F.Lazy.MAKE.update({
     'col': con('rs_wall_col', 'rs_col', normal=1.0),
     'pale': con('rs_wall_pale', 'rs_pale', normal=0.9),
     'cast': con('rs_wall_cast', 'rs_cast', normal=0.9),
-    'plinth': lambda: C.pbr('rs_plinth', asset='Concrete034', tint=(0.17, 0.165, 0.16), mix=0.85, rough=0.55, normal=0.8, size=512, nsize=512),
-    'alu': lambda: C.pbr('rs_alu', asset='Metal032', tint=(0.20, 0.195, 0.185), mix=0.9, rough=0.4, metal=0.75, normal=0.35, size=512, nsize=512),
-    'brz': lambda: C.pbr('rs_bronze', asset='Metal032', tint=(0.13, 0.10, 0.075), mix=0.92, rough=0.38, metal=0.8, normal=0.4, size=512, nsize=512),
+    'plinth': lambda: C.pbr('rs_plinth', asset='Concrete034', tint=(0.17, 0.165, 0.16), mix=0.85, rough=0.55, normal=0.8, size=1024, nsize=1024),
+    'alu': lambda: C.pbr('rs_alu', asset='Metal032', tint=(0.20, 0.195, 0.185), mix=0.9, rough=0.4, metal=0.75, normal=0.35, size=1024, nsize=1024),
+    'brz': lambda: C.pbr('rs_bronze', asset='Metal032', tint=(0.13, 0.10, 0.075), mix=0.92, rough=0.38, metal=0.8, normal=0.4, size=1024, nsize=1024),
     'iron': lambda: C.pbr('rs_iron', asset='Metal032', tint=(0.028, 0.034, 0.032), mix=0.94, rough=0.42, metal=0.35, normal=0.9),
-    'canvas': lambda: C.pbr('canvas_rs_green', asset='Fabric026', tint=(0.075, 0.185, 0.135), mix=0.94, rough=0.88, normal=0.7, size=512, nsize=512),
+    'canvas': lambda: C.pbr('canvas_rs_green', asset='Fabric026', tint=(0.075, 0.185, 0.135), mix=0.94, rough=0.88, normal=0.7, size=1024, nsize=1024),
     'room': rooms('rs_room', False), 'roomlit': rooms('rs_roomlit', True),
     'lampglass': lambda: glow('rs_lampglass', (0.93, 0.88, 0.78), (1.0, 0.78, 0.48), 1.0),
     'shoplight': lambda: glow('rs_shoplight', (0.95, 0.92, 0.85), (1.0, 0.86, 0.66), 1.0),
     'spot': lambda: glow('rs_spot', (0.95, 0.9, 0.8), (1.0, 0.80, 0.52), 1.0),
-    'plaster': lambda: C.pbr('rs_plaster', asset='Plaster001', tint=(0.62, 0.57, 0.49), mix=0.9, rough=0.85, normal=0.6, size=512, nsize=512),
-    'plastg': lambda: C.pbr('rs_plaster_green', asset='Plaster001', tint=(0.13, 0.20, 0.17), mix=0.92, rough=0.8, normal=0.6, size=512, nsize=512),
-    'floorw': lambda: C.pbr('rs_floor', asset='WoodFloor041', rough=0.5, normal=0.7, size=512, nsize=512),
-    'slat': lambda: C.pbr('rs_slat', asset='Wood066', tint=(0.34, 0.19, 0.10), mix=0.6, rough=0.5, normal=0.7, size=512, nsize=512),
-    'roofg': lambda: C.pbr('rs_roof', asset='Concrete034', tint=(0.40, 0.39, 0.37), rough=0.95, normal=0.8, size=512, nsize=512),
-    'galv': lambda: C.pbr('rs_galv', asset='Metal032', tint=(0.50, 0.52, 0.53), mix=0.85, rough=0.5, metal=0.55, normal=0.6, size=512, nsize=512),
+    'plaster': lambda: C.pbr('rs_plaster', asset='Plaster001', tint=(0.62, 0.57, 0.49), mix=0.9, rough=0.85, normal=0.6, size=1024, nsize=1024),
+    'plastg': lambda: C.pbr('rs_plaster_green', asset='Plaster001', tint=(0.13, 0.20, 0.17), mix=0.92, rough=0.8, normal=0.6, size=1024, nsize=1024),
+    'floorw': lambda: C.pbr('rs_floor', asset='WoodFloor041', rough=0.5, normal=0.7, size=1024, nsize=1024),
+    'slat': lambda: C.pbr('rs_slat', asset='Wood066', tint=(0.34, 0.19, 0.10), mix=0.6, rough=0.5, normal=0.7, size=1024, nsize=1024),
+    'roofg': lambda: C.pbr('rs_roof', asset='Concrete034', tint=(0.40, 0.39, 0.37), rough=0.95, normal=0.8, size=1024, nsize=1024),
+    'galv': lambda: C.pbr('rs_galv', asset='Metal032', tint=(0.50, 0.52, 0.53), mix=0.85, rough=0.5, metal=0.55, normal=0.6, size=1024, nsize=1024),
     'pot': con('rs_wall_pot', 'rs_pale', tint=(0.56, 0.52, 0.46), mix=0.35, normal=0.8),
     'earth': lambda: C.pbr('rs_soil', asset='Ground037', tint=(0.09, 0.062, 0.045), mix=0.7, rough=1.0, normal=1.2),
     'bark': lambda: C.pbr('rs_bark', asset='Bark012', tint=(0.30, 0.25, 0.20), mix=0.5, rough=0.95, normal=1.2),
@@ -121,7 +123,7 @@ F.Lazy.MAKE.update({
     'lime': lambda: flat('rs_limegreen', (0.22, 0.62, 0.05), 0.35, coat=0.5),
     'paper': lambda: flat('rs_paper', (0.78, 0.76, 0.70), 0.9),
     'tyre': lambda: flat('rubber', (0.025, 0.025, 0.025), 0.85),
-    'shutter': lambda: C.pbr('rs_shutter', asset='Metal032', tint=(0.24, 0.25, 0.26), mix=0.8, rough=0.55, metal=0.55, normal=0.8, size=512, nsize=512),
+    'shutter': lambda: C.pbr('rs_shutter', asset='Metal032', tint=(0.24, 0.25, 0.26), mix=0.8, rough=0.55, metal=0.55, normal=0.8, size=1024, nsize=1024),
     'redglass': lambda: glow('rs_red', (0.6, 0.02, 0.01), (1.0, 0.03, 0.01), 0.6),
     'glz': lambda: flat('rs_glass', (0.20, 0.24, 0.25), 0.03, alpha=0.22, ior=1.5),
     'letters': lambda: glow('rs_letters', (0.95, 0.86, 0.68), (1.0, 0.80, 0.50), 0.8),
@@ -205,6 +207,7 @@ def bring(path, only=None, prefix=''):
 
 
 def slim(o, tris):
+    tris *= FULL
     n = C.tri_count(o)
     if n > tris:
         d = o.modifiers.new('d', 'DECIMATE')
@@ -858,7 +861,12 @@ def scan(m, tris, only=None, turn=0, desc='', tag=None):
     return make
 
 
-B = {'rs_east': rs_east, 'rs_west': rs_west, 'rs_lamp': rs_lamp, 'rs_planter': rs_planter, 'rs_scooter': rs_scooter, 'rs_litter': rs_litter,
+def rs_van():
+    import rs_van as V
+    return K.bake(V.build()), 'a parked blue delivery van', {'origin': (0, 0, 0)}
+
+
+B = {'rs_van': rs_van, 'rs_east': rs_east, 'rs_west': rs_west, 'rs_lamp': rs_lamp, 'rs_planter': rs_planter, 'rs_scooter': rs_scooter, 'rs_litter': rs_litter,
      'rs_hydrant': scan('fire_hydrant', 9000, ['fire_hydrant_aged', 'fire_hydrant_cap_01_aged', 'fire_hydrant_cap_02_aged', 'fire_hydrant_cap_03_aged'], desc='fire hydrant (Poly Haven scan)'),
      'rs_ubox': scan('utility_box_01', 5000, desc='street cabinet (Poly Haven scan)'),
      'rs_manhole': scan('water_manhole_cover', 3000, desc='manhole cover (Poly Haven scan)'),
@@ -897,7 +905,7 @@ def shoot(ob, name, views):
     bpy.data.objects.remove(lo)
 
 
-VIEWS = {'rs_east': [((3.5, -22, 1.8), (13, 0, 5), 24), ((4.6, 1.5, 1.7), (12, 6.3, 2.4), 24)], 'rs_west': [((1, -12, 1.8), (-9.5, 2, 4.2), 22)],
+VIEWS = {'rs_van': [((3.2, 5.6, 1.6), (0, .8, 1.25), 28), ((-4.6, -4.4, 1.7), (0, 0, 1.2), 28)], 'rs_east': [((3.5, -22, 1.8), (13, 0, 5), 24), ((4.6, 1.5, 1.7), (12, 6.3, 2.4), 24)], 'rs_west': [((1, -12, 1.8), (-9.5, 2, 4.2), 22)],
          'rs_lamp': [((2.6, -5.2, 1.7), (0, 0, 2.7), 32)], 'rs_planter': [((2.4, -4.6, 1.7), (0, 0, 1.7), 34)], 'rs_scooter': [((.9, -1.8, 1.1), (0, 0, .5), 40)], 'rs_litter': [((.5, -1.2, 1), (0, .4, 0), 35)]}
 
 if __name__ == '__main__':

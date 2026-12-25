@@ -93,6 +93,7 @@ const SHIRT={'#d9473a':'red','#3a7bd9':'blue','#f2c230':'yellow','#3aa655':'gree
 export function crowdIdentity(p,where){const job=p.kind.job,[lo,hi]=AGES[job]||[20,60];
   return{id:'npc:'+p.i,name:p.name,gender:GENDER[p.name]||'male',age:lo+(p.i*37)%(hi-lo+1),job,role:ROLE[job]||'',look:[SKIN[p.skin],p.shirt&&SHIRT[p.shirt]?SHIRT[p.shirt]+' top':''].filter(Boolean).join(', '),met:{where:where||'the city'},backstory:''};}
 const LIE=new THREE.Euler(0,0,0,'YXZ');
+const BEAT=10;
 export class Crowd{
   constructor(scene,nav,count,mobile){this.nav=nav;this.n=count;const[bg,hg]=crowdGeos();const bm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),hm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7});
     this.body=new THREE.InstancedMesh(bg,bm,count);this.head=new THREE.InstancedMesh(hg,hm,count);for(const m of[this.body,this.head]){m.frustumCulled=false;m.castShadow=!mobile;scene.add(m);}
@@ -101,13 +102,16 @@ export class Crowd{
       if(!nav.at(x,z)){const nn=nav.nearest(x,z,40);if(nn){x=nn[0];z=nn[1];}}
       const k=KINDS[i%KINDS.length];const p={i,x,z,yaw:R()*6.28,speed:1.3+R()*.9,path:null,wait:R()*4,stay:!!k.stay,kind:k,name:NAMES[i%NAMES.length],phase:R()*6,talking:0,sx:x,sz:z};this.list.push(p);
       p.shirt=shirts[Math.floor(R()*shirts.length)];p.skin=skins[Math.floor(R()*skins.length)];this.body.setColorAt(i,d.set(p.shirt));this.head.setColorAt(i,d.set(p.skin));}
+    this.beat(nav);
     this.body.instanceColor.needsUpdate=true;this.head.instanceColor.needsUpdate=true;this.m=new THREE.Matrix4();this.q=new THREE.Quaternion();this.R=R;this.tmp=new THREE.Vector3();this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.acc=0;}
-  pickDest(p){const R=this.R;for(let t=0;t<12;t++){const a=R()*6.28,r=15+R()*70;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
+  // the last of them keep to the real-look street, up and down its two pavements (owner, 2026-12-25)
+  beat(nav){const L=this.list.slice(-BEAT);L.forEach((p,k)=>{if(k>=BEAT)return;const x=k%3===2?91.95:108.75+(k%2)*.75,z=-60-(k*7.3)%30,n=nav.at(x,z)?[x,z]:nav.nearest(x,z,6);if(!n)return;p.x=p.sx=n[0];p.z=p.sz=n[1];p.stay=false;p.beat=k%3===2?91.95:109.1;p.speed=1.15+(k%4)*.09;p.wait=0;});}
+  pickDest(p){if(p.beat){const x=p.beat+(p.beat>100?(this.R()-.5)*1.1:0),z=p.z<-75?-56-this.R()*12:-84-this.R()*12;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}const R=this.R;for(let t=0;t<12;t++){const a=R()*6.28,r=15+R()*70;const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(this.nav.at(x,z)){const pa=this.nav.path(p.x,p.z,x,z);if(pa&&pa.length){p.path=pa;return;}}}p.wait=3;}
   update(dt,time){const n=this.nav;for(const p of this.list){
     // hurt (health.js): knocked down, being thrown or taken away by the ambulance = no walking. Down far from the camera they lie flat
     // here; near it main.js shows a full body doing the fall and the get-up instead (p.hidden).
     if(p.downT>0||p.fly||p.gone>0){p.path=null;const lying=p.downT>0&&!p.gone;LIE.set(lying?-Math.PI/2:0,p.yaw,0);this.q.setFromEuler(LIE);   /* yaw first, then tipped over along it */
-      this.tmp.set(p.x,groundY(p.x,p.z)+(lying?.2:0),p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden&&!p.gone?this.sc:ZERO);
+      this.tmp.set(p.x,groundY(p.x,p.z)+(lying?.2:0),p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden&&!p.rig&&!p.gone?this.sc:ZERO);
       this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);continue;}
     if(p.talking>0){p.talking-=dt;}
     else if(p.path&&p.path.length){const t=p.path[0],dx=t[0]-p.x,dz=t[1]-p.z,d=Math.hypot(dx,dz);if(d<.4)p.path.shift();else{const s=p.speed*dt;p.x+=dx/d*Math.min(s,d);p.z+=dz/d*Math.min(s,d);p.yaw=Math.atan2(dx,dz);p.phase+=dt*p.speed*3;}}
@@ -115,7 +119,7 @@ export class Crowd{
     const moving=p.path&&p.path.length&&p.talking<=0;const gp=!moving&&p.gesture?gesturePose(p.gesture):null,gw=gp?gp.w:0;
     // a social action on a crowd person (gestures.js): no limbs, so the whole body leans in, bobs, sways and drops for a knee
     const y=groundY(p.x,p.z)+(moving?Math.abs(Math.sin(p.phase))*.05:0)+(gp?((gp.bob||0)*1.5-(gp.kneel||0)*.45)*gw:0);
-    this.e.set(moving?Math.sin(p.phase)*.04:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?Math.sin(p.phase*.5)*.05:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
+    this.e.set(moving?Math.sin(p.phase)*.04:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?Math.sin(p.phase*.5)*.05:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);this.m.compose(this.tmp,this.q,this.inArea(p.x,p.z)&&!p.hidden&&!p.rig?this.sc:ZERO);this.body.setMatrixAt(p.i,this.m);this.head.setMatrixAt(p.i,this.m);}
     this.body.instanceMatrix.needsUpdate=true;this.head.instanceMatrix.needsUpdate=true;}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}

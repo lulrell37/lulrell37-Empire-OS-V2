@@ -21,19 +21,20 @@ export function rsStreet(RM){
   RM.palms=RM.palms.filter(([x,z,k])=>!(k==='street'&&SHORT(x,z)));
   RM.lamps=RM.lamps.filter(l=>!SHORT(l.x,l.z));
   for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6]])RM.lamps.push({x,z,dir:[x<100?1:-1,0],style:'city',rs:true});}
-const PLANT=[[92.95,-89.6,.3],[92.95,-82.6,2.1],[92.95,-63.4,4.0],[107.05,-87.6,1.2],[107.05,-79.4,5.1],[107.05,-72.6,3.0],[107.05,-60.0,.7]];
+const PLANT=[[92.95,-89.6,.3],[92.95,-82.6,2.1],[92.95,-63.4,4.0],[107.05,-87.6,1.2],[107.05,-79.4,5.1],[107.05,-72.6,3.0],[107.05,-67.2,.7]];
 const y0=LAND+.004,P=Math.PI;
 export function realStreetItems(){const o=[{id:'rs_east',x:100,y:y0-.004,z:-75,yaw:0},{id:'rs_west',x:100,y:y0-.004,z:-75,yaw:0}];
-  for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6]])o.push({id:'rs_lamp',x,y:y0,z,yaw:P/2,post:.24});
+  for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6],[106.5,-57.2]])o.push({id:'rs_lamp',x,y:y0,z,yaw:P/2,post:.24});
   for(const [x,z,yaw] of PLANT)o.push({id:'rs_planter',x,y:y0,z,yaw,s:.94+.1*((yaw*7)%1),post:.62});
   for(const [x,z,yaw] of [[106.9,-76.1,.35],[106.75,-75.3,.12],[91.75,-79.6,1.72]])o.push({id:'rs_scooter',x,y:y0,z,yaw,post:.22});
   o.push({id:'rs_hydrant',x:106.45,y:y0,z:-68.6,yaw:-P/2,post:.2},{id:'rs_ubox',x:93.35,y:y0,z:-93.4,yaw:P/2,post:.4},{id:'rs_bin',x:91.55,y:y0,z:-88.3,yaw:.6,post:.4});
   o.push({id:'rs_manhole',x:98.1,y:ROAD+.008-.062,z:-70.4,yaw:.4,flush:true},{id:'rs_manhole',x:102.2,y:ROAD+.008-.062,z:-85.2,yaw:1.9,flush:true},{id:'rs_manhole',x:108.8,y:y0+.004-.062,z:-66.1,yaw:.1,flush:true});
+  o.push({id:'rs_van',x:104.62,y:ROAD,z:-61.4,yaw:P});
   // leaves: along both kerbs in the gutter, and at the foot of the walls
   for(const [x,y,z,yaw] of [[105.78,ROAD+.012,-83,P/2],[105.78,ROAD+.012,-66,P/2],[94.22,ROAD+.012,-85,-P/2],[94.22,ROAD+.012,-64.5,-P/2],[110.3,y0,-78.5,P/2],[110.3,y0,-65,P/2],[91.1,y0,-82,-P/2],[91.1,y0,-66.5,-P/2]])o.push({id:'rs_litter',x,y,z,yaw});
   return o;}
 // what stands there stops him: the two fronts by their footprint, posts and planters by theirs
-export function rsNav(nav,lots){nav.block(110.45,-86,128.4,-60,0);nav.block(90,-86,91.0,-77.6,0);nav.block(90,-72.4,91.0,-64,0);lots.push({x0:110.4,z0:-86,x1:128.4,z1:-60,h:31.5});}
+export function rsNav(nav,lots){nav.block(110.45,-86,128.4,-60,0);nav.block(90,-86,91.0,-77.6,0);nav.block(90,-72.4,91.0,-64,0);nav.block(103.45,-64.6,105.75,-58.2,0);lots.push({x0:110.4,z0:-86,x1:128.4,z1:-60,h:31.5});}
 export function rsPosts(nav){if(!nav.solid)return;for(const it of realStreetItems())if(it.post)nav.solid(it.x,it.z,it.post,it.post);}
 
 const AO=[];

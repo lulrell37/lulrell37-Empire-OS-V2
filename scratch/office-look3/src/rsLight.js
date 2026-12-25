@@ -3,7 +3,7 @@
 // handed to rsLight() carry it, only near this block, only at night: elsewhere the loop is never entered.
 import * as THREE from 'three';
 const L=[],add=(x,y,z,c,i,r)=>L.push({p:[x,y,z],c,i,r}),WARM=[1,.70,.40],SHOP=[1,.84,.62],SPOT=[1,.74,.44];
-for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6]])add(x,3.95,z,WARM,46,17);
+for(const [x,z] of [[93.5,-86.4],[93.5,-67.2],[106.5,-83.6],[106.5,-63.6],[106.5,-57.2]])add(x,3.95,z,WARM,46,17);
 for(const z of [-82.82,-77.91,-73,-68.09,-63.18])add(111.9,3.5,z,SHOP,z===-73?26:34,8.5);
 for(const z of [-83.55,-79.8,-70.2,-66.45])add(91.7,2.6,z,SHOP,7,5);
 add(91.6,3.5,-75,SHOP,9,6);add(109.3,3.3,-73,SHOP,9,5.5);
@@ -14,7 +14,10 @@ const BOX=[84,-104,124,-46];let night=0,near=false;
 const set=()=>{U.rsK.value=near&&night>.02?night:0;};
 export function rsNight(k){night=k;set();}
 export function rsNear(x,z){const n=x>BOX[0]-70&&x<BOX[2]+70&&z>BOX[1]-70&&z<BOX[3]+70;if(n!==near){near=n;set();}}
-export function rsLight(m){if(!m||m.userData.rsLight||!m.isMeshStandardMaterial)return m;m.userData.rsLight=true;const was=m.onBeforeCompile,key=m.customProgramCacheKey.bind(m);
+// a whole figure standing here (people): each of its materials, once
+export function rsLightAll(o){o.traverse(q=>{if(q.material)for(const m of [].concat(q.material))rsLight(m);});}
+export const rsHere=(x,z)=>x>BOX[0]-6&&x<BOX[2]+6&&z>BOX[1]-6&&z<BOX[3]+6;
+export function rsLight(m){if(!m||m.userData.rsLight===m.uuid||!m.isMeshStandardMaterial)return m;m.userData.rsLight=m.uuid;const was=m.onBeforeCompile,key=m.customProgramCacheKey.bind(m);
   m.onBeforeCompile=(s,r)=>{if(was)was.call(m,s,r);Object.assign(s.uniforms,U);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 uniform float rsK;uniform vec4 rsP[${N}];uniform vec3 rsC[${N}];`).replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>

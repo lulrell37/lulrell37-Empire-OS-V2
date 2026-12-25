@@ -10,6 +10,17 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+## Next step (2026-12-25): THE WHOLE GAME like East Avenue, then lag — HIS ORDER
+His words, after the East Avenue pictures: "looks better. lets go all out all entire game and then i want yu to accomedate for lag anywhere you can. do
+eerything ossible there is to do for lag". So: (1) every area and place brought to the street's level (real stone / paving / glass materials, modelled detail,
+real people, lit surfaces at night), (2) then every lag measure there is. Record label, club and the Sims packs come within or after this.
+**East Avenue is the standard.** Done there: full-detail rs_* models (tools/city/rstreet.py, FULL=4), the van (tools/city/rs_van.py), real bodies on the
+nearest crowd people anywhere in the game (src/crowdBodies.js), ten regulars on the street (people.js `beat`), rsLight on stone, cars, people and street poles.
+Pictures: Drive > Claude code > "Empire City – All-out street – 1…". Views: shot-block.mjs (`PEOPLE=8 W=1280 H=720`, one view a browser).
+**Known faults he was told:** background towers are the old ones; clothes look like plastic close up; crowd people repeat (same hair and top); the van's cross
+breaks up from far away. **Not tested:** the tablet, driving out of the garage, how fast any of it runs. Nothing is published.
+The lighter street is saved in `.tools/street-light`.
+
 ## His ask (2026-12-17, his own words condensed; the full voice transcripts are in the chat of that day)
 
 "I'm going to leave Claude Code running… take as much time as you need… do not rush on anything… highest quality on everything."
