@@ -54,11 +54,13 @@ vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
  return vec4(c,near);}
 `;
 const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
+// (merge.js draws them in one batch: there the room's number is the copy's colour and its turn is in the batch's own matrix. Until 2026-12-25 neither
+// was read, so most windows downtown looked at the wrong wall of the wrong room: plain grey glass)
 // kit panes: uv = the place in the bay, the instance colour = (place along the wall, floor, building number)
 function pane(shop){load();const m=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.045,metalness:0,envMapIntensity:1.9});m.name=shop?'kit_shop':'kit_room';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;').replace('#include <color_vertex>','#ifdef USE_INSTANCING_COLOR\nwId=instanceColor;\n#else\nwId=vec3(1.);\n#endif')
-      .replace('#include <begin_vertex>','wUv=uv;\n#ifdef USE_INSTANCING\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;').replace('#include <color_vertex>','#if defined(USE_BATCHING)\nwId=batchTint();\n#elif defined(USE_INSTANCING_COLOR)\nwId=instanceColor;\n#else\nwId=vec3(1.);\n#endif')
+      .replace('#include <begin_vertex>','wUv=uv;\n#if defined(USE_BATCHING)\nwN=mat3(modelMatrix)*mat3(batchingMatrix)*normal;\n#elif defined(USE_INSTANCING)\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;'+LOOK).replace('#include <color_fragment>','')
       .replace('#include <emissivemap_fragment>',`{vec3 n=normalize(vec3(wN.x,0.,wN.z)),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
 vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);};

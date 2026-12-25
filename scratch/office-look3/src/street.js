@@ -68,6 +68,8 @@ export class StreetKit{
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
     d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?tinyUrl(gl):gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
+        // weathered zinc is a dull grey: as shiny as bare metal it mirrored the sky and every pole in town was baby blue (2026-12-25)
+        if(p.mat.name==='galvanised'&&!p.mat.userData.zinc){p.mat.userData.zinc=1;p.mat.metalness*=.3;p.mat.roughness=Math.min(1,p.mat.roughness*1.35);p.mat.color.multiply(new THREE.Color('#c9c3b8'));}
         if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
         m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
