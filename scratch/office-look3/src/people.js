@@ -208,7 +208,7 @@ export class Cars{
     const gone=out[Math.floor(this.R()*out.length)];this.pool=this.pool.filter(t=>t!==gone);
     const t=this.drawOne(new Set([...this.pool.map(t=>t.id),gone.id]));if(t)this.pool.push(t);this.swaps++;this.syncPool();}
   // the police (patrol.js): a patrol car of the fleet, its model made ready, sent to a place
-  callIn(x,z,o){const L=this.all.filter(t=>t.family==='police');if(!L.length)return null;const have=L.filter(t=>this.types[t.id]),t=have.length?have[Math.floor(this.R()*have.length)]:L[Math.floor(this.R()*L.length)];if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}return this.sim.send(t,x,z,o);}
+  callIn(x,z,o,fam='police'){const L=this.all.filter(t=>[].concat(fam).includes(t.family));if(!L.length)return null;const have=L.filter(t=>this.types[t.id]),t=have.length?have[Math.floor(this.R()*have.length)]:L[Math.floor(this.R()*L.length)];if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}return this.sim.send(t,x,z,o);}
   freeUnused(){const inPool=new Set(this.pool.map(t=>t.id));
     // parked cars hold their model while he stays put: past a few extra models, parked cars of retired models that are out of view
     // (beyond VNEAR+30 m) take a pooled model instead, so the retired one can be freed; close ones never change in front of him

@@ -64,6 +64,11 @@ export class MiniMap{
     for(const e of this.h.exits)if(e.area===a&&e.to==='savage'){c.fillStyle=this.h.areas[e.to].color;c.beginPath();c.arc(e.x,e.z,3.4/s,0,7);c.fill();c.strokeStyle='#0a0d13';c.lineWidth=1/s;c.stroke();}
     const w=this.way;if(this.line){c.lineJoin=c.lineCap='round';c.beginPath();this.line.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(P.x,P.z));c.strokeStyle='rgba(20,14,0,.85)';c.lineWidth=7/s;c.stroke();c.strokeStyle='#ffc93c';c.lineWidth=4.2/s;c.stroke();}
     c.restore();
+    // what is around him, the way GTA shows it (owner: "gta 6 style"): his car, homes and shops, the crews' corners, his ride, officers
+    if(this.h.blips){const co=Math.cos(yaw),si=Math.sin(yaw),R=m-8;for(const b of this.h.blips()){let dx=(b.x-P.x)*s,dz=(b.z-P.z)*s,x=dx*co-dz*si+m,y=dx*si+dz*co+m*1.18;const ox=x-m,oy=y-m,r=Math.hypot(ox,oy);if(r>R){if(!b.rim)continue;x=m+ox/r*R;y=m+oy/r*R;}
+        if(b.icon){c.beginPath();c.arc(x,y,7.2,0,7);c.fillStyle='rgba(9,12,19,.86)';c.fill();c.lineWidth=1.2;c.strokeStyle=b.color||'rgba(255,255,255,.6)';c.stroke();c.font='8.5px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(b.icon,x,y+.6);}else{c.beginPath();c.arc(x,y,b.r||3.4,0,7);c.fillStyle=b.color;c.fill();c.lineWidth=1.2;c.strokeStyle='#0a0d13';c.stroke();}}}
+    // the police after him: the rim flashes red and blue
+    if(this.h.wanted&&this.h.wanted()){c.beginPath();c.arc(m,m,m-2.5,0,7);c.lineWidth=5;c.strokeStyle=Math.floor(performance.now()/260)%2?'rgba(232,48,48,.85)':'rgba(56,110,245,.85)';c.stroke();}
     // the pin: on its spot, or on the rim pointing the way when it's further off
     if(w){const g=this.goal||[w.x,w.z],dx=(g[0]-P.x)*s,dz=(g[1]-P.z)*s,co=Math.cos(yaw),si=Math.sin(yaw);let x=dx*co-dz*si+m,y=dx*si+dz*co+m*1.18;const ox=x-m,oy=y-m,r=Math.hypot(ox,oy),R=m-9;if(r>R){x=m+ox/r*R;y=m+oy/r*R;}
       c.beginPath();c.arc(x,y,6,0,7);c.fillStyle='#ffc93c';c.fill();c.lineWidth=2;c.strokeStyle='#1a1200';c.stroke();c.beginPath();c.arc(x,y,2,0,7);c.fillStyle='#1a1200';c.fill();}

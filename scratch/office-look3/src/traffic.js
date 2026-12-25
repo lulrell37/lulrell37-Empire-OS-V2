@@ -98,6 +98,8 @@ export class Traffic{
     for(let n=0;Q.length&&n<400;n++){let k=0;for(let i=1;i<Q.length;i++)if(Q[i][0]<Q[k][0])k=i;const [d,o,first]=Q.splice(k,1)[0];if(o.e===g.e)return first;const id=this.endNode(o.e,o.dir);if(D.has(id))continue;D.set(id,d);
       for(const q of this.out[id]||[])if(!(q.e===o.e&&q.dir===-o.dir))Q.push([d+(q.e===g.e?0:Math.abs(q.e.s1-q.e.s0)),q,first]);}
     return null;}
+  // the nearest point of any street to a place (rides.js), within r metres
+  nearestRoad(x,z,r=160){let best=null,bd=r;for(const e of this.edges){const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-r||x>bb[2]+r||z<bb[1]-r||z>bb[3]+r)continue;for(let s=e.s0+4;s<=e.s1-4;s+=4){const p=e.line.at(s,_pa),d=Math.hypot(p[0]-x,p[1]-z);if(d<bd&&(!this.allow||this.allow(p[0],p[1]))){bd=d;best={x:p[0],z:p[1]};}}}return best;}
   // send a car of this type to (x, z) from a street out of his sight, blue lights on; null = no street free for it right now
   send(type,x,z,{min=70,max=200}={}){if(!this.focus)return null;const [fx,fz]=this.focus;let best=null,bs=1e9;for(const e of this.nearEdges(max)){if(e.s1-e.s0<18||e.t.style==='estate'&&BIG.has(type.kind)&&type.kind!=='police')continue;for(const dir of [1,-1])for(let s=e.s0+7;s<e.s1-7;s+=9){const lane=0,p=this.pose(e,dir,s,this.laneOff(e,lane)),d=Math.hypot(p.x-fx,p.z-fz);if(d<min||d>max||this.allow&&!this.allow(p.x,p.z))continue;
         if(this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11))continue;const w=Math.abs(d-110)+((s*13+(e.id?String(e.id).length:0)*31)%25);if(w<bs){bs=w;best=[e,dir,lane,s];}}}
@@ -277,12 +279,12 @@ export class Traffic{
         else{const rem=(this.endS(c.e,c.dir)-c.s)*c.dir;if(ds<rem){c.s+=ds*c.dir;ds=0;}else{ds-=Math.max(0,rem);c.s=this.endS(c.e,c.dir);const nx=c.next||this.choose(c);c.path=this.pathFor(c,nx);}}}
       this.place(c);}
     // keep it full around him; drop what's far behind
-    if(this.focus){const [fx,fz]=this.focus,R2=(this.radius*1.25)**2;this.cars=this.cars.filter(c=>(c.x-fx)**2+(c.z-fz)**2<R2);
+    if(this.focus){const [fx,fz]=this.focus,R2=(this.radius*1.25)**2;this.cars=this.cars.filter(c=>c.keep||(c.x-fx)**2+(c.z-fz)**2<R2);
       this.spawnT=(this.spawnT||0)-dt;if(this.spawnT<=0){this.spawnT=.5;this.fill(false);
         // a car held still 2 min+ (over two light cycles) well away from him is taken off quietly (GTA does the same), so no jam can lock the map
         for(let i=this.cars.length-1;i>=0;i--){const c=this.cars[i];if(c.stuckT>120&&(c.x-fx)**2+(c.z-fz)**2>70*70){this.cars.splice(i,1);this.cleared=(this.cleared||0)+1;}}
         const want=this.target();if(this.cars.length>want*1.08){let n=Math.max(1,Math.ceil((this.cars.length-want)/40));   // thin out in proportion (dense traffic)
-          while(n-->0){const far=this.cars.findIndex(c=>!c.path&&!c.siren&&(c.x-fx)**2+(c.z-fz)**2>(this.radius*.7)**2);if(far<0)break;this.cars.splice(far,1);}}}
+          while(n-->0){const far=this.cars.findIndex(c=>!c.path&&!c.siren&&!c.keep&&(c.x-fx)**2+(c.z-fz)**2>(this.radius*.7)**2);if(far<0)break;this.cars.splice(far,1);}}}
       this.parkT=(this.parkT||0)-dt;if(this.parkT<=0){this.parkT=2;this.parkAround();}}}
   // MOBIL-style: move over when the lane next door is clearly better and safe for whoever is behind there
   laneChange(c,tracks,dt){if(c.shift){const k=Math.min(1,dt/(c.shiftLeft||SHIFT_T));c.shiftV=c.shift*k/Math.max(dt,1e-3);c.shift-=c.shift*k;c.shiftLeft=Math.max(.01,(c.shiftLeft||SHIFT_T)-dt);
