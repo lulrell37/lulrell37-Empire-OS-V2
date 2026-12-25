@@ -32,7 +32,8 @@ if(!clRoom){clRoom=true;clIn=.40;   // the corners of the room get less of the s
 vec3 e=vec3(min(clW.x-B.x,B.z-clW.x),min(clW.z-B.y,B.w-clW.z),min(clW.y-clI.w,clP.y+.04-clW.y))-vec3(.07,.07,0.);float m=max(min(e.x,e.y),min(max(e.x,e.y),e.z));clAO=mix(.46,1.,smoothstep(-.02,.85,m));}
 float c=d.y/sqrt(q);k=.10+.90*smoothstep(.52,.90,c);}
 clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=clI.rgb*(k*clK.x*w*w/(q+(clK.w>0.?.35:1.1)));
-RE_Direct(clL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+vec3 clS=reflectedLight.directSpecular;RE_Direct(clL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+if(clK.w<=0.){vec3 s=reflectedLight.directSpecular-clS;reflectedLight.directSpecular=clS+s/(1.+1.8*max(s.r,max(s.g,s.b)));}   // a street lamp in a window pane is a small soft light, not a burnt-out sun
 reflectedLight.indirectDiffuse+=clL.color*material.diffuseColor*.06;}}}
 if(clK.w>0.&&!clRoom)reflectedLight.directDiffuse*=clO.x;}}   // what the paving and the walls throw back
 `;

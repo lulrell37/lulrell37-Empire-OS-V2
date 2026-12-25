@@ -93,7 +93,7 @@ export const ROOM_GLASS={lat_window:.7,hill_room:.8,hill_room_dark:.12,gt_lit:.9
 const GL={};
 export function roomGlass(name){if(GL[name])return GL[name];load();const m=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.05,metalness:0,envMapIntensity:1.7});m.name=name;cutaway(m);const cut=m.onBeforeCompile,on=ROOM_GLASS[name];
   m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wFoot;')
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;flat varying vec3 wFoot;')
       .replace('#include <begin_vertex>',`
 #ifdef USE_BATCHING
 mat4 wM=modelMatrix*batchingMatrix;
@@ -104,7 +104,7 @@ mat4 wM=modelMatrix;
 #endif
 wN=mat3(wM)*normal;wFoot=wM[3].xyz;
 #include <begin_vertex>`);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wFoot;'+LOOK)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;flat varying vec3 wFoot;'+LOOK)
       .replace('#include <emissivemap_fragment>',`{vec3 n=vec3(wN.x,0.,wN.z);float nl=length(n);if(nl>.2){n/=nl;vec3 v=normalize(vWP-cameraPosition),R=vec3(n.z,0.,-n.x);vec3 d=vec3(dot(v,R),v.y,-dot(v,n));
 vec2 g=vec2(dot(vWP-wFoot,R)/3.,(vWP.y-wFoot.y)/3.6),I=floor(g);wOn=${on.toFixed(2)};${/^(ap_|front_)/.test(name)?'wBlind=.62;':''}
 vec4 k=wLook(g-I,d,vec3(I.x+floor(n.x*2.+n.z*5.+8.3)*64.,I.y,floor(wFoot.x*.37+wFoot.z*.73)),0.,dFdx(g),dFdy(g));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}}`)
