@@ -3,7 +3,7 @@
 // positions, so the whole crowd is one draw a body with no skeletons to move: cheaper than the few skinned ones, and nobody is a block.
 import * as THREE from 'three';
 import {RiggedBody,loadGLB} from './rigged.js';
-const F={deandre:0,wm_bruce:0,wm_dick:0,wm_alfred:0,dina:1,elisa:1,resident1:1,resident2:1,resident4:1,wm_helena:1,wm_kate:1,haven:1};
+export const F={deandre:0,wm_bruce:0,wm_dick:0,wm_alfred:0,dina:1,elisa:1,resident1:1,resident2:1,resident4:1,wm_helena:1,wm_kate:1};
 const SUIT=new Set(['wm_bruce','wm_dick','wm_alfred','wm_helena','wm_kate']);
 export const FAR_IDS=Object.keys(F);
 const W=16,IDLE=8,ROWS=W+IDLE;   // pictures of the walk, and of standing and breathing
@@ -12,18 +12,19 @@ const LOW=['#1d2027','#2b3445','#4a3a2a','#3a3a3a','#20304a','#6a6a60','#8d7f66'
 // whose body a person of the crowd has: their own sex, suits for those who work in an office. Always the same one
 export function farBody(p,id){const f=id.gender==='female'?1:0,office=/office/.test(id.job),L=FAR_IDS.filter(k=>F[k]===f&&SUIT.has(k)===(office||(!f&&h(p.i,9)%3===0)));return L[h(p.i,1)%L.length];}
 class Baked extends RiggedBody{async _load(){return this._make(this.src);}}
-async function bake(id,anims){const g=await loadGLB(`../../assets/models/crowd/${id}.glb`),b=new Baked(id,anims,{casual:!SUIT.has(id)});b.src=g;await b.init();
+const WALK=[{n:W,pose:{moving:true,speed:1.6}},{n:IDLE,pose:{moving:false},max:4}];
+export async function bake(id,anims,clips=WALK){const ROWS=clips.reduce((a,c)=>a+c.n,0);const g=await loadGLB(`../../assets/models/crowd/${id}.glb`),b=new Baked(id,anims,{casual:!SUIT.has(id)});b.src=g;await b.init();
   let m=null;b.group.traverse(o=>{if(o.isSkinnedMesh)m=o;});const n=m.geometry.attributes.position.count,TW=1024,TH=Math.ceil(n/TW),P=new Uint16Array(TW*TH*ROWS*4),H=THREE.DataUtils.toHalfFloat,v=new THREE.Vector3();
   const take=r=>{b.group.updateMatrixWorld(true);m.skeleton.update();for(let i=0;i<n;i++){v.fromBufferAttribute(m.geometry.attributes.position,i);m.applyBoneTransform(i,v);v.applyMatrix4(m.matrixWorld);const o=(r*TH*TW+i)*4;P[o]=H(v.x);P[o+1]=H(v.y);P[o+2]=H(v.z);}};
   const idx=m.geometry.index;
-  for(let i=0;i<30;i++)b.setPose({moving:true,speed:1.6},.05);const wd=b.active.cur.getClip().duration;b.active.cur.time=0;for(let r=0;r<W;r++){b.setPose({moving:true,speed:1.6},r?wd/W:0);take(r);await new Promise(q=>setTimeout(q));}
-  for(let i=0;i<30;i++)b.setPose({moving:false},.05);const id0=Math.min(4,b.active.cur.getClip().duration);for(let r=0;r<IDLE;r++){b.setPose({moving:false},id0/IDLE);take(W+r);await new Promise(q=>setTimeout(q));}
+  let row=0;for(const c of clips){for(let i=0;i<(c.pre||30);i++)b.setPose(c.pose,.05);const a=b.active.cur,D=Math.min(c.max||1e9,a.getClip().duration)/(c.scale||1);if(c.pose.moving)a.time=0;c.dur=D;c.row=row;
+    for(let r=0;r<c.n;r++){b.setPose(c.pose,r||!c.pose.moving?D/c.n:0);take(row++);await new Promise(q=>setTimeout(q));}}
   const t=new THREE.DataTexture(P,TW,TH*ROWS,THREE.RGBAFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;
   // the shape as it stands, for anything that reads the mesh itself, and normals from the bind pose turned with the body by the shader's own slopes
   const geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),nrm=new Float32Array(n*3);m.skeleton.update();const B=new THREE.Matrix4(),N=new THREE.Vector3(),q=new THREE.Vector3();
   for(let i=0;i<n;i++){v.fromBufferAttribute(m.geometry.attributes.position,i);N.fromBufferAttribute(m.geometry.attributes.normal,i).multiplyScalar(.01).add(v);m.applyBoneTransform(i,q.copy(v));m.applyBoneTransform(i,N);q.applyMatrix4(m.matrixWorld);N.applyMatrix4(m.matrixWorld).sub(q).normalize();pos.set([q.x,q.y,q.z],i*3);nrm.set([N.x,N.y,N.z],i*3);}
   const ids=new Float32Array(n);for(let i=0;i<n;i++)ids[i]=i;geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));geo.setAttribute('uv',m.geometry.attributes.uv);geo.setAttribute('aV',new THREE.BufferAttribute(ids,1));geo.setAttribute('aTint',m.geometry.attributes._tint||new THREE.BufferAttribute(new Float32Array(n),1));geo.setIndex(idx.clone());
-  const map=m.material.map;b.dispose();return{geo,tex:t,map,TH};}
+  const map=m.material.map;b.dispose();return{geo,tex:t,map,TH,clips:clips.map(c=>({row:c.row,n:c.n,dur:c.dur}))};}
 const HEAD=`attribute float aV;attribute float aTint;attribute vec4 aGo;attribute vec3 aTop;attribute vec3 aLow;uniform sampler2D uPos;uniform float uTH;varying vec3 vTint;varying float vHas;
 vec3 cp(float r){float y=floor(aV/1024.);return texelFetch(uPos,ivec2(int(aV-y*1024.),int(r*uTH+y)),0).xyz;}
 vec3 cAt(){float w=aGo.x*${W}.,i=floor(w);vec3 a=mix(cp(mod(i,${W}.)),cp(mod(i+1.,${W}.)),w-i);float d=aGo.y*${IDLE}.,j=floor(d);vec3 b=mix(cp(${W}.+mod(j,${IDLE}.)),cp(${W}.+mod(j+1.,${IDLE}.)),d-j);return mix(b,a,aGo.z);}

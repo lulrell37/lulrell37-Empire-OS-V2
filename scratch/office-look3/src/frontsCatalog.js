@@ -8802,6 +8802,23 @@ export const FRONTS_GLB={
   },
   "tris": 123200
  },
+ "nt_glow": {
+  "url": "assets/models/fronts/nt_glow.glb",
+  "lod": "assets/models/fronts/nt_glow_lod.glb",
+  "size": [
+   36.69,
+   14.55,
+   30.545
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 145944
+ },
  "nt_label": {
   "url": "assets/models/fronts/nt_label.glb",
   "lod": "assets/models/fronts/nt_label_lod.glb",

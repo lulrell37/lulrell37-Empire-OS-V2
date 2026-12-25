@@ -57,6 +57,18 @@ def mats():
     M['red'] = C.pbr('lightbar_red', color=(0.7, 0.02, 0.02), rough=0.1, emit=(1, 0.02, 0.02), emit_strength=0.5, rough_tex=False, normal_tex=False)
     M['blue'] = C.pbr('lightbar_blue', color=(0.02, 0.1, 0.8), rough=0.1, emit=(0.05, 0.2, 1), emit_strength=0.5, rough_tex=False, normal_tex=False)
     M['taxisign'] = C.pbr('taxi_sign', color=(0.98, 0.95, 0.85), rough=0.3, emit=(1, 0.95, 0.75), emit_strength=0.3, rough_tex=False, normal_tex=False)
+    flat = dict(rough_tex=False, normal_tex=False)
+    M['doorglass'] = C.pbr('glass_door', color=(.10, .13, .14), rough=.04, coat=1.0, alpha=.40, **flat)
+    M['pole'] = C.pbr('bus_pole', color=(.86, .62, .06), rough=.35, coat=.4, **flat)
+    M['seat'] = C.pbr('bus_seat', color=(.04, .12, .24), rough=.82, **flat)
+    M['floor'] = C.pbr('bus_floor', color=(.10, .105, .11), rough=.8, **flat)
+    M['lining'] = C.pbr('bus_lining', color=(.62, .62, .59), rough=.6, emit=(1, .93, .80), emit_strength=.10, **flat)
+    M['ceil'] = C.pbr('bus_ceiling', color=(1, .97, .9), rough=.4, emit=(1, .93, .80), emit_strength=1.6, **flat)
+    M['advert'] = C.pbr('bus_advert', color=(.55, .42, .26), rough=.5, emit=(1, .82, .55), emit_strength=.15, **flat)
+    M['band'] = C.pbr('bus_band', color=(.012, .145, .17), rough=.28, coat=1.0, **flat)
+    M['line'] = C.pbr('bus_line', color=(.86, .42, .05), rough=.3, coat=1.0, **flat)
+    M['shell'] = C.pbr('bus_shell', color=(.74, .74, .71), rough=.55, **flat)
+    M['led'] = C.pbr('bus_led', color=(1, .55, .10), rough=.5, emit=(1, .50, .07), emit_strength=2.2, **flat)
     M['bed'] = C.pbr('bed_liner', asset='Concrete034', tint=(0.06, 0.06, 0.065), rough=0.85, normal=0.8, contrast=0.5)
     return M
 
@@ -510,8 +522,8 @@ def bus_P():
     P.update(L=L,
              w=curve([(0, 1.2), (0.01, 1.26), (0.03, 1.28), (0.97, 1.28), (0.99, 1.26), (1, 1.2)]),
              zb=curve([(0, 0.45), (0.02, 0.34), (0.98, 0.34), (1, 0.45)]),
-             z1=curve([(0, 1.0), (0.01, 1.05), (1, 1.05)]),
-             z2=curve([(0, 2.85), (0.01, 3.05), (0.03, 3.12), (0.97, 3.12), (0.99, 3.05), (1, 2.9)]),
+             z1=curve([(0, 1.38), (0.01, 1.42), (1, 1.42)]),
+             z2=curve([(0, 2.80), (0.01, 2.98), (0.03, 3.05), (0.97, 3.05), (0.99, 2.98), (1, 2.85)]),
              wr=curve([(0, 1.12), (0.03, 1.2), (0.97, 1.2), (1, 1.12)]),
              pillars=[(0.0, 0.02)] + [(0.025 + k * 0.0805, 0.025 + k * 0.0805 + 0.008) for k in range(13)] + [(0.985, 1.0)],
              glass=(0.02, 0.985), screen_w=0.93, screens=[], doors=[0.04, 0.12, 0.5, 0.58], handles=[],
@@ -520,9 +532,112 @@ def bus_P():
     return P
 
 
+def bus_fit(P, M, kerb):
+    """what makes a city bus one: the room inside (floor, seats, poles, straps, lit ceiling), the livery, the roof's units, mirrors, a bike rack, route signs"""
+    out, L = [], P['L']
+    b = lambda m, size, loc, bev=.006, segs=2: out.append(C.rbox('b_' + m, size, loc, M[m], bev=bev, segs=segs))
+    # ---- inside
+    b('floor', (2.40, L - .5, .04), (0, 0, .62), .002, 1)
+    b('lining', (2.34, L - .6, .03), (0, 0, 2.80), .002, 1)
+    for s in (-1, 1):
+        b('ceil', (.16, L - 1.6, .02), (s * .62, .1, 2.775), .004, 1)
+        b('advert', (.02, L - 2.4, .26), (s * 1.10, .2, 2.62), .003, 1)
+        out.append(C.tube('rail', [(s * .52, y, 2.52) for y in np.linspace(-L / 2 + 1.6, L / 2 - .8, 8)], .016, M['pole'], bevel_res=1, res=2))
+    y = -L / 2 + 1.9
+    n = 0
+    while y < L / 2 - .7:
+        for s in (-1, 1):
+            if s < 0 and any(a - .45 < y < c + .45 for a, c in kerb):
+                continue
+            for k in (0, 1):
+                x = s * (.98 - k * .44)
+                out.append(C.rbox('seat', (.41, .42, .10), (x, y, 1.06), M['seat'], bev=.03, segs=1))
+                out.append(C.rbox('back', (.41, .09, .66), (x, y + .22, 1.42), M['seat'], bev=.03, segs=1))
+            b('plastic', (.80, .10, .40), (s * .76, y + .05, .82), .02)
+            out.append(C.tube('grip', [(s * .56, y + .24, 1.55), (s * .54, y + .24, 1.80), (s * .70, y + .24, 1.82)], .013, M['pole'], bevel_res=1, res=2))
+        if n % 2 == 0:
+            for s in (-1, 1):
+                out.append(C.tube('post', [(s * .52, y + .24, .64), (s * .52, y + .24, 1.6), (s * .52, y + .24, 2.76)], .017, M['pole'], bevel_res=1, res=2))
+        n += 1
+        y += .86
+    b('plastic', (.95, .08, 1.25), (.62, -L / 2 + 1.42, 1.3), .02)             # the driver's screen, seat, wheel, dash
+    out.append(C.rbox('dseat', (.5, .5, .12), (.62, -L / 2 + .98, 1.12), M['seat'], bev=.03, segs=1))
+    out.append(C.rbox('dback', (.5, .12, .8), (.62, -L / 2 + 1.25, 1.55), M['seat'], bev=.03, segs=1))
+    b('plastic', (2.2, .42, .30), (0, -L / 2 + .36, 1.22), .06, 3)
+    out.append(C.tube('wheel', [(.62 + .23 * math.cos(a), -L / 2 + .68 + .09 * math.sin(a), 1.44 + .20 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]], .014, M['rubber'], closed=True, bevel_res=1, res=2))
+    # ---- outside: the band that runs back and climbs at the tail, a thin line over it, rub rail, skirt joints, hatches
+    for s in (-1, 1):
+        spans, a = [], -L / 2 + .34
+        for k0, k1 in (sorted(kerb) if s < 0 else []):
+            spans.append((a, k0 - .03)); a = k1 + .03
+        spans.append((a, L / 2 - .34))
+        for y0, y1 in spans:
+            if y1 - y0 < .15:
+                continue
+            cuts = [y0, y1]
+            b('band', (.012, y1 - y0, .20), (s * 1.283, (y0 + y1) / 2, 1.27), .003, 1)
+            b('line', (.012, y1 - y0, .035), (s * 1.283, (y0 + y1) / 2, 1.125), .002, 1)
+            b('band', (.012, y1 - y0, .11), (s * 1.262, (y0 + y1) / 2, 2.90), .003, 1)
+        for y in np.arange(-L / 2 + 1.5, L / 2 - .4, 1.18):
+            if all(abs(y - w) > .72 for w in P['wheels_y']) and not (s < 0 and any(k0 - .1 < y < k1 + .1 for k0, k1 in kerb)):
+                b('rubber', (.008, .008, .62), (s * 1.281, y, .74), .001, 1)
+                b('amber', (.02, .09, .035), (s * 1.284, y + .30, .98), .006)
+        # mirrors on arms out ahead of the pillars
+        out.append(C.tube('arm', [(s * 1.10, -L / 2 + .10, 2.72), (s * 1.34, -L / 2 - .20, 2.70), (s * 1.42, -L / 2 - .26, 2.42)], .018, M['rubber'], bevel_res=1, res=2))
+        out.append(C.softbox('mirror', (.24, .11, .46), radius=.045, step=.08, mat=M['plastic'], loc=(s * 1.42, -L / 2 - .26, 2.14)))
+        b('chrome', (.19, .012, .38), (s * 1.42, -L / 2 - .202, 2.14), .02)
+    # the air conditioning and hatches on the roof
+    for y0, ln, w_, h_ in ((-2.6, 2.5, 1.7, .24), (3.3, 2.1, 1.8, .30)):
+        out.append(C.softbox('ac', (w_, ln, h_), radius=.10, step=.08, mat=M['shell'], loc=(0, y0, 3.05 + h_ / 2)))
+        for k in range(9):
+            b('rubber', (w_ * .62, .03, .012), (0, y0 - ln * .32 + k * ln * .08, 3.05 + h_ + .002), .002, 1)
+    for y in (-4.4, .6):
+        b('shell', (.72, .72, .07), (0, y, 3.07), .03, 3)
+    # the back: engine grille, its lamps, the high brake light
+    for k in range(9):
+        b('rubber', (1.5, .03, .028), (0, L / 2 + .012, .92 + k * .055), .006, 1)
+    for s in (-1, 1):
+        for z in (2.72,):
+            b('tail', (.16, .03, .06), (s * .85, L / 2 - .03, z), .01)
+    # the folding rack for two bicycles on the nose
+    fy = -L / 2
+    for z, d in ((.72, .10), (.72, .46)):
+        out.append(C.tube('rack', [(-.78, fy - d, z), (0, fy - d, z), (.78, fy - d, z)], .017, M['pole'], bevel_res=1, res=2))
+    for x in (-.78, -.26, .26, .78):
+        out.append(C.tube('rack', [(x, fy + .02, .60), (x, fy - .10, .72), (x, fy - .46, .72), (x, fy - .50, .80)], .015, M['pole'], bevel_res=1, res=2))
+    # wipers, and the route signs with lamps you can read
+    for s in (-1, 1):
+        out.append(C.tube('wiper', [(s * .12, fy - .035, 1.34), (s * .30, fy - .05, 1.62), (s * .62, fy - .05, 2.12)], .011, M['rubber'], bevel_res=1, res=2))
+    def sign(text, x, y, z, w_, h_, rot):
+        cu = bpy.data.curves.new('t', 'FONT')
+        cu.body, cu.align_x, cu.align_y, cu.size, cu.extrude, cu.resolution_u = text, 'CENTER', 'CENTER', h_ * .80, .002, 2
+        o = bpy.data.objects.new('t', cu)
+        bpy.context.scene.collection.objects.link(o)
+        bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(o)
+        t = bpy.data.objects.new('route', me)
+        bpy.context.scene.collection.objects.link(t)
+        t.data.materials.clear()
+        t.data.materials.append(M['led'])
+        k = min(1, w_ * .92 / max(t.dimensions.x, .01))
+        t.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Scale(k, 4))
+        uv_ = t.data.uv_layers or t.data.uv_layers.new(name='UVMap')
+        out.append(t)
+    b('rubber', (1.80, .05, .30), (0, fy - .02, 2.76), .02)
+    sign('7  EAST AVENUE', 0, fy - .050, 2.76, 1.7, .24, 0)
+    b('rubber', (.05, 1.10, .24), (-1.262, -2.9, 2.60), .02)
+    sign('7  EAST AVENUE', -1.291, -2.9, 2.60, 1.0, .18, -math.pi / 2)
+    b('rubber', (.62, .05, .26), (-.55, L / 2 + .005, 2.52), .02)
+    sign('7', -.55, L / 2 + .034, 2.52, .5, .22, math.pi)
+    return out
+
+
 def make(kind):
     M = mats()
     P = {'sedan': sedan_P, 'taxi': sedan_P, 'police': sedan_P, 'suv': suv_P, 'van': van_P, 'pickup': pickup_P, 'bus': bus_P}[kind]()
+    if kind == 'bus':      # glass you see the seats through (the cars' is near black)
+        M['glass'] = C.pbr('glass_car', color=(.10, .13, .14), rough=.04, metal=0, coat=1.0, alpha=.36, rough_tex=False, normal_tex=False)
     ob, info = body(kind, P, M, stations=110 if kind == 'bus' else 72)
     glass_faces(ob, P, M)
     if kind == 'pickup':   # the open bed: cut the load box out behind the cab, then line it
@@ -566,19 +681,25 @@ def make(kind):
             parts.append(C.rbox('screen', (2.3, 0.02, 1.35), c, M['glass'], bev=0.04, segs=3))
             parts.append(C.rbox('screenpost', (0.06, 0.03, 1.36), (0, c.y - 0.012, c.z), M['rubber'], bev=0.01))
             parts.append(C.rbox('dest', (1.7, 0.03, 0.24), (0, c.y - 0.006, c.z + 0.86), M['head'], bev=0.01))
+        kerb = []
         for u0, u1 in ((0.035, 0.115), (0.5, 0.58)):      # glass doors on the kerb side (right of the direction of travel: -X)
             y0, y1 = -P['L'] / 2 + u0 * P['L'], -P['L'] / 2 + u1 * P['L']
-            c, _ = on(hit, (-3, (y0 + y1) / 2, 1.4), (1, 0, 0), 0.02, proud=0.006)
+            kerb.append((y0, y1))
+            c, _ = on(hit, (-3, (y0 + y1) / 2, 1.2), (1, 0, 0), 0.02, proud=0.006)
             if c:
                 for k in (0, 1):
-                    yy = y0 + (y1 - y0) * (0.25 + 0.5 * k)
-                    parts.append(C.rbox('door', (0.02, (y1 - y0) / 2 - 0.05, 2.3), (c.x, yy, 0.42 + 1.15), M['glass'], bev=0.02))
-                    parts.append(C.rbox('doorframe', (0.025, (y1 - y0) / 2 - 0.02, 2.36), (c.x + 0.004, yy, 0.42 + 1.15), M['rubber'], bev=0.02))
+                    yy, hw_ = y0 + (y1 - y0) * (0.25 + 0.5 * k), (y1 - y0) / 4 - .012
+                    parts.append(C.rbox('door', (0.02, hw_ * 2 - .10, 2.06), (c.x - .004, yy, 1.52), M['doorglass'], bev=0.02))
+                    for q in (-1, 1):
+                        parts.append(C.rbox('stile', (0.04, .055, 2.2), (c.x - .008, yy + q * (hw_ - .027), 1.52), M['rubber'], bev=0.012))
+                        parts.append(C.rbox('rail', (0.04, hw_ * 2, .06), (c.x - .008, yy, 1.52 + q * 1.07), M['rubber'], bev=0.012))
+                    parts.append(C.tube('grab', [(c.x - .03, yy + (.22 if k == 0 else -.22), z) for z in (1.0, 1.35, 1.9)], .014, M['pole']))
+        parts += bus_fit(P, M, kerb)
     desc = {'sedan': 'mid-size four-door sedan', 'suv': 'mid-size SUV', 'taxi': 'yellow cab with roof sign',
             'police': 'police cruiser, two-tone with light bar', 'pickup': 'full-size pickup with open bed',
             'van': 'high-roof delivery van', 'bus': '12 m city bus'}[kind]
     cam = {'dir': (-0.75, -1.0, 0.32), 'zoom': 0.95}
-    return parts, desc, {}, {'paint': 'paint_body', 'tint': {'taxi': '#f2b705', 'police': '#14181f'}.get(kind), 'wheels': [list(C.blender_to_gltf((0, y, P['wheel_r']))) for y in P['wheels_y']]}, cam
+    return parts, desc, {}, {'paint': 'paint_body', 'tint': {'taxi': '#f2b705', 'police': '#14181f', 'bus': '#e4e3dc'}.get(kind), 'wheels': [list(C.blender_to_gltf((0, y, P['wheel_r']))) for y in P['wheels_y']]}, cam
 
 
 BUILDERS = {k: (lambda k=k: make(k)) for k in ('sedan', 'suv', 'taxi', 'police', 'pickup', 'van', 'bus')}

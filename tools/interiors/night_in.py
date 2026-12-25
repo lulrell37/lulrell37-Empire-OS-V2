@@ -32,7 +32,7 @@ D.MAKE.update({
     'sun': lambda: flat('nt_sunburst', (0.45, 0.13, 0.02), 0.08, coat=1.0), 'rdl': lambda: flat('nt_redlacquer', (0.42, 0.012, 0.02), 0.08, coat=1.0), 'wtl': lambda: flat('nt_whitelacquer', (0.86, 0.85, 0.82), 0.1, coat=1.0), 'bll': lambda: flat('nt_bluelacquer', (0.02, 0.08, 0.30), 0.08, coat=1.0),
     'lac': lambda: flat('nt_blacklacquer', (0.012, 0.012, 0.014), 0.06, coat=1.0), 'deck': WD('stagedeck', (0.022, 0.018, 0.022), 0.12), 'mrb': lambda: pbr('nt_marble', asset='Marble012', tint=(0.035, 0.03, 0.035), mix=0.7, rough=0.08, normal=0.05, size=1024),
     'plum': VL('plum', (0.085, 0.007, 0.036)), 'wine': VL('wine', (0.11, 0.006, 0.014)), 'vel': VL('vel', (0.15, 0.006, 0.014)), 'char': fab('ntchar', (0.05, 0.05, 0.056), 0.95, 0.8), 'crm': fab('ntcream', (0.74, 0.66, 0.54), 0.9, 0.7),
-    'oxb': LE('oxblood', (0.16, 0.02, 0.022)), 'bkl': LE('blackleather', (0.022, 0.022, 0.024)), 'tan': LE('tan', (0.36, 0.17, 0.07)),
+    'oxb': LE('oxblood', (0.16, 0.02, 0.022)), 'redl': LE('nl_red_leather', (0.33, 0.022, 0.026)), 'bkl': LE('blackleather', (0.022, 0.022, 0.024)), 'tan': LE('tan', (0.36, 0.17, 0.07)),
     'blk': lambda: flat('nt_black', (0.018, 0.018, 0.02), 0.5), 'rub': lambda: flat('nt_rubber', (0.022, 0.022, 0.024), 0.85), 'wht': lambda: flat('nt_white', (0.84, 0.84, 0.82), 0.4), 'pap': lambda: flat('nt_paper', (0.80, 0.78, 0.72), 0.85), 'cash': lambda: flat('nt_cash', (0.30, 0.42, 0.29), 0.85), 'band': lambda: flat('nt_band', (0.62, 0.46, 0.20), 0.8),
     'red': lambda: flat('nt_red', (0.60, 0.03, 0.03), 0.4), 'grn': lambda: flat('nt_green', (0.05, 0.30, 0.12), 0.45), 'blu': lambda: flat('nt_blue', (0.04, 0.14, 0.50), 0.4), 'yel': lambda: flat('nt_yellow', (0.80, 0.55, 0.05), 0.4), 'pnk': lambda: flat('nt_pink', (0.80, 0.22, 0.42), 0.5), 'pur': lambda: flat('nt_purple', (0.20, 0.06, 0.36), 0.5),
     'gls': lambda: flat('nt_glass', (0.03, 0.036, 0.036), 0.03, alpha=0.10), 'gls2': lambda: flat('nt_glass2', (0.82, 0.88, 0.9), 0.05, alpha=0.4), 'smk': lambda: flat('nt_smoke', (0.03, 0.03, 0.036), 0.05, alpha=0.7), 'mir': lambda: flat('nt_mirror', (0.80, 0.82, 0.84), 0.03, metal=1.0), 'skin': lambda: pbr('nt_drumhead', asset='Fabric026', tint=(0.84, 0.82, 0.76), mix=0.96, rough=0.6, normal=0.1, size=512),
@@ -226,9 +226,9 @@ def channel_chair(M, m, w, h, n, z0=0.0):
 
 
 def b_chair():
-    """a tub chair in plum velvet on a turning gold foot"""
+    """a tub chair in red leather on a turning gold foot"""
     M = Lz()
-    P = channel_chair(M, 'plum', 0.8, 0.8, 15)
+    P = channel_chair(M, 'redl', 0.8, 0.8, 15)
     P += [turned(M, 'gold', [(0, 0), (0.25, 0), (0.255, 0.01), (0.22, 0.022), (0.05, 0.035), (0.04, 0.06), (0.04, 0.2), (0, 0.2)], (0, 0, 0), None, 40), ring(M, 'gold', 0.335, 0.008, (0, 0, 0.21), n=56)]
     return P, 'a tub chair', {}
 
@@ -357,7 +357,7 @@ def b_high():
     return P, 'a standing table', {}
 
 
-def b_dj():
+def b_dj(mark=True):
     """the booth: a faceted front with the crown in light, two decks, a mixer, a laptop, monitors on arms, headphones"""
     M, P = Lz(), []
     H = 1.08
@@ -370,7 +370,7 @@ def b_dj():
         for k in range(int(L / 0.12)):
             u = -L / 2 + 0.06 + k * 0.12
             P.append(at(rb(M, ('gP', 'gV', 'gB')[(k + int(cx * 3)) % 3] if k % 2 else 'gold', (0.02, 0.012, 0.72 - 0.3 * abs(u / L)), (u, -0.02, 0.5), 0.002), (cx * 0.985, cy * 0.985, 0), RZ(q)))
-    P += [plan_prism(M, 'mrb', off(F_ + [], 0.05), H - 0.06, H)] + crown(M, 'gG', 0.22, (0, -0.9, 0.5), 0.012)
+    P += [plan_prism(M, 'mrb', off(F_ + [], 0.05), H - 0.06, H)] + (crown(M, 'gG', 0.22, (0, -0.9, 0.5), 0.012) if mark else [])
     P.append(plan_prism(M, 'blk', [(x * 0.92, y * 0.92) for x, y in F_], 0, 0.06))
     for s in (-1, 1):
         x = s * 0.56

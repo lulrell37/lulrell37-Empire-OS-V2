@@ -3,10 +3,10 @@
 // h: what main.js owns (see the hook there).
 import * as THREE from 'three';
 import {NightSim,TIPS,FEES,STEPS,crownIsOpen,crowdFor,verdict,worth} from './nightSim.js';
-import {CROWN} from './nightIn.js';
-const D='clothes_elvs_halter_dress_mini';
+import {CROWN} from './nightIn.js';import {Guests,seated} from './guests.js';import {beamMat,CLOCK} from './glowAct.js';
+const PI=Math.PI,D='clothes_elvs_halter_dress_mini';
 // who is on: [stage name, where (building's own metres), floor height there, costume]
-const CAST=[{n:'Solitaire',g:'f',x:-4,z:3.0,y:1.02,skin:'#5c3724',hair:'#120c09',c:'#d8ae4a'},{n:'Marquise',g:'f',x:-6.3,z:-4.4,y:1.02,skin:'#d9a273',hair:'#4a2413',c:'#b0184e'},{n:'Baguette',g:'f',x:-1.7,z:-4.4,y:1.02,skin:'#8a5a3a',hair:'#17100b',c:'#5b2bb0'},{n:'Cabochon',g:'f',x:15,z:4.1,y:.62,skin:'#b57a52',hair:'#1c120c',c:'#c9ced6'}];
+const CAST=[{n:'Solitaire',g:'f',x:-4,z:3.0,y:1.02,skin:'#5c3724',hair:'#120c09',c:'#d8ae4a'},{n:'Marquise',g:'f',x:-6.3,z:-4.4,y:1.02,skin:'#d9a273',hair:'#4a2413',c:'#b0184e'},{n:'Baguette',g:'f',x:-1.7,z:-4.4,y:1.02,skin:'#8a5a3a',hair:'#17100b',c:'#5b2bb0'},{n:'Cabochon',g:'f',x:15,z:4.1,y:.62,skin:'#b57a52',hair:'#1c120c',c:'#c9ced6'},{n:'Briolette',g:'f',x:4.9,z:1.6,y:.62,skin:'#e0ac7d',hair:'#5a1f14',c:'#0f8f86'}];
 const COL=[0xff2f8e,0x7a3cff,0xffb03a,0x2fb8ff];
 const DRINKS=[['Old Fashioned',18],['The Velvet Crown',24],['Ginger beer, no alcohol',8],['Sparkling water',6]],BOTTLES=[['Champagne, with sparklers',400],['Cognac, the old one',900],['Every bottle in the crown',2500]];
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
@@ -16,19 +16,24 @@ export class NightAct{
   get sim(){const s=this.h.sim();s.s.night=s.s.night||{};if(!this._n||this._n.s!==s.s.night)this._n=new NightSim(s.s.night,()=>s.now());return this._n;}
   say(who,text,label='Step back'){this.h.dialog({who,text,options:[{label,end:true}]},()=>({text:''}));}
   // ---- the room goes up (venues.js plan.moves): the lights and the cast; gives back what moves them
-  open(home,X,Z){const g=new THREE.Group(),y=home.floors[0].y,H=this.h;g.name='crown-show';g.userData.noMerge=true;home.root.add(g);this.close();
+  open(home,X,Z,plan){const g=new THREE.Group(),y=home.floors[0].y,H=this.h;g.name='crown-show';g.userData.noMerge=true;home.root.add(g);this.close();
     // the light of the show: soft cones from the truss, a pool of colour on the stage and the floor. Drawn, not lit: no extra lamps to pay for
-    const cone=new THREE.CylinderGeometry(.10,1.15,5,28,1,true).translate(0,-2.5,0),cones=COL.flatMap((c,i)=>[0,1].map(k=>{const m=new THREE.Mesh(cone,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.05,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.position.set(X(-7+i*2+k*.9),y+5.1,Z(-3.2+k*4));m.userData.p=i*1.7+k;g.add(m);return m;}));
-    const dot=dotMap(),pool=COL.map((c,i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,map:dot,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.y=y+(i<2?1.05:.05);m.userData.i=i;g.add(m);return m;});
+    const cone=new THREE.CylinderGeometry(.10,1.15,5,28,1,true).translate(0,-2.5,0),cones=COL.flatMap((c,i)=>[0,1].map(k=>{const m=new THREE.Mesh(cone,beamMat(c,5));m.position.set(X(-7+i*2+k*.9),y+5.1,Z(-3.2+k*4));m.userData.p=i*1.7+k;g.add(m);return m;}));
+    const dot=dotMap(),pool=COL.map((c,i)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,map:dot,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.y=y+(i<2?1.05:.65);m.userData.i=i;g.add(m);return m;});
+    // the carpet of the big room: fans and crowns in old gold and wine, repeated wall to wall inside its marble border
+    const cp=new THREE.Mesh(new THREE.PlaneGeometry(28.6,14.1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:carpetMap(28.6/1.7,14.1/1.7),roughness:1}));cp.position.set(X(-4),y+.004,Z(.75));cp.receiveShadow=true;g.add(cp);
+    // the room's guests: round the stages, at the bar, in the booths, a few on their feet by the tables. Two chairs at the big stage, one at the round one, a booth and the middle of the bar stay his
+    const own=[[-1.5,4.7],[-6.5,4.7],[-7.5,2.2],[6.7,3.6],[-15.8,-1.2],[-15.8,1.2]],f=plan.floors[0],L=seated(f.items,X,Z,y,{fill:.93,seed:17,act:'watch',keep:(x,z,t)=>z<-7||z>8.5||(t.key==='nlBooth'&&Math.abs(t.z-2.7)<.1)||own.some(q=>Math.hypot(q[0]-x,q[1]-z)<.7)});
+    for(const [x,z,w] of [[-12.7,-3.75,PI],[-11.6,-5.4,-1.9],[-13.8,-5.4,1.9],[-13.75,6.8,1.9],[-12.4,7.4,PI],[1.0,5.6,-2.3],[1.5,6.4,-2.2],[-10.2,.6,1.4],[13.1,5.4,2.2],[-2.6,7.4,PI],[-5.0,7.6,PI]])L.push({x:X(x),y,z:Z(z),yaw:w,do:'stand'});this.crowd=new Guests(g,this.h.anims,L,9);
     this.on={home,X,Z,y,g,cones,pool};this.raise();return dt=>this.show(dt);}
-  close(){for(const c of this.cast)c.fig.removeFromParent();this.cast=[];if(this.bills){this.bills.m.removeFromParent();this.bills=null;}this.on=null;}
+  close(){if(this.crowd)this.crowd.close();this.crowd=null;for(const c of this.cast)c.fig.removeFromParent();this.cast=[];if(this.bills){this.bills.m.removeFromParent();this.bills=null;}this.on=null;}
   raise(){const o=this.on,h=this.h;for(const p of CAST){const fig=h.makeFigure({shirt:p.c,pants:p.c,skin:p.skin,hair:p.hair,label:p.n});fig.userData.noMerge=true;if(fig.userData.label)fig.userData.label.visible=false;fig.position.set(o.X(p.x),o.y+p.y,o.Z(p.z));o.g.add(fig);
-      h.rig(fig,'crown-'+p.n,{gender:p.g,skin:p.skin,hair:p.hair,body:{height:.99},clothes:{[D]:{color:p.c},clothes_toigo_flats:{color:'#d9d9df'}}});this.cast.push({...p,fig});}}
-  show(dt){const o=this.on;if(!o)return;this.t+=Math.min(dt,.1);const t=this.t,up=crownIsOpen(this.h.hour()),P=this.h.P;
+      h.rig(fig,'crown-'+p.n,{gender:p.g,base:'resident3',skin:p.skin,hair:p.hair,body:{height:.99},clothes:{[D]:{color:p.c},clothes_dressupdoc_sandals1:{color:'#d8b765'}}});this.cast.push({...p,fig});}}
+  show(dt){const o=this.on;if(!o)return;this.t+=Math.min(dt,.1);const t=this.t,up=crownIsOpen(this.h.hour()),P=this.h.P;CLOCK.value=t;
     for(const m of o.cones){m.visible=up;m.rotation.x=.34*Math.sin(t*.55+m.userData.p);m.rotation.z=.42*Math.sin(t*.41+m.userData.p*2);}
-    for(const m of o.pool){const i=m.userData.i,a=t*(.35+i*.07)+i*1.6;m.visible=up;m.position.x=o.X(i<2?-4+2.2*Math.sin(a):5+1.6*Math.sin(a));m.position.z=o.Z(i<2?-.8+3*Math.cos(a*.8):.9+1.8*Math.cos(a*.9));m.material.opacity=.24+.10*Math.sin(t*4.2+i);}
+    for(const m of o.pool){const i=m.userData.i,a=t*(.35+i*.07)+i*1.6;m.visible=up;m.position.x=o.X(i<2?-4+2.2*Math.sin(a):4.9+.7*Math.sin(a));m.position.z=o.Z(i<2?-.8+3*Math.cos(a*.8):1.6+.7*Math.cos(a*.9));m.material.opacity=.24+.10*Math.sin(t*4.2+i);}
     this.cast.forEach((c,i)=>{c.fig.visible=up;if(!up)return;const far=Math.hypot(P.x-c.fig.position.x,P.z-c.fig.position.z)>26;const a=t*.16+i*2.1;c.fig.position.x=o.X(c.x+.5*Math.sin(a));c.fig.position.z=o.Z(c.z+.35*Math.cos(a*1.3));c.fig.rotation.y=.8*Math.sin(t*.23+i*1.9);if(!far)c.fig.userData.setPose({moving:false,emote:'dance'},dt);});
-    this.rain(dt);}
+    if(this.crowd){this.crowd.up=up;this.crowd.tick(dt);}this.rain(dt);}
   // money in the air: paper that tumbles, slides sideways and settles
   rain(dt){const b=this.bills;if(!b)return;b.t+=dt;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();let live=0;
     b.p.forEach((p,i)=>{const s=b.t-p.d;if(s<0){M.makeScale(0,0,0);live++;}else{const y=s<.9?p.y+1.9*s-1.05*s*s:Math.max(p.y1,p.y+.86-(s-.9)*.85);const down=y<=p.y1+.001;if(!down)live++;else p.s=p.s??s;const k=p.s??s;v.set(p.x+p.vx*Math.min(k,1.4)+.13*Math.sin(k*5+p.a),y+.004*(i%5),p.z+p.vz*Math.min(k,1.4)+.10*Math.cos(k*4+p.a));E.set(down?0:k*p.a,p.a*3+k,down?0:k*2.1);Q.setFromEuler(E);M.compose(v,Q,one);}b.m.setMatrixAt(i,M);});
@@ -81,3 +86,9 @@ let _d,_b;
 function dotMap(){if(_d)return _d;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,63);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.55,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return _d=new THREE.CanvasTexture(c);}
 // Empire City's own paper: a tower in an oval, a number, no real currency's design
 function billMap(){if(_b)return _b;const c=document.createElement('canvas');c.width=256;c.height=109;const x=c.getContext('2d');x.fillStyle='#cfd8c0';x.fillRect(0,0,256,109);x.strokeStyle='#3f6148';x.lineWidth=5;x.strokeRect(8,8,240,93);x.lineWidth=1;for(let i=0;i<30;i++){x.beginPath();x.moveTo(12,12+i*3);x.bezierCurveTo(80,2+i*3.4,170,26+i*2.4,244,12+i*3);x.strokeStyle='rgba(63,97,72,.22)';x.stroke();}x.fillStyle='#b9c7a8';x.beginPath();x.ellipse(128,54,34,40,0,0,7);x.fill();x.fillStyle='#3f6148';x.fillRect(118,28,20,56);x.fillRect(124,16,8,14);x.fillRect(106,48,44,36);x.font='bold 24px Georgia';x.fillText('E20',20,38);x.fillText('E20',196,94);x.font='8px Georgia';x.fillText('EMPIRE CITY',98,100);_b=new THREE.CanvasTexture(c);_b.colorSpace=THREE.SRGBColorSpace;return _b;}
+
+let _c;function carpetMap(u,v){if(!_c){const S=512,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');x.fillStyle='#1f0711';x.fillRect(0,0,S,S);
+    const fan=(cx,cy)=>{for(const [r,f] of [[128,'#7d5a24'],[122,'#3d0b1c'],[98,'#7d5a24'],[93,'#160409'],[66,'#7d5a24'],[62,'#560e22'],[30,'#8f6a2c']]){x.beginPath();x.arc(cx,cy,r,Math.PI,2*Math.PI);x.closePath();x.fillStyle=f;x.fill();}x.strokeStyle='#8f6a2c';x.lineWidth=2.4;for(let k=1;k<8;k++){const a=Math.PI+Math.PI*k/8;x.beginPath();x.moveTo(cx+66*Math.cos(a),cy+66*Math.sin(a));x.lineTo(cx+94*Math.cos(a),cy+94*Math.sin(a));x.stroke();}};
+    for(let r=-1;r<6;r++)for(let k=-1;k<4;k++)fan(k*256+(r&1?128:0)+0,r*128+128);   // rows overlap like scales, half a step over
+    const d=x.getImageData(0,0,S,S);let q=7;for(let i=0;i<d.data.length;i+=4){q=(q*1103515245+12345)&0x7fffffff;const n=.72+.42*((q>>16)%100)/100*(((i>>2)%3)?1:.8);for(let j=0;j<3;j++)d.data[i+j]*=n;}x.putImageData(d,0,0);   // the pile
+    _c=new THREE.CanvasTexture(c);_c.colorSpace=THREE.SRGBColorSpace;_c.wrapS=_c.wrapT=THREE.RepeatWrapping;_c.anisotropy=8;}_c.repeat.set(u,v);return _c;}

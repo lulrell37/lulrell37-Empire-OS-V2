@@ -1179,3 +1179,22 @@ Done, not live: travel signs and job signs gone; waypoint line the whole way, Ba
 4. Look at Jackie's, the castle and the lab inside again. More lag work if there is any left.
 5. Tell him plainly what is done, then ask for the push on its own line.
 6. Then the older list: Blackmere rock bake (`tools/city/gotham_marks.py`, uncommitted on purpose), pier boards shimmer, the black patch at the Batcave stair, villains' lairs, city apartments, home life, Savage Land, final build.
+
+## The two clubs split (2026-12-25, "seperate the club and the strip club")
+- **The Velvet Crown** = the strip club: no dance floor; main stage, round stage, Crown Room, five performers in stage dress (body `resident3`, the only one that has it), red leather, fan carpet, coffered dark ceiling. Front `night.py` `crown()`: stone piers (rstreet's kit), velvet behind brass windows, marquee. **Afterglow** (`glow`, at -84, 24) = the nightclub: `glow.py`, `glow_in.py`, `glowIn.js`, `glowAct.js`; sun wall, ring, booths, dance floor, two floors.
+- Shared: `guests.js` (a full room in a few draws), `doorLine.js` (the line outside after dark), `venueSites.clubLamps()` (each pier's lamp), `plan.floors[].lamps` (where a dark room's light falls), `beamMat` (soft beams), room `ceilCol` / `coffer`, stairs `paint`, floor `clubmarble`.
+- **Pictures and checks fast, without filling the memory:** `node live.mjs &` keeps ONE low-quality browser open; `./lv.sh "<script>" "shot=name&cam=x,y,z,tx,ty,tz&n=3[&in=1]"` = a picture in ~10 s in `out/live/`; `node test-glow.mjs` plays Afterglow through it; `curl 127.0.0.1:9588/quit` BEFORE any Blender bake. Never both at once.
+- Standing rules from him: compare every place, in and out, with `out/compare/target.jpg`; look up real places first; grade honestly, redo under an A.
+- **He said it again (2026-12-25): "im not just talking aboiy the things in that compariosn picture. i mean the graphics and realism also".** So the order after the clubs: the game-wide look FIRST (people's skin and cloth, trees and leaves, sky and clouds, daylight and shade, ground, cars), judged by day and by night, then the places one by one (mall materials are already switched in `mall.py`, not baked).
+- **Clearer still (2026-12-25):** objects as well as graphics, the most realism and detail, real lights, trees; do not copy the photo exactly. East Avenue is the floor, not the goal: it gets another pass too.
+
+## Next step (current, 2026-12-25 afternoon): the game-wide look, then place by place
+Build checked: `a/7f760dd403d862cc.js`. Nothing pushed or published. Pictures in Drive > Claude code.
+**Done and seen:** the two clubs (Crown = strip club, Afterglow = nightclub): fronts A, insides A-. test-glow, test-night, test-venues crown + glow ALL PASS. New sky and
+daylight. New city bus (77 k triangles, 17 k far). Matte things stay matte (`specularF90`, lampLight.js). Leaves olive, sun through them (trees.js). Tower glass calmer (windows.js).
+**Faults found and fixed for the whole game:** (1) `matCache.js` shared pictures by NAME and size only: all twelve street bodies wore the first one's skin and clothes. Now
+compared by what they look like. (2) `getComponent` missing on packed attributes: Dick, Bruce and Kate bodies never loaded in the clubs. (3) H.A.V.E.N.'s doctor's coat body is out of the crowds.
+**Tools:** `node live.mjs` + `./lv.sh`, `./clubs.sh out|crown|glow`, `./at.sh name x,z "script" cam` (stand him there first).
+**Still under an A+:** clubs' insides (dancers' poses alike, guests stiff close up); palms still a flat green from far (cards); towers from far; street empty near him by day after a jump.
+**Look at:** a black mirror wall can show until a dropped picture is back (`ktx.js` dropBitmap); a front can come up after the loading screen has gone (seen at the Crown on this slow browser).
+**Then:** people's skin and cloth, trees, ground, cars; East Avenue again; places in and out, Westgate mall first (bake `mall.py` "mall mallpylon").

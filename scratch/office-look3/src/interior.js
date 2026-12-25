@@ -108,11 +108,12 @@ const MATDEF={
   railglass:()=>new THREE.MeshPhysicalMaterial({color:0xcfe3dc,roughness:.05,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide}),
   ceil:()=>new THREE.MeshStandardMaterial({color:0xfbfaf7,roughness:.95,emissive:0xfff6ea,emissiveIntensity:.22}),   // a little bounce light (the sun never reaches a ceiling)
   light:()=>new THREE.MeshBasicMaterial({color:0xfff2d6,toneMapped:false}),
+  void:()=>new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,vertexColors:true}),   // a club's painted-out ceiling: no shine off the lamps under it
   slab:()=>new THREE.MeshStandardMaterial({color:0xd9d6cf,roughness:.9}),
   walllight:()=>new THREE.MeshBasicMaterial({color:0xffe9c4,toneMapped:false}),   // a lit strip that belongs to a wall (it drops with it)
 };
 const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughness:.5},1.1],walnut:['walnut',{},1.6],parquet:['parquet',{},2.4],
-  marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],
+  marble:['whitemarble',{roughness:.18},1.6],calacatta:['calacatta',{roughness:.15},1.8],travertine:['travertine',{roughness:.5},2],blackmarble:['blackmarble',{roughness:.15},1.6],clubmarble:['blackmarble',{roughness:.62},1.6],
   carpet:['carpet',{roughness:1},1.2],carpetw:['carpetw',{roughness:1},1.2],tile:['bathtile',{roughness:.3},1.2],porcelain:['porcelain',{roughness:.25},1.8],terrazzo:['terrazzo',{roughness:.3},2.4],
   checker:['checker',{roughness:.3},2],rubber:['epoxyflake',{roughness:.6,color:0x5c625c},2],
   epoxy:['epoxyflake',{roughness:.34},2],concrete:['concrete',{roughness:.8},3],
@@ -126,15 +127,15 @@ const FLOORDEF={oak:['lightoak',{roughness:.55},1.6],herring:['herring',{roughne
   roofdeck:['concrete',{roughness:.9,color:0x55585d},2.4],   // a dark sealed roof
   marblehome:['calacatta',{roughness:.2,color:0xa8a297},1.8],   // white marble indoors: real white marble gives back about half the light, so its veins show and it doesn't glare
   concourse:['travertine',{roughness:.34,color:0xa39a8c},2.4],
-  station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
+  station:['terrazzo',{roughness:.42,color:0x8f9893},2.4],navycarpet:['carpet',{roughness:1,color:0x5d6f8c},1.2],plumcarpet:['carpet',{roughness:1,color:0x7a3550},1.2],sealed:['concrete',{roughness:.6,color:0x858a88},3]};   // the garage: a polished epoxy floor, sealed concrete in the lobby edge
 const matCache={};
 function matFor(k){if(matCache[k])return matCache[k];let m;
   if(k.startsWith('floor:')){const [name,o]=FLOORDEF[k.slice(6)]||FLOORDEF.oak;m=whenDrawn(surface(name,{...o}));}
   else if(k.startsWith('wallsurf:')){m=whenDrawn(surface(k.slice(9),{roughness:.45}));}
   else m=(MATDEF[k]||MATDEF.paint)();
   // the shell drops with the walls (Sims walls up / cutaway / down); floors, ceilings, their lamps and the roof slab don't
-  if(!k.startsWith('floor:')&&k!=='light'&&k!=='ceil'&&k!=='slab')cutaway(m,{wall:true});
-  else if(k==='ceil'||k==='slab')cutaway(m);
+  if(!k.startsWith('floor:')&&k!=='light'&&k!=='ceil'&&k!=='void'&&k!=='slab')cutaway(m,{wall:true});
+  else if(k==='ceil'||k==='void'||k==='slab')cutaway(m);
   return matCache[k]=m;}
 const tileOf=k=>k.startsWith('floor:')?((FLOORDEF[k.slice(6)]||FLOORDEF.oak)[2]):1;
 
@@ -146,6 +147,8 @@ export function downlights(home,fi=home.viewFloor??home.floor??0){const f=home.f
     // wash: colours thrown down the walls by lamps hidden at the ceiling's edge (a club: dark overhead, the walls and the floor by them in colour)
     if(r.wash){const W=r.wash,box=[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07],put=(x,z,n)=>{C.set(W.c[n%W.c.length]);L.push({x:OX+x,y:f.y+h-.25,z:OZ+z,R:h*1.5,i:W.i,c:[C.r,C.g,C.b],y0:f.y,box});};let n=0;
       for(const z of [r.z0+.75,r.z1-.75])for(let k=0,m=Math.round(w/3.2);k<m;k++)put(r.x0+(k+.5)*w/m,z,n++);for(const x of [r.x0+.75,r.x1-.75])for(let k=0,m=Math.round(e/3.2);k<m;k++)put(x,r.z0+(k+.5)*e/m,n++);}
+    // spots: single lamps aimed by hand, [x, height, z, strength, reach, colour]: the key light on a stage, a picture light on a wall
+    for(const [x,y,z,k,R,c] of r.spots||[]){C.set(c||0xffe2bd);L.push({x:OX+x,y:f.y+y,z:OZ+z,R,i:k,c:[C.r,C.g,C.b],y0:f.y,box:[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07]});}
     if(dark)continue;
     for(let x=0;x<nx;x++)for(let z=0;z<nz;z++)L.push({x:OX+r.x0+(x+.5)*w/nx,y:f.y+h-.03,z:OZ+r.z0+(z+.5)*e/nz,R:Math.max(5.5,h*2.1),i,c:[C.r,C.g,C.b],y0:f.y,box:[OX+r.x0-.07,OZ+r.z0-.07,OX+r.x1+.07,OZ+r.z1+.07]});}
   L.mid=[OX+(a+c)/2,OZ+(b+d)/2];return L;}
@@ -171,7 +174,7 @@ export function buildInterior(scene,plan,o={}){
     const roomAt=(x,z)=>F.rooms.find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
     // ---- floors (photo material per room, a slab edge under it) and ceilings
     // a hall as high as two floors (its upper half is a void room): `top` closes it with a beamed timber ceiling, seen from below only
-    for(const r of F.rooms)if(r.void&&r.top===true)gc.box('ceil',X(r.x0),fy+H,Z(r.z0),X(r.x1),fy+H+.02,Z(r.z1),{faces:'y'});   // top:true: a plain one (over a stair)
+    for(const r of F.rooms)if(r.void&&r.top===true)gc.box(r.ceilCol?'void':'ceil',X(r.x0),fy+H,Z(r.z0),X(r.x1),fy+H+.02,Z(r.z1),r.ceilCol?{faces:'y',col:()=>hex(r.ceilCol)}:{faces:'y'});   // top:true: a plain one (over a stair)
     for(const r of F.rooms)if(r.void&&r.top&&r.top!==true){const y=fy+H,col=hex(r.top),dk=()=>col,n=Math.max(2,Math.round((r.x1-r.x0)/3.3)),m=Math.max(1,Math.round((r.z1-r.z0)/3));gc.box('ceil',X(r.x0),y,Z(r.z0),X(r.x1),y+.02,Z(r.z1),{faces:'y'});
       const beam=(x0,z0,x1,z1,d)=>{gc.box('door',X(x0),y-d,Z(z0),X(x1),y,Z(z1),{faces:'xXyzZ',col:dk});};
       for(let i=0;i<=n;i++){const x=Math.min(r.x1-.13,Math.max(r.x0+.13,r.x0+i*(r.x1-r.x0)/n));beam(x-.13,r.z0,x+.13,r.z1,.34);beam(x-.17,r.z0,x+.17,r.z1,.06);}
@@ -198,7 +201,7 @@ export function buildInterior(scene,plan,o={}){
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
       if(r.ceil!==false){const w=r.well,HC=r.ch||H;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
         for(const [a,b,c,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(c-a>.01&&d-b>.01)gc.box('ceil',X(a),fy+HC,Z(b),X(c),fy+HC+.02,Z(d),{faces:'y'});
-        if(r.ceilCol&&!w){const c=hex(r.ceilCol);gc.box('door',X(r.x0),fy+HC-.012,Z(r.z0),X(r.x1),fy+HC-.004,Z(r.z1),{faces:'y',col:()=>c});}   // a painted ceiling (the club's: black, so only the show is seen)
+        if(r.ceilCol){const c=hex(r.ceilCol);for(const [a,b,e,d] of w?[[r.x0,r.z0,r.x1,w[1]],[r.x0,w[3],r.x1,r.z1],[r.x0,w[1],w[0],w[3]],[w[2],w[1],r.x1,w[3]]]:[[r.x0,r.z0,r.x1,r.z1]])if(e-a>.01&&d-b>.01)gc.box('void',X(a),fy+HC-.012,Z(b),X(e),fy+HC-.004,Z(d),{faces:'y',col:()=>c});}   // a painted ceiling (the club's: black, so only the show is seen)
         const nx=Math.max(1,Math.round((r.x1-r.x0)/1.9)),nz=Math.max(1,Math.round((r.z1-r.z0)/1.9));
         // coffer (a colour): a beamed ceiling, each beam with a stepped moulding, the lamps in the middle of their coffers
         if(r.coffer&&!w){const col=hex(r.coffer),dk=()=>col,y=fy+HC,sx=nx%2?1:2,sz=nz%2?1:2,B=(a,b,c,d,h)=>gc.box('door',X(a),y-h,Z(b),X(c),y,Z(d),{faces:'xXyzZ',col:dk});
@@ -248,12 +251,12 @@ export function buildInterior(scene,plan,o={}){
       if(!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish&&(!R.finish.face||R.finish.face[0]*nx*side+R.finish.face[1]*nz*side>.9))finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
       // openings: jamb linings, architraves, doors, windows
       for(const op of opens){const w=op.w||.9;
-        if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR);}
+        if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR,RL&&RR&&RL.ceilCol&&RR.ceilCol?colL:null);}
         else if(op.kind==='door'||op.kind==='arch'){const top=Math.min(hgt,op.h||2.1);opening(g,P,ux,uz,nx,nz,t,op.at,w,top,RL,RR,op.kind==='door'?op:null);}
         if(op.kind==='window')(op.round?windowRound:windowIn)(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR,op);
         if(op.kind==='elevator')elevator(g,P,ux,uz,nx,nz,t,op.at,w,Math.min(hgt,op.h||2.3));}}
     // ---- stairs (from this floor up to floor `to`)
-    for(const S of F.stairs||[])stair(g,plan.rail?{...S,wood:hex(plan.rail)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
+    for(const S of F.stairs||[])stair(g,plan.rail?{...S,wood:hex(plan.rail)}:S.paint?{...S,paint:hex(S.paint)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
     // ---- door thresholds: a marble saddle wherever two rooms with different floors meet in a doorway
     for(const W of F.walls||[])if(!W.glass&&!W.rail)for(const op of W.open||[]){if(op.kind==='window'||op.kind==='elevator')continue;const [ax,az]=W.a,[bx,bz]=W.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,t=(W.t||.14),w=op.w||.9;
       const cx=ax+ux*op.at,cz=az+uz*op.at;const x0=cx-Math.abs(ux)*w/2-Math.abs(uz)*t/2,x1=cx+Math.abs(ux)*w/2+Math.abs(uz)*t/2,z0=cz-Math.abs(uz)*w/2-Math.abs(ux)*t/2,z1=cz+Math.abs(uz)*w/2+Math.abs(ux)*t/2;
@@ -404,9 +407,9 @@ function finish(g,P,ux,uz,N,side,L,H,opens,R,wallC){const F=R.finish,U=[ux,0,uz]
 // a modern rounded arch (owner 2026-12-17: "use big arches for a more modern look"): no casing, plaster wraps the opening. The
 // opening is a rectangle up to `top`; this fills the two upper corners (spandrels) on both faces down to a curve that springs
 // `rise` below the top, and lines the reveal: straight jambs to the springline, then a curved soffit.
-function roundArch(g,P,ux,uz,nx,nz,t,at,w,top,colL,colR){const hw=w/2,rise=Math.min(hw,.75),spring=top-rise,n=18;
+function roundArch(g,P,ux,uz,nx,nz,t,at,w,top,colL,colR,inner){const hw=w/2,rise=Math.min(hw,.75),spring=top-rise,n=18;
   const pt=i=>{const a=Math.PI*(1-i/n);return [at+hw*Math.cos(a),spring+rise*Math.sin(a),a];};
-  const plaster=hex('#f1ede6');
+  const plaster=inner||hex('#f1ede6');
   for(const side of[1,-1]){const N=[nx*side,0,nz*side],col=side>0?colL:colR;
     for(let i=0;i<n;i++){const [s1,y1]=pt(i),[s2,y2]=pt(i+1),cs=i<n/2?at-hw:at+hw;   // fan from each top corner
       g.tri('paint',P(s1,y1,side),P(s2,y2,side),P(cs,top,side),N,[s1,y1],[s2,y2],[cs,top],col);}}
@@ -581,13 +584,13 @@ function stair(g,S,{fy,X,Z,nav,rise}){const e=stairEnds(S);
     const prof=[[run,-.04],[run,0],[-.012,0],[-.022,-.004],[-.026,-.012],[-.027,-.02],[-.026,-.028],[-.022,-.036],[-.012,-.04]];
     const P0=at(a0,y,-w/2),P1=at(a0,y,w/2);
     g.sweep(treadMat,P0,P1,F,[0,1,0],prof,{closed:true,caps:true,tile});
-    g.quad(S.wood?'door':'trim',at(a0,y-riser,-w/2),at(a0,y-riser,w/2),at(a0,y-.04,w/2),at(a0,y-.04,-w/2),F.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]],S.wood||undefined);}
+    g.quad(S.wood||S.paint?'door':'trim',at(a0,y-riser,-w/2),at(a0,y-riser,w/2),at(a0,y-.04,w/2),at(a0,y-.04,-w/2),F.map(v=>-v),[[0,0],[1,0],[1,1],[0,1]],S.wood||S.paint||undefined);}
   // cut stringers both sides: a sawtooth top following the steps, a straight soffit, 50 mm thick, painted
   for(const s of[-1,1]){const shp=new THREE.Shape();shp.moveTo(0,-.32);for(let i=0;i<n;i++){shp.lineTo(i*run,(i+1)*riser-.04);shp.lineTo((i+1)*run,(i+1)*riser-.04);}
     shp.lineTo(n*run,rise-.32);shp.lineTo(n*run-.3,rise-.32);shp.lineTo(0,-.32+0);
     const ge=new THREE.ExtrudeGeometry(shp,{depth:.05,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2});
     const m=new THREE.Matrix4().makeBasis(new THREE.Vector3(...F),new THREE.Vector3(0,1,0),new THREE.Vector3(...side));
-    const p=at(0,0,s*(w/2+(s>0?0:.05)));m.setPosition(p[0],p[1],p[2]);g.add(S.wood?'door':'trim',ge,m,S.wood||undefined);}
+    const p=at(0,0,s*(w/2+(s>0?0:.05)));m.setPosition(p[0],p[1],p[2]);g.add(S.wood||S.paint?'door':'trim',ge,m,S.wood||S.paint||undefined);}
   // balustrade: glass panels on stand-off pins and a round handrail on brackets, on the open side(s)
   const rails=S.rail==='both'?[-1,1]:S.rail==='l'?[-1]:S.rail==='none'?[]:[1];
   if(S.wood)for(const s of rails){const off=s*(w/2-.05);   // turned balusters, two to a tread, a newel at the foot and the head

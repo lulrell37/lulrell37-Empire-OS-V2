@@ -18,6 +18,15 @@ export const HERO_GLB={
    [0.3357,-1.3233,0.335,0.8108,0.1145]
   ]
  },
+ "h_hachi": {
+  "url": "assets/models/vehicles/h_hachi.glb",
+  "lod": "assets/models/vehicles/h_hachi_lod.glb",
+  "size": [1.684,1.351,4.212],
+  "axles": [
+   [0.3007,1.286,0.3,0.72,0.107],
+   [0.3007,-1.134,0.3,0.7195,0.107]
+  ]
+ },
  "h_homestead": {
   "url": "assets/models/vehicles/h_homestead.glb",
   "lod": "assets/models/vehicles/h_homestead_lod.glb",
@@ -39,7 +48,7 @@ export const HERO_GLB={
  "h_kaiser": {
   "url": "assets/models/vehicles/h_kaiser.glb",
   "lod": "assets/models/vehicles/h_kaiser_lod.glb",
-  "size": [2.127,1.458,4.933],
+  "size": [2.127,1.488,4.933],
   "axles": [
    [0.3608,1.5856,0.36,0.8251,0.1395],
    [0.3608,-1.3944,0.36,0.8294,0.1495]
@@ -52,6 +61,24 @@ export const HERO_GLB={
   "axles": [
    [0.3457,1.4516,0.345,0.8084,0.1245],
    [0.3457,-1.2884,0.345,0.8215,0.142]
+  ]
+ },
+ "h_pepper": {
+  "url": "assets/models/vehicles/h_pepper.glb",
+  "lod": "assets/models/vehicles/h_pepper_lod.glb",
+  "size": [2.055,1.508,4.167],
+  "axles": [
+   [0.3358,1.2449,0.335,0.8022,0.1245],
+   [0.3358,-1.3451,0.335,0.8136,0.1245]
+  ]
+ },
+ "h_serrano": {
+  "url": "assets/models/vehicles/h_serrano.glb",
+  "lod": "assets/models/vehicles/h_serrano_lod.glb",
+  "size": [2.172,1.328,4.72],
+  "axles": [
+   [0.3607,1.4723,0.36,0.8309,0.1395],
+   [0.3607,-1.3677,0.36,0.8392,0.162]
   ]
  },
  "h_sovereign": {
@@ -75,10 +102,19 @@ export const HERO_GLB={
  "h_tempesta": {
   "url": "assets/models/vehicles/h_tempesta.glb",
   "lod": "assets/models/vehicles/h_tempesta_lod.glb",
-  "size": [2.379,1.2,4.647],
+  "size": [2.199,1.205,4.641],
   "axles": [
-   [0.3528,1.2925,0.352,0.8716,0.1345],
-   [0.3528,-1.3774,0.352,0.8543,0.167]
+   [0.3527,1.2963,0.352,0.8716,0.1345],
+   [0.3527,-1.3737,0.352,0.8543,0.167]
+  ]
+ },
+ "h_vandal": {
+  "url": "assets/models/vehicles/h_vandal.glb",
+  "lod": "assets/models/vehicles/h_vandal_lod.glb",
+  "size": [2.181,1.458,5.001],
+  "axles": [
+   [0.3708,1.5391,0.37,0.8317,0.1445],
+   [0.3708,-1.4209,0.37,0.8438,0.162]
   ]
  }
 };

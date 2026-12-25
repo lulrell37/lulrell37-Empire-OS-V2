@@ -16,6 +16,23 @@ screenshot; local copy `scratch/office-look3/out/compare/target.jpg`): "thats wh
 (materials, models, people, cars, trees), not only lighting. Look up photos of the real kind of place before designing ("dont just guess"). Grade
 materials, modelled detail, light, how full it is, people and faults. "i dont want to have to go over anything again."
 
+**Everything he wants from the city, in one list** (owner, 2026-12-25: "everything i want add it to the rules"; every Claude follows all of it):
+1. **All out, inside AND outside, every place.** "i dont want to have to go over anything again." A place isn't done until pictures of its outside and its
+   inside have been looked at and the faults fixed.
+2. **The most realism there is, in everything: the graphics AND the objects.** "the objects as well, i need everything, just dont copy exactly whats in the
+   photo. i want the most realism, attention to detail, real lights, trees, etc and go all out." Light, shade, skin, cloth, hair, leaves, ground, glass,
+   sky, cars, people, and every object: lamps that really light what is under them, trees that look like real trees, street furniture, signs, wear and dirt.
+   The photo shows the quality, not a layout to copy. **East Avenue is a good example but did not go all out: it is the least a place may be, not the goal.**
+3. **Look up real examples first.** "dont just guess": photos of the real kind of place, before designing. Our own designs only: no real brands, logos or
+   names, nobody else's game or club copied.
+4. **Grade every finished piece from its pictures, and redo it until it is an A+** (above). Tell him the grade and what cost points.
+5. **Go fast without running out of memory or crashing the machine.** "do what you need to do to make process go faster without memory error": one low-quality
+   test browser kept open (`node live.mjs`, `./lv.sh`), never beside a Blender bake, one bake at a time, slow work in the background, checks still run in full.
+6. **The two clubs are two places:** The Velvet Crown is the strip club, no dance floor; Afterglow is the regular nightclub and has it. Eighteen and over at both.
+7. **Order of work:** the game-wide look, then every place in and out, then lag, then cars (dealerships, every type, cool old ones, altered, never real names),
+   then the GTA-style and Sims-style extras, romance last. On hold until he says: Savage Land and its dinosaurs, mod shops.
+8. **Nothing is pushed, published, redeployed or built into an APK without his own yes for that one time.** Finished pictures go to Drive › "Claude code".
+
 ## Expo / React Native version
 
 This project is pinned to **Expo SDK 51** (`expo` ~51.0.0, `react-native` 0.74.5,

@@ -24,10 +24,17 @@ export function floatGeo(geo){
 // settings and frees the duplicate (2.3 GB of city textures came down by ~1.5 GB). Unnamed textures are left alone.
 const TEX=new Map();let texSaved=0;
 const texKey=t=>{const im=t.image;if(!t.name||!im||!im.width)return null;return [t.name,im.width,im.height,t.colorSpace,t.flipY,t.wrapS,t.wrapT,t.channel||0].join('|');};
-export function shareTex(t){const k=texKey(t);if(!k)return t;const have=TEX.get(k);
+// Two pictures are the same one only when they LOOK the same: names clash (all twelve street bodies call their sheet "people", so every person in
+// the crowd wore the first one's skin and clothes until 2026-12-25). A streamed photo is known by its address, anything else by 8 x 8 spots of it.
+let spotC=null;const SPOTS=new WeakMap();
+function spots(t){const im=t.image,S=t.source;if(t.photo)return 'at:'+t.photo.u;if(SPOTS.has(S))return SPOTS.get(S);if(im.ask||t.isCompressedTexture)return null;let d=null;
+  try{if(!spotC){const c=document.createElement('canvas');c.width=c.height=8;spotC=c.getContext('2d',{willReadFrequently:true});}spotC.clearRect(0,0,8,8);spotC.drawImage(im,0,0,8,8);d=spotC.getImageData(0,0,8,8).data;}catch(e){}
+  SPOTS.set(S,d);return d;}
+function alike(a,b){const x=spots(a),y=spots(b);if(typeof x==='string'||typeof y==='string')return x===y;if(!x||!y)return a.source===b.source;for(let i=0;i<256;i++)if(Math.abs(x[i]-y[i])>9)return false;return true;}
+export function shareTex(t){const k=texKey(t);if(!k)return t;let L=TEX.get(k);if(!L)TEX.set(k,L=[]);if(L.includes(t))return t;const have=L.find(h=>alike(h,t));
   // the duplicate's image is not closed: another texture of the same file may share it; once nothing refers to it the browser frees it
-  if(have&&have!==t){texSaved+=t.image.width*t.image.height*4;t.dispose();return have;}
-  TEX.set(k,t);return t;}
+  if(have){texSaved+=t.image.width*t.image.height*4;t.dispose();return have;}
+  L.push(t);return t;}
 // ?q=low (weak devices, the 8 GB build machine's checks): model textures at most 512 px, as the old exports were (owner, 2026-12-18:
 // houses now export at full 1024 for "make everything look 4k"). Done once per image, before it reaches the GPU.
 const HIRS=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='rs';
@@ -41,4 +48,4 @@ export function shareTextures(root){if(!root)return root;
       if(!s.offset.equals(v.offset)||!s.repeat.equals(v.repeat)||s.rotation!==v.rotation){const c=s.clone();c.offset.copy(v.offset);c.repeat.copy(v.repeat);c.rotation=v.rotation;c.source=s.source;m[k]=c;}
       else m[k]=s;m.needsUpdate=true;}}}};
   root.traverse(o=>{if(o.material)for(const m of [].concat(o.material))fix(m);});return root;}
-export const textureStats=()=>({shared:TEX.size,savedMB:Math.round(texSaved/1e6)});
+export const textureStats=()=>({shared:[...TEX.values()].reduce((n,l)=>n+l.length,0),savedMB:Math.round(texSaved/1e6)});

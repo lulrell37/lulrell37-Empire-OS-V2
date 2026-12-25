@@ -119,7 +119,7 @@ export const PINS = [
   { name: 'Empire International', x: -515, z: 250, state: 'built', icon: '✈️' },
   { name: 'Empire University', x: -425, z: -180, state: 'built', icon: '🎓' },
   { name: 'Westgate Mall', x: -1030, z: -20, state: 'built', icon: '🛍️' },
-  { name: 'The Velvet Crown', x: -78.5, z: -75, state: 'built', icon: '👑' }, { name: 'Lyman Records', x: 75, z: 21, state: 'built', icon: '💿' },
+  { name: 'The Velvet Crown', x: -78.5, z: -75, state: 'built', icon: '👑' }, { name: 'Afterglow', x: -84, z: 24, state: 'built', icon: '🌇' }, { name: 'Lyman Records', x: 75, z: 21, state: 'built', icon: '💿' },
   { name: 'Westgate Motors', x: -949.5, z: -21, state: 'built', icon: '🚗' }, { name: 'Empire Motorcars', x: 133, z: -273.5, state: 'built', icon: '🏎️' },
   { name: 'Empire Arms', x: -949.5, z: 48.5, state: 'built', icon: '🎯' },
   { name: 'Auto row', x: -1160, z: 40, state: 'planned', icon: '🚗' },

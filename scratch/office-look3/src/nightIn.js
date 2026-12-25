@@ -8,12 +8,17 @@ const r=(id,name,x0,z0,x1,z1,floor,wall,o={})=>({id,name,x0,z0,x1,z1,floor,wall,
 class Hall extends ClubFloor{constructor(R){super(R);this.over=[];}hang(k,x,z,d,yaw=0){this.over.push({key:k,x,z,y:-d,yaw});}}
 const face=(x,z,cx,cz)=>Math.atan2(cx-x,cz-z);
 // ---------------------------------------------------------------- the Velvet Crown
+// the pictures on the walls: [which, x, z, faces, height]; each has its own small lamp. And the key lights: warm, high, out in front of whoever is on
+const D4={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]},lit=(P,h)=>P.map(([,x,z,d,y])=>[x+D4[d][0]*.75,Math.min(h,y+1.35),z+D4[d][1]*.75,3.2,3.2,0xffcf96]);
+const HANG=[['jkArt1',-19,-5.4,'e',2.35],['jkArt3',-19,5.9,'e',2.35],['jkArt2',-12.2,-7,'s',2.5],['jkArt3',8.6,-7,'s',2.7],['jkArt1',-7.2,8.5,'n',2.35],['jkArt2',-3.4,8.5,'n',2.35],['jkArt1',5.4,8.5,'n',2.35]],
+  HANGV=[['jkArt3',11,4.3,'e',2.0],['jkArt1',19,6.9,'w',2.1],['jkArt2',12.9,8.5,'n',2.0]];
+const KEYS=[[-4,4.7,5.0,17,7.5,0xffdcb4],[-6.3,4.7,-2.3,15,6.5,0xffd2b0],[-1.7,4.7,-2.3,15,6.5,0xffd2b0],[4.9,4.5,3.7,14,6.5,0xffdcb4]];
 export const CROWN={stage:[-4,2,1.02],pole:[[-7.2,-4.9],[-.8,-4.9],[-4,2]],dj:[7.2,-5.3],vip:[15,3.4]};
 export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',fr=(fill,rail,s=1.6)=>({style:'frames',fill,rail,step:s}),R=[
     r('ent','The entrance',-3.5,8.5,3.5,13,'blackmarble',PL,{...low,lamp:16,lampColor:0xffc9a0,finish:fr(PL,GOLD)}),r('coat','Coat check',-8.5,8.5,-3.5,13,'walnut','#2a2024',{...low,lamp:10}),
     r('wc1','Gents',-19,8.5,-13.75,13,'publictile','#2c3a44',{...low,lamp:9}),r('wc2','Ladies',-13.75,8.5,-8.5,13,'publictile','#5b2c40',{...low,lamp:9}),r('sec','Security',3.5,8.5,9,13,'station','#2b2f36',{...low,lamp:10}),
     r('cig','The cigar lounge',9,8.5,19,13,'herring','#33231b',{...low,lamp:14,lampColor:0xffc88a,finish:fr('#33231b','#6d4a2a')}),
-    r('main','The Velvet Crown',-19,-7,11,8.5,'blackmarble',NV,{lamp:60,lampColor:0xffa6c4,lights:false,wash:{i:30,c:['#ff5fa8','#8a6bff']},ceilCol:'#0d0b12',finish:fr(NV,GOLD,2.2)}),r('vip','The Crown Room',11,-1,19,8.5,'carpet','#401226',{ch:4.2,lamp:20,lampColor:0xffa070,finish:fr('#401226',GOLD)}),
+    r('main','The Velvet Crown',-19,-7,11,8.5,'plumcarpet',NV,{band:{floor:'blackmarble',w:.7,in:0},lamp:60,lampColor:0xffa6c4,lights:false,wash:{i:30,c:['#ff5fa8','#8a6bff']},ceilCol:'#120d16',coffer:'#2a1a24',spots:[...KEYS,...lit(HANG,5)],finish:fr(NV,GOLD,2.2)}),r('vip','The Crown Room',11,-1,19,8.5,'plumcarpet','#401226',{ch:4.2,lamp:20,lampColor:0xffa070,lights:false,wash:{i:13,c:['#ff8a4a','#ff4f8a']},ceilCol:'#1a0f16',coffer:'#3a1a26',spots:[[13.4,3.7,5.0,9,6,0xffdcb4],[15,2.4,.4,2.6,3.2,0xffb070],[17.6,2.4,3.4,2.6,3.2,0xffb070],[16.4,2.4,7.2,2.6,3.2,0xffb070],...lit(HANGV,3.8)],finish:fr('#401226',GOLD)}),
     r('art',"The artists' lounge",11,-7,19,-1,'navycarpet','#20263c',{...low,lamp:14}),
     r('kit','The kitchen',-19,-13,-13,-7,'publictile','#d9ddd6',{...low,lamp:14}),r('stock','The stockroom',-13,-13,-9.5,-7,'station','#55534e',{...low,lamp:8}),r('dress','The dressing room',-9.5,-13,1.2,-7,'oak','#6b3a4c',{...low,lamp:18,lampColor:0xfff0dc}),
     r('dwc','Dressing room bath',1.2,-13,3.6,-9.6,'publictile','#b98a98',{...low,lamp:7}),r('cor2','Backstage',1.2,-9.6,3.6,-7,'oak','#2a2024',{...low,lamp:6,g:'bk'}),r('cor','Backstage',3.6,-13,5.4,-7,'oak','#2a2024',{...low,lamp:8,g:'bk'}),
@@ -35,9 +40,15 @@ export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',f
   use('nltip','A seat by the stage',-1.5,4.7,-2.5,5.3,.85,.85,1.1);use('nltip','A seat by the stage',-6.5,4.7,-5.5,5.3,.85,.85,1.1);use('nlseat','A chair at the runway',-7.5,2.2,-8.4,2.4,.85,.85,1.1);
   put('nlBar',-16.6,0,E);blk(-16.6,0,.95,7.15);F.set(-19,0,'e').p('nlBackbar',0,.32);blk(-18.6,0,.66,7.0);use('nlbar','The bar',-16.6,0,-15.45,0,.9,7,1.35);for(const z of [-3,-2.1,-1.2,1.2,2.1,3]){put('nlStool',-15.8,z,-E);blk(-15.8,z,.44,.44);}
   for(const z of [-4.9,6.3]){put('nlHigh',-12.7,z);blk(-12.7,z,1.6,1.6);}use('pwhigh','A standing table',-12.7,6.3,-11.4,6.3,1.2,1.2,1.3);
-  put('nlDj',7.2,-5.3,-.5);blk(7.2,-5.3,2.9,2.3);use('nldj','The DJ booth',7.2,-5.3,6.1,-3.5,2.6,2,1.7);put('nlFloor',5,.9);use('nldance','The dance floor',5,.9,5,.9,3.8,4.8,.3);
+  put('nlDj',7.2,-5.3,-.5);blk(7.2,-5.3,2.9,2.3);use('nldj','The DJ booth',7.2,-5.3,6.1,-3.5,2.6,2,1.7);
+  // the second stage: a round one with its own pole, its chairs and tables (the dance floor went to Afterglow, 2026-12-25)
+  put('nlPodium',4.9,1.6);blk(4.9,1.6,2.5,2.5);use('nlpodium','The round stage',4.9,1.6,4.9,3.4,2.4,2.4,1);
+  const seat=(x,z,a,b)=>{put('nlChair',x,z,face(x,z,a,b));blk(x,z,.86,.86);},group=(x,z,A)=>{put('nlTable',x,z);blk(x,z,.56,.56);for(const a of A)seat(x+1.12*Math.sin(a),z+1.12*Math.cos(a),x,z);};
+  for(const [x,z] of [[2.7,3.0],[2.6,.4],[4.2,-1.0],[6.7,3.6]])seat(x,z,4.9,1.6);for(const [x,z] of [[2.0,1.7],[5.4,4.2]]){put('nlTable',x,z);blk(x,z,.56,.56);}use('nlseat','A chair at the round stage',6.7,3.6,6.0,4.6,.85,.85,1.1);
+  group(-10.4,-4.2,[-2.4,-.3,1.6]);group(-10.6,3.2,[-1.9,.3,2.4]);group(4.0,6.8,[-1.57,1.57,3.14]);group(-9.4,6.6,[-1.7,.2,1.9]);group(3.2,-3.9,[-1.9,.2,1.7]);
   for(const z of [-1.1,2.7]){F.set(11,z,'w').p('nlBooth',0,1.24);blk(9.72,z,2.42,3.25);}use('nlbooth','A VIP booth',9.7,2.7,7.95,2.7,2.3,3.2,1.2);use('nlbooth','A VIP booth',9.7,-1.1,7.95,-1.1,2.3,3.2,1.2);
-  F.hang('nlTruss',-4,-1.2,1.35);F.hang('nlBall',5,.9,1.75);for(const z of [-2.2,0,2.2])F.hang('nlPend',-16.6,z,3.6);
+  for(const [k,x,z,d,y] of [...HANG,...HANGV])art(k,x,z,d,y);
+  F.hang('nlTruss',-4,-1.2,1.35);for(const z of [-2.2,0,2.2])F.hang('nlPend',-16.6,z,3.6);
   // the Crown Room: a round stage of its own, three booths, bottle service
   put('nlPodium',15,3.4);blk(15,3.4,2.5,2.5);use('nlpodium','The small stage',15,3.4,13.2,3.4,2.4,2.4,1);F.set(15,-1,'s').p('nlBooth',0,1.24);blk(15,.28,3.25,2.42);F.set(19,3.4,'w').p('nlBooth',0,1.24);blk(17.72,3.4,2.42,3.25);F.set(16.4,8.5,'n').p('nlBooth',0,1.24);blk(16.4,7.22,3.25,2.42);
   use('nlbottle','Bottle service',16.4,7.2,14.2,6.6,3.2,2.3,1.2);F.set(11,1.6,'e').p('nlSign',0,.09,0,1.7);F.hang('nlPend',15,.4,1.9);F.hang('nlPend',17.6,3.4,1.9);F.hang('nlPend',16.4,7.2,1.9);
@@ -51,7 +62,7 @@ export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',f
   F.set(9,-13,'s').p('lbAward1',0,.10,0,1.0);put('xDesk',9,-10.6,0);put('xOChair',9,-11.6,0);blk(9,-10.9,1.95,1.9);use('nldesk',"Dion's desk",9,-10.6,9,-9.4,1.8,.9,1.2);for(const x of [8.2,9.8]){put('nlChair',x,-8.7,PI);blk(x,-8.7,.86,.86);}F.set(12.5,-11.8,'w').p('nlSafe',0,.4);blk(12.05,-11.8,.8,1.0);F.set(6.6,-7,'n').p('nlCams',0,.09,0,1.05);pot(6.0,-12.4);
   put('nlCount',15.8,-10);blk(15.8,-10,2.5,1.3);use('nlcount','The counting table',15.8,-10,15.8,-8.8,2.4,1.2,1.2);F.set(19,-10,'w').p('nlSafe',0,.4);blk(18.5,-10,.85,1.0);F.set(16,-13,'s').p('nlCrates',0,.42);blk(16,-12.55,1.45,.8);
   const w=walls(R,op);for(const q of w.walls)for(const o of q.open||[])if(o.kind!=='window'&&o.w>2.4)o.h=2.9;
-  return {name:'crown',title:'The Velvet Crown',cell:.25,floors:[{y:0,h:H,rooms:R,walls:w.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:w.lost,spawn:[0,11.4,0],door:[0,12.9,0,0,-.9],moves:(home,X,Z)=>show(home,X,Z)};}
+  const plan={name:'crown',title:'The Velvet Crown',cell:.25,floors:[{y:0,h:H,lamps:[[-4,4.3,1.6,46,13,'#ff9a78'],[-4,4.2,-4.2,30,10,'#ff7fa8'],[4.9,3.9,1.6,36,11,'#ffb27a'],[-15.6,3.6,-1.8,18,8,'#ffb468'],[-14.6,3.6,4.6,16,9,'#ff9a78'],[4.2,3.8,6.6,14,8,'#ff9a78'],[15,3.7,3.4,22,9,'#ff9a68'],[0,3.0,10.8,14,8,'#ffc9a0'],[14,2.9,10.7,12,8,'#ffc88a']],rooms:R,walls:w.walls,stairs:[],items:F.items,over:F.over,blocks:F.blocks,uses:F.uses}],lost:w.lost,spawn:[0,11.4,0],door:[0,12.9,0,0,-.9],moves:(home,X,Z)=>show(home,X,Z,plan)};return plan;}
 // ---------------------------------------------------------------- Lyman Records
 export function labelPlan(){const H=3.8,U=4.1,HU=3.42,W='#d9d2c6',DK='#23262b',o={trim:'#1d1d20',crown:false,door:'#2a2320'},R=(...a)=>({...r(...a.slice(0,8),a[8]||{}),...o}),fr=(fill,rail)=>({style:'frames',fill,rail,step:1.6});
   const st={x:7.7,z:7.6,dir:'n',w:1.4,to:1,steps:20,run:.25,rail:'r',tread:'floor:oak'},v0=st.z-5.05,v1=st.z-1.15,s0=st.x-.8,s1=st.x+.8;

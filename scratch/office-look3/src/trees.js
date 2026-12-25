@@ -84,6 +84,7 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
     s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>',`if(vKeep<1.&&${NOISE}>=vKeep)discard;
 #ifdef USE_MAP
       diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,vUv1),vBlend);
+      {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.66)*vec3(1.06,.98,.74),gr);}   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
   m.customProgramCacheKey=()=>'impostor'+(isDepth?'d':'');}
@@ -125,6 +126,12 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
   return {meshes,count:[...placed.values()].reduce((s,a)=>s+a.length/5,0)};}
 
 // ---- the whole trees round him. Every planted tree of a species that has one is known here; those within NEAR_R metres are drawn as the model
+// leaves: the green of real ones (olive, not neon), and the sun coming through them when he looks up into the crown
+const LEAF_TONE='{float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10));diffuseColor.rgb=mix(vec3(ly),diffuseColor.rgb,.66)*vec3(1.06,.98,.74);}',LEAF_SUN=`
+#if NUM_DIR_LIGHTS>0
+{float th=pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.5,1.35,.45)*directionalLights[0].color*th*.30;}
+#endif`;
+const leafy=f=>f.replace('#include <color_fragment>','#include <color_fragment>\n'+LEAF_TONE).replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+LEAF_SUN);
 const NEAR_R=30,MAX=26,WIND={value:0};
 export class NearTrees{
   constructor(scene,{areaOf=null,shadows=true,reach=1}={}){this.R=NEAR_R*reach;this.shadows=shadows;this.group=new THREE.Group();this.group.name='trees-near';this.group.userData.areaShared=true;scene.add(this.group);this.at=null;this.kinds=new Map();this.count=0;
@@ -137,7 +144,7 @@ export class NearTrees{
 vec4 mvPosition=modelMatrix*instanceMatrix*vec4(transformed,1.);{float h=max(0.,mvPosition.y-foot.y-1.5),t=uT+foot.x*.31+foot.z*.17;mvPosition.x+=(sin(t*.9)+.4*sin(t*2.3+mvPosition.y))*.0045*h;mvPosition.z+=cos(t*.7)*.0035*h;${leaf?'mvPosition.xyz+=normal*sin(uT*3.1+mvPosition.x*3.+mvPosition.z*2.)*.012;':''}}
 mvPosition=viewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
           s.fragmentShader='varying float vKeep;\n'+s.fragmentShader.replace('#include <map_fragment>',`if(vKeep>0.&&${NOISE}<vKeep)discard;\n#include <map_fragment>`);
-          if(leaf)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};   // a leaf is lit by which side of the crown it is on, not by which face is turned to him
+          if(leaf)s.fragmentShader=leafy(s.fragmentShader).replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};   // a leaf is lit by which side of the crown it is on, not by which face is turned to him
         m.customProgramCacheKey=()=>'whole-tree'+(leaf?'L':'');
         const q=new THREE.InstancedMesh(p.geo,m,MAX);q.count=0;q.visible=false;q.frustumCulled=false;q.castShadow=this.shadows;q.receiveShadow=true;q.name='near-'+name+'-'+m.name;q.userData.local=p.local;q.userData.noMerge=true;this.group.add(q);return q;});this.at=null;}).catch(e=>{console.warn('near tree',name,e&&e.message);});}
   drop(name,k){for(const m of k.parts){m.removeFromParent();m.dispose();m.material.dispose();}k.parts=null;k.p=null;unloadParts(NEAR_GLB(name));}

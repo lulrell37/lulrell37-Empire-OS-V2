@@ -24,7 +24,9 @@ export class Venues{
     // a fixed number of lamps for every building and floor (a different number makes every material compile again): they go to the biggest rooms
     for(const f of home.floors){for(const l of f.lights)l.removeFromParent();f.lights=[];}home.lights=[];
     while(lamps.length<LAMPS)lamps.push(new THREE.PointLight(0xfff0dc,0,10,1.6));const lg=new THREE.Group();lg.name='vn-lamps';for(const l of lamps)lg.add(l);home.root.add(lg);
-    const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
+    const area=r=>(r.x1-r.x0)*(r.z1-r.z0),aim=()=>{const f=home.floors[home.viewFloor],PL=plan.floors[home.viewFloor].lamps;
+      // a big dark room says where its light falls (plan.floors[].lamps: [x, height, z, strength, reach, colour]); the rest go to the biggest rooms as ever
+      if(PL){lamps.forEach((l,i)=>{const q=PL[i];if(!q){l.intensity=0;return;}l.position.set(VN.ox+q[0],f.y+q[1],VN.oz+q[2]);l.intensity=q[3]*FILL;l.distance=q[4];l.color.set(q[5]);});return;}for(const l of lamps)l.color.set(0xfff0dc);const R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>area(b)-area(a));
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=(r.lamp||(w*d>30?13:8))*.45*FILL;l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(VN.ox+(r.x0+r.x1)/2,f.y+(r.ch||f.h)-.35,VN.oz+(r.z0+r.z1)/2);});};
     const r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
     home.root.add(outside(VN.ox,VN.oz,Math.max(...plan.floors[0].rooms.map(r=>r.z1)),plan.apron));home.title=v.title;home.venue=id;homes.vn=home;home.refresh();

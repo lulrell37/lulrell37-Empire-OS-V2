@@ -25,7 +25,7 @@ F.Lazy.MAKE.update({
     'nroof': lambda: C.pbr('nt_roof', asset='Concrete034', tint=(.13, .13, .135), mix=.7, rough=.95, normal=.8),
     'nvinyl': lambda: flat('nt_vinyl', (.012, .012, .014), .22, coat=.7),
     'npink': lambda: glow('neon_rose', (1.0, .45, .72), (1.0, .10, .42), 3.4), 'nviolet': lambda: glow('neon_violet', (.78, .55, 1.0), (.42, .12, 1.0), 3.2),
-    'nboard': lambda: glow('crown_board', (.90, .85, .74), (1.0, .86, .62), .6),   # the letter boards: lit, dim enough to read
+    'nboard': lambda: glow('crown_board', (.90, .85, .74), (1.0, .80, .50), .34),   # the letter boards: lit, dim enough to read
     'ngold': lambda: glow('neon_gold', (1.0, .86, .55), (1.0, .60, .16), 3.2), 'nbulb': lambda: glow('lit_bulb', (1.0, .90, .70), (1.0, .72, .38), 3.0),
     'nroom': lambda: glow('hill_room', (.16, .12, .09), (1.0, .72, .42), .9),
 })
@@ -140,9 +140,8 @@ def poster(M, P, q, x, y, z, w, h, l1, l2, m='nplum', acc='ngold'):
     q(acc, (w - .1, .02, .02), (x, y - .075, z + h / 2 - .07), .003)
     q(acc, (w - .1, .02, .02), (x, y - .075, z - h / 2 + .07), .003)
     for k, t in enumerate(l1):
-        P.append(letters(t, w * .16, M['nbrass'], (x, y - .07, z + h * .2 - k * w * .22), depth=.012, bevel=.002, spacing=1.08))
+        P.append(letters(t, w * .17, M['ngold'], (x, y - .07, z + h * .2 - k * w * .22), depth=.012, bevel=.002, spacing=1.08))
     P.append(letters(l2, w * .075, M['lightbox'], (x, y - .07, z - h * .36), depth=.01, bevel=.001, spacing=1.25))
-    q('clear', (w, .008, h), (x, y - .1, z), 0)
 
 
 def crown():
@@ -151,44 +150,141 @@ def crown():
     M, P = F.Lazy(), []
     yf = -D / 2
     q = lambda m, s, l, b=.01, uv=1.0: ST.add(m, s, l, b, Matrix(), uv)
-    walls4(q, W, D, H, 'nbrick', 'nlimed', 1.1)
-    q('nroof', (W - .6, D - .6, .12), (0, 0, H - .3), 0, 2.0)
-    for sx, sy, x, y in ((.55, D, -W / 2 + .2, 0), (.55, D, W / 2 - .2, 0), (W + .15, .55, 0, D / 2 - .2)):
-        q('nlimed', (sx, sy, .16), (x, y, H + .08), .03)
-    # ---- the front: a tall black stone screen, stepped up to the middle, brass ribs, plum tile either side of the way in
-    way = [(0, 5.2, 0, 4.1)]
-    open_wall(q, 13.0, yf, 0, HF + 1.5, 'nstone', way, .7, .6)
+    # the shell and the front: an old picture palace in the target photo's stone (owner, 2026-12-25: "thats what everything should look like"): piers of
+    # rough blocks with a lamp down each, fluted stone up the tower, tall windows with velvet drawn across them, a stepped and carved top
+    import rstreet as RS
+    F.Lazy.MAKE.update({'ncurt': lambda: C.pbr('nt_velvet', asset='Fabric026', tint=(.22, .010, .035), mix=.86, rough=.9, normal=.9, emit=(1.0, .10, .06), emit_strength=.10), 'nvlit': lambda: glow('nt_velvet_lit', (.34, .05, .06), (1.0, .22, .12), .22)})
+    RS.R.seed(77)
+    G, cw, dp = 4.6, 1.45, 1.1
+    f, e_, w_, b_ = RS.W(M, P, (0, yf, 0), 0), RS.W(M, P, (W / 2, 0, 0), 90), RS.W(M, P, (-W / 2, 0, 0), -90), RS.W(M, P, (0, D / 2, 0), 180)
+    us = [6.35, 10.3, 14.25, W / 2 - cw / 2]
+    top, mid = HF - 1.6, HF + 1.5
+    def ashlar(w, a, c, z0, z1, y, d, m='col', bw=1.15, bh=.52):
+        """a wall laid in courses: every block its own piece of the stone, joints broken course to course"""
+        n = max(1, round((z1 - z0) / bh))
+        for k in range(n):
+            off = (k % 2) * .5
+            nb = max(1, round((c - a) / bw))
+            xs = [a] + [a + (c - a) * (i + off) / nb for i in range(1 - (k % 2), nb + 1) if a + .2 < a + (c - a) * (i + off) / nb < c - .2] + [c]
+            for u, v in zip(xs, xs[1:]):
+                w.b(m, (v - u - .012, d, (z1 - z0) / n - .012), ((u + v) / 2, y + d / 2 + RS.R.uniform(-.004, .004), z0 + (z1 - z0) * (k + .5) / n), .012, own=True)
+        w.b('dark', (c - a - .06, d * .6, z1 - z0), ((a + c) / 2, y + d * .55, (z0 + z1) / 2), 0)
+    def drape(w, u, wd, z0, h, y, full=True):
+        rg = [[(u + wd / 2 - wd * t, y + .05 * math.sin(t * wd * 21) + .02 * math.sin(t * wd * 9), z0 + h * k / 5) for t in [i / 60 for i in range(61)]] for k in range(6)]
+        o = C.loft('drape', rg, M['ncurt'], closed=False, uv=.6)
+        C.solidify(o, .01)
+        w.put(o)
+    def cornice(w, a, c, z, y=.16):
+        k = max(1, round((c - a) / 1.7))
+        for i in range(k):
+            x, qq = a + (c - a) * (i + .5) / k, (c - a) / k
+            w.b('pale', (qq - .01, .75, .24), (x, y, z + .12), .018, own=True)
+            for t in range(max(1, int(qq / .34))):       # dentils
+                w.b('pale', (.15, .16, .16), (x - qq / 2 + .17 + t * .34, y - .42, z + .13), .012, own=True)
+            w.b('pale', (qq - .01, 1.02, .12), (x, y - .05, z + .30), .018, own=True)
+            w.b('col', (qq - .01, .35, .62), (x, y + .14, z + .67), .01, own=True)
+            w.b('pale', (qq - .01, .48, .09), (x, y + .14, z + 1.025), .01, own=True)
     for s in (-1, 1):
-        q('nstone', (4.4, .52, HF + .5), (s * 8.7, yf + .27, (HF + .5) / 2), .01, .7)
-        q('nplum', (8.1, .46, HF - 1.6), (s * 14.95, yf + .24, (HF - 1.6) / 2), 0, 1.3)
-        q('nstone', (8.1, .62, 1.0), (s * 14.95, yf + .2, .5), .015, .7)
-        for x, h in ((6.5, HF + 1.5), (10.9, HF + .5), (18.95, HF - 1.6)):
-            q('nbrass', (.10, .74, h + .1), (s * x, yf + .27, h / 2 + .05), .01)
-        for k in range(7):                       # ribs running up the shoulder, each a step shorter
-            h = HF + .1 - k * .42
-            q('nbronze', (.14, .22, h - 1.2), (s * (7.05 + k * .58), yf - .08, 1.2 + (h - 1.2) / 2), .02)
-            q('nviolet' if k % 2 else 'npink', (.03, .03, h - 1.4), (s * (7.34 + k * .58), yf - .01, 1.3 + (h - 1.4) / 2), .006)
-        for z in (1.1, HF - 1.7):
-            q('nbrass', (8.1, .12, .08), (s * 14.95, yf - .02, z), .008)
-        for i in range(4):                       # tall slots of smoked glass, a purple light washing up between them
-            x = s * (12.0 + i * 1.95)
-            q('nbronze', (1.0, .10, 5.4), (x, yf - .0, 4.7), .012)
-            q('nroom' if i % 2 else 'dark', (.84, .03, 5.24), (x, yf - .055, 4.7), 0)
-            q('clear', (.86, .012, 5.26), (x, yf - .075, 4.7), 0)
-            for k in range(5):
-                q('nbrass', (.86, .03, .03), (x, yf - .09, 2.6 + k * 1.05), .003)
-            if i < 3:
-                q('nviolet', (.5, .10, .06), (x + s * .97, yf - .16, 1.32), .01)
-        poster(M, P, q, s * 4.35, yf - .10, 2.15, 1.5, 2.3, ['THE', 'CROWN', 'ROOM'] if s < 0 else ['LIVE', 'EVERY', 'NIGHT'], 'BOTTLES   BOOTHS   MUSIC' if s < 0 else 'DOORS AT NINE')
-    for z, w in ((HF + 1.5, 13.4), (HF + .5, 0)):
-        if w:
-            q('nbrass', (w, .85, .12), (0, yf + .3, z + .06), .02)
-        else:
-            for s in (-1, 1):
-                q('nbrass', (4.6, .72, .12), (s * 8.7, yf + .27, z + .06), .02)
+        for i, u in enumerate(us):
+            RS.column(f, s * u, cw, cw if i == 3 else dp, G)
+            RS.sconce(f, s * u, 3.3)
+        ashlar(f, *sorted((s * 2.68, s * (us[0] - cw / 2))), 0, 4.15, .30, .5)     # beside the door, behind the poster
+        for a, c in zip([us[0]] + us[1:], us[1:]):       # a bay: a deep window on a stone sill, velvet drawn behind the glass, a brass rail
+            m_, wd = s * (a + c) / 2, c - a - cw
+            f.b('plinth', (wd, .5, .62), (m_, dp - .25, .31), .015, own=True)
+            f.b('pale', (wd + .02, .62, .10), (m_, dp - .32, .67), .014, own=True)
+            z0, h, y = .74, 3.0, dp - .22
+            for e in (-1, 1):
+                f.b('nbrass', (.07, .13, h), (m_ + e * (wd / 2 - .035), y, z0 + h / 2), .008)
+                f.b('nbrass', (wd, .13, .07), (m_, y, z0 + h / 2 + e * (h / 2 - .035)), .008)
+            for e in (-1, 0, 1):
+                f.b('nbrass', (.035, .08, h - .1), (m_ + e * wd / 4, y, z0 + h / 2), .005)
+            f.b('nbrass', (wd, .08, .035), (m_, y, z0 + h * .74), .005)
+            f.b('dark', (wd, .02, h), (m_, y + .52, z0 + h / 2), 0)
+            drape(f, m_, wd - .04, z0, h, y + .30)
+            f.b('glz', (wd - .1, .012, h - .1), (m_, y + .01, z0 + h / 2), 0)
+            f.b('nbrass', (wd - .2, .03, .03), (m_, y + .17, z0 + .05), 0)
+            f.b('col', (wd, .4, G - .42 - z0 - h), (m_, dp - .2, (G - .42 + z0 + h) / 2), .01, own=True)
+            if a != us[0] or s < 0:
+                RS.awning(f, m_, wd + .34, 4.02, drop=.8, out=1.35)
+        RS_L = us[3] + cw / 2 - (us[0] - cw / 2)         # the beam over the piers and the ledge
+        x0 = us[0] - cw / 2
+        n = 6
+        for k in range(n):
+            x = s * (x0 + RS_L * (k + .5) / n)
+            f.b('col', (RS_L / n - .02, dp, .40), (x, dp / 2, G - .21), .018, own=True)
+            f.b('col', (RS_L / n - .012, .62, .16), (x, .12, G + .08), .015, own=True)
+            f.b('col', (RS_L / n - .012, .42, .11), (x, .10, G + .215), .02, own=True)
+        z = G + .27
+        for i, u in enumerate(us):                       # upstairs: fluted piers on their blocks
+            w2, hh = (cw - .25, top - z) if i else (cw, mid - z)
+            f.b('col', (w2, .8, .5), (s * u, .42, z + .25), .02, own=True)
+            for k in range(3):
+                f.b('col', (w2 - .06, .5, (hh - .9) / 3 - .02), (s * u, .52, z + .5 + (hh - .9) / 3 * (k + .5)), .014, own=True)
+                for t in range(5):
+                    f.b('col', ((w2 - .06) / 5 - .07, .16, (hh - .9) / 3 - .02), (s * (u - (w2 - .06) / 2 + (w2 - .06) * (t + .5) / 5), .22, z + .5 + (hh - .9) / 3 * (k + .5)), .03, own=True)
+            f.b('pale', (w2 + .06, .85, .36), (s * u, .42, z + hh - .20), .02, own=True)
+            for t in (-1, 0, 1):                         # a carved cap: three bosses
+                f.b('pale', (.2, .10, .2), (s * u + t * .3, -.02, z + hh - .20), .03, own=True, tilt=RY(45))
+        for a, c in zip(us, us[1:]):
+            m_, wd, z1 = s * (a + c) / 2, c - a - cw + .25, z + .62
+            f.b('col', (wd, .4, .52), (m_, .62, z + .27), .012, own=True)
+            f.b('pale', (wd + .1, .5, .10), (m_, .52, z + .57), .014, own=True)
+            h, y = top - z1 - .62, .70
+            f.b('pale', (wd, .5, .62), (m_, .60, top - .31), .014, own=True)
+            for t in range(5):                           # a carved fan over the window
+                f.b('pale', (.06, .06, .42), (m_ + (t - 2) * .16, .32, top - .32), .012, own=True, tilt=RY((t - 2) * 16))
+            f.b('dark', (wd, .02, h), (m_, y + .5, z1 + h / 2), 0)
+            drape(f, m_, wd - .02, z1, h, y + .28)
+            for e in (-1, 1):
+                f.b('nbrass', (.07, .12, h), (m_ + e * (wd / 2 - .035), y, z1 + h / 2), .006)
+                f.b('nbrass', (wd, .12, .07), (m_, y, z1 + h / 2 + e * (h / 2 - .035)), .006)
+                f.b('nbrass', (.035, .08, h), (m_ + e * wd / 6, y, z1 + h / 2), .005)
+            for t in (.34, .67):
+                f.b('nbrass', (wd, .08, .035), (m_, y, z1 + h * t), .005)
+            f.b('glz', (wd - .1, .012, h - .1), (m_, y + .01, z1 + h / 2), 0)
+            f.b('nbrass', (.3, .12, .09), (m_, .42, z1 + .04), .01)
+            f.b('spot', (.24, .08, .01), (m_, .42, z1 + .09), 0)
+        cornice(f, *sorted((s * (us[0] + cw / 2), s * W / 2)), top)
+        poster(M, P, q, s * 4.15, yf + .22, 2.15, 1.5, 2.3, ['THE', 'CROWN', 'ROOM'] if s < 0 else ['LIVE', 'EVERY', 'NIGHT'], 'BOTTLES   BOOTHS   MUSIC' if s < 0 else 'DOORS AT NINE')
+    ti = us[0] - cw / 2
+    for s in (-1, 1):                                    # over the door the wall starts above the lobby's mouth
+        ashlar(f, *sorted((s * 2.68, s * ti)), 4.15, 6.2, .30, .5)
+    ashlar(f, -2.68, 2.68, 4.15, 6.2, .30, .5)
+    ashlar(f, -ti, -ti + 1.0, 6.2, mid - .9, .30, .5)
+    ashlar(f, ti - 1.0, ti, 6.2, mid - .9, .30, .5)
+    ashlar(f, -ti, ti, mid - .9, mid, .30, .5, 'pale', 1.3, .9)
+    f.b('nplum', (ti * 2 - 2.0, .3, mid - 7.1), (0, .72, (mid - .9 + 6.2) / 2), 0)       # a panel of plum tile let into it behind the neon
     for s in (-1, 1):
-        q('nbrass', (8.3, .66, .12), (s * 14.95, yf + .24, HF - 1.54), .02)
-        q('nbrick', (.4, 4, HF - H), (s * 6.4, yf + 2.3, (HF + H) / 2), 0, 1.1)
+        f.b('nbrass', (.07, .3, mid - 7.1), (s * (ti - 1.03), .44, (mid - .9 + 6.2) / 2), .01)
+    for z in (6.22, mid - .93):
+        f.b('nbrass', (ti * 2 - 2.0, .3, .07), (0, .44, z), .01)
+    cornice(f, -us[0] - cw / 2 - .1, us[0] + cw / 2 + .1, mid, .20)
+    for k in range(9):                                   # the crest: a stepped stone fan on the tower's top
+        t = k - 4
+        f.b('pale', (.5, .42, 1.5 - abs(t) * .26), (t * .54, .34, mid + 1.05 + (1.5 - abs(t) * .26) / 2), .03, own=True)
+    for w, LL in ((e_, D), (w_, D), (b_, W)):            # the sides and the back: cast panels between piers, vents, pipes
+        n = 6 if LL == D else 8
+        for i in range(n):
+            x, qq = -LL / 2 + LL * (i + .5) / n, LL / n
+            for k in range(3):
+                w.b('cast', (qq - .02, .4, top / 3 - .02), (x, .22, top / 3 * (k + .5)), .012, own=True)
+            w.b('plinth', (qq - .02, .5, .5), (x, .18, .25), .02, own=True)
+            if i % 2:
+                w.b('galv', (1.3, .08, .7), (x, 0, 6.6), .01)
+                for k in range(8):
+                    w.b('dark', (1.2, .03, .03), (x, -.045, 6.32 + k * .08), 0, tilt=RX(30))
+        for i in range(n + 1):
+            w.b('col', (.7, .5, top - .5), (max(-LL / 2 + .36, min(LL / 2 - .36, -LL / 2 + LL * i / n)), .13, (top - .5) / 2 + .5), .02, own=True)
+        w.b('dark', (LL - .3, .1, top - .2), (0, .5, top / 2), 0)
+        cornice(w, -LL / 2, LL / 2, top)
+        w.put(RS.pipe(M, 'pale', [(LL / 2 - 1.4, -.10, .15), (LL / 2 - 1.4, -.10, top - .3)], .055))
+    q('nroof', (W - .6, D - 2.2, .12), (0, .9, top - .1), 0, 2.0)
+    for s in (-1, 1):
+        q('nroof', (W / 2 - 7.0, 1.7, .12), (s * (W / 4 + 3.3), yf + 1.1, top - .1), 0, 2.0)
+    q('col', (13.4, .4, mid - top + .4), (0, yf + 1.4, (mid + top) / 2), .01, .5)
+    for s in (-1, 1):
+        q('col', (.4, 1.4, mid - top + .4), (s * 6.7, yf + .8, (mid + top) / 2), .01, .5)
     # ---- the way in: a deep lobby mouth lined in plum tile and mirrored brass, three steps of light in the ceiling, bronze doors
     for s in (-1, 1):
         q('nplum', (.12, 2.0, 4.1), (s * 2.62, yf + 1.4, 2.05), 0, 1.2)
@@ -212,8 +308,8 @@ def crown():
         for z in (4.42, 5.84):
             q('nbrass', (sx + .06, sy + .06, .10), (x, y, z), .015)
     q('nboard', (8.7, .05, 1.06), (0, y1 - .08, 5.13), .004)
-    P.append(letters('THE VELVET CROWN', .56, M['nplum'], (0, y1 - .11, 5.24), depth=.02, bevel=.003, spacing=1.06))
-    P.append(letters('TONIGHT   LIVE ON THE MAIN STAGE   DOORS AT NINE', .19, M['nblack'], (0, y1 - .11, 4.80), depth=.012, bevel=.002, spacing=1.1))
+    P.append(letters('THE VELVET CROWN', .66, M['nblack'], (0, y1 - .11, 5.24), depth=.02, bevel=.003, spacing=1.06))
+    P.append(letters('TONIGHT   LIVE ON THE MAIN STAGE   DOORS AT NINE', .22, M['nblack'], (0, y1 - .11, 4.80), depth=.012, bevel=.002, spacing=1.1))
     for s in (-1, 1):
         T = Matrix.Translation((s * 4.79, yf - 1.7, 0)) @ RZ(90 * s)
         ST.add('nboard', (3.0, .05, 1.06), (0, 0, 5.13), .004, T)
@@ -230,10 +326,6 @@ def crown():
     # ---- the neon over it: the crown, and the name in script
     crown_neon(M, P, q, 0, yf - .34, 8.2, 4.2, 'ngold', True, .042)
     P.append(letters('Velvet Crown', .95, M['npink'], (0, yf - .30, 7.18), font=SCRIPT, depth=.05, bevel=.022, spacing=1.04))
-    for s in (-1, 1):
-        for k in range(3):
-            P.append(C.poly_tube('neon', [(s * 5.95, yf - .06, 6.3 + k * .16), (s * (4.6 - k * .35), yf - .06, 6.3 + k * .16)], .018, M['nviolet'], closed=False))
-        P.append(C.poly_tube('neon', [(s * 6.2, yf - .05, .4), (s * 6.2, yf - .05, HF + 1.1), (0, yf - .05, HF + 1.1)], .022, M['nviolet'], closed=False))
     # ---- the blade: eleven metres of sign on the corner
     bx = W / 2 - 1.6
     q('nblack', (.42, 1.9, 9.6), (bx, yf - 1.15, 8.2), .03)
@@ -264,7 +356,11 @@ def crown():
         P += F.planter(M, (s * 5.6, yf - .7, .1), .42, .7, seed=3 + s, m='nblack', tall=1.3)
     q('nwalnut', (.6, .45, 1.1), (2.55, yf - 1.9, .65), .02, .7)
     q('nbrass', (.66, .5, .04), (2.55, yf - 1.9, 1.22), .01)
-    q('nlimed', (W, 4.6, .1), (0, yf - 2.3, .045), .01, .7)
+    nx, ny = 25, 3
+    for i in range(nx):                                  # the pavement: worn slabs, each its own piece of the stone, sat a hair high or low
+        for j_ in range(ny):
+            f.b('cast', (W / nx - .012, 4.6 / ny - .012, .1), (-W / 2 + (i + .5) * W / nx, -4.6 + (j_ + .5) * 4.6 / ny, .055 + RS.R.uniform(-.003, .002)), .006, own=True)
+    f.b('dark', (W, 4.6, .08), (0, -2.3, .045), 0)
     # ---- sides, back and roof: brick bays, an alley door under a lamp, extract, plant, a skylight glowing violet, a fire stair
     for s in (-1, 1):
         for i in range(6):

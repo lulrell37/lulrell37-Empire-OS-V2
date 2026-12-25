@@ -3,14 +3,14 @@ export const VEH_GLB={
  "bus": {
   "url": "assets/models/vehicles/bus.glb",
   "lod": "assets/models/vehicles/bus_lod.glb",
-  "size": [2.78,3.146,12.074],
-  "tint": null,
+  "size": [3.08,3.359,12.548],
+  "tint": "#e4e3dc",
   "family": null,
-  "tris": 42740,
-  "lodTris": 9401,
+  "tris": 77488,
+  "lodTris": 17047,
   "axles": [
-   [0.5005,3.5819,0.5,1.0951,0.158],
-   [0.5005,-3.0181,0.5,1.0951,0.158]
+   [0.5005,3.3623,0.5,1.095,0.158],
+   [0.5005,-3.2378,0.5,1.095,0.158]
   ]
  },
  "f_ambulance_00": {

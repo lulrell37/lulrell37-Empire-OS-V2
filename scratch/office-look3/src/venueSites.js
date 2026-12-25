@@ -22,6 +22,9 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   // (world.js onLate) instead of being reserved first, so every other building in the city stays where it was
   {id:'crown',late:true,model:'nt_crown',name:'The Velvet Crown',title:'The Velvet Crown',area:'city',x:-78.5,y:.15,z:-75,yaw:0,clear:[[-6.6,13,6.6,24]],door:[0,13],go:[0,15.6],size:[3.4,3.2],lot:[0,1.2,38.6,28.4],
     lights:[[0,15.6,9,10],[-5.5,14.4,5,8],[5.5,14.4,5,8],[-14,14.6,6,6],[14,14.6,6,6]],blocks:[[0,0,19.1,13.1],...[-1,1].flatMap(s=>[[s*5.6,13.7,.5,.5],[s*1.75,15,.18,1.7]]),[2.7,14.9,.35,.3],[17.4,14.1,.3,1.0]]},
+  // Afterglow, the nightclub (2026-12-25: the club and the strip club are two places; tools/city/glow.py, inside glowIn.js)
+  {id:'glow',late:true,model:'nt_glow',name:'Afterglow',title:'Afterglow',area:'city',x:-84,y:.15,z:24,yaw:.262,clear:[[-9,13,9,24]],door:[0,13.2],go:[0,15.8],size:[3.6,3.2],lot:[0,1.6,38,29.4],
+    lights:[[0,15.4,8,10],[-7.4,15.2,5,8],[7.4,15.2,5,8],[-14.8,15.2,5,7],[14.8,15.2,5,7]],blocks:[[0,0,18.1,13.1],...[-1,1].flatMap(s=>[-.5,-2,-3.6].map(y=>[s*1.75,13-y,.17,.17])),[2.55,14.2,.32,.26],[6.15,14.75,2.7,.17],...[-16.2,-11.6,11.6,16.2].map(q=>[q,16.9,.13,.13])]},
   {id:'label',late:true,model:'nt_label',name:'Lyman Records',title:'Lyman Records',area:'city',x:75,y:.15,z:21,yaw:Math.PI,clear:[[-4.5,9,4.5,18]],door:[0,9],go:[0,11.4],size:[2.8,3],lot:[0,.8,30.8,19.6],
     lights:[[0,10.8,8,9],[-10,10,6,6],[10,10,6,6]],blocks:[[0,0,15.1,9.1],...[-3,3].map(q=>[q,9.75,.5,.5])]},
   // the schools, on the south side of School Lane, their fronts to it (2026-12-22; tools/city/schools.py). `props` = what stands on their
@@ -77,3 +80,9 @@ export function blockTurned(nav,it){for(const [bx,bz,hw,hd] of it.obb){const [x,
 export function venueLights(){return VENUES.flatMap(v=>(v.lights||[[-2.9,11.2,5,7],[2.9,11.2,5,7]]).map(([a,b,r,k])=>{const [x,z]=venueAt(v,a,b);return {x,y:(v.y||0)+.05,z,r,k};}));}
 // is this kerb spot in the way of a building's doors or drive? (world.js: palms and lamps skip it)
 export const inWay=(x,z,m=0)=>VENUES.some(v=>(v.clear||[]).some(([x0,z0,x1,z1])=>{const c=Math.cos(v.yaw),s=Math.sin(v.yaw),dx=x-v.x,dz=z-v.z,a=dx*c-dz*s,b=dx*s+dz*c;return a>x0-m&&a<x1+m&&b>z0-m&&b<z1+m;}));
+
+// the clubs' own lamps after dark, exact (lampLight.js): one down each stone pier, the canopy's spots, the glow of the signs. In the building's own metres [x, height, z, strength, reach, colour]
+const SPOT=[1,.74,.44],ON={crown:[...[-18.27,-14.25,-10.3,-6.35,6.35,10.3,14.25,18.27].map(x=>[x,3.05,13.62,3.4,4.4,SPOT]),...[-3,0,3].flatMap(x=>[13.9,15.6].map(z=>[x,4.0,z,6,6.5,SPOT])),[0,9.2,14.6,14,11,[1,.62,.24]],[0,7.4,14.4,8,7,[1,.24,.5]],[17.4,8.2,15.6,9,9,[1,.55,.3]],
+  ...[-16.3,-12.3,-8.3,8.3,12.3,16.3].flatMap(x=>[[x,2.4,13.7,1.8,4,[1,.42,.26]],[x,5.9,13.75,2.4,4.4,SPOT]])],
+  glow:[...[-17.27,-12.34,-7.41,-2.47,2.47,7.41,12.34,17.27].map(x=>[x,3.05,13.62,3.4,4.4,SPOT]),[-1.5,4.0,14.6,6,6,SPOT],[1.5,4.0,14.6,6,6,SPOT],[0,4.0,15.7,6,6.5,SPOT],[0,8.2,15.2,20,15,[1,.42,.30]],[0,6.3,14.6,8,8,[1,.22,.5]],[-7.4,2.2,13.9,3,5,[1,.5,.28]],[7.4,2.2,13.9,3,5,[1,.5,.28]],...[-14.8,-9.9,9.9,14.8].map(x=>[x,2.4,13.6,2.2,4.5,[1,.6,.34]]),[17.4,8,15,8,8,[.9,.34,.7]],...[-14.8,-9.9,9.9,14.8].map(x=>[x,5.7,13.7,2.4,4.4,SPOT])]};
+export const clubLamps=()=>Object.entries(ON).flatMap(([id,L])=>{const v=venue(id);return L.map(([x,y,z,i,R,c])=>{const [a,b]=venueAt(v,x,z);return {p:[a,v.y+y,b],i,R,c};});});

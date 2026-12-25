@@ -22,6 +22,47 @@ F.Lazy.MAKE.update({
     'oak': lambda: C.pbr('mall_oak', asset='Wood049', tint=(0.62, 0.43, 0.25), mix=0.5, rough=0.5, normal=0.6),
     'nook': lambda: C.pbr('mall_window_back', color=(0.55, 0.47, 0.37), rough=0.9, emit=(1.0, 0.8, 0.55), emit_strength=0.35),
 })
+# the target photo's materials (owner, 2026-12-25: "thats what everything should look like"): East Avenue's scanned stone for the trim and the store, brick
+# that shows its scan, plain dark canvas on the awnings, rooms you can see into behind the glass
+import rstreet as RS
+F.Lazy.MAKE.update({
+    'lime': RS.con('rs_wall_pale', 'rs_pale', normal=0.9), 'lime_b': RS.con('rs_wall_col', 'rs_col', normal=1.0), 'granite': F.Lazy.MAKE['plinth'],
+    'mbrick': lambda: C.pbr('mall_brick', asset='Bricks101', tint=(0.27, 0.125, 0.085), mix=0.42, rough=0.88, normal=1.5, size=2048, nsize=2048),
+    'mbuff': lambda: C.pbr('mall_buff', asset='Bricks101', tint=(0.42, 0.33, 0.235), mix=0.55, rough=0.88, normal=1.5, size=2048, nsize=2048),
+    'cv_g': F.Lazy.MAKE['canvas'], 'cv_k': lambda: C.pbr('canvas_mall_black', asset='Fabric026', tint=(0.03, 0.032, 0.036), mix=0.94, rough=0.88, normal=0.7),
+    'cv_r': lambda: C.pbr('canvas_mall_wine', asset='Fabric026', tint=(0.16, 0.022, 0.026), mix=0.94, rough=0.88, normal=0.7),
+})
+CANVAS = {'cl_plum': 'cv_r', 'flagblue': 'cv_k', 'cloth_teal': 'cv_g', 'cloth_red': 'cv_r', 'cl_green': 'cv_g'}
+_b, _rr = Wall.b, random.Random(5)
+
+
+def own_b(s, m, size, loc, bev=0.012, segs=1, uv=0.45, tilt=None):
+    """every block its own piece of the stone scan, so no two are alike"""
+    n = len(ST.by[m][2]) if m in ST.by else 0
+    _b(s, m, size, loc, bev, segs, 2.6 if m in ('lime', 'lime_b') else 1.6 if m == 'granite' else uv, tilt)
+    if m in ('lime', 'lime_b', 'granite'):
+        u, a, b = ST.by[m][2], _rr.random(), _rr.random()
+        for i in range(n, len(u)):
+            u[i] = (u[i][0] + a, u[i][1] + b)
+
+
+Wall.b = own_b
+
+
+def pane(w, u, y, z0, z1, wd, lit=0.6):
+    """behind a window: one room of East Avenue's picture, lit or dark"""
+    m, cell = ('roomlit' if _rr.random() < lit else 'room'), _rr.randrange(8)
+    o, rz = w.frame
+    T = Matrix.Translation(Vector(o)) @ RZ(rz)
+    v, f, uv = ST.by.setdefault(m, ([], [], []))
+    n = len(v)
+    for a, b in ((-1, 0), (1, 0), (1, 1), (-1, 1)):
+        v.append(T @ Vector((u + a * wd / 2, y, z1 if b else z0)))
+    f.append([n, n + 1, n + 2, n + 3])
+    cx, cy, e = cell % 4, cell // 4, .004
+    uv.extend([((cx + (e if a == 0 else 1 - e)) / 4, (cy + (e if b == 0 else 1 - e)) / 2) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
+
+
 HW, YF, YB, YD = 30.0, -20.0, 22.0, 7.0          # half width, the wings' front, the back, where the department store starts
 H2, TOP, VR, SPR = 5.2, 10.4, 7.0, 10.6           # upper floor, wing parapet, the vault's radius and the height it springs from
 VY0, VY1 = -23.5, 7.0
@@ -33,7 +74,7 @@ def awning(M, P, x, y, z, w, m, out=1.5, drop=0.85):
     sw = w / n
     prof = [(0, 0), (0.35, -0.12), (0.7, -0.33), (1, -0.62)]
     for k in range(n):
-        mm = m if k % 2 == 0 else 'cloth_white'
+        mm = CANVAS.get(m, m)
         a, b = x - w / 2 + k * sw, x - w / 2 + (k + 1) * sw
         o = C.loft('aw', [[(q, y - out * t, z + drop * d / 0.62) for t, d in prof] for q in (a, b)], M[mm], closed=False)
         C.solidify(o, 0.012)
@@ -151,7 +192,7 @@ def wing(M, P, s, R):
         for q in (0.36, 0.72):
             w.b('bronze', (wd, 0.09, 0.04), (a, 0.2, z0 + (z1 - z0) * q), 0.006, 2)
         w.b('clear', (wd, 0.012, z1 - z0), (a, 0.2, (z0 + z1) / 2), 0)
-        w.b('winglow', (wd, 0.02, z1 - z0), (a, 0.62, (z0 + z1) / 2), 0)
+        pane(w, a, 0.42, z0, z1, wd)
         w.b('lime', (wd + 0.6, 0.4, 0.14), (a, 0.02, z0 - 0.07), 0.025, 2)
         soldier(w, a, wd + 0.2, z1 + 0.02, ('lime', 'lime_b'), h=0.36, key='lime')
         for q in (-1, 1):

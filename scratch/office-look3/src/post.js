@@ -21,9 +21,9 @@ export const GRADE={uniforms:{tDiffuse:{value:null},amount:{value:1},night:{valu
   fragmentShader:`uniform sampler2D tDiffuse;uniform float amount,night;uniform vec4 tile;varying vec2 vUv;
     void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;float l=dot(c,vec3(.2126,.7152,.0722));
       vec3 g=mix(vec3(l),c,1.14+.06*night);                                    // saturation
-      g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*(1.+night);                         // teal shadows (bluer at night)
+      g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*mix(.35,2.,night);                         // teal shadows (bluer at night)
       g+=vec3(.035,.012,-.025)*l*l*(1.-.6*night);                              // warm highlights
-      g=mix(g,g*g*(3.-2.*g),.18);                                              // S-curve
+      g=mix(g,g*g*(3.-2.*g),mix(.46,.18,night));                                              // S-curve
       vec2 v=tile.xy+vUv*tile.zw-.5;g*=1.-.28*dot(v,v)*(1.+night);                             // vignette (tile: the part of the whole picture being drawn, pictures rendered in pieces)
       gl_FragColor=vec4(mix(c,clamp(g,0.,1.),amount),t.a);}`};
 
@@ -66,9 +66,9 @@ vec4 outp(vec2 uv){vec4 o=texture2D(tDiffuse,uv);
   return o;}
 vec3 graded(vec2 uv,vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));
   vec3 g=mix(vec3(l),c,1.14+.06*night);
-  g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*(1.+night);
+  g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*mix(.35,2.,night);
   g+=vec3(.035,.012,-.025)*l*l*(1.-.6*night);
-  g=mix(g,g*g*(3.-2.*g),.18);
+  g=mix(g,g*g*(3.-2.*g),mix(.46,.18,night));
   vec2 v=tile.xy+uv*tile.zw-.5;g*=1.-.28*dot(v,v)*(1.+night);
   return mix(c,clamp(g,0.,1.),amount);}
 vec3 at(vec2 uv){return graded(uv,outp(uv).rgb);}

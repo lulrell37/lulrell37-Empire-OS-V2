@@ -10,7 +10,12 @@ const data=new Float32Array(W*H*4),tex=new THREE.DataTexture(data,W,H,THREE.RGBA
 tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;tex.clone=()=>tex;   // three clones a material's own values: these stay the one shared copy
 const K=new THREE.Vector4(0,0,0,0);K.clone=()=>K;const O=new THREE.Vector4(1,0,0,0);O.clone=()=>O;        // strength, the grid's corner x, z
 for(const id of ['physical','standard','lambert','phong','toon']){const s=THREE.ShaderLib[id];if(s)Object.assign(s.uniforms,{clT:{value:tex},clK:{value:K},clO:{value:O}});}
+// three r160 has getComponent on ordinary attributes only: packed ones (interleaved models: Alfred, Kate, Bruce) threw, and three of the ten guest bodies never came up
+if(!THREE.InterleavedBufferAttribute.prototype.getComponent){const G=['getX','getY','getZ','getW'];THREE.InterleavedBufferAttribute.prototype.getComponent=function(i,c){return this[G[c]](i);};}
 const C=THREE.ShaderChunk;
+// matte things stay matte: at a low angle three gives brick, cloth, skin and bark the full mirror edge of glass, lit by an open sky the street would hide.
+// It is what made everything look like plastic (2026-12-25, "i want the most realism"). Smooth paint, glass, wet road and metal keep theirs.
+{const L=C.lights_physical_fragment,k='material.specularF90 = 1.0;',i=L.lastIndexOf(k);if(i>0)C.lights_physical_fragment=L.slice(0,i+k.length)+'\nmaterial.specularF90=mix(1.,.22,smoothstep(.38,.85,roughnessFactor)*(1.-metalnessFactor));'+L.slice(i+k.length);else console.warn('matte edge not applied');}
 C.lights_pars_begin+=`
 uniform highp sampler2D clT;uniform highp vec4 clK;uniform vec4 clO;
 float clAO=1.,clIn=1.;
@@ -26,7 +31,7 @@ highp vec4 B=texelFetch(clT,at+ivec2(2,0),0);if(clW.x<B.x||clW.z<B.y||clW.x>B.z|
 if(!clRoom){clRoom=true;clIn=.40;   // the corners of the room get less of the soft light: the second nearest of wall, wall, floor or ceiling tells how deep in a corner this is
 vec3 e=vec3(min(clW.x-B.x,B.z-clW.x),min(clW.z-B.y,B.w-clW.z),min(clW.y-clI.w,clP.y+.04-clW.y))-vec3(.07,.07,0.);float m=max(min(e.x,e.y),min(max(e.x,e.y),e.z));clAO=mix(.46,1.,smoothstep(-.02,.85,m));}
 float c=d.y/sqrt(q);k=.10+.90*smoothstep(.52,.90,c);}
-clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=clI.rgb*(k*clK.x*w*w/(q+.35));
+clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=clI.rgb*(k*clK.x*w*w/(q+(clK.w>0.?.35:1.1)));
 RE_Direct(clL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 reflectedLight.indirectDiffuse+=clL.color*material.diffuseColor*.06;}}}
 if(clK.w>0.&&!clRoom)reflectedLight.directDiffuse*=clO.x;}}   // what the paving and the walls throw back

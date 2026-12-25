@@ -114,7 +114,8 @@ float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007
       .replace('#include <emissivemap_fragment>',`if(skQ.x>.02){vec3 n=normalize(wN),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
 float sh=skI.y<.5&&fS.x>-.5?1.:0.;vec4 k=wLook(skF,d,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z),sh,dx,dy);totalEmissiveRadiance+=k.rgb*skQ.x*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`)
       .replace('#include <envmap_physical_pars_fragment>','#include <envmap_physical_pars_fragment>')
-      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>');};
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>')
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(.7,.42,skQ.x);');};   // a street of towers mirrors other towers, not only open sky: they had washed out to white by day
   m.customProgramCacheKey=()=>'towerskin';return SK=m;}
 // the number a bay's room is drawn from, the same near and far: which wall it is on is told by the way it faces
 export const wallNo=(nx,nz)=>Math.floor(nx*2+nz*5+8.3);
