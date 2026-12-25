@@ -145,7 +145,7 @@ const FAMW={motorbike:5,compact:10,midsize:12,fullsize:6,luxury:4,coupe:4,hatch:
   suv:11,pickup:8,minivan:4,cargovan:3,limo:.4,ambulance:.5,boxtruck:2,stepvan:1.5,taxi:7,police:2.5};
 const PAINTS=['#b8322a','#1f4f99','#e6e6e6','#1a1a1c','#b8b9bc','#6c7279','#0f3b2e','#7a1420','#c9a227','#2b3f5c','#f2f0ea','#3a3a3d','#5b2a86','#e07b39','#9fb7c9','#2e2e30'];
 const ROTATE=12,FREE_EVERY=5;
-const hash01=k=>{let h=2166136261;for(let i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);return (h>>>0)/4294967296;};
+const hash01=k=>{let h=2166136261;for(let i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;return (h>>>0)/4294967296;};
 // the far LOD's one material: vertex colours from each part's material, paint parts (aPaint 1) take the car's own colour
 const farMat=(()=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.25,envMapIntensity:.8});m.name='car-far';
   m.onBeforeCompile=s=>{wheelShader(s);s.vertexShader='attribute float aPaint;\n'+s.vertexShader.replace('#include <color_vertex>',`#ifdef USE_COLOR

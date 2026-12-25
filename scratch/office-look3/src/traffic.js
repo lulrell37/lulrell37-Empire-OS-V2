@@ -25,7 +25,7 @@
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const len=a=>Math.hypot(a[0],a[1]);
 const _pa=[0,0],_pt=[0,0],_pq={x:0,z:0,yaw:0};
-const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};
 export const LIGHT={G:20,Y:3.5,AR:1.5};export const CYCLE=2*(LIGHT.G+LIGHT.Y+LIGHT.AR);
 // city 12 m (owner, 2026-12-18: "make the traffic much more dense in the city"; was 24): about double the cars at rush hour. That density
 // jammed the grid until drivers avoid a backed-up road out (backedUp, choose) and change their mind after 6 s waiting at the line for room.

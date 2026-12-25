@@ -6601,6 +6601,166 @@
       ]
     ]
   },
+  "h_civitas": {
+    "file": "h_civitas.glb",
+    "lod": "h_civitas_lod.glb",
+    "size": [
+      2.055,
+      1.508,
+      4.791
+    ],
+    "triangles": 176333,
+    "lodTriangles": 38752,
+    "bytes": 4013908,
+    "lodBytes": 1169564,
+    "description": "Kitsune Civitas: family saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2c4c6e",
+    "family": "hero",
+    "name": "Civitas",
+    "maker": "Kitsune",
+    "wheels": [
+      [
+        0,
+        0.335,
+        1.51
+      ],
+      [
+        0,
+        0.335,
+        -1.33
+      ]
+    ]
+  },
+  "h_hachi": {
+    "file": "h_hachi.glb",
+    "lod": "h_hachi_lod.glb",
+    "size": [
+      1.684,
+      1.351,
+      4.212
+    ],
+    "triangles": 158522,
+    "lodTriangles": 34828,
+    "bytes": 3637664,
+    "lodBytes": 1062016,
+    "description": "Kitsune Hachi 86: eighties rear-drive coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#eceae2",
+    "family": "hero",
+    "name": "Hachi 86",
+    "maker": "Kitsune",
+    "wheels": [
+      [
+        0,
+        0.3,
+        1.28
+      ],
+      [
+        0,
+        0.3,
+        -1.14
+      ]
+    ]
+  },
+  "h_homestead": {
+    "file": "h_homestead.glb",
+    "lod": "h_homestead_lod.glb",
+    "size": [
+      2.217,
+      1.999,
+      6.122
+    ],
+    "triangles": 171357,
+    "lodTriangles": 37681,
+    "bytes": 3818884,
+    "lodBytes": 1127948,
+    "description": "Ridgeline Homestead: full-size crew-cab pickup",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7c1416",
+    "family": "hero",
+    "name": "Homestead",
+    "maker": "Ridgeline",
+    "wheels": [
+      [
+        0,
+        0.42,
+        1.97
+      ],
+      [
+        0,
+        0.42,
+        -1.75
+      ]
+    ]
+  },
+  "h_ion": {
+    "file": "h_ion.glb",
+    "lod": "h_ion_lod.glb",
+    "size": [
+      2.136,
+      1.488,
+      4.952
+    ],
+    "triangles": 167891,
+    "lodTriangles": 36899,
+    "bytes": 3838340,
+    "lodBytes": 1151600,
+    "description": "Volta Ion: electric fastback",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#dfe3e6",
+    "family": "hero",
+    "name": "Ion",
+    "maker": "Volta",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.59
+      ],
+      [
+        0,
+        0.36,
+        -1.41
+      ]
+    ]
+  },
+  "h_kaiser": {
+    "file": "h_kaiser.glb",
+    "lod": "h_kaiser_lod.glb",
+    "size": [
+      2.127,
+      1.488,
+      4.933
+    ],
+    "triangles": 194062,
+    "lodTriangles": 42639,
+    "bytes": 4469352,
+    "lodBytes": 1332396,
+    "description": "Halden Kaiser RS: twin-turbo sport saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#8d9296",
+    "family": "hero",
+    "name": "Kaiser RS",
+    "maker": "Halden",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.58
+      ],
+      [
+        0,
+        0.36,
+        -1.4
+      ]
+    ]
+  },
   "h_marauder": {
     "file": "h_marauder.glb",
     "lod": "h_marauder_lod.glb",
@@ -6630,6 +6790,70 @@
         0,
         0.345,
         -1.28
+      ]
+    ]
+  },
+  "h_pepper": {
+    "file": "h_pepper.glb",
+    "lod": "h_pepper_lod.glb",
+    "size": [
+      2.055,
+      1.508,
+      4.167
+    ],
+    "triangles": 172632,
+    "lodTriangles": 37939,
+    "bytes": 3949976,
+    "lodBytes": 1160400,
+    "description": "Kitsune Pepper R: hot hatch",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c81a22",
+    "family": "hero",
+    "name": "Pepper R",
+    "maker": "Kitsune",
+    "wheels": [
+      [
+        0,
+        0.335,
+        1.235
+      ],
+      [
+        0,
+        0.335,
+        -1.355
+      ]
+    ]
+  },
+  "h_serrano": {
+    "file": "h_serrano.glb",
+    "lod": "h_serrano_lod.glb",
+    "size": [
+      2.172,
+      1.328,
+      4.72
+    ],
+    "triangles": 167095,
+    "lodTriangles": 36686,
+    "bytes": 3912728,
+    "lodBytes": 1170600,
+    "description": "Corsario Serrano GT: front-engined grand tourer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#5d0f18",
+    "family": "hero",
+    "name": "Serrano GT",
+    "maker": "Corsario",
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.46
+      ],
+      [
+        0,
+        0.36,
+        -1.38
       ]
     ]
   },
@@ -6665,18 +6889,50 @@
       ]
     ]
   },
+  "h_summit": {
+    "file": "h_summit.glb",
+    "lod": "h_summit_lod.glb",
+    "size": [
+      2.199,
+      1.948,
+      5.512
+    ],
+    "triangles": 201974,
+    "lodTriangles": 44411,
+    "bytes": 4569212,
+    "lodBytes": 1308588,
+    "description": "Ridgeline Summit: seven-seat luxury SUV",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "hero",
+    "name": "Summit",
+    "maker": "Ridgeline",
+    "wheels": [
+      [
+        0,
+        0.41,
+        1.69
+      ],
+      [
+        0,
+        0.41,
+        -1.53
+      ]
+    ]
+  },
   "h_tempesta": {
     "file": "h_tempesta.glb",
     "lod": "h_tempesta_lod.glb",
     "size": [
-      2.379,
-      1.2,
-      4.647
+      2.199,
+      1.205,
+      4.641
     ],
-    "triangles": 174990,
-    "lodTriangles": 38421,
-    "bytes": 4058816,
-    "lodBytes": 1202248,
+    "triangles": 172864,
+    "lodTriangles": 37982,
+    "bytes": 4075584,
+    "lodBytes": 1245608,
     "description": "Corsario Tempesta: mid-engined supercar",
     "anchors": {},
     "paint": "paint_body",
@@ -6694,6 +6950,38 @@
         0,
         0.352,
         -1.38
+      ]
+    ]
+  },
+  "h_vandal": {
+    "file": "h_vandal.glb",
+    "lod": "h_vandal_lod.glb",
+    "size": [
+      2.181,
+      1.458,
+      5.001
+    ],
+    "triangles": 188990,
+    "lodTriangles": 41530,
+    "bytes": 4393456,
+    "lodBytes": 1356732,
+    "description": "Brawn Vandal SC: supercharged modern muscle",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d8451b",
+    "family": "hero",
+    "name": "Vandal SC",
+    "maker": "Brawn",
+    "wheels": [
+      [
+        0,
+        0.37,
+        1.53
+      ],
+      [
+        0,
+        0.37,
+        -1.43
       ]
     ]
   },

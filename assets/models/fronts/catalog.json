@@ -2701,6 +2701,27 @@
       ]
     }
   },
+  "ea_store": {
+    "file": "ea_store.glb",
+    "lod": "ea_store_lod.glb",
+    "size": [
+      23.04,
+      7.675,
+      31.95
+    ],
+    "triangles": 50764,
+    "lodTriangles": 11167,
+    "bytes": 2206060,
+    "lodBytes": 731016,
+    "description": "EMPIRE ARMS, a gun store and range",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "elementary": {
     "file": "elementary.glb",
     "lod": "elementary_lod.glb",
@@ -10371,6 +10392,71 @@
         0,
         0,
         0
+      ]
+    }
+  },
+  "po_heli": {
+    "file": "po_heli.glb",
+    "lod": "po_heli_lod.glb",
+    "size": [
+      2.435,
+      3.05,
+      9.95
+    ],
+    "triangles": 32344,
+    "lodTriangles": 7115,
+    "bytes": 1219684,
+    "lodBytes": 278408,
+    "description": "police helicopter (rotors separate)",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.001,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "po_rotor": {
+    "file": "po_rotor.glb",
+    "lod": "po_rotor_lod.glb",
+    "size": [
+      8.43,
+      0.459,
+      8.791
+    ],
+    "triangles": 1404,
+    "lodTriangles": 307,
+    "bytes": 148980,
+    "lodBytes": 32156,
+    "description": "main rotor",
+    "anchors": {
+      "origin": [
+        -0.8178,
+        0.2685,
+        0.45
+      ]
+    }
+  },
+  "po_tail": {
+    "file": "po_tail.glb",
+    "lod": "po_tail_lod.glb",
+    "size": [
+      0.136,
+      0.184,
+      0.99
+    ],
+    "triangles": 560,
+    "lodTriangles": 122,
+    "bytes": 117592,
+    "lodBytes": 22312,
+    "description": "tail rotor",
+    "anchors": {
+      "origin": [
+        -0.0075,
+        0.1138,
+        0.425
       ]
     }
   },
