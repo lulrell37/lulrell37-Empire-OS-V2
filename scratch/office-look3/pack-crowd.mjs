@@ -6,7 +6,7 @@ import {createRequire} from 'module';import fs from 'fs';
 const req=createRequire('/home/runner/workspace/.tools/gltf/package.json');
 const {NodeIO,Document}=req('@gltf-transform/core'),{ALL_EXTENSIONS}=req('@gltf-transform/extensions'),{MeshoptSimplifier}=req('meshoptimizer'),sharp=req('sharp');
 await MeshoptSimplifier.ready;
-export const WHO=['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven'];
+export const WHO=['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven','st_marcus','st_otis','st_ray','st_kenji','st_luis','st_walter','st_darnell','st_james','st_arjun','st_cruz','st_naomi','st_mei','st_claire','st_gloria','st_hannah','st_imani','st_rosa'];
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS),dir='../../assets/models/',T=256,GX=4,GY=2;fs.mkdirSync(dir+'crowd',{recursive:true});
 const s2=c=>c<=.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-.055;
 // how many triangles a part keeps

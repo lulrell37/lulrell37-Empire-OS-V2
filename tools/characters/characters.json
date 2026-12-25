@@ -1709,11 +1709,1372 @@
    }
   ]
  },
-  "wb_bruce": {"suitOf": "wm_bruce", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.055, 0.057, 0.064], "top": [0.1, 0.105, 0.115], "low": [0.075, 0.078, 0.085]}},
-  "wb_selina": {"suitOf": "wm_selina", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.03, 0.03, 0.034], "top": [0.045, 0.045, 0.05], "low": [0.045, 0.045, 0.05], "rough": 0.42}},
-  "wb_helena": {"suitOf": "wm_helena", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.06, 0.03, 0.085], "top": [0.12, 0.055, 0.18], "low": [0.05, 0.04, 0.065]}},
-  "wb_damian": {"suitOf": "wm_damian", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.12, 0.018, 0.02], "top": [0.34, 0.03, 0.035], "low": [0.03, 0.13, 0.055], "loose": 8}},
-  "wb_cass": {"suitOf": "wm_cass", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.035, 0.036, 0.042], "top": [0.06, 0.062, 0.075], "low": [0.05, 0.052, 0.06]}},
-  "wb_kate": {"suitOf": "wm_kate", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.11, 0.016, 0.02], "top": [0.06, 0.06, 0.07], "low": [0.05, 0.05, 0.057]}},
-  "wb_dick": {"suitOf": "wm_dick", "who": "gotham", "note": "the same person in the suit (tools/characters/suit.py)", "suit": {"boot": [0.03, 0.036, 0.055], "top": [0.05, 0.065, 0.11], "low": [0.045, 0.055, 0.085]}}
+ "wb_bruce": {
+  "suitOf": "wm_bruce",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.055,
+    0.057,
+    0.064
+   ],
+   "top": [
+    0.1,
+    0.105,
+    0.115
+   ],
+   "low": [
+    0.075,
+    0.078,
+    0.085
+   ]
+  }
+ },
+ "wb_selina": {
+  "suitOf": "wm_selina",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.03,
+    0.03,
+    0.034
+   ],
+   "top": [
+    0.045,
+    0.045,
+    0.05
+   ],
+   "low": [
+    0.045,
+    0.045,
+    0.05
+   ],
+   "rough": 0.42
+  }
+ },
+ "wb_helena": {
+  "suitOf": "wm_helena",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.06,
+    0.03,
+    0.085
+   ],
+   "top": [
+    0.12,
+    0.055,
+    0.18
+   ],
+   "low": [
+    0.05,
+    0.04,
+    0.065
+   ]
+  }
+ },
+ "wb_damian": {
+  "suitOf": "wm_damian",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.12,
+    0.018,
+    0.02
+   ],
+   "top": [
+    0.34,
+    0.03,
+    0.035
+   ],
+   "low": [
+    0.03,
+    0.13,
+    0.055
+   ],
+   "loose": 8
+  }
+ },
+ "wb_cass": {
+  "suitOf": "wm_cass",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.035,
+    0.036,
+    0.042
+   ],
+   "top": [
+    0.06,
+    0.062,
+    0.075
+   ],
+   "low": [
+    0.05,
+    0.052,
+    0.06
+   ]
+  }
+ },
+ "wb_kate": {
+  "suitOf": "wm_kate",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.11,
+    0.016,
+    0.02
+   ],
+   "top": [
+    0.06,
+    0.06,
+    0.07
+   ],
+   "low": [
+    0.05,
+    0.05,
+    0.057
+   ]
+  }
+ },
+ "wb_dick": {
+  "suitOf": "wm_dick",
+  "who": "gotham",
+  "note": "the same person in the suit (tools/characters/suit.py)",
+  "suit": {
+   "boot": [
+    0.03,
+    0.036,
+    0.055
+   ],
+   "top": [
+    0.05,
+    0.065,
+    0.11
+   ],
+   "low": [
+    0.045,
+    0.055,
+    0.085
+   ]
+  }
+ },
+ "st_marcus": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Marcus",
+  "note": "Marcus, about 30, short black hair, green jacket over jeans",
+  "macro": {
+   "gender": 1,
+   "age": 0.5,
+   "muscle": 0.68,
+   "weight": 0.48,
+   "height": 0.68,
+   "proportions": 0.7,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-oval": 0.5,
+   "nose/nose-width2-incr": 0.4,
+   "mouth/mouth-lowerlip-volume-incr": 0.4,
+   "chin/chin-width-incr": 0.3,
+   "cheek/l-cheek-bones-incr": 0.4,
+   "cheek/r-cheek-bones-incr": 0.4
+  },
+  "skin": "young_african_male",
+  "eyes": "brown",
+  "hair": "short01",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow001",
+  "clothes": [
+   {
+    "name": "male_casualsuit05",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes02",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   22,
+   19,
+   18
+  ]
+ },
+ "st_otis": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Otis",
+  "note": "Otis, mid fifties, bald, work overalls",
+  "macro": {
+   "gender": 1,
+   "age": 0.7,
+   "muscle": 0.62,
+   "weight": 0.72,
+   "height": 0.6,
+   "proportions": 0.5,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-square": 0.6,
+   "nose/nose-width1-incr": 0.3,
+   "nose/nose-volume-incr": 0.4,
+   "cheek/l-cheek-volume-incr": 0.6,
+   "cheek/r-cheek-volume-incr": 0.6,
+   "neck/neck-double-incr": 0.4,
+   "eyes/l-eye-bag-incr": 0.5,
+   "eyes/r-eye-bag-incr": 0.5,
+   "chin/chin-jaw-drop-incr": 0.3
+  },
+  "skin": "middleage_african_male",
+  "eyes": "brown",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow001",
+  "clothes": [
+   {
+    "name": "male_worksuit01",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes01",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0
+ },
+ "st_ray": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Ray",
+  "note": "Ray, late thirties, dark blond, blue shirt and jeans",
+  "macro": {
+   "gender": 1,
+   "age": 0.56,
+   "muscle": 0.6,
+   "weight": 0.5,
+   "height": 0.7,
+   "proportions": 0.65,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-rectangular": 0.6,
+   "nose/nose-hump-incr": 0.45,
+   "nose/nose-scale-vert-incr": 0.3,
+   "chin/chin-cleft-incr": 0.5,
+   "chin/chin-height-incr": 0.35,
+   "forehead/forehead-temple-decr": 0.3
+  },
+  "skin": "middleage_caucasian_male",
+  "eyes": "blue",
+  "hair": "short04",
+  "hairRough": 0.62,
+  "browTint": [
+   0.2,
+   0.14,
+   0.09
+  ],
+  "brows": "eyebrow004",
+  "clothes": [
+   {
+    "name": "male_casualsuit01",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes01",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   92,
+   70,
+   46
+  ]
+ },
+ "st_kenji": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Kenji",
+  "note": "Kenji, mid twenties, black hair, white T-shirt and jeans",
+  "macro": {
+   "gender": 1,
+   "age": 0.44,
+   "muscle": 0.5,
+   "weight": 0.4,
+   "height": 0.55,
+   "proportions": 0.65,
+   "african": 0,
+   "asian": 1,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-diamond": 0.5,
+   "cheek/l-cheek-bones-incr": 0.5,
+   "cheek/r-cheek-bones-incr": 0.5,
+   "nose/nose-point-width-decr": 0.3,
+   "chin/chin-triangle": 0.3
+  },
+  "skin": "young_asian_male",
+  "eyes": "brown",
+  "hair": "short02",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow004",
+  "clothes": [
+   {
+    "name": "male_casualsuit06",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "rect": [
+       0.198,
+       0.11,
+       0.3,
+       0.165
+      ]
+     },
+     {
+      "rect": [
+       0.445,
+       0.115,
+       0.625,
+       0.205
+      ]
+     },
+     {
+      "rect": [
+       0.73,
+       0.15,
+       0.755,
+       0.18
+      ]
+     }
+    ]
+   },
+   {
+    "name": "shoes05",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   22,
+   19,
+   18
+  ],
+  "skinTint": [
+   0.97,
+   0.87,
+   0.77
+  ]
+ },
+ "st_luis": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Luis",
+  "note": "Luis, forties, stocky, striped shirt and jeans",
+  "macro": {
+   "gender": 1,
+   "age": 0.62,
+   "muscle": 0.55,
+   "weight": 0.78,
+   "height": 0.42,
+   "proportions": 0.4,
+   "african": 0.1,
+   "asian": 0.25,
+   "caucasian": 0.65
+  },
+  "targets": {
+   "head/head-round": 0.7,
+   "nose/nose-width3-incr": 0.4,
+   "nose/nose-curve-convex": 0.4,
+   "cheek/l-cheek-volume-incr": 0.5,
+   "cheek/r-cheek-volume-incr": 0.5,
+   "neck/neck-double-incr": 0.3,
+   "mouth/mouth-scale-horiz-incr": 0.3
+  },
+  "skin": "middleage_caucasian_male",
+  "eyes": "brown",
+  "hair": "culturalibre_hair_02",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow009",
+  "clothes": [
+   {
+    "name": "male_casualsuit03",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes03",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   26,
+   21,
+   19
+  ],
+  "skinTint": [
+   0.84,
+   0.71,
+   0.6
+  ]
+ },
+ "st_walter": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Walter",
+  "note": "Walter, seventies, white hair, jumper and wool trousers",
+  "macro": {
+   "gender": 1,
+   "age": 0.86,
+   "muscle": 0.38,
+   "weight": 0.52,
+   "height": 0.5,
+   "proportions": 0.45,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "nose/nose-scale-vert-incr": 0.5,
+   "nose/nose-point-down": 0.4,
+   "nose/nose-width3-incr": 0.3,
+   "cheek/l-cheek-volume-decr": 0.4,
+   "cheek/r-cheek-volume-decr": 0.4,
+   "eyes/l-eye-bag-incr": 0.4,
+   "eyes/r-eye-bag-incr": 0.4
+  },
+  "skin": "old_caucasian_male",
+  "eyes": "bluegreen",
+  "hair": "short04",
+  "hairRough": 0.62,
+  "browTint": [
+   0.5,
+   0.48,
+   0.46
+  ],
+  "brows": "eyebrow012",
+  "clothes": [
+   {
+    "name": "toigo_fisherman_sweater",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       52,
+       62,
+       74
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_wool_pants",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       78,
+       70,
+       60
+      ]
+     }
+    ],
+    "waist": [
+     0.6,
+     0.53,
+     0.006
+    ]
+   },
+   {
+    "name": "shoes01",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   176,
+   172,
+   166
+  ]
+ },
+ "st_darnell": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Darnell",
+  "note": "Darnell, early twenties, afro, polo shirt",
+  "macro": {
+   "gender": 1,
+   "age": 0.42,
+   "muscle": 0.46,
+   "weight": 0.34,
+   "height": 0.78,
+   "proportions": 0.7,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-rectangular": 0.45,
+   "nose/nose-flaring-incr": 0.35,
+   "mouth/mouth-upperlip-volume-incr": 0.4,
+   "mouth/mouth-lowerlip-volume-incr": 0.5,
+   "cheek/l-cheek-bones-incr": 0.25,
+   "cheek/r-cheek-bones-incr": 0.25
+  },
+  "skin": "young_african_male",
+  "eyes": "brown",
+  "hair": "afro01",
+  "hairRough": 0.9,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow002",
+  "clothes": [
+   {
+    "name": "namuhekam_male_polo_shirt",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       150,
+       64,
+       40
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_wool_pants",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       54,
+       58,
+       68
+      ]
+     }
+    ],
+    "waist": [
+     0.6,
+     0.53,
+     0.006
+    ]
+   },
+   {
+    "name": "shoes05",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   24,
+   19,
+   17
+  ]
+ },
+ "st_naomi": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Naomi",
+  "note": "Naomi, late twenties, natural hair, tee and trousers",
+  "macro": {
+   "gender": 0,
+   "age": 0.48,
+   "muscle": 0.42,
+   "weight": 0.46,
+   "height": 0.5,
+   "proportions": 0.7,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-oval": 0.5,
+   "cheek/l-cheek-bones-incr": 0.4,
+   "cheek/r-cheek-bones-incr": 0.4,
+   "mouth/mouth-lowerlip-volume-incr": 0.4,
+   "eyes/l-eye-scale-incr": 0.2,
+   "eyes/r-eye-scale-incr": 0.2,
+   "nose/nose-width2-decr": 0.2
+  },
+  "skin": "young_african_female",
+  "eyes": "brown",
+  "hair": "afro01",
+  "hairRough": 0.9,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow010",
+  "clothes": [
+   {
+    "name": "toigo_basic_tucked_t-shirt",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       196,
+       150,
+       58
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_wool_pants",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       46,
+       50,
+       66
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_flats",
+    "rough": 0.55,
+    "recolor": [
+     {
+      "to": [
+       30,
+       26,
+       25
+      ]
+     }
+    ]
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   34,
+   24,
+   20
+  ]
+ },
+ "st_mei": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Mei",
+  "note": "Mei, thirties, black bob, jumper and trousers",
+  "macro": {
+   "gender": 0,
+   "age": 0.5,
+   "muscle": 0.36,
+   "weight": 0.38,
+   "height": 0.38,
+   "proportions": 0.6,
+   "african": 0,
+   "asian": 1,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-round": 0.35,
+   "cheek/l-cheek-bones-incr": 0.4,
+   "cheek/r-cheek-bones-incr": 0.4,
+   "nose/nose-scale-vert-decr": 0.3,
+   "chin/chin-width-decr": 0.4
+  },
+  "skin": "young_asian_female",
+  "eyes": "brown",
+  "hair": "toigo_blunt_bob",
+  "hairRough": 0.5,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow010",
+  "clothes": [
+   {
+    "name": "toigo_fisherman_sweater",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       186,
+       176,
+       160
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_wool_pants",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       38,
+       38,
+       42
+      ]
+     }
+    ],
+    "waist": [
+     0.6,
+     0.53,
+     0.006
+    ]
+   },
+   {
+    "name": "toigo_ballet_flats",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   22,
+   19,
+   18
+  ],
+  "skinTint": [
+   0.97,
+   0.88,
+   0.79
+  ]
+ },
+ "st_claire": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Claire",
+  "note": "Claire, forties, chestnut bob, blouse and skirt",
+  "macro": {
+   "gender": 0,
+   "age": 0.62,
+   "muscle": 0.4,
+   "weight": 0.5,
+   "height": 0.6,
+   "proportions": 0.6,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-rectangular": 0.35,
+   "nose/nose-hump-incr": 0.3,
+   "nose/nose-point-up": 0.2,
+   "chin/chin-height-incr": 0.2,
+   "cheek/l-cheek-bones-incr": 0.3,
+   "cheek/r-cheek-bones-incr": 0.3,
+   "mouth/mouth-scale-horiz-incr": 0.2
+  },
+  "skin": "middleage_caucasian_female",
+  "eyes": "green",
+  "hair": "toigo_inverted_bob",
+  "hairRough": 0.5,
+  "browTint": [
+   0.16,
+   0.09,
+   0.06
+  ],
+  "brows": "eyebrow005",
+  "clothes": [
+   {
+    "name": "female_elegantsuit01",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       104,
+       112,
+       112
+      ],
+      "contrast": 0.75
+     }
+    ]
+   },
+   {
+    "name": "toigo_flats",
+    "rough": 0.55,
+    "recolor": [
+     {
+      "to": [
+       34,
+       26,
+       24
+      ]
+     }
+    ]
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   84,
+   48,
+   30
+  ]
+ },
+ "st_gloria": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Gloria",
+  "note": "Gloria, late sixties, short silver afro, skirt suit",
+  "macro": {
+   "gender": 0,
+   "age": 0.82,
+   "muscle": 0.36,
+   "weight": 0.7,
+   "height": 0.4,
+   "proportions": 0.4,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-round": 0.5,
+   "cheek/l-cheek-volume-incr": 0.5,
+   "cheek/r-cheek-volume-incr": 0.5,
+   "nose/nose-width2-incr": 0.3,
+   "neck/neck-double-incr": 0.3,
+   "eyes/l-eye-bag-incr": 0.3,
+   "eyes/r-eye-bag-incr": 0.3
+  },
+  "skin": "old_african_female",
+  "eyes": "brown",
+  "hair": "afro01",
+  "hairRough": 0.9,
+  "browTint": [
+   0.2,
+   0.18,
+   0.17
+  ],
+  "brows": "eyebrow003",
+  "clothes": [
+   {
+    "name": "toigo_female_suit",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "grey": 150,
+      "to": [
+       62,
+       34,
+       48
+      ],
+      "contrast": 0.6,
+      "sat": 0.2
+     }
+    ]
+   },
+   {
+    "name": "toigo_flats",
+    "rough": 0.55,
+    "recolor": [
+     {
+      "to": [
+       40,
+       24,
+       30
+      ]
+     }
+    ]
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   128,
+   124,
+   120
+  ],
+  "skinTint": [
+   0.8,
+   0.92,
+   0.95
+  ]
+ },
+ "st_hannah": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Hannah",
+  "note": "Hannah, mid twenties, blonde ponytail, out for a run",
+  "macro": {
+   "gender": 0,
+   "age": 0.44,
+   "muscle": 0.62,
+   "weight": 0.36,
+   "height": 0.62,
+   "proportions": 0.75,
+   "african": 0,
+   "asian": 0,
+   "caucasian": 1
+  },
+  "targets": {
+   "head/head-oval": 0.4,
+   "nose/nose-point-up": 0.35,
+   "nose/nose-scale-horiz-decr": 0.3,
+   "cheek/l-cheek-volume-incr": 0.2,
+   "cheek/r-cheek-volume-incr": 0.2,
+   "chin/chin-width-decr": 0.2
+  },
+  "skin": "young_caucasian_female2",
+  "eyes": "blue",
+  "hair": "ponytail01",
+  "hairRough": 0.5,
+  "browTint": [
+   0.42,
+   0.29,
+   0.17
+  ],
+  "brows": "eyebrow008",
+  "clothes": [
+   {
+    "name": "female_sportsuit01",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "from": [
+       44,
+       92,
+       170
+      ],
+      "tol": 80,
+      "to": [
+       52,
+       112,
+       104
+      ]
+     }
+    ]
+   },
+   {
+    "name": "shoes05",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   128,
+   94,
+   58
+  ]
+ },
+ "st_imani": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Imani",
+  "note": "Imani, thirties, bun, plain shift dress",
+  "macro": {
+   "gender": 0,
+   "age": 0.54,
+   "muscle": 0.4,
+   "weight": 0.62,
+   "height": 0.55,
+   "proportions": 0.65,
+   "african": 0.8,
+   "asian": 0,
+   "caucasian": 0.2
+  },
+  "targets": {
+   "head/head-diamond": 0.3,
+   "cheek/l-cheek-bones-incr": 0.5,
+   "cheek/r-cheek-bones-incr": 0.5,
+   "mouth/mouth-upperlip-volume-incr": 0.3,
+   "nose/nose-width3-incr": 0.2,
+   "eyes/l-eye-corner2-up": 0.3,
+   "eyes/r-eye-corner2-up": 0.3
+  },
+  "skin": "young_african_female",
+  "eyes": "brown",
+  "hair": "rehmanpolanski_hair_bun_brown",
+  "hairRough": 0.6,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow011",
+  "clothes": [
+   {
+    "name": "toigo_shift_dress",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       30,
+       96,
+       92
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_ballet_flats",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   30,
+   22,
+   20
+  ]
+ },
+ "st_rosa": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Rosa",
+  "note": "Rosa, fifties, dark bob, trouser suit",
+  "macro": {
+   "gender": 0,
+   "age": 0.68,
+   "muscle": 0.36,
+   "weight": 0.62,
+   "height": 0.35,
+   "proportions": 0.5,
+   "african": 0,
+   "asian": 0.6,
+   "caucasian": 0.4
+  },
+  "targets": {
+   "head/head-square": 0.3,
+   "cheek/l-cheek-volume-incr": 0.35,
+   "cheek/r-cheek-volume-incr": 0.35,
+   "nose/nose-width2-incr": 0.25,
+   "mouth/mouth-scale-horiz-incr": 0.2,
+   "eyes/l-eye-bag-incr": 0.3,
+   "eyes/r-eye-bag-incr": 0.3
+  },
+  "skin": "middleage_asian_female",
+  "eyes": "brown",
+  "hair": "toigo_curled_under_bob",
+  "hairRough": 0.5,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow001",
+  "clothes": [
+   {
+    "name": "toigo_female_suit_2",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "from": [
+       200,
+       40,
+       200
+      ],
+      "tol": 140,
+      "to": [
+       44,
+       60,
+       92
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_flats",
+    "rough": 0.55,
+    "recolor": [
+     {
+      "to": [
+       28,
+       26,
+       28
+      ]
+     }
+    ]
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   36,
+   26,
+   23
+  ],
+  "skinTint": [
+   0.95,
+   0.85,
+   0.75
+  ]
+ },
+ "st_james": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: James",
+  "note": "James, late forties, close-cut grey hair, charcoal suit and tie",
+  "macro": {
+   "gender": 1,
+   "age": 0.64,
+   "muscle": 0.6,
+   "weight": 0.56,
+   "height": 0.68,
+   "proportions": 0.65,
+   "african": 1,
+   "asian": 0,
+   "caucasian": 0
+  },
+  "targets": {
+   "head/head-oval": 0.4,
+   "cheek/l-cheek-volume-decr": 0.3,
+   "cheek/r-cheek-volume-decr": 0.3,
+   "nose/nose-width1-incr": 0.3,
+   "chin/chin-height-incr": 0.3,
+   "mouth/mouth-laugh-lines-in": 0.3
+  },
+  "skin": "middleage_african_male",
+  "eyes": "brown",
+  "hair": "short01",
+  "hairRough": 0.62,
+  "browTint": [
+   0.09,
+   0.08,
+   0.08
+  ],
+  "brows": "eyebrow009",
+  "clothes": [
+   {
+    "name": "toigo_male_suit_tie_and_jacket",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes03",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   70,
+   68,
+   66
+  ]
+ },
+ "st_arjun": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Arjun",
+  "note": "Arjun, thirties, black hair, navy double-breasted suit",
+  "macro": {
+   "gender": 1,
+   "age": 0.52,
+   "muscle": 0.48,
+   "weight": 0.46,
+   "height": 0.55,
+   "proportions": 0.6,
+   "african": 0,
+   "asian": 0.35,
+   "caucasian": 0.65
+  },
+  "targets": {
+   "head/head-rectangular": 0.35,
+   "nose/nose-hump-incr": 0.3,
+   "nose/nose-point-width-incr": 0.3,
+   "eyes/l-eye-scale-incr": 0.2,
+   "eyes/r-eye-scale-incr": 0.2,
+   "cheek/l-cheek-bones-incr": 0.2,
+   "cheek/r-cheek-bones-incr": 0.2
+  },
+  "skin": "young_caucasian_male",
+  "eyes": "brown",
+  "hair": "short01",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow009",
+  "clothes": [
+   {
+    "name": "toigo_male_double-breasted_suit",
+    "bodyKeepX": 0.115,
+    "rough": 0.86
+   },
+   {
+    "name": "shoes01",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   22,
+   19,
+   18
+  ],
+  "skinTint": [
+   0.6,
+   0.46,
+   0.36
+  ]
+ },
+ "st_cruz": {
+  "photo": null,
+  "who": "street",
+  "name": "Street: Cruz",
+  "note": "Cruz, thirties, police officer, uniform shirt and trousers",
+  "macro": {
+   "gender": 1,
+   "age": 0.54,
+   "muscle": 0.78,
+   "weight": 0.5,
+   "height": 0.68,
+   "proportions": 0.75,
+   "african": 0.1,
+   "asian": 0.15,
+   "caucasian": 0.75
+  },
+  "targets": {
+   "head/head-square": 0.5,
+   "chin/chin-width-incr": 0.4,
+   "chin/chin-jaw-drop-incr": 0.2,
+   "nose/nose-width3-incr": 0.2
+  },
+  "skin": "young_caucasian_male2",
+  "eyes": "brown",
+  "hair": "short04",
+  "hairRough": 0.62,
+  "browTint": [
+   0.05,
+   0.035,
+   0.03
+  ],
+  "brows": "eyebrow004",
+  "clothes": [
+   {
+    "name": "namuhekam_male_polo_shirt",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       34,
+       44,
+       66
+      ]
+     }
+    ]
+   },
+   {
+    "name": "toigo_wool_pants",
+    "bodyKeepX": 0.115,
+    "rough": 0.86,
+    "recolor": [
+     {
+      "to": [
+       24,
+       28,
+       40
+      ]
+     }
+    ],
+    "waist": [
+     0.6,
+     0.53,
+     0.006
+    ]
+   },
+   {
+    "name": "shoes03",
+    "rough": 0.55
+   }
+  ],
+  "weights": "mh",
+  "folds": true,
+  "height": 1.0,
+  "hairColor": [
+   24,
+   20,
+   18
+  ],
+  "skinTint": [
+   0.8,
+   0.67,
+   0.56
+  ]
+ }
 }

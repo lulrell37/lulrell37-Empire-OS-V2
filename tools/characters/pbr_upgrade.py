@@ -183,7 +183,8 @@ def upgrade(path, force=False, out=None):
             shared[kind] = (add_image(js, views, kind + "_normal", n, quality=94), add_image(js, views, kind + "_rough", mr, quality=92))
         nt, rt = shared[kind]
         tr = {"KHR_texture_transform": {"scale": [FABRIC_REPEAT, FABRIC_REPEAT]}}
-        m["normalTexture"] = {"index": nt, "scale": 1.0, "extensions": json.loads(json.dumps(tr))}
+        if "normalTexture" not in m:   # a garment with its own folds (build_character.py fold_maps) keeps them
+            m["normalTexture"] = {"index": nt, "scale": 1.0, "extensions": json.loads(json.dumps(tr))}
         pmr["metallicRoughnessTexture"] = {"index": rt, "extensions": json.loads(json.dumps(tr))}
         for k in ("extensionsUsed",):
             if "KHR_texture_transform" not in js.setdefault(k, []): js[k].append("KHR_texture_transform")

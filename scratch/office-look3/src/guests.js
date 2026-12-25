@@ -2,7 +2,7 @@
 // clubs had four performers and two staff in them). The light bodies of the street crowd (crowdFar.js) baked once in the poses of a night out: one
 // draw a body, no skeletons, so sixty guests cost less than two of the full people. Nobody here is anybody he knows; staff and performers are full people.
 import * as THREE from 'three';
-import {bake,F} from './crowdFar.js';
+import {bake} from './crowdFar.js';
 const CLIPS=()=>[{k:'dance',n:28,pose:{moving:false,emote:'dance'}},{k:'cheer',n:16,pose:{moving:false,act:'cheer',actN:1},pre:1},{k:'talk',n:14,pose:{moving:false,talk:true},max:7},{k:'drink',n:14,pose:{moving:false,act:'drink',actN:2},pre:8},
   {k:'sit',n:6,pose:{moving:false,sit:true},pre:90,max:4},{k:'sittalk',n:14,pose:{moving:false,sit:true,sitAct:'sittalk',actN:3},max:7},{k:'drinksit',n:14,pose:{moving:false,sit:true,sitAct:'drinksit',actN:4}}];
 const MIX={dance:['dance','dance','dance','cheer'],stand:['talk','drink','talk'],sit:['sittalk','drinksit','sit','sittalk'],watch:['sit','drinksit','sit']};

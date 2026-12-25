@@ -33,6 +33,7 @@ export function setNear(n,f){const t=U.kNear.value;if(t&&n<1024&&t.image.data[n]
 const LOOK=`
 uniform float wNight;uniform mediump sampler2DArray wRooms;uniform mediump sampler2DArray wShops;
 float wOn=.46;   // how many are up of an evening
+float wCoat=0.;   // 1 = a coated curtain wall: the rooms are dim behind it and few blinds are down
 float wH(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 // where in the bay (0..1), the way of looking in room axes (right, up, in), the bay's own number, shop 1 / room 0
 vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
@@ -48,24 +49,28 @@ vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
  float day=mix(.16,.40,shop)*(1.-wNight),nite=wNight*mix(on*(.30+.42*h2),.46,shop)+wNight*.008;
  c=pow(c,vec3(1.22))*1.12;c*=day+nite;c*=mix(vec3(1.),mix(vec3(1.,.86,.66),vec3(.80,.92,1.),step(.86,h2)),wNight*(1.-shop)*.6);
  float near=0.;
- if(shop<.5){float half_=step(.5,q.x),b=wH(bay+vec3(7.,half_*3.,1.)),drop=b<.52?0.:b<.78?.26:b<.92?.52:1.;   // blinds: up, a third, half, down
+ if(shop<.5){float half_=step(.5,q.x),b=wH(bay+vec3(7.,half_*3.,1.))*(1.-.4*wCoat),drop=b<.52?0.:b<.78?.26:b<.92?.52:1.;   // blinds: up, a third, half, down
   float y=1.-q.y,edge=.08+drop*.72;if(drop>0.&&y<edge){float sl=fract(q.y*46.),w=fwidth(q.y*46.);float a=mix(smoothstep(0.,.25,sl)*(1.-smoothstep(.75,1.,sl)),.6,clamp(w*1.4,0.,1.));
-   vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.30+.24*a)*(1.-wNight)+wNight*on*(.10+.13*a)*vec3(1.,.72,.42)+.004);}}
- return vec4(c,near);}
+   vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.20+.17*a)*(1.-wNight)+wNight*on*(.10+.13*a)*vec3(1.,.72,.42)+.004);}}
+ c*=1.-.45*wCoat*(1.-wNight);return vec4(c,near);}
+// no two panes of a wall hang quite true: each mirrors its own bit of sky, bowed a little at the edges
+vec2 wHang(vec2 q,vec3 id){return (vec2(wH(id+3.1),wH(id+9.7))-.5)*vec2(.034,.026)+(q-.5)*vec2(.016,.012);}
 `;
 const FRONT='varying vec3 vWP;varying vec3 wN;varying vec3 wId;';
 // (merge.js draws them in one batch: there the room's number is the copy's colour and its turn is in the batch's own matrix. Until 2026-12-25 neither
 // was read, so most windows downtown looked at the wrong wall of the wrong room: plain grey glass)
 // kit panes: uv = the place in the bay, the instance colour = (place along the wall, floor, building number)
-function pane(shop){load();const m=new THREE.MeshStandardMaterial({color:0x07090b,roughness:.045,metalness:0,envMapIntensity:1.9});m.name=shop?'kit_shop':'kit_room';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
+const COAT=new THREE.Color(.19,.235,.265);   // what a coated pane throws back straight on
+function pane(shop,coat=false){load();const m=new THREE.MeshStandardMaterial(coat?{color:COAT,roughness:.04,metalness:1,envMapIntensity:1}:{color:0x07090b,roughness:.045,metalness:0,envMapIntensity:1.9});m.name=shop?'kit_shop':coat?'kit_coat':'kit_room';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;').replace('#include <color_vertex>','#if defined(USE_BATCHING)\nwId=batchTint();\n#elif defined(USE_INSTANCING_COLOR)\nwId=instanceColor;\n#else\nwId=vec3(1.);\n#endif')
       .replace('#include <begin_vertex>','wUv=uv;\n#if defined(USE_BATCHING)\nwN=mat3(modelMatrix)*mat3(batchingMatrix)*normal;\n#elif defined(USE_INSTANCING)\nwN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#else\nwN=mat3(modelMatrix)*normal;\n#endif\n#include <begin_vertex>');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec3 wId;varying vec2 wUv;'+LOOK).replace('#include <color_fragment>','')
       .replace('#include <emissivemap_fragment>',`{vec3 n=normalize(vec3(wN.x,0.,wN.z)),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
-vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);};
-  m.customProgramCacheKey=()=>'kitpane'+(shop?1:0);return m;}
-let P0,P1;export const roomPane=()=>P0||(P0=pane(false)),shopPane=()=>P1||(P1=pane(true));
+wCoat=${coat?'1.':'0.'};vec4 k=wLook(wUv,d,floor(wId+.5),${shop?'1.':'0.'},dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`);
+    if(coat)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`{vec3 n=normalize(vec3(wN.x,0.,wN.z));vec2 h=wHang(wUv,floor(wId+.5));normal=normalize(normal+(viewMatrix*vec4(vec3(n.z,0.,-n.x)*h.x+vec3(0.,h.y,0.),0.)).xyz);}`);};
+  m.customProgramCacheKey=()=>'kitpane'+(shop?1:0)+(coat?'c':'');return m;}
+let P0,P1,P2;export const roomPane=()=>P0||(P0=pane(false)),coatPane=()=>P2||(P2=pane(false,true)),shopPane=()=>P1||(P1=pane(true));
 // the windows of everything else (houses, the apartments, schools, the hospital, Gotham's blocks, the manor…): their models had one flat glowing
 // colour behind each pane. The room is told from where on the wall the glass is: 3 m wide, 3.6 m a floor, counted from the building's own foot. on = how many are lit of an evening
 export const ROOM_GLASS={lat_window:.7,hill_room:.8,hill_room_dark:.12,gt_lit:.95,gt_lit_cool:.95,uni_window_lit:.8,uni_pane_dim:.12,ap_lit:.85,wy_glass_lit:.8,term_glass_lit:.95};
@@ -95,7 +100,7 @@ export function skin(){if(SK)return SK;load();const m=new THREE.MeshStandardMate
   m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aS;attribute vec4 aF;attribute vec3 aAcc;attribute vec3 aTrim;varying vec3 vTrim;varying vec3 wN;varying vec2 wUv;varying vec3 vAcc;flat varying vec4 fS;flat varying vec4 fF;')
       .replace('#include <begin_vertex>','wUv=uv;wN=mat3(modelMatrix)*normal;vAcc=aAcc;vTrim=aTrim;fS=aS;fF=aF;\n#include <begin_vertex>');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec2 wUv;varying vec3 vAcc;varying vec3 vTrim;flat varying vec4 fS;flat varying vec4 fF;uniform mediump sampler2DArray kCol;uniform mediump sampler2DArray kNrm;uniform mediump sampler2DArray kRwp;uniform sampler2D kNear;'+LOOK+'\nvec3 skN,skR,skQ;vec2 skF;')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec2 wUv;varying vec3 vAcc;varying vec3 vTrim;flat varying vec4 fS;flat varying vec4 fF;uniform mediump sampler2DArray kCol;uniform mediump sampler2DArray kNrm;uniform mediump sampler2DArray kRwp;uniform sampler2D kNear;'+LOOK+'\nvec3 skN,skR,skQ;vec2 skF;float skG;')
       .replace('#include <color_fragment>',`
 vec2 skI=floor(wUv);skF=wUv-skI;if(fF.w>.5&&skI.y<floor(texelFetch(kNear,ivec2(int(fF.z+.5),0),0).r*255.+.5))discard;
 if(vWP.x>89.3&&vWP.x<92.2&&vWP.z>-86.6&&vWP.z<-63.4&&vWP.y<10.7)discard;   // his own tower's stone front stands here (realStreet.js)
@@ -108,14 +113,26 @@ for(int i=0;i<4;i++){vec2 o=i==0?vec2(.125,.375):i==1?vec2(-.375,.125):i==2?vec2
 float pb=texelFetch(kRwp,ivec3(ivec2(clamp(skF+px*o.x+py*o.y,0.,.9999)*pz),int(at.z)),0).b;pt+=.25*(pb<.33?mix(vec3(1.),vTrim,pb*3.):pb<.66?mix(vTrim,vAcc,pb*3.-1.):mix(vAcc,vColor,pb*3.-2.));}
 diffuseColor.rgb=kc*pt;
 
-float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007,.009,.011),gl);skQ=vec3(gl,skI);`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(skR.r,.05,skQ.x);')
-      .replace('#include <normal_fragment_maps>',`{vec3 n=normalize(wN),rt=vec3(n.z,0.,-n.x);vec3 b=normalize(vec3(skN.xy,max(skN.z,.15)));normal=normalize((viewMatrix*vec4(rt*b.x+vec3(0.,1.,0.)*b.y+n*b.z,0.)).xyz);}`)
+float gl=smoothstep(.4,.7,skR.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.007,.009,.011),gl);skQ=vec3(gl,skI);skG=step(${(LAYER.glass_bay-.5).toFixed(1)},fS.y)*gl*step(.5,skI.y+step(fS.x,-.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.235,.265),skG);`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(skR.r,.05,skQ.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=skG;')
+      .replace('#include <normal_fragment_maps>',`{vec3 n=normalize(wN),rt=vec3(n.z,0.,-n.x);vec3 b=normalize(vec3(skN.xy,max(skN.z,.15))+vec3(wHang(skF,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z))*skG,0.));normal=normalize((viewMatrix*vec4(rt*b.x+vec3(0.,1.,0.)*b.y+n*b.z,0.)).xyz);}`)
       .replace('#include <emissivemap_fragment>',`if(skQ.x>.02){vec3 n=normalize(wN),v=normalize(vWP-cameraPosition);vec3 d=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));
-float sh=skI.y<.5&&fS.x>-.5?1.:0.;vec4 k=wLook(skF,d,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z),sh,dx,dy);totalEmissiveRadiance+=k.rgb*skQ.x*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`)
+wCoat=skG;float sh=skI.y<.5&&fS.x>-.5?1.:0.;vec4 k=wLook(skF,d,vec3(skI.x+floor(n.x*2.+n.z*5.+8.3)*64.,skI.y,fF.z),sh,dx,dy);totalEmissiveRadiance+=k.rgb*skQ.x*(1.-.85*pow(1.-clamp(d.z,0.,1.),4.));}`)
       .replace('#include <envmap_physical_pars_fragment>','#include <envmap_physical_pars_fragment>')
       .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>')
-      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(.7,.42,skQ.x);');};   // a street of towers mirrors other towers, not only open sky: they had washed out to white by day
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=mix(mix(.7,.42,skQ.x),.85,skG);');};   // a street of towers mirrors other towers, not only open sky: they had washed out to white by day
   m.customProgramCacheKey=()=>'towerskin';return SK=m;}
+// Empire Tower's own wall (tower.js): uv = (bay, floor counted down from the office). Offices behind coated glass, and at every floor line the
+// dark back-painted band that hides the slab. Until 2026-12-25 it was one flat blue mirror
+export function towerGlass(){load();const m=new THREE.MeshStandardMaterial({color:COAT,roughness:.04,metalness:1});m.name='tower-glass';cutaway(m,{lot:true});const cut=m.onBeforeCompile;
+  m.onBeforeCompile=(s,r)=>{cut(s,r);Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec2 wUv;').replace('#include <begin_vertex>','wUv=uv;wN=mat3(modelMatrix)*normal;\n#include <begin_vertex>');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wN;varying vec2 wUv;'+LOOK+'\nvec2 tQ;vec3 tI,tV;float tB;')
+      .replace('#include <color_fragment>',`{vec3 n=normalize(wN),v=normalize(vWP-cameraPosition);tI=vec3(floor(wUv)+vec2(floor(n.x*2.+n.z*5.+8.3)*64.,0.),777.);tQ=fract(wUv);
+tV=vec3(dot(v,vec3(n.z,0.,-n.x)),v.y,-dot(v,n));float e=max(fwidth(wUv.y),1e-4);tB=max(1.-smoothstep(.17-e,.17+e,tQ.y),smoothstep(.93-e,.93+e,tQ.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.10,.115),tB);}`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.04,.12,tB);')
+      .replace('#include <normal_fragment_maps>','{vec3 n=normalize(wN);vec2 h=wHang(tQ,tI+vec3(0.,0.,step(.17,tQ.y)));normal=normalize((viewMatrix*vec4(n+vec3(n.z,0.,-n.x)*h.x+vec3(0.,h.y,0.),0.)).xyz);}')
+      .replace('#include <emissivemap_fragment>','wCoat=1.;wOn=.6;{vec4 k=wLook(tQ,tV,tI,0.,dFdx(wUv),dFdy(wUv));totalEmissiveRadiance+=k.rgb*(1.-tB)*(1.-.85*pow(1.-clamp(tV.z,0.,1.),4.));}');};
+  m.customProgramCacheKey=()=>'towerglass';return m;}
 // the number a bay's room is drawn from, the same near and far: which wall it is on is told by the way it faces
 export const wallNo=(nx,nz)=>Math.floor(nx*2+nz*5+8.3);

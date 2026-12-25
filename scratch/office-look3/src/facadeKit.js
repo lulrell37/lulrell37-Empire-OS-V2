@@ -10,7 +10,7 @@ import {share} from './matCache.js';
 import {Batch} from './util.js';
 import {behindFront} from './realStreet.js';
 import {shopOf,shopsOn,signAt,signGeo,signMat} from './shopSigns.js';
-import {LAYER,skin,setNear,roomPane,shopPane,wallNo} from './windows.js';
+import {LAYER,skin,setNear,roomPane,coatPane,shopPane,wallNo} from './windows.js';
 export const KIT_URL='assets/models/city/facade_kit2.glb';
 export const BAY=3.0,FLOOR=3.6,NEAR=60,HYST=10,OUT=.36,FINE=24,FINE_FLOORS=3;   // the kit's back (wall depth 0.3) stands 6 cm proud of the building's core
 export const KIT_FLOORS={glass:5,deco:8,brick:8,modern:8};   // modelled floors; above them the skin goes on in the same plane
@@ -33,7 +33,7 @@ export function loadKit(){return kitP||(kitP=gltfLoader(mgr).loadAsync(KIT_URL).
   g.scene.traverse(o=>{if(!o.isMesh)return;let n=o;while(n.parent&&n.parent!==g.scene)n=n.parent;const name=n.name||o.name;
     const geo=o.geometry,local=o.matrixWorld.clone();   // kept quantized; the node matrix goes into each instance
     for(const m of [].concat(o.material))if(m.map)m.map.colorSpace=THREE.SRGBColorSpace;
-    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():roomPane()):share(o.material);(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
+    const nm=o.material.name||'',pane=/^kit_(room|shop)/.exec(nm),mat=pane?(pane[1]==='shop'?shopPane():name.startsWith('glass')?coatPane():roomPane()):share(o.material);(out[name]||(out[name]=[])).push({geo,mat,local,key:PAINT(nm),pane:!!pane});});
   return out;}));}
 
 // a building's walls, tier by tier: which floors each shows and its four faces walked with the outside on their +z side

@@ -39,7 +39,7 @@ export function packCity(){const files=[];
   for(const d of Object.values(MARINE_GLB))for(const f of [d.url,d.lod,...tiny(d)]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/marine.py)');models.push(f);}
   // the river bridges (tools/city/bridge.py, Blender)
   // the light bodies of the street's people (pack-crowd.mjs)
-  for(const n of ['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven']){const f=`../../assets/models/crowd/${n}.glb`;if(!fs.existsSync(f))throw new Error('missing '+f+' (node pack-crowd.mjs)');models.push(f);}
+  for(const n of ['deandre','wm_bruce','wm_dick','wm_alfred','dina','elisa','resident1','resident2','resident4','wm_helena','wm_kate','haven','st_marcus','st_otis','st_ray','st_kenji','st_luis','st_walter','st_darnell','st_james','st_arjun','st_cruz','st_naomi','st_mei','st_claire','st_gloria','st_hannah','st_imani','st_rosa']){const f=`../../assets/models/crowd/${n}.glb`;if(!fs.existsSync(f))throw new Error('missing '+f+' (node pack-crowd.mjs)');models.push(f);}
   for(const d of Object.values(FRONTS_GLB))for(const f of [d.url,d.lod,d.imp].filter(Boolean)){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/city/fronts.py)');models.push(f);}
   // the Savage Land's animals (tools/creatures/dinos.py, Blender)
   for(const d of Object.values(CREATURE_GLB))for(const f of [d.url,d.lod]){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (export it with tools/creatures/dinos.py)');models.push(f);}

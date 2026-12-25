@@ -123,6 +123,8 @@ def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=N
             img.name = CID + "_" + img.name   # the game shares pictures by name: a dyed one must never stand in for the plain one, or another person's
             if alpha:
                 img.pack(); img.filepath_raw = "//" + img.name   # else the _lod copy, scaled down later, goes back to the undyed file on disk
+        folds = SPEC.get("folds") and mhmat and not alpha and "/clothes/" in mhmat
+        nrm = fold_maps(img, os.path.dirname(mhmat)) if folds else None
         if not alpha:
             j = os.path.join(bpy.app.tempdir, os.path.splitext(img.name)[0] + "_%d.jpg" % len(bpy.data.images))
             img.file_format = 'JPEG'; img.filepath_raw = j; img.save(); img.reload()
@@ -134,6 +136,10 @@ def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=N
             nt.links.new(src, mix.inputs[6]); mix.inputs[7].default_value = tint_c + (1,)
             src = mix.outputs[2]
         nt.links.new(src, bsdf.inputs["Base Color"])
+        if nrm:
+            ni = nt.nodes.new("ShaderNodeTexImage"); ni.image = nrm; ni.name = "folds"
+            nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.0
+            nt.links.new(ni.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
         if alpha:
             nt.links.new(tn.outputs["Alpha"], bsdf.inputs["Alpha"])
     else:
@@ -145,6 +151,36 @@ def make_material(name, mhmat, tint=None, alpha=False, rough=0.6, tex_override=N
     mat.use_backface_culling = not alpha
     return mat
 
+def _px(img):
+    import numpy as np
+    w, h = img.size; a = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(a); return a.reshape(h, w, 4)
+
+def fold_maps(img, folder):
+    # "folds": true  the garment's own folds, seams and pockets (2026-12-25). Many of the packs' garments come with a relief map and a
+    # shading map that were never used, so cloth was one flat colour. The shading goes into the colour itself (every copy of the body has
+    # it, the far ones too); the relief is a normal map on the full copy (export() takes it off the light one).
+    import numpy as np
+    fs = os.listdir(folder); pick = lambda *k: next((os.path.join(folder, f) for f in sorted(fs) if f.lower().endswith((".png", ".jpg")) and any(x in f.lower() for x in k)), None)
+    ao, no, bu = pick("_ao."), pick("norm"), pick("bump"); w, h = img.size; shade = np.ones((h, w), np.float32); out = None
+    def load(p, size=None):
+        i = bpy.data.images.load(p); i.colorspace_settings.name = 'Non-Color'
+        if tuple(i.size) != (size or (w, h)): i.scale(*(size or (w, h)))
+        a = _px(i)[..., :3].copy(); bpy.data.images.remove(i); return a
+    if ao:
+        shade *= np.clip(load(ao).mean(-1), .0, 1) ** .8 * .62 + .38
+    if no or bu:
+        if no: n = load(no) * 2 - 1
+        else:
+            g = load(bu).mean(-1); gy, gx = np.gradient(g); n = np.stack([-gx * 5, -gy * 5, np.ones_like(g)], -1)
+        blank = n[..., 2] < .15; n[blank] = (0, 0, 1)
+        n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4)
+        shade *= np.clip(1 - 1.1 * (1 - n[..., 2]), .55, 1)
+        out = bpy.data.images.new(os.path.splitext(img.name)[0] + "_folds", w, h, alpha=False); out.colorspace_settings.name = 'Non-Color'
+        a = np.ones((h, w, 4), np.float32); a[..., :3] = n * .5 + .5; out.pixels.foreach_set(a.ravel()); out.update()
+        p = os.path.join(bpy.app.tempdir, CID + "_" + out.name + ".png"); out.file_format = 'PNG'; out.filepath_raw = p; out.save(); out.name = CID + "_" + out.name
+    a = _px(img); a[..., :3] *= shade[..., None]; img.pixels.foreach_set(a.ravel()); img.update(); img.name = CID + "_" + img.name if not img.name.startswith(CID) else img.name
+    print("FOLDS", os.path.basename(folder), "shading" if ao else "", "relief" if out else ""); return out
+
 def recolor_image(img, rules):
     # "recolor": [{"from": [r,g,b], "tol": t, "to": [r,g,b]}, ...]  dyes one cloth of a garment (0-255 screen colours): every pixel within
     # `tol` of `from` takes the new colour and keeps its own light and dark, so the weave stays and the shirt, tie and buttons on the
@@ -153,6 +189,9 @@ def recolor_image(img, rules):
     w, h = img.size; px = np.empty(w * h * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(-1, 4)
     src = px[:, :3].copy(); lum = src @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
     for r in rules:
+        if "rect" in r:   # [x0, y0, x1, y1] from the top left, 0-1: painted over in the cloth around it (a printed logo)
+            g = px.reshape(h, w, 4); x0, y0, x1, y1 = [int(round(v * s)) for v, s in zip(r["rect"], (w, h, w, h))]; lo, hi = h - y1, h - y0
+            g[lo:hi, x0:x1, :3] = np.median(np.concatenate([g[lo:hi, max(0, x0 - 6):x0, :3].reshape(-1, 3), g[lo:hi, x1:x1 + 6, :3].reshape(-1, 3)]), 0); continue
         to = np.array(r["to"], dtype=np.float32) / 255
         if "grey" in r:   # every colourless pixel up to that brightness (flecked cloth), leaving the white shirt and the coloured tie
             m = (src.max(1) - src.min(1) < r.get("sat", 0.14)) & (lum < r["grey"] / 255)
@@ -555,6 +594,8 @@ def export(arm, parts, path, lod):
     for o in parts:
         o.select_set(True)
     if lod:
+        for m in bpy.data.materials:
+            for n in [n for n in (m.node_tree.nodes if m.node_tree else []) if n.type == 'NORMAL_MAP' or n.name == "folds"]: m.node_tree.nodes.remove(n)
         for img in bpy.data.images:
             if max(img.size) > 512:
                 r = 512 / max(img.size); img.scale(int(img.size[0]*r), int(img.size[1]*r))

@@ -26,6 +26,8 @@ export const BASES = {
   // the same seven in their suits (tools/characters/suit.py)
   wb_bruce: { name: 'Batman', sex: 'm', npc: true }, wb_selina: { name: 'Selina', sex: 'f', npc: true }, wb_helena: { name: 'Huntress', sex: 'f', npc: true }, wb_damian: { name: 'Robin', sex: 'm', child: true, npc: true },
   wb_cass: { name: 'Batgirl', sex: 'f', npc: true }, wb_kate: { name: 'Batwoman', sex: 'f', npc: true }, wb_dick: { name: 'Nightwing', sex: 'm', npc: true },
+  // the people of the street (tools/characters/street_cast.py)
+  st_marcus: { name: 'Marcus', sex: 'm', npc: true }, st_otis: { name: 'Otis', sex: 'm', npc: true }, st_ray: { name: 'Ray', sex: 'm', npc: true }, st_kenji: { name: 'Kenji', sex: 'm', npc: true }, st_luis: { name: 'Luis', sex: 'm', npc: true }, st_walter: { name: 'Walter', sex: 'm', npc: true }, st_darnell: { name: 'Darnell', sex: 'm', npc: true }, st_james: { name: 'James', sex: 'm', npc: true }, st_arjun: { name: 'Arjun', sex: 'm', npc: true }, st_cruz: { name: 'Cruz', sex: 'm', npc: true }, st_naomi: { name: 'Naomi', sex: 'f', npc: true }, st_mei: { name: 'Mei', sex: 'f', npc: true }, st_claire: { name: 'Claire', sex: 'f', npc: true }, st_gloria: { name: 'Gloria', sex: 'f', npc: true }, st_hannah: { name: 'Hannah', sex: 'f', npc: true }, st_imani: { name: 'Imani', sex: 'f', npc: true }, st_rosa: { name: 'Rosa', sex: 'f', npc: true },
   wm_dick: { name: 'Dick', sex: 'm', npc: true }, wm_kate: { name: 'Kate', sex: 'f', npc: true },
 };
 export const ANY_IDS = Object.keys(BASES), BASE_IDS = ANY_IDS.filter(k => !BASES[k].npc);
