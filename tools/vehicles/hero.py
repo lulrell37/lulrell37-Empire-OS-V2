@@ -20,6 +20,7 @@ import math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bpy
+from mathutils.interpolate import poly_3d_calc
 import bmesh
 import numpy as np
 from mathutils import Vector, Matrix
@@ -296,6 +297,39 @@ def cut(ob, cutters, keep=0.3):
     return ob
 
 
+def keep_shine(ob, hull, mats, deg=50):
+    """The cuts leave slivers and long thin triangles round every opening, and each shades its own way: dark steps along a wheel arch, blotches
+    on a wing. The skin takes the shading of the whole hull it was cut from (its vertex normals, read at each corner), so a reflection runs
+    straight over a cut's edge. The walls of the wells keep their own."""
+    me, H = ob.data, hull.data
+    H.calc_loop_triangles()
+    tr = BVHTree.FromPolygons([v.co for v in H.vertices], [t.vertices for t in H.loop_triangles])
+    vn, lt = [v.normal.copy() for v in H.vertices], H.loop_triangles
+    keep = {i for i, m in enumerate(me.materials) if m and m.name.split('.')[0] in mats}
+    lim, N = math.cos(math.radians(deg)), [Vector(n.vector) for n in me.corner_normals]
+    n = 0
+    for f in me.polygons:
+        if f.material_index not in keep:
+            continue
+        mid = tr.find_nearest(f.center)
+        if mid[0] is None or mid[3] > .004:
+            continue
+        for li in f.loop_indices:
+            p = me.vertices[me.loops[li].vertex_index].co
+            q, _, i, d = tr.find_nearest(p)
+            if q is None or d > .004:
+                continue
+            a, b, c = lt[i].vertices
+            w = poly_3d_calc([H.vertices[a].co, H.vertices[b].co, H.vertices[c].co], q)
+            m = (vn[a] * w[0] + vn[b] * w[1] + vn[c] * w[2])
+            if m.length > .1 and m.normalized().dot(f.normal) > lim:
+                N[li] = m.normalized()
+                n += 1
+    me.normals_split_custom_set(N)
+    me.update()
+    return n
+
+
 def turn(ob, m):
     ob.data.transform(m)
     ob.data.update()
@@ -404,7 +438,9 @@ class Car:
         self.top, self.bot = curve(s['top']), curve(s.get('bot', [(0, s['ride'] + .06), (.14, s['ride']), (.86, s['ride']), (1, s['ride'] + .1)]))
         self.wid = curve(s.get('wid', [(0, .9), (.16, .985), (.5, .965), (.8, 1.0), (1, .92)]))
         self.nose, self.tail = curve(s['nose']), curve(s['tail'])
-        self.flank = (curve if s.get('smooth') else runs)(s.get('flank', [(0, .075), (.18, .02), (.42, .0), (.68, .012), (.80, .0), (1, .055)]))
+        fl = s.get('flank', [(0, .075), (.18, .02), (.42, .0), (.68, .012), (.80, .0), (1, .055)])
+        fc, fr = curve(fl), runs(fl)          # pressed metal: soft between its lines, the lines themselves only just there
+        self.flank = fc if s.get('smooth') else (lambda c, q=(.55 if s.get('old') else .28): fc(c) * (1 - q) + fr(c) * q)
         R = s.get('round', .055)
         self.B = Hull(W, -L / 2, L / 2, 1.0 * s.get('bh', .62), R, self.body_at, n=(26, 92, 13), creases=[q for c, _ in s.get('flank', [(0, 0), (.18, 0), (.42, 0), (.68, 0), (.8, 0), (1, 0)])[1:-1] for q in (c - .018, c, c + .018)])
         c = s.get('cab')
@@ -499,8 +535,11 @@ class Car:
         if self.boot:
             cuts.append(B.plug('top', self.boot, .05, .3, M['trunk'], rings=6, taper=.95))
         self.hit = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+        whole = C.link(bpy.data.objects.new('whole', body.data.copy()))
         body = cut(body, cuts)
         C.smooth_by_angle(body, 38)
+        keep_shine(body, whole, {M['paint'].name.split('.')[0]})
+        bpy.data.objects.remove(whole)
         T.append(body)
         if self.boot:
             cx, cy = np.mean(np.array(self.boot), 0)
@@ -538,7 +577,9 @@ class Car:
     def windows(self):
         k = self.cab
         p = k.get('pillar', .075)
-        W = {'front': [soft(k.get('frontwin', [(-.9, .2), (.9, .2), (.85, .92), (-.85, .92)]), .1)]}
+        # behind a very raked screen the pillars are thin at the top: the two openings must not run into each other there
+        top = .77 if self.s.get('engine') == 'mid' else .85
+        W = {'front': [soft(k.get('frontwin', [(-.9, .2), (.9, .2), (top, .9 if top < .8 else .92), (-top, .9 if top < .8 else .92)]), .1)]}
         if k.get('back', True):
             W['rear'] = [soft(k.get('rearwin', [(-.82, .26), (.82, .26), (.77, .9), (-.77, .9)]), .12)]
         W['side'] = [soft(q, k.get('wsoft', .12)) for q in k['side']]
@@ -548,6 +589,7 @@ class Car:
         k, K, M, s = self.cab, self.K, self.M, self.s
         out = []
         shell = K.mesh('cabin', M['paint3'] if k.get('roof') == 'accent' else M['paint'])
+        whole = C.link(bpy.data.objects.new('whole', shell.data.copy()))
         w = .04
         inner = Hull(K.hw, K.y0, K.y1, K.h, K.r, lambda a, b, c: tuple(np.array(self.cab_at(a * .93, .04 + b * .92, -.6 + c * 1.5))), n=(12, 24, 8)).mesh('inner', M['dark'])
         W = self.windows()
@@ -561,6 +603,8 @@ class Car:
             yc = -self.L / 2 + k['open']
             shell = cut(shell, [C.apply_mods(C.rbox('roofoff', (3, 4, 2), (0, yc + 2, 1.5), M['rubber'], bev=0))], keep=.02)      # an open car keeps only its windscreen frame
         C.smooth_by_angle(shell, 38)
+        keep_shine(shell, whole, {(M['paint3'] if k.get('roof') == 'accent' else M['paint']).name.split('.')[0]})
+        bpy.data.objects.remove(whole)
         out.append(shell)
         for f, polys in W.items():
             if k.get('open') and f != 'front':

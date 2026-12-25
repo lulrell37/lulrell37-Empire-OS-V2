@@ -11,8 +11,8 @@ let r=await b.ev(`(()=>{const g=window.__game,B=g.build();for(let i=0;i<3;i++)g.
 ok(r.has,'build mode exists');ok(r.shown,'the Build button is there downtown too');
 await go('suburbs');
 r=await b.ev(`(()=>{const g=window.__game,B=g.build(),H=B.homes;for(let i=0;i<3;i++)g.step(.1);
-  const ds=H.placed.map(p=>p.design);let same=0;for(let i=1;i<ds.length;i++)if(ds[i]===ds[i-1])same++;
-  return {shown:B.btn.style.display!=='none',lots:H.lots.length,placed:H.placed.length,kinds:new Set(ds).size,same}})()`);
+  const mine=H.placed.filter(p=>!p.own&&!(p.l&&p.l.own)),ds=mine.map(p=>p.design);let same=0;for(let i=1;i<ds.length;i++)if(ds[i]===ds[i-1])same++;
+  return {shown:B.btn.style.display!=='none',lots:H.lots.length,placed:mine.length,kinds:new Set(ds).size,same}})()`);
 ok(r.shown,'Build button in the Suburbs');ok(r.lots>30&&r.placed===r.lots,`a home on every lot (${r.placed}/${r.lots})`);ok(r.kinds===9,`all 9 designs on the street (${r.kinds})`);ok(r.same===0,'no two neighbours in a row share a design');
 // the modelled homes: every design with a Blender model draws its copies as instances (LOD far, full model near)
 r=await b.ev(`(async()=>{const g=window.__game,H=g.build().homes;await H.glb.whenReady();for(let i=0;i<4;i++)g.step(.1);

@@ -23,7 +23,7 @@ export const ARMS_GLB={
  "c_helm": {
   "url": "assets/models/arms/c_helm.glb",
   "lod": "assets/models/arms/c_helm_lod.glb",
-  "size": [0.254,0.276,0.3],
+  "size": [0.245,0.263,0.29],
   "at": {}
  },
  "c_plate": {

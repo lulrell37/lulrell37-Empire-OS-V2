@@ -73,6 +73,8 @@ export function skyMaterial(){return new THREE.ShaderMaterial({side:THREE.BackSi
 // look test 2's office light: warm sun, blue-sky / warm-floor fill (night: its blue-violet values)
 const WARM=new THREE.Color(0xfff1d6),FILL_SKY=new THREE.Color(0xbcd6ff),FILL_GND=new THREE.Color(0x8a7a68),NIGHT_SKY=new THREE.Color(0x2a3a66),NIGHT_GND=new THREE.Color(0x1a1420);
 const ROOM_SUN=1.05,ROOM_C=new THREE.Color(1,.90,.76);
+// a soft round flake
+let FLAKE=null;const flake=()=>{if(FLAKE)return FLAKE;const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.75)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return FLAKE=new THREE.CanvasTexture(c);};
 export class Sky{
   constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=etHour();this.auto=true;this.real=true;this.speed=.04; // real: Eastern time now; auto without real (?t / tests): game hours per real second
     this.wx={cloud:0,rain:0,snow:0,fog:0,storm:0,label:'',temp:null};this.outdoor=true;this.flash=0;this.fetchWeather();setInterval(()=>this.fetchWeather(),15*60e3);
@@ -162,15 +164,19 @@ export class Sky{
     if(!this.outdoor||this.under||amt<=0){if(this.precip)this.precip.visible=false;return;}
     const snow=w.snow>w.rain,N=Math.round((this.mobile?1800:4200)*amt);
     if(!this.precip||this.precip.userData.snow!==snow||this.precip.userData.n!==N){if(this.precip){this.scene.remove(this.precip);this.precip.geometry.dispose();this.precip.material.dispose();}
-      const g=new THREE.BufferGeometry(),pos=new Float32Array(N*(snow?3:6)),R=rng(9);
-      for(let i=0;i<N;i++){const x=(R()-.5)*70,y=R()*40,z=(R()-.5)*70;if(snow)pos.set([x,y,z],i*3);else pos.set([x,y,z,x,y-.7,z],i*6);}
-      g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-      this.precip=snow?new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.14,transparent:true,opacity:.9,depthWrite:false})):new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xaec4dc,transparent:true,opacity:.45,depthWrite:false}));
-      this.precip.frustumCulled=false;this.precip.userData={snow,n:N};this.scene.add(this.precip);}
-    const p=this.precip,a=p.geometry.attributes.position.array,fall=(snow?2.2:26)*dt,drift=(w.wind||0)*.02*dt,st=snow?3:6,t=performance.now()/1000;
-    for(let i=0;i<a.length;i+=st){let y=a[i+1]-fall;let dx=drift+(snow?Math.sin(t+i)*.01:0);if(y<0)y+=40;a[i]+=dx;a[i+1]=y;if(!snow){a[i+3]=a[i]+drift*3;a[i+4]=y-.7;}
-      if(a[i]>35)a[i]-=70;else if(a[i]<-35)a[i]+=70;if(!snow){a[i+3]=a[i];}}
-    p.geometry.attributes.position.needsUpdate=true;p.position.set(Math.round(cam.position.x),cam.position.y-20,Math.round(cam.position.z));p.visible=true;}
+      // each drop keeps its starting place; the graphics chip moves it (2026-12-25: 4,200 of them were moved here and sent over every frame)
+      const g=new THREE.BufferGeometry(),K=snow?1:2,pos=new Float32Array(N*K*3),own=new Float32Array(N*K*2),R=rng(9);
+      for(let i=0;i<N;i++){const x=R()*70,y=R()*40,z=R()*70,q=R();for(let k=0;k<K;k++){pos.set([x,y,z],(i*K+k)*3);own.set([q,k],(i*K+k)*2);}}
+      g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aOwn',new THREE.BufferAttribute(own,2));
+      const m=snow?new THREE.PointsMaterial({map:flake(),color:0xffffff,size:.13,transparent:true,opacity:.92,depthWrite:false}):new THREE.LineBasicMaterial({color:0xaec4dc,transparent:true,opacity:.42,depthWrite:false});
+      const U=this.dropU={uT:{value:0},uW:{value:0},uC:{value:new THREE.Vector3()}};
+      m.onBeforeCompile=q=>{Object.assign(q.uniforms,U);q.vertexShader='attribute vec2 aOwn;uniform float uT,uW;uniform vec3 uC;\n'+q.vertexShader.replace('#include <begin_vertex>',snow?
+        'vec3 dp=position;dp.y-=uT*(1.5+1.3*aOwn.x);dp.x+=uW*uT+.35*sin(uT*(.7+aOwn.x)+aOwn.x*40.);dp.z+=.3*cos(uT*(.6+aOwn.x*.8)+aOwn.x*70.);vec3 transformed=mod(dp-uC,vec3(70.,40.,70.))-vec3(35.,20.,35.);':
+        'vec3 dp=position;dp.y-=uT*(23.+6.*aOwn.x);dp.x+=uW*uT*3.;vec3 transformed=mod(dp-uC,vec3(70.,40.,70.))-vec3(35.,20.,35.);transformed+=aOwn.y*vec3(uW*.09,-.75,0.);');
+        if(snow)q.vertexShader=q.vertexShader.replace('gl_PointSize = size;','gl_PointSize = size*(.45+1.1*aOwn.x*aOwn.x);');};
+      this.precip=snow?new THREE.Points(g,m):new THREE.LineSegments(g,m);
+      this.precip.name=snow?'snow':'rain';this.precip.frustumCulled=false;this.precip.userData={snow,n:N};this.scene.add(this.precip);}
+    const p=this.precip,U=this.dropU,c=cam.position;U.uT.value=(U.uT.value+dt)%3600;U.uW.value=(w.wind||0)*.05;U.uC.value.set(c.x,c.y,c.z);p.position.copy(c);p.visible=true;}
   update(dt,focus,renderCam){if(this.real&&this.auto)this.set(etHour());else if(this.auto)this.set(this.hour+dt*this.speed);
     if(this.wxNow.storm&&this.outdoor&&!this.under){if(this.flash>0)this.flash=Math.max(0,this.flash-dt*4);else if(Math.random()<dt/9)this.flash=1;}else this.flash=0;
     this.precipTick(dt,renderCam);
