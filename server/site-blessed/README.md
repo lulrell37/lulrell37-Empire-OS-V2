@@ -8,6 +8,13 @@ brand copy), the email list and a contact form, his email (tarellburrus@gmail.co
 server, at the root of blessedvisionary.com. Forms land in `site_leads` (`site: 'blessed'`), reach him from
 A.R.A.'s bot, and the visitor gets a fixed "we got it" email from his Gmail. This file isn't served.
 
+## The forms are closed for now (2026-12-26)
+On his order the first-drop sign-up and the contact form take nothing: a 503, nothing saved, nobody told or emailed, and
+the page shows "temporarily closed" where they were. `app_settings.blessed_forms_open` = `true` brings both back as they
+were within about 10 seconds (no code change, no redeploy); anything else, or no setting, is closed. `index.html` still
+holds the forms; `routes/blessedSite.js` (TEMPORARY LOCKDOWN) takes them out as the page goes out. The shop, checkout and
+Stripe's webhook are not part of it. A preview link of a branch (`server/sitePreview.js`) still shows the forms, but saves nothing.
+
 ## The shop (`server/blessedShop.js`)
 - Shirts are in `shirts.json` (titles exactly as he named them). Each is made of his Printify products:
   the listed `printify` ids (with the back print each carries) plus any product whose title holds the
