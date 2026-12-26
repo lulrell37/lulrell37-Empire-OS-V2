@@ -112,7 +112,7 @@ function notify(text, spoken, opts = {}) {
 // A trade alert: a short notification, text only whatever its length.
 const alertNote = (text, spoken, opts = {}) => notify(text, spoken, { ...(opts || {}), alert: true }); // text only; a chart (opts.chart) still follows
 
-function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, setup, swingTarget, copies = 1, limitFilled = false }) {
+function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, setup, swingTarget, copies = 1, limitFilled = false, exit = '' }) {
   const news = setup === 'news', quick = setup === 'quick';
   // His own hand orders never come through here, and never get the chart (owner's rule, 2026-12-11).
   const chart = setup === 'manual' ? null : { symbol, tf: quick ? '15m' : '1H' };
@@ -121,7 +121,7 @@ function tradeOpened({ symbol, side, qty, entry, stopLoss, takeProfit, rationale
   alertNote(`📈 **T.A.L.O.N. ${limitFilled ? 'got filled on his limit — ' : 'just opened '}${pair ? 'a scalp + swing' : quick ? 'a quick 5m scalp' : 'a trade'}**${news ? ' (news-driven)' : ''}${acct()}, Mr. Burrus.\n`
     + `**${String(side).toUpperCase()} ${nameOf(symbol)}** · ${n > 1 ? `${n} × ${qty}` : qty} lot @ ${limitFilled ? '' : '~'}${px(entry)}\n`
     + (pair ? `Stop ${px(stopLoss)} · Scalp target ${px(takeProfit)} · Swing target ${px(swingTarget)} (stop to break-even when the scalp pays)`
-      : `Stop ${px(stopLoss)} · Target ${px(takeProfit)}`)
+      : `Stop ${px(stopLoss)} · ${takeProfit == null && exit ? `No target, ${exit}` : `Target ${px(takeProfit)}`}`)
     + `${quick ? ' (stop to break-even at +1R)' : ''}`
     + `${rationale ? `\nWhy: ${String(rationale).replace(/^(news|quick 5m) — /, '')}` : ''}`, undefined, { chart });
 }
@@ -164,9 +164,9 @@ function tradeClosed(t) {
   const bad = t.bad_fill || (isFinite(exit) && isFinite(entry) && entry && Math.abs(exit / entry - 1) > 0.1);
   const odd = bad
     ? `\n🚨 **T.A.L.O.N. → A.R.A.: that's a bad broker price, not a real fill.** It closed at ${px(t.exit_price)}, ${Math.round(Math.abs(exit / entry - 1) * 100)}% away from the entry (${px(entry)}); the market was nowhere near it. Ask the broker to reverse it: position ${t.position_id || '?'}, closed ${new Date(Number(t.closed_at) || Date.now()).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET at ${px(t.exit_price)}.`
-    : t.closed_by !== 'owner' && t.exit_price != null && isFinite(exit) && isFinite(entry) && !nearAny
+    : !['owner', 'strategy'].includes(t.closed_by) && t.exit_price != null && isFinite(exit) && isFinite(entry) && !nearAny
     ? `\n🚨 **T.A.L.O.N. → A.R.A.: I didn't close this one.** It closed at ${px(t.exit_price)}, nowhere near its stop (${px(t.stop_loss)}) or target (${px(t.take_profit)}) — a manual close, a margin stop-out or the broker. Worth a look in TradeLocker.` : '';
-  alertNote(`${icon} **T.A.L.O.N. closed ${String(t.side).toUpperCase()} ${nameOf(t.symbol)}${kind}**${t.closed_by === 'owner' ? ' on your order' : ''} — ${word}${hit}.\n`
+  alertNote(`${icon} **T.A.L.O.N. closed ${String(t.side).toUpperCase()} ${nameOf(t.symbol)}${kind}**${t.closed_by === 'owner' ? ' on your order' : t.closed_by === 'strategy' ? ' at his set exit time' : ''} — ${word}${hit}.\n`
     + `Entry ${px(t.entry_fill ?? t.entry_ref)} → Exit ${px(t.exit_price)} · P/L ${money(t.realized_pl)}${t.pl_estimated ? ' (est.)' : ''}`
     + `${t.r_multiple != null ? ` · ${t.r_multiple}R` : ''}${odd}`);
 }
@@ -188,15 +188,17 @@ async function runDailyRecap() {
   const dayOf = (ms) => (ms ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms)) : '');
   const trades = (await syncedRows('trades')).filter((t) => t.persona === 'talon');
   const opened = trades.filter((t) => dayOf(t.opened_at) === today);
-  const closed = trades.filter((t) => t.status === 'closed' && dayOf(t.closed_at) === today);
+  const closedAll = trades.filter((t) => t.status === 'closed' && dayOf(t.closed_at) === today);
+  const closed = closedAll.filter((t) => !t.bad_fill), bad = closedAll.length - closed.length; // an impossible broker price is not a result
   const open = trades.filter((t) => t.status === 'open');
-  if (!opened.length && !closed.length && !open.length) return { skipped: 'no trades today' };
+  if (!opened.length && !closedAll.length && !open.length) return { skipped: 'no trades today' };
 
   const pl = closed.reduce((s, t) => s + (Number(t.realized_pl) || 0), 0);
   const wins = closed.filter((t) => t.outcome === 'win').length;
   const losses = closed.filter((t) => t.outcome === 'loss').length;
   const lines = [`📊 **T.A.L.O.N. — today's trading recap**, Mr. Burrus.`,
     `Opened ${opened.length} · Closed ${closed.length} (${wins}W / ${losses}L) · Realized ${money(pl)}`];
+  if (bad) lines.push(`Left out: ${bad} the broker closed at an impossible price.`);
   if (closed.length) {
     lines.push('', '**Closed today**');
     for (const t of closed) lines.push(`• ${String(t.side).toUpperCase()} ${nameOf(t.symbol)} — ${t.outcome} ${money(t.realized_pl)}${t.r_multiple != null ? ` (${t.r_multiple}R)` : ''}`);

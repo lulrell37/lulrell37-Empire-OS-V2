@@ -104,7 +104,7 @@ function journalFailed(e) {
 // it meant to fill on (server/talonZoneEntry.js), so the fill can be checked once it's
 // known (checkFill). `placedAt`: when a resting limit went in (before the fill), so the
 // position can be matched to it.
-async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, orderId, setup, auto, pairId, setupId, addLevel, trend, zone, placedAt, alert = true }) {
+async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit, rationale, orderId, setup, auto, pairId, setupId, addLevel, trend, zone, placedAt, extra = null, alert = true }) {
   const now = Date.now();
   const syncId = newId();
   await upsertSyncRow('trades', syncId, {
@@ -117,6 +117,7 @@ async function recordTradeOpen({ symbol, side, qty, entry, stopLoss, takeProfit,
     trend_at_entry: trend && (trend.d1 || trend.h4) ? { d1: trend.d1 || null, h4: trend.h4 || null } : null,
     ...(zone && isFinite(Number(zone.edge)) ? { zone_edge: Number(zone.edge), zone_height: num(zone.height), zone_name: zone.name || null } : {}),
     ...(placedAt ? { placed_at: Number(placedAt) } : {}),
+    ...(extra || {}), // what a measured strategy needs later (talonPaper.js: the quote, the balance before it)
   });
   if (alert) alerts.tradeOpened({ symbol: String(symbol || '').toUpperCase(), side, qty, entry, stopLoss, takeProfit, rationale, setup });
   return syncId;
@@ -213,7 +214,18 @@ function checkFill(t) {
   return { fill_checked: 1, ...(m ? { mid_zone_fill: +m.share.toFixed(2) } : {}) };
 }
 
-async function reconcileOpenTrades() {
+// One at a time: the reconcile writes back whole rows it read at its start, so a change made meanwhile (patchTrade) waits for it.
+let chain = Promise.resolve();
+function locked(fn) { const run = chain.then(fn); chain = run.catch(() => {}); return run; }
+const reconcileOpenTrades = () => locked(reconcileNow);
+const patchTrade = (syncId, patch) => locked(async () => {
+  const t = (await syncedRows('trades')).find((x) => x.sync_id === syncId);
+  if (!t) throw new Error(`no journal entry ${syncId}`);
+  const next = { ...t, ...patch, updated_at: Date.now() };
+  await upsertSyncRow('trades', syncId, next);
+  return next;
+});
+async function reconcileNow() {
   const trades = await allTrades();
   const open = trades.filter((t) => t.status === 'open');
   if (!open.length) return { checked: 0, closed: 0 };
@@ -284,7 +296,7 @@ async function reconcileOpenTrades() {
     // 2. still open — keep unrealized fresh
     const live = posById[String(t.position_id)];
     if (live) {
-      const upd = { ...t, last_unrealized: num(live.unrealizedPl), entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now };
+      const upd = { ...t, last_unrealized: num(live.unrealizedPl), gone: 0, entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now };
       Object.assign(upd, checkFill(upd));
       await upsertSyncRow('trades', t.sync_id, upd);
       await ensureStop(upd, live);
@@ -298,14 +310,21 @@ async function reconcileOpenTrades() {
       const pid = String(r.position ?? r.positionId ?? r.positionID ?? '');
       return pid && pid === String(t.position_id);
     });
-    let exit = null, histPl = null;
+    let exit = null, histPl = null, exitAt = null;
     if (rows.length) {
       const closer = pickCloser(rows, t.side);
       exit = closer ? num(closer.avgPrice) : null;
+      exitAt = closer ? Number(closer.lastModified) || Date.parse(closer.lastModified || '') || null : null;
       for (const k of PL_KEYS) {
         const v = num(closer?.[k]);
         if (v != null && isFinite(v) && Math.abs(v) < 1e7) { histPl = v; break; }
       }
+    }
+
+    // The measured strategy (talonPaper.js): one empty answer from the broker is not a close. No closing order yet = look twice more.
+    if (exit == null && t.setup === 'strat:noise_band' && (t.gone || 0) < 2) {
+      await upsertSyncRow('trades', t.sync_id, { ...t, gone: (t.gone || 0) + 1, updated_at: now });
+      continue;
     }
 
     const entry = num(t.entry_fill) ?? num(t.entry_ref);
@@ -349,6 +368,7 @@ async function reconcileOpenTrades() {
       ...t, status: 'closed', closed_at: now, exit_price: exit,
       realized_pl: realized, pl_estimated: estimated, outcome, r_multiple, updated_at: now,
       ...(badFill ? { bad_fill: true } : {}),
+      ...(exitAt && exitAt <= now && exitAt >= (t.opened_at || 0) ? { exit_at: exitAt } : {}),
     };
     await upsertSyncRow('trades', t.sync_id, done);
     alerts.tradeClosed(done);
@@ -377,7 +397,8 @@ async function tradeRecord({ limit = 40 } = {}) {
   const closed = trades.filter((t) => t.status === 'closed' || t.status === 'unknown')
     .sort((a, b) => (b.closed_at || 0) - (a.closed_at || 0)).slice(0, limit);
   const openCount = trades.filter((t) => t.status === 'open').length;
-  const scored = closed.filter((t) => t.status === 'closed' && t.outcome && t.outcome !== 'unknown');
+  // A fill at an impossible broker price (gold at 7188 with gold at 3566) is not a result: named, never added up.
+  const scored = closed.filter((t) => t.status === 'closed' && t.outcome && t.outcome !== 'unknown' && !t.bad_fill);
   const wins = scored.filter((t) => t.outcome === 'win').length;
   const losses = scored.filter((t) => t.outcome === 'loss').length;
   const be = scored.filter((t) => t.outcome === 'breakeven').length;
@@ -455,6 +476,7 @@ function kindOf(t) {
 function exitOf(t) {
   const x = num(t.exit_price), e = num(t.entry_ref), sl = num(t.stop_loss), tp = num(t.take_profit);
   if (t.closed_by === 'owner') return 'closed on his order';
+  if (t.closed_by === 'strategy') return 'at its set time (3:55 PM ET)';
   if (x == null) return 'exit unknown';
   const risk = e != null && sl != null ? Math.abs(e - sl) : null;
   const tol = risk ? Math.max(risk * 0.08, 0.01) : 0.5;
@@ -512,9 +534,12 @@ async function tradeStats({ symbol = 'XAUUSD', days = 30 } = {}) {
   const rows = (await allTrades()).filter((t) => t.status === 'closed' && t.outcome && t.outcome !== 'unknown'
     && (!sym || sym === 'ALL' || t.symbol === sym) && (t.closed_at || 0) >= since);
   const label = !sym || sym === 'ALL' ? 'all markets' : sym;
-  if (!rows.length) return `${label}, last ${days} days: no closed trades in the journal.`;
+  const bad = rows.filter((t) => t.bad_fill);
+  if (bad.length) rows.splice(0, rows.length, ...rows.filter((t) => !t.bad_fill));
+  const badLine = bad.length ? `LEFT OUT: ${bad.length} trade${bad.length === 1 ? '' : 's'} the broker closed at an impossible price (${[...new Set(bad.map((t) => t.exit_price))].slice(0, 4).join(', ')}): not real results, so not in any number here. On the account they read ${money(bad.reduce((x, t) => x + (Number(t.realized_pl) || 0), 0))}.` : '';
+  if (!rows.length) return `${label}, last ${days} days: no closed trades in the journal.${badLine ? ` ${badLine}` : ''}`;
   const all = bucket(rows);
-  const L = [`${label}, last ${days} days. P/L is the broker's, per position (0.02 lot, or 0.01 on a gold stop over $20). Worst first in every cut.`, line('ALL', all)];
+  const L = [`${label}, last ${days} days. P/L is the broker's, per position (0.02 lot, or 0.01 on a gold stop over $20). Worst first in every cut.`, ...(badLine ? [badLine] : []), line('ALL', all)];
   const section = (title, keyFn) => { L.push(`${title}:`); for (const [k, b] of cut(rows, keyFn)) L.push(line(k, b)); };
   section('BY KIND OF TRADE', kindOf);
   section('BY SIDE', (t) => String(t.side || '?').toUpperCase());
@@ -622,4 +647,4 @@ async function fixBadFills() {
   return { fixed };
 }
 
-module.exports = { midZone, checkFill, fuzzyPosition, isManual, journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };
+module.exports = { pickCloser, patchTrade, midZone, checkFill, fuzzyPosition, isManual, journalFailed, fixBadFills, dollarsPerPoint, snapTarget, sharedTarget, sharedTargets, TRADER_ID, STRATEGY_TITLE, allTrades, parkOpenTrades, getStrategy, recordTradeOpen, reconcileOpenTrades, tradeRecord, formatTradeRecord, tradeStats, isBreakEven, beTolerance, statsParts: { kindOf, exitOf, sessionOf, dailyOf, bucket } };

@@ -522,6 +522,9 @@ function startTalonAutoTradeCron() {
   // Nasdaq now trades on the gold/Bitcoin playbook. TALON_NASDAQ=on brings the desk back.
   if (process.env.TALON_NASDAQ === 'on') schedule('nasdaq', '5 * 9-15 * * 1-5', () => require('./talonNasdaq').tick().catch((e) => console.error('talon nasdaq failed:', e.message)), { timezone: 'America/New_York' });
   cron.schedule('20 */5 * * * *', async () => { if (await claimSlot('talon_autotrade|*/5')) return talonAutoTrade.tick().catch((e) => console.error('talon auto-trade cron failed:', e.message)); });
+  // The paper test's strategy (server/talonPaper.js) looks a few seconds after every 5-minute candle of the New York session.
+  require('./talonPaper').seed().catch((e) => console.error('talon paper failed: setting it up:', e.message));
+  cron.schedule('7 */5 9-15 * * 1-5', async () => { if (await claimSlot('talon_paper|*/5')) return require('./talonPaper').tick(); }, { timezone: 'America/New_York' });
   console.log('T.A.L.O.N. auto-trade cron scheduled (every 5m, scans on each auto_trade_interval_min candle close)');
   // Nightly trading recap from A.R.A. on Telegram. TRADE_RECAP=off to stop.
   if (process.env.TRADE_RECAP !== 'off') {
