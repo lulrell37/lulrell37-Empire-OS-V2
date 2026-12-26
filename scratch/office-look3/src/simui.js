@@ -3,7 +3,7 @@
 // only draws and calls them. Every name on screen is escaped (babies are named by him, people come from the server).
 import { MAJORS } from './degrees.js';
 import {PRODUCTS, SMOKES} from './gangs.js';
-import {STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
+import {START_MONEY, STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
 import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,11 +25,17 @@ const STYLE = `
 #simP .tree{position:relative;overflow:auto;min-height:200px}#simP .gen{display:flex;gap:10px;justify-content:center;margin:0 0 34px;flex-wrap:nowrap}
 #simP .pc{position:relative;z-index:1;min-width:104px;max-width:130px;background:#101b2b;border:2px solid #2c3a4e;border-radius:12px;padding:6px 8px;text-align:center;cursor:pointer}
 #simP .por{width:58px;height:72px;flex:none;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#3a4f6e,#121b29 70%);display:flex;align-items:center;justify-content:center;border:1px solid #2c3d57}#simP .por img{width:100%;height:100%;object-fit:cover}#simP .por i{font-style:normal;font-size:26px}#simP .hh .mem .nm b{font-size:14px}#simP .hh{background:#0f1826;border:1px solid #263449;border-radius:14px;padding:10px 12px;margin:8px 0}#simP .hh.cur{border-color:#ffd24a}#simP .hh h4{margin:0 0 6px;font-size:14px}#simP .mem{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #1c2a3d}#simP .mem:first-of-type{border-top:0}#simP .mem .nm{flex:1;min-width:0}#simP .mem .nm b{display:block;font-size:13px}#simP .mem .nm small{color:#9fc3e6;font-size:11px}#simP .mem .pl{color:#ffd24a;font-size:12px}#simP .cc{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:12px}#simP .cc input,#simP .cc select{background:#0b1320;color:#fff;border:1px solid #2c3a4e;border-radius:8px;padding:6px}#simP .pc.me{border-color:#ffd24a}#simP .pc.f{border-top-color:#ff7fb0}#simP .pc.m{border-top-color:#6fb3ff}#simP .pc b{display:block;font-size:12px}#simP .pc small{display:block;color:#9fc3e6;font-size:11px}
+#simP .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#simP .acts.sub{margin:4px 0 8px 52px}#simP .a.go{background:#e2b23a;color:#1a1200;border-color:#e2b23a;font-weight:700}#simP .mem .at{color:#8fc7ff}
+#simP .home{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:5px 0;border-radius:12px;background:rgba(255,255,255,.045);border-left:3px solid #7ce0a0}#simP .home.no{border-left-color:#5a3540;opacity:.62}#simP .home .nm{flex:1;min-width:0}#simP .home small{display:block;color:#9fb0c4;font-size:12px}#simP .home .pr{text-align:right;min-width:104px}#simP .home .pr b{font-size:16px;font-variant-numeric:tabular-nums}#simP .home .a{min-width:96px}
+#simP .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}#simP .who span{padding:5px 11px;border-radius:99px;background:rgba(143,199,255,.16);font-weight:600}#simP .purse{font-size:15px}#simP .purse b{color:#7ce0a0;font-size:19px}
 #simP svg.lines{position:absolute;left:0;top:0;pointer-events:none;z-index:0}
 #simP input{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:6px 8px}#simP select{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:5px}
 `;
 const DECOR_WORD = { xmas: 'Christmas tree and lights', halloween: 'pumpkins and cobwebs', hearts: 'hearts', flags: 'flags', eggs: 'Easter eggs', clover: 'shamrocks', newyear: 'New Year sparkle', kwanzaa: 'the kinara', turkey: 'autumn harvest' };
 const TABS = [['house', '🏠 Households'], ['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['house2', '🧺 House & Garden'], ['money', '💳 Money & Debt'], ['cal', '📅 Calendar'], ['settings', '⏳ Aging']];
+
+const s_name = (sim, e) => sim.nameHousehold(e.dataset.hhname, e.value);
+const AREA_ORDER = ['eastside', 'suburbs', 'lakeside', 'empirewood'], AREAS_NAME = { eastside: 'Eastside', suburbs: 'The Suburbs', lakeside: 'Lakeside', empirewood: 'Empire Hills' };
 
 export class SimUI {
   // ctx: { sim, life, toast, where() -> {mode, area, hour, place}, fade(text, ms, then), travel(id), drive(), patrol(crimes), names(id) }
@@ -38,20 +44,21 @@ export class SimUI {
     const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
     this.$ = document.createElement('div'); this.$.id = 'simP'; document.body.appendChild(this.$);
     this.$.innerHTML = `<div class="tabs">${TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}<button class="x" data-x>✕</button></div><div class="bd"></div>`;
-    this.$.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { this.tab = b.dataset.t; this.sel = null; this.draw(); });
+    this.$.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { this.tab = b.dataset.t; this.sel = this.pick = null; this.draw(); });
     this.$.querySelector('[data-x]').onclick = () => this.close();
     this.sim.on(() => { if (this.open) this.draw(); });
   }
   get open() { return this.$.style.display === 'flex'; }
   show(tab) { if (tab) this.tab = tab; this.$.style.display = 'flex'; this.draw(); }
   toggle() { this.open ? this.close() : this.show(); }
-  close() { this.$.style.display = 'none'; this.sel = null; }
+  close() { this.$.style.display = 'none'; this.sel = this.pick = this.more = null; }
   draw() {
     this.$.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
     { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));
     bd.querySelectorAll('[data-plant]').forEach((e) => e.onchange = () => e.value && this.say(this.sim.days.plant(this.hh, +e.dataset.plant, e.value)));
+    const hn = bd.querySelector('[data-hhname]'); if (hn) hn.onchange = () => s_name(this.sim, hn);
     const hh = bd.querySelector('[data-hh]'); if (hh) hh.onchange = () => { this.hh = hh.value; this.draw(); };
     if (this.tab === 'family' && !this.sel) this.lines(bd);
   }
@@ -85,34 +92,43 @@ export class SimUI {
 
   // ---------------- households (owner, 2026-12-17: "I need a household button that shows households… my household and Dion's
   // household and other characters' households… I should be able to create characters")
+  // Only the ones he has played or made (owner, 2026-12-26: "just show the house holds if ive played it"); everybody else is under Everyone in the game
   t_house() {
-    const s = this.sim, me = s.me, mine = (s.person(me) || {}).home;
-    const card = (h) => `<div class="hh ${h.id === mine ? 'cur' : ''}"><h4>${h.id === mine ? '⭐ ' : '🏠 '}${esc(h.name)}</h4>` +
-      (h.members.length ? h.members.map((id) => { const p = s.person(id), st = STAGES.find((x) => x.id === p.stage);
-        const why = '';
-        const pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null;
-        return `<div class="mem"><span class="por">${pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`}</span><div class="nm"><b>${esc(p.name)}</b><small>${esc(st ? st.label : '')}, ${s.years(id)}${id !== me && s.relation(id, me) ? ' · your ' + esc(s.relation(id, me)) : ''}${why ? ' · ' + why : ''}</small></div>` +
-          (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + '</div>'; }).join('')
-        : '<div class="note">Nobody lives here yet. Create a character below and put them in this household.</div>') + '</div>';
-    const hs = s.households(), opts = hs.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
-    return this.head() + '<h3>Households</h3>' + hs.map(card).join('') + this.castHtml(me) +
-      `<div class="hh"><h4>➕ Create a character</h4><div class="cc">
-        <label for="cc_n">Name</label><input id="cc_n" maxlength="40" placeholder="First and last name">
-        <label for="cc_g">Gender</label><select id="cc_g"><option value="m">Male</option><option value="f">Female</option></select>
-        <label for="cc_s">Life stage</label><select id="cc_s">${STAGES.filter((x) => x.id !== 'baby').map((x) => `<option value="${x.id}" ${x.id === 'youngadult' ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
-        <label for="cc_h">Household</label><select id="cc_h"><option value="new">A new household of their own</option>${opts}</select>
-        <label for="cc_hn">New household's name</label><input id="cc_hn" maxlength="40" placeholder="(optional) e.g. The Carter household">
-      </div><button class="a" data-do="create" style="margin-top:8px">Create</button>
-      <div class="note">To shape their body, face, hair and clothes, open 📱 Phone › Sims after creating them.</div></div>`;
+    if (this.pick) return this.homePick(this.pick);
+    const s = this.sim, me = s.me, mine = (s.person(me) || {}).home, H = s.s.households, played = new Set(this.played ? this.played() : []);
+    const card = (h) => { const own = H[h.id], made = !!(own && own.purse), pl = own && own.place && PROPERTY[own.place];
+      return `<div class="hh ${h.id === mine ? 'cur' : ''}" data-hhid="${esc(h.id)}"><h4>${h.id === mine ? '⭐ ' : '🏠 '}${esc(h.name)}</h4>` +
+      (made ? `<div class="note">${pl ? '📍 ' + esc(pl.name) : '<b style="color:#ffb35c">No home yet</b>'} · 💵 ${usd((s.s.cash[h.id] || 0) + (s.s.bank[h.id] || 0))}</div>` : '') +
+      h.members.map((id) => this.member(id)).join('') +
+      (made ? `<div class="acts"><button class="a ${pl ? '' : 'go'}" data-do="homes" data-v="${esc(h.id)}">${pl ? '🏠 Move house' : '🏠 Pick a home'}</button><button class="a" data-do="addto" data-v="${esc(h.id)}">➕ Add a person</button></div>` : `<div class="acts"><button class="a" data-do="addto" data-v="${esc(h.id)}">➕ Add a person</button></div>`) + '</div>'; };
+    const hs = s.households().filter((h) => h.members.length && (h.id === mine || H[h.id] && H[h.id].purse || h.members.some((id) => played.has(id))));
+    const crew = this.crew ? this.crew() : [];
+    return this.head() + '<h3>Households</h3>' + `<div class="hh new"><h4>➕ Create a household</h4><div class="note">Make the first person, add as many more as you like, then pick a home. They start with ${usd(START_MONEY)}.</div><button class="a go" data-do="newhh">Create a household</button></div>` + hs.map(card).join('') + this.castHtml(me) +
+      (crew.length ? `<h3>Change how your team looks</h3><div class="hh">${crew.map((c) => `<div class="mem"><div class="nm"><b>${esc(c.name)}</b><small>${c.own ? 'As you made her' : 'Works for you'}</small></div><button class="a" data-do="edit" data-v="${esc(c.id)}">✏️ Edit</button>${c.own ? `<button class="a" data-do="crewback" data-v="${esc(c.id)}">Put her back</button>` : ''}</div>`).join('')}</div>` : '');
   }
-  // the people he has played, and everyone in the game (cast.js), found by name
+  member(id) { const s = this.sim, me = s.me, p = s.person(id), st = STAGES.find((x) => x.id === p.stage), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null, made = this.made && this.made(id), at = this.whereIs ? this.whereIs(id) : '';
+    return `<div class="mem"><span class="por">${pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`}</span><div class="nm"><b>${esc(p.name)}</b><small>${esc(st ? st.label : '')}, ${s.years(id)}${id !== me && s.relation(id, me) ? ' · your ' + esc(s.relation(id, me)) : ''}</small>${at ? `<small class="at">📍 ${esc(at)}</small>` : ''}</div>` +
+      (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + (made ? `<button class="a" data-do="more" data-v="${esc(id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${this.more === id}">⋯</button>` : '') + '</div>' +
+      (made && this.more === id ? `<div class="acts sub"><button class="a" data-do="edit" data-v="${esc(id)}">✏️ Edit</button>${id === me ? '' : `<button class="a" data-do="near" data-v="${esc(id)}">📍 Next to me</button>`}${id !== me && this.placed(id) ? `<button class="a" data-do="away" data-v="${esc(id)}">Send home</button>` : ''}<button class="a" data-do="copy" data-v="${esc(id)}">Copy</button><button class="a" data-do="del" data-v="${esc(id)}">🗑 Delete</button></div>` : ''); }
+  // somewhere to live: every house for sale, by area, what it costs and what they can afford
+  homePick(h) {
+    const s = this.sim, q = s.s.households[h]; if (!q) { this.pick = null; return this.t_house(); }
+    const cash = (s.s.cash[h] || 0) + (s.s.bank[h] || 0), folk = s.households().find((x) => x.id === h), L = this.homesForSale ? this.homesForSale().filter((d) => !d.fix) : [], areas = [...new Set(L.map((d) => d.area))].sort((a, b) => AREA_ORDER.indexOf(a) - AREA_ORDER.indexOf(b)), can = L.filter((d) => d.price <= cash).length;
+    const owned = s.s.property.filter((p) => p.kind !== q.place && PROPERTY[p.kind] && PROPERTY[p.kind].live && (!PROPERTY[p.kind].fix || p.fixed) && !s.livedIn(p.kind) && p.owners.some((o) => folk && folk.members.includes(o)));
+    const row = (k, d, own) => { const ok = own || d.price <= cash; return `<div class="home ${ok ? '' : 'no'}"><div class="nm"><b>${esc(d.name.split(', ').slice(0, -1).join(', ') || d.name)}</b><small>${d.beds ? d.beds + ' bedrooms' : ''}</small></div><div class="pr"><b>${own ? 'Yours' : usd(d.price)}</b><small>${own ? '' : ok ? `${usd(cash - d.price)} left after` : `${usd(d.price - cash)} short`}</small></div><button class="a ${ok ? 'go' : ''}" ${ok ? '' : 'disabled'} data-do="movein" data-v="${esc(h)}|${esc(k)}">${own ? 'Move in' : ok ? 'Buy' : "Can't afford"}</button></div>`; };
+    return `<div class="acts"><button class="a" data-do="homesback">‹ Households</button></div><h3>${q.place ? 'Move house' : 'Pick somewhere to live'}</h3>
+      <div class="hh cur"><label class="note" for="hhn">Household name</label><input id="hhn" maxlength="40" value="${esc(q.name)}" data-hhname="${esc(h)}" style="width:100%;box-sizing:border-box"><div class="who">${(folk ? folk.members : []).map((id) => `<span>${esc(s.name(id))}</span>`).join('')}<button class="a" data-do="addto" data-v="${esc(h)}">➕ Add another person</button></div><div class="purse">💵 <b>${usd(cash)}</b> to spend · ${can} home${can === 1 ? '' : 's'} you can afford</div></div>` +
+      (owned.length ? `<h4>Already yours</h4>${owned.map((p) => row(p.kind, PROPERTY[p.kind], true)).join('')}` : '') +
+      areas.map((a) => { const A = L.filter((d) => d.area === a); return `<h4>${esc(AREAS_NAME[a] || a)} <span class="note">${usd(A[0].price)} to ${usd(A[A.length - 1].price)}</span></h4>${A.map((d) => row(d.kind, d)).join('')}`; }).join('') + (L.length ? '' : '<div class="note">The houses are still loading. Give it a second.</div>');
+  }
+  pickHome(h) { this.pick = h; this.show('house'); this.$.scrollTop = 0; this.$.querySelector('.bd').scrollTop = 0; if (!this.homesForSale().some((d) => d.area === 'suburbs')) setTimeout(() => this.open && this.pick === h && this.draw(), 1500); }
+  // everyone in the game (cast.js), found by name
   castHtml(me) {
-    if (!this.cast) return ''; const s = this.sim, played = this.played ? this.played() : [], row = (id, name, sub, pic) => `<div class="mem" data-n="${esc((name + ' ' + sub).toLowerCase())}">${pic ? `<span class="por">${pic}</span>` : ''}<div class="nm"><b>${esc(name)}</b><small>${esc(sub)}</small></div>` +
+    if (!this.cast) return ''; const row = (id, name, sub, pic) => `<div class="mem" data-n="${esc((name + ' ' + sub).toLowerCase())}">${pic ? `<span class="por">${pic}</span>` : ''}<div class="nm"><b>${esc(name)}</b><small>${esc(sub)}</small></div>` +
       (id === me ? '<span class="pl">Playing</span>' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
-    const by = new Map(); for (const e of this.cast()) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
-    return `<h3>People you've played</h3><div class="hh" id="hhPlayed">${played.length ? played.map((id) => { const p = s.person(id), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null; return row(id, p.name, s.householdName(p.home) === 'Household' ? '' : s.householdName(p.home), pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`); }).join('') : '<div class="note">Nobody yet but you.</div>'}</div>` +
-      `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
-      [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' || k === 'People you made' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
+    const by = new Map(); for (const e of this.cast()) if (!e.made) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
+    return `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
+      [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
   }
   redrawSoon() { clearTimeout(this._pt); this._pt = setTimeout(() => { const a = document.activeElement; if (this.tab === 'house' && this.$.style.display !== 'none' && !(a && this.$.contains(a) && /INPUT|SELECT/.test(a.tagName))) this.draw(); }, 250); }
   // typing a name: only the ones it fits, their group opened
@@ -138,7 +154,7 @@ export class SimUI {
     return `<button class="a" data-do="back">‹ Family tree</button><h3>${STAGE_ICON[p.stage] || ''} ${esc(p.last && !p.name.includes(p.last) ? p.name + ' ' + p.last : p.name)}</h3>` +
       `<div class="row"><span>${esc(st.label)}, ${s.years(id)} years</span><span>${esc(id === me ? 'You' : rel || bd || 'Not family')}</span></div>` +
       (p.vampire ? `<div class="row"><span>🧛 Vampire</span><span>${p.turnedBy && s.person(p.turnedBy) ? 'Turned by ' + esc(s.name(p.turnedBy)) : ''}</span></div>` : '') + (p.adopted ? '<div class="row"><span>Family by choice</span><span>Not by blood</span></div>' : '') + (p.work ? `<div class="row"><span>Work</span><span>${esc(p.work)}</span></div>` : '') +
-      (p.home ? `<div class="row"><span>Lives at</span><span>${esc({ dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The house by Mirror Lake, Empire Hills" }[p.home] || p.home)}</span></div>` : '') +
+      (p.home ? `<div class="row"><span>Lives at</span><span>${esc((s.placeOf(id) || {}).name || { dion: "Dion's mansion, Empire Hills", tarell: 'Your house, The Suburbs', mansion: "The house by Mirror Lake, Empire Hills" }[p.home] || s.householdName(p.home))}</span></div>` : '') +
       `<h4>Family</h4>${fam.length ? fam.map(([q, r]) => `<div class="row"><span>${esc(q.name)}</span><span>${esc(r)}</span></div>`).join('') : '<div class="note">No family on record.</div>'}` +
       (s.ties(id).length ? `<h4>How they get along</h4>${s.ties(id).map((t) => `<div class="row"><span>${t.friend >= 85 ? '❤️' : t.friend >= 50 ? '🙂' : t.friend >= 0 ? '😐' : '💢'} ${esc(t.name)}${t.rel ? ` <small>${esc(t.rel)}</small>` : ''}</span><span style="text-align:right">${esc(t.how)}</span></div>`).join('')}` : '') +
       (s.s.study && s.s.study[id] && (s.s.study[id].degrees || []).length ? `<h4>Education</h4>${s.s.study[id].degrees.map((d) => `<div class="row"><span>🎓 ${esc(MAJORS[d.major] ? MAJORS[d.major].name : d.major)}${d.level ? ', ' + esc(d.level) : ''}</span><span>Empire University, ${esc(d.grade)}</span></div>`).join('')}` : '') +
@@ -241,7 +257,7 @@ export class SimUI {
   t_home() {
     const s = this.sim, mine = s.s.property.filter((p) => p.owners.includes(s.me)), partners = s.partners(s.me).filter((p) => ['steady', 'engaged', 'married'].includes(p.stage)), car = s.car();
     return this.head() + `<h3>🏠 Property</h3>` + (mine.length ? mine.map((p) => `<div class="row"><span>🔑 ${esc(PROPERTY[p.kind].name)}${p.owners.length > 1 ? ' (with ' + esc(p.owners.filter((o) => o !== s.me).map((o) => s.name(o)).join(', ')) + ')' : ''}</span></div>`).join('') : '<div class="note">You own nothing extra yet.</div>') +
-      `<h4>For sale</h4>` + Object.entries(PROPERTY).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${usd(d.price)}${d.income ? ' · +' + usd(d.income) + '/day' : ''}</span><span><button class="a" data-do="buy" data-v="${k}|">Buy</button>${partners.map((p) => `<button class="a" data-do="buy" data-v="${k}|${esc(p.id)}">with ${esc(s.name(p.id))}</button>`).join('')}</span></div>`).join('') +
+      `<h4>For sale</h4>` + (this.homesForSale && this.homesForSale(), Object.entries(PROPERTY)).filter(([k, d]) => !d.old && !s.owned(k)).sort((a, b) => a[1].price - b[1].price).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · <b style="color:${d.price <= s.cash() ? '#7ce0a0' : '#ff9a8a'}">${usd(d.price)}</b>${d.price <= s.cash() ? '' : ' · ' + usd(d.price - s.cash()) + ' short'}${d.income ? ' · +' + usd(d.income) + '/day' : ''}</span><span><button class="a" data-do="buy" data-v="${k}|">Buy</button>${partners.map((p) => `<button class="a" data-do="buy" data-v="${k}|${esc(p.id)}">with ${esc(s.name(p.id))}</button>`).join('')}</span></div>`).join('') +
       `<h3 style="margin-top:16px">🚗 Your car</h3>` + (car ? `<div class="row"><span>${esc(CARS[car.model].name)}${car.parked ? ' · parked' : ''}</span><button class="a" data-do="drive">Drive it</button></div>` : '<div class="note">No car.</div>') +
       (s.carsOf().length ? `<h4>Your other cars</h4>${s.carsOf().map((c, i) => `<div class="row"><span>${esc((CARS[c.model] || {}).name || c.model)}</span><button class="a" data-do="usecar" data-v="${i}">Use this one</button></div>`).join('')}` : '') +
       `<h4>Order by phone</h4>${Object.entries(CARS).filter(([k, d]) => !d.hero && (!car || car.model !== k)).map(([k, d]) => `<div class="row"><span>${esc(d.name)} · ${d.price ? usd(d.price) : 'free'}</span><button class="a" data-do="car" data-v="${k}">Get it</button></div>`).join('')}` +
@@ -262,13 +278,20 @@ export class SimUI {
     const s = this.sim, w = this.where();
     switch (k) {
       case 'pick': this.sel = v; return this.draw();
-      case 'playas': if (!s.canPlay(v)) return this.say({ text: "They can't be played." }); this.close(); return this.playAs && this.playAs(v);
-      case 'create': {
-        const val = (id) => (this.$.querySelector('#' + id) || {}).value || '';
-        const r = s.createCharacter({ name: val('cc_n'), gender: val('cc_g'), stage: val('cc_s'), home: val('cc_h'), household: val('cc_hn') });
-        if (!r.ok) return this.say({ text: r.why });
-        return this.say({ text: `${s.name(r.id)} joined ${s.householdName(r.home)}.` + (s.canPlay(r.id) ? ' Tap ▶ Play to play as them.' : '') });
-      }
+      case 'playas': if (!s.canPlay(v)) return this.say({ text: "They can't be played." }); if (s.homeless(v)) { this.toast('First, somewhere to live.', 2600); return this.pickHome(s.person(v).home); } this.close(); return this.playAs && this.playAs(v);
+      // the first person of a new household: Create-A-Sim, then somewhere to live
+      case 'newhh': return this.newPerson((p) => { const h = s.makeHousehold('', [p]); this.pickHome(h); });
+      case 'addto': { const back = this.pick; return this.newPerson((p) => { s.join(v, p); this.toast(`${p.name} joined ${s.householdName(v)}.`, 2600); if (back) this.pickHome(v); else this.show('house'); }); }
+      case 'homes': return this.pickHome(v);
+      case 'homesback': this.pick = null; return this.draw();
+      case 'movein': { const [h, kind] = v.split('|'), first = !(s.s.households[h] || {}).place, r = s.moveIn(h, kind); if (!r.ok) return this.say(r); this.pick = null; this.toast(r.text, 4200); this.close(); return first || (s.person(s.me) || {}).home === h ? this.moveInAs(h, (s.person(s.me) || {}).home === h ? s.me : r.who) : null; }
+      case 'more': this.more = this.more === v ? null : v; return this.draw();
+      case 'edit': return this.edit(v);
+      case 'crewback': if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Lose your changes?'; return; } this.crewBack(v); return this.draw();
+      case 'near': return this.say({ text: this.near(v) });
+      case 'away': return this.say({ text: this.away(v) });
+      case 'copy': { const h = (s.person(v) || {}).home; return this.copy(v, (p) => { s.join(h, p); this.show('house'); }); }
+      case 'del': if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = `Delete ${s.name(v)}?`; return; } return this.say({ text: this.del(v) });
       case 'bankIn': case 'bankOut': return this.say(s.moveMoney(k === 'bankIn' ? 'in' : 'out', (this.$.querySelector('#mvAmt') || {}).value));
       case 'back': this.sel = null; return this.draw();
       case 'cake': return this.say({ text: s.ageUp(v) }, s.save());

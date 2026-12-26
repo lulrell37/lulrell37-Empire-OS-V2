@@ -121,7 +121,7 @@ body:has(#pie[style*="block"]) #top,body:has(#pie[style*="block"]) #lifePill,bod
 #side #rC{color:var(--gold2)}
 @media (hover:hover){#side button:hover,#levels button:hover:enabled{background:rgba(255,255,255,.1)}}
 body:has(#phone[style*="flex"]) #sideWrap,body:has(#simP[style*="flex"]) #sideWrap,body:has(#dlg[style*="block"]) #sideWrap,body:has(#panel[style*="block"]) #sideWrap,body:has(#hudP[style*="block"]) #sideWrap,body:has(#pie[style*="block"]) #sideWrap{opacity:0;visibility:hidden}
-body:has(#simP[style*="flex"]) #lifePill,body:has(#simP[style*="flex"]) #needs{opacity:0;pointer-events:none}
+body:has(#simP[style*="flex"]) #lifePill,body:has(#simP[style*="flex"]) #hhbar,body:has(#simP[style*="flex"]) #needs{opacity:0;pointer-events:none}
 @media (min-width:900px) and (min-height:480px){#sideWrap{top:calc(max(10px,var(--sat)) + 80px)}}
 /* short screens (a phone on its side, a small tablet): two buttons across, the levels in one row, so nothing runs off the bottom */
 @media (max-height:620px){#sideWrap{gap:6px;align-items:flex-end}#side{display:grid;grid-template-columns:auto auto;border-radius:22px;padding:3px}#side button{width:42px;height:38px}
@@ -209,7 +209,7 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #simP .tabs button{position:relative;background:transparent!important;color:var(--mut)!important;border:0!important;border-radius:12px 12px 0 0!important;padding:11px 13px 13px!important;font-size:13px!important;font-weight:700;min-height:44px}
 #simP .tabs button.on{color:#fff!important;background:rgba(255,255,255,.05)!important}
 #simP .tabs button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--gold2);box-shadow:0 0 10px rgba(242,201,76,.7)}
-#simP .tabs .x{position:sticky;right:0;z-index:2;box-shadow:-14px 0 14px 4px rgba(10,13,20,.95);margin-left:auto!important;align-self:center;width:44px;height:44px;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.07)!important;color:#fff!important;margin-bottom:6px}
+#simP .tabs .x{position:sticky;right:0;z-index:2;box-shadow:-14px 0 14px 4px rgba(10,13,20,.95);margin-left:auto!important;align-self:center;width:44px;height:44px;padding:0!important;border-radius:50%!important;background:#222a38!important;color:#fff!important;margin-bottom:6px;flex:none}
 #simP .tabs .x.on::after{display:none}
 #simP .bd{padding:14px 18px!important}
 #simP h3{font-size:17px!important;font-weight:800;color:#fff!important;margin:6px 0 10px!important}
@@ -222,6 +222,8 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #simP .por{border-radius:14px!important;border-color:rgba(255,255,255,.12)!important;background:radial-gradient(circle at 50% 30%,#3b4660,#141a26 72%)!important}
 #simP button.a{min-height:38px;padding:8px 14px!important;border-radius:11px!important;font-size:12.5px!important;font-weight:700;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.12)!important}
 #simP button.a[data-do="playas"],#simP button.a[data-do="create"],#simP button.a[data-do="apply"]{background:linear-gradient(180deg,rgba(242,201,76,.3),rgba(212,160,23,.16))!important;border-color:rgba(242,201,76,.6)!important;color:#fff6d8}
+#simP button.a.go{background:linear-gradient(180deg,#f6d264,#d9a21b)!important;border-color:#f6d264!important;color:#1c1300!important}#simP button.a:disabled{background:transparent!important;color:#8b98aa!important}#simP .home .nm b,#simP .home .pr b{color:#fff}
+#simP .mem small.at{display:block;margin-top:2px;color:#8fc7ff}
 #simP .row{border-bottom-color:rgba(255,255,255,.06)!important}
 #simP .meter{height:8px!important;background:rgba(255,255,255,.08)!important}
 #simP .pc{background:linear-gradient(180deg,#1a2130,#121824)!important;border-radius:14px!important;border-color:rgba(255,255,255,.12)!important;box-shadow:0 6px 16px rgba(0,0,0,.3)}

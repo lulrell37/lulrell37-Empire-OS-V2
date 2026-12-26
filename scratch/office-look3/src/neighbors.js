@@ -27,7 +27,10 @@ export class Neighbors{
   constructor(h){this.h=h;this.open=null;this.g=new THREE.Group();this.g.name='neighbors-folk';this.g.userData.areaShared=true;h.scene.add(this.g);this.lamps=[];
     const slot=new THREE.Group();h.amen.groups['home:nb']=slot;h.scene.add(slot);}
   // every house on the street: its door and who lives there
-  houses(){const W=[this.h.world.homes,this.h.world.lakeHomes].filter(Boolean),v=W.map(N=>N.version).join();if(!W.length)return [];if(this._v===v&&this._list)return this._list;this._v=v;
+  // a house somebody he made has moved into: their name on it, and they are the ones inside (main.js owner(key))
+  houses(){const L=this.houses0(),o=this.h.owners?this.h.owners():null,v=o?o.v:'';if(L!==this._oL||v!==this._ov){this._oL=L;this._ov=v;for(const q of L){const w=o&&o.by[q.key];if(!q.H0)q.H0=q.H;q.H=w||q.H0;q.owned=!!w;q.name=q.H.title;}}
+    if(o)for(const q of L)if(q.owned&&o.by[q.key])q.H=o.by[q.key];return L;}
+  houses0(){const W=[this.h.world.homes,this.h.world.lakeHomes].filter(Boolean),v=W.map(N=>N.version).join();if(!W.length)return [];if(this._v===v&&this._list)return this._list;this._v=v;
     return this._list=W.flatMap(N=>N.placed.filter(p=>p.door).map(p=>{const l=p.lot,key=lotKey(l),d=DESIGNS.find(q=>q.id===p.design)||{},ux=Math.sin(l.yaw),uz=Math.cos(l.yaw),[x,z]=p.door;
       const nn=this.h.world.nav.nearest(x+ux*1.5,z+uz*1.5,12)||[x+ux*1.5,z+uz*1.5],wx=Math.abs(uz)*.75+.3,wz=Math.abs(ux)*.75+.3;
       const H=household(key,d.beds||(l.fixed?4:3),l.fixed?l.no:N.lots.indexOf(l));return {k:'nb',area:N.area,key,design:p.design,name:H.title,x,z,r:2.4,go:nn,box:[x-wx,0,z-wz,x+wx,2.7,z+wz],yaw:l.yaw,ux,uz,H};}));}
@@ -51,7 +54,7 @@ export class Neighbors{
     while(lamps.length<LAMPS){const l=new THREE.PointLight(0xffe2bd,0,10,1.6);lamps.push(l);}const lg=new THREE.Group();lg.name='nb-lamps';for(const l of lamps)lg.add(l);home.root.add(lg);
     const aim=()=>{const f=home.floors[home.viewFloor],R=f.rooms.filter(r=>!r.void&&r.lamp!==false).sort((a,b)=>(b.x1-b.x0)*(b.z1-b.z0)-(a.x1-a.x0)*(a.z1-a.z0));
       lamps.forEach((l,i)=>{const r=R[i];if(!r){l.intensity=0;return;}const w=r.x1-r.x0,d=r.z1-r.z0;l.intensity=FILL*(r.lamp||(w*d>30?13:8));l.distance=Math.max(4.5,Math.max(w,d)*1.6);l.position.set(X_(r),f.y+f.h-.35,Z_(r));});};
-    const X_=r=>NB.ox+(r.x0+r.x1)/2,Z_=r=>NB.oz+(r.z0+r.z1)/2,r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};
+    const X_=r=>NB.ox+(r.x0+r.x1)/2,Z_=r=>NB.oz+(r.z0+r.z1)/2,r0=home.refresh;home.refresh=function(){const f=r0.call(home);aim();return f;};if(it.H.title)home.own=!!it.owned;
     if(it.design.startsWith('lk_'))lakeView(home.root);else home.root.add(yard(NB.ox,NB.oz,{door:[plan.door[0],plan.door[1],0,1]}));
     home.title=it.H.title;homes.nb=home;home.refresh();const photos=scope(()=>register(home.root));   // the floors' photos (stream.js register: the start set was registered long ago)
     this.open={it,home,plan,drop,photos,folk:[],gone:0};this.move(it,who);return home;}
@@ -61,7 +64,7 @@ export class Neighbors{
       at=at||nav.nearest(home.spawn.x,home.spawn.z,30)||[home.spawn.x,home.spawn.z];
       const fig=new THREE.Group();fig.name='neighbor-'+p.id;const lab=this.h.labelSprite(p.name.toUpperCase(),p.gender==='f'?'#ffc2da':'#a8d8ff','',.5);lab.position.y=2.1*st.scale+.15;fig.add(lab);this.g.add(fig);
       const e={id:p.id,name:p.name,role:p.job,gender:p.gender==='f'?'female':'male',kid:p.kid,lines:p.lines,stage:p.stage,scale:st.scale,fig,lab,x:at[0],z:at[1],yaw:greet?0:Math.random()*6.28,floor:f,mode:'home',home:'nb',speed:p.stage==='elder'?.8:1.1,path:null,wait:greet?7:1+Math.random()*5,busy:null,body:null};O.folk.push(e);i++;
-      const an=this.h.anims();if(!an)continue;const b=new SimBody(bodySpec(p),an,{casual:true});b.init().then(q=>{if(this.open!==O){q.dispose();return;}fig.add(q.group);e.body=q;}).catch(x=>{console.warn('neighbor body failed',p.id,x&&x.message);e.missing=true;fig.visible=false;});}}
+      const an=this.h.anims();if(!an)continue;const b=new SimBody(p.spec||bodySpec(p),an,{casual:true});b.init().then(q=>{if(this.open!==O){q.dispose();return;}fig.add(q.group);e.body=q;}).catch(x=>{console.warn('neighbor body failed',p.id,x&&x.message);e.missing=true;fig.visible=false;});}}
   // something to do on their floor: at the stove, the sink, the fridge, on the couch in front of the TV; or just another spot in the house
   next(e){const O=this.open,F=O.home.floors[e.floor],nav=F.nav,go=(x,z,then)=>{const pa=nav.path(e.x,e.z,x,z);if(!pa||!pa.length)return false;e.path=pa;e.then=then;return true;};
     const L=O.it.uses.filter(u=>u.floor===e.floor&&['stove','fridge','sink','nap'].includes(u.use)&&!(e.kid&&u.use==='stove')&&!O.folk.some(o=>o!==e&&((o.busy&&o.busy.u===u)||o.claim===u)));

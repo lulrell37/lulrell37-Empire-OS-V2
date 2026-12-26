@@ -32,7 +32,7 @@ export const ROWS=[
   ['cooper',-1,2,L('brick2a brick2a board_a board_b brick2b 13.6 paint2a paint2b form2a form2a form2b')],
 ];
 // for sale: [row, which house along it, key, price, rent a day]
-export const SALES=[[6,1,'es_linden_n',26500,38],[6,10,'es_linden_w',31000,42],[8,1,'es_linden_e',29500,40],[0,3,'es_avenue_n',54000,74],[3,5,'es_avenue_bay',61000,82],[5,3,'es_avenue_e',52500,70],[9,3,'es_porch_w',42000,56],[10,4,'es_porch_plum',44500,58],[11,6,'es_porch_e',41000,55],[12,3,'es_cooper_blue',28500,39],[13,9,'es_cooper_sage',30500,41],[12,10,'es_cooper_shell',7500,0]];
+export const SALES=[[6,1,'es_linden_n',14600,23],[6,10,'es_linden_w',17000,25],[8,1,'es_linden_e',16200,24],[0,3,'es_avenue_n',29700,44],[3,5,'es_avenue_bay',33600,49],[5,3,'es_avenue_e',28900,42],[9,3,'es_porch_w',23100,34],[10,4,'es_porch_plum',24500,35],[11,6,'es_porch_e',22600,33],[12,3,'es_cooper_blue',15700,23],[13,9,'es_cooper_sage',16800,25],[12,10,'es_cooper_shell',4100,0]];
 // boarded up, besides those named above: [row, which along it]; none of the ones for sale
 const EMPTY=[[0,5],[1,3],[1,7],[1,8],[2,6],[3,7],[4,5],[4,8],[5,5],[6,4],[6,7],[6,8],[7,2],[7,9],[8,3],[8,4],[8,9],[12,6],[12,8],[13,5],[13,12],[14,1],[14,9]];
 const NO={linden:[1200,'Linden Street'],avenue:[300,'Eastside Avenue'],cooper:[400,'Cooper Street']};
@@ -45,7 +45,7 @@ export function lots(){if(made)return made;made=[];ROWS.forEach(([st,sd,c,list],
   for(const [r,n,key,price,rent] of SALES){const l=made.filter(q=>q.row===r)[n];if(l&&l.house)Object.assign(l,{key,price,rent});}return made;}
 export const sales=()=>lots().filter(l=>l.key);
 // the boarded-up shell and what it takes to make it a home again
-export const SHELL={es_cooper_shell:{cost:9500,rent:46,as:'es_brick2b'}};
+export const SHELL={es_cooper_shell:{cost:5200,rent:28,as:'es_brick2b'}};
 export const PROPERTIES=Object.fromEntries(sales().map(l=>[l.key,{name:`${l.d>12?'Three-storey rowhouse':l.back?'Porch-front rowhouse':SHELL[l.key]?'Boarded-up rowhouse':'Rowhouse'}, ${l.no} ${l.at}, Eastside`,price:l.price,area:'eastside',income:l.rent,...(SHELL[l.key]?{fix:SHELL[l.key]}:{})}]));
 // a point in front of (or behind) a lot: a = to the right as you face out of its door, b = out from the middle of the building
 export const spot=(l,a,b)=>[l.x+(l.yaw?-a:a),l.z+(l.yaw?-b:b)];

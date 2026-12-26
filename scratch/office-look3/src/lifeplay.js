@@ -45,7 +45,7 @@ export class LifePlay {
     // another device's life (a baby born on the phone, a job taken on the computer) is joined in, never overwritten
     this.life.addJoiner((other) => { if (other && other.sim && typeof other.sim === 'object') { this.life.s.sim = ensureSim(mergeSim(other.sim, this.life.s.sim), Date.now()); this.sim.s = this.life.s.sim; } });
     const homeWorth = { tarell: 820000, dion: 610000, mansion: 1900000 };   // what the house he starts in is worth, for its bills
-    this.sim.days = new HomeDays(this.sim, { season: () => ({ spring: 0, summer: 1, fall: 2, autumn: 2, winter: 3 })[calendarOn().season] ?? 3, month: () => new Date().getMonth(), persona: (id) => id in PERSONA_GENDER, price: (h) => (PROPERTY[h] ? PROPERTY[h].price : homeWorth[h] || 260000), homeName: (h) => (PROPERTY[h] ? PROPERTY[h].name : 'home') });
+    this.sim.days = new HomeDays(this.sim, { season: () => ({ spring: 0, summer: 1, fall: 2, autumn: 2, winter: 3 })[calendarOn().season] ?? 3, month: () => new Date().getMonth(), persona: (id) => id in PERSONA_GENDER, price: (h) => { const q = this.sim.s.households[h], k = q ? q.place : h; return PROPERTY[k] ? PROPERTY[k].price : q ? 0 : homeWorth[h] || 260000; }, homeName: (h) => (PROPERTY[h] ? PROPERTY[h].name : 'home') });
     this.life.illDrain = (id, need) => this.sim.days.drain(id)[need] || 1;
     this.life.nameOf = (id) => { const p = this.sim.person(id); return p ? p.name : null; };   // a household member's name while played
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, playAs: (id) => this.playAs && this.playAs(id), where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),

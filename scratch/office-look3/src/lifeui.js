@@ -36,7 +36,7 @@ const CSS = `
 #webfull .wb b{flex:1;font-size:13px;color:#cfe0f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#webfull .wb button{background:#1b2a3e;color:#e8f1ff;border:0;border-radius:8px;padding:7px 11px;font-size:13px}
 #webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wb input{flex:1;min-width:0;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text}#webfull .sp{flex:1;overflow:auto;padding:28px 18px;color:#cfe0f5;text-align:center}#webfull .sp h2{margin:8px 0 6px;font-size:22px}#webfull .sp .note{font-size:13px;color:#8aa4c0}#webfull .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:22px}#webfull .tiles button{width:96px;background:#0f1722;border:1px solid #2c3a4e;color:#cfe0f5;border-radius:14px;padding:12px 6px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}#webfull .tiles span{width:44px;height:44px;border-radius:12px;background:#1f6feb;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
 #lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
-#needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
+#needs{z-index:13;left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
 .nrow{display:flex;align-items:center;gap:6px;margin:3px 0;min-height:30px;cursor:pointer;touch-action:manipulation}.nrow:active{opacity:.6}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
 .mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
 #bPhone{position:relative}#bPhone .pbd{position:absolute;top:-7px;right:-7px;background:#ff3b30;color:#fff;border-radius:10px;min-width:19px;height:19px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
@@ -97,7 +97,6 @@ const FIRST_ASK_MS = 10 * 60e3;   // at most one "anyone want to text him?" ask 
 const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t))) % 24;
 APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
 APPS.push(['rides', 'Glide', '🚙', '#111827']);   // rides.js; main.js draws it: onRides
-APPS.push(['sims', 'Create-A-Sim', '🧬', '#9c36b5']);   // Create-A-Empire SIM: his characters (main.js draws it: onSims, simCreator.js)
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
 const NAMES = Object.fromEntries(Object.entries(ROSTER).map(([k, v]) => [k, v.name]));
@@ -347,7 +346,6 @@ export class LifeUI {
   app_map(scr) { if (this.onMap) this.onMap(scr); }
   app_robots(scr) { if (this.onRobots) this.onRobots(scr); }
   app_rides(scr) { if (this.onRides) this.onRides(scr); }
-  app_sims(scr) { if (this.onSims) this.onSims(scr); }
 
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
   // the same conversation as Telegram and the app). Telegram stays its own app.
@@ -797,7 +795,7 @@ export class LifeUI {
     scr.innerHTML = this.head('Settings') + `<div class="note">Your Empire server. The token stays in this browser only; it's never in the game file.</div>
       <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
       <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>
-      <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a character</button>
+      <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a household</button>
       ${this.autonomy ? `<h4 style="margin:16px 0 6px;font-size:13px">Acting on their own</h4>${this.autonomy.list.map((a) => `<button class="sAu" data-a="${a.id}" style="margin-right:6px${this.autonomy.get() === a.id ? ';background:#f2c94c;color:#1a1408;font-weight:800' : ''}">${a.name}</button>`).join('')}<div class="note" style="margin-top:6px">${this.autonomy.list.find((a) => a.id === this.autonomy.get()).note}</div>` : ''}
       ${this.smooth ? `<h4 style="margin:16px 0 6px;font-size:13px">How smooth it runs</h4><button id="sSm">📈 Test how smooth it runs</button><div class="note">Stand still for 12 seconds while the view turns once around you.</div>${[...this.smooth.list()].reverse().slice(0, 5).map((r) => `<div class="note smR" style="margin-top:6px"><b>${esc(word(r))}</b> · ${esc(r.place)} · ${new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}<br>${esc(line(r))}</div>`).join('')}` : ''}
       <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
