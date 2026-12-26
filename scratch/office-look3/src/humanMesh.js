@@ -57,7 +57,10 @@ export class HumanMesh{
   normals(P,L){const Q=this.level(L).Q,N=new Float32Array(P.length);for(let i=0;i<Q.length;i+=4){const a=Q[i]*3,b=Q[i+1]*3,c=Q[i+2]*3,d=Q[i+3]*3,ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[d]-P[b],vy=P[d+1]-P[b+1],vz=P[d+2]-P[b+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const v of [a,b,c,d]){N[v]+=x;N[v+1]+=y;N[v+2]+=z;}}
     for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}return N;}
   // a garment (or hair) on this body: each of its points held off three of the body's, the gap scaled with the body's own size there
-  wear(w,X){const s=k=>{const q=w.scale[k],a={x:0,y:1,z:2}[k];return q?Math.abs(X[q[0]*3+a]-X[q[1]*3+a])*10/q[2]*.1:.1;},S=[s('x'),s('y'),s('z')],n=w.I.length/3,o=new Float32Array(n*3);
+  wear(w,X){
+    // a shoe keeps its own form: the whole of it is made longer, wider or narrower to the foot (never bent by single points)
+    if(w.scale.box){const b=w.scale.box,n=w.I.length/3,o=new Float32Array(n*3),F=[1,-1].map(s=>{const q=[9,-9,9,-9];for(const v of w.D){const x=X[v*3]*s,z=X[v*3+2];if(x<=0||X[v*3+1]>.06)continue;q[0]=Math.min(q[0],x);q[1]=Math.max(q[1],x);q[2]=Math.min(q[2],z);q[3]=Math.max(q[3],z);}return q;});for(let i=0;i<n;i++){const s=w.O[i*3]>0?1:-1,q=F[s>0?0:1],kx=(q[1]-q[0]+.006)/(b[1]-b[0]+.006),kz=(q[3]-q[2]+.006)/(b[3]-b[2]+.006),y=w.O[i*3+1];o[i*3]=s*((q[0]+q[1])/2+(w.O[i*3]*s-(b[0]+b[1])/2)*kx);o[i*3+1]=y>0?y*(.35+.65*kz):y;o[i*3+2]=(q[2]+q[3])/2+(w.O[i*3+2]-(b[2]+b[3])/2)*kz;}return o;}
+    const s=k=>{const q=w.scale[k],a={x:0,y:1,z:2}[k];return q?Math.abs(X[q[0]*3+a]-X[q[1]*3+a])*10/q[2]*.1:.1;},S=[s('x'),s('y'),s('z')],n=w.I.length/3,o=new Float32Array(n*3);
     for(let i=0;i<n;i++)for(let a=0;a<3;a++){let v=w.O[i*3+a]*S[a];for(let k=0;k<3;k++)v+=w.W[i*3+k]*X[w.I[i*3+k]*3+a];o[i*3+a]=v;}return o;}
   // the same smoothing for four numbers a point (weights)
   refine4(V,L){const q=[0,1].map(k=>{const a=new Float32Array(V.length/4*3);for(let i=0;i<V.length/4;i++){a[i*3]=V[i*4+k*2];a[i*3+1]=V[i*4+k*2+1];}return this.refine(a,L);}),n=q[0].length/3,o=new Float32Array(n*4);for(let i=0;i<n;i++){o[i*4]=q[0][i*3];o[i*4+1]=q[0][i*3+1];o[i*4+2]=q[1][i*3];o[i*4+3]=q[1][i*3+1];}return o;}

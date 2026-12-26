@@ -11,7 +11,7 @@ import {BASES,BASE_IDS,SLIDERS,SLIDER,PARTS,allowed,BODY_PRESETS,SKIN_TONES,HAIR
 const esc=(v)=>String(v==null?'':v).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // the same design system as every other menu (skin.js): dark glass, thin light edge, the brand gold, the game's own line icons
 const CSS=`#cas{position:fixed;inset:0;z-index:60;display:none;pointer-events:none;font-size:13px;color:var(--ink);--w:min(440px,46vw)}
-body.cas-open>:not(#cas):not(#toast):not(canvas):not(:has(>canvas)){visibility:hidden!important}body.cas-open #toast{z-index:70}
+body.cas-open>:not(#cas):not(#cs):not(#toast):not(canvas):not(:has(>canvas)){visibility:hidden!important}body.cas-open #toast{z-index:70}
 #cas .glass{background:var(--glass2);border:1px solid var(--edge);border-radius:20px;backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);box-shadow:var(--sh),var(--hi)}
 #cas .drag{pointer-events:auto;position:absolute;left:0;top:0;right:var(--w);bottom:0;touch-action:none;cursor:grab}#cas .drag:active{cursor:grabbing}
 #cas .hd{pointer-events:auto;position:absolute;left:max(14px,var(--sal));top:max(14px,var(--sat));display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px}

@@ -51,7 +51,8 @@ export class HomeDays{
   bill(home){return this.home(home).bill;}
   payBill(home,payer=this.sim.me){const h=this.home(home),b=h.bill;if(!b)return{ok:false,text:'Nothing owed.'};const how=this.sim.charge(payer,b.total,'the bills');if(!how)return{ok:false,text:`The bills are $${b.total} and there is not enough cash or card.`};h.bill=null;h.off=false;this.sim.save();return{ok:true,text:`🧾 Bills paid: $${b.total}${how==='card'?' on the credit card':''}.`};}
   // ---- old age: only for somebody he made or who was born here, unless he says everybody
-  mortal(p){const m=this.s.settings.death;return p.stage==='elder'&&!p.gone&&(m==='all'?!p.persona:m==='mine'?p.canon===false&&!p.persona:false);}
+  team(p){return !!(p.persona||/^actor:/.test(p.id)||(this.o.persona&&this.o.persona(p.id)));}
+  mortal(p){if(this.team(p))return false;const m=this.s.settings.death;return p.stage==='elder'&&!p.gone&&(m==='all'?true:m==='mine'?p.canon===false:false);}
   setDeath(m){if(['off','mine','all'].includes(m))this.s.settings.death=m;this.sim.save();return this.s.settings.death;}
   span(p){if(p.span)return p.span;const f=(p.skills&&p.skills.fitness)||0;return p.span=Math.round(18+this.rand()*20+f*1.5);}
   pass(p,out=[]){const years=this.sim.years(p.id);p.gone={t:this.now(),years};const kin=this.sim.familyOf?this.sim.familyOf(p.id):null,heirs=this.heirs(p.id),cash=this.sim.cash(p.id);this.sim.s.cash[p.id]=0;const will=[];if(heirs.length&&cash>0){const each=Math.floor(cash/heirs.length);if(each>0)for(const h of heirs){this.sim.pay(h,each);will.push([h,each]);}}

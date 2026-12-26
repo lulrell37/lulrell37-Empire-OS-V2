@@ -58,4 +58,4 @@ export class Face{
 }
 // the meshes of one loaded body that have face shapes
 export function faceMeshes(root){const out=[];root.traverse(o=>{const d=o.morphTargetDictionary;if(!d||!o.morphTargetInfluences)return;const k=ALL.filter(n=>d[n]!=null).map(n=>[n,d[n]]);if(k.length)out.push([o.morphTargetInfluences,k]);});return out.length?out:null;}
-export function applyFace(meshes,w){for(const [inf,k] of meshes)for(const [n,i] of k)inf[i]=w[n];}
+export function applyFace(meshes,w){for(const [inf,k] of meshes)for(const [n,i] of k)inf[i]=n==='blink'&&inf.lidRest?Math.max(inf.lidRest,w[n]):w[n];}

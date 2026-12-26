@@ -7,11 +7,11 @@ const CUTS=Object.keys(SHORT),BRD=Object.keys(BEARDS);
 export const isShort=id=>Object.hasOwn(SHORT,id);
 // how long the hair is at a point of the head (rest shape, metres), for the cut and the beard picked. Shared by the strands and the skin under them.
 export const CUT_GLSL=`uniform vec4 uCut;/* hair cut, hair length, beard, beard length (1 = as made) */uniform vec4 uLm;/* lips y, lips z, lip half width, chin y */uniform vec4 uHd;/* ear y, top y, ear z, crown z */
-float cutHair(vec3 r,float k){if(uCut.x<.5)return 0.;float up=clamp((r.y-uHd.x)/(uHd.y-uHd.x),-.6,1.),bk=smoothstep(uHd.z+.01,uHd.z-.05,r.z),e=smoothstep(.34,.62,k),l;float u=up-bk*.02;
+float cutHair(vec3 r,float k){if(uCut.x<.5)return 0.;float up=clamp((r.y-uHd.x)/(uHd.y-uHd.x),-.6,1.),bk=smoothstep(uHd.z+.01,uHd.z-.05,r.z),e=smoothstep(.22,.86,k),l;float u=up-bk*.02;
  if(uCut.x<1.5)l=.0034;
  else if(uCut.x<2.5){vec3 d=r-vec3(.012,uHd.y-.012,uHd.w);float w=sin(length(d*vec3(1.,.8,1.))*620.+1.4*sin(atan(d.x,d.z)*5.));l=mix(.0008,.0040+.0021*w,smoothstep(.02,.32,u));}
- else if(uCut.x<3.5)l=mix(.0002,.0085,smoothstep(-.04,.52,u));
- else if(uCut.x<4.5)l=mix(.00005,.0105,smoothstep(.30,.72,u));
+ else if(uCut.x<3.5)l=mix(.0003,.0085,pow(smoothstep(-.42,.56,u),1.25));
+ else if(uCut.x<4.5)l=mix(.0002,.0105,pow(smoothstep(.02,.72,u),1.5));
  else if(uCut.x<5.5)l=mix(.0002,.0230,smoothstep(.34,.70,u));
  else {float flat_=uHd.y+.030-r.y;l=mix(.0002,clamp(flat_,.004,.052),smoothstep(.36,.66,u));}
  return l*e*uCut.y;}
@@ -33,13 +33,13 @@ export function landmarks(X,reg,n,U){let ly=0,lz=0,lw=0,w=0,x1=0,top=-1e9,tz=0,c
   // the chin: the lowest point of the front of the face, near the middle
   for(let i=0;i<n;i++)if(Math.abs(X[i*3])<.012&&X[i*3+2]>lz-.022&&X[i*3+1]<ly&&X[i*3+1]>ly-.09)chin=Math.min(chin,X[i*3+1]);let ex=0,ey=0,ez=0;for(let i=0;i<n;i++)if(X[i*3+1]>ly&&X[i*3+1]<top&&X[i*3]>ex){ex=X[i*3];ey=X[i*3+1];ez=X[i*3+2];}
   U.uLm.value.set(ly,lz,x1,chin);U.uHd.value.set(ey+.012,top,ez,tz-.02);return{ly,lz,x1,chin,top,ear:[ex,ey,ez],crown:tz};}
-export function setCut(U,look){const h=look.hair||{},b=look.beard||{};U.uCut.value.set(CUTS.indexOf(h.id)+1,h.len??1,Math.max(0,BRD.indexOf(b.id)),b.len??1);}
-export function fuzzMaterial(U,look){const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:0,envMapIntensity:.55,side:THREE.FrontSide,alphaTest:.02,alphaToCoverage:true});m.name='fuzz';const F=m.userData.U={uHair:{value:new THREE.Color('#0b0807')},uBeard:{value:new THREE.Color('#0b0807')},uDen:{value:1},uN:{value:20}};
+export function setCut(U,look,under){const h=under?{id:under}:look.hair||{},b=look.beard||{};U.uCut.value.set(CUTS.indexOf(h.id)+1,h.len??1,Math.max(0,BRD.indexOf(b.id)),b.len??1);}
+export function fuzzMaterial(U,look){const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:0,envMapIntensity:.3,side:THREE.FrontSide,alphaTest:.02,alphaToCoverage:true});m.name='fuzz';const F=m.userData.U={uHair:{value:new THREE.Color('#0b0807')},uBeard:{value:new THREE.Color('#0b0807')},uDen:{value:1},uN:{value:20}};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,F);
-    s.vertexShader='attribute vec4 aB;attribute vec3 aRest;attribute float aLay;varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;\n'+CUT_GLSL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aRest;vU=uv;vH=aLay;vLen=vec2(cutHair(aRest,aB.w),cutBeard(aRest,aB.z));')
-      .replace('#include <skinning_vertex>',`{float L=max(vLen.x,vLen.y),hang=step(vLen.x,vLen.y);float top_=step(5.5,uCut.x)*(1.-hang);vec3 dir=normalize(mix(objectNormal,mix(vec3(0.,1.,0.),objectNormal,.15),top_)+vec3(0.,-aLay*hang*clamp(L/.018,0.,1.9),hang*aLay*.25));transformed+=dir*(L*aLay+.00012);if(L<.00012)transformed=vec3(0.,0.,0.);}
+    s.vertexShader='attribute vec4 aB;attribute vec3 aRest;attribute float aLay;varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;varying float vE;\n'+CUT_GLSL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aRest;vU=uv;vE=smoothstep(.22,.86,aB.w);vH=aLay;vLen=vec2(cutHair(aRest,aB.w),cutBeard(aRest,aB.z));')
+      .replace('#include <skinning_vertex>',`{float L=max(vLen.x,vLen.y),hang=step(vLen.x,vLen.y);float top_=step(5.5,uCut.x)*(1.-hang);vec3 dir=normalize(mix(objectNormal,mix(vec3(0.,1.,0.),objectNormal,.15),top_)+vec3(0.,-aLay*hang*clamp(L/.018,0.,1.9),hang*aLay*.25));transformed+=dir*(L*aLay+.00012);}
 #include <skinning_vertex>`).replace('#include <uv_pars_vertex>','#include <uv_pars_vertex>\n#ifndef USE_UV\n#define FZ_UV\n#endif');
-    s.fragmentShader='varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;uniform vec3 uHair,uBeard;uniform float uDen;uniform float uN;\n'+CUT_GLSL.split('\n')[0]+`
+    s.fragmentShader='varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;varying float vE;uniform vec3 uHair,uBeard;uniform float uDen;uniform float uN;\n'+CUT_GLSL.split('\n')[0]+`
 vec3 fzH(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 float fzN(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(fzH(i).x,fzH(i+vec2(1,0)).x,f.x),mix(fzH(i+vec2(0,1)).x,fzH(i+vec2(1,1)).x,f.x),f.y);}
 float gFz;vec3 gHv;
@@ -52,10 +52,10 @@ float gFz;vec3 gHv;
  float cov=0.,cl=0.;for(int k=0;k<2;k++){vec2 v=u*(k==0?1.:1.37)+float(k)*17.3;vec2 cell=floor(v);vec3 rn=fzH(cell);float curl=mix(.10,.42,clamp(L/.02,0.,1.));float an=rn.z*6.28+h*mix(2.,9.,clamp(L/.025,0.,1.));vec2 c=cell+.5+(rn.xy-.5)*.5+vec2(cos(an),sin(an))*curl*h;
   float len=.55+.45*rn.y;float rad=mix(.46,.10,pow(clamp(h/len,0.,1.),1.4));float d=length(v-c),aa=max(px,.12);float a=(1.-smoothstep(rad-aa*.5,rad+aa*.5,d))*step(h,len);
   float far=3.14*rad*rad*step(h,len);a=mix(a,far*1.25,smoothstep(.55,1.5,px));if(a>cov){cov=a;cl=rn.x;}}
- float edge=smoothstep(.0002,.0016,L);cov*=mix(edge,1.,step(.0024,L))*mix(1.,lock,tw);if(cov<.03)discard;gFz=h;
+ float edge=smoothstep(.0002,.0016,L);float fd=(1.-bd)*step(2.5,uCut.x)*(1.-step(4.5,uCut.x));if(fd>.5&&fzH(floor(u/max(1.,px))+5.).z>pow(smoothstep(.0004,.0066,L/max(vE,.12)),1.3))discard;cov*=mix(edge,1.,step(.0024,L))*mix(1.,lock,tw);if(cov<.03)discard;gFz=h;
  vec3 col=mix(uHair,uBeard,bd);col*=.72+.62*cl;col+=vec3(.012,.009,.007)*cl;col*=mix(.30,1.,smoothstep(0.,.75,h));diffuseColor=vec4(col,clamp(cov,0.,1.));}`)
-     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.85,.46,gFz);');};
-  m.customProgramCacheKey=()=>'fuzz1';return m;}
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.95,.74,gFz);');};
+  m.customProgramCacheKey=()=>'fuzz5';return m;}
 // the strands over a head: one draw, `layers` copies of the skin where something can grow, sharing the head's own points (so its shape and its talking carry over)
 export function growFuzz(head,U,{layers=20,T}){const g=new THREE.InstancedBufferGeometry(),H=head.geometry;for(const k of ['position','normal','uv','aRest','aB','skinIndex','skinWeight'])g.setAttribute(k,H.attributes[k]);g.morphAttributes=H.morphAttributes;g.morphTargetsRelative=true;
   const L=new Float32Array(layers);for(let i=0;i<layers;i++)L[i]=(i+.35)/layers;g.setAttribute('aLay',new THREE.InstancedBufferAttribute(L,1));g.instanceCount=layers;const B=H.attributes.aB.array,o=[];for(let f=0;f<T.length;f+=3){let k=0;for(let j=0;j<3;j++){const v=T[f+j];k=Math.max(k,B[v*4+2],B[v*4+3]);}if(k>.12)o.push(T[f],T[f+1],T[f+2]);}g.setIndex(o);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e3);return g;}

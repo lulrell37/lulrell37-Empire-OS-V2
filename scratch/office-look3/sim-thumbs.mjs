@@ -1,7 +1,7 @@
 // The little pictures on Create-A-Sim's cards: every piece of clothing and every hairstyle on our own man or woman. node sim-thumbs.mjs [id id …] -> assets/sim/thumbs/<id>.jpg
-import {spawnSync} from 'child_process';import fs from 'fs';import {WEAR,HAIR,BEARDS,blankLook,dressed} from './src/simLook.js';
+import {spawnSync} from 'child_process';import fs from 'fs';import {WEAR,HAIR,MEN_HAIR,BEARDS,blankLook,dressed} from './src/simLook.js';
 const only=process.argv.slice(2),fn=k=>k.replace('@','_'),jobs=[];const CAM={top:'torso',bottom:'legs',full:'full',shoes:'legs',hat:'head',under:'hips',bra:'torso',socks:'legs'};
-const MEN=/^(none|buzz|waves|fade|highfade|twists|flat|afro01|short0\d|hair_0[12]|hair_1)$/;
+const MEN={test:k=>MEN_HAIR.includes(k)&&!['curls','locs','cornrows'].includes(k)};
 for(const [k,g] of Object.entries(WEAR)){if(only.length&&!only.includes(k))continue;const sex=g.cut==='m'?'m':'f',l=blankLook(sex),c={};if(g.slot==='top')c.bottom={id:sex==='m'?'jeans':'skinny_jeans'};if(g.slot==='bottom'||g.slot==='shoes'||g.slot==='socks')c.top={id:'@tank',color:'#8b8d92'};if(g.slot==='shoes'||g.slot==='socks')c.bottom={id:'@shorts',color:'#111114'};if(g.slot==='hat')c.top={id:sex==='m'?'tee':'fitted_tee'};
   c[g.slot]={id:k};l.outfits.everyday=c;jobs.push({name:fn(k),look:dressed(l,{}),cam:CAM[g.slot],yaw:.45,detail:0});}
 for(const k of Object.keys(HAIR)){if(only.length&&!only.includes(k))continue;const sex=MEN.test(k)?'m':'f',l=blankLook(sex);l.hair={id:k,color:'#1c110b'};l.outfits.everyday={top:{id:'@tank',color:'#8b8d92'}};jobs.push({name:fn(k),look:dressed(l,{}),cam:'head',yaw:.55,detail:0});}
