@@ -168,7 +168,9 @@ async function watchTick({ marketOpen }) {
   const open = (await allTrades().catch(() => [])).filter((t) => t.persona === 'talon' && t.status === 'open' && t.position_id);
   // Switched off (server/talonSwitch.js quiet): only an unprotected position is worth a word; nothing is marked as already told.
   const halted = await require('./talonSwitch').haltedMarkets().catch(() => ({}));
-  const on = syms.filter((sym) => !halted[sym]); // a market he switched off sends no alerts either
+  // During the paper test only its own market matters, and only while it has a trade on (server/talonPaper.js).
+  const testing = await require('./talonPaper').active().catch(() => false);
+  const on = syms.filter((sym) => !halted[sym] && (!testing || open.some((t) => t.symbol === sym))); // a market he switched off sends no alerts either
   const steps = await require('./talonSwitch').quiet() ? [() => missingStops(open)]
     : [() => nearStops(open, live), () => spikes(on, open), () => brokenPredictions(on), () => missingStops(open)];
   for (const step of steps) await step().catch((e) => console.error('talon-watch:', e.message));

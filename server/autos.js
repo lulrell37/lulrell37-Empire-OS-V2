@@ -134,7 +134,7 @@ const prompt = (a) => `${HEAD} #${a.id} "${a.title}", which he set for ${whenTex
 const running = () => { const a = als.getStore(); return a && Date.now() - a.at < 60 * 60000 ? a : null; }; // a timer started inside a run isn't "inside" it for good
 // The gates ask "what did he say?". Inside one of his standing orders the answer is the order.
 const hisOrder = (asked) => { const a = running(); return a && String(asked || '').startsWith(HEAD) ? a.what : asked; };
-const BLOCK = /^(TRADE_(?!POSITIONS|CHART|STATS|SCAN|RETESTS$).*|TRADING_ON|TRADING_OFF|MOVE_STOP|MOVE_TP|TALON_RUN|TALON_STRATEGY|WORKER_SHIP|ARA_JOB_SHIP|BUILD_MERGE|BUILD_REQUEST|NEED_FEATURE|REDEPLOY|AUTO_SET|AUTO_CHANGE|AUTO_STOP|AUTO_RUN|SET_RULE|DROP_RULE|SET_MONEY|BLESSED_SHOP|GROK_LOGIN|ETSY_KEY|PRINTIFY_KEY|SHOPIFY_KEY|BOT_TOKEN)$/;
+const BLOCK = /^(TRADE_(?!POSITIONS|CHART|STATS|SCAN|RETESTS$).*|TRADING_ON|TRADING_OFF|MOVE_STOP|MOVE_TP|TALON_RUN|TALON_STRATEGY|PAPER_TEST_START|PAPER_TEST_END|WORKER_SHIP|ARA_JOB_SHIP|BUILD_MERGE|BUILD_REQUEST|NEED_FEATURE|REDEPLOY|AUTO_SET|AUTO_CHANGE|AUTO_STOP|AUTO_RUN|SET_RULE|DROP_RULE|SET_MONEY|BLESSED_SHOP|GROK_LOGIN|ETSY_KEY|PRINTIFY_KEY|SHOPIFY_KEY|BOT_TOKEN)$/;
 const TALK = /^(SWITCH_ON)$/;
 function blocked(name, arg = '') {
   const a = running(); if (!a) return '';

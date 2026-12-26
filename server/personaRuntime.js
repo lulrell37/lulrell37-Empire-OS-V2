@@ -481,6 +481,7 @@ PERSONA_EXTRA_TOOLS.talon = ` ${TRADING_KNOWLEDGE}
  - [TRADE_ACCOUNT: live] / [TRADE_ACCOUNT: demo] — which TradeLocker account you trade on (auto-trade, news trades and his orders). Live = real money.
  On the demo account these run right away, and so does switching to demo from either account. On the LIVE account — and switching to live — he gets a Confirm button first: tell him it's waiting on his tap, not that it's done. Only gold and Bitcoin.`;
 PERSONA_EXTRA_TOOLS.talon += '\n' + require('./talonStrategies').TOOLS;
+for (const id of ['atlas', 'jarvis']) PERSONA_EXTRA_TOOLS[id] += '\n' + require('./talonPaper').TOOLS;
 PERSONA_EXTRA_TOOLS.ara = (PERSONA_EXTRA_TOOLS.ara ? PERSONA_EXTRA_TOOLS.ara + '\n' : '') + require('./talonStrategies').TOOLS.replace('Only on his own message.', 'Only on his own message; you can set it yourself or pass it to T.A.L.O.N.');
 
 function genericTools(personaId) {
@@ -737,7 +738,7 @@ async function meanwhile(persona, sink) {
   return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back. HIS NEWEST WORD WINS: if anything he said since changes or takes back what this was about, your answer follows that, and if you already passed the old version on or started it, send the correction now with its tag.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
-const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN']);
+const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'PAPER_TEST_END', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   const autos = require('./autos'); asked = autos.hisOrder(asked); // one of his standing orders going off: its words are his
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
@@ -1083,6 +1084,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'MOOD') return null; // her lingering mood is gone (owner, 2026-12-21); an old habit of the tag does nothing
       if ((name === 'TALON_STRATEGY' || name === 'TALON_STRATEGIES') && (persona === 'talon' || persona === 'ara')) return await require('./talonStrategies').tag(name, arg, { asked: /^\[SENT ON YOUR OWN/.test(String(asked || '')) ? '' : asked });
+      if (require('./talonPaper').TAGS.has(name) && require('./talonPaper').WHO.has(persona)) return await require('./talonPaper').tag(name, { asked: /^\[SENT ON YOUR OWN/.test(String(asked || '')) ? '' : asked, persona, context: String(convo || '').split('\n').slice(-8).join('\n') }).catch((e) => { console.error(`talon paper failed: ${e.message}`); return `${name} failed: ${e.message}`; });
       if (name === 'CHAT_HISTORY' && (persona === 'jarvis' || persona === 'ara')) return await require('./chatHistory').chatHistory(arg).catch((e) => `CHAT_HISTORY failed: ${e.message}`);
       if (name === 'CHAT_LOG' && (persona === 'jarvis' || persona === 'ara')) return `CHAT_LOG: ${await require('./chatLogs').chatLogTag(arg)}`;
       if (require('./memoryStore').MEMORY_TAGS.has(name) && (persona === 'jarvis' || (persona === 'ara' && (name === 'MEMORY_CHECK' || name === 'MEMORY_BACKFILL')))) return `${name}: ${await require('./memoryStore').memoryTag(name, arg, depth === 0 ? asked : '')}`;

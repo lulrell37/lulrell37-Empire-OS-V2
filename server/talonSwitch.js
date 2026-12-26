@@ -140,7 +140,7 @@ async function marketOn(syms) {
   for (const k of syms) delete h[k];
   await d().setSetting('talon_halt_markets', JSON.stringify(h));
   const off = Object.keys(h).map(marketName);
-  return `TRADING_ON: ✓ T.A.L.O.N. trades ${syms.map(marketName).join(' and ')} again from his next cycle.${off.length ? ` Still off: ${off.join(', ')}.` : ''}${(await isHalted()) ? ' But ALL trading is still switched off — he has to say start trading for that.' : ''}`;
+  return `TRADING_ON: ✓ T.A.L.O.N. trades ${syms.map(marketName).join(' and ')} again from his next cycle.${await testNote()}${off.length ? ` Still off: ${off.join(', ')}.` : ''}${(await isHalted()) ? ' But ALL trading is still switched off — he has to say start trading for that.' : ''}`;
 }
 
 // --- two losses, done for the day --------------------------------------------------
@@ -200,14 +200,15 @@ async function clearDayStop() {
 }
 
 // Why an automatic order on `symbol` can't go out right now ('' = it can).
-async function blocked(symbol) {
+// `strategy`: the coded strategy asking, for the paper test (server/talonPaper.js: while it runs, only that strategy trades).
+async function blocked(symbol, { strategy = '' } = {}) {
   if (await isHalted()) return 'T.A.L.O.N. is switched OFF by Mr. Burrus — no automatic trades until he says start';
   if (symbol && await marketHalted(symbol)) return `T.A.L.O.N. is switched OFF on ${marketName(canon(symbol))} by Mr. Burrus — no automatic ${marketName(canon(symbol))} trades until he says start`;
   const ds = await dayStop().catch((e) => { console.error(`talon switch failed: day stop check: ${e.message}`); return { stopped: false }; });
   if (ds.stopped) return `T.A.L.O.N. is done for the day — ${ds.count} losing trades today; no new trades until tomorrow`;
-  return '';
+  return require('./talonPaper').gate(symbol, strategy, d().getSetting);
 }
-const isBlockMessage = (msg) => /^T\.A\.L\.O\.N\. is (switched OFF|done for the day)/.test(String(msg || ''));
+const isBlockMessage = (msg) => /^T\.A\.L\.O\.N\. is (switched OFF|done for the day|running )/.test(String(msg || ''));
 
 // Is T.A.L.O.N. to keep quiet? (owner, 2026-12-21: "his charts should only come through when he's on from now on"; the next day: "everything
 // from Talon should be off".) Switched off, or his alerts alone are. Unreadable = not quiet. Only what touches money already in a trade still
@@ -223,6 +224,7 @@ async function stillQuiet() {
   return off_.length ? `Still off, because he switched ${off_.length > 1 ? 'them' : 'it'} off by name: ${off_.join('; ')}. Tell him, and turn ${off_.length > 1 ? 'them' : 'it'} on when he says so.` : 'His alerts, charts and market updates are back with him.';
 }
 
+const testNote = () => require('./talonPaper').onNote(d().getSetting).catch(() => ''); // a paper test holds the other strategies (server/talonPaper.js)
 async function off({ by = '', why = '' } = {}) {
   await d().setSetting('talon_halt', '1');
   await d().setSetting('auto_trade', '0');
@@ -234,7 +236,7 @@ async function off({ by = '', why = '' } = {}) {
 async function on() {
   await d().setSetting('talon_halt', '0');
   await d().setSetting('auto_trade', '1');
-  return `TRADING_ON: ✓ T.A.L.O.N. is switched back ON — he trades again from his next cycle. ${await stillQuiet()}`;
+  return `TRADING_ON: ✓ T.A.L.O.N. is switched back ON — he trades again from his next cycle.${await testNote()} ${await stillQuiet()}`;
 }
 
 // The tag, from runInjections. asked = his own message this turn ('' for loops / wake-ups).
@@ -305,6 +307,8 @@ async function statusText() {
   const ds = await dayStop().catch(() => ({ stopped: false, count: 0 }));
   const nbe = (ds.breakeven || []).length;
   parts.push(ds.stopped ? `DONE FOR TODAY after ${ds.count} losses (back tomorrow unless he says start)${nbe ? `; ${nbe} break-even${nbe === 1 ? '' : 's'} not counted` : ''}` : `${ds.count || 0} losing trade${ds.count === 1 ? '' : 's'} today (stops for the day at ${DAY_LOSSES()})${nbe ? `; ${nbe} break-even${nbe === 1 ? '' : 's'} today, not counted as losses` : ''}`);
+  const test = await require('./talonPaper').shortLine(d().getSetting).catch(() => '');
+  if (test) parts.push(test);
   return `TRADING_STATUS: ${parts.join('; ')}.`;
 }
 
@@ -313,4 +317,4 @@ const SWITCH_TOOLS = ` - [TRADING_OFF] — switch T.A.L.O.N. OFF the moment Mr. 
  - [TRADING_ON] / [TRADING_ON: bitcoin] — switch him (or that market) back on, only when Mr. Burrus himself says start / resume / open / enable / turn it back on (T.A.L.O.N. or Talon, any spelling; code reads his meaning, so a split sentence or a trailing question still counts). If the receipt says it wasn't sure, ask him that ONE short question and re-emit on his yes; never argue or repeat the refusal. A plain "start trading" turns every market back on and lifts today's two-losses stop.
  - [TRADING_STATUS] — whether T.A.L.O.N. is on, which markets are off, and today's losses (two losing trades in a day and he's done until tomorrow, by code).`;
 
-module.exports = { quiet, ALSO_QUIET, stillQuiet, startAll, ownerEverythingOn, isHalted, off, on, tag, ownerIntent, INTENT_SYSTEM, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };
+module.exports = { cancelLimits: (only) => d().cancelQuickLimits(only), quiet, ALSO_QUIET, stillQuiet, startAll, ownerEverythingOn, isHalted, off, on, tag, ownerIntent, INTENT_SYSTEM, SWITCH_TOOLS, MARKETS, marketsIn, marketHalted, haltedMarkets, marketOff, marketOn, lossesToday, closedToday, dayStop, checkDayStop, blocked, isBlockMessage, statusText, _setDeps: (x) => { deps = x; } };

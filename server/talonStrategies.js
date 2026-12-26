@@ -34,6 +34,8 @@ const STRATEGIES = {
   trend_cross: { name: 'trend cross (EMA 9/21 + RSI)', markets: null, words: /\b(trend[ _-]?cross|ema|crossover|cross)\b/i },
   donchian: { name: 'Donchian breakout (20-bar 1H)', markets: null, words: /\b(donchian|channel)\b/i },
   london_breakout: { name: 'London breakout (Asian range)', markets: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY'], words: /\b(london|asian? range|session breakout)\b/i },
+  // S.A.G.E.'s and A.T.L.A.S.'s pick of 2026-12-26, demo account only. Its own loop: server/talonPaper.js (rules: talonNoise.js).
+  noise_band: { name: 'Nasdaq noise band (5-minute breakout, demo only)', markets: ['NAS100'], own: true, words: /\bnoise\b/i },
 };
 
 let deps = null;
@@ -99,7 +101,7 @@ function describe(cfg) {
   }).join('\n');
 }
 
-const TOOLS = ` - STRATEGIES, PER MARKET: each market trades one strategy at a time, and he picks which and when. [TALON_STRATEGIES] lists what each market is on now and the choices. [TALON_STRATEGY: market | strategy] sets a market's strategy; [TALON_STRATEGY: market | strategy | 3am-6am] uses it only in those hours (ET) and the market's main one the rest of the time; [TALON_STRATEGY: market | playbook] puts it back on the current playbook and clears its hours. Markets: gold, bitcoin, nasdaq, eurusd, gbpusd, usdjpy, "forex" (all three pairs) or "all". Strategies: playbook (the current one, the default: top-down setups, scalp + swing, quick scalps, add-ons, re-entries), trend_cross (EMA 9/21 cross + RSI on the 15m, 2R), donchian (20-bar 1H channel breakout, 2R), london_breakout (gold and forex only: the Asian range break 3-7 AM ET, 2R; S.A.G.E.'s research found no stable edge in it, say so if he picks it). Only on his own message. Every strategy keeps the same protections: the stop minimums, $40 max loss, the market switches and the two-loss day stop.`;
+const TOOLS = ` - STRATEGIES, PER MARKET: each market trades one strategy at a time, and he picks which and when. [TALON_STRATEGIES] lists what each market is on now and the choices. [TALON_STRATEGY: market | strategy] sets a market's strategy; [TALON_STRATEGY: market | strategy | 3am-6am] uses it only in those hours (ET) and the market's main one the rest of the time; [TALON_STRATEGY: market | playbook] puts it back on the current playbook and clears its hours. Markets: gold, bitcoin, nasdaq, eurusd, gbpusd, usdjpy, "forex" (all three pairs) or "all". Strategies: playbook (the current one, the default: top-down setups, scalp + swing, quick scalps, add-ons, re-entries), trend_cross (EMA 9/21 cross + RSI on the 15m, 2R), donchian (20-bar 1H channel breakout, 2R), london_breakout (gold and forex only: the Asian range break 3-7 AM ET, 2R; S.A.G.E.'s research found no stable edge in it, say so if he picks it), noise_band (Nasdaq only, demo account only: S.A.G.E.'s and A.T.L.A.S.'s pick of December 26, a 5-minute breakout out of the day's noise range, out by 3:55 PM ET; [PAPER_TEST] shows how its 30-trade test is going). Only on his own message. Every strategy keeps the same protections: the stop minimums, $40 max loss, the market switches and the two-loss day stop.`;
 
 async function tag(name, arg, { asked = '' } = {}) {
   const cfg = await choices();
@@ -115,6 +117,9 @@ async function tag(name, arg, { asked = '' } = {}) {
   if (!strat) return `TALON_STRATEGY: which strategy? ${Object.keys(STRATEGIES).join(', ')}`;
   const hours = parseHours(parts[2] || '');
   if (hours === undefined) return `TALON_STRATEGY: couldn't read the hours "${parts[2]}" — say them like 3am-6am (ET)`;
+  const paper = require('./talonPaper'), testing = await paper.active(d().getSetting);
+  if (testing && strat !== paper.STRATEGY && syms.includes(paper.MARKET)) return `TALON_STRATEGY: not changed. The Nasdaq is in the ${paper.NAME} demo test Mr. Burrus ordered, and changing it ends the test. Ask him once if he wants the test ended; on his yes, [PAPER_TEST_END] and then this tag again.`;
+  if (strat === paper.STRATEGY && hours) return `TALON_STRATEGY: the ${paper.NAME} strategy has its own hours (9:45 AM-3 PM ET, out at 3:55), so it can't be given others. Nothing changed.`;
   const okSyms = syms.filter((s) => !STRATEGIES[strat].markets || STRATEGIES[strat].markets.includes(s));
   const refused = syms.filter((s) => !okSyms.includes(s));
   if (!okSyms.length) return `TALON_STRATEGY: ${STRATEGIES[strat].name} is for ${STRATEGIES[strat].markets.join(', ')} only.`;
@@ -131,7 +136,7 @@ async function tag(name, arg, { asked = '' } = {}) {
   await d().setSetting('talon_strategies', JSON.stringify(cfg));
   const when = hours ? ` from ${hhmm(hours.from)} to ${hhmm(hours.to)} ET (the market's main strategy the rest of the time)` : '';
   const warn = strat === 'london_breakout' ? ' Note: S.A.G.E.\'s research found no stable edge in this one over 18 years of data.' : '';
-  return `TALON_STRATEGY: ✓ ${okSyms.join(', ')} now ${strat === 'playbook' && !hours ? 'back on the playbook (current strategy)' : `on ${STRATEGIES[strat].name}${when}`}.${refused.length ? ` Not ${refused.join(', ')}: ${STRATEGIES[strat].name} is for ${STRATEGIES[strat].markets.join(', ')} only.` : ''}${warn}\nNow:\n${describe(cfg)}`;
+  return `TALON_STRATEGY: ✓ ${okSyms.join(', ')} now ${strat === 'playbook' && !hours ? 'back on the playbook (current strategy)' : `on ${STRATEGIES[strat].name}${when}`}.${refused.length ? ` Not ${refused.join(', ')}: ${STRATEGIES[strat].name} is for ${STRATEGIES[strat].markets.join(', ')} only.` : ''}${warn}${testing && strat !== paper.STRATEGY ? ` Nothing trades there yet: while the ${paper.NAME} demo test runs, only that strategy trades.` : ''}\nNow:\n${describe(cfg)}`;
 }
 
 // --- the signals (pure, closed bars only) -------------------------------------
@@ -240,7 +245,7 @@ async function strategyTick({ syms, place }) {
   const out = [];
   for (const sym of syms) {
     const strategy = activeIn(cfg, sym);
-    if (strategy === 'playbook') continue;
+    if (strategy === 'playbook' || STRATEGIES[strategy].own) continue;
     if (STRATEGIES[strategy].markets && !STRATEGIES[strategy].markets.includes(sym)) continue;
     let sig;
     try { sig = await signalFor(strategy, sym); } catch (e) { console.error(`talon strategies failed: ${sym} ${strategy}: ${e.message}`); continue; }
@@ -257,4 +262,4 @@ async function strategyTick({ syms, place }) {
 
 const isStrategyTrade = (t) => /^strat:/.test(String((t && t.setup) || ''));
 
-module.exports = { STRATEGIES, TOOLS, tag, active, activeIn, choices, parseHours, strategyIn, describe, trendCross, donchian, londonBreakout, ema, rsi, strategyTick, isStrategyTrade, _setDeps: (x) => { deps = x; } };
+module.exports = { STRATEGIES, TOOLS: `${TOOLS}\n${require('./talonPaper').TOOLS}`, tag, active, activeIn, choices, parseHours, strategyIn, describe, trendCross, donchian, londonBreakout, ema, rsi, strategyTick, isStrategyTrade, _setDeps: (x) => { deps = x; } };

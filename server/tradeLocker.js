@@ -60,7 +60,11 @@ const sizedMarket = (symbol) => isGold(symbol) || isBtc(symbol) || isIndex(symbo
 // $ per 1.0 price move per 1.0 lot. Gold is fixed; Bitcoin / Nasdaq come from the
 // instrument (BTC_CONTRACT_SIZE / NAS_CONTRACT_SIZE override). Bitcoin falls back to
 // 1 (one coin a lot), Nasdaq has no fallback: unknown → no trade, and it says so.
-const contractCache = {};
+// Read from the account, kept per account and asked again every 6 hours: the Nasdaq was worth $100 a point per lot on the feed in
+// November 2026 and $10 in December, so a size remembered from another account or another week is never used.
+const contractCache = {}; // "env:account:SYM" -> { n, at }
+const contractKey = (sym) => `${session.env}:${session.accountId || ''}:${sym}`;
+const contractFresh = (sym) => { const c = contractCache[contractKey(sym)]; return !!c && Math.abs(Date.now() - c.at) < 6 * 3600e3; };
 const CONTRACT_SANE = { BTCUSD: [0.001, 10], NAS100: [0.01, 100], EURUSD: [1000, 1000000], GBPUSD: [1000, 1000000], USDJPY: [1000, 1000000] };
 const contractEnv = (sym) => Number(process.env[sym === 'BTCUSD' ? 'BTC_CONTRACT_SIZE' : isFx(sym) ? 'FX_CONTRACT_SIZE' : 'NAS_CONTRACT_SIZE']);
 function contractKnown(symbol) {
@@ -68,16 +72,17 @@ function contractKnown(symbol) {
   if (sym === 'XAUUSD') return GOLD_OZ_PER_LOT;
   const env = contractEnv(sym);
   if (env > 0) return env;
-  return contractCache[sym] || (sym === 'BTCUSD' ? 1 : isFx(sym) ? 100000 : 0);
+  return (contractCache[contractKey(sym)] || {}).n || (sym === 'BTCUSD' ? 1 : isFx(sym) ? 100000 : 0);
 }
 async function tlContractSize(symbol) {
   const sym = canonical(symbol);
-  if (sym === 'XAUUSD' || contractCache[sym] || contractEnv(sym) > 0) return contractKnown(sym);
+  if (sym === 'XAUUSD' || contractFresh(sym) || contractEnv(sym) > 0) return contractKnown(sym);
   const d = await tlInstrumentDetails(symbol).catch(() => null);
   const n = Number(d && (d.contractSize ?? d.lotSize ?? d.contractMultiplier));
   const [lo, hi] = CONTRACT_SANE[sym] || [0, Infinity];
-  if (n >= lo && n <= hi) contractCache[sym] = n;
+  if (n >= lo && n <= hi) contractCache[contractKey(sym)] = { n, at: Date.now() };
   else if (d) console.error(`tradelocker failed: ${sym} contract size ${isFinite(n) ? n : 'missing'} looks wrong, ${sym === 'BTCUSD' ? 'using 1' : 'so Nasdaq can\'t be sized'}`);
+  if (sym === 'NAS100' && !contractFresh(sym)) return 0; // no fallback for the Nasdaq: an old size is not a size
   return contractKnown(sym);
 }
 // Lots that lose at most the market's limit at this stop, capped at `cap`.
@@ -244,7 +249,7 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
     if (looksRateLimited(res.status, text)) {
       session.rateLimitedUntil = Date.now() + 10000;
       if (path === CHART && attempt >= 1) { chartRestUntil = Date.now() + CHART_REST_MS; throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}; charts wait a minute`); }
-      if (attempt >= 3) throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}`);
+      if (attempt >= 3) throw Object.assign(new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}`), { refused: true });
       const ra = Number(res.headers?.get?.('retry-after')) * 1000;
       await sleep(ra > 0 ? Math.min(ra, 15000) : 800 * Math.pow(2, attempt));
       continue;
@@ -262,7 +267,7 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
       }
       if (!parsed) throw notJsonError(res.status, `${method} ${path}`, text);
     }
-    if (!res.ok || json.s === 'error') throw new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`);
+    if (!res.ok || json.s === 'error') throw Object.assign(new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`), { status: res.status, refused: res.status < 500 }); // refused = a clear no, not a lost answer
     return json;
   }
 }
@@ -421,11 +426,12 @@ async function tlQuote(symbol = 'XAUUSD') {
   return q;
 }
 
-async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
-  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}`, ({ '1H': 60e3, '4H': 120e3, '1D': 120e3 })[resolution] || 20000, async () => {
+// `end`: the bars before that moment instead of the newest ones.
+async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120, end = 0) {
+  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}${end ? `:${end}` : ''}`, ({ '1H': 60e3, '4H': 120e3, '1D': 120e3 })[resolution] || 20000, async () => {
     const m = await tlInstrument(symbol);
     const step = RES_MS[resolution] || RES_MS['1H'];
-    const to = Date.now();
+    const to = end || Date.now();
     const from = to - step * Math.min(bars, 20000);
     const j = await api('/trade/history', { query: { routeId: m.infoRouteId, tradableInstrumentId: m.id, resolution, from, to } });
     const raw = (j.d?.barDetails || []).map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
@@ -436,7 +442,7 @@ async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
     if (dropped && !droppedLogged.has(dk)) { droppedLogged.add(dk); console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`); }
     const last = clean[clean.length - 1];
     // The reference for quotes: refreshed from clean candles every 10 min at most.
-    if (last && Number(last.c) > 0 && resolution !== '1D') {
+    if (last && Number(last.c) > 0 && resolution !== '1D' && !end) {
       const sym = String(symbol).toUpperCase(), g = lastGood[sym];
       if (!g || Date.now() - g.at > 10 * 60e3) lastGood[sym] = { price: Number(last.c), at: Date.now() };
     }
@@ -503,16 +509,18 @@ const roundPx = (m, v, legacy = false) => (void legacy, Number.isInteger(m?.pric
 // `limitPrice`: a resting limit order at that price (GTC) instead of a market
 // order — quick scalps wait back at the pullback zone rather than buying the
 // confirmation bar's close. Cancel with tlCancelOrder; tlOrderState says when it fills.
-async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, takeProfit, minStop = true, limitPrice = null, maxQty = null, manual = false }) {
+async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, takeProfit, minStop = true, limitPrice = null, maxQty = null, manual = false, strategy = '', demoOnly = false, zoneGuard = true }) {
   // Switched off by him ([TRADING_OFF], server/talonSwitch.js): no automatic order of
   // any kind until he says start. Only an order he gave by hand goes through.
   // Also one market switched off, or done for the day after two losses.
   if (!manual) {
-    const why = await require('./talonSwitch').blocked(symbol);
+    const why = await require('./talonSwitch').blocked(symbol, { strategy });
     if (why) throw Object.assign(new Error(why), { halted: true });
   }
   await tlFollowAccount();
   await ensureAccount();
+  // A strategy still being measured trades on demo only, whatever is armed (server/talonPaper.js).
+  if (demoOnly && session.env !== 'demo') throw Object.assign(new Error('this strategy trades on the demo account only, and the account is live, so no order was placed'), { halted: true });
   // The last gate before real money, for every path into here. If the setting
   // can't be read this throws too, so no order goes out on a guess.
   if (session.env === 'live' && String(await require('./syncStore').getSetting('talon_live', '0')) !== '1') {
@@ -548,7 +556,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
       if ((entry - Number(stopLoss)) * dir < min - 1e-9) { widenedFrom = Number(stopLoss); stopLoss = entry - dir * min; }
       // Backstop for the danger zone too, for orders that skipped guardStop (his
       // own orders). It can't skip a trade, so past the ceiling it leaves the stop.
-      try {
+      // zoneGuard: false = the noise band, whose entries are breakouts, not pullbacks (its minimum above still holds).
+      if (zoneGuard) try {
         const bars = await tlHistory(symbol, '1H', 120);
         const s = summarizeBars(bars.slice(-60));
         const z = zoneStop({ symbol, side, entry, sma20: s?.sma20, atr: s?.atr14, swings: analyzeStructure(closedBars(bars, '1H'))?.swings });
@@ -574,7 +583,9 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
     if (!lots) throw Object.assign(new Error(tooWideText(symbol, dist)), { goldTooWide: true, tooWide: true });
     if (lots !== q) { sizedFrom = q; body.qty = lots; }
   }
-  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body });
+  // `sent`: it left for the broker, so an error here can still mean the order is in (everything thrown above this line never left).
+  const sentAt = Date.now();
+  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body }).catch((e) => { tlBustPositions(); throw Object.assign(e, { sent: true, sentAt, stopLoss, qty: body.qty }); });
   tlBustPositions();
   if (widenedFrom != null) console.log(`tradelocker: ${symbol} ${side} stop ${widenedFrom} widened to ${stopLoss} (main stop rule)`);
   if (sizedFrom != null) console.log(`tradelocker: ${symbol} ${side} sized ${sizedFrom} → ${body.qty} lot (stop ${Math.abs(entry - Number(stopLoss)).toFixed(2)} away, $${maxLossFor(symbol)} limit)`);
@@ -626,8 +637,8 @@ async function tlOrderState(orderId) {
 
 async function tlClosePosition(positionId, qty = 0) {
   await ensureAccount();
-  await api(`/trade/positions/${positionId}`, { method: 'DELETE', body: { qty: Number(qty) || 0 } });
-  tlBustPositions();
+  try { await api(`/trade/positions/${positionId}`, { method: 'DELETE', body: { qty: Number(qty) || 0 } }); }
+  finally { tlBustPositions(); } // no answer can still mean closed: the next read has to be a new one
   return { closed: positionId };
 }
 
@@ -736,7 +747,7 @@ function tlFormatSnapshot(snap) {
   return L.join('\n');
 }
 
-module.exports = { roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
+module.exports = { _staleContracts: () => Object.values(contractCache).forEach((c) => { c.at = 0; }), roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
   MAX_QTY, ENTRY_COPIES, entryCopies, minStopDist, tlAtr1H,
   tlConnect, tlStatus, tlAccountState, tlListInstruments, tlInstrumentsById, tlInstrument,
   tlQuote, tlHistory, tlPositions, tlOrdersHistory, tlPlaceOrder, tlClosePosition, tlModifyPosition, tlOrders, tlCancelOrder, tlOrderState,
