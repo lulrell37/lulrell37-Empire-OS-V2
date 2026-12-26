@@ -1073,3 +1073,4 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 - "Is this the max? round and thick are not round or thicj at all" (owner, 2026-12-26, on the chest sheet): rebuild round / thick / bigger as a real ball shape, not a cone; show part way AND max on the next sheet.
 - "I feel like theyre still off. do some research for referece" (owner, 2026-12-26, chest sheet 2): real measurements and proportions first, then rebuild; same for the ass.
 - "much better. let me see the ass one if you have them" (owner, 2026-12-26, chest sheet 3 liked): send the ass sheet, part way and MAX.
+- "Not bad but lets do some reference research fir this too" (owner, 2026-12-26, ass sheet 1): real shapes, anatomy and measurements first, then rebuild and resend.
