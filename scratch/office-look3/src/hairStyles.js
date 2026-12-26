@@ -19,6 +19,8 @@ export const STYLES={
   highpony:{label:'High ponytail',how:'tie',len:.40,g:420,n:8200,seg:32,w:.0018,frizz:.14,clump:.04,tie:[.0,1.12,-.62],wave:[.006,.13]},
   puff:{label:'Afro puff',how:'tie',len:.10,g:420,n:9000,seg:26,w:.0026,frizz:1,clump:.03,tie:[.0,1.18,-.40],puff:1,curl:[.0032,.015]},
   bun:{label:'Sleek bun',how:'tie',len:.30,g:420,n:7600,seg:40,w:.0018,frizz:.08,clump:.04,tie:[.0,.70,-.98],bun:.030},
+  messybun:{label:'Messy high bun',how:'tie',len:.42,g:460,n:9600,seg:46,w:.0018,frizz:.55,clump:.12,tie:[.0,1.25,-.36],bun:.050,mess:1,strays:.15,strayLen:.17},
+  longwaves:{label:'Long waves, middle part',how:'fall',len:.42,g:440,n:9800,seg:50,w:.0019,frizz:.14,fall:1,clump:.24,lift:.004,thick:.018,part:.0,wave:[.012,.082],edges:.5,front:1},
   short:{label:'Short and neat',how:'comb',len:.034,g:420,n:7200,seg:8,w:.0017,frizz:.3,clump:.4,comb:[.8,.2,.9],lift:.012,thick:.004,cut:'fade'},
   slick:{label:'Slicked back',how:'comb',len:.085,g:420,n:6400,seg:12,w:.0021,frizz:.08,clump:.4,comb:[0,.25,-1],lift:.007,thick:.005,cut:'fade'},
   quiff:{label:'Quiff',how:'comb',len:.07,g:420,n:6400,seg:12,w:.0019,frizz:.25,clump:.5,comb:[.25,1.3,-.55],lift:.026,thick:.006,cut:'fade'},

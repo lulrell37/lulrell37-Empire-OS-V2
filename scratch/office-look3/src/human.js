@@ -170,6 +170,8 @@ export class Human{
     for(const n in this.ex)this.placeExtra(n);for(const k in this.worn)this.fit(this.worn[k]);if(this.mine)layOwn(this,this.mine);if(this.st){clearTimeout(this._gt);this._gt=setTimeout(()=>this.st&&this.strands(),140);}this.height=(()=>{let t=0;for(let i=1;i<V.length;i+=3)t=Math.max(t,V[i]);return t;})();this.hip=po.hip;this.softPlaces();return this;}
   // the same skin with the arms straight out, as the clips' skeleton stands (what clothes cut elsewhere are measured against), and a point of that taken back to the sculpted pose with the skin at v
   get VT(){return this._VT||(this._VT=this.H.skin(this.X,this.po.turn,NB));}
+  // the same, for something hung on the game's own bones: b = up to four of them, w = how much of each
+  unbone(p,b,w){const L=new Float64Array(12),un=this.po.un,O=this.H.order;let s=0;for(let k=0;k<b.length;k++){if(!(w[k]>0))continue;s+=w[k];const m=un[O[b[k]]];for(let e=0;e<12;e++)L[e]+=w[k]*m[e];}for(let e=0;e<12;e++)L[e]/=s;const q=_bv.set(...p).applyMatrix4(_bm.set(...L,0,0,0,1).invert());return[q.x,q.y,q.z];}
   toBind(p,vs,ws){const {wi,ww}=this.H.A,m=this.po.turn,t=this.po.m,L=new Float64Array(12);let s=0;vs.forEach((v,j)=>{for(let k=0;k<8;k++){const q=ww[v*8+k]*ws[j];if(!q)continue;s+=q;for(let e=0;e<12;e++)L[e]+=q*m[wi[v*8+k]*12+e];}});for(let e=0;e<12;e++)L[e]/=s;const M=_bm.set(...L,0,0,0,1).invert(),q=_bv.set(...p).applyMatrix4(M);return[q.x+t[3],q.y+t[7],q.z+t[11]];}
   placeExtra(n){const H=this.H,A=H.A,e=this.ex[n],g=e.m.geometry,I=A[n+'I'],K=A[n+'K'];let P=H.ride(this.X,A[n+'P'],I,K);
     if(n==='eyes'){// an eye stays round: one size for the whole ball

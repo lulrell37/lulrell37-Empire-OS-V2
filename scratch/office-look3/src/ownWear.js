@@ -15,7 +15,7 @@ export async function ownParts(h,id,kinds,far){const F=await ownData(id,far),L=[
     g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new THREE.BufferAttribute(p.U,2));g.setAttribute('skinIndex',new THREE.BufferAttribute(I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(W,4));g.setIndex(new THREE.BufferAttribute(p.T,1));
     const m=h.add(g,await material(id,p.kind,far),(p.kind==='hair'?'hair_own':'clothes_own_')+p.kind);if(p.kind==='lens')m.castShadow=false;L.push({m,p,K:F.K});}
   return{id,parts:L,covered:kinds.includes('outfit')?F.covered:null,sole:F.sole,outfit:kinds.includes('outfit')};}
-// laid on the shape she has now
-export function layOwn(h,O){const V=h.VT,vs=[],ws=[],e=.01;for(const {m,p,K} of O.parts){const P=m.geometry.attributes.position.array,N=m.geometry.attributes.normal.array;for(let i=0;i<p.n;i++){vs.length=ws.length=0;const at=[p.D[i*3],p.D[i*3+1],p.D[i*3+2]];for(let k=0;k<K;k++){const w=p.W[i*K+k]/255;if(!w)continue;const v=p.I[i*K+k];vs.push(v);ws.push(w);for(let c=0;c<3;c++)at[c]+=V[v*3+c]*w;}
-      const a=h.toBind(at,vs,ws),b=h.toBind([0,1,2].map(c=>at[c]+p.N[i*3+c]/127*e),vs,ws);for(let c=0;c<3;c++){P[i*3+c]=a[c];N[i*3+c]=(b[c]-a[c])/e;}}
-    m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true;m.geometry.computeBoundingSphere();}}
+// laid on the shape she has now, and hung on the very bones it was made for
+export function layOwn(h,O){const V=h.VT,e=.01,b=[0,0,0,0],w=[0,0,0,0];for(const {m,p,K} of O.parts){const g=m.geometry.attributes,P=g.position.array,N=g.normal.array,I=g.skinIndex.array,W=g.skinWeight.array;for(let i=0;i<p.n;i++){const at=[p.D[i*3],p.D[i*3+1],p.D[i*3+2]];for(let k=0;k<K;k++){const u=p.W[i*K+k]/255,v=p.I[i*K+k];for(let c=0;c<3;c++)at[c]+=V[v*3+c]*u;}for(let k=0;k<4;k++){b[k]=I[i*4+k];w[k]=W[i*4+k];}
+      const a=h.unbone(at,b,w),q=h.unbone([0,1,2].map(c=>at[c]+p.N[i*3+c]/127*e),b,w);for(let c=0;c<3;c++){P[i*3+c]=a[c];N[i*3+c]=(q[c]-a[c])/e;}}
+    g.position.needsUpdate=g.normal.needsUpdate=true;m.geometry.computeBoundingSphere();}}
