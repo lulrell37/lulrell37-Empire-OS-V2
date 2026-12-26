@@ -4,7 +4,7 @@
 import { MAJORS } from './degrees.js';
 import {PRODUCTS, SMOKES} from './gangs.js';
 import {STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
-import {calendarOn} from './seasons.js';
+import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -29,7 +29,7 @@ const STYLE = `
 #simP input{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:6px 8px}#simP select{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:5px}
 `;
 const DECOR_WORD = { xmas: 'Christmas tree and lights', halloween: 'pumpkins and cobwebs', hearts: 'hearts', flags: 'flags', eggs: 'Easter eggs', clover: 'shamrocks', newyear: 'New Year sparkle', kwanzaa: 'the kinara', turkey: 'autumn harvest' };
-const TABS = [['house', '🏠 Households'], ['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['money', '💳 Money & Debt'], ['cal', '📅 Calendar'], ['settings', '⏳ Aging']];
+const TABS = [['house', '🏠 Households'], ['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['house2', '🧺 House & Garden'], ['money', '💳 Money & Debt'], ['cal', '📅 Calendar'], ['settings', '⏳ Aging']];
 
 export class SimUI {
   // ctx: { sim, life, toast, where() -> {mode, area, hour, place}, fade(text, ms, then), travel(id), drive(), patrol(crimes), names(id) }
@@ -51,6 +51,8 @@ export class SimUI {
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
     { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));
+    bd.querySelectorAll('[data-plant]').forEach((e) => e.onchange = () => e.value && this.say(this.sim.days.plant(this.hh, +e.dataset.plant, e.value)));
+    const hh = bd.querySelector('[data-hh]'); if (hh) hh.onchange = () => { this.hh = hh.value; this.draw(); };
     if (this.tab === 'family' && !this.sel) this.lines(bd);
   }
   say(r) { if (r && r.text) this.toast(r.text, 4200); this.draw(); return r; }
@@ -220,6 +222,21 @@ export class SimUI {
       <input id="loanAmt" type="number" min="50" step="50" value="500" style="width:90px"> <button class="a" data-do="borrow" data-v="1">Borrow</button>
       <div class="note">The card and the bank check your credit score. The street loan doesn't, but it's 4% a day, and three missed payments brings Kobe's crew to your door.</div></div>`;
   }
+  // ---------------- the house: who is ill, what needs doing, the bills, the beds in the garden, who has gone (homeDays.js)
+  t_house2() {
+    const s = this.sim, D = s.days; if (!D) return ''; const mine = [...new Set([(s.person(s.me) || {}).home, ...s.s.property.filter((p) => p.owners.includes(s.me)).map((p) => p.kind)].filter(Boolean))];
+    if (!mine.includes(this.hh)) this.hh = mine[0]; const h = this.hh, m = D.mess(h), b = D.bill(h), nm = (k) => (PROPERTY[k] ? PROPERTY[k].name : s.householdName(k));
+    const meter = (v, c) => `<div class="meter"><i style="width:${Math.round(v * 100)}%;background:${c}"></i></div>`, col = (v) => (v < .3 ? '#7ce0a0' : v < .65 ? '#ffd24a' : '#ff8a7a');
+    const folk = D.folk(h).filter((p) => D.ill(p.id)), ill = folk.map((p) => { const q = D.ill(p.id); return `<div class="card">${q.icon} <b>${esc(p.name)}</b> · ${esc(q.name)}<div class="note">${esc(q.say)}, about ${Math.ceil(q.left)} h to go</div>${D.cures(p.id).map((c) => `<button class="a" ${c.ok ? '' : 'disabled'} data-do="cure" data-v="${esc(p.id)}|${c.k}">${esc(c.label)}${c.ok ? '' : ` · in ${Math.ceil(c.wait)} h`}</button>`).join(' ')}</div>`; }).join('');
+    const beds = Array.from({ length: PLOTS }, (_, i) => { const q = D.plots(h)[i], st = D.stage(q), c = q && CROPS[q.crop]; if (!q) return `<div class="row"><span>Bed ${i + 1} · empty</span><select data-plant="${i}"><option value="">Plant…</option>${Object.entries(CROPS).map(([k, x]) => `<option value="${k}">${x.icon} ${x.name} · $${x.seed}${D.inSeason(k) ? '' : ' (out of season)'}</option>`).join('')}</select></div>`;
+      const word = { seed: 'just planted', sprout: 'sprouting', half: 'coming up', full: 'nearly there', ripe: 'ready to pick', dead: 'dried out' }[st]; return `<div class="row"><span>${c.icon} ${c.name} · ${word}</span>${st === 'ripe' || st === 'dead' ? `<button class="a" data-do="pick" data-v="${i}">${st === 'ripe' ? 'Pick' : 'Clear'}</button>` : meter(Math.min(1, q.grow / c.days), '#7ce0a0')}</div>`; }).join('');
+    const gone = D.s.passed.slice(-6).reverse().map((g) => `<div class="card">🕊 <b>${esc(g.name)}</b>, ${g.years}${g.funeral ? `<div class="note">${esc(g.words || 'At rest at the Chapel')}</div>` : `<div class="row"><input id="fw_${esc(g.id)}" maxlength="80" placeholder="Words for the stone"><button class="a" data-do="funeral" data-v="${esc(g.id)}">Hold the service · $400</button></div>`}</div>`).join('');
+    return this.head() + (mine.length > 1 ? `<select data-hh>${mine.map((k) => `<option value="${esc(k)}" ${k === h ? 'selected' : ''}>${esc(nm(k))}</option>`).join('')}</select>` : '') + `<h3>${esc(nm(h))} · ${D.messWord(h)}</h3>` + (ill ? `<h4>Not well</h4>${ill}` : '') +
+      (b ? `<h4>Bills</h4><div class="card">🧾 <b>$${b.total}</b>${b.late ? ` <span style="color:#ff8a7a">· ${b.late} week${b.late > 1 ? 's' : ''} late${D.home(h).off ? ', the power is off' : ''}</span>` : ''}<div class="note">Tax $${b.tax} · power $${b.power} · water $${b.water} · internet $${b.net}</div><button class="a" data-do="bills" data-v="1">Pay</button></div>` : '') +
+      `<h4>Jobs round the house</h4>${D.chores(h).map((c) => `<div class="row"><span>${c.icon} ${c.label}</span><span style="display:flex;gap:8px;align-items:center;min-width:46%">${meter(c.much, col(c.much))}<button class="a" ${c.much < .06 ? 'disabled' : ''} data-do="chore" data-v="${c.k}">Do it</button></span></div>`).join('')}<div class="row"><span>Somebody to do it all</span><button class="a" data-do="maid">Call a cleaner · $65</button></div>` +
+      `<h4>Garden</h4>${beds}<div class="row"><span></span><button class="a" data-do="wet">💧 Water everything</button></div>` + (gone ? `<h4>In memory</h4>${gone}` : '') +
+      `<h4>Old age</h4><div class="row"><span>${{ off: 'Nobody dies of old age', mine: 'Only people you made, and children born here', all: 'Everybody but your team' }[D.s.settings.death]}</span><button class="a" data-do="death">Change</button></div>`;
+  }
   // ---------------- homes and the car
   t_home() {
     const s = this.sim, mine = s.s.property.filter((p) => p.owners.includes(s.me)), partners = s.partners(s.me).filter((p) => ['steady', 'engaged', 'married'].includes(p.stage)), car = s.car();
@@ -263,6 +280,14 @@ export class SimUI {
       case 'trad': { const [id, i] = String(v).split('|'); const c = calendarOn(), h = c.today.find((x) => x.id === id); if (!h || !h.traditions[+i]) return this.draw();
         const L = this.sim.life, k = `${h.y}:${h.id}:${i}`; (L.s.traditions || (L.s.traditions = {}))[k] = Date.now(); L.addMoodlet(h.traditions[+i][1]); L.touch(); L.save(true);
         return this.say({ text: `${h.icon} ${h.traditions[+i][0]}. Happy ${h.name}!` }); }
+      case 'cure': { const [id, k] = String(v).split('|'); return this.say(s.days.treat(id, k)); }
+      case 'chore': { const r = s.days.doChore(this.hh, v); if (!r.ok) return this.say(r); this.close(); return this.fade(r.text, 1500, () => { s.life.fill && s.life.fill({ energy: -3, hygiene: v === 'bath' || v === 'yard' ? -6 : -2 }, s.days.mess(this.hh).all < .2 ? 'cleanhome' : null); this.say(r); }); }
+      case 'maid': return this.say(s.days.maid(this.hh));
+      case 'bills': return this.say(s.days.payBill(this.hh));
+      case 'pick': { const r = s.days.pick(this.hh, +v); if (r.ok && r.crop && this.harvest) this.harvest(r); if (r.ok && r.crop) s.life.addMoodlet('homegrown'); return this.say(r); }
+      case 'wet': return this.say(s.days.water(this.hh));
+      case 'funeral': return this.say(s.days.funeral(v, (this.$.querySelector('#fw_' + CSS.escape(v)) || {}).value));
+      case 'death': { const o = ['mine', 'all', 'off']; s.days.setDeath(o[(o.indexOf(s.days.s.settings.death) + 1) % 3]); return this.draw(); }
       case 'repay': { const [id, amt] = String(v).split('|'); return this.say(s.repay(id, amt)); }
       case 'work': { if (!s.onShift(w.hour)) return this.toast('Not your shift.'); const r = s.work(w.hour); if (!r.ok) return this.say(r); this.close(); return this.fade('💼 At work…', 2600, () => this.say(r)); }
       case 'crime': { const r = s.crime(v, w.hour, w.mode === 'city' ? w.area : w.mode); this.close(); return this.fade(r.caught ? '🚓 Sirens…' : '🌃 …', r.caught ? 2200 : 1200, () => { this.say(r); if (r.caught && this.jail) this.jail(r.hours); }); }

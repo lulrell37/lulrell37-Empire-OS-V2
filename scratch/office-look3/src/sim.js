@@ -357,7 +357,7 @@ export class Sim {
   households() {
     const by = {};
     for (const p of Object.values(this.s.people)) {
-      if (!p || !p.home || String(p.id).startsWith('npc:') || String(p.id).startsWith('actor:')) continue;
+      if (!p || !p.home || p.gone || String(p.id).startsWith('npc:') || String(p.id).startsWith('actor:')) continue;
       (by[p.home] = by[p.home] || []).push(p.id);
     }
     for (const h of Object.keys(this.s.households)) by[h] = by[h] || [];
@@ -367,6 +367,7 @@ export class Sim {
   }
   // Who he can play: everyone (owner, 2026-12-24: "every character should be playable"). inGame (cast.js) knows the ones with no record yet.
   canPlay(id) {
+    if ((this.person(id) || {}).gone) return false;
     return !!(this.person(id) || this.inGame && this.inGame(id));
   }
   // A character he makes: a new person, in a household he picks or a new one of their own.
@@ -470,7 +471,7 @@ export class Sim {
     this.s.lastTick = now; const out = [];
     if (this.s.settings.aging === 'auto' && dt > 0) {
       const per = AGING[this.s.settings.speed] || AGING.normal;
-      for (const p of Object.values(this.s.people)) {
+      for (const p of Object.values(this.s.people)) { if (p.gone) continue;
         p.ageAcc = (p.ageAcc || 0) + dt / per;
         while (p.ageAcc >= 1) { p.ageAcc -= 1; p.stageDay = (p.stageDay || 0) + 1; const st = this.stage(p.id); if (p.stageDay >= st.days) out.push(this.ageUp(p.id)); }
       }
@@ -503,6 +504,7 @@ export class Sim {
       this.s.loveDay = day;
     }
     for (const kid of Object.values(this.s.people)) if (kid.kid) kid.kid.fed = clamp((kid.kid.fed || 0) - dt / 36e5 * 4, 0, 100);
+    if (this.days) out.push(...this.days.tick());
     if (out.length) this.check();
     return out.filter(Boolean);
   }

@@ -31,6 +31,7 @@ const MOODLET = {
   talked: ['Caught up with someone', 'happy', 1, 2], deep: ['A real conversation', 'inspired', 2, 4],
   danced: ['Danced it out', 'happy', 2, 3], smoked: ['Lit one up', 'relaxed', 2, 2], craving: ['Needs a smoke', 'tense', -2, 2],
   // pregnancy (owner, 2026-12-17: "trimesters like the sims") and money worries ("you can acquire debt")
+  better: ['On the mend', 'happy', 2, 6], loss: ['Lost someone close', 'sad', -4, 48], farewell: ['Said goodbye properly', 'sad', 1, 24], homegrown: ['Grew it himself', 'confident', 2, 5], cleanhome: ['A clean house', 'relaxed', 2, 6], messy: ['This place is a mess', 'uncomfortable', -2, 3], ill: ['Feeling ill', 'uncomfortable', -3, 2],
   morningsick: ['Morning sickness', 'uncomfortable', -2, 3], babyglow: ['Baby on the way', 'happy', 2, 6],
   thirdtri: ['Heavily pregnant', 'uncomfortable', -1, 6], debt: ['Drowning in debt', 'tense', -3, 6],
   collectors: ['Debt collectors calling', 'tense', -3, 4], debtfree: ['Debt free!', 'confident', 3, 6],
@@ -197,7 +198,7 @@ export class Life {
     for (const [id, c] of Object.entries(this.s.chars)) {
       const mul = id === this.s.player ? 1 : .35; // whoever you're not playing is looking after themselves
       const who = (this.sims()[id] || {}).who;   // personality: a homebody misses people less, an athlete tires slower
-      for (const n of NEEDS) c.needs[n.k] = clamp(c.needs[n.k] - n.perHour * dh * mul * (who ? needRate(who, n.k, hour) : 1), 0, 100);
+      for (const n of NEEDS) c.needs[n.k] = clamp(c.needs[n.k] - n.perHour * dh * mul * (who ? needRate(who, n.k, hour) : 1) * (this.illDrain ? this.illDrain(id, n.k) : 1), 0, 100);
       c.moodlets = c.moodlets.filter((m) => (m.left -= dh) > 0);
     }
     for (const id of Object.keys(this.s.chars)) this.consequences(id, dh);
