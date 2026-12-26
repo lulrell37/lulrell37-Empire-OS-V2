@@ -10,7 +10,10 @@ export class ShapeKit{
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
   range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}
   // out (Float32Array of the mesh's points) = base moved by every shape in W. sex picks the big ones (muscle, fat, age, ancestry)
-  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}return out;}
+  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}return this.press(base,out);}
+  // the two sides of the chest, and of the backside, press together at the middle, never through each other
+  press(base,out){if(!this.mid){const q=new Set();for(const [key,{I}] of this.S)if(/^(breast|buttocks)\/[lr]-/.test(key))for(const i of I)q.add(i);this.mid=[...q];}
+    for(const i of this.mid){const x=base[i*3];if(x>1e-4&&out[i*3]<.0008)out[i*3]=.0008;else if(x<-1e-4&&out[i*3]>-.0008)out[i*3]=-.0008;}return out;}
   // the mesh's faces (triangles, flat list), once: then unfold() can find skin that turned inside out against the base and ease only those spots
   faces(tri,base){const n=base.length/3,N=Array.from({length:n},()=>new Set());for(let i=0;i<tri.length;i+=3){const [a,b,c]=[tri[i],tri[i+1],tri[i+2]];N[a].add(b).add(c);N[b].add(a).add(c);N[c].add(a).add(b);}
     this.tri=tri;this.near=N.map(s=>[...s]);this.ref=new Float32Array(tri.length);for(let i=0;i<tri.length;i+=3)this.normal(base,i,this.ref,i);return this;}
