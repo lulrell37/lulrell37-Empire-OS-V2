@@ -296,7 +296,7 @@ async function reconcileNow() {
     // 2. still open — keep unrealized fresh
     const live = posById[String(t.position_id)];
     if (live) {
-      const upd = { ...t, last_unrealized: num(live.unrealizedPl), entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now };
+      const upd = { ...t, last_unrealized: num(live.unrealizedPl), gone: 0, entry_fill: t.entry_fill ?? num(live.avgPrice), misses: 0, updated_at: now };
       Object.assign(upd, checkFill(upd));
       await upsertSyncRow('trades', t.sync_id, upd);
       await ensureStop(upd, live);
@@ -319,6 +319,12 @@ async function reconcileNow() {
         const v = num(closer?.[k]);
         if (v != null && isFinite(v) && Math.abs(v) < 1e7) { histPl = v; break; }
       }
+    }
+
+    // The measured strategy (talonPaper.js): one empty answer from the broker is not a close. No closing order yet = look twice more.
+    if (exit == null && t.setup === 'strat:noise_band' && (t.gone || 0) < 2) {
+      await upsertSyncRow('trades', t.sync_id, { ...t, gone: (t.gone || 0) + 1, updated_at: now });
+      continue;
     }
 
     const entry = num(t.entry_fill) ?? num(t.entry_ref);

@@ -123,7 +123,7 @@ async function tick({ force = false } = {}) {
     }
     // The paper test (Mr. Burrus, 2026-12-26): only its strategy trades. Its own clock is a few seconds after each candle
     // (index.js); this is the second look, and nothing below (re-entries, add-ons, quick scalps, the playbook's AI scan) runs.
-    if (await paper.active()) {
+    if (await paper.ensure()) { // an error here ends the look: nothing trades on a guess
       // A retest he ordered himself still gets its trade.
       await require('./talonRetest').retestTick({ marketOpen }).then(() => systemOk('retest watch pass')).catch((e) => { console.error('talon-retest failed —', e.message); systemFault('retest watch pass', e.message); });
       const r = await paper.tick();

@@ -36,6 +36,7 @@ const d = () => ({
   wait: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now(), ...(deps || {}),
 });
 
+const tellHim = (k, t) => { Promise.resolve(d().tell(k, t)).catch((e) => console.error(`talon paper failed: telling him: ${e.message}`)); }; // never waited for: a slow Telegram must not hold up an exit
 const parse = (raw, dflt) => { if (raw == null || raw === '') return dflt; const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return v == null ? dflt : v; };
 const load = async (get = d().getSetting) => parse(await get(KEY, ''), null); // `get`: a caller's own reader (talonSwitch)
 const save = (s) => d().setSetting(KEY, JSON.stringify(s));
@@ -68,12 +69,33 @@ const active = async (get = undefined) => isActive(await load(get));
 async function seed() {
   if (process.env.PAPER_TEST === 'off') return { skipped: 'PAPER_TEST=off' };
   if (await load()) return { skipped: 'already set' };
+  return inLine(seedNow);
+}
+async function seedNow() {
+  if (await load()) return { skipped: 'already set' };
   const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
   await d().setSetting('talon_strategies', JSON.stringify({ ...cfg, [MARKET]: { base: STRATEGY, windows: [] } }));
   await d().sw.cancelLimits().catch((e) => console.error(`talon paper failed: resting limits: ${e.message}`)); // nothing left waiting from the other desks
   await save({ strategy: STRATEGY, market: MARKET, status: 'ready', readyAt: d().now(), startedAt: null, verdicts: [], told: 0, was: cfg[MARKET] || null });
+  const back = parse(await d().getSetting('talon_strategies', '{}'), {});
+  if ((back[MARKET] || {}).base !== STRATEGY) throw new Error('the strategy setting did not save');
   console.log(`talon paper: ${NAME} set on ${MARKET}, test ready at 0 of ${RULE.target}`);
   return { ready: true };
+}
+
+// Set up and in charge of its market? Asked by the 5-minute loop before anything else may trade: a boot with the database down
+// sets it up here instead, and a lost or changed row for the Nasdaq is put back, so the old playbook never takes over quietly.
+async function ensure() {
+  if (process.env.PAPER_TEST === 'off') return false;
+  if (!(await load())) await seed();
+  if (!(await active())) return false;
+  const raw = await d().getSetting('talon_strategies', '{}');
+  let cfg; try { cfg = parse(raw, {}); } catch { cfg = {}; }
+  if ((cfg[MARKET] || {}).base !== STRATEGY || ((cfg[MARKET] || {}).windows || []).length) {
+    await d().setSetting('talon_strategies', JSON.stringify({ ...cfg, [MARKET]: { base: STRATEGY, windows: [] } }));
+    console.error(`talon paper failed: the Nasdaq's strategy setting was missing or changed during the test; put back on ${NAME}`);
+  }
+  return true;
 }
 
 // --- history ---------------------------------------------------------------------------------------------------------
@@ -154,6 +176,7 @@ const tick = () => inLine(tickNow);
 async function tickNow() {
   try {
     await manageNow();
+    await ensure();
     const s = await load();
     if (!isActive(s) && !(s && (await require('./talonStrategies').active(MARKET)) === STRATEGY)) return { skipped: 'no test' };
     const r = await enter(s);
@@ -225,7 +248,9 @@ async function enter(s) {
     if (e.halted || e.tooWide) { await d().setSetting(SLOT, JSON.stringify(base)); return { why: e.message }; }
     // No answer is not a refusal: then look for the order. A clear refusal is final, and nothing is looked for (a position
     // Mr. Burrus opened himself in that minute must never be taken for this one).
-    if (e.sent && /fetch failed|timeout|timed out|aborted|ECONN|socket|network|non-JSON|\b50[0-9]\b|internal|gateway|unavailable/i.test(e.message)) {
+    if (e.sent && !e.refused) {
+      intent.sent = { at: e.sentAt || now, final: 1, row: { ...row, stopLoss: e.stopLoss ?? stop, qty: e.qty ?? lots } }; // what really left
+      await d().setSetting(SLOT, JSON.stringify(intent)).catch((x) => console.error(`talon paper failed: ${x.message}`));
       await d().wait(3000);
       const got = await adopt(intent).catch((x) => { console.error(`talon paper failed: looking for the order: ${x.message}`); return null; });
       if (got) return { entered: true, recovered: true };
@@ -255,6 +280,7 @@ async function book(intent, o) {
 }
 const clearSent = async (x) => { const s = parse(await d().getSetting(SLOT, '{}'), {}); if (s.closeMs === x.closeMs) { delete s.sent; await d().setSetting(SLOT, JSON.stringify(s)); } };
 
+const pidOf = (r) => String(r.position ?? r.positionId ?? r.positionID ?? '');
 const rowTime = (r) => { const c = r.createdDate ?? r.lastModified; return Number(c) || Date.parse(c || '') || 0; };
 // An order that was sent but never journaled (no answer, a restart in between, a database blip): found in the broker's history.
 async function adopt(slot) {
@@ -266,17 +292,19 @@ async function adopt(slot) {
   if (sent.orderId) { await book(slot, { orderId: sent.orderId }); return true; }
   const inst = await tl.tlInstrument(MARKET), known = new Set(all.map((t) => String(t.order_id)));
   // Same side, no bigger than what he sent, made right after he sent it, and with his stop when the broker shows one.
-  const hit = (await tl.tlOrdersHistory()).filter((r) => String(r.tradableInstrumentId) === String(inst.id) && r.side === sent.row.side && /market/i.test(String(r.type || 'market'))
-    && !known.has(String(r.id)) && Number(r.filledQty) > 0 && Number(r.filledQty) <= sent.row.qty + 1e-9 && rowTime(r) - sent.at > -5e3 && rowTime(r) - sent.at < 60e3);
+  const hist = await tl.tlOrdersHistory(), hit = hist.filter((r) => String(r.tradableInstrumentId) === String(inst.id) && r.side === sent.row.side && /market/i.test(String(r.type || 'market'))
+    && !known.has(String(r.id)) && Number(r.filledQty) > 0 && Number(r.filledQty) <= sent.row.qty + 1e-9 && rowTime(r) - sent.at > -5e3 && rowTime(r) - sent.at < 180e3);
   // Every order of his carries his stop. One without it, or with another, is not his, however well the rest fits.
   if (hit.length) {
     const [positions, resting] = [await tl.tlPositions(), await tl.tlOrders().catch(() => [])];
     const stopOf = (r) => {
       if (Number(r.stopLoss) > 0) return Number(r.stopLoss);
-      const p = positions.find((x) => String(x.id) === String(r.position ?? r.positionId ?? r.positionID ?? '')), o = p && p.stopLossId && resting.find((x) => String(x.id) === String(p.stopLossId));
-      return o ? Number(o.stopPrice) || Number(o.price) || 0 : 0;
+      const p = positions.find((x) => String(x.id) === pidOf(r)), o = p && p.stopLossId && resting.find((x) => String(x.id) === String(p.stopLossId));
+      if (o) return Number(o.stopPrice) || Number(o.price) || 0;
+      const done = hist.find((x) => /stop/i.test(String(x.type || '')) && pidOf(x) && pidOf(x) === pidOf(r)); // already stopped out
+      return done ? Number(done.stopPrice) || Number(done.price) || 0 : 0;
     };
-    const ok = hit.filter((r) => Math.abs(stopOf(r) - sent.row.stopLoss) <= sent.row.stopLoss * 5e-4);
+    const ok = hit.filter((r) => Math.abs(stopOf(r) - sent.row.stopLoss) <= sent.row.stopLoss * (sent.final ? 5e-4 : 1e-3));
     hit.splice(0, hit.length, ...ok);
   }
   if (hit.length === 1) { await book(slot, { orderId: hit[0].id, qty: num(hit[0].filledQty) }); return true; }
@@ -284,7 +312,7 @@ async function adopt(slot) {
   // He keeps looking and takes no other trade that day; Mr. Burrus hears once. The next day it is over.
   if (d().now() - sent.at > 30 * 60e3 && !sent.told) {
     await d().setSetting(SLOT, JSON.stringify({ ...slot, sent: { ...sent, told: 1 } }));
-    await d().tell('talon-paper-lost', `⚠️ T.A.L.O.N. sent a Nasdaq ${sent.row.side} at ${when(sent.at)} ET on demo and the broker never confirmed it${hit.length ? '; more than one position could be his' : ''}. He takes no other trade today. If there is a Nasdaq ${sent.row.side} of ${sent.row.qty} in TradeLocker that you didn't open, close it: he can't do it at 3:55 by himself. Its stop is ${sent.row.stopLoss}.`);
+    tellHim('talon-paper-lost', `⚠️ T.A.L.O.N. sent a Nasdaq ${sent.row.side} at ${when(sent.at)} ET on demo and the broker never confirmed it${hit.length ? '; more than one position could be his' : ''}. He takes no other trade today. If there is a Nasdaq ${sent.row.side} of ${sent.row.qty} in TradeLocker that you didn't open, close it: he can't do it at 3:55 by himself. Its stop is ${sent.row.stopLoss}.`);
   }
   if (N.et(d().now()).day !== N.et(sent.at).day) await clearSent(slot);
   return false;
@@ -305,7 +333,7 @@ async function manageTrades() {
   if ((await tl.tlActiveEnv().catch(() => null)) === 'live') { // its trades are on demo and can't be reached from the live account
     for (const t of (await d().rows('trades')).filter((x) => x.persona === 'talon' && isMine(x) && x.status === 'open' && !x.parked_told)) {
       await d().journal.patchTrade(t.sync_id, { parked_told: 1 });
-      await d().tell('talon-paper-parked', `⚠️ T.A.L.O.N. is on the live account now, and his demo Nasdaq ${t.side} from the test is still open on demo. It keeps its stop (${t.stop_loss}), but he can't close it at 3:55 from here. Switch him back to demo, or close it in TradeLocker. It won't count in the test.`);
+      tellHim('talon-paper-parked', `⚠️ T.A.L.O.N. is on the live account now, and his demo Nasdaq ${t.side} from the test is still open on demo. It keeps its stop (${t.stop_loss}), but he can't close it at 3:55 from here. Switch him back to demo, or close it in TradeLocker. It won't count in the test.`);
     }
     return;
   }
@@ -319,14 +347,14 @@ async function manageTrades() {
   if (blind.length) {
     const ids = new Set((await tl.tlPositions()).map((p) => String(p.id)));
     for (const t of blind.filter((x) => ids.has(String(x.position_id)))) {
-      open = [...open, await journal.patchTrade(t.sync_id, { status: 'open', closed_at: null, outcome: null, realized_pl: null, r_multiple: null, closed_by: null, misses: 0 })];
+      open = [...open, await journal.patchTrade(t.sync_id, { status: 'open', closed_at: null, outcome: null, realized_pl: null, r_multiple: null, closed_by: null, misses: 0, gone: 0 })];
       console.log(`talon paper: #${t.position_id} was booked closed but is still open at the broker; open again`);
     }
   }
   for (const t of lost) await revive(t).catch((e) => console.error(`talon paper failed: matching ${t.sync_id}: ${e.message}`));
   for (const t of open) await timeExit(t).catch(async (e) => {
     console.error(`talon paper failed: 3:55 exit: ${e.message}`);
-    await d().tell('talon-paper-exit', `⚠️ T.A.L.O.N. couldn't close his demo Nasdaq ${t.side} at 3:55 PM (${String(e.message).slice(0, 160)}). Its stop is still on; he keeps trying every 5 minutes.`);
+    tellHim('talon-paper-exit', `⚠️ T.A.L.O.N. couldn't close his demo Nasdaq ${t.side} at 3:55 PM (${String(e.message).slice(0, 160)}). Its stop is still on; he keeps trying every 5 minutes.`);
   });
   for (const t of unpriced) if (now - Number(t.closed_at) > 60e3) await price(t).catch((e) => console.error(`talon paper failed: cost of ${t.sync_id}: ${e.message}`));
 }
@@ -362,7 +390,7 @@ async function timeExit(t) {
   await journal.patchTrade(t.sync_id, { position_id: String(id), closed_by: 'strategy', exit_quote: q ? num(t.side === 'buy' ? q.bid : q.ask) : null, late_exit: n.day !== o.day || n.min >= N.CLOSE ? 1 : null });
   try { await tl.tlClosePosition(id); }
   catch (e) { // gone anyway = the close went through without an answer, or its stop was faster; price() tells which from the fill
-    if ((await tl.tlPositions()).some((p) => String(p.id) === String(id))) { await journal.patchTrade(t.sync_id, { closed_by: null, exit_quote: null }); throw e; }
+    if ((await tl.tlPositions()).some((p) => String(p.id) === String(id))) { if (e.refused) await journal.patchTrade(t.sync_id, { closed_by: null, exit_quote: null }); throw e; }
     return;
   }
   console.log(`talon paper: closed ${t.side} ${MARKET} #${id} at the 3:55 PM exit`);
@@ -372,7 +400,6 @@ async function timeExit(t) {
 async function price(t) {
   const { tl, journal } = d();
   const per = num(t.usd_per_point) * num(t.qty), dir = t.side === 'buy' ? 1 : -1, hist = await tl.tlOrdersHistory();
-  const pidOf = (r) => String(r.position ?? r.positionId ?? r.positionID ?? '');
   // The broker's own rows, read again: they can come minutes after the journal booked the close.
   const own = hist.find((r) => String(r.id) === String(t.order_id)), closer = t.position_id ? journal.pickCloser(hist.filter((r) => pidOf(r) === String(t.position_id)), t.side) : null;
   const fill = num(own && own.avgPrice) || num(t.entry_fill), exit = num(closer && closer.avgPrice) || num(t.exit_price), gross = num(t.realized_pl);
@@ -537,5 +564,5 @@ async function tag(name, { asked = '', persona = '', context = '' } = {}) {
 const WHO = new Set(['ara', 'jarvis', 'atlas', 'talon']);
 const TOOLS = ` - [PAPER_TEST] — T.A.L.O.N.'s demo test of the Nasdaq noise-band strategy: where it stands of 30 trades, won and lost, net after real costs, the verdict. Read it before saying anything about how the test is going. [PAPER_TEST_START] (A.R.A., J.A.R.V.I.S.) switches him on for it, once, on Mr. Burrus's order of December 26. [PAPER_TEST_END] only on his words. While it runs nothing else of T.A.L.O.N.'s trades, and never on a live account.`;
 
-module.exports = { STRATEGY, MARKET, SETUP, NAME, RULE, TAGS, WHO, TOOLS, seed, gate, onNote, active, tick, manage, read, tableFor, wantedDays, counted, verdict, report, start, end, tag, statusText, shortLine, load, isMine,
+module.exports = { STRATEGY, MARKET, SETUP, NAME, RULE, TAGS, WHO, TOOLS, seed, ensure, gate, onNote, active, tick, manage, read, tableFor, wantedDays, counted, verdict, report, start, end, tag, statusText, shortLine, load, isMine,
   _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; askedAt = 0; last = null; sending = false; } };

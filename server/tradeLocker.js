@@ -244,7 +244,7 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
     if (looksRateLimited(res.status, text)) {
       session.rateLimitedUntil = Date.now() + 10000;
       if (path === CHART && attempt >= 1) { chartRestUntil = Date.now() + CHART_REST_MS; throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}; charts wait a minute`); }
-      if (attempt >= 3) throw new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}`);
+      if (attempt >= 3) throw Object.assign(new Error(`TradeLocker rate-limited (Cloudflare 1015) on ${method} ${path}`), { refused: true });
       const ra = Number(res.headers?.get?.('retry-after')) * 1000;
       await sleep(ra > 0 ? Math.min(ra, 15000) : 800 * Math.pow(2, attempt));
       continue;
@@ -262,7 +262,7 @@ async function rawApi(path, { method = 'GET', body, query } = {}, relogged = fal
       }
       if (!parsed) throw notJsonError(res.status, `${method} ${path}`, text);
     }
-    if (!res.ok || json.s === 'error') throw new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`);
+    if (!res.ok || json.s === 'error') throw Object.assign(new Error(`TradeLocker ${method} ${path}: ${(json.errmsg || text || res.status).toString().slice(0, 140)}`), { status: res.status, refused: res.status < 500 }); // refused = a clear no, not a lost answer
     return json;
   }
 }
@@ -579,7 +579,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
     if (lots !== q) { sizedFrom = q; body.qty = lots; }
   }
   // `sent`: it left for the broker, so an error here can still mean the order is in (everything thrown above this line never left).
-  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body }).catch((e) => { tlBustPositions(); throw Object.assign(e, { sent: true }); });
+  const sentAt = Date.now();
+  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body }).catch((e) => { tlBustPositions(); throw Object.assign(e, { sent: true, sentAt, stopLoss, qty: body.qty }); });
   tlBustPositions();
   if (widenedFrom != null) console.log(`tradelocker: ${symbol} ${side} stop ${widenedFrom} widened to ${stopLoss} (main stop rule)`);
   if (sizedFrom != null) console.log(`tradelocker: ${symbol} ${side} sized ${sizedFrom} → ${body.qty} lot (stop ${Math.abs(entry - Number(stopLoss)).toFixed(2)} away, $${maxLossFor(symbol)} limit)`);
