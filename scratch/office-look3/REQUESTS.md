@@ -1074,3 +1074,4 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 - "I feel like theyre still off. do some research for referece" (owner, 2026-12-26, chest sheet 2): real measurements and proportions first, then rebuild; same for the ass.
 - "much better. let me see the ass one if you have them" (owner, 2026-12-26, chest sheet 3 liked): send the ass sheet, part way and MAX.
 - "Not bad but lets do some reference research fir this too" (owner, 2026-12-26, ass sheet 1): real shapes, anatomy and measurements first, then rebuild and resend.
+- "beter, think ill have to play with the thighs too in order for it to look real" (owner, 2026-12-26, ass sheet 2): a full set of thigh sliders (thicker, inner / gap, outer, front, back, top, above the knee), each side, matched to the ass; thighs follow a bigger ass by themselves but can be changed on their own.
