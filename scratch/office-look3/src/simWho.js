@@ -32,7 +32,7 @@ export const WALKS={natural:g('Natural',{}),swagger:g('Swagger',{pace:.86,swing:
   proud:g('Proud',{pace:.94,swing:.8,roll:2,lean:-5,chin:9}),tired:g('Tired',{pace:.74,swing:.6,sway:2,roll:2,lean:8,chin:-9}),goofy:g('Goofy',{pace:1.08,swing:1.7,sway:6,roll:6,bob:.035,wide:.05}),
   soldier:g('Soldier',{pace:1.05,swing:.95,lean:-3,chin:5}),old:g('Older',{pace:.68,swing:.5,sway:3,lean:11,chin:-3,wide:.03}),limp:g('Limp',{pace:.76,swing:.8,sway:4,roll:4,limp:1})};
 // how they stand (stance.js works each one out on the body); nothing picked = one that suits them, chosen once
-export const STANDS={easy:'Easy',hip:'Hip out',handhip:'Hand on hip',both:'Both hands on hips',crossed:'Arms crossed',pockets:'Hands in pockets',one:'One hand in pocket',front:'Hands together',behind:'Hands behind back',proud:'Tall and proud',wide:'Feet apart',slouch:'Slouched',shy:'Shy'};
+export const STANDS={easy:'Easy',hip:'Hip out',poised:'Poised',handhip:'Hand on hip',both:'Both hands on hips',crossed:'Arms crossed',pockets:'Hands in pockets',one:'One hand in pocket',front:'Hands together',behind:'Hands behind back',proud:'Tall and proud',wide:'Feet apart',slouch:'Slouched',shy:'Shy'};
 export const RUNS={natural:'Natural',long:'Long strides',quick:'Quick steps',heavy:'Heavy'};
 export const VOICES={warm:'Warm',deep:'Deep',smooth:'Smooth',bright:'Bright',raspy:'Raspy',soft:'Soft',bold:'Bold',sharp:'Sharp'};
 export const OUTFITS={everyday:'Everyday',formal:'Formal',work:'Work',gym:'Gym',sleep:'Sleep',party:'Party',swim:'Swim',cold:'Cold weather',hot:'Hot weather'};

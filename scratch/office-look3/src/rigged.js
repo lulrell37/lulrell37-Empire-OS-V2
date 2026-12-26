@@ -1,7 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
-import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';
+import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {standBody} from './standBody.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
 import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
@@ -16,6 +16,8 @@ import {ACTS,setLibrary,clipNamed,upperOf,lowerOf,withAct} from './anim.js';
 // The full-detail copies carry normal + roughness maps (tools/characters/pbr_upgrade.py; a 2048 px skin normal map each).
 import {prepareDetailMaterials,releaseDetailTextures,setDetailMaps,makeDetailBudget} from '../../../src/screens/command/characterMaterials.js';
 
+// photo-built people who stand the new way on their own model (standBody.js); A.R.A. first (owner, 2026-12-26: "give me her with the new stance")
+const STAND={ara:['poised','f']};
 export const CHAR_IDS=['haven','ara','selene','muse1','stephanie','aisha','resident1','resident2','resident3','resident4','elisa','dina','deandre','dino','atlas'];
 export const ANIM_PATH='../../assets/models/officeWorker.glb';
 // Create-A-Empire SIMs are cut and re-dressed from A.R.A.'s first body (its clothes and hair names, its skin picture): she has a new one
@@ -85,7 +87,7 @@ export class RiggedBody{
   async _load(lod){const g=await loadGLB(charPath(this.id,lod));if(!lod)this._detail(g,this.id);return this._make(g);}
   // the full-detail copy's normal + roughness maps set up (characterMaterials.js); a GLB built without them is named, never fatal
   _detail(g,id){try{const got=prepareDetailMaterials(g.scene,{anisotropy:THREE.Texture.DEFAULT_ANISOTROPY});if(!got.normal)console.warn('hi-res body has no normal maps',id);}catch(e){console.warn('detail materials failed',id,e&&e.message);}}
-  _make(gltf){return this._wrap(cloneSkel(gltf.scene));}
+  _make(gltf){const m=this._wrap(cloneSkel(gltf.scene)),S=STAND[this.id];if(S)m.stand=standBody(m.root,S[1]);return m;}
   // after(root): runs once the relaxed stand has measured the bind pose (a sim's proportions go on there, simBody.js)
   _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=!/eyelash|eyebrow|low-poly|teeth|tongue/i.test(o.name);
       const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}
@@ -120,10 +122,10 @@ export class RiggedBody{
     const wk=styleOf(this.spec&&this.spec.who,this.outfit),lift=wk?((m.style===undefined?m.style=makeWalkStyle(m.root):m.style)||{apply:()=>0}).apply(wk,Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual))):0;   // their own walk (walkStyle.js)
     const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
     const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
-    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(m.human)this._stand(m,dt,idle,talk);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
+    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(m.human||m.stand)this._stand(m,dt,idle,talk);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
   // standing about: their own way of standing (stance.js), worked out on their own body; talking, the hands go back to the talking clip
-  _stand(m,dt,idle,talk){const w=Math.min(1,idle+talk),sp=this.spec||{},h=m.human,cl=h.look.clothes||{};if(w<.002)return;if(!m.stance)m.stance=new Stance(h,sp.id||this.id);
-    m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{stance:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit),still:this.stillStand});}
+  _stand(m,dt,idle,talk){const w=Math.min(1,idle+talk),sp=this.spec||{},h=m.human||m.stand,cl=h.look.clothes||{};if(w<.002)return;if(!m.stance)m.stance=new Stance(h,sp.id||this.id);
+    m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{stance:m.stand?STAND[this.id][0]:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit),still:this.stillStand});}
   // seated and spoken to: the head comes up from the desk to the person in front (the sitting clips look down at the work)
   _attend(m,dt,seated){const want=this.faceOpts&&this.faceOpts.near?seated:0;this.att=(this.att||0)+(want-(this.att||0))*(1-Math.exp(-dt*4));if(this.att<.01)return;
     if(!m.hb){m.hb=[m.root.getObjectByName('neck_01'),m.root.getObjectByName('Head')];}

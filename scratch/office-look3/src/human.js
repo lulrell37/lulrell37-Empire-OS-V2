@@ -50,7 +50,7 @@ float g1=n3(vR*vec3(1900.,1500.,1900.)),st=smoothstep(.5,.75,g1);c=mix(c,mix(c*v
 c=mix(c,uTone*(.86+.10*st),smoothstep(.04,.55,vB.w)*.88);float hl=cutHair(vR,vB.w),bl=cutBeard(vR,vB.z);c=mix(c,mix(c*.6,uStub,.5+.45*st),max(uScalpK*smoothstep(.1,.75,vB.w)*step(uCut.x,.5)*.92,max(pow(clamp((hl-.0003)/.0056,0.,1.),.45)*.94,smoothstep(.0,.004,bl)*.85)));
 c=mix(c,mix(c*.55,uBrow,.55),uHeadPart*smoothstep(.12,.8,vB.x)*(.62+.3*st)*(1.-uBrowK));
 // filled brows: a soft even base with fine strokes lying outward and up, crisp below, feathered at the inner end
-{float sx=vR.x<0.?-1.:1.,sk=n3(vec3((vR.x*sx*.55-vR.y)*2600.,(vR.x*sx+vR.y*.5)*240.,3.)),bk=smoothstep(.30,.72,vB.x+(sk-.5)*.20)*mix(.35,1.,smoothstep(.013,.027,vR.x*sx));c=mix(c,mix(c*.34,uBrow,.62),uHeadPart*uBrowK*bk*(.66+.26*sk));}
+{float sx=vR.x<0.?-1.:1.,sk=n3(vec3((vR.x*sx*.55-vR.y)*2600.,(vR.x*sx+vR.y*.5)*240.,3.)),bk=smoothstep(.14,.50,vB.x+(sk-.5)*.12);c=mix(c,mix(c*.30,uBrow,.70),uHeadPart*uBrowK*bk*(.80+.16*sk));}
 // liner: a dark line along the roots of the lashes, smudged a little outward
 {float ln=smoothstep(.30,.78,vLn);c=mix(c,vec3(.010,.007,.007),uHeadPart*uLiner*ln*.94);c=mix(c,c*vec3(.50,.40,.38),uHeadPart*uLiner*smoothstep(.02,.4,vLn)*(1.-ln)*.8);}c=mix(c,uNail,uNailK*step(.5,vB.x)*(1.-uHeadPart));diffuseColor.rgb=c;}`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -66,10 +66,10 @@ void RE_Direct_Skin(const in IncidentLight directLight,const in vec3 geometryPos
 #define RE_Direct RE_Direct_Skin`).replace('#include <opaque_fragment>',`{// shade: light from the open sky falls from above, so brow, cheek and nose stay lit and what is under them goes warm and dark; the sky lies on the skin as a soft sheen
  vec3 Up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),V=normalize(vViewPosition),amb=reflectedLight.indirectDiffuse/max(material.diffuseColor,vec3(.004));float u=dot(gSoftN,Up)*.5+.5,nv=saturate(dot(normal,V)),up=smoothstep(.12,.95,dot(normal,Up)*.5+.5);
  vec3 dif=reflectedLight.indirectDiffuse*mix(vec3(.74,.64,.60),vec3(1.13),smoothstep(.10,.85,u)),sh=amb*(.030+.30*pow(1.-nv,4.))*up*mix(.7,1.35,uOil);
- float un=uHeadPart*max(max(vA.z,uBrowK*.55*smoothstep(.3,.72,vB.x)),uCover*smoothstep(.02,.5,vB.w));outgoingLight+=dif-reflectedLight.indirectDiffuse+sh;
+ float un=uHeadPart*max(max(vA.z,uBrowK*.55*smoothstep(.14,.5,vB.x)),uCover*smoothstep(.02,.5,vB.w));outgoingLight+=dif-reflectedLight.indirectDiffuse+sh;
  // under hair, and in the seam of the lips, no light glances off: what is covered goes soft and dark
  vec3 lit=reflectedLight.directSpecular+reflectedLight.indirectSpecular+sh;outgoingLight-=lit*un*.96;outgoingLight*=mix(vec3(1.),mix(vec3(.66,.60,.57),vec3(.20,.10,.09),step(uCover*smoothstep(.02,.5,vB.w),vA.z)),un);}
-#include <opaque_fragment>`);};m.customProgramCacheKey=()=>'skin14'+(soft?'s':'');return m;}
+#include <opaque_fragment>`);};m.customProgramCacheKey=()=>'skin15'+(soft?'s':'');return m;}
 
 // ---- eyes: iris fibres, the dark ring, a white that is never white, veins, pink corners; clear and wet over it
 export function eyeMaterial(o={}){const U={uIris:{value:new THREE.Color(o.color||'#5a3015')},uPupil:{value:.135},uRed:{value:0}};const m=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.5,metalness:0,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.32});m.name='eyes2';m.userData.U=U;
