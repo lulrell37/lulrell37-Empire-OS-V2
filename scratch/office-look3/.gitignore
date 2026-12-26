@@ -5,3 +5,5 @@ assets/
 dist/
 shots/
 preview/interior.js
+preview/human.js
+preview/human.html

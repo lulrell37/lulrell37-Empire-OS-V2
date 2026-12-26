@@ -8,6 +8,7 @@ import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
 import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
 import {shapeRoot} from './simShape.js';
+import {human} from './human.js';import {dressed} from './simLook.js';
 
 const isHair=n=>/^hair_/i.test(n),isBrow=n=>/^eyebrows_/i.test(n),isEyes=n=>/^eyes_/i.test(n);
 const isCloth=n=>/^clothes_/i.test(n);
@@ -96,19 +97,30 @@ export function freeSimRoot(root){for(const o of root.userData.owned||[]){[].con
 // every body this spec needs at one detail level
 export const needs=spec=>[...new Set([spec.base,spec.face,spec.hair!=='none'?spec.hair:null,...(spec.layers||[]).map(l=>l.from)].filter(Boolean))];
 
+// how high the clips carry the hips (the library's own skeleton)
+const hipOf=anims=>{const c=(anims||[]).find(a=>/Idle_Loop/.test(a.name)),t=c&&c.tracks.find(t=>/pelvis\.position/.test(t.name));if(!t)return .9;const v=t.values;return Math.max(Math.abs(v[0]),Math.abs(v[1]),Math.abs(v[2]));};
 export class SimBody extends RiggedBody{
   constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.spec=s;}
-  async _load(lod){const ids=needs(this.spec);const gl={};await Promise.all(ids.map(async id=>{gl[id]=await loadGLB(simPath(id,lod));if(!lod)this._detail(gl[id],id);}));
+  // one of the new people (human.js): their own skeleton, skin and clothes, and the soft parts that follow through
+  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),last=new THREE.Vector3(NaN);
+    m.mixer.update=dt=>{const r=up(dt);if(!pel.position.equals(last)){const k=h.hip/p0;pel.position.multiplyScalar(k);last.copy(pel.position);}return r;};return m;}
+  _tick(m,dt){super._tick(m,dt);if(m.human)m.human.tick(dt);}
+  _maps(on){if(!this.spec.look)super._maps(on);}
+  _dropHi(){if(!this.spec.look)return super._dropHi();if(this.activeKey==='hi'&&this.models.lod)this._show('lod');const h=this.models.hi;if(h){try{h.mixer.stopAllAction();}catch(e){}delete this.models.hi;h.human.dispose();}}
+  // another outfit (gym, sleep…) without building a new person
+  async wear(outfit){this.outfit=outfit;for(const m of Object.values(this.models))if(m.human){m.human.look.clothes=dressed(this.spec.look,null,outfit).clothes;await m.human.dress();m.human.softPlaces();}}
+  async _load(lod){if(this.spec.look)return this._loadHuman(lod);const ids=needs(this.spec);const gl={};await Promise.all(ids.map(async id=>{gl[id]=await loadGLB(simPath(id,lod));if(!lod)this._detail(gl[id],id);}));
     const key=meshKey(this.spec);const root=buildSimRoot(this.spec,gl);root.userData.meshKey=key;if(!lod&&this.models.lod&&this.models.lod.root.userData.meshKey!==key)this.stale=true;this.built=this.built||key;const m=this._wrap(root,r=>applyShape(r,this.spec));this._hips(m);return m;}
   async init(){const m=await this._load(true);if(this.dead){this._free(m);return this;}this.models.lod=m;this._show('lod');this.ready=true;return this;}
-  _free(m){if(m&&m.root)freeSimRoot(m.root);}
+  _free(m){if(m&&m.human)m.human.dispose();else if(m&&m.root)freeSimRoot(m.root);}
   // Legs longer or shorter: the clips key the hip height from the library's mannequin, so it is scaled by the legs right after
   // the mixer writes it (before the relaxed stand, which then sets the feet on the floor as for any body). Walking, jogging and
   // sitting keep the feet on the floor the same way.
   _hips(m){const pel=m.root.getObjectByName('pelvis');if(!pel)return;const up=m.mixer.update.bind(m.mixer),last=new THREE.Vector3(NaN);
     m.mixer.update=(dt)=>{const r=up(dt);const L=legsOf(this.spec);if(L!==1&&!pel.position.equals(last)){pel.position.multiplyScalar(L);last.copy(pel.position);}return r;};}
   // sliders and colours: live on every model already built (a new base / face / hair / layer needs a fresh SimBody)
-  update(spec){const s=normalizeSpec(spec);if(!s)return;this.spec=s;for(const m of Object.values(this.models))applyShape(m.root,s);}
+  update(spec){const s=normalizeSpec(spec);if(!s)return;this.spec=s;for(const m of Object.values(this.models))if(m.human)this._freshen(m.human,s);else applyShape(m.root,s);}
+  _freshen(h,s){const was=h.look,now={...dressed(s.look,s.shape,this.outfit),adult:!s.child};h.look=now;if(JSON.stringify(was.shape)!==JSON.stringify(now.shape))h.reshape(now.shape);h.colour();if(JSON.stringify([was.clothes,was.hair])!==JSON.stringify([now.clothes,now.hair]))h.dress().then(()=>h.softPlaces());else h.softPlaces();}
   // the mesh shape this body was built with (a different one needs a new SimBody: simCreator rebuilds)
   shapeKey(){const m=this.models.lod;return this.stale?'stale':(m&&m.root.userData.meshKey)||this.built;}
 }

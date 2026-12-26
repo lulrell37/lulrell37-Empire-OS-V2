@@ -44,7 +44,7 @@ def attr(name, *c):
 attr("reg_a", np.clip(nosem + bridge * .4, 0, 1), cheek, fore); attr("reg_b", lid, under, lips); attr("reg_c", ear, beard if MALE else beard * 0, smile); attr("reg_d", face, ball(chin + [0, .012, 0], (.026, .03, .02)), np.clip(nosem * 1.2 + bridge + fore * .8, 0, 1))
 from mathutils.kdtree import KDTree
 kd = KDTree(len(EY)); [kd.insert(V(q), i) for i, q in enumerate(EY)]; kd.balance(); near = np.array([kd.find(V(q))[2] if abs(q[2] - ez) < .03 and q[1] < eye[1][1] + .02 else 1. for q in X])
-attr("reg_e", 1 - sm(.0009, .0026, near), two(lambda s: ball([s * lw, lc[1] + .008, lc[2]], (.0075, .016, .0065))))      # the bare edge of the lids; the corners of the mouth
+attr("reg_e", 1 - sm(.0011, .0032, near), two(lambda s: ball([s * lw, lc[1] + .008, lc[2]], (.0045, .012, .0045))), two(lambda s: ball([eye[s][0] - s * .0132, eye[s][1] - er * .55, ez - .0022], (.0036, .012, .0027))))      # the bare edge of the lids; the corners of the mouth
 r = me.attributes.get("rest") or me.attributes.new("rest", 'FLOAT_VECTOR', 'POINT'); r.data.foreach_set("vector", X.astype(np.float32).ravel())
 body["face_marks"] = json.dumps({k: float(v) for k, v in dict(ez=ez, ey=eye[1][1], ex=eye[1][0], er=er, lipz=lc[2], chinz=chin[2], chiny=chin[1]).items()})
 # smooth at any distance: the body's own points are 8 mm apart, a cheek's outline showed its corners
@@ -92,16 +92,16 @@ def build(kind):
     im = nd("ShaderNodeTexImage", image=tex); col = im.outputs["Color"]
     def over(c, rgb, f, mode='MULTIPLY'): o = nd("ShaderNodeMix", data_type='RGBA', blend_type=mode); L.new(f, o.inputs[0]) if not isinstance(f, (int, float)) else setattr(o.inputs[0], "default_value", f); L.new(c, o.inputs[6]); o.inputs[7].default_value = (*rgb, 1); return o.outputs[2]
     bw_ = nd("ShaderNodeRGBToBW"); L.new(col, bw_.inputs[0]); cc = nd("ShaderNodeCombineColor"); [L.new(m('MULTIPLY', bw_.outputs[0], q), cc.inputs[i]) for i, q in enumerate(CHROMA)]
-    ev_ = nd("ShaderNodeMix", data_type='RGBA'); L.new(m('MULTIPLY', m('SUBTRACT', 1., Bq[2]), .75), ev_.inputs[0]); L.new(col, ev_.inputs[6]); L.new(cc.outputs[0], ev_.inputs[7]); col = ev_.outputs[2]      # grey patches in the picture take the forehead's own warmth
+    ev_ = nd("ShaderNodeMix", data_type='RGBA'); L.new(m('MULTIPLY', m('SUBTRACT', 1., Bq[2]), .93), ev_.inputs[0]); L.new(col, ev_.inputs[6]); L.new(cc.outputs[0], ev_.inputs[7]); col = ev_.outputs[2]      # grey patches in the picture take the forehead's own warmth
     col = over(col, S.get("tone", (1.28, 1.12, 1.0)), 1.)
     col = over(col, (1.12, .80, .74), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .34), m('MULTIPLY', A[1], .24)), m('ADD', m('MULTIPLY', C[0], .25), m('MULTIPLY', D[1], .2))), ramp(noise(55., 4.), .25, .75)))
     col = over(col, (.88, .74, .66), m('MULTIPLY', m('ADD', m('MULTIPLY', Bq[0], .45), m('MULTIPLY', Bq[1], .5)), .8)); col = over(col, (.84, .77, .72), m('MULTIPLY', ramp(noise(38., 5., .6), .5, .8), .22)); col = over(col, (1.1, 1.08, 1.05), m('MULTIPLY', ramp(noise(90., 4.), .52, .8), .35))
     col = over(col, S.get("lips", (.95, .82, .78)), m('MULTIPLY', Bq[2], .9)); col = over(col, (.62, .5, .45), m('MULTIPLY', m('MULTIPLY', m('SUBTRACT', 1., ramp(voro(230., v=bend(.004, 60.)), .06, .16)), ramp(noise(31.), .56, .7)), m('MULTIPLY', D[0], S.get("freckles", .5))))
     if MALE: stub = m('SUBTRACT', 1., ramp(voro(1150.), .08, .2)); col = over(col, (.78, .70, .65), m('MULTIPLY', C[1], .42)); col = over(col, (.18, .15, .14), m('MULTIPLY', m('MULTIPLY', stub, C[1]), .8))
-    col = over(col, (.60, .40, .36), m('MULTIPLY', Er[0], .85)); col = over(col, (.62, .50, .47), m('MULTIPLY', Er[1], .7))
+    col = over(col, (.44, .27, .24), m('MULTIPLY', Er[0], .9)); col = over(col, (.40, .13, .10), m('MULTIPLY', Er[2], .52 if MALE else .62), 'MIX'); col = over(col, (.42, .36, .34), m('MULTIPLY', nd("ShaderNodeAttribute", attribute_name="root_shade").outputs["Fac"], .75))
     L.new(col, P.inputs["Base Color"])
-    ro = m('ADD', m('SUBTRACT', S.get("Roughness", .46) + .04, m('MULTIPLY', D[2], .13)), m('MULTIPLY', m('SUBTRACT', noise(300., 4.), .5), .22)); ro = m('SUBTRACT', ro, m('MULTIPLY', Bq[2], .09)); ro = m('ADD', ro, m('ADD', m('MULTIPLY', m('MAXIMUM', Bq[0], Bq[1]), .12), m('MULTIPLY', Er[1], .3))); L.new(m('SUBTRACT', ro, m('MULTIPLY', open_, .1)), P.inputs["Roughness"])
-    P.inputs["Specular IOR Level"].default_value = .42; P.subsurface_method = 'RANDOM_WALK_SKIN'; P.inputs["Subsurface Weight"].default_value = 1.; P.inputs["Subsurface Radius"].default_value = (1., .28, .14); P.inputs["Subsurface Scale"].default_value = .0012
+    ro = m('ADD', m('SUBTRACT', S.get("Roughness", .46) + .04, m('MULTIPLY', D[2], .13)), m('MULTIPLY', m('SUBTRACT', noise(300., 4.), .5), .22)); ro = m('SUBTRACT', ro, m('MULTIPLY', Bq[2], .09)); ro = m('ADD', ro, m('ADD', m('MULTIPLY', m('MAXIMUM', Bq[0], Bq[1]), .12), m('SUBTRACT', m("MULTIPLY", Er[1], .12), m('MULTIPLY', Er[2], .3)))); L.new(m('SUBTRACT', ro, m('MULTIPLY', open_, .1)), P.inputs["Roughness"])
+    L.new(m("SUBTRACT", .42, m("MULTIPLY", Er[1], .22)), P.inputs["Specular IOR Level"]); P.subsurface_method = 'RANDOM_WALK_SKIN'; P.inputs["Subsurface Weight"].default_value = 1.; P.inputs["Subsurface Radius"].default_value = (1., .28, .14); P.inputs["Subsurface Scale"].default_value = .0012
     P.inputs["Coat Weight"].default_value = .07; P.inputs["Coat Roughness"].default_value = .28; P.inputs["Sheen Weight"].default_value = .02; P.inputs["Sheen Roughness"].default_value = .4   # the soft down on a face catches the light at its edges
     return mt
 hd = build(""); names = [m.name if m else "" for m in me.materials]

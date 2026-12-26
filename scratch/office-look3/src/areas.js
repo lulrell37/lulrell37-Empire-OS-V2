@@ -26,6 +26,8 @@ export const AREAS={
   airport:   {name:'Empire International', sub:'The airport · terminal, gates, the runway',box:[-780,104,-236,318],entry:{x:-515,z:269,yaw:Math.PI},color:'#c9b8ff'},
   // out past the airport on the Beltway (2026-12-22, westgatePlan.js): he comes in on the forecourt in front of the doors
   westgate:  {name:'Westgate',      sub:'Westgate Mall · shops, food court, cinema', box:[-1150,-90,-925,112],entry:{x:-1030,z:9,yaw:Math.PI},color:'#f0a3c2'},
+  // the rowhouse blocks east of Midtown (2026-12-26, eastsidePlan.js): he comes in on Eastside Avenue's pavement by the metro
+  eastside:  {name:'Eastside',      sub:'Rowhouses · corner stores · Greater Hope · the ball court', box:[290,-366,594,-128],entry:{x:492.6,z:-243.8,yaw:-Math.PI/2},color:'#e2a37a'},
   // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-58],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall
@@ -92,6 +94,10 @@ export const EXITS=[
   {area:'city',to:'port',x:194,z:-46,go:[192.4,-44.6],label:'⇢ THE PORT'},
   {area:'city',to:'gothcity',x:194,z:-69,go:[192.4,-67.6],label:'⇢ GOTHAM'},   // the way round the bay (2026-12-23: Gotham could only be reached by the old jump)
   {area:'port',to:'city',x:895,z:240.5,go:[899,239.8],label:'⇠ EMPIRE CITY'},
+  {area:'city',to:'eastside',x:194,z:-23,go:[192.4,-21.6],label:'⇢ EASTSIDE'},
+  {area:'eastside',to:'city',x:296,z:-243,go:[299,-243.8],label:'⇠ EMPIRE CITY'},
+  {area:'eastside',to:'midtown',x:296,z:-304.4,go:[299,-305],label:'⇠ MIDTOWN'},
+  {area:'midtown',to:'eastside',x:240,z:-300,go:[237,-303],label:'⇢ EASTSIDE'},
   {area:'city',to:'lakeside',x:-196,z:27,go:[-193,27],label:'⇠ LAKESIDE'},
   {area:'lakeside',to:'city',x:-703,z:479,go:[-700.5,482],label:'⇡ EMPIRE CITY'},
   {area:'suburbs',to:'lakeside',x:22,z:452,go:[22,448],label:'⇣ LAKESIDE'},

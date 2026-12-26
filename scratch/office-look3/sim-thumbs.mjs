@@ -1,0 +1,11 @@
+// The little pictures on Create-A-Sim's cards: every piece of clothing and every hairstyle on our own man or woman. node sim-thumbs.mjs [id id …] -> assets/sim/thumbs/<id>.jpg
+import {spawnSync} from 'child_process';import fs from 'fs';import {WEAR,HAIR,BEARDS,blankLook,dressed} from './src/simLook.js';
+const only=process.argv.slice(2),fn=k=>k.replace('@','_'),jobs=[];const CAM={top:'torso',bottom:'legs',full:'full',shoes:'legs',hat:'head',under:'hips',bra:'torso',socks:'legs'};
+const MEN=/^(none|buzz|waves|fade|highfade|twists|flat|afro01|short0\d|hair_0[12]|hair_1)$/;
+for(const [k,g] of Object.entries(WEAR)){if(only.length&&!only.includes(k))continue;const sex=g.cut==='m'?'m':'f',l=blankLook(sex),c={};if(g.slot==='top')c.bottom={id:sex==='m'?'jeans':'skinny_jeans'};if(g.slot==='bottom'||g.slot==='shoes'||g.slot==='socks')c.top={id:'@tank',color:'#8b8d92'};if(g.slot==='shoes'||g.slot==='socks')c.bottom={id:'@shorts',color:'#111114'};if(g.slot==='hat')c.top={id:sex==='m'?'tee':'fitted_tee'};
+  c[g.slot]={id:k};l.outfits.everyday=c;jobs.push({name:fn(k),look:dressed(l,{}),cam:CAM[g.slot],yaw:.45,detail:0});}
+for(const k of Object.keys(HAIR)){if(only.length&&!only.includes(k))continue;const sex=MEN.test(k)?'m':'f',l=blankLook(sex);l.hair={id:k,color:'#1c110b'};l.outfits.everyday={top:{id:'@tank',color:'#8b8d92'}};jobs.push({name:fn(k),look:dressed(l,{}),cam:'head',yaw:.55,detail:0});}
+for(const k of Object.keys(BEARDS)){if(only.length&&!only.includes('b_'+k))continue;const l=blankLook('m');l.hair={id:'fade',color:'#0b0807'};l.stubble=0;if(k!=='none')l.beard={id:k};l.outfits.everyday={top:{id:'@tank',color:'#8b8d92'}};jobs.push({name:'b_'+k,look:dressed(l,{}),cam:'face',yaw:.45,detail:1});}
+fs.mkdirSync('out/thumbs',{recursive:true});fs.mkdirSync('assets/sim/thumbs',{recursive:true});fs.writeFileSync('out/thumbs.json',JSON.stringify(jobs));
+const r=spawnSync('node',['human-shot.mjs','out/thumbs.json','out/thumbs'],{stdio:'inherit',env:{...process.env,W:'360',H:'450',TEXMAX:process.env.TEXMAX||'1024'}});
+for(const j of jobs)if(fs.existsSync(`out/thumbs/${j.name}.png`))spawnSync('convert',[`out/thumbs/${j.name}.png`,'-resize','240x300','-quality','84',`assets/sim/thumbs/${j.name}.jpg`]);process.exit(r.status);

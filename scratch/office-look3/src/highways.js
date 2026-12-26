@@ -33,6 +33,10 @@ export const WAYS=[
   // the university: from downtown's west side along the campus, then up to the Hills Parkway
   {name:'College Avenue',kind:'ave',p:[[-186,-101],[-215,-104],[-260,-107],[-300,-104],[-321.5,-104]],meets:'ab'},
   {name:'College Avenue',kind:'ave',p:[[-528.5,-104],[-545,-106],[-562,-118],[-574,-145],[-578,-190],[-574,-232],[-566,-258]]},
+  // Eastside (2026-12-26): from Midtown's General Avenue, up from Harbor Boulevard, and north to the Beltway
+  {name:'General Avenue',kind:'ave',p:[[235,-316],[246,-315],[264,-313],[278,-313],[290,-313]],meets:'ab'},
+  {name:'Eastside Avenue',kind:'ave',p:[[232,9],[246,-6],[254,-40],[256,-90],[257,-150],[260,-205],[268,-236],[280,-250],[290,-252]],meets:'ab'},
+  {name:'Mill Road',kind:'ave',p:[[486,-366],[486,-384],[490,-410],[498,-440],[506,-468]],meets:'ab'},
   {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2050,60],[2016,120],[2004,200],[2008,300],[2008,374]]},
   // from the end of Empire Hills Drive on the summit, over the canyon, to the houses on the hills beyond (2026-12-24). air: its deck runs straight from one end's height to the other's
   {name:'Canyon Bridge',kind:'country',air:45.6,p:[[-987,-1149],[-986,-1172],[-982,-1220],[-977,-1290],[-975,-1338]]},
@@ -54,7 +58,7 @@ export function wayCut(x,z,area){const d=wayDist(x,z,area,30);if(d>=24)return 1;
 const DECK=7.2,RAMP=130;
 {const bumps=new Map();const bump=(w,s,flat)=>{let L=bumps.get(w);if(!L)bumps.set(w,L=[]);L.push([s,flat]);};
   for(const w of WAYS){if(w.area||w.air)continue;let from=null;w.pts.forEach((p,i)=>{const wet=riverDist(p.x,p.z)<13;if(wet&&from==null)from=p.s;if(from!=null&&(!wet||i===w.pts.length-1)){bump(w,(from+p.s)/2,(p.s-from)/2+12);from=null;}});}
-  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area||w.air)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway'||w.name==='Bay Road')continue;   // these join it
+  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area||w.air)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway'||w.name==='Bay Road'||w.name==='Mill Road')continue;   // these join it
     for(const p of belt.pts){let d=1e9;for(const q of w.pts){const t=Math.hypot(p.x-q.x,p.z-q.z);if(t<d)d=t;}if(d<5)bump(belt,p.s,w.k.hw+16);}}
   for(const [w,L] of bumps)for(const p of w.pts)for(const [s,flat] of L){let d=Math.abs(p.s-s);if(w.loop)d=Math.min(d,w.len-d);d-=flat;const t=d<=0?1:Math.max(0,1-d/(w.ramp||RAMP)),h=(w.deck||DECK)*t*t*(3-2*t);if(h>p.h)p.h=h;if(d<14)p.open=true;}}
 // the surface over the ground: a hand's breadth, down to almost nothing where a road meets an area's own paving

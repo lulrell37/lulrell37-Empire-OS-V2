@@ -5,7 +5,7 @@
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execSync} from 'child_process';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 // PART=<area,area> travels only there; PART=home | dion | cave | twice | memory runs that piece; none = all of it (needs a bigger machine)
-const PART=process.env.PART||'',ALL=['suburbs','empirewood','chapel','airport','westgate','university','port','lakeside','fort','beach','latveria','city'],PIECES=['home','dion','cave','twice','memory'];
+const PART=process.env.PART||'',ALL=['suburbs','empirewood','chapel','airport','westgate','eastside','university','port','lakeside','fort','beach','latveria','city'],PIECES=['home','dion','cave','twice','memory'];
 const on=n=>!PART||PART===n,TRIP=!PART?ALL:PIECES.includes(PART)?[]:PART.split(',');
 const WATCH_MB=+process.env.WATCH_MB||3500; // PSS of the test's Chrome processes: ~2.2 GB peak, flat across repeat trips (visiting the five places alone: ~1.55 GB here vs ~1.69 GB on main's build)
 const reap=()=>{try{execSync("pkill -f '[u]ser-data-dir=/tmp/chr-look3-9473' || true");}catch{}};reap();process.on('exit',reap); // Chrome's helpers outlive b.close() and would add to the next run's memory
@@ -18,7 +18,7 @@ const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});}
 const S0=PART&&TRIP.length&&TRIP[0]!=='suburbs'?TRIP[0]:'city';
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'+(S0==='city'?'':'&at='+S0)),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,university,port,lakeside,fort,beach,gothcity,savage,marches,latveria','seventeen areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,eastside,university,port,lakeside,fort,beach,gothcity,savage,marches,latveria','eighteen areas: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area===S0&&s.v[S0]&&['chapel','latveria','gotham','beach'].every(a=>a===S0||S0==='university'&&a==='chapel'||!s.v[a]),'starts in '+S0+', the far places not drawn '+JSON.stringify(s.v));
@@ -46,7 +46,7 @@ const mid=await J(`const e=document.getElementById('areaLoad');return {shown:get
 ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
 if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
 for(let i=0;i<700&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
-const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],airport:[-515,265.2],westgate:[-1030,9],university:[-425,-119.4],port:[1070,239.8],lakeside:[-689.5,535.5],fort:[1192,-1233.6],beach:[236,1549],latveria:[940,-2178],city:[25,-9]};
+const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],airport:[-515,265.2],westgate:[-1030,9],eastside:[492.6,-243.8],university:[-425,-119.4],port:[1070,239.8],lakeside:[-689.5,535.5],fort:[1192,-1233.6],beach:[236,1549],latveria:[940,-2178],city:[25,-9]};
 for(const id of TRIP){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);

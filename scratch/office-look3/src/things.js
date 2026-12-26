@@ -7,6 +7,10 @@ const ONE={'Camel overcoat':'🧥','Navy field jacket':'🧥','Selvedge jeans':'
 // what stands in a room when he puts it there (homeShop.js pieces). A piece taken out of a room keeps its own key
 const PIECE={'Brass table lamp':'alamp','Glazed vase':'cvase','Pair of cushions':'pillows','Voltage laptop':'laptop'};
 export const pieceOf=t=>t.key||PIECE[t.n]||null;
+// each thing's own picture (goodsSheet.js, tools/city/goods_pics.py): by what it is called, or by what it is
+const SHOT={'Camel overcoat':'overcoat','Navy field jacket':'jacket','Selvedge jeans':'jeans','Merino knit':'knit','Court Classic sneakers':'sneakers','High-top Empires':'hightops','Suede runners':'runners','Steel dive watch':'watch','Ruby pendant':'pendant','Emerald ring':'emerald','Gold signet ring':'signet','Phone, 256 GB':'phone','Headphones':'headphones','Tablet':'tablet','Voltage laptop':'laptop','Basketball':'basketball','Football':'football','Tennis racket':'racket','Dumbbell pair, 40 lb':'dumbbells','Tin robot':'robot','Letter blocks':'blocks','Teddy bear':'teddy','Board game: Empire!':'game','Maison Burrus cologne':'cologne','Leather holdall':'holdall','Dress shirt':'shirt','Evening dress':'dress','Brass table lamp':'lamp','Glazed vase':'vase','Pair of cushions':'cushions','Rope-front cap':'cap','Cabretta glove':'glove','Club polo shirt':'polo','Dozen balls, club crest':'balls','Leather stand bag':'standbag','Forged irons, set of seven':'irons','Persimmon driver':'driver','Crowns, a history':'crowns','The Long Road':'longroad','Night City, a thriller':'nightcity',
+  a_vest:'vest',a_med:'medkit',a_mask:'mask',b_duffel:'duffel',b_pack:'backpack',o_cash:'cash',o_jewels:'jewels',s_cigarette:'cigarettes',s_cigar:'cigars',p_weed:'weed',p_cocaine:'powder',p_meth:'shards',p_pills:'pills',p_lsd:'tabs',p_mushrooms:'mushrooms',t_smoke:'smoke',t_flash:'flash'};
+export const shotOf=(name,id)=>SHOT[id]||SHOT[name]||id||null;
 export const PAGES={'Crowns, a history':412,'The Long Road':296,'Night City, a thriller':348};
 export const iconOf=t=>ONE[t.n]||(t.key&&(shopItem(t.key)||{}).icon)||ICON[t.k]||'📦';
 export const listOf=p=>p?(Array.isArray(p.things)?p.things:(p.things=[])):[];

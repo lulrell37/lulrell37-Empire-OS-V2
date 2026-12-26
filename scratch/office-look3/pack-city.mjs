@@ -61,6 +61,9 @@ export function packCity(){const files=[];
     // a small copy for ?q=low (weak devices, the build machine's checks), so it never downloads or decodes the 2048 one: the old sizes
     if(!process.env.LEAN){const lo=/color\.jpg$/.test(f)?1024:512,pl=p+'.lo.jpg';execFileSync('magick',[p,'-resize',`${lo}x${lo}>`,'-quality','84',pl]);
       const bl=fs.readFileSync(pl);bytes+=bl.length;n++;pack[f+'@lo']={buf:bl,ext:'.jpg',mime:'image/jpeg',avg};}}
+  // Create-A-Sim's man and woman, the wardrobe, its pictures and the inventory's: at their full size (base_bake.py, pack-shapes / pack-wear / sim-thumbs / goods-sheet .mjs)
+  for(const d of ['assets/sim','assets/sim/wear','assets/sim/thumbs']){if(!fs.existsSync(d)){if(d!=='assets/sim/thumbs')throw new Error('missing '+d+' (tools/characters/ara_hq, pack-shapes.mjs, pack-wear.mjs)');continue;}
+    for(const q of fs.readdirSync(d)){const f=d+'/'+q;if(fs.statSync(f).isDirectory())continue;const b=fs.readFileSync(f);bytes+=b.length;n++;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}}
   for(const f of kitPics){const b=fs.readFileSync(f);bytes+=b.length;n++;pack[f]={buf:b,ext:'.jpg',mime:'image/jpeg'};}
   const CAPS=photoCaps();   // small things need small photos (sizes.mjs)
   for(const f of models){let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const mp=process.env.LEAN?512:CAPS[f]||1024;execFileSync('magick',[f,'-resize',`${mp}x${mp}>`,'-quality','88',p]);}

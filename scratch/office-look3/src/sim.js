@@ -7,6 +7,7 @@
 // MONEY RULE: life.s.money is his real pocket and bank (he or A.R.A. / A.T.L.A.S. sets it). Nothing here ever reads it to
 // pay or writes it. Jobs, crime, houses and cars use `cash`: Empire City dollars, the game's own money, per character.
 
+import {PROPERTIES} from './eastsidePlan.js';
 import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
 import { tiesOf } from './families.js';
 import { HERO_CARS, okPaint } from './heroList.js';
@@ -165,6 +166,8 @@ export const CAREERS = {
 export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street'];
 // ---- property for sale (Empire City dollars). Owned houses can be moved into; homes 'tarell' and 'dion' already exist.
 export const PROPERTY = {
+  // Eastside's rows with a sign in front (eastsidePlan.js): walk up to one, or buy it here by phone. Rented out, they pay by the day
+  ...PROPERTIES,
   starter: { name: 'Starter home, The Suburbs', price: 18000, area: 'suburbs' },
   townhouse: { name: 'Downtown townhouse', price: 42000, area: 'city' },
   family: { name: 'Family house with a yard, The Suburbs', price: 65000, area: 'suburbs' },
@@ -481,7 +484,7 @@ export class Sim {
     for (const [who, st] of Object.entries(this.s.street)) { st.heat = Math.max(0, (st.heat || 0) - dt / 36e5 * 6); if (st.jailUntil && now >= st.jailUntil) { st.jailUntil = 0; out.push(this.note(`🔓 ${this.name(who)} is out of jail.`, who)); } }
     const day = Math.floor(now / DAY);
     if (this.s.debtDay !== day) { const days = this.s.debtDay == null ? 0 : Math.min(30, day - this.s.debtDay); this.s.debtDay = day; if (days > 0) for (const who of Object.keys(this.s.debt || {})) this.debtDay(who, days, out); }
-    if (this.s.rentDay !== day) { if (this.s.rentDay != null) for (const pr of this.s.property) { const d = PROPERTY[pr.kind]; if (d && d.income) { const share = Math.round(d.income * (this.has(pr.owners[0], 'wealth') ? 1.1 : 1)); this.pay(pr.owners[0], share); } } this.s.rentDay = day; }
+    if (this.s.rentDay !== day) { if (this.s.rentDay != null) for (const pr of this.s.property) { const d = PROPERTY[pr.kind]; if (d && (d.income || pr.fixed && d.fix)) { const share = Math.round((pr.fixed && d.fix ? d.fix.rent : d.income) * (this.has(pr.owners[0], 'wealth') ? 1.1 : 1)); this.pay(pr.owners[0], share); } } this.s.rentDay = day; }
     if (this.s.loveDay == null) this.s.loveDay = Math.floor(last / DAY);   // first run: count from the last tick, not from now
     if (this.s.loveDay !== day) {
       {
@@ -819,13 +822,27 @@ export class Sim {
   // ---- property and moving in
   buy(kind, withId = null, who = this.me) {
     const d = PROPERTY[kind]; if (!d) return { ok: false, text: '' };
-    if (this.s.property.some((p) => p.kind === kind && p.owners.includes(who))) return { ok: false, text: 'You already own that.' };
+    { const o = this.owned(kind); if (o) return { ok: false, text: o.owners.includes(who) ? 'You already own that.' : `${this.name(o.owners[0])} already owns that one.` }; }
     const owners = [who];
     if (withId) { const bd = this.s.bonds[key2(who, withId)]; if (!bd || BOND_STAGES.indexOf(bd.stage) < 2) return { ok: false, text: 'Buy together once you are going steady.' }; owners.push(withId); }
     if (!this.spend(who, d.price)) return { ok: false, text: `${d.name} costs $${d.price.toLocaleString()}; you have $${this.cash(who).toLocaleString()} Empire City dollars.` };
     this.s.property.push({ kind, owners, at: this.now() });
     if (withId) { this.bond(who, withId).livesTogether = true; this.stat(who, 'houseTogether'); }
     this.check(); this.save(); return { ok: true, text: this.note(`🔑 Bought: ${d.name}${withId ? ' with ' + this.name(withId) : ''}.`, who) };
+  }
+  owned(kind) { return this.s.property.find((p) => p.kind === kind) || null; }
+  // a boarded-up house made good: the work is paid for once, then it can be rented
+  fixUp(kind, who = this.me) {
+    const p = this.owned(kind), d = PROPERTY[kind]; if (!p || !p.owners.includes(who) || !d.fix || p.fixed) return { ok: false, text: '' };
+    if (!this.spend(who, d.fix.cost)) return { ok: false, text: `The work costs $${d.fix.cost.toLocaleString()}; you have $${this.cash(who).toLocaleString()} Empire City dollars.` };
+    p.fixed = this.now(); this.check(); this.save(); return { ok: true, text: this.note(`🔨 Fixed up: ${d.name}. It rents for $${d.fix.rent} a day.`, who) };
+  }
+  // sold back through the agent, less the agent's share
+  worth(kind) { const p = this.owned(kind), d = PROPERTY[kind]; return d ? Math.round((d.price + (p && p.fixed && d.fix ? d.fix.cost * 1.6 : 0)) * .94) : 0; }
+  sellHome(kind, who = this.me) {
+    const p = this.owned(kind), d = PROPERTY[kind]; if (!p || !d || !p.owners.includes(who)) return { ok: false, text: '' };
+    const n = this.worth(kind); this.s.property.splice(this.s.property.indexOf(p), 1); for (const o of p.owners) this.pay(o, Math.floor(n / p.owners.length));
+    this.save(); return { ok: true, text: this.note(`🏷️ Sold: ${d.name} for $${n.toLocaleString()}.`, who) };
   }
   // ---- cars
   car(who = this.me) { return this.s.cars[who] || null; }

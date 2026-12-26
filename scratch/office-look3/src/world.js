@@ -10,13 +10,13 @@ import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
 import {buildNet,TYPES,onRoad,nearestEdge} from './roads.js';import {wayneY} from './wayneLot.js';
 import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
-const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],SUBURB_LAND=[-200,94.6,200,470];
+const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],EAST_LAND=ES.box,SUBURB_LAND=[-200,94.6,200,470];
 import {rsRoad,rsWalk,rsKerb} from './kerbs.js';import {planDowntown} from './downtownPlan.js';import {buildDowntownGround} from './downtownGround.js';
 import {FacadeKit,towerSkins} from './facadeKit.js';import {buildClubSign} from './clubSign.js';
 import {setRuns,sandY,buildSand} from './beach.js';
 import {WAYS} from './highways.js';import {makeOcc,reserve,frontage,obbCorners} from './lots.js';
 import {rsStreet,rsNav,rsPosts,onRS,buildRealStreet,wornPaint,dressCity} from './realStreet.js';import {Neighborhood} from './houses.js';import {venueLots,venueProps,onLate,inWay as venueWay} from './venueSites.js';import {APTS,APT_IDS,HX as AX,HZ as AZ,onApt,byAptDoor} from './aptSites.js';const inWay=(x,z,m)=>venueWay(x,z,m)||byAptDoor(x,z,m);
-import {buildGotham} from './gotham.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
+import {buildGotham} from './gotham.js';import {ES} from './eastsidePlan.js';import {buildEastside} from './eastside.js';import {GT,gothamY,gothamNav} from './gothamPlan.js';import {buildBeachfront,beachLamps} from './beachfront.js';import {beachNav as oceanNav,beachY,EB} from './beachPlan.js';import {oceanRing} from './ocean.js';import {shoreZ} from './oceanSim.js';import {buildHighways,wayDist} from './highways.js';import {ESTATES} from './hillsAround.js';import {landY,waterNav,wall as landWall} from './land.js';import {areaAt} from './areas.js';import {buildAirport,airportLamps} from './airport.js';import {buildPort,portLamps} from './port.js';import {portNav,portY} from './portPlan.js';import {buildLakeside,lakesideLamps} from './lakeside.js';import {LK,lakesideY,lakeNav,lakeRing,lakeHomes,SECOND} from './lakePlan.js';import {buildLatveriaLand,latvNav} from './latveria.js';import {LWORLD as LVW,latvY} from './latveriaLand.js';import {buildFort,fortLamps} from './fort.js';import {fortNav,fortY,FT} from './fortPlan.js';import {buildBay} from './bay.js';import {BAY,inBay} from './bayPlan.js';import {RIVER_DIG} from './river.js';import {buildHillsHomes} from './hillsHomes.js';import {dionY,stephY,jackieY,hillsNav} from './hillsLayout.js';import {clubY} from './clubPlan.js';import {airportNav,airportY} from './airportPlan.js';import {buildWestgate,westgateLamps} from './westgate.js';import {westgateNav,westgateY} from './westgatePlan.js';import {buildUniversity,universityLamps} from './university.js';import {universityNav,universityY} from './universityPlan.js';import {buildRiver,riverDist,REACH} from './river.js';import {buildHills,hillY,drapeBatch} from './hills.js';import {buildEdges} from './landscape.js';import {setGate} from './fronts.js';
 
 export const XR=[-150,-100,-50,0,50,100,150],ZR=[-150,-100,-50,0,50],RW=12;
 // The tower is exactly the office's footprint (office.js: OC (25,-26) +/- FX 14, FZ 9) so the office is its top floor, and its
@@ -49,7 +49,7 @@ export function groundY(x,z){if(z>MARINA.z0&&z<MARINA.z1&&x>MARINA.dockX0&&x<MAR
   if(x>-1022&&x<-960&&z>-733&&z<-629){const y=stephY(x,z);if(y!=null)return y;}
   if(x>2236&&x<2284&&z>-192&&z<-184){const y=wayneY(x,z);if(y!=null)return y;}
   if(z>50&&z<82){const s=sandY(x,z);if(s!=null)return s;}
-  if(NET&&((x>-200&&x<200&&z>-200&&z<77.4)||(x>MIDTOWN_LAND[0]&&x<MIDTOWN_LAND[2]&&z>MIDTOWN_LAND[1]&&z<MIDTOWN_LAND[3]))&&!onRoad(NET,x,z))return LAND_Y;return x>-200&&x<200&&z>-200&&z<462?hillY(x,z):areaAt(x,z)&&!(z<-1150&&x<-700)?hillY(x,z):landY(x,z);}
+  if(NET&&((x>-200&&x<200&&z>-200&&z<77.4)||(x>MIDTOWN_LAND[0]&&x<MIDTOWN_LAND[2]&&z>MIDTOWN_LAND[1]&&z<MIDTOWN_LAND[3])||(x>EAST_LAND[0]&&x<EAST_LAND[2]&&z>EAST_LAND[1]&&z<EAST_LAND[3]))&&!onRoad(NET,x,z))return LAND_Y;return x>-200&&x<200&&z>-200&&z<462?hillY(x,z):areaAt(x,z)&&!(z<-1150&&x<-700)?hillY(x,z):landY(x,z);}
 const v=(a,b,c)=>[a,b,c];
 
 // beam between two points (square section) into a batch
@@ -104,13 +104,13 @@ export function buildWorld(scene,mobile,quality=1){
   // (fronts.js gatehouse + its hinged arm gate_boom) faces the cars coming up from HG
   {const e=net.edges.find(q=>q.name==='Empire Hills Drive'&&q.a==='HG');if(e){const sg=e.s0+16,p=e.line.at(sg),t=e.line.tan(sg);
     out.gate={x:p[0],z:p[1],y:hillY(p[0],p[1]),yaw:Math.atan2(-t[0],-t[1])};setGate(out.gate);}}
-  const RM=roadMeshes(net,{cityLand:[CITY_LAND,MIDTOWN_LAND],suburb:SUBURB_LAND,bridges:BRIDGES.map(b=>[b.x-b.hw,b.x+b.hw])});
+  const RM=roadMeshes(net,{cityLand:[CITY_LAND,MIDTOWN_LAND,EAST_LAND],suburb:SUBURB_LAND,bridges:BRIDGES.map(b=>[b.x-b.hw,b.x+b.hw])});
   // the road surface, its edging and paint lie on the hills (the grass under them is draped too: it is never cut there)
   drapeBatch(RM.asphalt,{lift:.03});drapeBatch(RM.paint,{lift:.035});drapeBatch(RM.shoulder,{lift:.025});out.street=RM;S.lawn=RM.lawn;
   // palms (the Miami look): royal palms in rows down the boulevard medians, coconut palms on the roundabout islands and along the
   // city sidewalks; never on the asphalt
   // median, centre and island spots stand on the raised strip inside the road's footprint, so only sidewalk spots are checked
-  rsStreet(RM);RM.lamps=RM.lamps.filter(l=>l.rs||!inWay(l.x,l.z,.6));
+  rsStreet(RM);RM.palms=RM.palms.filter(p=>!(p[0]>ES.box[0]));RM.lamps=RM.lamps.filter(l=>l.rs||!inWay(l.x,l.z,.6));
   const streetKind=(x,z)=>{const e=nearestEdge(net,x,z,30);return e&&e.e.type!=='blvd'?[null,'street_gum','tree_small_02','street_fig'][Math.floor(hash(e.e.name.length*7.3,e.e.name.charCodeAt(0)+e.e.name.charCodeAt(2),5)*4)]:null;};
   for(const [x,z,kind] of RM.palms){if(kind==='street'&&(onRoad(net,x,z)||inWay(x,z,1.5)))continue;const h=hash(x,z,9);
     const y=kind==='street'?LAND_Y:LAND_Y+.05;
@@ -223,7 +223,7 @@ export function buildWorld(scene,mobile,quality=1){
   for(const l of venueLots(false)){const c=Math.cos(l.yaw),s=Math.sin(l.yaw);for(let a=-l.w/2;a<=l.w/2;a+=.5)for(let b=-l.d/2;b<=l.d/2;b+=.5){const x=l.cx+a*c+b*s,z=l.cz-a*s+b*c;reserve(occ,x-.1,z-.1,x+.1,z+.1);}}
   // the waterfront (south of Bayshore Boulevard) stays open: the promenade, the beach and the marina go there
   for(let x=-200;x<200;x+=1){let zb=1e9;for(const e of net.edges)if(e.name==='Bayshore Boulevard'||e.name==='Ring Road'||(e.name==='Empire Avenue'&&e.a==='R0')){for(const p of e.line.p)if(p[1]>25&&Math.abs(p[0]-x)<1.2)zb=Math.min(zb,p[1]);}if(zb<1e9)reserve(occ,x,zb,x+1,80);}
-  const rank={blvd:0,ring:1,ave4:2,ave2:3,res:4};const cityE=net.edges.filter(e=>e.t.style==='city').sort((p,q)=>rank[p.type]-rank[q.type]);
+  const rank={blvd:0,ring:1,ave4:2,ave2:3,res:4};const cityE=net.edges.filter(e=>e.t.style==='city'&&e.line.p[0][0]<ES.box[0]).sort((p,q)=>rank[p.type]-rank[q.type]);
   const skipShore=(e,side)=>e.name==='Bayshore Boulevard'&&side===1;
   const cityLots=frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[10,26],depths:[11,20],setback:4.5,gap:1.2,clear:1.2,endGap:0,rand:R,skip:skipShore});
   cityLots.push(...frontage(net,occ,cityE,{box:[-199,-199,199,76],widths:[12,26],depths:[12,24],setback:26,gap:1.5,clear:1.2,endGap:0,rand:R,skip:skipShore}));
@@ -310,6 +310,7 @@ export function buildWorld(scene,mobile,quality=1){
   const farN=quality<1?.7:1;
   for(let gx=-1500;gx<=1500;gx+=(mobile?58:46)){for(let gz=-1500;gz<=1500;gz+=(mobile?58:46)){let x=gx+(R()-.5)*38,z=gz+(R()-.5)*38;const r=Math.hypot(x,z);
       if(Math.abs(x)<200&&z>-200&&z<475)continue;if(x>-1230&&x<-835&&z>-1270&&z<-350)continue;   // Empire Hills (2026-12-22)
+      if(x>250&&x<640&&z>-410&&z<-90)continue;   // Eastside
       if(x>-1240&&x<-850&&z>-190&&z<200)continue;   // Westgate
       if(x>-610&&x<-262&&z>-330&&z<-70)continue;   // the university
       if(x>-900&&x<-120&&z>40&&z<460)continue;   // the airport and the river beside it (2026-12-22)
@@ -332,16 +333,16 @@ export function buildWorld(scene,mobile,quality=1){
       building(x-w/2,z-d/2,x+w/2,z+d/2,snap(H,3.6),mat,R()<.2&&H>40?'stepped':'box',false);}}
   // ---------- Midtown (2026-12-22): medical offices and flats round Empire General Hospital, lower than downtown ----------
   // after everything that draws from the shared random numbers, so the rest of the city stays as it was
-  {const mr=rng(77),mE=net.edges.filter(e=>e.t.style==='city'&&e.line.p[e.line.p.length>>1][0]>40&&e.line.p[e.line.p.length>>1][1]<-214).sort((p,q)=>rank[p.type]-rank[q.type]),box=[62,-438,244,-216];
+  {const mr=rng(77),mE=net.edges.filter(e=>e.t.style==='city'&&e.line.p[0][0]<ES.box[0]&&e.line.p[e.line.p.length>>1][0]>40&&e.line.p[e.line.p.length>>1][1]<-214).sort((p,q)=>rank[p.type]-rank[q.type]),box=[62,-438,244,-216];
     const L=frontage(net,occ,mE,{box,widths:[14,26],depths:[12,19],setback:4.6,gap:1.6,clear:1.2,endGap:0,rand:mr});out.midtownLots=L;
     for(const l of L){const H=snap(12+mr()*mr()*34,3.6),q=mr(),mat=q<.4?'brick':q<.72?'concrete':'glass';
       const bb=onLot(l,()=>building(-l.w/2,-l.d/2,l.w/2,l.d/2,H,mat,mr()<.2?'lshape':'box',true));out.lots.push({...bb,h:H,obb:l});}}
   // ---------- ground ----------
   const LVHOLE=[[LVW[0]-20,LVW[1]-20],[LVW[2]+20,LVW[1]-20],[LVW[2]+20,LVW[3]+20],[LVW[0]-20,LVW[3]+20],[LVW[0]-20,LVW[1]-20]];   // latveria.js lays its own land (the river Klyn lies below the plain)
-  const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,SUBURB_LAND],{holes:[BAY,RIVER_DIG,lakeRing(),oceanRing(),LVHOLE],drape:b=>drapeBatch(b,{maxEdge:3,fine:[-1120,-628,-906,-432,1]})});
+  const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,EAST_LAND,SUBURB_LAND],{holes:[BAY,RIVER_DIG,lakeRing(),oceanRing(),LVHOLE],drape:b=>drapeBatch(b,{maxEdge:3,fine:[-1120,-628,-906,-432,1]})});
   const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
   // under the city and the suburbs too, well below: the neighbour's ground isn't drawn from here, and past the hills' gaps it was a pale hole
-  {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[-200,95],[200,95],[200,470],[-200,470],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
+  {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[290,-366],[594,-366],[594,-128],[290,-128],[290,-366]]],[[[-200,95],[200,95],[200,470],[-200,470],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);
   rg.fillStyle='#e8c34a';rg.fillRect(30,0,2,256);rg.fillRect(34,0,2,256);rg.fillStyle='#d8d8d8';for(let y=0;y<256;y+=48)rg.fillRect(15,y,2,24),rg.fillRect(47,y,2,24);rg.fillStyle='#bdbdbd';rg.fillRect(0,0,3,256);rg.fillRect(61,0,3,256);
   const rt=CT(rcv[0],8);rt.wrapS=rt.wrapT=THREE.RepeatWrapping;
@@ -373,7 +374,7 @@ export function buildWorld(scene,mobile,quality=1){
   const lm=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffd98a,emissiveIntensity:0,roughness:.4});mk(lampHeads,lm);out.lampMat=lm;
   out.farTown=scene.children.filter(o=>o.isMesh&&/^(tower-(skin|cap)|near-)/.test(o.name)).concat([].concat(out.towerMeshes||[]).flatMap(o=>{const L=[];if(o&&o.traverse)o.traverse(q=>{if(q.isMesh&&!q.isInstancedMesh)L.push(q);});return L;}));   // horizon.js: the skyline seen from the other areas
   out.winMats=[mats.glass,mats.brick,mats.concrete,winGlass];
-  out.airport=buildAirport(scene,out);out.street.lamps.push(...airportLamps());out.westgate=buildWestgate(scene);out.street.lamps.push(...westgateLamps());out.university=buildUniversity(scene);out.hillsHomes=buildHillsHomes(scene);out.street.lamps.push(...universityLamps());out.port=buildPort(scene);out.street.lamps.push(...portLamps());out.lakeside=buildLakeside(scene);out.street.lamps.push(...lakesideLamps());out.fort=buildFort(scene);out.street.lamps.push(...fortLamps());out.latveria=buildLatveriaLand(scene);out.gotham=buildGotham(scene,{low:mobile});out.beachfront=buildBeachfront(scene,{low:mobile});out.street.lamps.push(...beachLamps());out.bay=buildBay(scene,wt,water.material,mats);
+  out.airport=buildAirport(scene,out);out.street.lamps.push(...airportLamps());out.westgate=buildWestgate(scene);out.eastside=buildEastside(scene);out.street.lamps.push(...westgateLamps());out.university=buildUniversity(scene);out.hillsHomes=buildHillsHomes(scene);out.street.lamps.push(...universityLamps());out.port=buildPort(scene);out.street.lamps.push(...portLamps());out.lakeside=buildLakeside(scene);out.street.lamps.push(...lakesideLamps());out.fort=buildFort(scene);out.street.lamps.push(...fortLamps());out.latveria=buildLatveriaLand(scene);out.gotham=buildGotham(scene,{low:mobile});out.beachfront=buildBeachfront(scene,{low:mobile});out.street.lamps.push(...beachLamps());out.bay=buildBay(scene,wt,water.material,mats);
   out.edges=buildEdges(scene);
   out.facadeKit=new FacadeKit(scene,out.kitJobs,{shadows:SHADOWS});buildClubSign(scene,SHADOWS);
   return out;}

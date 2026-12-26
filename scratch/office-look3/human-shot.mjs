@@ -1,0 +1,6 @@
+// Pictures of the new people: node human-shot.mjs <jobs.json> <outdir>. jobs: [{name, look, cam, yaw, face, pose, detail}] (no look = same person as before). TEXMAX=2048 by default.
+import {build} from 'esbuild';import fs from 'fs';import {launch,serveDir} from './lib.mjs';
+const [,,jf,out='out/human']=process.argv,jobs=JSON.parse(fs.readFileSync(jf,'utf8'));fs.mkdirSync(out,{recursive:true});fs.mkdirSync('preview',{recursive:true});process.env.TEXMAX??='2048';
+await build({entryPoints:['src/humanView.js'],bundle:true,format:'esm',outfile:'preview/human.js',target:'es2022',logLevel:'error'});fs.writeFileSync('preview/human.html','<!doctype html><meta charset=utf-8><base href="/"><script type=module src="/preview/human.js"></script>');
+const b=await launch({w:+(process.env.W||800),h:+(process.env.H||1000),port:9471}),base=(await serveDir(process.cwd())).replace('/city/','/');let bad=0;
+try{const ok=await b.open(base+'preview/human.html');if(!ok)throw new Error('page: '+b.errors.join('\n'));for(const j of jobs){const i=await b.ev(`__view(${JSON.stringify(j)})`);await b.shot(`${out}/${j.name}.png`);console.log(j.name,JSON.stringify(i));if(b.errors.length){console.log(b.errors.splice(0).join('\n').slice(0,2500));bad=1;}}}catch(e){console.log('FAIL',String(e.message).slice(0,2500));bad=1;}finally{b.close();}process.exit(bad);

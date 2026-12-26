@@ -54,6 +54,9 @@ node('NH',46,-398);node('CH',-92,-398);   // where highways.js takes over (North
 node('MH',24,-320,{signal:true});node('M1',90,-322,{signal:true});node('M2',172,-322,{signal:true});node('ME',222,-316,{bulb:13});
 node('MN1',93,-404);node('MN2',170,-405);node('MS1',95,-250);node('MS2',176,-251);
 node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills moved north-west (2026-12-22), the roads between places are stage 3
+// Eastside (2026-12-26, eastsidePlan.js): three streets across, four down, joined to the city by highways.js (General Avenue, Eastside Avenue, Mill Road)
+for(const [k,z] of [['L',-313],['A',-252],['C',-191]])[318,402,486,570].forEach((x,i)=>node('E'+k+i,x,z,{signal:k==='A'}));
+node('ELW',293,-313);node('EAW',293,-252);node('EN',486,-363);
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
 // Empire Hills (2026-12-22): the gate road north into the estates, a loop at the top, the club road south (hillsLayout.js)
@@ -85,6 +88,13 @@ export const ROADS=[
   ['Mercy Street','ave2',['M1',[85,-362],'MN1',[131,-413],'MN2',[179,-364],'M2',[181,-288],'MS2',[136,-243],'MS1',[86,-286],'M1']],
   ['Chapel Lane','country',['N0',[-50,-232],[-60,-320],'CH']],
   ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
+  ['Linden Street','ave2',['ELW','EL0','EL1','EL2','EL3']],
+  ['Eastside Avenue','ave2',['EAW','EA0','EA1','EA2','EA3']],
+  ['Cooper Street','ave2',['EC0','EC1','EC2','EC3']],
+  ['Carver Street','ave2',['EL0','EA0','EC0']],
+  ['Delia Street','ave2',['EL1','EA1','EC1']],
+  ['Marsh Street','ave2',['EN','EL2','EA2','EC2']],
+  ['Ropewalk Street','ave2',['EL3','EA3','EC3']],
   ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[412,-281],[382,-289],[350,-301],[327,-327],[325,-358],[340,-381],[366,-389.2],[398,-389.2],'HT'])],
   ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],
   ['Clubhouse Road','estate',HP(['XW',[351,40],[347,92],[352,124],'CL'])],
@@ -182,7 +192,7 @@ export function circle(c,r,n){const o=[];for(let k=0;k<=n;k++){const a=k/n*Math.
 function meet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<1e-4)return null;const w=sub(q,p),t=(w[0]*v[1]-w[1]*v[0])/den;return add(p,mul(u,t));}
 
 // ---- a 1 m raster of the road surface (1 = asphalt) for quick lookups: heights, traffic, the crowd, lots
-export const RAST={x0:-210,z0:-440,w:720,h:912,cell:1};   // down to Empire Hills' summit (z -430)
+export const RAST={x0:-210,z0:-440,w:820,h:912,cell:1};   // down to Empire Hills' summit (z -430)
 export const RAST_H={x0:HILLS_SHIFT.dx+290,z0:HILLS_SHIFT.dz-440,w:210,h:780,cell:1};   // Empire Hills' roads (hills.js HILLS_SHIFT)
 function raster(road,R=RAST){const g=new Uint8Array(R.w*R.h);
   for(const poly of road)for(let ri=0;ri<poly.length;ri++){const ring=poly[ri],val=ri===0?1:0;fillRing(g,ring,val,ri===0);}

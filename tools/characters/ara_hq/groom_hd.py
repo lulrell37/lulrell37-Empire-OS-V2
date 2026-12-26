@@ -67,8 +67,9 @@ front = ez + GR.get("hairline", .069) - (5. * np.minimum(ax, .034) ** 2 - .006 *
 def smin(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
 scalp = sm(-.006, .008, smin(z - front, -smin(-(.063 - ax), -(y - side_y) * 1., .012), .022))      # round at the temples, never a corner
 low = np.where(y < ey + .075, ez - .02, np.interp(y, [ey + .075, ey + .11, ey + .16], [ez - .02, lipz + .012, lipz - .012])); scalp = np.where(z < front, sm(-.003, .007, y - side_y) * sm(-.002, .003, z - low) * (ax > .035), scalp); scalp = scalp * (1 - sm(.02, .2, C[:, 0])) * (y > ey - .01) * (Nv[:, 2] > -.75)
+sa = me.attributes.get("root_shade") or me.attributes.new("root_shade", 'FLOAT', 'POINT'); sa.data.foreach_set("value", np.clip(scalp[:len(me.vertices)], 0, 1).astype(np.float32))      # the shade of the roots under the hair
 if MALE or GR.get("cut"):
-    top_ = sm(ez + .028, ez + .085, z); LT, LS = GR.get("top", .0042), GR.get("sides", .0009); p, nn, w = scatter(scalp * (.55 + .45 * top_), GR.get("density", 260)); tz = sm(ez + .028, ez + .085, p[:, 2]); ln = LS + (LT - LS) * tz; keep = w > rng.random(len(w)) * .5; p, nn, ln = p[keep], nn[keep], ln[keep]
+    top_ = sm(ez + .028, ez + .085, z); LT, LS = GR.get("top", .0042), GR.get("sides", .0009); p, nn, w = scatter(scalp * ((.55 + .45 * top_) if MALE else (.9 + .1 * top_)), GR.get("density", 260)); tz = sm(ez + .028, ez + .085, p[:, 2]); ln = LS + (LT - LS) * tz; keep = w > rng.random(len(w)) * .5; p, nn, ln = p[keep], nn[keep], ln[keep]
     flow = unit(np.c_[p[:, 0] * 6, -np.ones(len(p)) * .7, -.5 * np.ones(len(p))]); flow -= nn * (flow * nn).sum(1)[:, None]; hairs("scalp_hairs", p - nn * .0002, nn * .75 + flow * .55 + rng.normal(0, .22, p.shape), ln * rng.uniform(.75, 1.15, len(p)), np.full(len(p), .000042), 0 * p, DARK, seg=5, rough=.5, coil=GR.get("coil", .00055), turns=GR.get("turns", 1.35))
 # ---- a day's beard: strong on the lip and chin, fading up the jaw
 if MALE and GR.get("stubble", 1):

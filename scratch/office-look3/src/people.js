@@ -91,6 +91,7 @@ export function crowdIdentity(p,where){const job=p.kind.job,[lo,hi]=AGES[job]||[
   return{id:'npc:'+p.i,name:p.name,gender:GENDER[p.name]||'male',age:lo+(p.i*37)%(hi-lo+1),job,role:ROLE[job]||'',look:[SKIN[p.skin],p.shirt&&SHIRT[p.shirt]?SHIRT[p.shirt]+' top':''].filter(Boolean).join(', '),met:{where:where||'the city'},backstory:''};}
 const LIE=new THREE.Euler(0,0,0,'YXZ');
 const BEAT=10;
+const FOLK={eastside:1,midtown:.7,westgate:.6,university:.8};
 export class Crowd{
   constructor(scene,nav,count,mobile){this.nav=nav;this.n=count;this.far=null;
     const R=rng(99),shirts=['#d9473a','#3a7bd9','#f2c230','#3aa655','#e07b39','#8e5ac8','#e8e8e8','#222','#e377a0','#4a8f8f'],skins=['#f1c8a0','#d9a273','#b57a52','#8a5a3a','#6b4429'];this.list=[];const d=new THREE.Color();
@@ -116,6 +117,11 @@ export class Crowd{
     const y=groundY(p.x,p.z)+(gp?((gp.bob||0)*1.5-(gp.kneel||0)*.45)*gw:0);
     this.e.set(moving?0:gp?((gp.lean||0)*.8+(gp.headPitch||0)*.15)*gw:0,p.yaw+(gp?(gp.sway||0)*gw:0),moving?0:gp?(gp.headRoll||0)*.25*gw:0);this.q.setFromEuler(this.e);this.tmp.set(p.x,y,p.z);if(far&&this.inArea(p.x,p.z)&&!p.hidden&&!p.rig){this.m.compose(this.tmp,this.q,this.sc);far.put(p,this.m,!!moving,dt);}}
     if(far)far.end();}
+  // the people go where he goes (2026-12-26): in these parts of the map whoever was left far behind walks round him instead, up on the pavements, never in the
+  // road and never appearing close by. Officers, the crews' men and the ones on the real-look street stay where they are
+  follow(px,pz,area){const w=FOLK[area];if(!w)return;const first=this.at!==area;this.at=area;const N=this.nav,L=this.list.filter(p=>!p.police&&!p.tac&&!p.gang&&!p.crew&&!p.calling&&!p.beat&&!p.rig&&!p.hidden&&!(p.downT>0)&&!(p.gone>0)&&p.home0!==false),n=Math.round(L.length*w);let k=0;
+    for(let i=0;i<n;i++){const p=L[i],d=Math.hypot(p.x-px,p.z-pz);if(d<155&&this.inArea(p.x,p.z))continue;if(!first&&++k>4)break;
+      for(let t=0;t<26;t++){const a=this.R()*6.283,r=first?14+this.R()*105:78+this.R()*55,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;if(!N.at(x,z)||!this.inArea(x,z)||this.offRoad&&!this.offRoad(x,z))continue;p.x=p.sx=x;p.z=p.sz=z;p.path=null;p.wait=this.R()*2;break;}}}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}
   nearest(x,z,r=1.8){let best=null,bd=r*r;for(const p of this.list){if(!this.inArea(p.x,p.z))continue;const d=(p.x-x)**2+(p.z-z)**2;if(d<bd){bd=d;best=p;}}return best;}

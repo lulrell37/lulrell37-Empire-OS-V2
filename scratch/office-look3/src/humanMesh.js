@@ -1,0 +1,66 @@
+// The new people, the sums (owner, 2026-12-26: "1 male and female base… every new character starts from there"): one base body (tools/characters/ara_hq/base_game.py) + the
+// sculpted shapes (shapeKit.js) -> joints where THAT body has them, the body turned to the game skeleton's stance, smoothed to 4x the points, and everything on it (brows, lashes,
+// eyes, teeth, hair, clothes) following. No three.js here, so test-human.mjs checks it in node.
+const TY={float32:Float32Array,uint16:Uint16Array,uint8:Uint8Array,uint32:Uint32Array};
+export function readBin(buf){const n=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),A={};for(const k in M.arrays){const [t,o,c]=M.arrays[k];A[k]=new TY[t](buf.slice(4+n+o,4+n+o+c*TY[t].BYTES_PER_ELEMENT));}return{M,A};}
+export function readWear(buf){const n=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),W={scale:M.scale};const t={I:Uint16Array,W:Float32Array,O:Float32Array,S:Uint16Array,U:Float32Array,T:Uint32Array,D:Uint16Array};for(const k in t){const [o,c]=M.tab[k];W[k]=new t[k](buf.slice(4+n+o,4+n+o+c*t[k].BYTES_PER_ELEMENT));}return W;}
+const NB=13380,qrot=(q,v)=>{const [x,y,z,w]=q,ix=w*v[0]+y*v[2]-z*v[1],iy=w*v[1]+z*v[0]-x*v[2],iz=w*v[2]+x*v[1]-y*v[0],iw=-x*v[0]-y*v[1]-z*v[2];return [ix*w+iw*-x+iy*-z-iz*-y,iy*w+iw*-y+iz*-x-ix*-z,iz*w+iw*-z+ix*-y-iy*-x];};
+const qmul=(a,b)=>[a[0]*b[3]+a[3]*b[0]+a[1]*b[2]-a[2]*b[1],a[1]*b[3]+a[3]*b[1]+a[2]*b[0]-a[0]*b[2],a[2]*b[3]+a[3]*b[2]+a[0]*b[1]-a[1]*b[0],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+export class HumanMesh{
+  constructor(bin,kit){this.kit=kit;const {M,A}=this.bin=bin;this.M=M;this.A=A;this.n=A.rest.length/3;const Q=A.quads,t=new Uint32Array(Q.length/4*6);for(let i=0,j=0;i<Q.length;i+=4){t[j++]=Q[i];t[j++]=Q[i+1];t[j++]=Q[i+2];t[j++]=Q[i];t[j++]=Q[i+2];t[j++]=Q[i+3];}this.tri=t;if(kit)kit.faces(t,A.rest.slice(0,NB*3));
+    this.B=M.bones;this.name={};this.B.forEach((b,i)=>this.name[b.n]=i);
+    // the game's skeleton at rest: each bone's own turn in the world, and where it stands
+    this.skel=M.skel;const S=this.sk={};for(const s of M.skel)S[s.n]=s;const W=n=>{const s=S[n];if(!s)return{q:[0,0,0,1],p:[0,0,0]};if(!s.w){const u=W(s.p),d=qrot(u.q,s.t);s.w={q:qmul(u.q,s.r),p:u.p.map((v,k)=>v+d[k])};}return s.w;};for(const s of M.skel)W(s.n);
+    this.order=[];const go=p=>{for(const s of M.skel)if(p===null?!S[s.p]:s.p===p){this.order.push(s.n);go(s.n);}};go(null);this.gi={};this.order.forEach((n,i)=>this.gi[n]=i);this.levels=[];}
+  // every point of the body for these shapes, in the library's own pose (metres)
+  shape(W){const out=new Float32Array(this.n*3);this.kit.apply(this.A.rest,W||{},out);
+    const body=out.subarray(0,NB*3);this.kit.unfold(body,60);return out;}
+  mean(X,I){let x=0,y=0,z=0;for(const i of I){x+=X[i*3];y+=X[i*3+1];z+=X[i*3+2];}const n=I.length;return[x/n,y/n,z/n];}
+  // its joints, and the turn of each of its bones to the game's stance -> a 3x4 matrix per bone; the game's joints on this very body
+  pose(X){const B=this.B,J=[],P=[],m=new Float32Array(B.length*12),mul=(r,v)=>r?[r[0]*v[0]+r[1]*v[1]+r[2]*v[2],r[3]*v[0]+r[4]*v[1]+r[5]*v[2],r[6]*v[0]+r[7]*v[1]+r[8]*v[2]]:v;
+    B.forEach((b,i)=>{const j=J[i]=this.mean(X,b.h);if(b.p<0)P[i]=j;else{const d=mul(B[b.p].r,[0,1,2].map(k=>j[k]-J[b.p][k]));P[i]=[0,1,2].map(k=>P[b.p][k]+d[k]);}
+      const o=mul(b.r,j),r=b.r||[1,0,0,0,1,0,0,0,1];for(let a=0;a<3;a++){m[i*12+a*4]=r[a*3];m[i*12+a*4+1]=r[a*3+1];m[i*12+a*4+2]=r[a*3+2];m[i*12+a*4+3]=P[i][a]-o[a];}});
+    const at=L=>[0,1,2].map(k=>L.reduce((s,n)=>s+P[this.name[n]][k],0)/L.length),G=this.sk,w=n=>G[n].w.p,mid=(a,b)=>a.map((v,k)=>(v+b[k])/2);
+    const hip=mid(at(this.M.where.thigh_l),at(this.M.where.thigh_r)),off=mid(w('thigh_l'),w('thigh_r')).map((v,k)=>v-w('pelvis')[k]),pel=hip.map((v,k)=>v-off[k]);
+    // stood on the floor, its hips over the game's own spot
+    const posed=this.skin(X,m,NB);let low=1e9;for(let i=1;i<posed.length;i+=3)if(posed[i]<low)low=posed[i];const sh=[-pel[0],-low,w('pelvis')[2]-pel[2]];for(let i=0;i<B.length;i++)for(let a=0;a<3;a++)m[i*12+a*4+3]+=sh[a];
+    const JP={},mv={};for(const n of this.order){const p=G[n].p,W=this.M.where[n],T=this.M.tail[n];let q=null;if(n==='pelvis')q=pel;else if(W)q=at(W);else if(T){const i=this.name[T],b=B[i],t=this.mean(X,b.t),d=mul(b.r,t.map((v,k)=>v-J[i][k]));q=P[i].map((v,k)=>v+d[k]);}
+      if(n==='root'){JP[n]=w(n).slice();mv[n]=[0,0,0];continue;}JP[n]=q?q.map((v,k)=>v+sh[k]):w(n).map((v,k)=>v+(mv[p]||[0,0,0])[k]);mv[n]=JP[n].map((v,k)=>v-w(n)[k]);}
+    return{m,JP,hip:JP.pelvis[1]/w('pelvis')[1]};}
+  skin(X,m,n=this.n){const o=new Float32Array(n*3),wi=this.A.wi,ww=this.A.ww;for(let i=0;i<n;i++){const x=X[i*3],y=X[i*3+1],z=X[i*3+2];let a=0,b=0,c=0;for(let k=0;k<8;k++){const w=ww[i*8+k];if(!w)continue;const j=wi[i*8+k]*12;a+=w*(m[j]*x+m[j+1]*y+m[j+2]*z+m[j+3]);b+=w*(m[j+4]*x+m[j+5]*y+m[j+6]*z+m[j+7]);c+=w*(m[j+8]*x+m[j+9]*y+m[j+10]*z+m[j+11]);}o[i*3]=a;o[i*3+1]=b;o[i*3+2]=c;}return o;}
+  // points that ride on others: own = its library points, I/K = which four body points and how much of each
+  ride(X,P,I,K){const R=this.A.rest,o=new Float32Array(P);for(let i=0;i<P.length/3;i++)for(let k=0;k<4;k++){const w=K[i*4+k],j=I[i*4+k]*3;for(let a=0;a<3;a++)o[i*3+a]+=w*(X[j+a]-R[j+a]);}return o;}
+  // …and turned with them (the weights of the points they ride on)
+  carry(P,m,I,K,step=4){const wi=this.A.wi,ww=this.A.ww,o=new Float32Array(P.length);for(let i=0;i<P.length/3;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];let a=0,b=0,c=0,s=0;for(let k=0;k<step;k++){const u=Math.max(0,K[i*step+k]);if(!u)continue;const v=I[i*step+k]*8;for(let q=0;q<8;q++){const w=u*ww[v+q];if(!w)continue;const j=wi[v+q]*12;s+=w;a+=w*(m[j]*x+m[j+1]*y+m[j+2]*z+m[j+3]);b+=w*(m[j+4]*x+m[j+5]*y+m[j+6]*z+m[j+7]);c+=w*(m[j+8]*x+m[j+9]*y+m[j+10]*z+m[j+11]);}}o[i*3]=a/s;o[i*3+1]=b/s;o[i*3+2]=c/s;}return o;}
+  // the game's four bones per point, off the library's eight per body point
+  bones4(mix){const G=this.gi,B=this.B,wi=this.A.wi,ww=this.A.ww,n=mix.length,I=new Uint16Array(n*4),W=new Float32Array(n*4);for(let i=0;i<n;i++){const s=new Map();for(const [v,u] of mix[i]){if(u<=0)continue;for(let q=0;q<8;q++){const w=u*ww[v*8+q];if(w){const g=G[B[wi[v*8+q]].g];s.set(g,(s.get(g)||0)+w);}}}const L=[...s].sort((a,b)=>b[1]-a[1]).slice(0,4),t=L.reduce((a,b)=>a+b[1],0)||1;L.forEach(([g,w],k)=>{I[i*4+k]=g;W[i*4+k]=w/t;});}return{I,W};}
+  // the mesh the game draws: smoothed `L` times (Catmull-Clark: 13,380 points, 53,000, …), head and body apart (each has a picture of its own). Worked out once.
+  level(L){if(this.levels[L])return this.levels[L];let Q,U,H,src,mix,parent=null;
+    if(!L){Q=Uint32Array.from(this.A.quads);U=this.A.quv;H=this.A.qhead;mix=Array.from({length:NB},(_,i)=>[[i,1]]);src=Uint32Array.from({length:Q.length/4},(_,i)=>i);var np=NB;}
+    else{const p=parent=this.level(L-1),q=p.Q,nq=q.length/4,E=new Map(),ev=[],ef=[];const eid=(a,b,f)=>{const k=a<b?a*4194304+b:b*4194304+a;let e=E.get(k);if(e===undefined){e=ev.length;E.set(k,e);ev.push([a,b]);ef.push([f]);}else ef[e].push(f);return e;};const qe=new Uint32Array(q.length);
+      for(let f=0;f<nq;f++)for(let k=0;k<4;k++)qe[f*4+k]=eid(q[f*4+k],q[f*4+(k+1)%4],f);
+      const n=p.np,ne=ev.length;np=n+ne+nq;const vf=Array.from({length:n},()=>[]),ve=Array.from({length:n},()=>[]);for(let f=0;f<nq;f++)for(let k=0;k<4;k++)vf[q[f*4+k]].push(f);ev.forEach(([a,b],e)=>{ve[a].push(e);ve[b].push(e);});
+      // each new point = a weighted sum of old ones
+      const st=[];const face=(m,f,w)=>{for(let k=0;k<4;k++){const v=q[f*4+k];m.set(v,(m.get(v)||0)+w/4);}},add=(m,v,w)=>m.set(v,(m.get(v)||0)+w);
+      for(let v=0;v<n;v++){const m=new Map(),be=ve[v].filter(e=>ef[e].length<2),k=vf[v].length;if(!k)add(m,v,1);else if(be.length){if(be.length===2){add(m,v,.75);for(const e of be)add(m,ev[e][0]===v?ev[e][1]:ev[e][0],.125);}else add(m,v,1);}
+        else{for(const f of vf[v])face(m,f,1/(k*k));for(const e of ve[v]){add(m,ev[e][0],1/(k*k));add(m,ev[e][1],1/(k*k));}add(m,v,(k-3)/k);}st.push(m);}
+      ev.forEach(([a,b],e)=>{const m=new Map();if(ef[e].length===2){add(m,a,.25);add(m,b,.25);face(m,ef[e][0],.25);face(m,ef[e][1],.25);}else{add(m,a,.5);add(m,b,.5);}st.push(m);});for(let f=0;f<nq;f++){const m=new Map();face(m,f,1);st.push(m);}
+      let c=0;for(const m of st)c+=m.size;const S0=new Uint32Array(np+1),SI=new Uint32Array(c),SW=new Float32Array(c);c=0;st.forEach((m,i)=>{S0[i]=c;for(const [v,w] of m){SI[c]=v;SW[c++]=w;}});S0[np]=c;this._st=null;
+      Q=new Uint32Array(nq*16);U=new Float32Array(nq*32);H=new Uint8Array(nq*4);src=new Uint32Array(nq*4);const u=p.U;for(let f=0;f<nq;f++){const cu=[0,1].map(a=>(u[f*8+a]+u[f*8+2+a]+u[f*8+4+a]+u[f*8+6+a])/4);for(let k=0;k<4;k++){const g=f*4+k,pr=(k+3)%4;Q.set([q[f*4+k],n+qe[f*4+k],n+ne+f,n+qe[f*4+pr]],g*4);
+          const a=[u[f*8+k*2],u[f*8+k*2+1]],nx=[u[f*8+(k+1)%4*2],u[f*8+(k+1)%4*2+1]],pv=[u[f*8+pr*2],u[f*8+pr*2+1]];U.set([...a,(a[0]+nx[0])/2,(a[1]+nx[1])/2,...cu,(a[0]+pv[0])/2,(a[1]+pv[1])/2],g*8);H[g]=p.H[f];src[g]=p.src[f];}}
+      mix=st.map(m=>{const o=new Map();for(const [v,w] of m)for(const [z,y] of p.mix[v])o.set(z,(o.get(z)||0)+w*y);return[...o];});var S={S0,SI,SW};}
+    // drawn points: a body point is split where two places of the picture meet
+    const parts=[0,1].map(h=>{const key=new Map(),P=[],uv=[],T=[],F=[];for(let f=0;f<Q.length/4;f++){if(H[f]!==h)continue;const c=[0,1,2,3].map(k=>{const v=Q[f*4+k],a=U[f*8+k*2],b=U[f*8+k*2+1],z=v+'_'+Math.round(a*65536)+'_'+Math.round(b*65536);let i=key.get(z);if(i===undefined){i=P.length;key.set(z,i);P.push(v);uv.push(a,b);}return i;});T.push(c[0],c[1],c[2],c[0],c[2],c[3]);F.push(src[f]);}
+      const b=this.bones4(P.map(v=>mix[v]));return{P:Uint32Array.from(P),uv:Float32Array.from(uv),T:Uint32Array.from(T),F:Uint32Array.from(F),I:b.I,W:b.W};});
+    return this.levels[L]={np,Q,U,H,src,mix,parent,S,body:parts[0],head:parts[1]};}
+  refine(P,L){const l=this.level(L);if(!L)return P.length===l.np*3?P:P.slice(0,l.np*3);const p=this.refine(P,L-1),{S0,SI,SW}=l.S,o=new Float32Array(l.np*3);for(let i=0;i<l.np;i++){let x=0,y=0,z=0;for(let j=S0[i];j<S0[i+1];j++){const w=SW[j],v=SI[j]*3;x+=w*p[v];y+=w*p[v+1];z+=w*p[v+2];}o[i*3]=x;o[i*3+1]=y;o[i*3+2]=z;}return o;}
+  normals(P,L){const Q=this.level(L).Q,N=new Float32Array(P.length);for(let i=0;i<Q.length;i+=4){const a=Q[i]*3,b=Q[i+1]*3,c=Q[i+2]*3,d=Q[i+3]*3,ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[d]-P[b],vy=P[d+1]-P[b+1],vz=P[d+2]-P[b+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const v of [a,b,c,d]){N[v]+=x;N[v+1]+=y;N[v+2]+=z;}}
+    for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}return N;}
+  // a garment (or hair) on this body: each of its points held off three of the body's, the gap scaled with the body's own size there
+  wear(w,X){const s=k=>{const q=w.scale[k],a={x:0,y:1,z:2}[k];return q?Math.abs(X[q[0]*3+a]-X[q[1]*3+a])*10/q[2]*.1:.1;},S=[s('x'),s('y'),s('z')],n=w.I.length/3,o=new Float32Array(n*3);
+    for(let i=0;i<n;i++)for(let a=0;a<3;a++){let v=w.O[i*3+a]*S[a];for(let k=0;k<3;k++)v+=w.W[i*3+k]*X[w.I[i*3+k]*3+a];o[i*3+a]=v;}return o;}
+  // the same smoothing for four numbers a point (weights)
+  refine4(V,L){const q=[0,1].map(k=>{const a=new Float32Array(V.length/4*3);for(let i=0;i<V.length/4;i++){a[i*3]=V[i*4+k*2];a[i*3+1]=V[i*4+k*2+1];}return this.refine(a,L);}),n=q[0].length/3,o=new Float32Array(n*4);for(let i=0;i<n;i++){o[i*4]=q[0][i*3];o[i*4+1]=q[0][i*3+1];o[i*4+2]=q[1][i*3];o[i*4+3]=q[1][i*3+1];}return o;}
+  wearMix(w){return Array.from({length:w.I.length/3},(_,i)=>[0,1,2].map(k=>[w.I[i*3+k],Math.max(0,w.W[i*3+k])]));}
+}
+export {NB};
