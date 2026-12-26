@@ -28,7 +28,7 @@ const page='file://'+path.resolve('dist/empire-look3.html')+'?q=low&capture=1';
 ok(await b.open(page),'page loads at ?q=low, no errors '+b.errors.join(' | '));
 await J(`g.pause(true);g.api.setLink('${SERVER}','test-token');await g.life.load();return 1`);
 // ---- meet someone: walk over, talk, they're in Contacts with a fixed identity
-const meet=async i=>J(`const n=g.crowd.list[${i}];g.setMode('city');g.P.x=n.x+1.2;g.P.z=n.z;g.P.path=null;n.path=null;g.talkToNpc(n);for(let k=0;k<200&&!g.dlg;k++)g.step(.05);g.ui.closePhone();return {dlg:g.dlg,name:n.name,job:n.kind.job,c:g.life.contacts()['npc:${i}']||null}`);
+const meet=async i=>J(`const n=g.crowd.list.find(q=>q.i===${i});g.setMode('city');g.P.x=n.x+1.2;g.P.z=n.z;g.P.path=null;n.path=null;g.talkToNpc(n);for(let k=0;k<200&&!g.dlg;k++)g.step(.05);g.ui.closePhone();return {dlg:g.dlg,name:n.name,job:n.kind.job,c:g.life.contacts()['npc:${i}']||null}`);
 let r=await meet(3);
 ok(r.dlg&&r.c&&r.c.name==='Tomás'&&r.c.gender==='male'&&r.c.job===r.job&&r.c.age>0,`talking to ${r.name} adds him to Contacts with name, gender, age, job (${JSON.stringify(r.c&&{n:r.c.name,g:r.c.gender,a:r.c.age,j:r.c.job,w:r.c.met&&r.c.met.where})})`);
 const firstAt=r.c&&r.c.met.at;

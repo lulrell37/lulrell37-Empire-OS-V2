@@ -17,7 +17,8 @@ if(SINGLE){const a=+/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo'
 // copy, not the app's (a second, different three.js in the bundle). Only the bare name is pinned; `three/addons/...` resolve as before.
 const THREE_MAIN=createRequire(import.meta.url).resolve('three');
 const oneThree={name:'one-three',setup(b){b.onResolve({filter:/^three$/},()=>({path:THREE_MAIN}));}};
-const r=await build({entryPoints:['src/main.js'],bundle:true,minify:!process.env.NOMIN,format:'esm',write:false,target:'es2022',plugins:[oneThree]});
+const hairW=(await build({entryPoints:['src/hairWorker.js'],bundle:true,minify:true,format:'iife',write:false,target:'es2022'})).outputFiles[0].text;   // hair grows on its own thread (hairFor.js)
+const r=await build({define:{__HAIR_WORKER:JSON.stringify(hairW)},entryPoints:['src/main.js'],bundle:true,minify:!process.env.NOMIN,format:'esm',write:false,target:'es2022',plugins:[oneThree]});
 const {pack:files,files:nOffice,bytes}=packOffice();const city=packCity();Object.assign(files,city.pack);console.log(`city materials: ${city.files} files, ${(city.bytes/1024|0)} KB`);
 {const s=splitGlbs(files),mb=b=>(b/1048576).toFixed(0);console.log(`model pictures: ${s.pictures} embedded in ${s.models} models -> ${s.unique} shared files; models ${mb(s.before)} -> ${mb(s.after)} MB`);}
 const code=r.outputFiles[0].text;const page=fs.readFileSync('index.html','utf8');const SRC=/<script type="module" src=".\/src\/main.js"><\/script>/;

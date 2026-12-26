@@ -66,7 +66,7 @@ export const loadAnims=async()=>{let base=(await loadGLB(ANIM_PATH)).animations.
   try{social.push(...(await loadGLB(BACK_PATH)).animations.map(fixPos));}catch(e){console.warn('walk-back clip failed',e&&e.message);}
   return [...base,...social];};
 
-const CLIP={back:'Walk_Bwd_Loop',walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
+export const CLIP={back:'Walk_Bwd_Loop',walk:'Walk_Formal_Loop',walkCasual:'Walk_Loop',jog:'Jog_Fwd_Loop',idle:'Idle_Loop',talk:'Idle_Talking_Loop',
   sitIdle:'Sitting_Idle_Loop',sitTalk:'Sitting_Talking_Loop',sitIn:'Sitting_Enter',sitOut:'Sitting_Exit',interact:'Interact',dance:'Dance_Loop',punch:'Punch_Cross',hit:'Hit_Chest',hitHead:'Hit_Head',kneel:'Fixing_Kneeling'};
 const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_ax=new THREE.Vector3(),_I=new THREE.Quaternion();
 // world rotation r laid onto one bone (the rest of the chain follows)
@@ -197,7 +197,10 @@ export class RiggedBody{
 }
 
 // Replace a procedural figure from people.js with the photo-built body (the label and everything else on the group stays).
-export async function upgradeFigure(fig,id,anims,opts){const b=new RiggedBody(id,anims,opts);await b.init();return attachBody(fig,b);}
+// somebody whose own body is one of the new people (crewLook.js): id -> (anims,opts) => body. If it can't be built the photo body stands in, and the reason is logged
+export const OWN_BODY=new Map();
+export async function upgradeFigure(fig,id,anims,opts){let b=OWN_BODY.has(id)?OWN_BODY.get(id)(anims,opts):null;if(b)try{await b.init();}catch(e){console.warn('own body failed',id,e&&e.message);b=null;}
+  if(!b){b=new RiggedBody(id,anims,opts);await b.init();}return attachBody(fig,b);}
 // any built body (a photo body or a Create-A-SIM one) on a figure: the figure's own pieces hide, its poses drive the body
 export function attachBody(fig,b){
   fig.children.forEach(c=>{if(c!==fig.userData.label)c.visible=false;});fig.add(b.group);

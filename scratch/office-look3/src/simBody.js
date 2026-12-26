@@ -5,7 +5,7 @@
 // Materials (and pushed-out layers) are cloned per sim, so tinting one never recolours A.R.A. in the office or another sim.
 import * as THREE from 'three';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
-import {RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
+import {CLIP,RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
 import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
 import {shapeRoot} from './simShape.js';
 import {human} from './human.js';import {dressed} from './simLook.js';
@@ -105,7 +105,13 @@ export class SimBody extends RiggedBody{
   async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
     // the clip's own hips are kept apart: a mixer leaves the bone alone while its value stands still, so the last scaled place must never be scaled again (2026-12-26: he rose off the ground in a fight)
     m.mixer.update=dt=>{pel.position.copy(raw);const r=up(dt);raw.copy(pel.position);pel.position.multiplyScalar(h.hip/p0);return r;};return m;}
-  _tick(m,dt){super._tick(m,dt);if(m.human)m.human.tick(dt);}
+  _tick(m,dt){super._tick(m,dt);if(m.human){this._feet(m,dt);m.human.tick(dt);}}
+  // walking and running, the shoes meet the ground (2026-12-26: A.R.A. walked 6.6 cm over the floor in her heels; the clips were made on other legs and flat feet). Walking, one foot is always
+  // down, so the lowest point of the two is the ground; running there are moments with none, so the lowest of the last strides is
+  _feet(m,dt){const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;},wk=Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)+w(CLIP.back)),jg=Math.min(1,w(CLIP.jog)),on=Math.min(1,wk+jg);
+    if(on<.01){m.down=0;m.runLow=null;return;}const r=m.root,h=m.human,g=r.parent;r.updateWorldMatrix(true,true);const low=h.lowest()-(g?g.matrixWorld.elements[13]:0),s=g?g.matrixWorld.getMaxScaleOnAxis()||1:1;if(!isFinite(low))return;
+    if(jg>.01)m.runLow=m.runLow==null?Math.min(.06,low/s):Math.min(m.runLow+dt*.02,low/s);else m.runLow=null;
+    const to=Math.max(-.06,Math.min(.15,(wk*low/s+jg*(m.runLow||0))/(wk+jg)))*on;m.down=(m.down||0)+(to-(m.down||0))*(1-Math.exp(-dt*14));r.position.y-=m.down;}
   _maps(on){if(!this.spec.look)super._maps(on);}
   _dropHi(){if(!this.spec.look)return super._dropHi();if(this.activeKey==='hi'&&this.models.lod)this._show('lod');const h=this.models.hi;if(h){try{h.mixer.stopAllAction();}catch(e){}delete this.models.hi;h.human.dispose();}}
   // another outfit (gym, sleep…) without building a new person

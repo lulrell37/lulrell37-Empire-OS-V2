@@ -10,7 +10,7 @@ import {Sky,toneMap,TM_GAIN} from './sky.js';
 import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA,RIVER,BRIDGES} from './world.js';
 import {buildInterior,downlights} from './interior.js';import {HomeLive,dye1} from './homeLive.js';import {HouseBuild} from './houseBuild.js';import {SHOP as HomeShop} from './homeShop.js';import {instance as propInstance} from './estateProps.js';import * as HomeEditSums from './homeEdit.js';import {furnishPenthouse,furnishGarage} from './furnish.js';import {place as placeProp} from './estateProps.js';import {contact,TOUCH,reachTo as handOn,bodyTurn,gripHand,openHands,touchReport} from './contact.js';import {Pause} from './pause.js';import {Gamepad} from './gamepad.js';import {Woohoo,bedLayout,headOf} from './woohoo.js';import {STYLES} from './romance.js';import {Cake} from './cake.js';import {PENTHOUSE,PENT_GARAGE,GARAGE_BAYS,GARAGE_ELEV} from './homePlans.js';
 import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {CrowdBodies,crowdSpec} from './crowdBodies.js';import {CrowdFar} from './crowdFar.js';import {Health,carComing} from './health.js';
-import {loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS,loadGLB,fixPos} from './rigged.js';
+import {OWN_BODY,loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS,loadGLB,fixPos} from './rigged.js';import {LOOK_IDS,lookId,crewSpec,isCrew} from './crewLook.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim,AVATARS} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT,setLots,setWallMap} from './textures.js';
@@ -113,6 +113,9 @@ const _nW=scene.children.length;const walkers=new Walkers(scene,office.nav,makeF
 const WALKER_ROOTS=scene.children.slice(_nW);const jobs=new JobSim(q.has('pretendjobs'));
 // ---- photo-built Sims-style people (rigged, animated, level of detail); anything that fails to load keeps the simple figure
 const anims=await loadAnims().catch(e=>{console.warn('animations failed',e&&e.message);return null;});
+// personas on the new people's bodies (crewLook.js): his own save of them, once there is one, is what they wear; every copy of them in the game changes together
+const crewOn=new Set();let crewSims=()=>null;for(const id of LOOK_IDS)OWN_BODY.set(id,(an,o)=>{for(const b of crewOn)if(b.dead)crewOn.delete(b);const b=new SimBody(crewSpec(id,crewSims()),an,o);b.crew=id;b.lodOnly=mobile&&!q.has('people');crewOn.add(b);return b;});
+function crewSync(){for(const b of crewOn){if(b.dead){crewOn.delete(b);continue;}const s=crewSpec(b.crew,crewSims());if(b.ready&&s.edited!==b.spec.edited)b.update(s);}}
 const RIGGED=['haven','ara','selene','stephanie','aisha','atlas'];
 if(anims)for(const id of RIGGED){try{await upgradeFigure(office.figs[id],id,anims);}catch(e){console.warn('body failed',id,e&&e.message);}}
 // her mansion and lab copies get the same photo-built body as the office one (owner 2026-12-13: "why does stephanie not have her updated body type?")
@@ -333,7 +336,7 @@ const simSpot=()=>{let x=P.x+Math.sin(P.yaw)*1.4,z=P.z+Math.cos(P.yaw)*1.4;const
 const basePics={},basePicWait={};let basePicQ=Promise.resolve();
 function basePic(id,done){if(basePics[id])return basePics[id];if(basePicWait[id]){basePicWait[id].push(done);return null;}basePicWait[id]=[done];
   basePicQ=basePicQ.then(async()=>{const f=new THREE.Group(),b=await new SimBody(blankSpec(id,''),anims).init();f.add(b.group);for(let i=0;i<12;i++)b.setPose({moving:false},.1);basePics[id]=shoot(f,1);b.dispose();for(const d of basePicWait[id])d(basePics[id]);delete basePicWait[id];await new Promise(r=>setTimeout(r,30));}).catch(e=>{console.warn('portrait failed',id,e&&e.message);delete basePicWait[id];});return null;}
-const creatorOpts=()=>({portrait:basePic,renderer,anims,life,toast:(m,ms)=>status(m,ms),placeHere:simSpot,onChange:()=>{if(simPeople)simPeople.sync(life.sims());if(ui&&ui.app==='sims')ui.show('sims');}});
+const creatorOpts=()=>({portrait:basePic,renderer,anims,life,toast:(m,ms)=>status(m,ms),placeHere:simSpot,onChange:()=>{if(simPeople)simPeople.sync(life.sims());crewSync();if(ui&&ui.app==='sims')ui.show('sims');}});
 // the new Create-A-Sim (simStudio.js); somebody made on a photo body before it opens in the screen they were made with
 const studioNew=anims?new SimStudio(creatorOpts()):null,studioOld=anims?new SimCreator(creatorOpts()):null;let creator=studioNew;
 function openCreator(spec){if(!creator)return toast('The character creator needs the animation library, which did not load.');ui.closePhone();closeDialogue();creator=spec&&!spec.look?studioOld:studioNew;creator.start(spec);}
@@ -1740,17 +1743,20 @@ ui.onRobots=(scr,msg='')=>{const s=play.sim,me=life.s.player,b=Robots.books(s),e
     b.last.map(o=>`<div class="li">${e(o.name)} · ${Robots.usd(o.paid)}<small>${e(o.by)}</small></div>`).join('');
   ui.wire(scr);scr.querySelectorAll('[data-buy]').forEach(B=>B.onclick=()=>{const m=Robots.model(B.dataset.buy);if(B.dataset.sure!=='1'){B.dataset.sure='1';B.textContent='Pay '+Robots.usd(m.price)+'?';return;}
     const r=Robots.buy(s,{who:me,home:myHomeId(),modelId:m.id,finishId:scr.querySelector(`[data-f="${m.id}"]`).value});ui.onRobots(scr,r.text);});};
-ui.onSims=scr=>{const L=life.liveSims();scr.innerHTML=ui.head('Create-A-Sim')+`<button id="simNew" style="width:100%;margin:6px 0;padding:10px">➕ Create a new sim</button>`+
+ui.onSims=scr=>{const L=life.liveSims().filter(s=>!isCrew(s.id));scr.innerHTML=ui.head('Create-A-Sim')+`<button id="simNew" style="width:100%;margin:6px 0;padding:10px">➕ Create a new sim</button>`+
+    LOOK_IDS.map(id=>{const s=crewSpec(id,life.sims()),own=(life.sims()[lookId(id)]||{}).look;return `<div class="li"><b>${esc(s.name)}</b><small>${own?'As you made her':'Works for you'}</small><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><button data-crew="${id}">✏️ Edit</button>${own?`<button data-crew0="${id}">Put her back as she was</button>`:''}</div></div>`;}).join('')+
     (L.length?L.map(s=>`<div class="li"><b>${esc(s.name)}</b><small>${s.placed?(s.placed.mode==='home'?'At home':s.placed.mode==='office'?'In the office':AREAS[areaAt(s.placed.x,s.placed.z)]?.name||'Out in the world'):'Not in the world'}</small>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><button data-ed="${s.id}">✏️ Edit</button><button data-pl="${s.id}">📍 Next to me</button>${s.placed?`<button data-un="${s.id}">Take out</button>`:''}<button data-cp="${s.id}">Copy</button><button data-del="${s.id}">🗑</button></div></div>`).join(''):'<div class="note">No sims yet. Make one: body, face, skin, hair, clothes, no limit on how many.</div>');
   ui.wire(scr);scr.querySelector('#simNew').onclick=()=>openCreator(null);
+  scr.querySelectorAll('[data-crew]').forEach(b=>b.onclick=()=>openCreator(crewSpec(b.dataset.crew,life.sims())));
+  scr.querySelectorAll('[data-crew0]').forEach(b=>b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Lose your changes to her?';return;}life.deleteSim(lookId(b.dataset.crew0));crewSync();status('She is back as she was.');ui.show('sims');});
   const by=id=>life.sims()[id];
   scr.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openCreator(by(b.dataset.ed)));
   scr.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.pl,simSpot());if(s){status(s.name+' is next to you.');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
   scr.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{const s=life.placeSim(b.dataset.un,null);if(s){status(s.name+' left the world (still saved).');simPeople&&simPeople.sync(life.sims());ui.show('sims');}});
   scr.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.cp);if(!s)return;const {placed,...rest}=s;openCreator({...rest,id:newSimId(),name:s.name+' (copy)',created:Date.now()});});
   scr.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.del);if(!s)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Delete '+s.name+'?';return;}life.deleteSim(s.id);simPeople&&simPeople.sync(life.sims());status(s.name+' deleted.');ui.show('sims');});};
-life.on(()=>{if(simPeople)simPeople.sync(life.sims());});
+crewSims=()=>life.sims();life.on(()=>{if(simPeople)simPeople.sync(life.sims());crewSync();});crewSync();
 // a tap on a placed sim
 function talkToSim(id){const s=life.sims()[id];if(!s||s.deleted||!s.placed)return;walkTo(s.placed.x,s.placed.z,()=>{P.yaw=Math.atan2(s.placed.x-P.x,s.placed.z-P.z);
   const d={who:esc(s.name),text:'One of your sims.',options:[{label:'✏️ Edit in Create-A-Empire SIM',k:'edit'},{label:'🚶 Take out of the world',k:'out'},{label:'Goodbye',end:true}]};

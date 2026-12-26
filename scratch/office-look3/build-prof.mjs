@@ -1,0 +1,9 @@
+// which code holds the game still while A.R.A. is built near, second time (hair already kept)
+process.env.TEXMAX='128';const {launch,pageUrl}=await import('./lib.mjs');const b=await launch({w:320,h:200,port:9596});
+try{await b.open(pageUrl()+'?q=low&t=14&capture=1&stream=1&people=0');
+const run=`(async()=>{const g=window.__game;g.pause(true);const B=g.office.figs.ara.userData.rigged;const m=await B._load(false);window.__sig=[...m.human.own].sort((a,b)=>a.name<b.name?-1:1).map(o=>{const g=o.geometry,L=[...Object.entries(g.attributes),...(g.morphAttributes.position||[]).map((a,i)=>['m'+i,a])];return o.name+' '+L.map(([k,a])=>{let s=0,q=0;for(let i=0;i<a.array.length;i++){s+=a.array[i];q+=a.array[i]*(i%97);}return k+':'+s.toFixed(3)+'/'+q.toFixed(2);}).join(' ');});B._free&&B._free(m);return 1})()`;
+for(const n of ['first','again']){await b.send('Profiler.enable');await b.send('Profiler.setSamplingInterval',{interval:2000});await b.send('Profiler.start');await b.ev(run);const p=(await b.send('Profiler.stop')).result.profile;
+const N=new Map(p.nodes.map(x=>[x.id,x])),par=new Map();p.nodes.forEach(x=>(x.children||[]).forEach(c=>par.set(c,x.id)));const self=new Map(),tot=new Map();
+p.samples.forEach((id,i)=>{const d=(p.timeDeltas[i]||0)/1000;const nm=x=>{const c=N.get(x).callFrame;return (c.functionName||'?')+':'+c.columnNumber;};self.set(nm(id),(self.get(nm(id))||0)+d);const s=new Set();for(let x=id;x;x=par.get(x))s.add(nm(x));s.forEach(k=>tot.set(k,(tot.get(k)||0)+d));});
+const top=(m,k)=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,k).map(([a,t])=>a+' '+(t|0)).join(' | ');console.log(n,'SELF',top(self,14));console.log(n,'TOTAL',top(tot,24));}
+(await import('fs')).writeFileSync(process.argv[2]||'out/sig.txt',(await b.ev('window.__sig.join(String.fromCharCode(10))')));}catch(e){console.log('ERR',e.message.slice(0,400));}finally{b.close();}process.exit(0);
