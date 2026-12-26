@@ -2,7 +2,8 @@
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
 import {cullBody,onePass} from './bodyCull.js';
-import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {standBody} from './standBody.js';
+import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {Gait,gaitOf} from './gait.js';import {standBody,walkBody} from './standBody.js';
+import {BASES} from './simSpec.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
 import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
@@ -116,14 +117,15 @@ export class RiggedBody{
   // what the mouth says (face.js): the words of a line, or a real voice while it plays
   say(text){this.face.say(text);}
   voice(on,level){this.face.voice(on,level);}
-  _tick0(m,dt){unturn(m);if(m.stance)m.stance.reset();if(m.style)m.style.reset();if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
+  _tick0(m,dt){unturn(m);if(m.gait)m.gait.reset();if(m.stance)m.stance.reset();if(m.style)m.style.reset();if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
     m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)+w(CLIP.back)));   // arms hang and swing against the legs
-    const wk=styleOf(this.spec&&this.spec.who,this.outfit),lift=wk?((m.style===undefined?m.style=makeWalkStyle(m.root):m.style)||{apply:()=>0}).apply(wk,Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual))):0;   // their own walk (walkStyle.js)
+    const gw=Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual));if(gw>.002&&m.walker===undefined)try{m.walker=m.human||m.stand||walkBody(m.root,(BASES[this.id]||{}).sex||'f');}catch(e){m.walker=null;console.warn('walk failed',this.id,e&&e.message);}const own=gw>.002&&m.walker,st=m.human||m.stand;   // the people whose walk is worked out on their own body (gait.js)
+    const wk=own?null:styleOf(this.spec&&this.spec.who,this.outfit,this.spec&&this.spec.child),lift=wk?((m.style===undefined?m.style=makeWalkStyle(m.root):m.style)||{apply:()=>0}).apply(wk,Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual))):0;   // their own walk (walkStyle.js)
     const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
     const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
-    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(m.human||m.stand)this._stand(m,dt,idle,talk);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
+    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(st)this._stand(m,dt,Math.min(1,idle/Math.max(.001,1-gw)),Math.min(1,talk/Math.max(.001,1-gw)));if(own){if(!m.gait)m.gait=new Gait(own,(this.spec&&this.spec.id)||this.id);m.gait.step(gw,dt,this.pace,gaitOf(this.spec&&this.spec.who,this.outfit,this.spec&&this.spec.child));}if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
   // standing about: their own way of standing (stance.js), worked out on their own body; talking, the hands go back to the talking clip
   _stand(m,dt,idle,talk){const w=Math.min(1,idle+talk),sp=this.spec||{},h=m.human||m.stand,cl=h.look.clothes||{};if(w<.002)return;if(!m.stance)m.stance=new Stance(h,sp.id||this.id);
     m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{stance:m.stand?STAND[this.id][0]:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit),still:this.stillStand});}
@@ -188,7 +190,7 @@ export class RiggedBody{
     if(s.phase==='sitIn'||s.phase==='sitOut'){s.hold-=dt;if(s.hold<=0)s.phase=s.phase==='sitIn'?'sit':'stand';else{this.models.lod&&this.models.lod.mixer.update(0);this._tick(m,dt);return;}}
     if(s.phase==='sit'){this._play(m,p.typing?CLIP.sitTalk:CLIP.sitIdle,{fade:.35});}
     else if(p.moving&&p.back){const own=!!this._clip(CLIP.back);this._play(m,own?CLIP.back:CLIP.walk,{fade:.22,scale:(own?1:-1)*Math.max(.7,Math.min(1.7,(p.speed||2)/1.25))});}
-    else if(p.moving){const sp=p.speed||2.4;this._play(m,sp>5?CLIP.jog:(this.casual?CLIP.walkCasual:CLIP.walk),{fade:.25,scale:Math.max(.6,Math.min(1.6,sp/WALK_SPEED*(sp>5?1:Math.max(.82,Math.min(1.25,(styleOf(this.spec&&this.spec.who,this.outfit)||{pace:1}).pace)))))});}
+    else if(p.moving){const sp=p.speed||2.4;this.pace=sp;this._play(m,sp>5?CLIP.jog:(this.casual?CLIP.walkCasual:CLIP.walk),{fade:.25,scale:Math.max(.6,Math.min(1.6,sp/WALK_SPEED*(sp>5?1:Math.max(.82,Math.min(1.25,(styleOf(this.spec&&this.spec.who,this.outfit,this.spec&&this.spec.child)||{pace:1}).pace)))))});}
     else if(p.gesture&&p.gesture.clip&&CLIP[p.gesture.clip])this._play(m,CLIP[p.gesture.clip],{fade:.25,scale:p.gesture.clipScale||1});
     else if(p.talk)this._play(m,CLIP.talk,{fade:.3});
     else if(p.emote==='interact')this._play(m,CLIP.interact,{fade:.3});

@@ -26,13 +26,16 @@ export const rate=(w,k)=>mul(w,x=>x[k]);   // friend, romance, work, fight, spen
 export const clash=(L,k)=>L.filter(q=>(TRAITS[k].not||[]).includes(q)||(TRAITS[q].not||[]).includes(k));
 // ---- the walk: laid over the walking clip. pace (steps to ground), swing (arms), sway (hips side to side, degrees), roll (shoulders), bob, lean (forward +), chin (up +), wide (feet apart), limp
 const g=(label,o)=>({label,pace:1,swing:1,sway:0,roll:0,bob:0,lean:0,chin:0,wide:0,limp:0,...o});
+// sexy (owner, 2026-12-26: "i need a female sexy walk"; grown women only, WALK_FOR): shift = hips over the standing leg (m), twist = hips turned with the step, arch = the small of the back, cross = one foot in front of the other as it lands (m)
 export const WALKS={natural:g('Natural',{}),swagger:g('Swagger',{pace:.86,swing:1.25,sway:3,roll:7,bob:.012,lean:-3,chin:4,wide:.03}),confident:g('Confident',{pace:1.04,swing:1.15,roll:3,lean:-2,chin:5}),
+  sexy:g('Sexy',{pace:.88,swing:1.08,sway:10,roll:5,lean:-2,chin:4,wide:-.03,shift:.034,twist:8,arch:7,cross:.115,elbow:5}),
   runway:g('Runway',{pace:.96,swing:.85,sway:9,roll:3,lean:-3,chin:5,wide:-.05}),smooth:g('Smooth',{pace:.88,swing:.9,sway:5,roll:4,lean:-2}),tough:g('Tough',{pace:.92,swing:1.1,roll:9,lean:2,chin:-3,wide:.07}),
   bouncy:g('Bouncy',{pace:1.12,swing:1.3,sway:2,bob:.03,chin:4}),relaxed:g('Relaxed',{pace:.82,swing:.75,sway:2,lean:-2}),hurried:g('In a hurry',{pace:1.28,swing:1.2,lean:6}),shy:g('Shy',{pace:.93,swing:.45,lean:4,chin:-11,wide:-.03}),
   proud:g('Proud',{pace:.94,swing:.8,roll:2,lean:-5,chin:9}),tired:g('Tired',{pace:.74,swing:.6,sway:2,roll:2,lean:8,chin:-9}),goofy:g('Goofy',{pace:1.08,swing:1.7,sway:6,roll:6,bob:.035,wide:.05}),
   soldier:g('Soldier',{pace:1.05,swing:.95,lean:-3,chin:5}),old:g('Older',{pace:.68,swing:.5,sway:3,lean:11,chin:-3,wide:.03}),limp:g('Limp',{pace:.76,swing:.8,sway:4,roll:4,limp:1})};
 // how they stand (stance.js works each one out on the body); nothing picked = one that suits them, chosen once
 export const STANDS={easy:'Easy',hip:'Hip out',poised:'Poised',handhip:'Hand on hip',both:'Both hands on hips',crossed:'Arms crossed',pockets:'Hands in pockets',one:'One hand in pocket',front:'Hands together',behind:'Hands behind back',proud:'Tall and proud',wide:'Feet apart',slouch:'Slouched',shy:'Shy'};
+export const WALK_FOR={sexy:(sex,child)=>sex==='f'&&!child},walkOk=(k,sex,child)=>!WALK_FOR[k]||WALK_FOR[k](sex,child);
 export const RUNS={natural:'Natural',long:'Long strides',quick:'Quick steps',heavy:'Heavy'};
 export const VOICES={warm:'Warm',deep:'Deep',smooth:'Smooth',bright:'Bright',raspy:'Raspy',soft:'Soft',bold:'Bold',sharp:'Sharp'};
 export const OUTFITS={everyday:'Everyday',formal:'Formal',work:'Work',gym:'Gym',sleep:'Sleep',party:'Party',swim:'Swim',cold:'Cold weather',hot:'Hot weather'};

@@ -11,6 +11,12 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
+- **WALKS, WAIST, GEAR (2026-12-26 evening; not published, needs his yes).** "most of the walks look the same… arms pointed like the old way": every walk is now worked out on the person's own body
+  (`src/gait.js`: planted feet, bent-knee legs, arms swinging from the shoulder; 17 walks, Sexy for grown women only) for new AND older photo-built people (`walkBody` in `standBody.js`; how they stand is unchanged).
+  Look: `SEX=f|m node walk-look.mjs [walks]`, `node walk-crowd.mjs [ids]`. "raising waist pushes rib cage forward": `torso/waist-line` (`shapeKit.waistLine`) moves only the narrow part; the old stretch is "Midsection length"
+  (`node waist-look.mjs`). GEAR button shows on a phone whenever he owns a weapon (`arms.js`). Known: his own character walks 4.6 m/s (a real walk is 1.4), so feet slide at that speed, his call; a little skin shows at A.R.A.'s skirt
+  hem mid-stride; `test-shape-kit` has 3 old fails (biggest fat / muscle sizes fold skin), there before this.
+- **THEN back to EASTSIDE** (rougher version in the tree, B/B+): same-red end walls and backs, street tree half dark / half light at one distance, marble-looking bases in 1-linden and 2-ave, big slabs in the alley, plain shop backs.
 - **NOW (2026-12-26 morning, his "yea lets do that"): THE BODY AS IT STANDS IN THE GAME.** "from blender to game is still a massive dowgrade… look at her stance. is it the skeleton?" It was. Don't re-sculpt in Blender and don't bring up device limits.
   - Done after that, same morning: cloth has real folds (human.js `FOLD` / `folded`, slope sampled beside the pixel, never dFdx of the height: that showed stair-steps), white cloth no longer
     glows by day (post.js bloom threshold 1.9 by day, 1.0 at night; strong colours aren't pushed further), long hair hangs together (strands.js guide smoothing, kept off the face; `wavy` 44 steps).

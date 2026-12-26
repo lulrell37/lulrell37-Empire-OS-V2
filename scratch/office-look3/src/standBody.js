@@ -1,7 +1,11 @@
 // A photo-built person (rigged.js, tools/characters) put in the shape stance.js asks for, so they can stand the new way with their own model untouched: same face, hair, clothes, skin.
 // Call it in the bind pose, before any clip. Their joints, their rest turns and how far their body and clothes come out are all read from the model itself.
 import * as THREE from 'three';
-export function standBody(root,sex='f'){
+// the same for walking (gait.js) on everyone else's own model: nothing of the model is changed, and people made from one model share the measuring
+const walked=new WeakMap();
+export function walkBody(root,sex='f'){let first=null;root.traverse(m=>{if(m.isSkinnedMesh&&!first)first=m;});if(!first)return null;const g=first.geometry;let h=walked.get(g);if(h===undefined){h=standBody(root,sex,false);if(h)h.shared={};walked.set(g,h||null);return h;}
+  if(!h)return null;const B={};first.skeleton.bones.forEach(b=>{B[b.name]=b;});return{...h,B};}
+export function standBody(root,sex='f',hem=true){
   root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),B={},sk={},JP={},order=[],own=[];let first=null;root.traverse(m=>{if(m.isSkinnedMesh&&!first)first=m;});if(!first)return null;
   const p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3(),M=new THREE.Matrix4(),names=new Set(first.skeleton.bones.map(b=>b.name));
   first.skeleton.bones.forEach((b,i)=>{const n=b.name;order.push(n);B[n]=b;/* the rest pose the skin was bound in, not whatever a clip has done since */M.copy(first.skeleton.boneInverses[i]).invert().premultiply(first.bindMatrixInverse).premultiply(first.matrixWorld).premultiply(inv).decompose(p,q,s);
@@ -11,7 +15,7 @@ export function standBody(root,sex='f'){
   let sole=9;const list=[];root.traverse(m=>{if(m.isSkinnedMesh&&/^(body|outfit)/.test(m.name||''))list.push(m);});if(!list.length)root.traverse(m=>{if(m.isSkinnedMesh)list.push(m);});
   const read=m=>{const a=m.geometry.attributes,N=a.position.count,P=new Float32Array(N*3),si=new Uint16Array(N*4),sw=new Float32Array(N*4),map=m.skeleton.bones.map(b=>order.indexOf(b.name)),W=inv.clone().multiply(m.matrixWorld);
     for(let i=0;i<N;i++){p.fromBufferAttribute(a.position,i).applyMatrix4(W).toArray(P,i*3);sole=Math.min(sole,p.y);for(let k=0;k<4;k++){si[i*4+k]=Math.max(0,map[a.skinIndex.getComponent(i,k)]);sw[i*4+k]=a.skinWeight.getComponent(i,k);}}return{P,si,sw};};
-  tuck(list);const got=list.map(m=>[m,read(m)]);for(const n in JP)if(n!==sk.pelvis.p)JP[n][1]-=sole;
+  if(hem)tuck(list);const got=list.map(m=>[m,read(m)]);for(const n in JP)if(n!==sk.pelvis.p)JP[n][1]-=sole;
   for(const [m,{P,si,sw}] of got){for(let i=1;i<P.length;i+=3)P[i]-=sole;own.push({name:/^body/.test(m.name)?'body':'clothes_all',uuid:m.uuid,geometry:{attributes:{position:new THREE.BufferAttribute(P,3),skinIndex:new THREE.BufferAttribute(si,4),skinWeight:new THREE.BufferAttribute(sw,4)}}});}
   const body=own.find(m=>m.name==='body')||own[0],a=body.geometry.attributes;
   return{B,own,body,V:body.uuid,VT:a.position.array,b4:{I:a.skinIndex.array,W:a.skinWeight.array},H:{sk,order,sex},po:{JP},sole,look:{sex,clothes:{bottom:1}}};}

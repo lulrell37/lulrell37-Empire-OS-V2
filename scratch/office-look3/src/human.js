@@ -15,7 +15,7 @@ import {beardArea,CUT_GLSL,cutUniforms,landmarks,setCut,fuzzMaterial,growFuzz,de
 const D='assets/sim/',tl=()=>new THREE.TextureLoader();
 const once=new Map(),get=(k,f)=>{if(!once.has(k)){const p=f();once.set(k,p);p.catch(()=>once.delete(k));}return once.get(k);};
 export const shapes=()=>get('shapes',async()=>readShapes(await fetchBuf(D+'shapes.bin')));
-export const mesh=sex=>get('mesh'+sex,async()=>{const [b,k,r]=await Promise.all([fetchBuf(D+`human_${sex}.bin`),shapes(),fetchBuf(D+'regions.bin')]);const kit=Object.assign(Object.create(Object.getPrototypeOf(k)),k,{mid:null}),h=new HumanMesh(readBin(b),kit);h.sex=sex;h.reg=new Uint8Array(r);return h;});
+export const mesh=sex=>get('mesh'+sex,async()=>{const [b,k,r]=await Promise.all([fetchBuf(D+`human_${sex}.bin`),shapes(),fetchBuf(D+'regions.bin')]);const B=readBin(b);k.waistLine(B.A.rest);const kit=Object.assign(Object.create(Object.getPrototypeOf(k)),k,{mid:null}),h=new HumanMesh(B,kit);h.sex=sex;h.reg=new Uint8Array(r);return h;});
 export const wearList=()=>get('wear',async()=>JSON.parse(new TextDecoder().decode(await fetchBuf(D+'wear.json'))));
 const garment=id=>get('g:'+id,async()=>readWear(await fetchBuf(D+`wear/${id}.bin`)));
 const tex=(f,srgb)=>get('t:'+f,()=>simTex(D+f,srgb));

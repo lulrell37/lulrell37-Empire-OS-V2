@@ -1,5 +1,5 @@
 // The walks do what they say, on a plain skeleton walking in place, turned any way, and leave nothing behind.   node test-walk-style.mjs
-import * as THREE from 'three';import {makeWalkStyle,styleOf} from './src/walkStyle.js';import {WALKS,cleanWho,needRate} from './src/simWho.js';import {normalizeSpec} from './src/simSpec.js';
+import * as THREE from 'three';import {makeWalkStyle,styleOf} from './src/walkStyle.js';import {WALKS,walkOk,cleanWho,needRate} from './src/simWho.js';import {normalizeSpec} from './src/simSpec.js';
 let bad=0;const ok=(c,m)=>{console.log(c?'PASS':'FAIL',m);if(!c)bad++;};
 const mk=yaw=>{const root=new THREE.Group(),B={};const add=(n,par,x,y,z,tw=.3)=>{const b=new THREE.Bone();b.name=n;const P=par?B[par]:root;P.updateWorldMatrix(true,false);const w=new THREE.Vector3(x,y,z);b.position.copy(P.worldToLocal(w.clone()));b.quaternion.setFromEuler(new THREE.Euler(tw,-tw*.7,tw*2));P.add(b);b.updateWorldMatrix(true,false);B[n]=b;};
   add('pelvis','',0,1,0);add('spine_01','pelvis',0,1.1,0);add('spine_02','spine_01',0,1.2,0);add('spine_03','spine_02',0,1.35,0);add('neck_01','spine_03',0,1.5,0);add('Head','neck_01',0,1.6,0);add('nose','Head',0,1.6,.12);
@@ -14,7 +14,7 @@ const walk=(style,yaw=0)=>{const M=mk(yaw),W=makeWalkStyle(M.root),o={hand:0,hip
 const S=k=>styleOf(cleanWho({walk:k})),N=walk(null),r=k=>walk(S(k)),f=o=>Object.entries(o).filter(([k])=>k!=='chin').map(([k,v])=>k+' '+v.toFixed(3)).join('  ');
 console.log('plain   ',f(N));const R=Object.fromEntries(Object.keys(WALKS).filter(k=>k!=='natural').map(k=>[k,r(k)]));for(const k in R)console.log(k.padEnd(9),f(R[k]));
 ok(S('natural')===null&&styleOf(null)===null,'a natural walk is the clip, untouched');
-ok(R.runway.hip>.02&&R.runway.hip<.06&&N.hip<.001,'runway: the hips really go side to side, 2 to 6 cm');ok(R.runway.foot<N.foot-.02,'runway: feet closer to one line');ok(R.tough.foot>N.foot+.03,'tough: feet apart');
+ok(R.runway.hip>.02&&R.runway.hip<.06&&N.hip<.001,'runway: the hips really go side to side, 2 to 6 cm');ok(R.runway.foot<N.foot-.02,'runway: feet closer to one line');ok(R.sexy.hip>.008&&R.sexy.foot<R.runway.foot-.01,'sexy: the hips roll and the feet land nearly on one line');ok(walkOk('sexy','f',false)&&!walkOk('sexy','m',false)&&!walkOk('sexy','f',true)&&styleOf(cleanWho({walk:'sexy'}),null,true)===null,'sexy: grown women only');ok(R.tough.foot>N.foot+.03,'tough: feet apart');
 ok(R.goofy.hand>N.hand*1.4&&R.shy.hand<N.hand*.7,'goofy throws the arms, shy keeps them in');ok(R.tired.lean>N.lean+.04&&R.proud.lean<N.lean-.02,'tired leans in, proud leans back');ok(R.shy.nose<N.nose-.01&&R.proud.nose>N.nose+.01,'shy looks down, proud chin up');
 ok(R.bouncy.lift>.02,'bouncy lifts');ok(R.swagger.step>N.step*1.08,'swagger takes longer steps');ok(R.limp.rstep<R.limp.step*.8,'a limp: one leg steps shorter');
 ok(Object.values(R).every(o=>o.left<1e-6),'nothing is left behind on the bones');
