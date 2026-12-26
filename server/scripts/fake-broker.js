@@ -70,6 +70,7 @@ function install({ bars, spread = 1, slip = 0, feePerLot = 0, contract = 10, bal
     if (p === '/auth/jwt/token' || p === '/auth/jwt/refresh') return raw({ accessToken: 't', refreshToken: 'r', expireDate: new Date(B.now + 3600e3).toISOString() });
     if (p === '/auth/jwt/all-accounts') return raw({ accounts: [{ id: 2, accNum: 1, name: 'demo', currency: 'USD' }] });
     if (/\/instruments$/.test(p)) return ok({ instruments: [{ tradableInstrumentId: id, name: symbol, routes: [{ id: 1, type: 'TRADE' }, { id: 2, type: 'INFO' }] }, { tradableInstrumentId: 5, name: 'XAUUSD', routes: [{ id: 1, type: 'TRADE' }, { id: 2, type: 'INFO' }] }] });
+    if (/\/trade\/instruments\//.test(p) && B.fail.details) return bad('no details');
     if (/\/trade\/instruments\//.test(p)) return ok({ contractSize: B.contract });
     if (p === '/trade/config') return ok({});
     if (p === '/trade/quotes') { const b = bid(); return ok({ bp: b, ap: +(b + spread).toFixed(2) }); }

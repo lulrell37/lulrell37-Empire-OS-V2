@@ -82,6 +82,7 @@ async function tlContractSize(symbol) {
   const [lo, hi] = CONTRACT_SANE[sym] || [0, Infinity];
   if (n >= lo && n <= hi) contractCache[contractKey(sym)] = { n, at: Date.now() };
   else if (d) console.error(`tradelocker failed: ${sym} contract size ${isFinite(n) ? n : 'missing'} looks wrong, ${sym === 'BTCUSD' ? 'using 1' : 'so Nasdaq can\'t be sized'}`);
+  if (sym === 'NAS100' && !contractFresh(sym)) return 0; // no fallback for the Nasdaq: an old size is not a size
   return contractKnown(sym);
 }
 // Lots that lose at most the market's limit at this stop, capped at `cap`.

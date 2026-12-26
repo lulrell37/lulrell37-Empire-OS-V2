@@ -71,12 +71,14 @@ async function seed() {
   if (await load()) return { skipped: 'already set' };
   return inLine(seedNow);
 }
+// What the Nasdaq was on before (a first try that got half way must not remember itself).
+const old = (c) => (c && c.base && c.base !== STRATEGY ? c : null);
 async function seedNow() {
   if (await load()) return { skipped: 'already set' };
   const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
   await d().setSetting('talon_strategies', JSON.stringify({ ...cfg, [MARKET]: { base: STRATEGY, windows: [] } }));
   await d().sw.cancelLimits().catch((e) => console.error(`talon paper failed: resting limits: ${e.message}`)); // nothing left waiting from the other desks
-  await save({ strategy: STRATEGY, market: MARKET, status: 'ready', readyAt: d().now(), startedAt: null, verdicts: [], told: 0, was: cfg[MARKET] || null });
+  await save({ strategy: STRATEGY, market: MARKET, status: 'ready', readyAt: d().now(), startedAt: null, verdicts: [], told: 0, was: old(cfg[MARKET]) });
   const back = parse(await d().getSetting('talon_strategies', '{}'), {});
   if ((back[MARKET] || {}).base !== STRATEGY) throw new Error('the strategy setting did not save');
   console.log(`talon paper: ${NAME} set on ${MARKET}, test ready at 0 of ${RULE.target}`);
@@ -85,9 +87,11 @@ async function seedNow() {
 
 // Set up and in charge of its market? Asked by the 5-minute loop before anything else may trade: a boot with the database down
 // sets it up here instead, and a lost or changed row for the Nasdaq is put back, so the old playbook never takes over quietly.
-async function ensure() {
+// ensureNow is for what already runs in the line: waiting for the line from inside it would wait forever.
+const ensure = () => inLine(ensureNow);
+async function ensureNow() {
   if (process.env.PAPER_TEST === 'off') return false;
-  if (!(await load())) await seed();
+  if (!(await load())) await seedNow();
   if (!(await active())) return false;
   const raw = await d().getSetting('talon_strategies', '{}');
   let cfg; try { cfg = parse(raw, {}); } catch { cfg = {}; }
@@ -176,7 +180,7 @@ const tick = () => inLine(tickNow);
 async function tickNow() {
   try {
     await manageNow();
-    await ensure();
+    await ensureNow();
     const s = await load();
     if (!isActive(s) && !(s && (await require('./talonStrategies').active(MARKET)) === STRATEGY)) return { skipped: 'no test' };
     const r = await enter(s);
@@ -552,7 +556,7 @@ async function statusText() {
 // and off are his words again ([TRADING_ON] / [TRADING_OFF]).
 async function start() {
   const { tl, sw } = d(), s = await load();
-  if (!s) return 'PAPER_TEST: nothing to start, no test is set up.';
+  if (!s) { if (process.env.PAPER_TEST === 'off') return 'PAPER_TEST: switched off on this server.'; await seedNow(); return start(); }
   if (s.status !== 'ready' || s.usedStart) return `PAPER_TEST: not started again. It was already started once${await sw.isHalted() ? ', and T.A.L.O.N. is switched off now: only Mr. Burrus\'s own words turn him back on ([TRADING_ON])' : ' and T.A.L.O.N. is on'}.\n${await statusText()}`;
   await tl.tlFollowAccount().catch(() => {});
   const env = await tl.tlActiveEnv();
@@ -578,7 +582,7 @@ async function end(asked, context = '') {
   if (!(await require('./intentJudge').orders('paper test', asked, "end T.A.L.O.N.'s demo test of the Nasdaq strategy, so his other strategies can trade again (a yes to being asked whether to end it counts)", { context: context ? `What was said just before (the question he is answering may be in it):\n${String(context).slice(-1500)}` : '' }))) return 'PAPER_TEST: not ended. Only Mr. Burrus\'s own words end the test.';
   s.status = 'ended'; s.endedAt = d().now(); await save(s);
   const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
-  cfg[MARKET] = s.was || { base: 'playbook', windows: [] };
+  cfg[MARKET] = old(s.was) || { base: 'playbook', windows: [] };
   await d().setSetting('talon_strategies', JSON.stringify(cfg));
   return `PAPER_TEST: ✓ ended at ${(await counted(s)).n} trades. T.A.L.O.N.'s other strategies can trade again${await d().sw.isHalted() ? ' once he is switched on' : ' from his next cycle'}. An open test trade still closes at 3:55 PM.`;
 }

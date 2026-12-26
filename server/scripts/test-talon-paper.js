@@ -346,6 +346,18 @@ test('a point worth $100 instead of $10: the start is refused in plain words and
   await sw.on(); await run('9:30', '16:05'); assert.strictEqual(B.log.length, 0); const n = B.notes.filter((x) => /talon-paper-wide/.test(x)); assert.strictEqual(n.length, 1); assert(/\$100 a lot/.test(n[0]));
   await fresh(); assert(/Size: a Nasdaq point is worth \$10 a lot/.test(await start())); assert.strictEqual(B.get('auto_trade'), '1'); assert.strictEqual(B.get('talon_halt'), '0');
 });
+test('set-up failed at boot: its own clock, the loop and the start all set it up themselves, and nothing hangs', async () => {
+  const lost = () => { B.rows.delete('app_settings|talon_paper_test'); B.rows.delete('app_settings|talon_strategies'); };
+  const inTime = (p) => { let done = false; return Promise.race([p.then((x) => { done = true; return x; }), (async () => { for (let i = 0; i < 5000 && !done; i++) await new Promise(setImmediate); if (!done) throw new Error('it hangs'); return p; })()]); };
+  await fresh(); lost(); B.to(at('9:55')); await inTime(paper.tick()); assert.strictEqual((await paper.load()).status, 'ready'); B.to(at('9:55', 20)); await inTime(auto.tick());
+  await fresh(); lost(); assert(/✓/.test(await inTime(start()))); assert.strictEqual(JSON.parse(B.get('talon_strategies')).NAS100.base, 'noise_band');
+  // half way: the strategy was written, the test was not; ending it later still gives the playbook back
+  await fresh(); B.rows.delete('app_settings|talon_paper_test'); await inTime(start()); require('../intentJudge')._setAsk(async () => 'YES'); require('../intentJudge')._clear();
+  await paper.tag('PAPER_TEST_END', { asked: 'end it', persona: 'ara' }); assert.strictEqual(JSON.parse(B.get('talon_strategies')).NAS100.base, 'playbook');
+});
+test('an old point value is not used when it cannot be read again', async () => {
+  await fresh(); await start(); tl._staleContracts(); B.fail.details = true; await run('9:30', '16:05'); assert.strictEqual(B.log.length, 0); assert.strictEqual(B.notes.filter((n) => /talon-paper-nosize/.test(n)).length, 1);
+});
 test('impossible prices stay out of the 9 PM recap too', async () => {
   await fresh(); const day = new Date(); B.rows.set('trades|b', { persona: 'talon', symbol: 'XAUUSD', side: 'sell', status: 'closed', outcome: 'loss', realized_pl: -3620, bad_fill: true, opened_at: +day - 1000, closed_at: +day });
   B.rows.set('trades|g', { persona: 'talon', symbol: 'XAUUSD', side: 'sell', status: 'closed', outcome: 'win', realized_pl: 4, opened_at: +day - 1000, closed_at: +day });
