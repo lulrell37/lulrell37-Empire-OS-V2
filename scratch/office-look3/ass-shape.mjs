@@ -23,10 +23,12 @@ export function assShapes(P,body,n=13380){
     // the side of the hip, all the way round to the front of it; the leg under it, pushed out from its own middle
     const side=(i,y0,h,k)=>{const [x,y,z]=X(i),r=Math.abs(y-y0)/(y<y0?h*1.5:h);return r>=1||x>.24?0:k*(1-r*r)**2*ss(.075,.165,x)*(1-ss(.0,.1,-z));};
     const leg=(i,k)=>{const [x,y,z]=X(i),L=legAt(x,y,-z);if(!L)return [0,0,0];const g=k*L[2]*full(y)*(1-.25*L[3]);return [L[0]*g,0,-L[1]*g];};
-    const body3=(i,a,k,h,l)=>{const u=at(i,a),v=at(i,AVG),t=leg(i,l);return [(u[0]-v[0])*k+side(i,-.02,.2,h)+t[0],(u[1]-v[1])*k,(u[2]-v[2])*k+t[2]];};
-    const BIG={H:.44,R:1.56,ball:.95,sag:.03,yaw:.16};put('size+',i=>body3(i,T(BIG),1/8,.0095,.0165));make('size-',T({H:.012,R:.96}));
+    const hipOnly=i=>ss(-.17,-.03,X(i)[1]),down=(i,h,k)=>{const t=leg(i,k);return [t[0]+side(i,-.02,.2,h)*(1-hipOnly(i)),0,t[2]];};   // the hip's lower end is thigh, so it goes with the thighs' switch
+    const body3=(i,a,k,h,l)=>{const u=at(i,a),v=at(i,AVG),t=leg(i,l);return [(u[0]-v[0])*k+side(i,-.02,.2,h)*hipOnly(i)+t[0],(u[1]-v[1])*k,(u[2]-v[2])*k+t[2]];};
+    const BIG={H:.44,R:1.56,ball:.95,sag:.03,yaw:.16};put('size+',i=>body3(i,T(BIG),1/8,.0095,0));put('size~leg',i=>down(i,.0095,.0165));   // the thighs' own share is a shape by itself, so it can be switched off
+    make('size-',T({H:.012,R:.96}));
     // thicker is meat all over, not further out alone: wider, taller, down into the thigh and out to the hip
-    put('thick+',i=>body3(i,T({H:.38,R:1.5,wide:1.1,tall:1.12,ball:.75,under:.1,sag:.05,yaw:.26}),1/9,.0115,.0185));
+    put('thick+',i=>body3(i,T({H:.38,R:1.5,wide:1.1,tall:1.12,ball:.75,under:.1,sag:.05,yaw:.26}),1/9,.0115,0));put('thick~leg',i=>down(i,.0115,.0185));
     make('thick-',T({H:.035,R:.94,wide:.94}));
     const ROUND={H:.14,R:1.14,ball:1,top:.1,y:AVG.y+.008};make('round+',T(ROUND),1/3);make('round-',T({ball:-.6,H:.058}));
     both('round~size',T({...BIG,ball:1,H:.46,R:1.58,y:AVG.y+.01,sag:0}),T(BIG),T(ROUND),1/24);

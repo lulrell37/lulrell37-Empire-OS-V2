@@ -10,7 +10,9 @@ export class ShapeKit{
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
   range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}
   // out (Float32Array of the mesh's points) = base moved by every shape in W. sex picks the big ones (muscle, fat, age, ancestry)
-  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}for(const e of ['breast/l','breast/r','buttocks/l','buttocks/r']){const v=k=>W[`${e}-${k}`]||0,z=Math.max(0,v('size')),two=(k,w)=>{const q=z*w>0&&this.S.get(`${e}-${k}`);if(q)this.put(out,q,z*w);};two('round~size',Math.max(0,v('round')));two('firm-~size',Math.max(0,-v('firm')));}   // round or hanging on a big one: more than the two apart
+  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}for(const e of ['breast/l','breast/r','buttocks/l','buttocks/r']){const v=k=>W[`${e}-${k}`]||0,z=Math.max(0,v('size')),two=(k,w)=>{const q=z*w>0&&this.S.get(`${e}-${k}`);if(q)this.put(out,q,z*w);};two('round~size',Math.max(0,v('round')));two('firm-~size',Math.max(0,-v('firm')));
+    if(!(W[THIGHS_STAY]>0))for(const k of ['size','thick']){const q=v(k)>0&&this.S.get(`${e}-${k}~leg`);if(q)this.put(out,q,v(k));}}   // the thighs fill out with a bigger ass, unless he switches that off
+      // round or hanging on a big one: more than the two apart
   return this.press(base,out);}
   // the two sides of the chest, and of the backside, press together at the middle, never through each other
   press(base,out){if(!this.mid){const q=new Set();for(const [key,{I}] of this.S)if(/^(breast|buttocks)\/[lr]-/.test(key))for(const i of I)q.add(i);this.mid=[...q];}
@@ -36,5 +38,6 @@ export class ShapeKit{
       for(const {key,v,a} of J){const w=W[key]||0,[lo,hi]=this.range(key);let q=w+a*(v[0]*y[0]+v[1]*y[1]+v[2]*y[2]);if(w*q<0)q=0;q=Math.min(hi,Math.max(lo,q));const dw=q-w;if(Math.abs(dw)<1e-5)continue;W[key]=q;moved=1;for(let r=0;r<3;r++)left[r]-=v[r]*dw;}if(!moved)break;}
     if(mirror)for(const key in W){const o=twin(key);if(o&&W[key]!==(W0[key]||0))W[o]=W[key];}for(const key in W)if(Math.abs(W[key])<1e-4)delete W[key];return W;}
 }
+export const THIGHS_STAY='ass:thighs-stay';   // 1 = the ass sliders never touch the thighs
 export const twin=k=>/\/l-/.test(k)?k.replace('/l-','/r-'):/\/r-/.test(k)?k.replace('/r-','/l-'):null;
 function solve3(A,b){const [[a,c,e],[f,g,h],[i,j,k]]=A,D=a*(g*k-h*j)-c*(f*k-h*i)+e*(f*j-g*i);if(!(Math.abs(D)>1e-40))return null;const X=(p,q,r)=>p*(g*k-h*j)-c*(q*k-h*r)+e*(q*j-g*r);return [X(b[0],b[1],b[2])/D,(a*(b[1]*k-h*b[2])-b[0]*(f*k-h*i)+e*(f*b[2]-b[1]*i))/D,(a*(g*b[2]-b[1]*j)-c*(f*b[2]-b[1]*i)+b[0]*(f*j-g*i))/D];}
