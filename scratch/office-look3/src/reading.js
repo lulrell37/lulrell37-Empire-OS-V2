@@ -16,7 +16,7 @@ export class Reading{
     const c=this.t%3.1,k=ss(2.3,3.0,c);this.leaf.rotation.z=k*Math.PI;this.leaf.visible=c>2.3&&c<3.02;
     // each hand on its own side of the open book: the palm to the cover, fingers under it, thumb over the page; the right one leaves to turn a leaf
     const Q=this.g.quaternion,up=V(0,0,-1).applyQuaternion(Q),nrm=V(0,1,0).applyQuaternion(Q),wide=V(1,0,0).applyQuaternion(Q);
-    for(const [sd,s] of [['l',-1],['r',1]]){const to=at.clone().addScaledVector(wide,-s*.142).addScaledVector(up,-.035).addScaledVector(nrm,-.006);if(sd==='r'&&c>2.2){const q=Math.sin(Math.min(1,(c-2.2)/.9)*Math.PI);to.addScaledVector(wide,q*.11).addScaledVector(nrm,q*.06);}
+    for(const [sd,s] of [['l',-1],['r',1]]){const to=at.clone().addScaledVector(wide,s*.142).addScaledVector(up,-.035).addScaledVector(nrm,-.006);if(sd==='r'&&c>2.2){const q=Math.sin(Math.min(1,(c-2.2)/.9)*Math.PI);to.addScaledVector(wide,-q*.13).addScaledVector(nrm,q*.06);}
       gripHand(f,to,up,nrm,sd);}
     b.Head.rotateX&&this.nod(b.Head,f,.42*e);}
   // his head tips down to the page, about his own left-right line whatever way the bone's own lines run

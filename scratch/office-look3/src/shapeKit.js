@@ -1,19 +1,27 @@
 // The sculpted shapes behind Create-A-Sim (pack-shapes.mjs): a slider moves one; grabbing any spot and pulling it finds the shapes that move THAT spot the way he
-// pulls, so a pulled face is always anatomy, never a dent. Sums only, no three.js (test-shape-kit.mjs). W = {key:-1..1}: below 0 uses key-, above 0 key+.
+// pulls, so a pulled face is always anatomy, never a dent. Sums only, no three.js (test-shape-kit.mjs). W = {key:weight}: below 0 uses key-, above 0 key+; 1 = as
+// sculpted, and it goes on past that to where the skin would fold through itself (lim, measured in pack-shapes.mjs): no size is refused for being big or small.
 export function readShapes(buf){const n=new DataView(buf).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),S=new Map();
-  for(const [key,c,o] of h.T){const at=4+n+o,I=new Uint16Array(buf.slice(at,at+c*2)),V=new Int16Array(buf.slice(at+c*2,at+c*8));S.set(key,{I,V});}return new ShapeKit(S,h.k);}
+  for(const [key,c,o,lim=1,k] of h.T){const at=4+n+o,I=new Uint16Array(buf.slice(at,at+c*2)),V=new Int16Array(buf.slice(at+c*2,at+c*8));S.set(key,{I,V,lim,k});}return new ShapeKit(S);}
 export class ShapeKit{
-  constructor(S,k){this.S=S;this.k=k;this.keys=[...new Set([...S.keys()].map(q=>q.replace(/[+-]$/,'')))].filter(q=>!/:mf$/.test(q));this.reach=new Map();
-    for(const [key,{I,V}] of S){let s=0;for(let j=0;j<I.length;j++)s+=Math.hypot(V[j*3],V[j*3+1],V[j*3+2]);this.reach.set(key,s*k);}}
+  constructor(S){this.S=S;this.keys=[...new Set([...S.keys()].map(q=>q.replace(/[+-]$/,'')))].filter(q=>!/:mf$/.test(q));this.reach=new Map();
+    for(const [key,{I,V,k}] of S){let s=0;for(let j=0;j<I.length;j++)s+=Math.hypot(V[j*3],V[j*3+1],V[j*3+2]);this.reach.set(key,s*k);}}
   // the two ends of a slider; a shape with no opposite only goes one way
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
-  range(key){return [this.end(key,-1)?-1:0,this.end(key,1)?1:0];}
+  range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}
   // out (Float32Array of the mesh's points) = base moved by every shape in W. sex picks the big ones (muscle, fat, age, ancestry)
-  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f){const e=this.S.get(`${s}:mf${f<0?'-':'+'}`);if(e)this.put(out,e,m*Math.abs(f));}}return out;}
+  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}return out;}
+  // the mesh's faces (triangles, flat list), once: then unfold() can find skin that turned inside out against the base and ease only those spots
+  faces(tri,base){const n=base.length/3,N=Array.from({length:n},()=>new Set());for(let i=0;i<tri.length;i+=3){const [a,b,c]=[tri[i],tri[i+1],tri[i+2]];N[a].add(b).add(c);N[b].add(a).add(c);N[c].add(a).add(b);}
+    this.tri=tri;this.near=N.map(s=>[...s]);this.ref=new Float32Array(tri.length);for(let i=0;i<tri.length;i+=3)this.normal(base,i,this.ref,i);return this;}
+  normal(p,i,o,at){const a=this.tri[i]*3,b=this.tri[i+1]*3,c=this.tri[i+2]*3,ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];o[at]=uy*vz-uz*vy;o[at+1]=uz*vx-ux*vz;o[at+2]=ux*vy-uy*vx;}
+  folded(p){const q=[0,0,0],o=[];for(let i=0;i<this.tri.length;i+=3){this.normal(p,i,q,0);if(q[0]*this.ref[i]+q[1]*this.ref[i+1]+q[2]*this.ref[i+2]<0)o.push(i);}return o;}
+  unfold(p,rounds=250){for(let r=0;r<rounds;r++){const L=this.folded(p);if(!L.length)break;const S=new Set();for(const i of L)for(let j=0;j<3;j++){const v=this.tri[i+j];S.add(v);for(const w of this.near[v])S.add(w);}
+      const M=[];for(const v of S){let x=0,y=0,z=0;const E=this.near[v];for(const w of E){x+=p[w*3];y+=p[w*3+1];z+=p[w*3+2];}const n=E.length;M.push(v,x/n,y/n,z/n);}for(let j=0;j<M.length;j+=4){const v=M[j]*3;for(let c=0;c<3;c++)p[v+c]+=(M[j+1+c]-p[v+c])*.6;}}return p;}
   add(out,key,w){if(!w)return;const e=this.end(key,w);if(e)this.put(out,e,Math.abs(w));}
-  put(out,{I,V},w){const q=w*this.k,n=out.length/3;for(let j=0;j<I.length;j++){const i=I[j];if(i>=n)continue;out[i*3]+=V[j*3]*q;out[i*3+1]+=V[j*3+1]*q;out[i*3+2]+=V[j*3+2]*q;}}
+  put(out,{I,V,k},w){const q=w*k,n=out.length/3;for(let j=0;j<I.length;j++){const i=I[j];if(i>=n)continue;out[i*3]+=V[j*3]*q;out[i*3+1]+=V[j*3+1]*q;out[i*3+2]+=V[j*3+2]*q;}}
   // which shapes can move point i, and how: [{key,neg,pos}] (metres at the slider's ends)
-  at(i){const o=[];const find=e=>{if(!e)return null;let a=0,b=e.I.length-1;while(a<=b){const m=(a+b)>>1,v=e.I[m];if(v===i)return [0,1,2].map(c=>e.V[m*3+c]*this.k);v<i?a=m+1:b=m-1;}return null;};
+  at(i){const o=[];const find=e=>{if(!e)return null;let a=0,b=e.I.length-1;while(a<=b){const m=(a+b)>>1,v=e.I[m];if(v===i)return [0,1,2].map(c=>e.V[m*3+c]*e.k);v<i?a=m+1:b=m-1;}return null;};
     for(const key of this.keys){if(/^asym|:|^(torso|hip|head)\/.*trans|measure-.*(height|length|dist)/.test(key))continue;const p=find(this.end(key,1)),n=find(this.end(key,-1));if(p||n)o.push({key,p:p||[0,0,0],n:n||[0,0,0]});}return o;}
   // he holds point i and has pulled it by d (metres, the body's own axes) since he took hold: new weights from W0. mirror = the other side does the same.
   // The smallest change that does it, small local shapes before ones that move half the head; stops at the sliders' ends.
