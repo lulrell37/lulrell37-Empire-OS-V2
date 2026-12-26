@@ -7,7 +7,7 @@
 // node server/scripts/test-ara-rules.js
 const GROUPS = {
   trading: { what: 'T.A.L.O.N.: stop / start trading, scans, his orders, stops and targets, charts, strategies, account',
-    tags: 'TRADING_OFF, TRADING_ON, TRADING_STATUS, TALON_RUN, TALON_UPDATE, TRADE_POSITIONS, TRADE_CHART, TRADE_STATS, TALON_STRATEGY, TRADE_ACCOUNT',
+    tags: 'TRADING_OFF, TRADING_ON, TRADING_STATUS, TALON_RUN, TALON_UPDATE, TRADE_POSITIONS, TRADE_CHART, TRADE_STATS, TALON_STRATEGY, PAPER_TEST, TRADE_ACCOUNT',
     when: /\b(talon|trad(e|es|ing|er)|gold|xau|bitcoin|btc|nasdaq|nas100|forex|euro?|eurusd|gbp|pound|yen|usdjpy|market|stop[- ]?loss|take profit|break ?even|scalp|swing|position|chart|p ?(and|&) ?l|demo|live account|strateg|broker|tradelocker|retest|entry)/i },
   shops: { what: 'Etsy, Printify and Shopify: listings, orders, products, photos, prices',
     tags: 'ETSY_LISTINGS, ETSY_LISTING_EDIT, ETSY_LISTING_CREATE, ETSY_SALES, PRINTIFY_SAMPLES, PRINTIFY_PRODUCT, SHOPIFY_PRODUCTS…',

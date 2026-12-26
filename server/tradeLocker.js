@@ -503,16 +503,18 @@ const roundPx = (m, v, legacy = false) => (void legacy, Number.isInteger(m?.pric
 // `limitPrice`: a resting limit order at that price (GTC) instead of a market
 // order — quick scalps wait back at the pullback zone rather than buying the
 // confirmation bar's close. Cancel with tlCancelOrder; tlOrderState says when it fills.
-async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, takeProfit, minStop = true, limitPrice = null, maxQty = null, manual = false }) {
+async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, takeProfit, minStop = true, limitPrice = null, maxQty = null, manual = false, strategy = '', demoOnly = false, zoneGuard = true }) {
   // Switched off by him ([TRADING_OFF], server/talonSwitch.js): no automatic order of
   // any kind until he says start. Only an order he gave by hand goes through.
   // Also one market switched off, or done for the day after two losses.
   if (!manual) {
-    const why = await require('./talonSwitch').blocked(symbol);
+    const why = await require('./talonSwitch').blocked(symbol, { strategy });
     if (why) throw Object.assign(new Error(why), { halted: true });
   }
   await tlFollowAccount();
   await ensureAccount();
+  // A strategy still being measured trades on demo only, whatever is armed (server/talonPaper.js).
+  if (demoOnly && session.env !== 'demo') throw Object.assign(new Error('this strategy trades on the demo account only, and the account is live, so no order was placed'), { halted: true });
   // The last gate before real money, for every path into here. If the setting
   // can't be read this throws too, so no order goes out on a guess.
   if (session.env === 'live' && String(await require('./syncStore').getSetting('talon_live', '0')) !== '1') {
@@ -548,7 +550,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
       if ((entry - Number(stopLoss)) * dir < min - 1e-9) { widenedFrom = Number(stopLoss); stopLoss = entry - dir * min; }
       // Backstop for the danger zone too, for orders that skipped guardStop (his
       // own orders). It can't skip a trade, so past the ceiling it leaves the stop.
-      try {
+      // zoneGuard: false = the noise band, whose entries are breakouts, not pullbacks (its minimum above still holds).
+      if (zoneGuard) try {
         const bars = await tlHistory(symbol, '1H', 120);
         const s = summarizeBars(bars.slice(-60));
         const z = zoneStop({ symbol, side, entry, sma20: s?.sma20, atr: s?.atr14, swings: analyzeStructure(closedBars(bars, '1H'))?.swings });

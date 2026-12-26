@@ -1,0 +1,453 @@
+// T.A.L.O.N.'s paper test of ONE strategy, on the demo account only (Mr. Burrus, 2026-12-26: find a winning strategy, put it on
+// T.A.L.O.N., ship it without waiting for a push, switch him to demo, turn him on and measure how he does; 30 trades after costs).
+// S.A.G.E. researched it, A.T.L.A.S. locked it the same day: the Nasdaq noise band (rules: server/talonNoise.js).
+//
+//   Entry  a closed 5-minute candle between 9:45 AM and 3 PM ET breaks out of the noise band (talonNoise.signalAt). One trade at
+//          a time; after one, nothing until a candle closes back inside the band, or the next day.
+//   Stop   the wider of 2x the 5m ATR and T.A.L.O.N.'s stop minimum (0.4% of price, 1.2x the 1H ATR). Never moved. The
+//          "danger zone" part of his main stop rule is not used here (A.T.L.A.S.'s lock; it was made for pullback entries).
+//   Exit   3:55 PM ET, or the stop. No target.
+//   Kept   $40 most at the stop, 0.02 lot most, his market and trading switches, the two-loss day stop, no bad prices.
+//
+// While the test is on, nothing else of his trades (gate, asked by talonSwitch.blocked, so tlPlaceOrder, news trades, the 8:30
+// desk, quick scalps, add-ons and re-entries all obey it); orders Mr. Burrus gives by hand still go through. The order itself
+// carries demoOnly, so it can't reach a live account even if the account changes in the same second.
+//
+// A trade counts toward the 30 only when its entry, exit and cost are confirmed: real fills, and the account's own balance before
+// and after (the broker's order history has no commission). Anything else is named and left out.
+//
+// State: app_settings.talon_paper_test { status: ready | running | failed | ended, startedAt, verdicts… }, talon_noise_sessions (the
+// last sessions' 5m closes), talon_paper_slot (the last candle handled and the order it sent, so a restart never doubles or loses
+// one). [PAPER_TEST] status, [PAPER_TEST_START] once (A.R.A., J.A.R.V.I.S.), [PAPER_TEST_END] on his words.
+// node server/scripts/test-talon-paper.js · backtest: node server/scripts/backtest-noise-band.js
+const N = require('./talonNoise');
+
+const STRATEGY = 'noise_band', MARKET = 'NAS100', SETUP = `strat:${STRATEGY}`, NAME = 'Nasdaq noise band';
+const KEY = 'talon_paper_test', SESSIONS = 'talon_noise_sessions', SLOT = 'talon_paper_slot';
+// A.T.L.A.S.'s lines (2026-12-26). modelCost: what the backtest charged a 0.02-lot trade (0.96 spread + 0.25 a fill at $0.20 a point).
+const RULE = { target: 30, next: 60, every: 10, failNet: -150, stopNet: -300, modelCost: 0.29, costOver: 2 };
+const FRESH_MS = 75e3; // a candle older than this is history, not an entry
+
+let deps = null;
+const d = () => ({
+  getSetting: (...a) => require('./syncStore').getSetting(...a), setSetting: (...a) => require('./syncStore').setSetting(...a),
+  tl: require('./tradeLocker'), journal: require('./tradeJournal'), sw: require('./talonSwitch'),
+  alerts: require('./talonAlerts'), tell: (k, t) => require('./loud').tellAra(k, t),
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now(), ...(deps || {}),
+});
+
+const parse = (raw, dflt) => { if (raw == null || raw === '') return dflt; const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return v == null ? dflt : v; };
+const load = async (get = d().getSetting) => parse(await get(KEY, ''), null); // `get`: a caller's own reader (talonSwitch)
+const save = (s) => d().setSetting(KEY, JSON.stringify(s));
+const ACTIVE = ['ready', 'running', 'failed'];
+const isActive = (s) => !!s && ACTIVE.includes(s.status);
+const isMine = (t) => t.setup === SETUP;
+const num = (v) => { const n = Number(v); return v == null || v === '' || !isFinite(n) ? null : n; };
+const usd = (v) => `${v < 0 ? '-' : '+'}$${Math.abs(v).toFixed(2)}`;
+const when = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+// --- who may trade ----------------------------------------------------------------------------------------------------
+// Why an automatic order can't go out because of the test ('' = it can). `strategy` = what is asking.
+async function gate(symbol, strategy = '', get = undefined) {
+  const s = await load(get);
+  if (strategy === STRATEGY) return s && s.status === 'failed' ? `T.A.L.O.N. is running no trades: the ${NAME} test failed and waits for Mr. Burrus` : '';
+  return isActive(s) ? `T.A.L.O.N. is running the ${NAME} test on demo, so nothing else of his trades until it ends` : '';
+}
+const active = async (get = undefined) => isActive(await load(get));
+
+// Once, at boot: the strategy goes on the Nasdaq and the test waits at 0 of 30. Nothing trades until T.A.L.O.N. is switched on.
+async function seed() {
+  if (process.env.PAPER_TEST === 'off') return { skipped: 'PAPER_TEST=off' };
+  if (await load()) return { skipped: 'already set' };
+  const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
+  await d().setSetting('talon_strategies', JSON.stringify({ ...cfg, [MARKET]: { base: STRATEGY, windows: [] } }));
+  await save({ strategy: STRATEGY, market: MARKET, status: 'ready', readyAt: d().now(), startedAt: null, verdicts: [], told: 0, was: cfg[MARKET] || null });
+  console.log(`talon paper: ${NAME} set on ${MARKET}, test ready at 0 of ${RULE.target}`);
+  return { ready: true };
+}
+
+// --- history ---------------------------------------------------------------------------------------------------------
+// The last sessions' opens and 5m closes, merged with what was saved, so a short broker history still adds up over days.
+function wantedDays(day, n = 16) {
+  const out = [], [y, m, dd] = day.split('-').map(Number);
+  for (let t = Date.UTC(y, m - 1, dd) - 864e5; out.length < n; t -= 864e5) { const x = new Date(t).toISOString().slice(0, 10); if (N.fullSession(x)) out.push(x); }
+  return out.reverse();
+}
+const whole = (s) => s && s.open > 0 && s.close > 0 && Object.keys(s.at || {}).length >= 74;
+let tableMem = null; // { day, table }
+async function tableFor(day) {
+  if (tableMem && tableMem.day === day) return tableMem.table;
+  const days = wantedDays(day);
+  let saved = {};
+  try { saved = parse(await d().getSetting(SESSIONS, '{}'), {}); } catch { saved = {}; }
+  if (days.some((x) => !whole(saved[x]))) {
+    const bars = await d().tl.tlHistory(MARKET, '5m', 7600);
+    for (const s of N.sessions(bars)) if (s.day < day && whole(s)) saved[s.day] = { open: s.open, close: s.close, at: s.at };
+    const keep = Object.fromEntries(Object.entries(saved).filter(([k]) => days.includes(k)));
+    await d().setSetting(SESSIONS, JSON.stringify(keep));
+    saved = keep;
+  }
+  const list = days.filter((x) => whole(saved[x])).map((x) => ({ day: x, ...saved[x] }));
+  // Yesterday's close is part of the band: without the session right before this one there is no band, never an older one's.
+  const table = list.length && list[list.length - 1].day === days[days.length - 1] ? N.noiseTable(list, day) : null;
+  if (!table) throw new Error(`not enough clean 5-minute history yet (${list.length} of the last ${days.length} sessions, ${N.RULES.sessions} needed including ${days[days.length - 1]})`);
+  tableMem = { day, table };
+  return table;
+}
+
+// The closed 5m bars up to the candle that closed at `closeMs`. Asked again a few times: it can take the broker a moment.
+async function barsAt(closeMs) {
+  for (let i = 0; ; i++) {
+    const b = (await d().tl.tlHistory(MARKET, '5m', 320 + i)).filter((x) => Number(x.t) + N.M5 <= closeMs);
+    if (b.length && Number(b[b.length - 1].t) + N.M5 === closeMs) return b;
+    if (i >= 3) throw new Error(`the ${when(closeMs)} candle never came from the broker`);
+    await d().wait(3000);
+  }
+}
+
+// --- one candle --------------------------------------------------------------------------------------------------------
+// What the rules say about the candle that closed at `closeMs`. Pure once the bars are in: { sig } or { why }.
+function read({ bars, table, closeMs, lastExit = null }) {
+  const { day, min } = N.et(closeMs - 1);
+  const at = min + 1; // the candle's close, as a clock minute
+  if (!N.inWindow(at)) return { why: 'outside 9:45 AM-3 PM ET' };
+  const today = bars.map((b, i) => ({ b, i, e: N.et(Number(b.t)) })).filter((x) => x.e.day === day && x.e.min >= N.OPEN);
+  const first = today.find((x) => x.e.min === N.OPEN);
+  if (!first) return { why: "today's 9:30 candle is missing" };
+  const open = Number(first.b.o), i = bars.length - 1, bd = N.band(table, open, at);
+  if (!bd) return { why: 'no noise line for this time of day' };
+  if (lastExit && !today.some((x) => Number(x.b.t) + N.M5 > lastExit && x.i < i && N.inside(x.b.c, N.band(table, open, x.e.min + 5)))) return { why: 'waiting for a close back inside the band after the last trade', band: bd };
+  const sig = N.signalAt(bars, N.indicators(bars), i, bd);
+  return sig ? { sig, band: bd } : { why: N.inside(bars[i].c, bd) ? 'inside the noise band' : 'outside the band, but not a clean trend break', band: bd };
+}
+
+const mine = async () => (await d().journal.allTrades()).filter(isMine);
+let last = null; // the last look, for the status line
+let busy = false;
+
+async function tick() {
+  if (busy) return { skipped: 'already looking' };
+  busy = true;
+  try {
+    const s = await load();
+    await manage();
+    if (!isActive(s) && !(s && (await require('./talonStrategies').active(MARKET)) === STRATEGY)) return { skipped: 'no test' };
+    const r = await enter(s);
+    if (r.why || r.entered) last = { at: d().now(), what: r.entered ? 'entered a trade' : r.why };
+    return r;
+  } catch (e) {
+    console.error(`talon paper failed: ${e.message}`);
+    last = { at: d().now(), what: `couldn't look: ${e.message}` };
+    return { error: e.message };
+  } finally { busy = false; }
+}
+
+async function enter(s) {
+  const { tl, sw, journal, alerts } = d();
+  const now = d().now(), closeMs = Math.floor(now / N.M5) * N.M5, { day, min } = N.et(now);
+  if (process.env.PAPER_TEST === 'off') return { why: 'switched off on this server (PAPER_TEST=off)' };
+  if ((await require('./talonStrategies').active(MARKET)) !== STRATEGY) return { why: 'the Nasdaq is on another strategy' };
+  if (!N.fullSession(day)) return { why: 'not a full New York session today' };
+  if (min >= 9 * 60 + 30 && min < N.RULES.from) { await tableFor(day); return { why: 'getting ready for 9:45 AM' }; } // history in hand before the first candle
+  if (!N.inWindow(min - (min % 5))) return { why: 'outside 9:45 AM-3 PM ET' };
+  if (now - closeMs > FRESH_MS) return { why: 'between candles' };
+  if ((await d().getSetting('auto_trade', '0')) !== '1') return { why: 'T.A.L.O.N. is switched off' };
+  const off = await sw.blocked(MARKET, { strategy: STRATEGY });
+  if (off) return { why: off };
+  await tl.tlFollowAccount();
+  if (!tl.tlStatus().connected) await tl.tlConnect();
+  if (tl.tlStatus().env !== 'demo') return { why: 'he is on the LIVE account; this strategy trades on demo only' };
+  if (s && s.status === 'ready') { s.status = 'running'; s.startedAt = now; await save(s); console.log('talon paper: the test is running, 0 of 30'); }
+
+  const slot = parse(await d().getSetting(SLOT, '{}'), {});
+  if (slot.closeMs === closeMs) return { skipped: 'this candle was handled' };
+  const trades = await mine();
+  const today = trades.filter((t) => N.et(Number(t.opened_at)).day === day);
+  if (trades.some((t) => t.status === 'open')) return { why: 'a trade is open' };
+  if (today.some((t) => t.status === 'unknown')) return { why: 'a trade today was never matched to a broker position, so no new one until it is' };
+  if (slot.day === day && (slot.rejects || 0) >= 3) return { why: 'the broker refused 3 orders today' };
+
+  const [table, bars] = [await tableFor(day), await barsAt(closeMs)];
+  const exits = today.map((t) => num(t.exit_at) || num(t.closed_at)).filter(Boolean);
+  if (slot.day === day && slot.skippedAt) exits.push(slot.skippedAt);
+  const r = read({ bars, table, closeMs, lastExit: exits.length ? Math.max(...exits) : null });
+  if (!r.sig) return { why: r.why };
+
+  const { sig } = r, dir = sig.side === 'buy' ? 1 : -1;
+  const base = { closeMs, day, rejects: slot.day === day ? slot.rejects || 0 : 0, skippedAt: slot.day === day ? slot.skippedAt || null : null };
+  const q = await tl.tlQuote(MARKET);
+  const mid = num(q.mid), atrH = await tl.tlAtr1H(MARKET);
+  if (!(mid > 0) || !(num(q.bid) > 0) || !(num(q.ask) > 0)) throw new Error('no Nasdaq price to trade on');
+  const dist = Math.max(N.RULES.stopAtr * sig.atr, tl.minStopDist(MARKET, mid, atrH));
+  const contract = await tl.tlContractSize(MARKET);
+  const lots = tl.riskLots(MARKET, dist, tl.MAX_QTY, contract);
+  if (lots == null) throw new Error("couldn't read the Nasdaq contract size, so nothing can be sized");
+  if (!lots) { await d().setSetting(SLOT, JSON.stringify({ ...base, skippedAt: now })); return { why: tl.tooWideText(MARKET, dist) }; }
+  const { roundPrice } = require('./marketStructure');
+  const stop = roundPrice(mid - dir * dist);
+  const balance = num((await tl.tlAccountState()).balance);
+  const why = `${NAME}: 5m close ${roundPrice(sig.close)} ${dir > 0 ? 'above' : 'below'} the noise line ${roundPrice(dir > 0 ? sig.band.upper : sig.band.lower)}, trend strength ${sig.er.toFixed(2)}. Out at 3:55 PM ET`;
+  const row = { symbol: MARKET, side: sig.side, qty: lots, entry: mid, stopLoss: stop, takeProfit: null, rationale: why, setup: SETUP, auto: true, setupId: `${MARKET}-${closeMs}-${STRATEGY}`, alert: false,
+    extra: { q_bid: num(q.bid), q_ask: num(q.ask), balance_before: balance, usd_per_point: contract, signal_at: closeMs } };
+  // Written down before the order goes: this candle is used, and an order whose answer is lost can be found again.
+  const intent = { ...base, sent: { at: now, row } };
+  await d().setSetting(SLOT, JSON.stringify(intent));
+  let o;
+  try {
+    o = await tl.tlPlaceOrder({ symbol: MARKET, side: sig.side, qty: lots, stopLoss: stop, strategy: STRATEGY, demoOnly: true, zoneGuard: false });
+  } catch (e) {
+    if (e.halted || e.tooWide) { await d().setSetting(SLOT, JSON.stringify(base)); return { why: e.message }; }
+    // No answer is not a refusal: look for the order before calling it one.
+    await d().wait(3000);
+    const got = await adopt(intent).catch((x) => { console.error(`talon paper failed: looking for the order: ${x.message}`); return null; });
+    if (got) return { entered: true, recovered: true };
+    if (/fetch failed|timeout|timed out|aborted|ECONN|socket|non-JSON/i.test(e.message)) { // still unknown: adopt() looks again on every tick
+      console.error(`talon paper failed: no answer to the order (${e.message}); looking for it every 5 minutes`);
+      return { error: e.message };
+    }
+    await d().setSetting(SLOT, JSON.stringify({ ...base, rejects: base.rejects + 1 }));
+    alerts.orderRejected({ symbol: MARKET, side: sig.side, error: e.message });
+    return { error: e.message };
+  }
+  await book(intent, { ...o, stopLoss: o.stopLoss ?? stop });
+  return { entered: true };
+}
+
+// The order went in: journal it (again next tick if that fails), tell him, forget the intent.
+async function book(intent, o) {
+  const row = { ...intent.sent.row, qty: o.qty ?? intent.sent.row.qty, stopLoss: o.stopLoss ?? intent.sent.row.stopLoss, orderId: o.orderId, placedAt: intent.sent.at };
+  row.extra = { ...row.extra, init_stop: row.stopLoss };
+  await d().setSetting(SLOT, JSON.stringify({ ...intent, sent: { ...intent.sent, row, orderId: String(o.orderId) } })).catch((e) => console.error(`talon paper failed: saving the order number: ${e.message}`));
+  try { await d().journal.recordTradeOpen(row); }
+  catch (e) { d().journal.journalFailed(e); return; }
+  await clearSent(intent);
+  const s = await load().catch(() => null), n = s ? (await counted(s)).n : 0;
+  d().alerts.tradeOpened({ symbol: MARKET, side: row.side, qty: row.qty, entry: row.entry, stopLoss: row.stopLoss, takeProfit: null, exit: 'out at 3:55 PM ET', rationale: `${row.rationale} (demo test, ${n} of ${RULE.target} measured so far)`, setup: 'strategy' });
+  console.log(`talon paper: ${row.side} ${row.qty} ${MARKET} @ ~${row.entry} SL ${row.stopLoss}`);
+}
+const clearSent = async (x) => { const s = parse(await d().getSetting(SLOT, '{}'), {}); if (s.closeMs === x.closeMs) { delete s.sent; await d().setSetting(SLOT, JSON.stringify(s)); } };
+
+const rowTime = (r) => { const c = r.createdDate ?? r.lastModified; return Number(c) || Date.parse(c || '') || 0; };
+// An order that was sent but never journaled (no answer, a restart in between, a database blip): found in the broker's history.
+async function adopt(slot) {
+  const sent = slot && slot.sent;
+  if (!sent) return false;
+  const { tl, journal } = d();
+  const all = await journal.allTrades();
+  if (sent.orderId && all.some((t) => String(t.order_id) === sent.orderId)) { await clearSent(slot); return true; }
+  if (sent.orderId) { await book(slot, { orderId: sent.orderId }); return true; }
+  const inst = await tl.tlInstrument(MARKET), known = new Set(all.map((t) => String(t.order_id)));
+  const hit = (await tl.tlOrdersHistory()).filter((r) => String(r.tradableInstrumentId) === String(inst.id) && r.side === sent.row.side && /market/i.test(String(r.type || 'market'))
+    && !known.has(String(r.id)) && Number(r.filledQty) > 0 && Math.abs(rowTime(r) - sent.at) < 90e3);
+  if (hit.length === 1) { await book(slot, { orderId: hit[0].id, qty: num(hit[0].filledQty) }); return true; }
+  if (hit.length > 1) console.error(`talon paper failed: ${hit.length} orders could be the one sent at ${when(sent.at)}; not guessing`);
+  if (d().now() - sent.at > 30 * 60e3) {
+    await clearSent(slot);
+    if (hit.length) await d().tell('talon-paper-lost', `⚠️ T.A.L.O.N. sent a Nasdaq order at ${when(sent.at)} ET on demo and can't tell which position is his. Look for a Nasdaq ${sent.row.side} in TradeLocker; he won't close it at 3:55 by himself.`);
+  }
+  return false;
+}
+
+// --- open and finished trades, on every tick whatever is switched off ------------------------------------------------------
+async function manage() {
+  const { tl, journal } = d();
+  const slot = parse(await d().getSetting(SLOT, '{}'), {});
+  const list = await mine(), now = d().now();
+  const open = list.filter((t) => t.status === 'open'), lost = list.filter((t) => t.status === 'unknown' && !t.given_up);
+  const unpriced = list.filter((t) => t.status === 'closed' && !t.cost_state);
+  if (!slot.sent && !open.length && !lost.length && !unpriced.length) return;
+  if (!tl.tlStatus().connected) await tl.tlConnect();
+  if (tl.tlStatus().env !== 'demo') return; // its trades are on demo: nothing to see from the live account
+  await tl.tlContractSize(MARKET).catch(() => 0); // the journal's P/L needs it, and a restart forgets it
+  if (slot.sent) await adopt(slot);
+  for (const t of lost) await revive(t).catch((e) => console.error(`talon paper failed: matching ${t.sync_id}: ${e.message}`));
+  for (const t of open) await timeExit(t).catch(async (e) => {
+    console.error(`talon paper failed: 3:55 exit: ${e.message}`);
+    await d().tell('talon-paper-exit', `⚠️ T.A.L.O.N. couldn't close his demo Nasdaq ${t.side} at 3:55 PM (${String(e.message).slice(0, 160)}). Its stop is still on; he keeps trying every 5 minutes.`);
+  });
+  for (const t of unpriced) if (now - Number(t.closed_at) > 60e3) await price(t).catch((e) => console.error(`talon paper failed: cost of ${t.sync_id}: ${e.message}`));
+  if (unpriced.length) await judge();
+  void journal;
+}
+
+// The journal gave up on it ("never appeared"): the order's own row in the broker's history says what really happened.
+async function revive(t) {
+  const { tl, journal } = d();
+  const r = (await tl.tlOrdersHistory()).find((x) => String(x.id) === String(t.order_id));
+  const pid = r && String(r.position ?? r.positionId ?? r.positionID ?? '');
+  if (r && Number(r.filledQty) > 0 && pid) return journal.patchTrade(t.sync_id, { status: 'open', outcome: null, closed_at: null, review: null, misses: 0, position_id: pid, entry_fill: num(r.avgPrice) });
+  if (r && !(Number(r.filledQty) > 0) && /cancel|reject|expire/i.test(String(r.status || ''))) return journal.patchTrade(t.sync_id, { given_up: 'the broker never filled it' });
+  if (d().now() - Number(t.opened_at) > 3 * 864e5) return journal.patchTrade(t.sync_id, { given_up: 'never found in the broker\'s history' });
+}
+
+async function timeExit(t) {
+  const { tl, journal } = d();
+  const o = N.et(Number(t.opened_at)), n = N.et(d().now());
+  if (n.day === o.day && n.min < N.RULES.flat) return;
+  const positions = await tl.tlPositions();
+  let id = t.position_id;
+  if (!id) { // not bound yet: only its own order's row, or the one position it can be
+    const hist = await tl.tlOrdersHistory(), own = hist.find((r) => String(r.id) === String(t.order_id));
+    id = own ? String(own.position ?? own.positionId ?? own.positionID ?? '') : '';
+    if (!id) {
+      const all = await journal.allTrades();
+      const p = await journal.fuzzyPosition(t, positions, await tl.tlInstrumentsById(), new Set(all.map((x) => x.position_id).filter(Boolean).map(String)), hist);
+      id = p ? String(p.id) : '';
+    }
+    if (!id) throw new Error("his position can't be told apart at the broker");
+  }
+  if (!positions.some((p) => String(p.id) === String(id))) return; // already gone: the journal books it
+  const q = await tl.tlQuote(MARKET).catch(() => null);
+  await journal.patchTrade(t.sync_id, { position_id: String(id), closed_by: 'strategy', exit_quote: q ? num(t.side === 'buy' ? q.bid : q.ask) : null, late_exit: n.day !== o.day || n.min >= N.CLOSE ? 1 : null });
+  try { await tl.tlClosePosition(id); }
+  catch (e) {
+    const still = (await tl.tlPositions()).some((p) => String(p.id) === String(id));
+    await journal.patchTrade(t.sync_id, { closed_by: null, exit_quote: null, late_exit: null });
+    if (still) throw e;
+    return; // its stop took it out in the same moment
+  }
+  console.log(`talon paper: closed ${t.side} ${MARKET} #${id} at the 3:55 PM exit`);
+}
+
+// What a finished trade really cost and made, or why it can't be counted.
+async function price(t) {
+  const { tl, journal } = d();
+  const fill = num(t.entry_fill), exit = num(t.exit_price), gross = num(t.realized_pl), per = num(t.usd_per_point) * num(t.qty), dir = t.side === 'buy' ? 1 : -1;
+  const out = (why) => journal.patchTrade(t.sync_id, { cost_state: 'left out', left_out: why });
+  if (t.bad_fill) return out('the broker filled it at an impossible price');
+  if (fill == null || !(exit > 0) || !(per > 0)) return d().now() - Number(t.closed_at) > 864e5 ? out('its real fill prices never came back from the broker') : null;
+  if (t.late_exit) return out('it was closed after its 3:55 PM exit');
+  // Only the strategy's own result counts: not one he closed, moved or gave a target, nor one the broker closed for another reason.
+  if (t.closed_by && t.closed_by !== 'strategy') return out('Mr. Burrus closed it himself');
+  if (num(t.take_profit) != null || Math.abs(num(t.stop_loss) - num(t.init_stop)) > 1e-6) return out('Mr. Burrus changed its stop or target');
+  if (t.closed_by !== 'strategy' && (exit - t.stop_loss) * dir > 0.15 * Math.abs(fill - t.stop_loss)) return out('something other than its stop or its 3:55 exit closed it');
+  const real = +((exit - fill) * dir * per).toFixed(2); // from the two real fills, not the journal's estimate
+  if (gross == null || Math.abs(gross - real) > 0.05) await journal.patchTrade(t.sync_id, { realized_pl: real });
+  const slipIn = t.q_ask > 0 ? (fill - (dir > 0 ? t.q_ask : t.q_bid)) * dir : null;
+  const meant = t.closed_by === 'strategy' ? num(t.exit_quote) : num(t.stop_loss);
+  const slipOut = meant != null ? (meant - exit) * dir : null;
+  // Fees: what the account's balance moved, less what the two fills made. Only when nothing else moved it in between.
+  const now = d().now(), opened = Number(t.opened_at);
+  const others = (await journal.allTrades()).some((x) => x.sync_id !== t.sync_id && ((Number(x.opened_at) > opened - 60e3) || (Number(x.closed_at) > opened - 60e3) || x.status === 'open'));
+  const foreign = others || (await tl.tlOrdersHistory()).some((r) => { const p = String(r.position ?? r.positionId ?? r.positionID ?? ''); return p && p !== String(t.position_id) && Number(r.filledQty) > 0 && Math.max(rowTime(r), Number(r.lastModified) || 0) > opened - 60e3; });
+  let fees = null, how = null;
+  if (!foreign && num(t.balance_before) != null) {
+    const bal = num((await tl.tlAccountState()).balance);
+    if (bal != null) { const f = +(real - (bal - t.balance_before)).toFixed(2); if (f >= -0.06 && f <= 5) { fees = Math.max(0, f); how = 'balance'; } }
+  }
+  if (fees == null) { // the rate the broker charged on trades that could be read cleanly
+    const known = (await mine()).filter((x) => x.fee_from === 'balance' && x.qty > 0).map((x) => x.fees / x.qty);
+    if (known.length >= 3) { fees = +((known.reduce((a, v) => a + v, 0) / known.length) * t.qty).toFixed(2); how = 'rate'; }
+  }
+  if (fees == null) return now - Number(t.closed_at) > 864e5 ? out('its commission could not be confirmed') : null;
+  const spread = t.q_ask > 0 && t.q_bid > 0 ? (t.q_ask - t.q_bid) * per : 0;
+  await journal.patchTrade(t.sync_id, { cost_state: 'measured', fees, fee_from: how, spread_usd: +spread.toFixed(2), slippage_usd: +(((slipIn || 0) + (slipOut || 0)) * per).toFixed(2), net_pl: +(real - fees).toFixed(2) });
+}
+
+// --- the count -----------------------------------------------------------------------------------------------------------
+async function counted(s) {
+  const all = (await mine()).filter((t) => Number(t.opened_at) >= Number(s.startedAt || 0) && s.startedAt);
+  const ok = all.filter((t) => t.cost_state === 'measured').sort((a, b) => a.opened_at - b.opened_at);
+  const nets = ok.map((t) => Number(t.net_pl)), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const cost = ok.map((t) => Number(t.fees || 0) + Number(t.spread_usd || 0) + Number(t.slippage_usd || 0));
+  let eq = 0, pk = 0, dd = 0; for (const v of nets) { eq += v; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq); }
+  const win = nets.filter((v) => v > 0), lossSum = -sum(nets.filter((v) => v <= 0));
+  const left = all.filter((t) => t.cost_state === 'left out' || t.given_up);
+  return { n: ok.length, net: +sum(nets).toFixed(2), wins: win.length, losses: nets.length - win.length, best: win.length ? Math.max(...win) : 0, pf: lossSum > 0 ? +(sum(win) / lossSum).toFixed(2) : null, drop: +dd.toFixed(2),
+    costs: +sum(cost).toFixed(2), avgCost: ok.length ? sum(cost) / ok.length : 0, fees: +sum(ok.map((t) => Number(t.fees || 0))).toFixed(2),
+    open: all.filter((t) => t.status === 'open').length, waiting: all.filter((t) => t.status === 'closed' && !t.cost_state).length + all.filter((t) => t.status === 'unknown' && !t.given_up).length,
+    left: left.map((t) => ({ at: t.opened_at, why: t.left_out || t.given_up })), leftNet: +sum(left.map((t) => Number(t.realized_pl) || 0).filter((v) => Math.abs(v) < 100)).toFixed(2) };
+}
+// A.T.L.A.S.'s verdict. Pure.
+function verdict(c) {
+  const dearer = c.avgCost - RULE.modelCost;
+  if (c.net <= RULE.failNet) return { v: 'FAIL', why: `down $${Math.abs(c.net).toFixed(2)}, past the $${-RULE.failNet} line` };
+  if (dearer >= RULE.costOver) return { v: 'FAIL', why: `real costs ran $${dearer.toFixed(2)} a trade above the backtest, which is the whole edge` };
+  if (c.net > 0 && c.net - c.best > 0) return { v: 'PASS', why: 'ahead after costs, and still ahead without the best trade' };
+  return { v: 'NOT ENOUGH', why: c.net > 0 ? 'ahead, but only because of one trade' : `${usd(c.net)}, inside the lines` };
+}
+const say = (c) => `${c.n} trades measured: ${c.wins} won, ${c.losses} lost, **${usd(c.net)} after costs** (costs $${c.costs.toFixed(2)}, worst drop $${c.drop.toFixed(2)}${c.pf != null ? `, profit factor ${c.pf}` : ''})${c.left.length ? `. Left out: ${c.left.length} (${[...new Set(c.left.map((x) => x.why))].join('; ')})` : ''}`;
+async function judge() {
+  const s = await load();
+  if (!s || s.status !== 'running') return;
+  const c = await counted(s);
+  const note = (t) => Promise.resolve(d().alerts.araNote(t, undefined, { from: 'talon', report: true })).catch((e) => console.error(`talon paper failed: note: ${e.message}`));
+  if (c.net + c.leftNet <= RULE.stopNet) {
+    s.status = 'failed'; s.verdicts.push({ at: d().now(), n: c.n, v: 'STOPPED', net: c.net }); await save(s);
+    return note(`🛑 **T.A.L.O.N. → A.R.A.: I stopped the ${NAME} test early.** It is down past $${-RULE.stopNet}, A.T.L.A.S.'s line. ${say(c)}. No new trades from me until Mr. Burrus decides what is next. It was all demo money.`);
+  }
+  const mark = Math.floor(c.n / RULE.every) * RULE.every;
+  if (mark <= (s.told || 0) || !mark) return;
+  s.told = mark;
+  let text = `📊 **T.A.L.O.N. → A.R.A.: demo test, ${c.n < RULE.target ? `${c.n} of ${RULE.target}` : `${c.n} trades in`}.** ${NAME}: ${say(c)}.`;
+  if (mark === RULE.target || mark === RULE.next) {
+    const v = verdict(c); s.verdicts.push({ at: d().now(), n: c.n, v: v.v, net: c.net });
+    text += `\n**Verdict by A.T.L.A.S.'s lines: ${v.v}** (${v.why}).`;
+    if (v.v === 'FAIL') { s.status = 'failed'; text += ' I take no new trades until Mr. Burrus decides.'; }
+    else if (v.v === 'PASS') text += ' It stays on demo; going live is Mr. Burrus\'s call, and the size gets looked at first.';
+    else text += mark === RULE.target ? ` It keeps running on demo to ${RULE.next} trades, same rules.` : ' It keeps running on demo until Mr. Burrus says otherwise.';
+  }
+  await save(s);
+  return note(text);
+}
+
+// --- what the personas see -------------------------------------------------------------------------------------------------
+async function shortLine(get = undefined) {
+  const s = await load(get).catch(() => null);
+  if (!isActive(s)) return '';
+  const c = await counted(s).catch(() => null);
+  const n = c ? `${c.n} of ${RULE.target} trades measured, ${usd(c.net)} after costs` : 'count unreadable right now';
+  return `demo test of the ${NAME} strategy: ${s.status === 'ready' ? `ready at 0 of ${RULE.target}, starts when he is switched on` : s.status === 'failed' ? `FAILED (${n}), no trades until Mr. Burrus decides` : n}; nothing else of his trades while it is on`;
+}
+async function statusText() {
+  const s = await load();
+  if (!s) return 'PAPER_TEST: no test is set up.';
+  const c = await counted(s), env = await d().tl.tlActiveEnv().catch(() => null), halted = await d().sw.isHalted();
+  const L = [`PAPER_TEST: ${NAME} on the Nasdaq (strategy "${STRATEGY}"), ${s.status.toUpperCase()}${s.startedAt ? ` since ${when(s.startedAt)} ET` : ''}. ${s.status === 'ended' ? '' : `T.A.L.O.N. is ${halted ? 'OFF' : 'ON'}, on the ${env === 'demo' ? 'DEMO account' : env ? 'LIVE account, where this strategy never trades' : 'account: couldn\'t read which'}.`}`,
+    `Count: ${say(c)}. Target ${RULE.target}.${c.open ? ` ${c.open} open now.` : ''}${c.waiting ? ` ${c.waiting} finished, cost still being confirmed.` : ''}`];
+  for (const v of s.verdicts || []) L.push(`Verdict at ${v.n}: ${v.v} (${usd(v.net)}).`);
+  if (last) L.push(`Last look ${when(last.at)} ET: ${last.what}.`);
+  if (s.status === 'ready') L.push('It has not started: [PAPER_TEST_START] switches T.A.L.O.N. on for it (once, on Mr. Burrus\'s standing order of December 26).');
+  L.push('Backtest 2020-2026 with the same code: 949 trades, +$1,955 at his size, profit factor 1.27, about 2.6 trades a week, worst drop $456. 30 trades take about 12 weeks.');
+  return L.join('\n');
+}
+
+// On his standing order of 2026-12-26 ("turn him on… to measure how he does"): once, for this test, on demo only. After that, on
+// and off are his words again ([TRADING_ON] / [TRADING_OFF]).
+async function start() {
+  const { tl, sw } = d(), s = await load();
+  if (!s) return 'PAPER_TEST: nothing to start, no test is set up.';
+  if (s.status !== 'ready' || s.usedStart) return `PAPER_TEST: not started again. It was already started once${await sw.isHalted() ? ', and T.A.L.O.N. is switched off now: only Mr. Burrus\'s own words turn him back on ([TRADING_ON])' : ' and T.A.L.O.N. is on'}.\n${await statusText()}`;
+  await tl.tlFollowAccount().catch(() => {});
+  const env = await tl.tlActiveEnv();
+  if (env !== 'demo') return `PAPER_TEST: NOT started. T.A.L.O.N. is on ${env === 'live' ? 'the LIVE account' : 'an account I could not read'}, and this test is demo only. [TRADE_ACCOUNT: demo] first.`;
+  if ((await sw.haltedMarkets())[MARKET]) return 'PAPER_TEST: NOT started. Mr. Burrus switched T.A.L.O.N. off on the Nasdaq; he has to say to turn it back on.';
+  if ((await require('./talonStrategies').active(MARKET)) !== STRATEGY) return `PAPER_TEST: NOT started. The Nasdaq is on another strategy now; [TALON_STRATEGY: nasdaq | ${STRATEGY}] on Mr. Burrus's words first.`;
+  s.usedStart = d().now(); s.status = 'running'; s.startedAt = d().now();
+  await save(s);
+  await sw.on();
+  let ready = '';
+  try { await tableFor(N.et(d().now()).day); ready = 'Its price history is loaded.'; } catch (e) { ready = `One thing to watch: ${e.message}. It takes no trade until that is in.`; }
+  return `PAPER_TEST: ✓ T.A.L.O.N. is ON, demo account only, trading only the ${NAME} strategy. Count: 0 of ${RULE.target}. ${ready} He looks at every 5-minute candle 9:45 AM-3 PM ET on full market days and is out by 3:55 PM; expect about 2 or 3 trades a week, so quiet days are normal.`;
+}
+async function end(asked) {
+  const s = await load();
+  if (!isActive(s)) return 'PAPER_TEST: no test is running.';
+  if (!(await require('./intentJudge').orders('paper test', asked, "end T.A.L.O.N.'s demo test of the Nasdaq strategy, so his other strategies can trade again"))) return 'PAPER_TEST: not ended. Only Mr. Burrus\'s own words end the test.';
+  s.status = 'ended'; s.endedAt = d().now(); await save(s);
+  const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
+  cfg[MARKET] = s.was || { base: 'playbook', windows: [] };
+  await d().setSetting('talon_strategies', JSON.stringify(cfg));
+  return `PAPER_TEST: ✓ ended at ${(await counted(s)).n} trades. T.A.L.O.N.'s other strategies can trade again${await d().sw.isHalted() ? ' once he is switched on' : ' from his next cycle'}. An open test trade still closes at 3:55 PM.`;
+}
+const TAGS = new Set(['PAPER_TEST', 'PAPER_TEST_START', 'PAPER_TEST_END']);
+async function tag(name, { asked = '', persona = '' } = {}) {
+  if (name === 'PAPER_TEST_START') return ['ara', 'jarvis'].includes(persona) ? start() : 'PAPER_TEST: only A.R.A. or J.A.R.V.I.S. start it. Nothing changed.';
+  if (name === 'PAPER_TEST_END') return end(asked);
+  return statusText();
+}
+const WHO = new Set(['ara', 'jarvis', 'atlas', 'talon']);
+const TOOLS = ` - [PAPER_TEST] — T.A.L.O.N.'s demo test of the Nasdaq noise-band strategy: where it stands of 30 trades, won and lost, net after real costs, the verdict. Read it before saying anything about how the test is going. [PAPER_TEST_START] (A.R.A., J.A.R.V.I.S.) switches him on for it, once, on Mr. Burrus's order of December 26. [PAPER_TEST_END] only on his words. While it runs nothing else of T.A.L.O.N.'s trades, and never on a live account.`;
+
+module.exports = { STRATEGY, MARKET, SETUP, NAME, RULE, TAGS, WHO, TOOLS, seed, gate, active, tick, manage, read, tableFor, wantedDays, counted, verdict, judge, start, end, tag, statusText, shortLine, load, isMine,
+  _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; last = null; busy = false; } };

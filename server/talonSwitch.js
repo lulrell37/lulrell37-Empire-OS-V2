@@ -200,14 +200,15 @@ async function clearDayStop() {
 }
 
 // Why an automatic order on `symbol` can't go out right now ('' = it can).
-async function blocked(symbol) {
+// `strategy`: the coded strategy asking, for the paper test (server/talonPaper.js: while it runs, only that strategy trades).
+async function blocked(symbol, { strategy = '' } = {}) {
   if (await isHalted()) return 'T.A.L.O.N. is switched OFF by Mr. Burrus — no automatic trades until he says start';
   if (symbol && await marketHalted(symbol)) return `T.A.L.O.N. is switched OFF on ${marketName(canon(symbol))} by Mr. Burrus — no automatic ${marketName(canon(symbol))} trades until he says start`;
   const ds = await dayStop().catch((e) => { console.error(`talon switch failed: day stop check: ${e.message}`); return { stopped: false }; });
   if (ds.stopped) return `T.A.L.O.N. is done for the day — ${ds.count} losing trades today; no new trades until tomorrow`;
-  return '';
+  return require('./talonPaper').gate(symbol, strategy, d().getSetting);
 }
-const isBlockMessage = (msg) => /^T\.A\.L\.O\.N\. is (switched OFF|done for the day)/.test(String(msg || ''));
+const isBlockMessage = (msg) => /^T\.A\.L\.O\.N\. is (switched OFF|done for the day|running )/.test(String(msg || ''));
 
 // Is T.A.L.O.N. to keep quiet? (owner, 2026-12-21: "his charts should only come through when he's on from now on"; the next day: "everything
 // from Talon should be off".) Switched off, or his alerts alone are. Unreadable = not quiet. Only what touches money already in a trade still
@@ -305,6 +306,8 @@ async function statusText() {
   const ds = await dayStop().catch(() => ({ stopped: false, count: 0 }));
   const nbe = (ds.breakeven || []).length;
   parts.push(ds.stopped ? `DONE FOR TODAY after ${ds.count} losses (back tomorrow unless he says start)${nbe ? `; ${nbe} break-even${nbe === 1 ? '' : 's'} not counted` : ''}` : `${ds.count || 0} losing trade${ds.count === 1 ? '' : 's'} today (stops for the day at ${DAY_LOSSES()})${nbe ? `; ${nbe} break-even${nbe === 1 ? '' : 's'} today, not counted as losses` : ''}`);
+  const test = await require('./talonPaper').shortLine(d().getSetting).catch(() => '');
+  if (test) parts.push(test);
   return `TRADING_STATUS: ${parts.join('; ')}.`;
 }
 

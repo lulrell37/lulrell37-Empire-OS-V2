@@ -54,6 +54,9 @@ async function tick({ force = false } = {}) {
   if (busy) return { skipped: 'a cycle is already running' };
   busy = true;
   try {
+    // The paper test's own trades, whatever is switched off: out at 3:55 PM ET, costs confirmed, the count (server/talonPaper.js).
+    const paper = require('./talonPaper');
+    await paper.manage().catch((e) => { console.error(`talon paper failed: ${e.message}`); });
     // Switched off by him: no new trades, but positions still open keep being looked
     // after (missing stops put back, swing to break-even, close alerts, the watch).
     if (await require('./talonSwitch').isHalted()) {
@@ -117,6 +120,17 @@ async function tick({ force = false } = {}) {
     if (ds.stopped) {
       await watchTick({ marketOpen }).catch((e) => console.error('talon-watch failed —', e.message));
       return { skipped: `done for the day — ${ds.count} losing trades today (back tomorrow, or he says start trading)` };
+    }
+    // The paper test (Mr. Burrus, 2026-12-26): only its strategy trades. Its own clock is a few seconds after each candle
+    // (index.js); this is the second look, and nothing below (re-entries, add-ons, quick scalps, the playbook's AI scan) runs.
+    if (await paper.active()) {
+      // A retest he ordered himself still gets its trade.
+      await require('./talonRetest').retestTick({ marketOpen }).then(() => systemOk('retest watch pass')).catch((e) => { console.error('talon-retest failed —', e.message); systemFault('retest watch pass', e.message); });
+      const r = await paper.tick();
+      if (r && r.error) systemFault('Nasdaq test', r.error); else systemOk('Nasdaq test');
+      await watchTick({ marketOpen }).catch((e) => console.error('talon-watch failed —', e.message));
+      systemOk('trade loop');
+      return { skipped: `running the ${paper.NAME} demo test, so only that strategy trades${r && (r.why || r.entered) ? ` (this look: ${r.entered ? 'he entered a trade' : r.why})` : ''}` };
     }
     // A setup stopped out by a sweep gets one re-entry at the better price (server/talonReentry.js).
     await reentry.reentryTick({ marketOpen, openPairs, maxPairs }).then(() => systemOk('re-entry pass'))
