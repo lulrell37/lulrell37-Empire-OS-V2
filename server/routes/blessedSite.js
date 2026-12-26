@@ -87,19 +87,24 @@ const CLOSED_TEXT = 'Submissions are temporarily closed.';
 const SHOP = /^\/api\/(?:checkout|stripe-webhook)\/?$/i; // the addresses Express gives those two routes below
 const OPEN_MS = 10e3; // how long one read of the setting is good for, so a flood of requests isn't a flood of database reads
 const READ_MS = 2000;
-let gate = { at: 0, open: false }, reading = null;
+let gate = { at: 0, open: false }, reading = null, asked = 0;
 let wasOpen = false; // the last answer the database really gave was "open"
 function formsOpen() {
   if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
   if (!reading) {
     let timer;
+    const n = ++asked, at = Date.now();
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('the database took too long')), READ_MS); });
-    const read = Promise.resolve().then(() => require('../syncStore').getSetting('blessed_forms_open', 'false'));
+    // An answer that comes after READ_MS still counts for the next visitor, unless a newer question has been asked since.
+    const read = Promise.resolve().then(() => require('../syncStore').getSetting('blessed_forms_open', 'false')).then((v) => {
+      const open = v === true || v === 'true';
+      if (n === asked) { wasOpen = open; gate = { at, open }; }
+      return open;
+    });
     reading = Promise.race([read, late])
-      .then((v) => { wasOpen = v === true || v === 'true'; return wasOpen; })
       // "failed" is the word the sentinel tells him about: only when this shuts forms he had opened. Closed already = silence.
-      .catch((e) => { if (wasOpen) console.error('blessed site failed: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
-      .then((open) => { clearTimeout(timer); gate = { at: Date.now(), open }; reading = null; return open; });
+      .catch((e) => { gate = { at: Date.now(), open: false }; if (wasOpen) console.error('blessed site failed: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
+      .then((open) => { clearTimeout(timer); reading = null; return open; });
   }
   return reading;
 }
@@ -224,4 +229,4 @@ function byHost(req, res, next) {
   return router(req, res, next);
 }
 
-module.exports = { router, byHost, HOST, ROOT, sendConfirmation, confirmationFor, closeForms, _forgetGate: () => { gate = { at: 0, open: false }; wasOpen = false; } };
+module.exports = { router, byHost, HOST, ROOT, sendConfirmation, confirmationFor, closeForms, _forgetGate: () => { gate = { at: 0, open: false }; wasOpen = false; asked++; } };

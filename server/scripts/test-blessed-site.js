@@ -159,6 +159,13 @@ const srv = app.listen(0, async () => {
     assert.ok(alarms().every((l) => /could not be read, so the forms stay closed: db down/.test(l)));
     setting = () => new Promise(() => {}); later(11e3); assert.strictEqual(await status(), 503); assert.match(alarms().pop(), /took too long/, 'a database that hangs is reported the same');
     setting = 'true'; later(11e3); assert.strictEqual(await status(), 200, 'the database is back, and so are the forms');
+    // A slow database: shut while it thinks, but its late answer counts, so slow is never the same as closed for good.
+    const slow = (v, ms) => () => new Promise((ok) => setTimeout(ok, ms, { rows: [{ data: { value: v } }] }));
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    set(slow('true', 2300)); assert.strictEqual(await status(), 503, 'no answer in 2 seconds: closed'); await wait(500); assert.strictEqual(await status(), 200, 'the late answer opened it');
+    set('false'); set(slow('true', 2600)); assert.strictEqual(await status(), 503); setting = 'false'; later(11e3); assert.strictEqual(await status(), 503); await wait(900);
+    a = alarms().length; setting = () => { throw new Error('db down'); }; assert.strictEqual(await status(), 503, 'an old late "open" never undoes a newer "closed"'); later(11e3); await status(); assert.strictEqual(alarms().length, a, 'nor does it bring the alarm back');
+    set(slow('true', 2300)); assert.strictEqual(await status(), 503); later(11e3); setting = 'false'; await wait(500); assert.strictEqual(await status(), 503, 'and one that is out of date is asked for again');
     quiet('the hidden field');
 
     // OPEN: that one setting brings back everything, exactly as it was. The rest of this file is the site's own behaviour.
