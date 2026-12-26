@@ -230,8 +230,15 @@ async function enter(s) {
   const dist = Math.max(N.RULES.stopAtr * sig.atr, tl.minStopDist(MARKET, mid, atrH));
   const contract = await tl.tlContractSize(MARKET);
   const lots = tl.riskLots(MARKET, dist, tl.MAX_QTY, contract);
-  if (lots == null) throw new Error("couldn't read the Nasdaq contract size, so nothing can be sized");
-  if (!lots) { await d().setSetting(SLOT, JSON.stringify({ ...base, skippedAt: now })); return { why: tl.tooWideText(MARKET, dist) }; }
+  if (lots == null) {
+    await once('nosize', "⚠️ T.A.L.O.N. can't read what a Nasdaq point is worth on the demo account, so he can't size a trade and the test stands still. J.A.R.V.I.S. has to look at it.");
+    throw new Error("couldn't read the Nasdaq contract size, so nothing can be sized");
+  }
+  if (!lots) {
+    await d().setSetting(SLOT, JSON.stringify({ ...base, skippedAt: now }));
+    await once('wide', `⚠️ T.A.L.O.N. had a real Nasdaq signal in the demo test and couldn't take it: the smallest size (0.01 lot) would lose $${(dist * contract * 0.01).toFixed(0)} at his stop, over the $40 limit. A Nasdaq point is worth $${contract} a lot on this account (the test was built on $10).${contract > 15 ? ' That refuses nearly every trade, so the count will not move until this is decided.' : ' One wide day like this is normal; he only says it once.'}`);
+    return { why: tl.tooWideText(MARKET, dist) };
+  }
   const { roundPrice } = require('./marketStructure');
   const stop = roundPrice(mid - dir * dist);
   const balance = num((await tl.tlAccountState()).balance);
@@ -263,6 +270,23 @@ async function enter(s) {
   }
   await book(intent, { ...o, stopLoss: o.stopLoss ?? stop });
   return { entered: true };
+}
+
+// Said to him once per test. Runs inside the line, like every write to the test's state.
+async function once(key, text) {
+  const s = await load();
+  if (!s || (s.said || {})[key]) return;
+  await save({ ...s, said: { ...(s.said || {}), [key]: d().now() } });
+  tellHim(`talon-paper-${key}`, text);
+}
+// Can it trade here at all? What the smallest size loses at his stop minimum, read live from the account.
+async function sizeCheck() {
+  const { tl } = d(), contract = await tl.tlContractSize(MARKET);
+  if (!(contract > 0)) return { ok: false, line: "what a Nasdaq point is worth can't be read from the account, so no trade can be sized" };
+  const mid = num((await tl.tlQuote(MARKET)).mid);
+  if (!(mid > 0)) throw new Error('no Nasdaq price right now');
+  const min = tl.minStopDist(MARKET, mid, await tl.tlAtr1H(MARKET).catch(() => 0)), loss = min * contract * 0.01, limit = tl.maxLossFor(MARKET);
+  return { ok: loss <= limit, line: `a Nasdaq point is worth $${contract} a lot on this account, so the smallest trade risks $${loss.toFixed(2)} at his minimum stop of ${min.toFixed(0)} points (limit $${limit})${loss <= limit ? '' : ': too much, every trade would be refused'}` };
 }
 
 // The order went in: journal it (again next tick if that fails), tell him, forget the intent.
@@ -517,6 +541,7 @@ async function statusText() {
     `Count: ${say(c)}. Target ${RULE.target}.${c.open ? ` ${c.open} open now.` : ''}${c.waiting ? ` ${c.waiting} finished, cost still being confirmed.` : ''}`];
   for (const v of s.verdicts || []) L.push(`Verdict at ${v.n}: ${v.v} (${usd(v.net)}).`);
   if (isActive(s)) L.push(await tableFor(N.et(d().now()).day).then((x) => `Price history: ready (${N.RULES.sessions} sessions up to ${x.prevDay}).`, (e) => `Price history: NOT ready, so no trade yet: ${e.message}.`));
+  if (isActive(s)) L.push(await sizeCheck().then((x) => `Size: ${x.line}.`, (e) => `Size: couldn't be checked (${e.message}).`));
   if (last) L.push(`Last look ${when(last.at)} ET: ${last.what}.`);
   if (s.status === 'ready') L.push('It has not started: [PAPER_TEST_START] switches T.A.L.O.N. on for it (once, on Mr. Burrus\'s standing order of December 26).');
   L.push('Backtest 2020-2026 with the same code: 949 trades, +$1,955 at his size, profit factor 1.27, about 2.6 trades a week, worst drop $456. 30 trades take about 12 weeks.');
@@ -536,6 +561,8 @@ async function start() {
   if ((await require('./talonStrategies').active(MARKET)) !== STRATEGY) return `PAPER_TEST: NOT started. The Nasdaq is on another strategy now; [TALON_STRATEGY: nasdaq | ${STRATEGY}] on Mr. Burrus's words first.`;
   const offAt = parse(await d().getSetting('talon_halt_at', '{}'), {}).at || 0;
   if (await sw.isHalted() && offAt > s.readyAt) return `PAPER_TEST: NOT started. T.A.L.O.N. was switched off at ${when(offAt)} ET, after this test was set up, and that newer word wins. Mr. Burrus has to say to turn him on ([TRADING_ON]); that starts the test too.`;
+  const size = await sizeCheck().catch((e) => ({ ok: true, line: `couldn't be checked yet (${e.message})` }));
+  if (!size.ok) return `PAPER_TEST: NOT started, and T.A.L.O.N. stays off: ${size.line}. The count would sit at 0. Tell Mr. Burrus in plain words. The one start is not used up.`;
   const before = { ...s };
   Object.assign(s, { usedStart: d().now(), status: 'running', startedAt: d().now() });
   await save(s);
@@ -543,7 +570,7 @@ async function start() {
   catch (e) { await save(before); throw new Error(`T.A.L.O.N. could not be switched on (${e.message}); nothing started, try again`); }
   let ready = '';
   try { await tableFor(N.et(d().now()).day); ready = 'Its price history is loaded.'; } catch (e) { ready = `One thing to watch: ${e.message}. It takes no trade until that is in.`; }
-  return `PAPER_TEST: ✓ T.A.L.O.N. is ON, demo account only, trading only the ${NAME} strategy. Count: 0 of ${RULE.target}. ${ready} He looks at every 5-minute candle 9:45 AM-3 PM ET on full market days and is out by 3:55 PM; expect about 2 or 3 trades a week, so quiet days are normal.`;
+  return `PAPER_TEST: ✓ T.A.L.O.N. is ON, demo account only, trading only the ${NAME} strategy. Count: 0 of ${RULE.target}. ${ready} Size: ${size.line}. He looks at every 5-minute candle 9:45 AM-3 PM ET on full market days and is out by 3:55 PM; expect about 2 or 3 trades a week, so quiet days are normal.`;
 }
 async function end(asked, context = '') {
   const s = await load();

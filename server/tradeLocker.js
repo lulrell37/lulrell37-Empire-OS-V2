@@ -60,7 +60,11 @@ const sizedMarket = (symbol) => isGold(symbol) || isBtc(symbol) || isIndex(symbo
 // $ per 1.0 price move per 1.0 lot. Gold is fixed; Bitcoin / Nasdaq come from the
 // instrument (BTC_CONTRACT_SIZE / NAS_CONTRACT_SIZE override). Bitcoin falls back to
 // 1 (one coin a lot), Nasdaq has no fallback: unknown → no trade, and it says so.
-const contractCache = {};
+// Read from the account, kept per account and asked again every 6 hours: the Nasdaq was worth $100 a point per lot on the feed in
+// November 2026 and $10 in December, so a size remembered from another account or another week is never used.
+const contractCache = {}; // "env:account:SYM" -> { n, at }
+const contractKey = (sym) => `${session.env}:${session.accountId || ''}:${sym}`;
+const contractFresh = (sym) => { const c = contractCache[contractKey(sym)]; return !!c && Math.abs(Date.now() - c.at) < 6 * 3600e3; };
 const CONTRACT_SANE = { BTCUSD: [0.001, 10], NAS100: [0.01, 100], EURUSD: [1000, 1000000], GBPUSD: [1000, 1000000], USDJPY: [1000, 1000000] };
 const contractEnv = (sym) => Number(process.env[sym === 'BTCUSD' ? 'BTC_CONTRACT_SIZE' : isFx(sym) ? 'FX_CONTRACT_SIZE' : 'NAS_CONTRACT_SIZE']);
 function contractKnown(symbol) {
@@ -68,15 +72,15 @@ function contractKnown(symbol) {
   if (sym === 'XAUUSD') return GOLD_OZ_PER_LOT;
   const env = contractEnv(sym);
   if (env > 0) return env;
-  return contractCache[sym] || (sym === 'BTCUSD' ? 1 : isFx(sym) ? 100000 : 0);
+  return (contractCache[contractKey(sym)] || {}).n || (sym === 'BTCUSD' ? 1 : isFx(sym) ? 100000 : 0);
 }
 async function tlContractSize(symbol) {
   const sym = canonical(symbol);
-  if (sym === 'XAUUSD' || contractCache[sym] || contractEnv(sym) > 0) return contractKnown(sym);
+  if (sym === 'XAUUSD' || contractFresh(sym) || contractEnv(sym) > 0) return contractKnown(sym);
   const d = await tlInstrumentDetails(symbol).catch(() => null);
   const n = Number(d && (d.contractSize ?? d.lotSize ?? d.contractMultiplier));
   const [lo, hi] = CONTRACT_SANE[sym] || [0, Infinity];
-  if (n >= lo && n <= hi) contractCache[sym] = n;
+  if (n >= lo && n <= hi) contractCache[contractKey(sym)] = { n, at: Date.now() };
   else if (d) console.error(`tradelocker failed: ${sym} contract size ${isFinite(n) ? n : 'missing'} looks wrong, ${sym === 'BTCUSD' ? 'using 1' : 'so Nasdaq can\'t be sized'}`);
   return contractKnown(sym);
 }
@@ -742,7 +746,7 @@ function tlFormatSnapshot(snap) {
   return L.join('\n');
 }
 
-module.exports = { roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
+module.exports = { _staleContracts: () => Object.values(contractCache).forEach((c) => { c.at = 0; }), roundPx, sizingCap, cleanBars, badQuote, _lastGood: lastGood, isFx, FX, FX_MAX_QTY, tlInstrumentDetails, isIndex, isBtc, canonical, goldLots, goldTooWide, riskLots, tooWideText, maxLossFor, tlContractSize, contractKnown, MAX_LOSS, MARKET_NAME, INDEX_MAX_QTY, GOLD_MAX_LOSS,
   MAX_QTY, ENTRY_COPIES, entryCopies, minStopDist, tlAtr1H,
   tlConnect, tlStatus, tlAccountState, tlListInstruments, tlInstrumentsById, tlInstrument,
   tlQuote, tlHistory, tlPositions, tlOrdersHistory, tlPlaceOrder, tlClosePosition, tlModifyPosition, tlOrders, tlCancelOrder, tlOrderState,

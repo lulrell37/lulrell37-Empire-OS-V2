@@ -38,7 +38,7 @@ function install({ bars, spread = 1, slip = 0, feePerLot = 0, contract = 10, bal
   B.bid = bid;
   const close = (p, px) => {
     const dir = p.side === 'buy' ? 1 : -1;
-    B.balance += (px - p.px) * dir * p.qty * contract - (feePerLot * p.qty) / 2;
+    B.balance += (px - p.px) * dir * p.qty * B.contract - (feePerLot * p.qty) / 2;
     B.positions = B.positions.filter((x) => x !== p);
     B.orders.push({ id: `o${B.seq++}`, side: p.side === 'buy' ? 'sell' : 'buy', type: 'market', status: 'Filled', qty: p.qty, filledQty: p.qty, avgPrice: px, position: p.id, at: B.now });
     B.log.push({ close: p.id, px, at: B.now });
@@ -70,13 +70,13 @@ function install({ bars, spread = 1, slip = 0, feePerLot = 0, contract = 10, bal
     if (p === '/auth/jwt/token' || p === '/auth/jwt/refresh') return raw({ accessToken: 't', refreshToken: 'r', expireDate: new Date(B.now + 3600e3).toISOString() });
     if (p === '/auth/jwt/all-accounts') return raw({ accounts: [{ id: 2, accNum: 1, name: 'demo', currency: 'USD' }] });
     if (/\/instruments$/.test(p)) return ok({ instruments: [{ tradableInstrumentId: id, name: symbol, routes: [{ id: 1, type: 'TRADE' }, { id: 2, type: 'INFO' }] }, { tradableInstrumentId: 5, name: 'XAUUSD', routes: [{ id: 1, type: 'TRADE' }, { id: 2, type: 'INFO' }] }] });
-    if (/\/trade\/instruments\//.test(p)) return ok({ contractSize: contract });
+    if (/\/trade\/instruments\//.test(p)) return ok({ contractSize: B.contract });
     if (p === '/trade/config') return ok({});
     if (p === '/trade/quotes') { const b = bid(); return ok({ bp: b, ap: +(b + spread).toFixed(2) }); }
     if (p === '/trade/history' && B.maxBars && (Number(q.to) - Number(q.from)) / RES[q.resolution] > B.maxBars) return bad('too many bars');
     if (p === '/trade/history') return ok({ barDetails: agg(RES[q.resolution], Math.max(Number(q.from), B.historyFrom), Math.min(Number(q.to), B.now)) });
     if (/\/state$/.test(p)) return ok({ accountDetailsData: [B.balance] });
-    if (/\/positions$/.test(p)) return ok({ positions: B.positions.filter((x) => !B.hidden.has(x.id)).map((x) => [x.id, x.inst || id, 1, x.side, x.qty, x.px, x.sl == null ? null : `s${x.id}`, null, x.at, (bid() - x.px) * (x.side === 'buy' ? 1 : -1) * x.qty * contract]) });
+    if (/\/positions$/.test(p)) return ok({ positions: B.positions.filter((x) => !B.hidden.has(x.id)).map((x) => [x.id, x.inst || id, 1, x.side, x.qty, x.px, x.sl == null ? null : `s${x.id}`, null, x.at, (bid() - x.px) * (x.side === 'buy' ? 1 : -1) * x.qty * B.contract]) });
     if (/\/ordersHistory$/.test(p)) return ok({ ordersHistory: B.orders.filter((o) => !B.hidden.has(o.id)).map((o) => [o.id, o.inst || id, 1, o.type, o.side, o.status, o.qty, o.filledQty, o.avgPrice, 0, 0, 'IOC', 0, o.position, o.sl ?? null, null, null, null, null, o.at, o.at]) });
     if (/\/trade\/orders\//.test(p) && m === 'DELETE') return ok({});
     if (/\/orders$/.test(p) && m === 'GET') return ok({ orders: [] });

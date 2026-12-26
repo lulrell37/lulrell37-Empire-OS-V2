@@ -23,8 +23,8 @@ const paper = require('../talonPaper'), auto = require('../talonAutoTrade'), N =
 const at = (hm, s = 7, day = DAY) => day + 5 * H + (Number(hm.split(':')[0]) * 60 + Number(hm.split(':')[1])) * M + s * 1000;
 const fresh = async (over = {}) => {
   for (const k of [...B.rows.keys()]) B.rows.delete(k);
-  Object.assign(B, { positions: [], orders: [], log: [], notes: [], fail: {}, balance: 1000, env: 'demo', historyFrom: 0, maxBars: 0, now: at('9:00') }, over);
-  B.hidden.clear(); errs.length = 0; paper._reset(); tl.tlReset();
+  Object.assign(B, { positions: [], orders: [], log: [], notes: [], fail: {}, balance: 1000, env: 'demo', historyFrom: 0, maxBars: 0, contract: 10, now: at('9:00') }, over);
+  B.hidden.clear(); errs.length = 0; paper._reset(); tl.tlReset(); tl._staleContracts();
   B.set('talon_account', 'demo'); B.set('talon_halt', '1'); B.set('auto_trade', '0');
   await paper.seed();
 };
@@ -340,6 +340,11 @@ test('its setting is lost, broken or changed, or the database was down at boot: 
   }
   await fresh(); B.rows.delete('app_settings|talon_paper_test'); B.rows.delete('app_settings|talon_strategies'); await sw.on(); B.fail.db = (sql, a) => /INSERT/.test(sql) && a[1] === 'talon_paper_test'; B.to(at('9:40', 20));
   let r = await auto.tick(); assert(/crashed/.test(r.skipped), 'not set up = no trading at all'); B.fail.db = null; B.to(at('9:45', 20)); r = await auto.tick(); assert(/demo test/.test(r.skipped)); assert.strictEqual((await paper.load()).status, 'running');
+});
+test('a point worth $100 instead of $10: the start is refused in plain words and not used up; mid-test he is told once', async () => {
+  await fresh({ contract: 100 }); const r = await start(); assert(/NOT started.*\$100 a lot.*every trade would be refused/.test(r), r); assert.strictEqual(B.get('talon_halt'), '1'); assert(!(await paper.load()).usedStart);
+  await sw.on(); await run('9:30', '16:05'); assert.strictEqual(B.log.length, 0); const n = B.notes.filter((x) => /talon-paper-wide/.test(x)); assert.strictEqual(n.length, 1); assert(/\$100 a lot/.test(n[0]));
+  await fresh(); assert(/Size: a Nasdaq point is worth \$10 a lot/.test(await start())); assert.strictEqual(B.get('auto_trade'), '1'); assert.strictEqual(B.get('talon_halt'), '0');
 });
 test('impossible prices stay out of the 9 PM recap too', async () => {
   await fresh(); const day = new Date(); B.rows.set('trades|b', { persona: 'talon', symbol: 'XAUUSD', side: 'sell', status: 'closed', outcome: 'loss', realized_pl: -3620, bad_fill: true, opened_at: +day - 1000, closed_at: +day });
