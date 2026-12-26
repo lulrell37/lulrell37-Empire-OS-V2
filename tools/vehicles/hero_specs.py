@@ -77,7 +77,7 @@ _q = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 # a hypercar: lower and wider than the Tempesta, a long tail, turbine wheels
 CARS['zenith'] = like('tempesta', maker='Corsario', name='Zenith', desc='hybrid hypercar', paint='#1b3b5f', L=4.78, W=1.035, ride=.11, wr=.36, fw=.98, rw=1.0, reg='ZNTH 1',
     cab=dict(y0=1.02, y1=3.6, r0=2.0, r1=2.9, h=1.13, wr=.52, tap=.3, bow=.3), hip=1.35, wing=.075, sweep=.34, sweepr=.16,
-    head=[('top', [(.62, .06), (.9, .1), (.95, .24), (.82, .16)])], tails=[[(.0, .76), (.94, .74), (.94, .79), (.0, .81)]], tail_line=0,
+    head=[('top', [(.56, .07), (.84, .1), (.91, .2), (.74, .145)])], tails=[[(-.94, .74), (0, .76), (.94, .74), (.94, .79), (0, .81), (-.94, .79)]], tail_line=0,
     pipes=[(.0, .5, .06)], wing_up=(.1, .3), rim='turbine', rimr=.8, namet=.66)
 # front-engined grand tourer: a very long bonnet, the cabin over the back wheels
 _gt_side = [('side', [(.112, .5), (.092, .56), (.05, .6)]), ('side', [(.9, .5), (.925, .56), (.965, .58)]), ('side', [(.44, .985), (.45, .1), (.655, .1), (.69, .5), (.695, .98)]), ('top', [(-.86, .41), (-.87, .03), (.87, .03), (.86, .41)]), ('top', [(-.66, .87), (-.7, .985), (.7, .985), (.66, .87), (-.66, .87)])]
@@ -92,7 +92,7 @@ CARS['serrano'] = like('marauder', drop=('old', 'chrome', 'stripes', 'scoop', 'b
 # today's muscle car
 CARS['vandal'] = like('marauder', drop=('old', 'chrome', 'bumper', 'guards', 'lip'), name='Vandal SC', desc='supercharged modern muscle', paint='#d8451b', L=4.98, W=.99, ride=.15, wr=.37, tw=.275, twr=.31, fw=.96, rw=1.06, bh=.72, gap=.04,
     top=[(0, .78), (.04, .86), (.18, .935), (.34, .955), (.5, .94), (.68, .985), (.85, 1.02), (.95, 1.02), (1, 1.0)], flank=[(0, .08), (.16, .015), (.42, .04), (.66, .0), (.82, .016), (1, .06)], flare=.03, hip=1.5, wing=.04, sweep=.13, sweepr=.08, bulge=.04,
-    cab=dict(y0=1.68, y1=4.5, r0=2.38, r1=3.42, h=1.4, wb=.88, wr=.64, tap=.1, tub1=3.85, side=[[(.075, .17), (.56, .17), (.575, .9), (.105, .89)], [(.585, .18), (.80, .30), (.74, .86), (.6, .9)]]), lamp='led', drl='high', head=[_q(.6, .92, .72, .86)], tail_kind='led', tails=[_q(.0, .92, .72, .84)],
+    cab=dict(y0=1.68, y1=4.5, r0=2.38, r1=3.42, h=1.4, wb=.88, wr=.64, tap=.1, tub1=3.85, side=[[(.075, .17), (.56, .17), (.575, .9), (.105, .89)], [(.585, .18), (.80, .30), (.74, .86), (.6, .9)]]), lamp='led', drl='high', head=[_q(.6, .92, .72, .86)], tail_kind='led', tails=[_q(.07, .92, .72, .84)],
     holes=[('front', _q(-.55, .55, .7, .88), .1, 'well'), ('front', [(-.74, .1), (.74, .1), (.62, .46), (-.62, .46)], .14, 'well')], grille=[('front', _q(-.55, .55, .7, .88), 'hex'), ('front', [(-.74, .1), (.74, .1), (.62, .46), (-.62, .46)], 'hex')],
     accent=(.02, .02, .022), scoop=[(0, .2, .5, .7, .05)], split=.05, sill=.035, pipes=[(.6, .1, .055), (.74, .1, .055)], rim='five', rimc='dark', rimr=.78, dish=.04, plate=.4, rbadge=.95, fbadge=.62, namet=.6, mirror=2.2, reg='VNDL SC')
 # saloons: a fast one and an everyday one on the same bones

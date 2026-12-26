@@ -10,7 +10,7 @@ import {Sky,toneMap,TM_GAIN} from './sky.js';
 import {buildWorld,groundY,TOWER,HOUSE,DION_HOUSE,PENT,NET,MARINA,RIVER,BRIDGES} from './world.js';
 import {buildInterior,downlights} from './interior.js';import {HomeLive,dye1} from './homeLive.js';import {HouseBuild} from './houseBuild.js';import {SHOP as HomeShop} from './homeShop.js';import {instance as propInstance} from './estateProps.js';import * as HomeEditSums from './homeEdit.js';import {furnishPenthouse,furnishGarage} from './furnish.js';import {place as placeProp} from './estateProps.js';import {contact,TOUCH,reachTo as handOn,bodyTurn,gripHand,openHands,touchReport} from './contact.js';import {Pause} from './pause.js';import {Gamepad} from './gamepad.js';import {Woohoo,bedLayout,headOf} from './woohoo.js';import {STYLES} from './romance.js';import {Cake} from './cake.js';import {PENTHOUSE,PENT_GARAGE,GARAGE_BAYS,GARAGE_ELEV} from './homePlans.js';
 import {makeFigure,Crowd,Cars,crowdIdentity} from './people.js';import {CrowdBodies,crowdSpec} from './crowdBodies.js';import {CrowdFar} from './crowdFar.js';import {Health,carComing} from './health.js';
-import {OWN_BODY,loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS,loadGLB,fixPos} from './rigged.js';import {LOOK_IDS,lookId,crewSpec,isCrew} from './crewLook.js';
+import {OWN_BODY,loadAnims,upgradeFigure,attachBody,Residents,CHAR_IDS,loadGLB,fixPos,mine as minePlayed} from './rigged.js';import {LOOK_IDS,lookId,crewSpec,isCrew} from './crewLook.js';
 import {buildOffice,PERSONAS,ORDER,OFFY,OC,drawBoard,JobSim,AVATARS} from './office.js';
 import {buildHome,HX,HZ} from './home.js';
 import {labelSprite,CUT,setLots,setWallMap} from './textures.js';
@@ -1843,13 +1843,13 @@ function padWalk(lx,ly,run,dt,back=false){if(!busy&&doer.cur&&doer.cur.auto)doer
 // Walking into a door takes him through it, nothing to tap (owner, 2026-12-26: "If i walk through the door i should be able to go therough, not get stuck
 // untill i clibl the exit"): out of any building, into the public ones, the tower, and his own home. Somebody else's front door still takes a tap and a knock.
 // Only when he heads AT the door, and not again until he has let go or come away from it, so he never bounces straight back.
-const OPEN_KS={hdoor:1,elev:1,tower:1,venue:1,gelev:1,house:'tarell',pent:'tarell',dion:'dion',steph:'mansion',jackie:'jackie',apt:1,nb:1};let doorT=0,doorAt=-9,doorHeld=false,doorSeen=-9;
+const OPEN_KS={hdoor:1,elev:1,tower:1,venue:1,gelev:1,house:'tarell',pent:'tarell',dion:'dion',steph:'mansion',jackie:'jackie',apt:1,nb:1,sale:1};let doorT=0,doorAt=-9,doorHeld=false,doorSeen=-9;
 const doorPt=it=>it.box&&it.k!=='hdoor'?[(it.box[0]+it.box[3])/2,(it.box[2]+it.box[5])/2]:[it.x,it.z];
 function doorAhead(ux,uz){let best=null,bd=9;for(const it of interactables()){const o=OPEN_KS[it.k];if(!o||it.back)continue;const [x,z]=doorPt(it),dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz);if(d>=bd||d>(it.k==='venue'?3.8:1.9))continue;if(d>1.9&&(world.nav.at(P.x+ux*.45,P.z+uz*.45)||Math.abs(dx*uz-dz*ux)>1.5))continue;   /* a deep doorway stops him short of its door: there it counts once he is right up against it */
-    if(it.k==='nb'?!(it.owned&&it.H.mine):it.k==='apt'?myHomeId()!==it.id:typeof o==='string'&&myHomeId()!==o)continue;
+    if(it.k==='sale'?(myPlace()||{}).kind!==it.key:it.k==='nb'?!(it.owned&&it.H.mine):it.k==='apt'?myHomeId()!==it.id:typeof o==='string'&&myHomeId()!==o)continue;
     if(d>.35&&(dx*ux+dz*uz)/d<.6)continue;const g=it.go;if(g){const gx=x-g[0],gz=z-g[1],l=Math.hypot(gx,gz);if(l>.3&&(gx*ux+gz*uz)/l<.55)continue;}bd=d;best=it;}return best;}
 function walkThrough(ux,uz,dt){if(t-doorSeen>.25)doorHeld=false;doorSeen=t;doorT-=dt;if(doorT>0||busy||dlgOpen||pie.open)return;doorT=.1;const it=doorAhead(ux,uz);if(!it)return;if(doorHeld&&t-doorAt<1.6)return;doorHeld=true;doorAt=t;
-  if(it.k==='hdoor'){if(P.home==='vn'&&venues.open&&venues.open.id==='police'&&jailed())return leaveMenu();playAct(player,'use',.6);leaveHome();}else act(it.k,it);
+  if(it.k==='hdoor'){if(P.home==='vn'&&venues.open&&venues.open.id==='police'&&jailed())return leaveMenu();playAct(player,'use',.6);leaveHome();}else if(it.k==='sale')goInOwn(ownHouse(it.key));else act(it.k,it);
   // the view comes out behind him, so the same key keeps him going the same way
   later(()=>{if(P.act&&P.act.use)P.act=null;cam.yaw=P.yaw+Math.PI;doorAt=t;},700);}
 // S steps him backwards, still facing the way he was (owner, 2026-12-23: "i hope s allows me to walk backward instaed of turning me around").
@@ -1892,7 +1892,7 @@ function buildStep(dt){t+=dt;clock.t=t;gamepad.update(dt);streamT-=dt;if(streamT
 let clockWas='';
 function looseEye(){cam.tx=cam.px;cam.tz=cam.pz;const far=view()==='city'?clamp((Math.hypot(cam.px-P.x,cam.pz-P.z)-60)/160,0,1):0,own=view()!=='city'?floorY():cam.out?groundY(cam.px,cam.pz):P.y;cam.ty=(cam.out||!far?own:lerp(own,Math.max(0,groundY(cam.px,cam.pz)),far))+1+cam.ph;
   const at=areaAt(cam.px,cam.pz),Q=at==='savage'?wild:at==='marches'?quest:null;if(Q&&Q.land&&Q.land.built&&view()==='city'&&!Q.on)Q.land.update(1/60,cam.px,cam.pz,sky.s?sky.s.night:0);}   // near him at his height, far off at the height of the land there
-function step(dt){if(hb&&hb.on)return buildStep(dt);if(pause.on)return void gamepad.update(dt);if(arms)dt=arms.slow(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}hl.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
+function step(dt){minePlayed.fig=player;if(hb&&hb.on)return buildStep(dt);if(pause.on)return void gamepad.update(dt);if(arms)dt=arms.slow(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}hl.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P,area);if(a!==area)setArea(a,busy);split.tick();}HERE.y=P.mode==='city'&&player?player.position.y:0;

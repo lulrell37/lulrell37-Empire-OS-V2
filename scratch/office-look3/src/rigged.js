@@ -81,6 +81,7 @@ const WALK_SPEED=1.6;
 const SIT_FWD=.27;
 
 // One Sims-style person. Same interface as people.js makeFigure (group + userData.setPose) so offices / city code keeps working.
+export const mine={fig:null};   // whoever he plays is always worked out in full
 let URO=0;   // so they don't all move on the same picture
 export class RiggedBody{
   constructor(id,anims,opts={}){this.id=id;this.anims=anims;this.group=new THREE.Group();this.casual=!!opts.casual;
@@ -181,9 +182,13 @@ export class RiggedBody{
     this._tick(m,dt);}
   // somebody far off, or in a place that isn't drawn, moves their limbs less often, by as much as it adds up to (they still travel every picture): past 18 m every other picture, past 40 every
   // third, past 60 or unseen every eighth. A change of what they do shows at once. (2026-12-26, "its still laggy": everybody's walk was worked out in full, the office 70 m up included)
-  _wait(p,dt){const d=this.lastDist,k=(p.moving?1:0)+(p.sit?2:0)+(p.talk?4:0)+(p.act||'')+(p.emote||'')+(p.gesture?'g':'');this._owe=(this._owe||0)+dt;let on=true;for(let q=this.group;q;q=q.parent)if(!q.visible){on=false;break;}
-    const n=this.activeKey==='hi'&&on||d===undefined&&on?1:!on||d>60?8:d>40?3:d>18?2:1;this._nth=(this._nth===undefined?(URO=(URO+1)%8):this._nth)+1;if(n>1&&k===this._did&&this._nth%n)return -1;this._did=k;const t=Math.min(this._owe,.5);this._owe=0;return t;}
-  setPose(p,dt){if(!this.ready||!this.active)return;dt=this._wait(p,dt);if(dt<0)return;const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
+  _wait(p,dt){const d=this.lastDist,k=(p.moving?1:0)+(p.sit?2:0)+(p.talk?4:0)+(p.act||'')+(p.emote||'')+(p.gesture?'g':'');this._owe=(this._owe||0)+dt;let on=true;for(let q=this.group;q;q=q.parent){if(q===mine.fig){const t=this._owe;this._owe=0;this._slow=false;return Math.min(t,.5);}if(!q.visible)on=false;}
+    const n=this.activeKey==='hi'&&on||d===undefined&&on?1:!on||d>60?8:d>40?3:d>18?2:1;this._nth=(this._nth===undefined?(URO=(URO+1)%8):this._nth)+1;if(n>1&&k===this._did&&this._nth%n){this._hold(false);return -1;}this._did=k;this._slow=n>1;const t=Math.min(this._owe,.5);this._owe=0;return t;}
+  // what is laid over a pose afterwards (a hand on a bar, a lean) goes on fresh every picture: while they wait, the pose under it is put back first
+  _hold(keep){const m=this.active;if(!m||!m.root)return;if(!m.held){if(!keep)return;m.held=[];m.root.traverse(o=>{if(o.isBone)m.held.push([o,o.quaternion.clone(),o.position.clone(),o.scale.clone()]);});return;}
+    for(const [o,q,v,s] of m.held)if(keep){q.copy(o.quaternion);v.copy(o.position);s.copy(o.scale);}else{o.quaternion.copy(q);o.position.copy(v);o.scale.copy(s);}}
+  setPose(p,dt){if(!this.ready||!this.active)return;dt=this._wait(p,dt);if(dt<0)return;this._pose(p,dt);if(this._slow)this._hold(true);}
+  _pose(p,dt){const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
     if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
     if(p.sitAct&&ACTS[p.sitAct]&&p.sit&&s.phase==='sit'){this._act(m,p.sitAct,p.actN||0,dt);return;}   // eating at the table: his arms eat, he stays sat
     if(m.upperA){m.upperA.fadeOut(.25);m.upperA=null;}if(m.actKey){m.actKey=null;m.actN=null;}

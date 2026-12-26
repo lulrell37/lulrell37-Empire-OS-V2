@@ -4,7 +4,7 @@ import {launch,pageUrl} from './lib.mjs';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const b=await launch({w:640,h:360,port:9508}),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(5);}},
-  S=g.play&&(typeof g.play==='function'?g.play():g.play),sim=S&&S.sim,settle=async()=>{for(let i=0;i<30;i++){await steps(5,.1);await wait(60);}},dlg=()=>[...document.querySelectorAll('#dlg button')].map(b=>b.textContent),
+  S=g.play&&(typeof g.play==='function'?g.play():g.play),sim=S&&S.sim,settle=async()=>{for(let i=0;i<30;i++){await steps(5,.1);await wait(60);}for(let i=0;i<300&&g.busy;i++){await steps(2,.05);await wait(60);}},dlg=()=>[...document.querySelectorAll('#dlg button')].map(b=>b.textContent),
   tap=async re=>{const q=[...document.querySelectorAll('#dlg button')].find(b=>re.test(b.textContent));if(q)q.click();await steps(6);return !!q;};
   return JSON.stringify(await (async()=>{${js}})());})()`));
 const talk=`const talk=async(k,re)=>{const u=g.venues.open.uses.find(q=>q.use===k);document.getElementById('dlg').innerHTML='';const F=g.venues.open.home;if(F.floor!==u.floor){F.setFloor(u.floor);}P.x=u.go[0];P.z=u.go[1];P.path=null;await steps(4);g.goUse(u);for(let i=0;i<70&&!dlg().length;i++)await steps(5);const o=dlg();if(re)await tap(re);const txt=(document.querySelector('#dlg .txt')||{}).textContent;await tap(/Never mind|Not today|Step back|Thanks|Tiptoe/);await steps(20);return {o,txt};};`;

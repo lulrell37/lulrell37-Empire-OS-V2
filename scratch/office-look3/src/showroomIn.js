@@ -3,11 +3,11 @@
 // floor are the ones he can buy (heroList.js); showroom.js stands them there and sells them. Outsides: tools/city/dealer.py; furniture:
 // tools/interiors/showroom.py (sh…). The front is +z. Checked by test-venues.mjs, played by test-dealer.mjs.
 import {walls} from './neighborPlans.js';import {ClubFloor} from './clubIn.js';import {kit} from './dionIn.js';
-import {HERO_CARS} from './heroList.js';
+import {HERO_CARS} from './heroList.js';import {HERO_GLB} from './heroCatalog.js';
 const PI=Math.PI,E=PI/2;
 class Hall extends ClubFloor{constructor(R){super(R);this.over=[];}hang(k,x,z,d,yaw=0){this.over.push({key:k,x,z,y:-d,yaw});}}
 export const LOTS={motorcars:'exotic',westgatecars:'motors'};
-export const carsAt=venue=>Object.keys(HERO_CARS).filter(k=>HERO_CARS[k].lot===LOTS[venue]);
+export const carsAt=venue=>Object.keys(HERO_CARS).filter(k=>HERO_CARS[k].lot===LOTS[venue]&&HERO_GLB[k]);   // one with no model built yet isn't on the floor (2026-12-26: the turntable stood empty)
 // where each stands, [x, z, yaw (nose)], in the order of the list: the first on the turntable
 export const SPOTS=[[0,1.6,.6,true],[-15.2,5.4,.55],[15.2,5.4,-.55],[-8.1,5.5,.55],[8.1,5.5,-.55],[-15.2,-1.4,.55],[15.2,-1.4,-.55],[-8.1,-1.3,.55],[8.1,-1.3,-.55]];
 const r=(id,name,x0,z0,x1,z1,floor,wall,o={})=>({id,name,x0,z0,x1,z1,floor,wall,crown:false,...o});

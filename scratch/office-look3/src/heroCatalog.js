@@ -18,6 +18,15 @@ export const HERO_GLB={
    [0.3357,-1.3233,0.335,0.8108,0.1145]
   ]
  },
+ "h_eldora": {
+  "url": "assets/models/vehicles/h_eldora.glb",
+  "lod": "assets/models/vehicles/h_eldora_lod.glb",
+  "size": [2.019,1.424,5.88],
+  "axles": [
+   [0.3657,1.8399,0.365,0.87,0.1145],
+   [0.3657,-1.54,0.365,0.8799,0.1145]
+  ]
+ },
  "h_hachi": {
   "url": "assets/models/vehicles/h_hachi.glb",
   "lod": "assets/models/vehicles/h_hachi_lod.glb",
