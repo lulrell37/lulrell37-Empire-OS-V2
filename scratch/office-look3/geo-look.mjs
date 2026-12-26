@@ -1,0 +1,8 @@
+// node geo-look.mjs [place] : model data the page holds, by the area it belongs to, and whether it is up on the graphics chip
+import {launch,pageUrl} from './lib.mjs';const b=await launch({w:640,h:360,port:9594});try{
+for(let i=0;i<3&&!await b.open(pageUrl()+'?q=low&t=11&capture=1&stream=1');i++);
+console.log(await b.ev(`(async()=>{const g=window.__game,w=ms=>new Promise(r=>setTimeout(r,ms));const P=${JSON.stringify(process.argv[2]||'')};if(P){g.travel(P);for(let i=0;i<500&&(g.busy||i<60);i++){g.step(.05);await w(30);}}for(let i=0;i<20;i++){g.step(.03);if(i%4===0)g.render(.03,true);await w(80);}
+const seen=new Set(),A={},N={};g.scene.traverse(o=>{const G=o.geometry;if(!G)return;let vis=true,area='-',top='';for(let p=o;p&&p!==g.scene;p=p.parent){if(!p.visible)vis=false;if(/^area:/.test(p.name))area=p.name;top=p.name||top;}let n=0;for(const a of [...Object.values(G.attributes),G.index,o.instanceMatrix]){if(!a)continue;const arr=a.data?a.data.array:a.array;if(!arr||seen.has(arr.buffer))continue;seen.add(arr.buffer);n+=arr.buffer.byteLength;}
+const k=area+(vis?' shown':' hidden');A[k]=(A[k]||0)+n/1e6;let q=o;while(q&&!q.name)q=q.parent;const z=k+' | '+(q?q.name:'').replace(/[-_@:].*/,'')+' < '+top.slice(0,24);N[z]=(N[z]||0)+n/1e6;});
+const S=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);return 'area '+g.area+' page '+(performance.memory.usedJSHeapSize/1e6|0)+' chip '+JSON.stringify(g.renderer.info.memory)+'\\n'+S(A).map(([k,v])=>v.toFixed(1)+' '+k).join('\\n')+'\\n---\\n'+S(N).slice(0,45).map(([k,v])=>v.toFixed(1)+' '+k).join('\\n');})()`));
+}catch(e){console.log('ERR',String(e).slice(0,400));}finally{b.close();}

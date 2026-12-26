@@ -5,13 +5,14 @@
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {url,manager} from './stream.js';
 const q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
-const WANT=q.get('ktx')==='1'||(q.get('ktx')!=='0'&&q.get('q')!=='low');
+const ONLY=q.get('ktx')==='sim';   // the test page: only what people wear, so the build machine can hold it
+const WANT=ONLY||q.get('ktx')==='1'||(q.get('ktx')!=='0'&&q.get('q')!=='low');
 let loader=null,chip=null;export const ktxStats={loads:0,failed:0,on:false};
 export function startKtx(renderer,force=false){chip=renderer;if(loader||!(WANT||force)||!url('assets/basis/basis_transcoder.js'))return false;
   const l=new KTX2Loader(manager).setTranscoderPath('assets/basis/').detectSupport(renderer),c=l.workerConfig;
   if(!(c.astcSupported||c.bptcSupported||c.etc2Supported)){l.dispose();return false;}
   l.setWorkerLimit(Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)>>1)));loader=l;return ktxStats.on=true;}
-const path=k=>k&&url(k+'@ktx');
+const path=k=>k&&(!ONLY||k.startsWith('assets/sim'))&&url(k+'@ktx');
 // put a picture on the graphics chip now, before what wears it is shown. The page's copy of a photo is let go 12 s after nobody drew it, and fetching it back takes a moment: a wall can
 // be dull grey that long, a person can't (2026-12-26: A.R.A. stood there pale for a blink)
 export const onChip=t=>{const q=chip&&chip.properties.get(t);return !!(q&&q.__webglTexture&&q.__version===t.version);};
@@ -22,7 +23,7 @@ export const hasKtx=k=>!!(loader&&path(k));
 // the chip; a photo that was let go answers no, is fetched again from the browser's own cache, and goes up a moment later.
 export const lean={dropped:0,back:0,mb:0};
 class Photo{constructor(w,h,ask){this.width=w;this.height=h;this.ask=ask;}get complete(){const ok=this.ask();owed=!ok;return ok;}}
-function need(d){if(!d.gone)return true;if(!d.busy)d.busy=loader.loadAsync(d.u).then(t=>{d.mipmaps.forEach((m,i)=>{m.data=t.mipmaps[i].data;});d.gone=false;d.at=0;lean.back++;}).catch(e=>{console.warn('photo did not come back',d.u,e&&e.message);}).finally(()=>{d.busy=null;});return false;}
+function need(d){if(!d.gone)return true;if(!d.busy)d.busy=loader.loadAsync(d.u).then(t=>{d.mipmaps.forEach((m,i)=>{m.data=t.mipmaps[i+(d.skip||0)].data;});d.gone=false;d.at=0;lean.back++;}).catch(e=>{console.warn('photo did not come back',d.u,e&&e.message);}).finally(()=>{d.busy=null;});return false;}
 // ...and what is drawn for that moment. A picture that isn't on the chip yet is read as plain black: black colour and roughness 0, a black mirror (seen on the clubs' walls).
 // It reads as a dull mid grey instead (see-through where the material is), until the real one is up. `complete` is asked right before the empty slot is bound.
 let owed=false;
@@ -37,7 +38,7 @@ function dropBitmap(s){const im=s.data,w=im.width,h=im.height;let busy=false;s.d
 const isBitmap=typeof ImageBitmap!=='undefined'?x=>x instanceof ImageBitmap:()=>false;
 // now and then: whatever has been on the chip for a few seconds lets its copy go
 export function sweepPhotos(renderer,scene,now=performance.now()){const P=renderer.properties,seen=new Set();
-  scene.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M]){if(seen.has(m))continue;seen.add(m);for(const k in m){const t=m[k];if(!t||!t.isTexture)continue;const d=t.photo,s=t.source;if(!d&&!(s&&s.again))continue;const q=P.get(t);
+  scene.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M]){if(seen.has(m))continue;seen.add(m);for(const k in m){const t=m[k];if(!t||!t.isTexture)continue;const d=t.photo,s=t.source;if(d&&d.keep)continue;if(!d&&!(s&&s.again))continue;const q=P.get(t);
       // one that is not on the chip is in a room or a place nobody is looking at: 12 s of that and it goes too (it comes when it is first drawn)
       const up=q.__webglTexture&&q.__version===t.version,wait=up?3000:12000;if(d&&d.up!==up||!d&&s.on!==up){if(d){d.up=up;d.at=now;}else{s.on=up;s.up=now;}continue;}
       if(d){if(!d.gone){if(!d.at)d.at=now;else if(now-d.at>wait){let n=0;for(const x of d.mipmaps){n+=x.data?x.data.byteLength:0;x.data=null;}d.gone=true;lean.dropped++;lean.mb+=n/1e6;}}}

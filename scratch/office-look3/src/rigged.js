@@ -81,6 +81,7 @@ const WALK_SPEED=1.6;
 const SIT_FWD=.27;
 
 // One Sims-style person. Same interface as people.js makeFigure (group + userData.setPose) so offices / city code keeps working.
+let URO=0;   // so they don't all move on the same picture
 export class RiggedBody{
   constructor(id,anims,opts={}){this.id=id;this.anims=anims;this.group=new THREE.Group();this.casual=!!opts.casual;
     this.models={};this.active=null;this.state={sit:false,phase:'stand',clip:null,hold:0};this.wantHi=false;this.hiLoading=false;this.ready=false;this.face=new Face();}
@@ -178,7 +179,11 @@ export class RiggedBody{
       const a=m.mixer.clipAction(base);a.reset();a.setLoop(spec.loop?THREE.LoopRepeat:THREE.LoopOnce,spec.loop?Infinity:1);a.clampWhenFinished=true;a.timeScale=1;
       if(m.cur&&m.cur!==a){a.fadeIn(.25).play();m.cur.fadeOut(.25);}else a.play();m.cur=a;m.curName='act:'+key;m.curLoop=!!spec.loop;m.curScale=1;}
     this._tick(m,dt);}
-  setPose(p,dt){if(!this.ready||!this.active)return;const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
+  // somebody far off, or in a place that isn't drawn, moves their limbs less often, by as much as it adds up to (they still travel every picture): past 18 m every other picture, past 40 every
+  // third, past 60 or unseen every eighth. A change of what they do shows at once. (2026-12-26, "its still laggy": everybody's walk was worked out in full, the office 70 m up included)
+  _wait(p,dt){const d=this.lastDist,k=(p.moving?1:0)+(p.sit?2:0)+(p.talk?4:0)+(p.act||'')+(p.emote||'')+(p.gesture?'g':'');this._owe=(this._owe||0)+dt;let on=true;for(let q=this.group;q;q=q.parent)if(!q.visible){on=false;break;}
+    const n=this.activeKey==='hi'&&on||d===undefined&&on?1:!on||d>60?8:d>40?3:d>18?2:1;this._nth=(this._nth===undefined?(URO=(URO+1)%8):this._nth)+1;if(n>1&&k===this._did&&this._nth%n)return -1;this._did=k;const t=Math.min(this._owe,.5);this._owe=0;return t;}
+  setPose(p,dt){if(!this.ready||!this.active)return;dt=this._wait(p,dt);if(dt<0)return;const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
     if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
     if(p.sitAct&&ACTS[p.sitAct]&&p.sit&&s.phase==='sit'){this._act(m,p.sitAct,p.actN||0,dt);return;}   // eating at the table: his arms eat, he stays sat
     if(m.upperA){m.upperA.fadeOut(.25);m.upperA=null;}if(m.actKey){m.actKey=null;m.actN=null;}

@@ -1,7 +1,7 @@
 // The new people in the game (owner, 2026-12-26: "I need real characters… GTa 6 level realism", "1 male and female base… every new character starts from there"). humanMesh.js works out
 // the body for any shape; here it gets the game's skeleton, its skin, eyes, hair and clothes, and the soft parts that follow through (women only, adults only).
 import {cullBody} from './bodyCull.js';
-import {simTex,readable} from './simTex.js';
+import {simTex,readable} from './simTex.js';import {live,gone} from './nearPics.js';
 import * as THREE from 'three';
 import {fetchBuf,url} from './stream.js';
 import {readShapes} from './shapeKit.js';
@@ -170,7 +170,7 @@ const breath=()=>ch?new Promise(r=>{wait.push(r);ch.port2.postMessage(0);}):Prom
 export const give=id=>/boot|shoe|flat|bootie|hat|fedora|sneaker/.test(id)?0:/suit|jacket/.test(id)?.62:/jean|denim/.test(id)?.7:/sweater|wool|kimono|harem/.test(id)?.8:/fitted|crop|tank|tee|t-shirt|camisole|legging|tube|halter|bodice/.test(id)?.95:.88;
 export class Human{
   // look: {sex:'m'|'f', shape:{…}, skin:'#…', eyes, hair:{id,color}, brows, clothes:{…}, face:{…}}. detail 1 = close up (smoothed), 0 = far
-  constructor(H,look,{detail=1}={}){this.H=H;this.look=look;this.L=detail;this.root=new THREE.Group();this.root.name='human';const arm=this.arm=new THREE.Group();arm.name='Armature';this.root.add(arm);this.B={};
+  constructor(H,look,{detail=1}={}){live(this);this.H=H;this.look=look;this.L=detail;this.root=new THREE.Group();this.root.name='human';const arm=this.arm=new THREE.Group();arm.name='Armature';this.root.add(arm);this.B={};
     this.bones=H.order.map(n=>{const b=new THREE.Bone();b.name=n;b.quaternion.fromArray(H.sk[n].r);this.B[n]=b;return b;});H.order.forEach(n=>(this.B[H.sk[n].p]||arm).add(this.B[n]));this.own=[];this.worn={};this.so=H.sex==='f'&&look.adult!==false&&detail?{value:SOFT_KEYS.map(()=>new THREE.Vector3()),leg:{value:0}}:null;this.skel=new THREE.Skeleton(this.bones,this.bones.map(()=>new THREE.Matrix4()));}
   marks(){if(this._mk)return this._mk;const H=this.H,X=H.A.rest,j=n=>H.mean(X,H.B[H.name[n]].h),hip=j('upperleg01.L')[1];let cr=0;/* the lowest point between the legs */{let lo=1e9;for(let i=0;i<NB;i++)if(Math.abs(X[i*3])<.004&&X[i*3+1]>hip-.25&&X[i*3+1]<hip+.05)lo=Math.min(lo,X[i*3+1]);cr=lo;}
     return this._mk={hip:hip,crotch:cr,waist:j('spine04')[1]+.02,chest:H.sex==='f'?j('breast.L')[1]-.02:j('spine02')[1]+.02,shoulder:j('upperarm01.L')[1],knee:j('lowerleg01.L')[1],ankle:j('foot.L')[1],f:H.sex==='f'?1:0};}
@@ -334,7 +334,7 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
     this._so={key,of:k2,L};return L;}
   lowest(){let y=Infinity;for(const [b,p] of this.soles()){const e=b.matrixWorld.elements;y=Math.min(y,e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13]);}return y;}
   tick(dt){this.shoulders();if(!this.soft)return;this.soft.update(dt);SOFT_KEYS.forEach((k,i)=>{const v=this.soft.get(k);if(v)this.so.value[i].copy(v);});}
-  dispose(){this.dead=true;for(const m of this.own){m.geometry.dispose();m.material.dispose();}this.own=[];}
+  dispose(){this.dead=true;gone(this);for(const m of this.own){m.geometry.dispose();m.material.dispose();}this.own=[];}
 }
 // people sculpted by hand (A.R.A., A.T.L.A.S.): their own points and their own skin, on the same body as everybody
 export const PEOPLE={ara:{sex:'f'},atlas:{sex:'f'}};

@@ -175,15 +175,15 @@ export class Merge{
   key(s){const p=s.isInstancedMesh?null:look(s.material);s.userData.mgP=!!p;return [p||s.material.uuid,!!s.instanceColor,s.castShadow,s.receiveShadow,s.userData.areaFixed||'',s.geometry.userData.mgL||(s.geometry.userData.mgL=layout(s.geometry))].join('|');}
   ok(m){return m.isInstancedMesh&&m.geometry.index&&!m.userData.noMerge&&!Array.isArray(m.material)&&!m.customDepthMaterial&&!m.morphTexture&&m.renderOrder===0&&!this.failed.has(m);}
   // look for pieces that have come or gone (4 times a second), then keep every batch in step with its pieces (each frame)
-  tick(dt=.016,cam=null){if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.t<=0){this.t=.25;this.scan();}
+  tick(dt=.016,cam=null){if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.t<=0){this.scan();this.t=this.new0?.25:.7;}
     for(const b of this.by.values())this.safe(b,()=>b.sync(cam));}
   scan(){const seen=new Set();for(const g of this.groups)g.traverse(m=>{if(this.ok(m))seen.add(m);});
     const lots=new Map();for(const g of this.loose)for(const m of this.split(g))this.parts(m);
     for(const g of this.loose)g.traverse(m=>{if(!this.okLoose(m))return;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;return;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);});   // one whose material was swapped starts again
     for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
     for(const b of this.by.values())for(const s of b.src)if(!seen.has(s))b.take(s);
-    const grow=new Set();
-    for(const s of seen){if(s.userData.mg)continue;const key=this.key(s);
+    const grow=new Set();this.new0=false;
+    for(const s of seen){if(s.userData.mg)continue;this.new0=true;const key=this.key(s);
       let b=this.by.get(key);if(!b){this.by.set(key,b=new Batch(this.scene,key,s));
         // a material never drawn as a batch before: its shader is built in the background and the batch stays hidden until it's ready
         // (a few frames) instead of the picture freezing while the phone builds it at first sight (owner, 2026-12-19: "still laggy")

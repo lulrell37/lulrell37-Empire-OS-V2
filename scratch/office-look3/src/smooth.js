@@ -4,7 +4,7 @@
 //   moving: aims for 40+ pictures a second, never under MIN_MOVE; still: full sharpness unless even that falls under ~16 a second
 //   (then touches would feel stuck), never under MIN_STILL. What it learns is remembered for the next visit.
 // If drawing smaller doesn't make it faster, the pictures aren't what is slow: it goes back to sharp instead of blurring for nothing.
-export const STEPS=[1,.9,.8,.7,.6,.5],MOVE_MS=25,STILL_MS=62,UP_MS=19,CALM=.6;
+export const STEPS=[1,.9,.8,.7,.6,.5],MOVE_MS=25,STILL_MS=62,UP_MS=19,CALM=2.5;
 const snap=(k,lo)=>{let b=lo;for(const s of STEPS)if(s<=k+.001&&s>=lo){b=s;break;}return b;};
 export class Smooth{
   constructor({ratio=1,saved=null}={}){
