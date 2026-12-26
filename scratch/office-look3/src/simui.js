@@ -56,7 +56,7 @@ export class SimUI {
     if (this.tab === 'family' && !this.sel) this.lines(bd);
   }
   say(r) { if (r && r.text) this.toast(r.text, 4200); this.draw(); return r; }
-  head() { const s = this.sim, me = s.person(s.me); return `<div class="note">Playing <b>${esc(me ? me.name : s.me)}</b> · ${esc(s.stage(s.me).label)}, ${s.years(s.me)} · 💵 ${usd(s.cash())} Empire City dollars (the game's own money; your real pocket and bank are never spent)</div>`; }
+  head() { const s = this.sim, me = s.person(s.me); return `<div class="note">Playing <b>${esc(me ? me.name : s.me)}</b> · ${esc(s.stage(s.me).label)}, ${s.years(s.me)} · 👛 ${usd(s.pocket())} on you · 🏦 ${usd(s.bank())} in the bank</div>`; }
 
   // ---------------- family tree
   t_family() {
@@ -112,7 +112,7 @@ export class SimUI {
     const by = new Map(); for (const e of this.cast()) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
     return `<h3>People you've played</h3><div class="hh" id="hhPlayed">${played.length ? played.map((id) => { const p = s.person(id), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null; return row(id, p.name, s.householdName(p.home) === 'Household' ? '' : s.householdName(p.home), pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`); }).join('') : '<div class="note">Nobody yet but you.</div>'}</div>` +
       `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
-      [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
+      [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' || k === 'People you made' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
   }
   redrawSoon() { clearTimeout(this._pt); this._pt = setTimeout(() => { const a = document.activeElement; if (this.tab === 'house' && this.$.style.display !== 'none' && !(a && this.$.contains(a) && /INPUT|SELECT/.test(a.tagName))) this.draw(); }, 250); }
   // typing a name: only the ones it fits, their group opened
@@ -215,7 +215,7 @@ export class SimUI {
     const word = cr >= 760 ? 'Excellent' : cr >= 700 ? 'Good' : cr >= 640 ? 'Fair' : cr >= 580 ? 'Poor' : 'Very poor';
     const loans = d.loans.map((l) => `<div class="card">💳 <b>${esc(LOANS[l.kind].label)}</b>: $${l.balance}${l.missed ? ` <span style="color:#ff8a7a">· ${l.missed} missed</span>` : ''}<div class="note">${(LOANS[l.kind].rate * 100).toFixed(1)}% a day · minimum ${Math.round(LOANS[l.kind].min * 100)}% (at least $${LOANS[l.kind].floor}) taken from cash each day</div>
       <button class="a" data-do="repay" data-v="${l.id}|100">Pay $100</button> <button class="a" data-do="repay" data-v="${l.id}|all">Pay it all</button></div>`).join('');
-    return this.head() + `<h3>💳 Money & Debt</h3><div class="row"><span>Cash $${s.cash(s.me)}</span></div><div class="row"><span>Owed $${tot}</span></div>
+    return this.head() + `<h3>💳 Money & Debt</h3><div class="row"><span>👛 Pocket ${usd(s.pocket())}</span><span><button class="a" data-do="bankIn" data-v="1">Put in the bank</button></span></div><div class="row"><span>🏦 Bank ${usd(s.bank())}</span><span><button class="a" data-do="bankOut" data-v="1">Take out</button></span></div><div class="row"><span>How much</span><input id="mvAmt" type="number" min="1" value="100" style="width:110px"></div><div class="row"><span>Owed $${tot}</span></div>
       <div class="row"><span>Credit score ${cr} · ${word}</span>${meter((cr - 300) / 5.5, cr >= 640 ? '#7ce0a0' : cr >= 580 ? '#ffd24a' : '#ff8a7a')}</div>` +
       (loans || '<div class="note">No debt. Bills you can\'t cover go on the credit card while it has room.</div>') +
       `<h3 style="margin-top:14px">Borrow</h3><div class="card"><select id="loanKind">${Object.entries(LOANS).map(([k, L]) => `<option value="${k}">${esc(L.label)} (up to $${s.loanRoom(s.me, k)})</option>`).join('')}</select>
@@ -269,6 +269,7 @@ export class SimUI {
         if (!r.ok) return this.say({ text: r.why });
         return this.say({ text: `${s.name(r.id)} joined ${s.householdName(r.home)}.` + (s.canPlay(r.id) ? ' Tap ▶ Play to play as them.' : '') });
       }
+      case 'bankIn': case 'bankOut': return this.say(s.moveMoney(k === 'bankIn' ? 'in' : 'out', (this.$.querySelector('#mvAmt') || {}).value));
       case 'back': this.sel = null; return this.draw();
       case 'cake': return this.say({ text: s.ageUp(v) }, s.save());
       case 'raise': { const [id, what] = v.split('|'); return this.say(s.raise(id, what)); }

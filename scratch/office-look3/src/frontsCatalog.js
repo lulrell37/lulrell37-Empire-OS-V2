@@ -2836,6 +2836,23 @@ export const FRONTS_GLB={
   },
   "tris": 12818
  },
+ "es_board_c": {
+  "url": "assets/models/fronts/es_board_c.glb",
+  "lod": "assets/models/fronts/es_board_c_lod.glb",
+  "size": [
+   5.23,
+   11.927,
+   14.525
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 13780
+ },
  "es_brick2a": {
   "url": "assets/models/fronts/es_brick2a.glb",
   "lod": "assets/models/fronts/es_brick2a_lod.glb",
@@ -3108,6 +3125,23 @@ export const FRONTS_GLB={
   },
   "tris": 63284
  },
+ "es_mattress": {
+  "url": "assets/models/fronts/es_mattress.glb",
+  "lod": "assets/models/fronts/es_mattress_lod.glb",
+  "size": [
+   3.424,
+   1.889,
+   0.887
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 10912
+ },
  "es_metro": {
   "url": "assets/models/fronts/es_metro.glb",
   "lod": "assets/models/fronts/es_metro_lod.glb",
@@ -3282,9 +3316,9 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/es_rec.glb",
   "lod": "assets/models/fronts/es_rec_lod.glb",
   "size": [
-   26.19,
+   26.2,
    9.78,
-   30.03
+   30.186
   ],
   "anchors": {
    "origin": [
@@ -3293,7 +3327,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 48428
+  "tris": 51780
  },
  "es_sale": {
   "url": "assets/models/fronts/es_sale.glb",
@@ -3345,6 +3379,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 1656
+ },
+ "es_shoes": {
+  "url": "assets/models/fronts/es_shoes.glb",
+  "lod": "assets/models/fronts/es_shoes_lod.glb",
+  "size": [
+   0.294,
+   0.703,
+   0.321
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8008
+ },
+ "es_sofa": {
+  "url": "assets/models/fronts/es_sofa.glb",
+  "lod": "assets/models/fronts/es_sofa_lod.glb",
+  "size": [
+   2.04,
+   0.859,
+   1.499
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19440
  },
  "es_stoop": {
   "url": "assets/models/fronts/es_stoop.glb",

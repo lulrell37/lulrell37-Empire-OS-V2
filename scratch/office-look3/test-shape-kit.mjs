@@ -13,6 +13,9 @@ for(const [k,[q,d]] of Object.entries(spots)){const i=nearest(...q),t=performanc
   ok(along>.7&&along<1.25&&side<.45&&ms<60,`${k}: ${(along*100).toFixed(0)}% of the pull, ${(side*100).toFixed(0)}% sideways, ${Object.keys(W).length} shapes, ${ms.toFixed(0)} ms`);}
 {const i=nearest(.045,at[1]+.005,at[2]-.035),W=K.pull({},i,[.003,0,.003]);ok(Object.keys(W).filter(k=>/\/l-/.test(k)).every(k=>Math.abs(W[k]-(W[twin(k)]||0))<1e-9),'both sides move together');const X=K.pull({},i,[.003,0,.003],{mirror:false});ok(Object.keys(X).some(k=>twin(k)&&Math.abs(X[k]-(X[twin(k)]||0))>.01),'or one side alone');}
 K.waistLine(base);
+{ // belly width: wider or narrower at the belly only, the same on both sides, never forward
+  for(const w of [3,-1.6]){K.apply(base,{'stomach/belly-width':w},out);let a=0,f=0,far=0,L=0,R=0;for(let i=0;i<n;i++){const y=base[i*3+1],d=out[i*3]-base[i*3];f=Math.max(f,Math.abs(out[i*3+2]-base[i*3+2]),Math.abs(out[i*3+1]-base[i*3+1]));if(y>.38||y<-.02)far=Math.max(far,Math.abs(d));if(base[i*3]>0)L=Math.max(L,Math.abs(d));else R=Math.max(R,Math.abs(d));}
+    ok(L>.025&&Math.abs(L-R)<.002&&f<1e-6&&far<.001,`belly ${w>0?'wider':'narrower'}: ${(L*1000).toFixed(0)} mm each side, forward ${(f*1000).toFixed(1)}, ribs and hips ${(far*1000).toFixed(1)} mm`);}}
 { // waist height moves the waist, never the ribs, chest, head or hips
   const mv=(w,lo,hi)=>{K.apply(base,{'torso/waist-line':w},out);let u=0,m=0,c=0;for(let i=0;i<n;i++){const y=base[i*3+1];if(y<lo||y>hi||Math.abs(base[i*3])>.18)continue;const d=[0,1,2].map(k=>out[i*3+k]-base[i*3+k]);u+=d[1];c++;m=Math.max(m,Math.hypot(...d));}return {up:u/c*1000,most:m*1000};};
   for(const w of [2,-2]){const r=mv(w,.415,.9),q=mv(w,.22,.26),h=mv(w,-.9,.02);ok(r.most<1&&h.most<3&&Math.sign(q.up)===Math.sign(w)&&Math.abs(q.up)>40,`waist ${w>0?'up':'down'}: the waist ${q.up.toFixed(0)} mm, bust, shoulders and head ${r.most.toFixed(1)} mm, hips ${h.most.toFixed(1)} mm`);

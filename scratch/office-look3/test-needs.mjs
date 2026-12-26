@@ -9,9 +9,9 @@ const mk=()=>{const toasts=[],ev=[];const l=new Life({get:async()=>null,put:asyn
 {const {l,ev}=mk();const n=l.me.needs;n.energy=0;l.consequences(l.s.player,.1);ok(ev.some(e=>e[0]==='passout')&&n.energy===30,'energy at empty: passes out, wakes with 30');}
 {const {l,ev}=mk();const n=l.me.needs;n.hunger=0;l.consequences(l.s.player,2);ok(!ev.length,'hungry for 2 h at empty: nothing yet');
   l.consequences(l.s.player,2.1);ok(ev.some(e=>e[0]==='faint')&&n.hunger===20,'4 h at empty: faints, a little hunger back');
-  n.hunger=0;l.consequences(l.s.player,4.1);n.hunger=0;const bank=l.s.money?.bank||0;l.consequences(l.s.player,4.1);
+  n.hunger=0;l.consequences(l.s.player,4.1);n.hunger=0;let billed=0;l.bill=(id,n)=>billed+=n;l.consequences(l.s.player,4.1);
   ok(ev.filter(e=>e[0]==='faint').length===2&&ev.some(e=>e[0]==='hospital'),'third faint in a day: the hospital');
-  ok(l.s.money?(l.s.money.bank===bank-400):true,'hospital bill charged');}
+  ok(billed===400,'hospital bill charged');}
 {const {l,ev}=mk();const n=l.me.needs;n.hunger=0;l.consequences(l.s.player,3);n.hunger=50;l.consequences(l.s.player,.1);n.hunger=0;l.consequences(l.s.player,3);
   ok(!ev.length,'eating in between resets the clock');}
 {const {l,ev}=mk();const n=l.me.needs;n.hygiene=0;l.consequences(l.s.player,.1);l.consequences(l.s.player,.1);
@@ -22,4 +22,5 @@ const mk=()=>{const toasts=[],ev=[];const l=new Life({get:async()=>null,put:asyn
   n.fun=50;l.consequences(l.s.player,.1);ok(!l.refusesWork(),'some fun and he works again');}
 {const {l,ev}=mk();const n=l.me.needs;n.social=0;l.consequences(l.s.player,12.1);ok(ev.some(e=>e[0]==='isolated'),'alone 12 h: so alone');}
 {const {l,ev}=mk();l.lastHour=10;for(const k of Object.keys(l.me.needs))l.me.needs[k]=100;l.me.needs.bladder=.5;l.tick(11,1);ok(ev.some(e=>e[0]==='accident'),'the hourly tick runs them');}
+{const {l}=mk();const n=l.me.needs;n.hygiene=0;n.fun=0;l.consequences(l.s.player,4.1);l.top('hygiene');l.top('fun');ok(n.hygiene===100&&n.fun===100&&!l.refusesWork()&&!l.socialPenalty()&&!l.me.moodlets.some(m=>m.k==='reeking'||m.k==='meltdown'),'a tapped need is full, and what being empty did is gone');ok(!l.top('nope'),'only real needs');}
 console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

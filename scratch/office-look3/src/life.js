@@ -223,7 +223,7 @@ export class Life {
     if (z.hunger >= 4) {
       z.hunger = 0; n.hunger = 20; n.energy = Math.max(0, n.energy - 15);
       const day = Math.floor(Date.now() / 864e5); c.faints = c.faintDay === day ? (c.faints || 0) + 1 : 1; c.faintDay = day;
-      if (c.faints >= 3) { c.faints = 0; n.hunger = 70; n.energy = 60; if (id === this.s.player && this.s.money) this.s.money.bank = Math.round((this.s.money.bank || 0) - 400);
+      if (c.faints >= 3) { c.faints = 0; n.hunger = 70; n.energy = 60; if (this.bill) this.bill(id, 400, 'the hospital bill');
         hit('hospital', 'hospital', 'collapsed and was rushed to the hospital. $400 bill.'); }
       else hit('faint', 'fainted', 'fainted from hunger. Eat something now.');
     }
@@ -243,6 +243,14 @@ export class Life {
     warn('bladder', 'needs the bathroom.'); warn('hunger', 'is hungry. Find a kitchen or a food stand.'); warn('energy', 'is exhausted. Bed, couch or coffee.');
     warn('hygiene', 'needs a shower.'); warn('fun', 'is bored.'); warn('social', 'is lonely. Talk to someone (in person or on the phone).');
   }
+  // he taps a need and it is full (owner, 2026-12-26: "if i click a need it should auto go to full"); what being empty did to him goes with it
+  top(k, who) {
+    const c = who ? this.s.chars[who] : this.me; if (!c || !c.needs || !NEEDS.some((n) => n.k === k)) return false;
+    c.needs[k] = 100; if (c.empty) c.empty[k] = 0; if (k === 'fun') c.refuseWork = false;
+    const gone = { hygiene: ['reeking', 'peed'], hunger: ['fainted'], energy: ['passedout'], fun: ['meltdown'], social: ['isolated'] }[k];
+    if (gone) c.moodlets = (c.moodlets || []).filter((m) => !gone.includes(m.k));
+    this.touch(); this.save(); return true;
+  }
   fill(changes, moodlet, who) {
     const c = who ? this.s.chars[who] : this.me;
     for (const [k, v] of Object.entries(changes || {})) c.needs[k] = clamp((c.needs[k] || 0) + v, 0, 100);
@@ -251,7 +259,7 @@ export class Life {
   }
   // health.js: hurt at 0 hp = rushed to the hospital (Empire General), with the bill; he comes back at 60
   hospitalize(why) {
-    const c = this.me; if (!c) return; c.hp = 60; if (this.s.money) this.s.money.bank = Math.round((this.s.money.bank || 0) - 1200);
+    const c = this.me; if (!c) return; c.hp = 60; if (this.bill) this.bill(this.s.player, 1200, 'the hospital bill');
     this.addMoodlet('hospital'); this.toast(`${this.who.name} ${why || 'was rushed to the hospital'}. $1,200 hospital bill.`, 5000);
     if (this.onNeed) this.onNeed('hospital', this.s.player); this.save();
   }

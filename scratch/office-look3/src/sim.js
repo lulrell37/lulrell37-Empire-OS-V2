@@ -4,8 +4,9 @@
 // Stephanie is Joanne's daughter."). Pure data and rules, no three.js and no DOM, so node tests run it as is
 // (node server/scripts/test-city-life-sim.js). Everything lives in life.s.sim, part of the one game save.
 //
-// MONEY RULE: life.s.money is his real pocket and bank (he or A.R.A. / A.T.L.A.S. sets it). Nothing here ever reads it to
-// pay or writes it. Jobs, crime, houses and cars use `cash`: Empire City dollars, the game's own money, per character.
+// MONEY (owner, 2026-12-26: "there should be only 2 money option and they are both for in game. forget taht oter rule"): everyone has
+// pocket cash (s.cash) and a bank account (s.bank), Empire City dollars, and the game spends both: cash first, then the bank card. The
+// household he makes shares one purse (acct). life.s.money (the real-life numbers he typed before) moved in once and isn't used again.
 
 import {PROPERTIES} from './eastsidePlan.js';
 import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
@@ -190,7 +191,7 @@ export const ASPIRATIONS = {
   career: { name: 'Top of the Ladder', icon: '💼', reward: 'Workaholic: +25% pay',
     steps: [['job', 'Get a job'], ['shift5', 'Work 5 shifts'], ['promo1', 'Get promoted'], ['top', 'Reach the top level']] },
   wealth: { name: 'Mansion Baron', icon: '💰', reward: 'Investor: +10% on property income',
-    steps: [['k10', 'Have $10,000 Empire City dollars'], ['own', 'Own a property'], ['k100', 'Have $100,000'], ['estate', 'Own an estate']] },
+    steps: [['k10', 'Have $10,000'], ['own', 'Own a property'], ['k100', 'Have $100,000'], ['estate', 'Own an estate']] },
   street: { name: 'Street Empire', icon: '🌃', reward: 'Kingpin: less heat from every job',
     steps: [['first', 'Pull off a street job'], ['rep25', 'Street rep 25'], ['rep60', 'Street rep 60'], ['clean', 'Make $20,000 on the street'], ['boss', 'Street rep 100']] },
   hero: { name: "Gotham's Finest", icon: '🦇', reward: 'Vigilante: patrols pay double hero points',
@@ -257,7 +258,7 @@ export function blankSim(now = Date.now()) {
   for (const [a, b, st] of CANON_BONDS) bonds[key2(a, b)] = { stage: st, since: now, livesTogether: true, canon: true };
   return {
     v: 1, canonV: CANON_V, households: {}, settings: { aging: 'manual', speed: 'normal' }, people, bonds, pregnancies: [],
-    cash: { tarell: 500, dion: 500 }, jobs: {}, street: {}, hero: {}, goals: { tarell: { asp: 'family', done: {}, points: 0 }, dion: { asp: 'family', done: {}, points: 0 } },
+    cash: { tarell: 500, dion: 500 }, bank: {}, jobs: {}, street: {}, hero: {}, goals: { tarell: { asp: 'family', done: {}, points: 0 }, dion: { asp: 'family', done: {}, points: 0 } },
     study: { stephanie: { major: null, done: 0, right: 0, asked: 0, day: null, today: 0, prep: 0, ready: false, degrees: [{ major: 'science', grade: 'A', level: 'Doctorate', at: 0 }], hall: null, room: null } },
     stats: {}, property: [], garage: {}, cars: { tarell: { model: 'sedan', parked: null }, dion: { model: 'suv', parked: null } }, log: [], lastTick: now,
   };
@@ -275,7 +276,7 @@ export function ensureSim(s, now = Date.now()) {
   const b = blankSim(now);
   if (!s || typeof s !== 'object' || Array.isArray(s)) return b;
   const out = { ...b, ...s };
-  for (const k of ['settings', 'cash', 'jobs', 'street', 'hero', 'goals', 'stats', 'cars', 'garage', 'debt']) out[k] = { ...b[k], ...(s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) ? s[k] : {}) };
+  for (const k of ['settings', 'cash', 'bank', 'jobs', 'street', 'hero', 'goals', 'stats', 'cars', 'garage', 'debt']) out[k] = { ...b[k], ...(s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) ? s[k] : {}) };
   out.people = { ...(s.people && typeof s.people === 'object' ? s.people : {}) };
   for (const [id, p] of Object.entries(b.people)) if (!out.people[id] || typeof out.people[id] !== 'object') out.people[id] = p;
   for (const p of Object.values(out.people)) { if (!STAGE_IDS.includes(p.stage)) p.stage = 'adult'; p.parents = Array.isArray(p.parents) ? p.parents : []; p.skills = p.skills && typeof p.skills === 'object' ? p.skills : {}; }
@@ -329,10 +330,10 @@ export function mergeSim(a, b) {
 export class Sim {
   constructor(life, opts = {}) {
     this.life = life; this.now = opts.now || (() => Date.now()); this.rand = opts.rand || Math.random; this.listeners = new Set();
-    this.s = life.s.sim = ensureSim(life.s.sim, this.now());
+    this.s = life.s.sim = ensureSim(life.s.sim, this.now()); this.realMoneyIn(); life.bill = (who, n, what) => { if (!this.charge(who, n, what)) this.pay(who, -Math.min(n, Math.max(0, this.cash(who)))); };
   }
   // after life.load() replaced life.s
-  reload() { this.s = this.life.s.sim = ensureSim(this.life.s.sim, this.now()); this.emit(); }
+  reload() { this.s = this.life.s.sim = ensureSim(this.life.s.sim, this.now()); this.realMoneyIn(); this.emit(); }
   on(f) { this.listeners.add(f); return () => this.listeners.delete(f); }
   emit() { for (const f of this.listeners) { try { f(this); } catch (e) {} } }
   save() { this.s.lastTick = this.now(); this.life.touch(); this.life.save(true); this.emit(); }
@@ -386,6 +387,11 @@ export class Sim {
     this.save();
     return { ok: true, id, home: h };
   }
+  // someone he made in Create-A-Sim, the first time he plays them: a household of their own, like a character made here
+  settle(id, name, gender, stage) {
+    const p = this.adopt(id, name, gender); if (!p || p.home) return p; let n = 1; while (this.s.households['hh' + n]) n++;
+    this.s.households['hh' + n] = { name: `The ${String(name).trim().split(/\s+/).pop()} household`.slice(0, 40), created: this.now() }; p.home = 'hh' + n; if (STAGE_IDS.includes(stage)) p.stage = stage; this.save(); return p;
+  }
   // Someone's family: everyone joined to them by blood (parents, children, siblings and on out) or by a partner they're married to
   // or together with, and those people's families, so the tree he sees while playing as someone is that person's family only
   // (owner, 2026-12-17: "the only family tree it should show is… if I'm playing as that character, that person's family tree").
@@ -406,10 +412,25 @@ export class Sim {
     return seen;
   }
 
-  // ---- money: the game's own Empire City dollars, never his real money
-  cash(who = this.me) { return Math.round(this.s.cash[who] || 0); }
-  pay(who, amount) { this.s.cash[who] = Math.round((this.s.cash[who] || 0) + amount); }
+  // ---- money: pocket and bank. cash() is all they can spend
+  // whose purse: a household he made shares one
+  acct(who = this.me) { const p = this.s.people[who], h = p && p.home && this.s.households[p.home]; return h && h.purse ? p.home : who; }
+  pocket(who = this.me) { return Math.round(this.s.cash[this.acct(who)] || 0); }
+  bank(who = this.me) { return Math.round(this.s.bank[this.acct(who)] || 0); }
+  cash(who = this.me) { return this.pocket(who) + this.bank(who); }
+  // money in goes to the pocket (or straight to the bank: wages, a loan, a house sold); money out leaves the pocket first, then the bank
+  pay(who, amount, to = 'pocket') { const a = this.acct(who), c = this.s.cash, b = this.s.bank; amount = Math.round(amount) || 0;
+    if (amount >= 0) { const m = to === 'bank' ? b : c; m[a] = Math.round((m[a] || 0) + amount); return; }
+    const p = Math.max(0, Math.round(c[a] || 0)), out = -amount, fromP = Math.min(p, out), rest = out - fromP, fromB = Math.min(Math.max(0, Math.round(b[a] || 0)), rest);
+    c[a] = Math.round((c[a] || 0) - fromP - (rest - fromB)); if (fromB) b[a] = Math.round(b[a] - fromB); }
   spend(who, amount) { if (this.cash(who) < amount) return false; this.pay(who, -amount); return true; }
+  // between the two: 'in' = pocket to bank, 'out' = bank to pocket
+  moveMoney(dir, amount, who = this.me) { const a = this.acct(who), have = Math.max(0, dir === 'in' ? this.pocket(who) : this.bank(who)), n = amount === 'all' ? have : Math.round(Number(amount) || 0);
+    if (n <= 0) return { ok: false, text: have ? 'Enter an amount.' : dir === 'in' ? 'Your pocket is empty.' : 'Nothing in the bank.' }; if (n > have) return { ok: false, text: `You have $${have.toLocaleString()} ${dir === 'in' ? 'on you' : 'in the bank'}.` };
+    const k = dir === 'in' ? 1 : -1; this.s.cash[a] = this.pocket(who) - k * n; this.s.bank[a] = this.bank(who) + k * n; this.save(); return { ok: true, text: dir === 'in' ? `🏦 $${n.toLocaleString()} put in the bank.` : `👛 $${n.toLocaleString()} taken out.` }; }
+  // the numbers he once typed in as his real money are game money now: moved in one time, on top of what he had
+  realMoneyIn() { if (this.s.moneyIn) return; const m = this.life.s.money; if (!m || !this.s.people.tarell) return; this.s.moneyIn = 1;
+    for (const [k, to] of [['pocket', this.s.cash], ['bank', this.s.bank]]) { const n = Math.round(Number(m[k]) || 0); if (n > 0) to.tarell = Math.round((to.tarell || 0) + n); } }
   // ---- debt
   debtState(who = this.me) { if (!this.s.debt) this.s.debt = {}; const d = this.s.debt[who] || (this.s.debt[who] = { credit: 680, loans: [], missed: 0, seq: 0 }); if (!Array.isArray(d.loans)) d.loans = []; return d; }
   credit(who = this.me) { return Math.round(this.debtState(who).credit); }
@@ -423,12 +444,12 @@ export class Sim {
     if (!L) return { ok: false, text: 'No such loan.' }; if (amount < 50) return { ok: false, text: 'Borrow at least $50.' };
     const d = this.debtState(who); if (L.minCredit && d.credit < L.minCredit) return { ok: false, text: `The bank turned you down: credit score ${this.credit(who)} (needs ${L.minCredit}).` };
     const room = this.loanRoom(who, kind); if (amount > room) return { ok: false, text: room ? `${L.label}: you can borrow up to $${room} right now.` : `${L.label}: no room left.` };
-    this.addLoan(who, kind, amount, 'borrowed'); this.pay(who, amount); if (kind === 'shark') this.stat(who, 'sharkLoans');
+    this.addLoan(who, kind, amount, 'borrowed'); this.pay(who, amount, kind === 'shark' ? 'pocket' : 'bank'); if (kind === 'shark') this.stat(who, 'sharkLoans');
     const text = this.note(`💳 ${L.label}: borrowed $${amount}. ${kind === 'shark' ? 'Kobe\'s crew expects it back, with interest (4% a day).' : `Interest ${(L.rate * 100).toFixed(1)}% a day.`}`, who);
     this.save(); return { ok: true, text }; }
   repay(loanId, amount) { const who = this.me, d = this.debtState(who), l = d.loans.find((x) => x.id === loanId); if (!l) return { ok: false, text: 'No such loan.' };
     const want = amount === 'all' ? l.balance : Math.round(Number(amount) || 0), pay = Math.min(want, l.balance, this.cash(who));
-    if (pay <= 0) return { ok: false, text: 'Not enough cash.' }; this.pay(who, -pay); l.balance -= pay;
+    if (pay <= 0) return { ok: false, text: 'Not enough money.' }; this.pay(who, -pay); l.balance -= pay;
     if (l.balance <= 0) { d.loans = d.loans.filter((x) => x !== l); d.credit = Math.min(850, d.credit + 8); }
     const free = !d.loans.length; if (free && this.life.s.chars[who]) this.life.addMoodlet('debtfree', who);
     const text = this.note(`💵 Paid $${pay} on the ${LOANS[l.kind].label.toLowerCase()}.${l.balance > 0 ? ` $${l.balance} left.` : ' Paid off!'}${free ? ' Debt free!' : ''}`, who);
@@ -630,7 +651,7 @@ export class Sim {
     if (r.ok && this.s.people[r.id]) this.s.people[r.id].born = home ? 'home' : 'hospital';
     this.save(); return { ...r, where: home ? 'home' : 'hospital' };
   }
-  adoptBaby(parents, name, gender) { if (!this.spend(this.me, 500)) return { ok: false, text: 'Adoption costs $500 Empire City dollars.' }; return this.newKid(parents, name, gender, '👶 You adopted a baby'); }
+  adoptBaby(parents, name, gender) { if (!this.spend(this.me, 500)) return { ok: false, text: 'Adoption costs $500.' }; return this.newKid(parents, name, gender, '👶 You adopted a baby'); }
   newKid(parents, name, gender, how) {
     const g = gender === 'f' ? 'f' : gender === 'm' ? 'm' : this.rand() < 0.5 ? 'f' : 'm';
     const nm = String(name || '').trim().slice(0, 30) || (g === 'f' ? 'Baby girl' : 'Baby boy');
@@ -699,7 +720,7 @@ export class Sim {
     const day = Math.floor(this.now() / DAY), c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
     const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45) * (done ? done.part * (.3 + .9 * done.score) : 1);
     j.perf = clamp(j.perf + gain, 0, 100); j.shifts++; j.lastDay = day;
-    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay); this.skill(who, c.skill, 0.35);
+    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); this.skill(who, c.skill, 0.35);
     this.life.fill(done ? { social: 8 } : { energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
     if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }
@@ -827,7 +848,7 @@ export class Sim {
     { const o = this.owned(kind); if (o) return { ok: false, text: o.owners.includes(who) ? 'You already own that.' : `${this.name(o.owners[0])} already owns that one.` }; }
     const owners = [who];
     if (withId) { const bd = this.s.bonds[key2(who, withId)]; if (!bd || BOND_STAGES.indexOf(bd.stage) < 2) return { ok: false, text: 'Buy together once you are going steady.' }; owners.push(withId); }
-    if (!this.spend(who, d.price)) return { ok: false, text: `${d.name} costs $${d.price.toLocaleString()}; you have $${this.cash(who).toLocaleString()} Empire City dollars.` };
+    if (!this.spend(who, d.price)) return { ok: false, text: `${d.name} costs $${d.price.toLocaleString()}; you have $${this.cash(who).toLocaleString()}.` };
     this.s.property.push({ kind, owners, at: this.now() });
     if (withId) { this.bond(who, withId).livesTogether = true; this.stat(who, 'houseTogether'); }
     this.check(); this.save(); return { ok: true, text: this.note(`🔑 Bought: ${d.name}${withId ? ' with ' + this.name(withId) : ''}.`, who) };
@@ -836,14 +857,14 @@ export class Sim {
   // a boarded-up house made good: the work is paid for once, then it can be rented
   fixUp(kind, who = this.me) {
     const p = this.owned(kind), d = PROPERTY[kind]; if (!p || !p.owners.includes(who) || !d.fix || p.fixed) return { ok: false, text: '' };
-    if (!this.spend(who, d.fix.cost)) return { ok: false, text: `The work costs $${d.fix.cost.toLocaleString()}; you have $${this.cash(who).toLocaleString()} Empire City dollars.` };
+    if (!this.spend(who, d.fix.cost)) return { ok: false, text: `The work costs $${d.fix.cost.toLocaleString()}; you have $${this.cash(who).toLocaleString()}.` };
     p.fixed = this.now(); this.check(); this.save(); return { ok: true, text: this.note(`🔨 Fixed up: ${d.name}. It rents for $${d.fix.rent} a day.`, who) };
   }
   // sold back through the agent, less the agent's share
   worth(kind) { const p = this.owned(kind), d = PROPERTY[kind]; return d ? Math.round((d.price + (p && p.fixed && d.fix ? d.fix.cost * 1.6 : 0)) * .94) : 0; }
   sellHome(kind, who = this.me) {
     const p = this.owned(kind), d = PROPERTY[kind]; if (!p || !d || !p.owners.includes(who)) return { ok: false, text: '' };
-    const n = this.worth(kind); this.s.property.splice(this.s.property.indexOf(p), 1); for (const o of p.owners) this.pay(o, Math.floor(n / p.owners.length));
+    const n = this.worth(kind); this.s.property.splice(this.s.property.indexOf(p), 1); for (const o of p.owners) this.pay(o, Math.floor(n / p.owners.length), 'bank');
     this.save(); return { ok: true, text: this.note(`🏷️ Sold: ${d.name} for $${n.toLocaleString()}.`, who) };
   }
   // ---- cars

@@ -163,10 +163,11 @@ const imp = (f) => import(pathToFileURL(path.join(SRC, f)).href);
     assert.strictEqual(JSON.stringify(f.L.s.money), JSON.stringify(mk().L.s.money), 'signs never touch real money');
   }
 
-  // ---- THE MONEY RULE: his real pocket and bank never moved
-  assert.strictEqual(JSON.stringify(L.s.money), realMoney, 'real money untouched by jobs, crime, houses, cars, bail');
-  const src = require('fs').readFileSync(path.join(SRC, 'sim.js'), 'utf8');
-  assert(!/\.money\b|setMoney/.test(src.replace(/^\/\/.*$/gm, '')), 'sim.js never touches life.s.money');
+  // ---- two numbers, both the game's (owner, 2026-12-26): the old typed-in figures moved in once and are never written
+  assert.strictEqual(JSON.stringify(L.s.money), realMoney, 'the old typed numbers are left as they were');
+  { const w = mk(); w.L.s.sim = null; w.L.s.money = { pocket: 40, bank: 900, history: [] }; w.sim.reload(); const q = w.sim; assert.strictEqual(q.pocket(), 540); assert.strictEqual(q.bank(), 900); q.reload(); assert.strictEqual(q.cash(), 1440, 'moved in once only');
+    q.pay('tarell', -600); assert.strictEqual(q.pocket(), 0); assert.strictEqual(q.bank(), 840, 'pocket first, then the bank'); assert(!q.spend('tarell', 841) && q.cash() === 840, 'never past what he has');
+    assert(q.moveMoney('out', 100).ok && q.pocket() === 100 && q.bank() === 740 && !q.moveMoney('in', 101).ok && q.moveMoney('in', 'all').ok && q.bank() === 840, 'in and out of the bank'); }
   // the save round-trips as JSON
   const again = mk(JSON.parse(JSON.stringify(L.s))); assert.strictEqual(again.sim.person(born.id).name, 'Nova <b>');
   // the panel's persona genders match the app's table

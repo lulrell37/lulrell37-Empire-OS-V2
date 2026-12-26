@@ -7,8 +7,10 @@ export class Cast{
   // h: {sim(), PERSONAS, order, office, avatars, walkers, places, residents(), crowd, identity(p), neighbors, gender, skip:Set}
   constructor(h){this.h=h;this.v='';this.map=new Map();this.hidden=[];}
   // the list, made again when the neighbours' houses or the people on record change
-  list(){const h=this.h,s=h.sim(),houses=h.neighbors.houses(),v=houses.length+'|'+(h.residents()?h.residents().list.length:0)+'|'+Object.keys(s.s.people).length;if(this._l&&v===this.v)return this._l;
+  list(){const h=this.h,s=h.sim(),houses=h.neighbors.houses(),v=houses.length+'|'+(h.made?h.made().map(s=>s.id+(s.edited||0)).join():'')+'|'+(h.residents()?h.residents().list.length:0)+'|'+Object.keys(s.s.people).length;if(this._l&&v===this.v)return this._l;
     this.v=v;const M=this.map=new Map(),add=(id,name,group,o)=>{if(!M.has(id))M.set(id,{id,name,group,...o});};
+    // the people he made in Create-A-Sim (owner, 2026-12-26: "i was able to creat sim but i cant play as them"): their own body, from where they stand
+    for(const s of h.made?h.made():[])add(s.id,s.name,'People you made',{gender:G(s.look&&s.look.sex),stage:s.look&&s.look.child?'child':({adult:'adult',elder:'elder'})[s.who&&s.who.age]||'youngadult',made:s,now:()=>{const f=h.madeFig(s.id);return f?[f]:[];},at:()=>s.placed||h.spot()});
     for(const id of h.order){const p=h.PERSONAS[id],f=h.office.figs[id];if(p&&f)add(id,p.name,'Your team',{gender:h.gender[id],look:{skin:p.skin,hair:p.hair},figs:[f],at:()=>({mode:'office',x:f.position.x,z:f.position.z,yaw:f.rotation.y})});}
     for(const [k,f] of h.avatars)add(k,h.nameOf(k),'Your team',{gender:h.gender[k],look:{},figs:[f],at:()=>({mode:'office',x:f.position.x,z:f.position.z,yaw:f.rotation.y})});
     for(const w of h.walkers.list){const id=w.persona||w.id;add(id,w.name||h.nameOf(id),'Your team',{gender:h.gender[id],look:w.fig.userData.look||{},figs:[w.fig],at:()=>({mode:'office',x:w.x,z:w.z,yaw:w.yaw||0})});}
@@ -23,8 +25,8 @@ export class Cast{
     return this._l=[...M.values()];}
   get(id){this.list();return this.map.get(id)||null;}
   // a record in the life sim, made the first time they are played (needs, money, skills, a life of their own from then on)
-  person(id){const s=this.h.sim(),p=s.person(id);if(p)return p;const e=this.get(id);if(!e)return null;const n=s.adopt(id,e.name,e.gender);if(n){if(e.stage)n.stage=e.stage;n.inGame=1;s.s.cash[id]=s.s.cash[id]??500;}return n;}   // $500 to start with, like him and Dion
+  person(id){const s=this.h.sim(),p=s.person(id),e=p&&!/^sim/.test(id)?null:this.get(id);if(p){if(e&&e.made)p.name=e.name;return p;}if(!e)return null;const n=e.made&&s.settle?s.settle(id,e.name,e.gender,e.stage):s.adopt(id,e.name,e.gender);if(n){if(e.stage)n.stage=e.stage;n.inGame=1;s.s.cash[id]=s.s.cash[id]??500;}return n;}   // $500 to start with, like him and Dion
   // while he is them, the world's own copy of them is put away (made too small to see, their own code goes on moving it)
-  tick(me){const e=this.map.get(me)||(this.h.sim().s.people[me]?this.get(me):null),want=e&&e.figs||[];for(const q of this.hidden)if(!want.includes(q.f))q.f.scale.copy(q.s);this.hidden=this.hidden.filter(q=>want.includes(q.f));
+  tick(me){const e=this.map.get(me)||(this.h.sim().s.people[me]?this.get(me):null),want=e&&(e.now?e.now():e.figs)||[];for(const q of this.hidden)if(!want.includes(q.f))q.f.scale.copy(q.s);this.hidden=this.hidden.filter(q=>want.includes(q.f));
     for(const f of want){let q=this.hidden.find(q=>q.f===f);if(!q)this.hidden.push(q={f,s:f.scale.clone()});f.scale.setScalar(1e-4);}}
 }

@@ -185,9 +185,12 @@ export class Drive{
   unseat(){const {cam}=this.h;if(this.camWas){cam.pitch=this.camWas.pitch;cam.dist=this.camWas.dist;this.camWas=null;}}
   get hoodCam(){return this.driving&&this.car&&!!VIEWS[this.view].hood;}
   ride(dt){const {cam}=this.h,V=VIEWS[this.view],s=this.camSaw;
-    if(s&&(Math.abs(wrap(cam.yaw-s[0]))>1e-4||Math.abs(cam.pitch-s[1])>1e-4))this.held=1.6;if(s&&Math.abs(cam.dist-s[2])>1e-4)this.far=Math.max(4.5,Math.min(20,cam.dist));
-    this.held=Math.max(0,this.held-dt);if(!this.held){const v=Math.abs(this.car.v),k=v>.4?2.2+v*.12:0;cam.yaw+=wrap(this.car.yaw+Math.PI-cam.yaw)*(1-Math.exp(-dt*k));cam.pitch+=(V.pitch-cam.pitch)*(1-Math.exp(-dt*(v>.4?2.6:0)));cam.dist+=(this.far-cam.dist)*(1-Math.exp(-dt*3));}
-    this.camSaw=[cam.yaw,cam.pitch,cam.dist];}
+    const hand=cam.hand||0;if(s&&hand!==s[3])this.held=1.4;   // only his own hand holds it: something else nudging the camera used to keep it off for good (2026-12-26)
+    if(s&&Math.abs(cam.dist-s[2])>1e-4)this.far=Math.max(4.5,Math.min(20,cam.dist));
+    const v=Math.abs(this.car.v);this.held=Math.max(0,this.held-(v>.4?dt:dt*.45));   // standing at a light he gets to look round longer
+    if(!this.held&&(cam.loose||cam.fly)&&this.h.camHome){this.h.camHome();cam.dist=Math.min(cam.dist,20);}
+    if(!this.held){const k=2.4+v*.12;cam.yaw+=wrap(this.car.yaw+Math.PI-cam.yaw)*(1-Math.exp(-dt*k));cam.pitch+=(V.pitch-cam.pitch)*(1-Math.exp(-dt*2.6));cam.dist+=(this.far-cam.dist)*(1-Math.exp(-dt*3));}
+    this.camSaw=[cam.yaw,cam.pitch,cam.dist,cam.hand||0];}
   // the meshes: the car he's in, and each car parked in the area he's in (outdoors only)
   place(dt=0){const {P,groundY}=this.h,a=this.h.area();
     for(const m of Object.values(this.meshes))m.visible=false;

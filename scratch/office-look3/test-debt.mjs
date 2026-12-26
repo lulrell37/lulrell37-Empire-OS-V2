@@ -9,12 +9,12 @@ let r=s.borrow('card',400);ok(r.ok&&s.cash()===500&&s.debtTotal()===400,'borrow 
 ok(!s.borrow('card',99999).ok,'the card has a limit');
 r=s.borrow('bank',2000);ok(r.ok&&s.debtTotal()===2400,'a bank loan at a fair score');
 s.tick();now+=DAY;s.tick();ok(s.debtTotal()<2400+20&&s.cash()<2500,'a day later: interest added and minimum payments taken (owed '+s.debtTotal()+', cash '+s.cash()+')');
-s.s.cash[me]=0;const c0=s.credit();for(let i=0;i<3;i++){now+=DAY;s.tick();}
+s.s.cash[me]=0;s.s.bank[me]=0;/* the loan went into the bank */const c0=s.credit();for(let i=0;i<3;i++){now+=DAY;s.tick();}
 ok(s.credit()<c0,'missed payments lower the credit score ('+c0+' → '+s.credit()+')');
 ok(s.s.log.some(l=>/Collections/.test(l.text)),'three missed = collections');
 ok(!s.borrow('bank',1000).ok||s.credit()>=600,'a poor score gets turned down by the bank');
 r=s.borrow('shark',500);ok(r.ok,'the street loan needs no credit check');
-for(let i=0;i<3;i++){now+=DAY;s.s.cash[me]=0;s.tick();}ok(s.s.log.some(l=>/Kobe's crew came by/.test(l.text)),'missed street-loan payments bring Kobe\'s crew');
+for(let i=0;i<3;i++){now+=DAY;s.s.cash[me]=0;s.s.bank[me]=0;s.tick();}ok(s.s.log.some(l=>/Kobe's crew came by/.test(l.text)),'missed street-loan payments bring Kobe\'s crew');
 s.s.cash[me]=999999;for(const l of [...s.debtState().loans])s.repay(l.id,'all');ok(s.debtTotal()===0&&s.s.log.some(l=>/Debt free/.test(l.text)),'paying it all off: debt free');
 // a bill with no cash goes on the card
 const s2=mk();s2.s.cash[s2.me]=0;ok(s2.charge(s2.me,250,'the hospital bill')==='card'&&s2.debtTotal()===250,'a bill he can\'t cover goes on the card');

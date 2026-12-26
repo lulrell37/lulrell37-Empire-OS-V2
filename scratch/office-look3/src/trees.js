@@ -22,6 +22,12 @@ const fixed=new Map();    // area -> Map(name -> the same): trees on the ridges 
 // where a trunk stands: nobody walks or drives through it (main.js puts them on the walking map)
 export const TRUNKS=[];
 export function plantFixed(area,name,x,z,h,y=0){if(!have(name))return false;let by=fixed.get(area);if(!by)fixed.set(area,by=new Map());let a=by.get(name);if(!a)by.set(name,a=[]);a.push(x,y,z,h,hash(x,z,3)*Math.PI*2);TRUNKS.push(x,z,Math.min(.55,.12+h*.022));return true;}
+// nothing grows on a road, and nobody stops dead at a flower bed: call before buildTrees (owner, 2026-12-26: "why am i hotting barriers on open space on the road").
+// on(x,z) = tarmac here. Returns how many were pulled out.
+export function clearRoads(on){let n=0;const bad=(x,z,h)=>{if(on(x,z))return true;const m=h>4?1.7:.45,q=m*.707;return on(x+m,z)||on(x-m,z)||on(x,z+m)||on(x,z-m)||on(x+q,z+q)||on(x-q,z+q)||on(x+q,z-q)||on(x-q,z-q);};
+  for(const by of fixed.values())for(const [k,a] of by){const o=[];for(let i=0;i<a.length;i+=5)if(bad(a[i],a[i+2],a[i+3]))n++;else o.push(a[i],a[i+1],a[i+2],a[i+3],a[i+4]);if(o.length!==a.length)by.set(k,o);}
+  const T=[];for(let i=0;i<TRUNKS.length;i+=3)if(!bad(TRUNKS[i],TRUNKS[i+1],(TRUNKS[i+2]-.12)/.022))T.push(TRUNKS[i],TRUNKS[i+1],TRUNKS[i+2]);TRUNKS.length=0;for(const v of T)TRUNKS.push(v);return n;}
+export const SOLID_R=.165;   // a trunk thinner than this is a shrub or flowers (about 2 m tall or less): it gives way
 export const have=name=>!!(url(DIR+name+'.webp')&&url(DIR+name+'.json'));
 // a stable 0..1 from a position (keeps the layout's own random sequence untouched)
 export function hash(x,z,k=0){const s=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return s-Math.floor(s);}
@@ -82,7 +88,28 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
     #ifdef USE_MAP
     vMapUv=cellUv(i0,q);vUv1=cellUv(i1,q);
     #endif`);
-  if(!isDepth){s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`vec3 objectNormal=normalize(normalize(vec3(cameraPosition.x-aTree.x,0.,cameraPosition.z-aTree.z)+vec3(1e-4,0.,0.))*.35+vec3(0.,1.,0.));
+  // a building's shadow across a flat card is one hard straight line (half a tree black, half bright, 2026-12-26): each clump of leaves looks for its shadow a little to the side, so the edge breaks up over the crown.
+  // Sideways and up only, along the card: it never moves in front of itself and shades the whole tree.
+  if(!isDepth){s.vertexShader=s.vertexShader.replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
+    vLeaf=vec2(position.x+.5,position.y)*vec2(26.,26.);
+    #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+    #pragma unroll_loop_start
+    for(int i=0;i<NUM_DIR_LIGHT_SHADOWS;i++){vSideA[ i ]=directionalShadowMatrix[ i ]*vec4(right*sz*.34,0.);vSideB[ i ]=directionalShadowMatrix[ i ]*vec4(0.,sz*.2,0.,0.);}
+    #pragma unroll_loop_end
+    #endif`).replace('#include <shadowmap_pars_vertex>',`#include <shadowmap_pars_vertex>
+    varying vec2 vLeaf;
+    #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+    varying vec4 vSideA[NUM_DIR_LIGHT_SHADOWS];varying vec4 vSideB[NUM_DIR_LIGHT_SHADOWS];
+    #endif`);
+    s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
+    varying vec2 vLeaf;
+    #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+    varying vec4 vSideA[NUM_DIR_LIGHT_SHADOWS];varying vec4 vSideB[NUM_DIR_LIGHT_SHADOWS];
+    #endif
+    float lh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1.,0.)),f.x),mix(lh(i+vec2(0.,1.)),lh(i+1.),f.x),f.y);}`)
+     .replace('#include <lights_fragment_begin>','vec2 leafSide=vec2(ln(vLeaf)*.5+ln(vLeaf*.37+9.)*.3+lh(floor(gl_FragCoord.xy))*.2,ln(vLeaf+31.))-.5;\n'+THREE.ShaderChunk.lights_fragment_begin.replace('vDirectionalShadowCoord[ i ]','vDirectionalShadowCoord[ i ] + vSideA[ i ] * leafSide.x + vSideB[ i ] * leafSide.y'));
+    s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`vec3 objectNormal=normalize(normalize(vec3(cameraPosition.x-aTree.x,0.,cameraPosition.z-aTree.z)+vec3(1e-4,0.,0.))*.35+vec3(0.,1.,0.));
     #ifdef USE_TANGENT
     vec3 objectTangent=vec3(1.,0.,0.);
     #endif`);
@@ -93,7 +120,7 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
       {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52),gr);}   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
-  m.customProgramCacheKey=()=>'impostor'+(isDepth?'d':meta.palm?'p':'');}
+  m.customProgramCacheKey=()=>'impostor2'+(isDepth?'d':meta.palm?'p':'');}
 
 // height reference: a tree planted at h is h tall (meta.height); a shrub at h is h wide (they're spread, not height)
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;

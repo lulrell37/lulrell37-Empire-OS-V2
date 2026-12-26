@@ -8,7 +8,7 @@
 // for a number of servings, what's missing, leftovers (they spoil, like The Sims), dirty dishes. kitchenScene.js draws it and
 // main.js turns it into real steps (cookJob and friends).
 //
-// Money: his game money is a mirror of his real money and only he changes it (life.js), so groceries don't take any of it.
+// Money: groceries are free for now.
 
 // ---- groceries: what one bought unit is, what model shows it, how many uses one unit gives
 export const ITEMS = {

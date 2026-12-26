@@ -16,7 +16,7 @@ const CSS = `#wmap{position:fixed;inset:0;z-index:60;display:none;background:#0a
 #wmap .wx{top:max(10px,var(--sat,0px))}#wmap .wz{bottom:max(12px,var(--sab,0px))}
 #wmap .wt{position:absolute;left:50%;bottom:max(16px,var(--sab,0px));transform:translateX(-50%);background:rgba(8,10,15,.88);color:#eef2f8;font:600 13px system-ui;padding:8px 14px;border-radius:12px;display:none;pointer-events:none;max-width:80vw;text-align:center}`;
 
-const CORE = [-1900, -1250, 1100, 800];   // what it opens on: the city and everything round it
+const CORE = [-1900, -1250, 1100, 800];   // the city and everything round it: what it opens on when it can't tell where he is
 
 export class WorldMap {
   // plan: the worldPlan module; pins: [{name,icon,x,z,state,go}]; net: the game's road network (drawn inside built areas up close);
@@ -26,16 +26,21 @@ export class WorldMap {
     if (!document.getElementById('wmap-css')) { const s = document.createElement('style'); s.id = 'wmap-css'; s.textContent = CSS; document.head.appendChild(s); }
     const el = this.el = document.createElement('div'); el.id = 'wmap';
     el.innerHTML = `<canvas></canvas><div class="wh">EMPIRE · THE WORLD<small>Tap anywhere to set a waypoint · dashed = coming</small></div>
-<div class="wb wx"><button data-a="x" aria-label="Close map">✕</button></div><div class="wb wz"><button data-a="in" aria-label="Zoom in">＋</button><button data-a="out" aria-label="Zoom out">－</button><button data-a="fit" aria-label="The whole world">◎</button></div><div class="wt"></div>`;
+<div class="wb wx"><button data-a="x" aria-label="Close map">✕</button></div><div class="wb wz"><button data-a="in" aria-label="Zoom in">＋</button><button data-a="out" aria-label="Zoom out">－</button><button data-a="me" aria-label="Where I am">➤</button><button data-a="fit" aria-label="The whole world">◎</button></div><div class="wt"></div>`;
     document.body.appendChild(el); this.cv = el.querySelector('canvas'); this.ctx = this.cv.getContext('2d'); this.toastEl = el.querySelector('.wt');
     this.base = document.createElement('canvas'); this.bview = null; this.far = null;
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = e => { e.stopPropagation(); const a = b.dataset.a;
-      if (a === 'x') this.close(); else if (a === 'fit') this.fitTo(this.plan.EXTENT); else { this.glide(a === 'in' ? 1.6 : 1 / 1.6); } });
+      if (a === 'x') this.close(); else if (a === 'me') this.toMe(); else if (a === 'fit') this.fitTo(this.plan.EXTENT); else { this.glide(a === 'in' ? 1.6 : 1 / 1.6); } });
     this.view = { cx: 0, cz: 0, s: 1 };
     this.wire(); this.onResize = () => { if (this.open_) { this.bview = null; this.draw(); } }; addEventListener('resize', this.onResize);
   }
   get isOpen() { return !!this.open_; }
-  open() { this.open_ = true; this.el.style.display = 'block'; this.fitTo(CORE); this.tick(); }
+  open() { this.open_ = true; this.el.style.display = 'block'; this.toMe(); this.tick(); }
+  // it opens on him, the streets round him readable; with a waypoint, on him and the place together (owner, 2026-12-26: "the map should show where i am and
+  // the waypoint should start from were i am to the destination")
+  toMe() { const me = this.here && this.here(), w = this.way && this.way(); if (!me || !isFinite(me.x)) return this.fitTo(CORE);
+    const L = w ? [[me.x, me.z], [w.x, w.z], ...(w.line || [])] : null; if (!L) return this.fitTo([me.x - 330, me.z - 230, me.x + 330, me.z + 230]);
+    const xs = L.map(p => p[0]), zs = L.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), m = Math.max(60, Math.max(x1 - x0, z1 - z0) * .14); this.fitTo([x0 - m, z0 - m, x1 + m, z1 + m]); }
   close() { this.open_ = false; this.el.style.display = 'none'; cancelAnimationFrame(this.raf); clearTimeout(this.rt); this.rt = 0; }
   toggle() { this.open_ ? this.close() : this.open(); }
   tick() { if (!this.open_) return; this.draw(); this.raf = requestAnimationFrame(() => setTimeout(() => this.tick(), 200)); }   // 5 a second: his arrow moves
@@ -73,9 +78,9 @@ export class WorldMap {
   tap(px, py) { let best = null, bd = 26;
     for (const h of this.hits || []) { const d = Math.hypot(h.x - px, h.y - py); if (d < bd) { bd = d; best = h; } }
     // no pin there: that very spot, if it's somewhere he can get to
-    if (!best) { const v = this.view, x = v.cx + (px - innerWidth / 2) / v.s, z = v.cz + (py - innerHeight / 2) / v.s; if (this.mark && this.mark(x, z)) { this.toast('Waypoint set. The mini map shows the way.'); this.draw(); } else this.toast('Nothing to get to there yet.'); return; }
+    if (!best) { const v = this.view, x = v.cx + (px - innerWidth / 2) / v.s, z = v.cz + (py - innerHeight / 2) / v.s; if (this.mark && this.mark(x, z)) { this.toast('Waypoint set. The gold line runs from you to it.'); this.toMe(); } else this.toast('Nothing to get to there yet.'); return; }
     const p = best.p;
-    if (p.go) { if (this.go(p.go, p) === false) this.toast(`You're already at ${p.name}.`); else { this.toast(`Waypoint: ${p.name}. The mini map shows the way.`); this.draw(); } }
+    if (p.go) { if (this.go(p.go, p) === false) this.toast(`You're already at ${p.name}.`); else { this.toast(`Waypoint: ${p.name}. The gold line runs from you to it.`); this.toMe(); } }
     else this.toast(`${p.name}: coming soon. It's on the build list.`); }
   // the slow layer, painted for the current view into this.base
   // (with a margin of a third of the screen all round, so a drag stays sharp)
@@ -85,7 +90,7 @@ export class WorldMap {
     const X = x => W / 2 + (x - v.cx) * v.s, Z = z => H / 2 + (z - v.cz) * v.s;
     drawBase(c, this.plan, X, Z, v.s, W, H);
     // up close, the game's real streets inside the areas that are built where they stand
-    if (v.s > .9 && this.net) for (const e of this.net.edges || []) { const p = e.line && e.line.p; if (!p || p.length < 2) continue;
+    if (v.s > .28 && this.net) for (const e of this.net.edges || []) { const p = e.line && e.line.p; if (!p || p.length < 2) continue;
       if (!p.every(q => this.built.some(bx => q[0] >= bx[0] && q[0] <= bx[2] && q[1] >= bx[1] && q[1] <= bx[3]))) continue;
       c.beginPath(); c.moveTo(X(p[0][0]), Z(p[0][1])); for (let i = 1; i < p.length; i++) c.lineTo(X(p[i][0]), Z(p[i][1]));
       c.lineCap = c.lineJoin = 'round'; c.strokeStyle = 'rgba(40,44,52,.9)'; c.lineWidth = Math.max(1.5, (e.hw || 4) * 2 * v.s); c.stroke(); }
@@ -103,13 +108,18 @@ export class WorldMap {
     const X = x => this.sx(x), Z = z => this.sz(z);
     this.hits = drawMarks(c, this.plan, X, Z, v.s, W, H, this.pins);
     // the way to his waypoint: the same gold line as on the mini map
-    const w = this.way && this.way(); if (w) { const L = w.line || [];
+    const me = this.here && this.here(), pos = me && isFinite(me.x) ? [me.x, me.z] : null, w = this.way && this.way(); if (w) { const L = pos ? [pos, ...(w.line || [])] : w.line || [];
+      // still being worked out: dashes straight from him to it, so it is never a pin with nothing leading there
+      if (pos && !(w.line && w.line.length)) { c.save(); c.setLineDash([9, 8]); c.beginPath(); c.moveTo(X(pos[0]), Z(pos[1])); c.lineTo(X(w.x), Z(w.z)); c.strokeStyle = 'rgba(255,201,60,.75)'; c.lineWidth = 3; c.stroke(); c.restore(); }
+
       if (L.length > 1) { c.lineCap = c.lineJoin = 'round'; c.beginPath(); L.forEach((p, i) => i ? c.lineTo(X(p[0]), Z(p[1])) : c.moveTo(X(p[0]), Z(p[1]))); c.strokeStyle = 'rgba(20,14,0,.85)'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#ffc93c'; c.lineWidth = 4; c.stroke(); }
       const x = X(w.x), y = Z(w.z); c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 4, y - 9, x - 11, y - 12, x - 11, y - 20); c.arc(x, y - 20, 11, Math.PI, 0); c.bezierCurveTo(x + 11, y - 12, x + 4, y - 9, x, y); c.fillStyle = '#ffc93c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#1a1200'; c.stroke(); c.beginPath(); c.arc(x, y - 20, 4, 0, 7); c.fillStyle = '#1a1200'; c.fill(); }
-    // him: a gold arrow pointing the way he faces
-    const me = this.here && this.here(); if (me && isFinite(me.x)) { const x = X(me.x), y = Z(me.z), a = me.yaw || 0;
-      c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, 16, 0, 7); c.fillStyle = 'rgba(242,201,76,.22)'; c.fill(); c.rotate(-a + Math.PI);
-      c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath();
-      c.fillStyle = '#f2c94c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#05070b'; c.stroke(); c.restore(); }
+    // him: a gold arrow pointing the way he faces, his name on it. Off the screen, it waits on the edge pointing to him
+    if (pos) { let x = X(pos[0]), y = Z(pos[1]), a = Math.PI - (me.yaw || 0); const off = x < 26 || y < 64 || x > W - 26 || y > H - 26;
+      if (off) { const dx = x - W / 2, dy = y - H / 2, k = Math.min((W / 2 - 34) / (Math.abs(dx) || 1), (H / 2 - 70) / (Math.abs(dy) || 1)); a = Math.atan2(dx, -dy); x = W / 2 + dx * k; y = H / 2 + dy * k; }
+      const p = (performance.now() / 1400) % 1; c.save(); c.translate(x, y); if (!off) { c.beginPath(); c.arc(0, 0, 16 + p * 20, 0, 7); c.strokeStyle = `rgba(90,190,255,${(1 - p) * .8})`; c.lineWidth = 3; c.stroke(); }
+      c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fillStyle = '#1d7fd6'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); c.save(); c.rotate(a);
+      c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 8); c.lineTo(0, 4); c.lineTo(-8, 8); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.restore();
+      c.font = '800 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 4; c.strokeStyle = 'rgba(5,8,14,.9)'; const ty = y > H - 60 ? -28 : 29; c.strokeText('YOU', 0, ty); c.fillStyle = '#fff'; c.fillText('YOU', 0, ty); c.restore(); }
   }
 }

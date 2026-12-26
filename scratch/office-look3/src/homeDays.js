@@ -1,5 +1,5 @@
 // What living costs (owner's Sims list, 2026-12-26: "sickness, old age and death, chores, bills, gardening"). Rules only: no three.js, no page (test-home-days.mjs).
-// Everything is in life.s.sim.hd, part of the one save. Money here is Empire City dollars, never his real pocket or bank (sim.js's MONEY RULE).
+// Everything is in life.s.sim.hd, part of the one save. Money here is the game's, pocket and bank (sim.js).
 export const DAY=864e5,HR=36e5;
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 // ---- being ill. hours of life it lasts untreated, what it does to the needs (times faster), how it spreads, what helps

@@ -23,17 +23,18 @@ F.Lazy.MAKE.update({
     'bk_gold': BR('es_paint_gold', (0.56, 0.47, 0.31), 0.95), 'bk_plum': BR('es_paint_plum', (0.26, 0.08, 0.1), 0.94), 'bk_grey': BR('es_paint_grey', (0.3, 0.3, 0.3), 0.94),
     'fs_a': lambda: C.pbr('es_formstone_a', asset='Rock030', tint=(0.5, 0.47, 0.42), mix=0.85, rough=0.95, normal=1.3), 'fs_b': lambda: C.pbr('es_formstone_b', asset='Rock030', tint=(0.42, 0.37, 0.31), mix=0.85, rough=0.95, normal=1.3),
     'fs_c': lambda: C.pbr('es_formstone_c', asset='Rock030', tint=(0.36, 0.36, 0.36), mix=0.85, rough=0.95, normal=1.3), 'mortar': lambda: C.pbr('es_mortar', asset='Concrete034', tint=(0.55, 0.52, 0.46), rough=0.95, normal=0.7),
-    'marble': lambda: C.pbr('es_marble', asset='Marble006', tint=(0.8, 0.79, 0.75), mix=0.8, rough=0.5, normal=0.4), 'concr': lambda: C.pbr('es_concrete', asset='Concrete034', tint=(0.5, 0.49, 0.46), rough=0.92, normal=0.8),
+    'marble': lambda: C.pbr('es_marble', asset='Concrete034', tint=(0.56, 0.535, 0.47), rough=0.88, normal=0.9), 'concr': lambda: C.pbr('es_concrete', asset='Concrete034', tint=(0.5, 0.49, 0.46), rough=0.92, normal=0.8),
     'vinyl': PT('es_vinyl', (0.78, 0.77, 0.73)), 'sashw': PT('es_sash_white', (0.66, 0.64, 0.58), 0.6), 'sashd': PT('es_sash_dark', (0.05, 0.055, 0.06)), 'corn_w': PT('es_cornice_white', (0.68, 0.66, 0.6), 0.55), 'corn_g': PT('es_cornice_green', (0.06, 0.15, 0.11), 0.5),
     'corn_b': PT('es_cornice_brown', (0.13, 0.07, 0.045), 0.5), 'corn_k': PT('es_cornice_black', (0.03, 0.03, 0.035), 0.45), 'corn_r': PT('es_cornice_red', (0.3, 0.05, 0.04), 0.5), 'd_red': PT('es_door_red', (0.36, 0.03, 0.03), 0.35), 'd_blue': PT('es_door_blue', (0.03, 0.1, 0.26), 0.35),
     'd_green': PT('es_door_green', (0.02, 0.13, 0.08), 0.35), 'd_black': PT('es_door_black', (0.02, 0.02, 0.022), 0.3), 'd_wood': lambda: C.pbr('es_door_wood', asset='Wood049', tint=(0.27, 0.13, 0.06), mix=0.6, rough=0.5, normal=0.6), 'd_white': PT('es_door_white', (0.7, 0.69, 0.65), 0.4), 'd_yellow': PT('es_door_yellow', (0.72, 0.42, 0.05), 0.35),
     'ironk': lambda: flat('es_iron', (0.018, 0.018, 0.02), 0.5, metal=0.5), 'galv': lambda: C.pbr('es_galv', asset='Metal032', tint=(0.5, 0.52, 0.53), mix=0.85, rough=0.45, metal=0.7, normal=0.5), 'gutter': lambda: flat('es_gutter', (0.6, 0.59, 0.55), 0.45, metal=0.1),
     'tar': lambda: C.pbr('es_tar', asset='Asphalt010', tint=(0.1, 0.1, 0.105), mix=0.8, rough=0.95, normal=0.7), 'silver': lambda: C.pbr('es_silver_roof', asset='Concrete034', tint=(0.5, 0.51, 0.52), mix=0.8, rough=0.7, normal=0.6), 'shingle': lambda: C.pbr('es_shingle', asset='RoofingTiles003', tint=(0.16, 0.14, 0.13), mix=0.7, rough=0.95, normal=1.2),
-    'ply': lambda: C.pbr('es_plywood', asset='Wood051', tint=(0.42, 0.31, 0.19), mix=0.6, rough=0.95, normal=0.8), 'plyg': lambda: C.pbr('es_plywood_grey', asset='Wood051', tint=(0.3, 0.28, 0.25), mix=0.7, rough=0.98, normal=0.9), 'pine': lambda: C.pbr('es_pine', asset='Wood051', tint=(0.4, 0.29, 0.18), mix=0.55, rough=0.9, normal=0.9),
+    'ply': lambda: C.pbr('es_plywood', asset='Wood051', tint=(0.52, 0.41, 0.265), mix=0.92, rough=0.95, normal=0.8), 'plyg': lambda: C.pbr('es_plywood_grey', asset='Wood051', tint=(0.38, 0.355, 0.31), mix=0.92, rough=0.98, normal=0.9), 'pine': lambda: C.pbr('es_pine', asset='Wood051', tint=(0.4, 0.29, 0.18), mix=0.55, rough=0.9, normal=0.9),
     'fencew': lambda: C.pbr('es_fence_wood', asset='Wood051', tint=(0.3, 0.24, 0.18), mix=0.6, rough=0.95, normal=1.0), 'lace': lambda: flat('es_curtain_lace', (0.74, 0.72, 0.66), 0.95), 'curt_a': lambda: C.pbr('es_curtain_a', asset='Fabric026', tint=(0.32, 0.1, 0.1), mix=0.9, rough=0.95, normal=0.4), 'curt_b': lambda: C.pbr('es_curtain_b', asset='Fabric026', tint=(0.12, 0.2, 0.3), mix=0.9, rough=0.95, normal=0.4),
     'aw_g': lambda: flat('es_awning_green', (0.03, 0.2, 0.11), 0.4, metal=0.1), 'aw_w': lambda: flat('es_awning_white', (0.72, 0.71, 0.67), 0.4, metal=0.1), 'aw_r': lambda: flat('es_awning_red', (0.42, 0.04, 0.03), 0.4, metal=0.1), 'aw_b': lambda: flat('es_awning_blue', (0.03, 0.09, 0.27), 0.4, metal=0.1),
     'porchl': lambda: glow('warm_porch', (0.95, 0.8, 0.55), (1.0, 0.72, 0.38), 1.6), 'openr': lambda: glow('neon_red_open', (0.8, 0.06, 0.04), (1.0, 0.07, 0.04), 2.2), 'openb': lambda: glow('neon_blue_open', (0.1, 0.24, 0.9), (0.1, 0.3, 1.0), 1.8),
     'sg_r': lambda: glow('es_sign_red', (0.62, 0.05, 0.04), (0.9, 0.1, 0.06), 0.35), 'sg_y': lambda: glow('es_sign_yellow', (0.95, 0.66, 0.1), (1.0, 0.7, 0.14), 0.5), 'sg_w': lambda: glow('es_sign_white', (0.9, 0.88, 0.82), (1.0, 0.95, 0.85), 0.5), 'sg_b': lambda: glow('es_sign_blue', (0.04, 0.16, 0.5), (0.05, 0.2, 0.7), 0.35), 'sg_g': lambda: glow('es_sign_green', (0.03, 0.3, 0.13), (0.04, 0.45, 0.18), 0.35),
+    'sofa': PT('es_sofa_cloth', (0.115, 0.082, 0.055), 0.97), 'tick': PT('es_ticking', (0.36, 0.32, 0.245), 0.95),
     'ink': PT('es_ink', (0.03, 0.03, 0.035), 0.6), 'cs_a': PT('es_can_green', (0.03, 0.12, 0.07), 0.55), 'cs_b': PT('es_can_blue', (0.03, 0.1, 0.3), 0.55), 'cs_k': PT('es_can_black', (0.03, 0.03, 0.033), 0.6), 'milk': PT('es_crate', (0.1, 0.2, 0.55), 0.5), 'kidp': PT('es_kid_pink', (0.8, 0.16, 0.35), 0.4), 'kidy': PT('es_kid_yellow', (0.9, 0.6, 0.06), 0.4),
     'mu_sky': PT('es_mural_sky', (0.06, 0.18, 0.34), 0.75), 'mu_sun': PT('es_mural_sun', (0.9, 0.42, 0.07), 0.75), 'mu_red': PT('es_mural_red', (0.55, 0.07, 0.06), 0.75), 'mu_teal': PT('es_mural_teal', (0.03, 0.3, 0.3), 0.75), 'mu_gold': PT('es_mural_gold', (0.85, 0.58, 0.12), 0.75), 'mu_brown': PT('es_mural_brown', (0.22, 0.09, 0.045), 0.75), 'mu_cream': PT('es_mural_cream', (0.82, 0.74, 0.58), 0.75), 'mu_plum': PT('es_mural_plum', (0.2, 0.05, 0.2), 0.75),
     'curta': lambda: C.pbr('es_court', asset='Asphalt010', tint=(0.1, 0.2, 0.32), mix=0.9, rough=0.95, normal=0.5), 'courtr': lambda: C.pbr('es_court_red', asset='Asphalt010', tint=(0.4, 0.1, 0.07), mix=0.9, rough=0.95, normal=0.5), 'stainr': lambda: glow('warm_stained_a', (0.5, 0.04, 0.05), (0.9, 0.1, 0.08), 0.5), 'stainb': lambda: glow('warm_stained_b', (0.04, 0.1, 0.5), (0.1, 0.25, 1.0), 0.5), 'staing': lambda: glow('warm_stained_c', (0.7, 0.42, 0.06), (1.0, 0.7, 0.15), 0.6),
@@ -267,7 +268,7 @@ def can(M, P, x, y, rz=0, m='cs_a', lid=0, seed=0):
 
 
 # ---------------------------------------------------------------- a rowhouse
-def row(desc, bk='bk_red', wd=4.3, D=11.0, n=2, base=0.72, bays=2, dl=1, lint='arch', corn=('wood', 'corn_w'), dm='d_red', fr='vinyl', num='1204', st='marble', rail=0, porch=None, form=False, shut=None, awn=None, ac=(), scr=(), bars=False, storm=False, grate=False,
+def row(desc, bk='bk_red', wd=4.3, D=11.0, n=2, base=0.72, bays=2, dl=1, lint='arch', corn=('wood', 'corn_w'), dm='d_red', fr='vinyl', num='1204', st='concr', rail=0, porch=None, form=False, shut=None, awn=None, ac=(), scr=(), bars=False, storm=False, grate=False,
         vacant=None, flowers=0, sat=False, bay=False, basem='marble', cols=('b1', 'b2'), fh=3.05, seed=1, side=False):
     M, P = new(); r = Rn(seed); H = base + n * fh + 0.35; w = Wall(M, P, wd, ((0, -D / 2, 0), 0), seed); s = -1 if dl < 0 else 1
     dx = s * (wd / 2 - 0.78); dw = 1.02; dz = (base, base + 2.55); ops = [(dx, dw, *dz)]
@@ -395,6 +396,7 @@ HOUSES = {
     'es_porch_b': lambda: row('porch-front rowhouse, iron posts', 'bk_orange', wd=5.0, seed=16, num='2111', porch='iron', corn=('brick', 'bk_orange'), dm='d_blue', dl=-1, lint='segment', awn=('aw_b', 'up'), rail=1, ac=(1,), sat=True),
     'es_porch_c': lambda: row('porch-front rowhouse, painted plum', 'bk_plum', wd=5.0, seed=18, num='2125', porch='pier', corn=('metal', 'corn_k'), dm='d_yellow', lint='stone', fr='sashd', flowers=1, rail=1),
     'es_board_a': lambda: row('boarded rowhouse', 'bk_deep', seed=20, corn=('wood', 'corn_b'), vacant='plain', lint='arch'),
+    'es_board_c': lambda: row('boarded three-storey rowhouse', 'bk_iron', wd=5.2, D=12.5, n=3, bays=3, seed=22, base=.95, corn=('wood', 'corn_b'), vacant='plain', lint='stone'),
     'es_board_b': lambda: row('boarded rowhouse, painted by the block club', 'bk_white', seed=21, dl=-1, corn=('metal', 'corn_g'), vacant='club', lint='segment'),
 }
 
@@ -603,7 +605,16 @@ def es_rec():
     for w, m, mur in ((Wall(M, P, GW, ((gx, gy - GD / 2, 0), 0), 50), bk, 0), (Wall(M, P, GW, ((gx, gy + GD / 2, 0), 180), 51), 'bk_back', 0), (Wall(M, P, GD, ((gx - GW / 2, gy, 0), -90), 52), bk, 0), (Wall(M, P, GD, ((gx + GW / 2, gy, 0), 90), 53), bk, 1)):
         o = [(u, 2.4, 6.0, 7.6) for u in ([-7, -3.5, 0, 3.5, 7] if w.L > 18 else [-5, 0, 5])]; skin(w, m, 0, GH, o, .34); w.b('concr', (w.L + .1, .5, .12), (0, .12, GH + .06), .014, 2)
         for u, wd, z0, z1 in o: [w.b('ice', (.38, .1, .38), (u - 1.0 + i * .4, .1, z0 + .2 + j * .4), .02, 1) for i in range(6) for j in range(4)]
-        if mur: mural(w, 0, 0.35, 14.6, 5.2, 'play')
+        # piers between the windows, a block base, a band under the glass, a corbelled top, spouts, wall lamps, a steel door with its hood
+        us = [k * 3.5 - 8.75 for k in range(6)] if w.L > 18 else [-7.6, -2.5, 2.5, 7.6]; pm = m
+        w.b('concr', (w.L + .08, .1, .7), (0, .0, .35), .012); w.b('concr', (w.L + .04, .14, .14), (0, .0, 5.86), .012); w.b('concr', (w.L + .04, .12, .1), (0, .0, 7.75), .01)
+        for j in range(3): w.b(pm, (w.L, .06 + .05 * j, .1), (0, -.02 - .02 * j, GH - .42 + j * .11), 0, uv=1.8)
+        if not mur:
+            for u in us: w.b(pm, (.56, .2, GH - 1.1), (u, -.06, (GH - 1.1) / 2 + .7), 0, uv=1.8)
+            for u in us[1::2]: w.put(pipe(M, 'galv', [(u + .5, -.09, GH - .2), (u + .5, -.09, .25), (u + .5, -.25, .1)], .055)); w.b('galv', (.3, .2, .26), (u + .5, -.1, GH - .3), .02)
+            u = (us[1] + us[2]) / 2; w.b('corn_g', (1.9, .08, 2.3), (u, -.01, 1.25), .01); [w.b('galv', (.03, .06, .22), (u + s * .12, -.07, 1.15), .008) for s in (-1, 1)]; w.b('ink', (.02, .01, 2.2), (u, -.055, 1.25), 0); w.b('concr', (2.3, .3, .2), (u, -.02, 2.55), .014)
+            for q in us[:-1]: w.b('ironk', (.34, .22, .2), (q + 1.75, -.12, 5.35), .03, 2); w.b('porchl', (.26, .12, .03), (q + 1.75, -.15, 5.24), .006)
+        if mur: mural(w, 0, .75, 14.6, 4.9, 'play')
     box(M, 'silver', (GW - .4, GD - .4, .08), (gx, gy, GH - .1), 0); acunit(M, P, gx - 4, gy + 3, GH - .05); acunit(M, P, gx + 5, gy - 2, GH - .05)
     return done(M, P, 'recreation centre with its gym', dir=(.9, -1, .5), zoom=1.0)
 
@@ -822,13 +833,38 @@ def es_sale():
     box(M, 'cs_b', (.16, .09, .22), (-.42, -.09, 1.0), .01); box(M, 'white', (.12, .03, .16), (-.42, -.1, 1.06), 0); return done(M, P, 'for sale sign', dir=(.4, -1, .2))
 
 
+def es_sofa():
+    """a couch put out on the pavement: one cushion gone, the stuffing out, a leg missing"""
+    M, P = new(); sb = lambda n, s, at_, m, r=.07, rot=None: P.append(at(C.softbox(n, s, radius=r, step=.06, mat=M[m]), at_, rot) if rot else at(C.softbox(n, s, radius=r, step=.06, mat=M[m]), at_))
+    sb('base', (1.95, .82, .26), (0, 0, .25), 'sofa'); sb('back', (1.95, .24, .62), (0, .33, .55), 'sofa', .1, RX(-9)); [sb('arm', (.24, .84, .46), (s * .9, 0, .4), 'sofa', .1) for s in (-1, 1)]
+    sb('cu1', (.72, .6, .18), (-.4, -.06, .46), 'sofa', .07, RY(3)); sb('cu2', (.72, .6, .18), (.55, -.62, .12), 'sofa', .07, RZ(24)); box(M, 'cream', (.7, .56, .03), (.38, -.05, .392), .01); sb('st', (.26, .2, .09), (.3, -.1, .43), 'cream', .04)
+    [box(M, 'ply', (.06, .06, .13), (x, y, .065), .006) for x, y in ((-.85, -.33), (-.85, .33), (.85, .33))]; return done(M, P, 'dumped couch', dir=(.4, -1, .4))
+
+
+def es_mattress():
+    """a stained mattress and its box spring leaned on a wall, bald tyres and a split bag by them"""
+    M, P = new(); q = C.softbox('mt', (1.38, .22, 1.9), radius=.08, step=.08, mat=M['tick']); P.append(at(q, (0, -.42, .95), RX(-13))); P.append(at(C.softbox('bs', (1.36, .18, 1.86), radius=.03, step=.1, mat=M['concr']), (.24, -.16, .93), RX(-8)))
+    ring = lambda: turned(M, 'black', [(.19, -.09), (.29, -.105), (.33, -.07), (.335, 0), (.33, .07), (.29, .105), (.19, .09), (.2, 0), (.19, -.09)], (0, 0, 0), segs=26)
+    P.append(at(ring(), (1.15, -.5, .11))); P.append(at(ring(), (1.2, -.46, .32), RZ(20))); P.append(at(ring(), (1.72, -.3, .33), RX(78))); P.append(at(C.softbox('bg', (.5, .46, .38), radius=.17, step=.08, mat=M['black']), (-1.1, -.5, .19), RZ(30)))
+    return done(M, P, 'dumped mattress', dir=(.4, -1, .4))
+
+
+def es_shoes():
+    """a pair of trainers tied by the laces, thrown over the wire; the origin is the wire"""
+    M, P = new()
+    for s in (-1, 1):
+        P.append(pipe(M, 'cream', [(0, s * .012, .012), (s * .03, s * .03, -.2), (s * .05, s * .03, -.46)], .004)); g = [C.softbox('sh', (.1, .28, .085), radius=.035, step=.03, mat=M['white' if s > 0 else 'sg_r']), at(C.softbox('sa', (.092, .13, .09), radius=.03, step=.03, mat=M['white' if s > 0 else 'sg_r']), (0, .07, .07)), at(C.softbox('so', (.106, .292, .024), radius=.01, step=.04, mat=M['cream']), (0, 0, -.045))]
+        [P.append(at(o, (s * .05, s * .03, -.56), RZ(s * 35) @ RX(38))) for o in g]
+    return done(M, P, 'shoes over the wire', dir=(.4, -1, 0))
+
+
 def es_dumpster():
     M, P = new(); sec = [(-.75, .2), (.62, .2), (.78, 1.25), (-.75, 1.45)]; P.append(C.loft('db', [[(x, y, z) for y, z in sec] for x in (-1.0, 1.0)], M['cs_a'], cap_start=True, cap_end=True, smooth=False)); [box(M, 'cs_a', (.07, 1.4, .07), (x, 0, .7), .01) for x in (-1.03, -.35, .35, 1.03)]; [box(M, 'cs_k', (.96, 1.62, .05), (s * .5, 0, 1.38), .02) for s in (-1, 1)]; [box(M, 'cs_a', (.1, .7, .16), (s * 1.08, 0, .85), .02) for s in (-1, 1)]; [P.append(at(turned(M, 'rubber', [(0, -.03), (.09, -.03), (.09, .03), (0, .03)], segs=14), (x, y, .09), RY(90))) for x in (-.8, .8) for y in (-.5, .5)]
     r = Rn(3); [P.append(at(C.softbox('bg', (.5, .44, .4), radius=.18, step=.09, mat=M['black']), (1.45 + r.uniform(-.1, .3), -.5 + k * .45, .2), RZ(r.uniform(0, 90)))) for k in range(3)]; [ST.add('ply', (.5, .02, .7), (0, 0, 0), 0, Matrix.Translation((-1.25 - k * .06, .2, .36)) @ RZ(80) @ RX(12)) for k in range(3)]
     return done(M, P, 'dumpster', dir=(.5, -1, .5))
 
 
-BUILD = dict(HOUSES, es_ghost_a=ghost([('KEENE & DAUGHTERS', .62), ('COAL  ICE  MOVING', .5), ('SINCE 1908', .34), ('ANY HOUR', .5)], 'mu_cream', 1), es_ghost_b=ghost([('DRINK', .42), ('BLUE HERON', .95), ('BIRCH BEER', .72), ('5 CENTS', .4)], 'mu_cream', 2), es_market=es_market, es_church=es_church, es_rec=es_rec, es_mural=es_mural, es_flats=es_flats, es_school=es_school, es_metro=es_metro, es_pole=es_pole, es_garden=es_garden, es_stoop=es_stoop, es_shelter=es_shelter, es_dumpster=es_dumpster, es_sale=es_sale,
+BUILD = dict(HOUSES, es_sofa=es_sofa, es_mattress=es_mattress, es_shoes=es_shoes, es_ghost_a=ghost([('KEENE & DAUGHTERS', .62), ('COAL  ICE  MOVING', .5), ('SINCE 1908', .34), ('ANY HOUR', .5)], 'mu_cream', 1), es_ghost_b=ghost([('DRINK', .42), ('BLUE HERON', .95), ('BIRCH BEER', .72), ('5 CENTS', .4)], 'mu_cream', 2), es_market=es_market, es_church=es_church, es_rec=es_rec, es_mural=es_mural, es_flats=es_flats, es_school=es_school, es_metro=es_metro, es_pole=es_pole, es_garden=es_garden, es_stoop=es_stoop, es_shelter=es_shelter, es_dumpster=es_dumpster, es_sale=es_sale,
     es_carryout=lambda: store('carryout', 6.0, 11.0, 'bk_deep', ('brick', 'bk_deep'), 80, carry), es_laundry=lambda: store('coin laundry', 9.0, 12.0, 'bk_white', ('brick', 'bk_white'), 81, laundry, flat_=False), es_barber=lambda: store('barber shop', 4.8, 11.0, 'bk_red', ('metal', 'corn_k'), 82, barber), es_pawn=lambda: store('pawnbroker', 6.0, 11.0, 'bk_blue', ('metal', 'corn_b'), 83, pawn),
     **{'es_yard_' + 'abcde'[k]: yard(k + (1 if k == 9 else 0)) for k in range(5)})
 if __name__ == '__main__':

@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import {Site,round,rect} from './sitekit.js';
 import {hash} from './trees.js';
 import {cv,CT,col} from './util.js';
-import {PITS} from './realStreet.js';import {ES,KERB_Y,lotCars,lots,alleys,poles,spot,COURT,FLATS,SCHOOL,REC,CHURCH,METRO} from './eastsidePlan.js';
+import {PITS} from './realStreet.js';import {ES,KERB_Y,lotCars,lots,alleys,poles,spot,COURT,FLATS,SCHOOL,REC,CHURCH,METRO,vacant} from './eastsidePlan.js';
 const PI=Math.PI,h=hash,Y=KERB_Y;
 export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white,yel}=S.C,y=Y+.012;
   // ---- the alleys: old concrete with a drain down the middle, tar patches, the yards' ends worn into it
   for(const [x0,z0,x1,z1] of alleys()){S.flat('stone',rect(x0,z0,x1,z1),y,3.4,'#8d8a82');const zm=(z0+z1)/2;S.flat('stone',rect(x0,zm-.28,x1,zm+.28),y+.003,1.1,'#6d6a64');
     for(let x=x0+4;x<x1-3;x+=7.3){const t=h(x,z0,4);if(t<.55){const w=.8+t*2.6,q=.6+h(x,z0,5)*1.2,cz=zm+(h(x,z0,6)-.5)*2.6;S.flat('patch',round(x-w,cz-q/2,x+w,cz+q/2,.2,3),y+.006,3,'#ffffff');}}}
+  // behind the shops: the same broken old concrete as the alley, darker where the bins stand, oil and tar, not the pavement's big slabs
+  for(const l of lots()){if(l.gap||l.house)continue;const a=l.z+l.sd*l.d/2,b=a+l.sd*ES.yard,z0=Math.min(a,b),z1=Math.max(a,b),x0=l.x-l.w/2,x1=l.x+l.w/2;S.flat('stone',rect(x0,z0,x1,z1),y+.0015,2.9,['#85827b','#79766f','#8c877c'][l.n%3]);
+    for(let i=0;i<3;i++){const cx=x0+1+h(l.x,i,95)*(l.w-2),cz=z0+1+h(l.z,i,96)*(z1-z0-2),w=.5+h(i,l.x,97)*.9;S.flat('patch',round(cx-w,cz-w*.6,cx+w,cz+w*.6,.2,3),y+.006,3,'#ffffff');}S.flat('stone',rect(x0,z0,x0+.05,z1),y+.007,1,'#4a4844');}
   // ---- lawns: the church's, the flats', the school's, the edge of the district where it meets the woods
   const lawn=(x0,z0,x1,z1,r=.6)=>S.pad(x0,z0,x1,z1,r,{top:'soil',y:Y+.1});
   lawn(CHURCH.x+2.95,CHURCH.z+10.4,CHURCH.x+8.4,CHURCH.z+13.8);lawn(CHURCH.x+7,CHURCH.z-9,CHURCH.x+9.6,CHURCH.z+9);
@@ -23,8 +26,8 @@ export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white
   // the schoolyard's asphalt, the rec centre's cars, the flats' cars behind
   const lot=(...p)=>S.flat('court',rect(...p),y,5,'#c4c2bc');lot(331.7,-163.2,395.3,-143.2);lot(367.3,-178.8,395.3,-163.2);lot(396.4,-180.6,414.4,-143);lot(497,-165.4,557.6,-158.2);
   S.bays(396.6,414.2,-150,-143.4,7);S.bays(396.6,414.2,-172,-166.4,7);S.bays(497.4,557.4,-163.6,-158.4,23);
-  // a young street tree in a pit every few houses: a brick edge, bark, weeds, a trunk; the odd pit has lost its tree
-  const bt='brickway';for(const [x,z] of PITS){const q=h(x,z,31);S.flat(bt,round(x-.82,z-.82,x+.82,z+.82,.06),y+.004,1.1,'#b9a79b');S.flat('soil',rect(x-.62,z-.62,x+.62,z+.62),y+.01,1.2,'#8f7a60');if(q<.12)continue;S.plant(['tree_small_02','street_gum','tree_small_02','oak_live'][Math.floor(h(x,z,33)*4)],x,z,5.1+h(x,z,34)*1.7,.03);}
+  // a young street tree in a pit every few houses: a granite edge, bark, weeds, a trunk; the odd pit has lost its tree
+  for(const [x,z] of PITS){const q=h(x,z,31);S.flat('stone',round(x-.8,z-.8,x+.8,z+.8,.05),y+.004,1.4,'#8b877f');S.flat('soil',rect(x-.62,z-.62,x+.62,z+.62),y+.01,1.2,'#8f7a60');if(q<.12)continue;S.plant(['tree_small_02','street_gum','tree_small_02','oak_live'][Math.floor(h(x,z,33)*4)],x,z,5.1+h(x,z,34)*1.7,.03);}
   const T=(k,x,z,H,s=.05)=>S.plant(k,x,z,H,s);
   T('tree_small_02',CHURCH.x+8.3,CHURCH.z+4,6.6);T('oak_live',CHURCH.x+8.3,CHURCH.z-5,7.2);
   for(let x=500;x<552;x+=8.6)for(const z of [-153,-140])if(h(x,z,3)<.78)T(['oak_live','tree_small_02','street_gum'][Math.floor(h(x,z,4)*3)],x+(h(x,z,5)-.5)*3,z+(h(x,z,6)-.5)*4,7+h(x,z,7)*3);
@@ -41,15 +44,55 @@ export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white
   S.fence([[368.5,-179,395.5,-179],[395.5,-179,395.5,-143],[395.5,-143,331.5,-143]]);S.flat('conc',round(377.4,-172.6,388.6,-163.6,1.2),y+.004,3,'#5f8f68');
   for(let i=0;i<8;i++){const z=-158+i*.62,two=i===2||i===5||i===7;for(const k of two?[-.31,.31]:[0]){S.pr(372+k-.29,z-.29,372+k+.29,z+.29,[yel,white,S.C.blue,S.C.red][(i+(k>0?1:0))%4],y+.008);}}
   for(const i of [0,1])for(const j of [0,1])S.pr(384+i*2.1,-157+j*2.1,386+i*2.1,-155+j*2.1,(i+j)%2?S.C.blue:yel,y+.008);
+  // the torn-down corners: earth, broken brick and old floor slab showing, weeds, chain-link with a way through
+  const blob=(x,z,r,s,n=9)=>{const o=[];for(let i=0;i<n;i++){const t=i/n*2*PI,q=r*(.55+h(s,i,67)*.6);o.push([x+Math.cos(t)*q,z+Math.sin(t)*q*.8]);}o.push(o[0]);return o;},BR=[];
+  for(const {r:[a,b,c,d],l} of vacant()){S.flat('gravel',rect(a,b,c,d),y+.03,2.2,'#77716a');const rx=(i,s)=>a+.9+h(i,a,s)*(c-a-1.8),rz=(i,s)=>b+.9+h(i,a,s)*(d-b-1.8);
+    for(let i=0;i<15;i++)S.flat('soil',blob(rx(i,61),rz(i,62),.7+h(i,a,63)*1.5,i+a),y+.034+i*.0004,2.4,i%2?'#a3935c':'#7f8450');
+    for(let i=0;i<8;i++)S.flat('stone',blob(rx(i,68),rz(i,69),.4+h(i,a,70)*1.0,i*3+a,6),y+.044+i*.0004,1.5,'#8f8b83');
+    for(let i=0;i<150;i++){const g=i%5,cx=rx(g,83),cz=rz(g,84),t=h(i,a,85)*6.3,q=Math.pow(h(i,a,86),.6)*(i%3?1.5:5);const x=Math.max(a+.3,Math.min(c-.3,cx+Math.cos(t)*q)),z=Math.max(b+.3,Math.min(d-.3,cz+Math.sin(t)*q));BR.push([x,z,h(i,a,87)*6,h(i,a,88),i%3&&q<.8?.09:0]);}
+    for(let i=0;i<34;i++){const e=i<18,x=e?(i%2?a+.35+h(i,c,64)*.5:c-.5-h(i,c,64)*.4):rx(i,64);S.plant('shrub_02',x,rz(i,65),.22+h(i,c,66)*.55,.04);}
+    const f=l.sd<0?d:b,k=l.sd<0?b:d;S.fence([[a,f,a+3,f],[a+4.6,f,c,f],[c,f,c,k]]);}
+  // the bricks that were left: whole, halves, some with mortar on
+  {const m=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.062,.095),new THREE.MeshStandardMaterial({roughness:.95}),BR.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),k=new THREE.Color();
+   BR.forEach(([x,z,r,s,u],i)=>{e.set((s-.5)*.7,r,(s*7%1-.5)*.7);const f=s<.3?.55:1;m.setMatrixAt(i,M.compose(new THREE.Vector3(x,y+.06+u,z),q.setFromEuler(e),new THREE.Vector3(f,1,1)));m.setColorAt(i,k.set(['#7d3f30','#6a3429','#8a5140','#5b3a32','#a39a8c'][Math.floor(s*17)%5]));});m.castShadow=m.receiveShadow=true;S.add(m,'rubble');}
   // the plaza by the metro
   S.flat('brickway',rect(496.3,-241.8,509.2,-229.4),y,2.2,'#ffffff');for(const [x,z] of [[498,-231.4],[503,-231.4],[508,-231.4]]){S.pad(x-.9,z-.9,x+.9,z+.9,.3,{top:'soil',y:Y+.4});T('street_fig',x,z,6.2+h(x,z,3),-.3);}
   {const b=S.b('patch');if(!b.empty){}}
-  S.finish(lotCars());wires(scene);numbers(scene);return S;}
+  S.finish(lotCars());wires(scene);tags(scene);signs(scene);numbers(scene);return S;}
 // ---- the wires: pole to pole down each alley on three levels, and a drop to the mast on the back of every house
 function wires(scene){const P=[],I=[],R=.011,seg=(a,b,sag,n,r)=>{let pr=-1;const ux=b[0]-a[0],uz=b[2]-a[2],l=Math.hypot(ux,uz)||1,nx=-uz/l*r,nz=ux/l*r;for(let i=0;i<=n;i++){const t=i/n,x=a[0]+ux*t,z=a[2]+uz*t,y=a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),k=P.length/3;P.push(x,y+r,z, x+nx,y-r*.6,z+nz, x-nx,y-r*.6,z-nz);if(pr>=0)for(let q=0;q<3;q++){const e=(q+1)%3;I.push(pr+q,k+q,pr+e,pr+e,k+q,k+e);}pr=k;}};
   const runs=poles();for(const run of runs)for(let i=1;i<run.length;i++){const a=run[i-1],b=run[i],L=b.x-a.x;for(const [o,y] of [[-1.05,9.42],[-.5,9.42],[.5,9.42],[1.05,9.42],[-1.05,8.32],[1.05,8.32]])seg([a.x,y,a.z+o],[b.x,y,b.z+o],L*.018+h(a.x,o*9,3)*.12,9,R);seg([a.x,6.3,a.z+.1],[b.x,6.3,b.z+.1],L*.022,9,.03);seg([a.x,5.9,a.z+.12],[b.x,5.9,b.z+.12],L*.03,9,.02);}
   for(const l of lots()){if(!l.house)continue;const [x,z]=spot(l,-.1,-l.d/2-.25),H=l.d>12?.95+3*3.05:.72+2*3.05,y=H+.35-.45-.3+Y;let best=null,bd=1e9;for(const run of runs)for(const p of run){const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}if(best&&bd<22)seg([best.x,7.0,best.z],[x,y,z],.25+bd*.02,6,.012);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#15161a',roughness:.7}));m.name='eastside-wires';m.castShadow=false;m.userData.areaFixed='eastside';scene.add(m);}
+// ---- names sprayed on the walls: hand styles and filled letters of our own, drips, a few buffed over in the wrong paint
+const TAGS=['ESK','RUE','NOVO','KEEN','ACRE','DOZ','LUMO','EAST','HUSH','VEX','OTIS','JAX','ROZ','4EVA','MIRE','ZEAL'];
+function tags(scene){const C=4,N=TAGS.length,W=256,H=128,[k,g]=cv(C*W,C*H);g.clearRect(0,0,k.width,k.height);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineCap='round';
+  TAGS.forEach((w,i)=>{const x0=(i%C)*W,y0=Math.floor(i/C)*H,big=i%2===0,n=w.length;g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();const ink=['#eceae2','#c3d4e2','#e9e6da','#e3c65a','#17171a'][(i>>1)%5],fill=['#c9ccd2','#5fb6d6','#e58f2c','#9a5fc0','#7fbf52'][(i*3)%5],s=(W-54)/n;
+    for(const pass of big?[0,1,2]:[0])for(let j=0;j<n;j++){g.save();g.translate(x0+27+s*(j+.5),y0+62+(h(i,j,71)-.5)*16);g.rotate((h(i,j,72)-.5)*.42);g.transform(1,0,big?-.12:-.34,1,0,0);g.scale(s/(big?52:46),big?1.25:1.15);g.font=(big?'900':'italic 600')+' 70px Arial,sans-serif';
+      if(big){if(pass===0){g.strokeStyle='#121216';g.lineWidth=24;g.strokeText(w[j],0,0);}else if(pass===1){g.strokeStyle=fill;g.lineWidth=12;g.strokeText(w[j],0,0);g.fillStyle=fill;g.fillText(w[j],0,0);}else{g.strokeStyle='#121216';g.lineWidth=2.4;g.strokeText(w[j],0,0);}}else{g.strokeStyle=ink;g.lineWidth=5.5;g.strokeText(w[j],0,0);g.globalCompositeOperation='destination-out';g.lineWidth=1;g.fillText(w[j],0,0);g.globalCompositeOperation='source-over';}g.restore();}
+    if(!big){g.strokeStyle=ink;g.lineWidth=5;g.beginPath();g.moveTo(x0+30,y0+108);g.quadraticCurveTo(x0+130,y0+92,x0+226,y0+110);g.stroke();}
+    for(let d=0;d<4;d++){const x=x0+40+h(i,d,73)*176;g.strokeStyle=big?'#121216':ink;g.lineWidth=2.2;g.beginPath();g.moveTo(x,y0+88);g.lineTo(x,y0+98+h(i,d,74)*24);g.stroke();}g.restore();});
+  const P=[],U=[],I=[],put=(x,y,z,yaw,w,i)=>{const q=P.length/3,c=Math.cos(yaw),s=Math.sin(yaw),t=w/4,u=(i%C)/C,v=1-(Math.floor(i/C)+1)/C;for(const [a,b,m,n] of [[-w/2,-t,0,0],[w/2,-t,1,0],[w/2,t,1,1],[-w/2,t,0,1]]){P.push(x+a*c,y+b,z-a*s);U.push(u+m/C,v+n/C);}I.push(q,q+1,q+2,q,q+2,q+3);};
+  const L=lots(),pick=(x,z,s)=>Math.floor(h(x,z,s)*N)%N;
+  for(const l of L){if(l.gap)continue;const D=l.d/2,q=h(l.x,l.z,75);
+    if(/board/.test(l.id)){const [x,z]=spot(l,-l.door*.72,D+.035);if(!l.key)put(x,Y+1.75,z,l.yaw,1.7,pick(l.x,l.z,76));}
+    // the end walls onto a side street or an empty lot
+    const nb=L.filter(o=>o.row===l.row&&!o.gap);for(const e of [0,1])if(l===nb[e?nb.length-1:0])for(let i=0;i<4;i++){const b=(i-1.5)/4*(l.d-2)+(h(l.x,i,77)-.5)*1.2;if(h(l.x+i,l.z,78)<.8)put(l.x+(e?1:-1)*(l.w/2+.055),Y+1.15+h(l.z,i,79)*.7,l.z+b,(e?1:-1)*PI/2,1.3+h(i,l.x,80)*(i===1?2.6:1.2),(pick(l.x,l.z,81)+i*5+e)%N);}}
+  for(const [x,z] of [[REC.x-6,REC.z+5.68],[REC.x+7,REC.z+5.68],...FLATS.map(([x,z])=>[x+8,z+5.7])])put(x,Y+1.4,z,0,2.6,pick(x,z,82));
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));G.setIndex(I);G.computeVertexNormals();
+  const m=new THREE.Mesh(G,new THREE.MeshStandardMaterial({map:CT(k),transparent:true,opacity:.93,depthWrite:false,roughness:.75,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.name='eastside-tags';m.receiveShadow=true;m.userData.areaFixed='eastside';scene.add(m);}
+// ---- the painted advertisements of ninety years ago, high on the end walls, worn down to the brick (our own trades and names)
+const OLD=[['HOLLIS & SONS','FURNITURE','CASH OR TERMS','#d9cfb4','#2c3a4a'],['Cherry Bell','SODA','5 CENTS · ICE COLD','#e6dcc2','#7d2a22'],['MERCER','COAL & ICE','WE DELIVER','#ddd5c0','#26262a'],['Lady Ardith','FLOUR','SIFTED TWICE','#24406a','#e0d8c4'],['UNION LOAN CO.','WATCHES','ROOMS UPSTAIRS','#e2c98a','#3a4a35']];
+function signs(scene){const N=OLD.length,W=512,H=384,[k,g]=cv(W,H*N);g.clearRect(0,0,W,H*N);g.textAlign='center';g.textBaseline='middle';
+  OLD.forEach(([a,b,c,ink,bg],i)=>{const y0=i*H;g.save();g.beginPath();g.rect(0,y0,W,H);g.clip();g.globalAlpha=.8;g.fillStyle=bg;g.fillRect(10,y0+10,W-20,H-20);g.globalAlpha=.95;g.strokeStyle=ink;g.lineWidth=5;g.strokeRect(24,y0+24,W-48,H-48);g.fillStyle=ink;const T=(t,y,s,f)=>{g.font=f.replace('$',s);const w=g.measureText(t).width;g.save();g.translate(W/2,y0+y);g.scale(Math.min(1.25,(W-84)/w),1);g.fillText(t,0,0);g.restore();};
+    T(a,98,74,(i%2?'italic 700':'900')+' $px Georgia,serif');T(b,206,112,'900 $px Arial,sans-serif');T(c,310,40,'700 $px Georgia,serif');
+    // weather: courses of brick showing through, whole patches gone, streaks from the top
+    g.globalCompositeOperation='destination-out';for(let y=0;y<H;y+=6){g.globalAlpha=.25+h(y,i,21)*.4;g.fillRect(0,y0+y,W,1.3);}for(let q=0;q<900;q++){const x=h(q,i,22)*W,y=h(q,i,23)*H,s=3+h(q,i,24)**4*46;g.globalAlpha=.1+h(q,i,25)*.5;g.fillRect(x-s/2,y0+Math.round(y/6)*6,s,5);}
+    for(let q=0;q<26;q++){g.globalAlpha=.1+h(q,i,26)*.22;g.fillRect(h(q,i,27)*W,y0,3+h(q,i,28)*20,H*(.2+h(q,i,29)*.8));}g.restore();});
+  const P=[],U=[],I=[],R=new Map();for(const l of lots())if(!l.gap){const r=R.get(l.row)||[l,l];if(l.x<r[0].x)r[0]=l;if(l.x>r[1].x)r[1]=l;R.set(l.row,r);}let n=0;
+  for(const r of R.values())for(const e of [0,1]){const l=r[e];if(!l.house||h(l.x,l.z,98)<.3)continue;const i=n++%N,w=Math.min(5.2,l.d-3),t=w*.75/2,s=e?1:-1,x=l.x+s*(l.w/2+.05),yc=Y+(l.d>12?6.6:5),z=l.z+(h(l.x,l.z,99)-.5)*(l.d-w-1.6),q=P.length/3;for(const [a,b,m,o] of [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]]){P.push(x,yc+b*t,z-s*a*w/2);U.push(m,1-(i+1-o)/N);}I.push(q,q+1,q+2,q,q+2,q+3);}
+  if(!n)return;const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));G.setIndex(I);G.computeVertexNormals();
+  const m=new THREE.Mesh(G,new THREE.MeshStandardMaterial({map:CT(k),transparent:true,opacity:.86,depthWrite:false,roughness:.95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));m.name='eastside-signs';m.receiveShadow=true;m.userData.areaFixed='eastside';scene.add(m);}
 // ---- every house has its own number, in gold leaf on the glass over the door
 function numbers(scene){const L=lots().filter(l=>l.house&&!/board/.test(l.id)),C=16,Rr=Math.ceil(L.length/C),[k,g]=cv(C*64,Rr*32);g.clearRect(0,0,k.width,k.height);g.font='700 25px Georgia,serif';g.textAlign='center';g.textBaseline='middle';const P=[],U=[],I=[];
   L.forEach((l,i)=>{const c=i%C,r=Math.floor(i/C);g.lineWidth=3;g.strokeStyle='#1a1208';g.strokeText(l.no,c*64+32,r*32+17);g.fillStyle='#e3b75a';g.fillText(l.no,c*64+32,r*32+17);const a=l.door*(l.w/2-.78),b=l.d/2-.148,y=Y+l.base+2.33,q=P.length/3;for(const [da,dy] of [[-.29,-.145],[.29,-.145],[.29,.145],[-.29,.145]]){const [x,z]=spot(l,a+da,b);P.push(x,y+dy,z);}

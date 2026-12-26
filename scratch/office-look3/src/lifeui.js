@@ -37,7 +37,7 @@ const CSS = `
 #webfull iframe{flex:1;width:100%;border:0;background:#fff}#webfull .wb input{flex:1;min-width:0;font:inherit;font-size:14px;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:10px;padding:7px 10px;-webkit-user-select:text;user-select:text}#webfull .sp{flex:1;overflow:auto;padding:28px 18px;color:#cfe0f5;text-align:center}#webfull .sp h2{margin:8px 0 6px;font-size:22px}#webfull .sp .note{font-size:13px;color:#8aa4c0}#webfull .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:22px}#webfull .tiles button{width:96px;background:#0f1722;border:1px solid #2c3a4e;color:#cfe0f5;border-radius:14px;padding:12px 6px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:6px}#webfull .tiles span{width:44px;height:44px;border-radius:12px;background:#1f6feb;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}#webfull .wn{padding:24px;color:#cfe0f5;text-align:center}
 #lifePill{cursor:pointer;display:flex;gap:8px;align-items:center}#lifePill .mood{font-size:20px}#lifePill .nm{font-weight:700;font-size:13px}#lifePill .mn{font-size:11px;color:#9fc3e6}
 #needs{left:8px;top:64px;width:240px;display:none;pointer-events:auto;font-size:12px}#needs h4{margin:0 0 6px;font-size:13px}
-.nrow{display:flex;align-items:center;gap:6px;margin:3px 0}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
+.nrow{display:flex;align-items:center;gap:6px;margin:3px 0;min-height:30px;cursor:pointer;touch-action:manipulation}.nrow:active{opacity:.6}.nrow b{width:74px;font-weight:500}.nbar{flex:1;height:8px;background:#16202e;border-radius:4px;overflow:hidden}.nbar i{display:block;height:100%}
 .mlet{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:#1c2a3c;font-size:11px}
 #bPhone{position:relative}#bPhone .pbd{position:absolute;top:-7px;right:-7px;background:#ff3b30;color:#fff;border-radius:10px;min-width:19px;height:19px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
 #bPhone.glow{border-color:#ffd24a;box-shadow:0 0 10px 2px rgba(255,210,74,.55);animation:pglow 1.8s ease-in-out infinite}#bPhone.buzz{animation:pbuzz .7s linear 2,pglow 1.8s ease-in-out infinite}
@@ -124,6 +124,8 @@ export class LifeUI {
     // top bar: status pill + phone, Empire HUD, switch character
     const top = document.getElementById('top');
     this.$pill = document.createElement('div'); this.$pill.className = 'pill'; this.$pill.id = 'lifePill'; top.insertBefore(this.$pill, top.children[1] || null);
+    // on the press, not the release: the bars are drawn again while his finger is down
+    { const top = (e) => { const r = e.target.closest && e.target.closest('[data-need]'); if (!r) return; e.preventDefault(); if (this.life.top(r.dataset.need)) this.renderStatus(); }; this.$needs.addEventListener('pointerdown', top); this.$needs.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') top(e); }); }
     this.$pill.onclick = () => { const v = this.$needs.style.display === 'block'; this.$needs.style.display = v ? 'none' : 'block'; if (!v) this.renderStatus(); };
     const btn = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; top.appendChild(b); return b; };
     this.$bPhone = btn('Phone', () => this.togglePhone()); this.$bPhone.id = 'bPhone'; btn('Inventory', () => this.onBag && this.onBag()).id = 'bBag'; btn('Empire', () => this.toggleHud()).id = 'bEmpire'; this.$bSwap = btn('Households', () => this.onSwitch()); this.$bSwap.id = 'bSwap';
@@ -135,19 +137,19 @@ export class LifeUI {
 
   // ---- status, needs, tasks widget
   renderStatus() {
-    const L = this.life, m = L.mood(), who = L.who, mon = L.s.money;
+    const L = this.life, m = L.mood(), who = L.who, mon = this.bank && this.bank();
     // character card: mood in a coloured ring, name, mood word, money, and a mini bar per need (owner, 2026-12-17: modern game look)
     const nd = L.me && L.me.needs ? NEEDS.map((x) => { const v = Math.max(0, Math.min(100, Math.round(L.me.needs[x.k]))); const c = v > 60 ? '#7ee0a8' : v > 30 ? '#ffd24a' : '#ff6b6b'; return `<i title="${x.label}"><b style="width:${v}%;background:${c}"></b></i>`; }).join('') : '';
     // health (health.js): shown only while he is hurt, red under 40
     const hp = L.me && L.me.hp != null ? Math.round(L.me.hp) : 100, hpTag = hp < 100 ? `<span title="Health" style="color:${hp < 40 ? '#ff6b6b' : '#ffd24a'}">❤ ${hp}</span>` : '';
-    const html = `<div class="av" style="--mood:${m.look[1]}"><span class="mood">${m.look[2]}</span></div><div class="ci"><div class="nm">${esc(who.name)}</div><div class="md" style="color:${m.look[1]}">${m.look[0]}</div><div class="mn">${this.gameCash ? `<span title="Game cash: what the game spends">🎮 ${money(this.gameCash())}</span>` : ''}<span title="Your real pocket money: the game never spends it">${svg('wallet', 13)}${money(mon.pocket)}</span><span title="Your real bank: the game never spends it">${svg('bank', 13)}${money(mon.bank)}</span>${hpTag}</div><div class="nd">${nd}</div></div>`;
+    const html = `<div class="av" style="--mood:${m.look[1]}"><span class="mood">${m.look[2]}</span></div><div class="ci"><div class="nm">${esc(who.name)}</div><div class="md" style="color:${m.look[1]}">${m.look[0]}</div><div class="mn">${mon ? `<span title="On you">${svg('wallet', 13)}${money(mon.pocket())}</span><span title="In the bank">${svg('bank', 13)}${money(mon.bank())}</span>` : ''}${hpTag}</div><div class="nd">${nd}</div></div>`;
     if (html !== this._ps) { this.$pill.innerHTML = html; this._ps = html; }
     if (this.$bSwap.textContent !== 'Households') this.$bSwap.textContent = 'Households';   // owner, 2026-12-17: households like The Sims, not a two-way switch
     if (this.$needs.style.display === 'block') {
       const n = L.me.needs;
-      this.$needs.innerHTML = `<h4>${esc(who.name)} — ${m.look[2]} ${m.look[0]}</h4>` + NEEDS.map((x) => { const v = Math.round(n[x.k]); const c = v > 60 ? '#7ee0a8' : v > 30 ? '#ffd24a' : '#ff6b6b'; return `<div class="nrow"><b>${x.icon} ${x.label}</b><div class="nbar"><i style="width:${v}%;background:${c}"></i></div></div>`; }).join('') +
+      this.$needs.innerHTML = `<h4>${esc(who.name)} — ${m.look[2]} ${m.look[0]}</h4>` + NEEDS.map((x) => { const v = Math.round(n[x.k]); const c = v > 60 ? '#7ee0a8' : v > 30 ? '#ffd24a' : '#ff6b6b'; return `<div class="nrow" data-need="${x.k}" role="button" tabindex="0" aria-label="Fill ${x.label}"><b>${x.icon} ${x.label}</b><div class="nbar"><i style="width:${v}%;background:${c}"></i></div></div>`; }).join('') +
         (m.items.length ? `<div style="margin-top:6px">${m.items.map((i) => `<span class="mlet" style="color:${i.w >= 0 ? '#7ee0a8' : '#ff9a8a'}">${esc(i.label)}</span>`).join('')}</div>` : '') +
-        `<div class="note" style="margin-top:6px;color:#8aa4c0">Bathrooms everywhere · kitchens at home · food stands in the city</div>`;
+        `<div class="note" style="margin-top:6px;color:#8aa4c0">Tap a need to fill it</div>`;
     }
   }
   // The task list is a widget on the phone's home screen only (owner, 2026-12-13: "it's supposed to be a widget on the
@@ -694,16 +696,16 @@ export class LifeUI {
     scr.querySelector('#tA').onclick = add;
   }
 
-  // Money: a mirror of real life. Only he changes it (here, or by telling A.R.A. / A.T.L.A.S.).
+  // Money: what he has on him and what is in the bank, both in the game (owner, 2026-12-26); bank: main.js sets it (the life sim's)
   app_money(scr) {
-    const m = this.life.s.money;
-    scr.innerHTML = this.head('Money') + `<div class="note">Keep these matching real life. The game never spends them.</div>
-      <div class="fld">👛 Pocket (cash)<input id="mP" inputmode="decimal" value="${esc(m.pocket)}"></div><div class="fld">🏦 Bank<input id="mB" inputmode="decimal" value="${esc(m.bank)}"></div>
-      <div class="fld">Note (optional)<input id="mN" placeholder="e.g. paid rent"></div><button id="mS">Save</button>
-      <h4 style="margin:14px 0 4px;font-size:13px">History</h4>` + ([...(m.history || [])].reverse().slice(0, 30).map((h) => `<div class="li">${h.field === 'bank' ? '🏦' : '👛'} ${money(h.from)} → <b>${money(h.to)}</b><small>${esc(h.note || '')} ${h.by && h.by !== 'game' ? '· by ' + esc(h.by) : ''} · ${ago(h.t)}</small></div>`).join('') || '<div class="note">No changes yet.</div>');
-    this.wire(scr);
-    scr.querySelector('#mS').onclick = () => { const note = scr.querySelector('#mN').value.trim(); const p = parseFloat(String(scr.querySelector('#mP').value).replace(/[$,]/g, '')), b = parseFloat(String(scr.querySelector('#mB').value).replace(/[$,]/g, ''));
-      if (!Number.isFinite(p) || !Number.isFinite(b)) return this.toast('Enter numbers.'); this.life.setMoney('pocket', p, note); this.life.setMoney('bank', b, note); this.toast('Money updated.'); this.show('money'); };
+    const s = this.bank && this.bank(); if (!s) { scr.innerHTML = this.head('Money') + '<div class="note">One moment.</div>'; this.wire(scr); return; }
+    const log = s.s.log.filter((l) => /\$/.test(l.text) && (!l.who || l.who === s.me)).slice(-30).reverse();
+    scr.innerHTML = this.head('Money') + `<div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>👛 Pocket</span><b>${money(s.pocket())}</b></div><div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>🏦 Bank</span><b>${money(s.bank())}</b></div>
+      <div class="note">Shops take your pocket cash first, then your bank card. Wages go to the bank.</div><div class="fld">Amount<input id="mA" inputmode="decimal" placeholder="100"></div>
+      <div style="display:flex;gap:8px"><button id="mI" style="flex:1">Put in the bank</button><button id="mO" style="flex:1">Take out</button></div>
+      <h4 style="margin:14px 0 4px;font-size:13px">Lately</h4>` + (log.map((l) => `<div class="li">${esc(l.text)}<small>${ago(l.t)}</small></div>`).join('') || '<div class="note">Nothing yet.</div>');
+    this.wire(scr); const go = (d) => { const r = s.moveMoney(d, String(scr.querySelector('#mA').value).replace(/[$,]/g, '')); this.toast(r.text); if (r.ok) this.show('money'); };
+    scr.querySelector('#mI').onclick = () => go('in'); scr.querySelector('#mO').onclick = () => go('out');
   }
 
   // People: everyone he has a relationship with. Looking never changes anything (owner, 2026-12-13: he tapped one person and

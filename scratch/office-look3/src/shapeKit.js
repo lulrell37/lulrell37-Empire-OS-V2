@@ -6,6 +6,8 @@ export function readShapes(buf){const n=new DataView(buf).getUint32(0,true),h=JS
 // Waist height (owner, 2026-12-26: "raising waist pushes rib cage forward"): the sculpted one lifts everything above the hips, ribs and head included. This one is made from the body itself:
 // the narrow of the waist slides up or down between the hips and the bust, and the hips, bust, shoulders and head stay exactly where they are.
 export const WAIST='torso/waist-line';
+// Belly width (owner, 2026-12-26: "there no belly width"): the belly side to side, between the ribs and the hip bones; how far it sticks out is the Belly slider's
+export const BELLYW='stomach/belly-width';
 export class ShapeKit{
   constructor(S){this.S=S;this.keys=[...new Set([...S.keys()].map(q=>q.replace(/[+-]$/,'')))].filter(q=>!/:mf$|~/.test(q));this.reach=new Map();
     for(const [key,{I,V,k}] of S){let s=0;for(let j=0;j<I.length;j++)s+=Math.hypot(V[j*3],V[j*3+1],V[j*3+2]);this.reach.set(key,s*k);}}
@@ -14,7 +16,9 @@ export class ShapeKit{
     // the line of the back and of the belly at each height: skin that slides to a new height takes on the line that was there, or the hollow of the back would ride up and tip the ribs forward
     const N=90,a=.47*H+lo,z=.3*H/N,F=new Float64Array(N+1).fill(-9),B=new Float64Array(N+1).fill(9);for(let i=0;i<n;i++)if(Math.abs(rest[i*3])<.035*H)for(const o of [-2,-1,0,1,2]){const k=Math.round((rest[i*3+1]-a)/z)+o;if(k<0||k>N)continue;F[k]=Math.max(F[k],rest[i*3+2]);B[k]=Math.min(B[k],rest[i*3+2]);}
     const calm=A=>{for(let r=0;r<6;r++){const q=A.slice();for(let k=1;k<N;k++)A[k]=(q[k-1]+2*q[k]+q[k+1])/4;}return y=>{const v=Math.min(N-1e-6,Math.max(0,(y-a)/z)),k=v|0;return A[k]+(A[k+1]-A[k])*(v-k);};},f=calm(F),b=calm(B),up=.03*H/1.67,k=up/15000;
-    for(const [e,g] of [['+',1],['-',-1]]){const V=[];I.forEach((i,j)=>{const y=rest[i*3+1],q=y+D[j]*g*up*2,t=Math.min(1,Math.max(0,(rest[i*3+2]-b(y))/(f(y)-b(y))));V.push(0,Math.round(D[j]*g*up/k),Math.round(((b(q)-b(y))*(1-t)+(f(q)-f(y))*t)/2/k));});this.S.set(WAIST+e,{I:Uint16Array.from(I),V:Int16Array.from(V),k,lim:2});this.reach.set(WAIST+e,I.length*.015);}if(!this.keys.includes(WAIST))this.keys.push(WAIST);return this;}
+    for(const [e,g] of [['+',1],['-',-1]]){const V=[];I.forEach((i,j)=>{const y=rest[i*3+1],q=y+D[j]*g*up*2,t=Math.min(1,Math.max(0,(rest[i*3+2]-b(y))/(f(y)-b(y))));V.push(0,Math.round(D[j]*g*up/k),Math.round(((b(q)-b(y))*(1-t)+(f(q)-f(y))*t)/2/k));});this.S.set(WAIST+e,{I:Uint16Array.from(I),V:Int16Array.from(V),k,lim:2});this.reach.set(WAIST+e,I.length*.015);}if(!this.keys.includes(WAIST))this.keys.push(WAIST);
+    {const J=[],X=[];for(let i=0;i<n;i++){const y=(rest[i*3+1]-lo)/H,x=rest[i*3]/H;if(Math.abs(x)>.125)continue;const d=s(.49,.585,y)*(1-s(.605,.70,y))*Math.sin(Math.min(1,Math.abs(x)/.085)*Math.PI/2)*Math.sign(x);if(Math.abs(d)>.004){J.push(i);X.push(Math.round(d*30000),0,0);}}
+      for(const [e,g,lim] of [['+',1,3],['-',-1,1.6]]){this.S.set(BELLYW+e,{I:Uint16Array.from(J),V:Int16Array.from(X,v=>v*g),k:.02*H/1.67/30000,lim});this.reach.set(BELLYW+e,J.length*.01);}if(!this.keys.includes(BELLYW))this.keys.push(BELLYW);}return this;}
   // the two ends of a slider; a shape with no opposite only goes one way
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
   range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}

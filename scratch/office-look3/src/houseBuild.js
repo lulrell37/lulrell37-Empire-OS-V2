@@ -1,7 +1,7 @@
 // Build mode inside a home, what he sees and touches (owner, 2026-12-22: "go into build mode and edit the houses… sims 4 build mode as the reference"). The Build
 // button while he's in a home stops time, drops the walls and lets the camera go anywhere over the floor. Tools along the bottom: the hand (drag a thing, or tap it
 // and tap where it goes), the catalogue, copy, sell, paint, floors, walls, rooms, doors and windows; undo and redo. What fits is outlined green; what doesn't, red,
-// with why. Prices are Empire City dollars, never his real money. The sums are homeEdit.js, the home itself is homeLive.js.
+// with why. Prices are Empire City dollars, his pocket and bank in the game. The sums are homeEdit.js, the home itself is homeLive.js.
 import * as THREE from 'three';
 import * as H from './homeEdit.js';import {SHOP,shopItem,nameOf,priceOf,RESALE} from './homeShop.js';import {withFloor,place1,drop1,dye1} from './homeLive.js';import {DYES} from './dye.js';
 import {svg} from './icons.js';import {url as assetURL} from './stream.js';

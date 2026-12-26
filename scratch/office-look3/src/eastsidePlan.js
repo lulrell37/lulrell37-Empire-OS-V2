@@ -8,7 +8,7 @@ export const ES={box:[290,-366,594,-128],X:[318,402,486,570],Z:{linden:-313,aven
 export const KERB_Y=.15;
 // what each house measures: width, depth, floor above the pavement, which side the door is on, how far it stands back, what sticks out in front
 const T={b3:[5.2,12.5,.95],h:[4.3,11,.72],p:[5,11,.72]};
-export const HOUSE={es_brick2a:['h',1],es_brick2b:['h',-1],es_paint2a:['h',1],es_paint2b:['h',-1],es_paint2c:['h',1],es_form2a:['h',1],es_form2b:['h',-1],es_board_a:['h',1],es_board_b:['h',-1],
+export const HOUSE={es_brick2a:['h',1],es_brick2b:['h',-1],es_paint2a:['h',1],es_paint2b:['h',-1],es_paint2c:['h',1],es_form2a:['h',1],es_form2b:['h',-1],es_board_a:['h',1],es_board_b:['h',-1],es_board_c:['b3',1],
   es_brick3a:['b3',1],es_brick3b:['b3',-1],es_brick3c:['b3',1],es_porch_a:['p',1],es_porch_b:['p',-1],es_porch_c:['p',1]};
 const SHOP={es_market:[8,12],es_carryout:[6,11],es_laundry:[9,12],es_barber:[4.8,11],es_pawn:[6,11]};
 const dim=id=>{const h=HOUSE[id];return h?{w:T[h[0]][0],d:T[h[0]][1],base:T[h[0]][2],door:h[1],back:h[0]==='p'?2.4:0,house:true}:{w:SHOP[id][0],d:SHOP[id][1],back:0};};
@@ -23,17 +23,20 @@ export const ROWS=[
   ['avenue',1,2,L('13.5 brick3a brick3a brick3b brick3b brick3c brick3c brick3a brick3b carryout')],
   ['linden',1,0,L('brick2a brick2a brick2b brick2b brick2a board_a brick2a brick2b brick2b paint2a paint2a brick2a brick2b brick2b')],
   ['linden',1,1,L('form2a form2a form2b form2b form2a paint2b 13.6 brick2b brick2a brick2a board_b brick2a')],
-  ['linden',1,2,L('paint2c paint2c form2b form2a form2a form2b paint2a paint2a brick2b brick2b board_a brick2a brick2a brick2b')],
+  ['linden',1,2,L('paint2c paint2c form2b form2a form2a form2b paint2a paint2a brick2b brick2b board_a brick2a 8.6')],
   ['linden',-1,0,L('19 porch_a porch_a porch_b porch_b porch_c porch_a porch_a porch_b porch_b')],
   ['linden',-1,1,L('porch_b porch_b porch_a porch_a porch_c porch_c porch_b porch_b porch_a porch_a porch_c porch_b')],
   ['linden',-1,2,L('porch_a porch_c porch_c porch_b porch_b porch_a porch_a porch_a porch_b porch_b porch_c porch_a')],
-  ['cooper',-1,0,L('brick2b brick2a paint2b paint2b form2b form2b form2a form2a brick2a brick2a board_b brick2b brick2b brick2a')],
+  ['cooper',-1,0,L('brick2b brick2a paint2b paint2b form2b form2b form2a form2a brick2a brick2a board_b brick2b 8.6')],
   ['cooper',-1,1,L('form2a form2b form2b form2a brick2a brick2a brick2b brick2b paint2c paint2c paint2b paint2a brick2a brick2b')],
   ['cooper',-1,2,L('brick2a brick2a board_a board_b brick2b 13.6 paint2a paint2b form2a form2a form2b')],
 ];
 // for sale: [row, which house along it, key, price, rent a day]
 export const SALES=[[6,1,'es_linden_n',26500,38],[6,10,'es_linden_w',31000,42],[8,1,'es_linden_e',29500,40],[0,3,'es_avenue_n',54000,74],[3,5,'es_avenue_bay',61000,82],[5,3,'es_avenue_e',52500,70],[9,3,'es_porch_w',42000,56],[10,4,'es_porch_plum',44500,58],[11,6,'es_porch_e',41000,55],[12,3,'es_cooper_blue',28500,39],[13,9,'es_cooper_sage',30500,41],[12,10,'es_cooper_shell',7500,0]];
+// boarded up, besides those named above: [row, which along it]; none of the ones for sale
+const EMPTY=[[0,5],[1,3],[1,7],[1,8],[2,6],[3,7],[4,5],[4,8],[5,5],[6,4],[6,7],[6,8],[7,2],[7,9],[8,3],[8,4],[8,9],[12,6],[12,8],[13,5],[13,12],[14,1],[14,9]];
 const NO={linden:[1200,'Linden Street'],avenue:[300,'Eastside Avenue'],cooper:[400,'Cooper Street']};
+ROWS.forEach(([,,,l],r)=>EMPTY.forEach(([q,n])=>{if(q===r&&HOUSE[l[n]])l[n]=HOUSE[l[n]][0]==='b3'?'es_board_c':(n%3?'es_board_a':'es_board_b');}));
 let made=null;
 // every house and shop, placed: {id,x,z,yaw,w,d,row,n,no (its number),street,key,price}
 export function lots(){if(made)return made;made=[];ROWS.forEach(([st,sd,c,list],r)=>{const zs=ES.Z[st],x0=ES.X[c]+ES.line,x1=ES.X[c+1]-ES.line,W=list.reduce((a,q)=>a+(typeof q==='number'?q:dim(q).w),0);let x=x0+(list[0]==='es_market'&&sd>0?0:list[list.length-1]==='es_market'?x1-x0-W:(x1-x0-W)/2);
@@ -54,8 +57,14 @@ export const lotCars=()=>{const o=[],w=17.6/7;for(let i=0;i<7;i++)for(const [z,y
 export const alleys=()=>{const y=ES.yard,o=[];const A=(z0,z1)=>{for(let c=0;c<3;c++)o.push([ES.X[c]+5.9,z0,ES.X[c+1]-5.9,z1]);};
   A(ES.Z.linden+ES.line+11+y,ES.Z.avenue-ES.line-12.5-y);A(ES.Z.avenue+ES.line+12.5+y,ES.Z.cooper-ES.line-11-y);A(ES.Z.linden-ES.line-2.4-11-y-4.6,ES.Z.linden-ES.line-2.4-11-y);return o;};
 export const poles=()=>alleys().map(([x0,z0,x1,z1],k)=>[8,29.5,51,x1-x0-3].map(d=>({x:x0+d,z:k>5?z0+.4:z1-.35,run:k})));
+export const vacant=()=>lots().filter(l=>l.gap&&l.w<9).map(l=>{const a=l.z,b=l.z+l.sd*16;return {l,r:[l.x-l.w/2+.15,Math.min(a,b),l.x+l.w/2,Math.max(a,b)]};});
+// the side and back walls, each its own: old red brick, sooty brown, tan, brick painted cream or white long ago, grey stucco (times the baked brick's colour)
+export const BACKS=[[1,1,1],[.82,.74,.68],[.72,.8,.78],[.6,.6,.62],[1.35,1.75,1.6],[1.15,1.35,1.2],[1.8,3.0,3.0],[1.25,2.25,2.6],[1.05,1.9,2.2]];
+// which one: never the same as next door's; a house at the end of a row, seen from the side street, is one of the painted or paler ones
+export function backOf(l){const h=hash,n=l.n||0,k=q=>Math.floor(h(q*7.3+l.x-l.x%60,l.z,91)*BACKS.length),L=lots().filter(o=>o.row===l.row&&!o.gap),e=l.x===L[0].x||l.x===L[L.length-1].x;
+  if(e)return [2,4,5,7,8,3][Math.floor(h(l.x,l.z,94)*6)];const v=k(n);return v===k(n-1)?(v+2+n%3)%BACKS.length:v;}
 export function eastsideItems(){const o=[],put=(id,x,z,yaw=0,obb,y=KERB_Y,m={})=>o.push({id,x,y,z,yaw,...(obb?{obb}:{}),...m,area:'eastside'});const h=hash;
-  for(const l of lots()){if(l.gap)continue;const D=l.d/2;put(l.id,l.x,l.z,l.yaw,[[0,0,l.w/2,D],...(l.back?[[0,D+.98,l.w/2,1]]:[])],KERB_Y,SHELL[l.key]?{shell:l.key}:{});
+  for(const l of lots()){if(l.gap)continue;const D=l.d/2;put(l.id,l.x,l.z,l.yaw,[[0,0,l.w/2,D],...(l.back?[[0,D+.98,l.w/2,1]]:[])],KERB_Y,{tint:BACKS[backOf(l)],...(SHELL[l.key]?{shell:l.key}:{})});
     if(!l.house){const [x,z]=spot(l,l.w/2-1.9,-D-1.4);if(h(l.x,l.z,3)<.8)put('es_dumpster',x,z,l.yaw+PI,[[0,0,1.1,.85]]);continue;}
     const t=Math.floor(h(l.x,l.z,11)*5),[x,z]=spot(l,0,-D);if(!/board/.test(l.id))put('es_yard_'+'abcde'[t],x,z,l.yaw,[[0,-ES.yard/2,l.w/2,ES.yard/2]],KERB_Y,{sx:l.w/4.3});
     else put('es_yard_d',x,z,l.yaw,[[0,-ES.yard/2,l.w/2,ES.yard/2]],KERB_Y,{sx:l.w/4.3});
@@ -74,6 +83,17 @@ export function eastsideItems(){const o=[],put=(id,x,z,yaw=0,obb,y=KERB_Y,m={})=
   // benches and a bin along the green and by the ball court
   for(const [x,z,y] of [[502,-142.2,0],[517,-142.2,0],[536,-142.2,0],[551,-142.2,0],[470,-158,PI/2],[470,-166,PI/2],[447.7,-160,-PI/2]])put('pz_bench',x,z,y,[[0,0,1,.45]],KERB_Y+(z===-142.2?.09:0));
   for(const [x,z] of [[524,-142.1],[470,-162]])put('pz_bin',x,z,0,[[0,0,.35,.35]],KERB_Y+(z<-150?0:.09));
+  // what is left lying about: bags at the kerb and by the alley dumpsters, litter blown along the gutters, furniture put out and never fetched, trainers on the wires
+  const kind=l=>/board/.test(l.id);
+  for(const l of lots()){if(l.gap)continue;const D=l.d/2+l.back,q=h(l.x,l.z,51),at=(a,b)=>spot(l,a,b);
+    if(kind(l)||q<.2){const [x,z]=at((l.door||1)*-(l.w/2-1.0),-l.d/2-(kind(l)?.75:ES.yard+.75));put('gt_bags',x,z,q*6);}
+    if(q>.86&&!l.key){const [x,z]=at(-(l.door||1)*.8,D+2.6-Math.min(l.back,1.2));put('gt_bags',x,z,q*9,[[0,0,.7,.42]]);}
+    if(kind(l)&&!l.key&&q<.55&&h(l.x,l.z,13)>=.13){const [x,z]=at(-(l.door||1)*.95,D+.62);put(q<.28?'es_sofa':'es_mattress',x,z,l.yaw,[[0,-.1,1.0,.55]]);}
+    if(h(l.x,l.z,52)<.42){const [x,z]=at(0,D+6.4-l.back);put('rs_litter',x,z,l.yaw,null,.02);}}
+  alleys().forEach(([x0,z0,x1,z1],k)=>{for(let i=0;i<4;i++){const x=x0+7+i*(x1-x0-14)/3,z=(z0+z1)/2;if(h(x,z,53)<.75)put('rs_litter',x,z+(h(x,z,54)-.5)*2,0,null,KERB_Y+.01);if(h(x,z,55)<.3)put('es_sofa',x+2.4,k>5?z1-.75:z0+.75,k>5?0:PI,[[0,-.1,1.0,.55]]);}
+    const run=poles()[k];for(let i=1;i<run.length;i++)if(h(run[i].x,k,56)<.5)put('es_shoes',run[i-1].x*.42+run[i].x*.58,run[i].z-1.05,h(k,i,57)*3,null,9.42-(run[i].x-run[i-1].x)*.0175);});
+  // the torn-down corners: rubble, tyres, a couch in the weeds (the ground and the fence are eastside.js)
+  for(const g of vacant()){const [x0,z0,x1,z1]=g.r,xm=(x0+x1)/2;put('es_mattress',xm-1.6,z0+2.2,0,[[0,-.1,1.4,.6]]);put('es_sofa',xm+1.5,z1-3.2,2.5,[[0,0,1.0,1.0]]);put('gt_bags',x1-1.2,(z0+z1)/2,1,[[0,0,.6,.6]]);put('gt_bags',x0+1.3,z1-2,2.2,[[0,0,.6,.6]]);put('rs_litter',xm,(z0+z1)/2+1.5,.3,null,KERB_Y+.08);}
   for(const run of poles())for(const p of run)put('es_pole',p.x,p.z,PI/2,[[0,0,.2,.2]]);
   for(const [x,z,y] of [[343,-243.6,PI],[452,-260.4,0],[541,-243.6,PI],[440,-321.4,0]])put('es_shelter',x,z,y,[[0,-.6,1.7,.2]]);
   return o;}

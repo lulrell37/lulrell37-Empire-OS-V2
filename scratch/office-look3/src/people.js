@@ -4,7 +4,7 @@ const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's pers
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
 import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';
-import {Traffic} from './traffic.js';
+import {Traffic} from './traffic.js';import {APART} from './areas.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
 import {loadParts,unloadParts} from './homeModels.js';import {CarGlow,lensAt} from './carGlow.js';
@@ -249,6 +249,8 @@ export class Cars{
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
       d.parts=parts;{const h=lensAt(parts,'lamp_head'),q=lensAt(parts,'lamp_tail');d.lens={...(h&&{hx:h.x,hy:h.y,hz:h.z}),...(q&&{tx:q.x,ty:q.y,tz:q.z})};}const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
       if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
+  // is a car here drawn? His own area's, the open road between places (nobody's area) and anything close by over a border: what isn't drawn can't be hit (c.ghost)
+  shows(x,z,cam){if(!this.areaOf)return true;const a=this.areaOf(x,z);return !a||a===this.area||!!cam&&!APART.has(a)&&!APART.has(this.area)&&Math.hypot(x-cam[0],z-cam[1])<120;}
   // camera position (main.js, every quarter second): traffic is kept full around it; full models near, LODs far
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
   // the close-up parts of a model already loaded (wrecks.js draws a dented car from them)
@@ -260,10 +262,10 @@ export class Cars{
     const cam=this.cam,all=this.cars;const by=new Map();if(this.wrecks)this.wrecks.update(all.filter(c=>c.m&&this.types[c.type]),cam,this.nightK,(this.sim.time*1.6)%1<.5);
     for(const c of all){if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,groundY(c.x,c.z)+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
-      c.vis=(!this.areaOf||this.areaOf(c.x,c.z)===this.area)&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
+      c.shown=this.shows(c.x,c.z,cam);c.vis=c.shown&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
       if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');c.wee=dd>(c.wee?VTINY-6:VTINY);}
-      {const T=this.types[c.type];c.ghost=!(c.wreckOn||T.near||T.far);}
+      {const T=this.types[c.type];c.ghost=!c.shown||!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
     this.glow.update(all.filter(c=>c.vis&&!c.wreckOn&&!c.ghost),cam,this.nightK,c=>this.size(c),t=>this.types[t]&&this.types[t].lens,(this.sim.time*1.6)%1<.5);
     for(const [t,d] of Object.entries(this.types)){const mine=by.get(t)||[],nearOk=!!d.near;
