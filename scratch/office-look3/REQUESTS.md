@@ -1070,3 +1070,4 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 - **"also jiggle physics, idk when that foes in nut i know we talked about it"** (owner, 2026-12-26). When: with the bases' bodies, straight after the faces, before the new Create-A-Sim screen.
   Real soft-body follow-through on chest, ass, belly, thighs, arms (and hair, earrings): springs driven by how the body really moves (walk, run, stairs, stop, turn, dance, fall), heavier = slower and
   further, firm = less, held by what they wear; sliders for how much and how firm, each part, off to a lot. **"just on the females not males"** (owner, same day): women's bodies only. Adults only. Same per-frame layer as src/walkStyle.js (reset before the mixer, apply after).
+- "Is this the max? round and thick are not round or thicj at all" (owner, 2026-12-26, on the chest sheet): rebuild round / thick / bigger as a real ball shape, not a cone; show part way AND max on the next sheet.
