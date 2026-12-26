@@ -1078,3 +1078,10 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 - "its fine, i think certain one ill have to play with in creat a sim" (owner, 2026-12-26, thigh sheet): chest / ass / thigh shapes accepted; stop polishing them, he tunes them himself in the creator, so every one of these sliders must be in the new Create-A-Sim screen. Next: the two faces, then bodies, then that screen.
 - "the thigh slider is differnt frim ass right liek i can put each to were i want?" (owner, 2026-12-26): ass and thighs fully independent; "thighs follow the ass" must be its own on/off switch in the creator, off = the ass slider never moves the thighs.
 - "Thes elook good for B+, lets keep improving them" (owner, 2026-12-26, the two faces).
+## HIS ORDER BEFORE BED (owner, 2026-12-26 ~4 AM UTC): work through the night, do not stop
+"ok after create a sim, finish the partly dones, amke sure a gunstore is in the game and you should be able to find weapons around the map in random locations. then do the not stsrated in order. Go allout on eeast side so we can do it first try. some of the houses should be purchasable dont worry about interiors. im going to bed, dont stop. pictures aftre you finish stuf"
+1. [ ] Create-A-Sim finished (faces, bodies, soft body on her only, the new screen, everything the list has).
+2. [ ] The partly dones: bandana graded, inventory (lamp, book, real pictures, icon), gym / piano / painting / pool done for real, store robbery full run.
+3. [ ] A gun store in the game (check it is there, reachable, on the map) and [ ] weapons to find at random places around the map.
+4. [ ] Not started, IN ORDER: Eastside + the other income areas (ALL OUT, right the first time; some of its houses can be BOUGHT; no interiors), pets, house parties, weddings, sickness, old age and death, chores, bills, gardening, festivals, karaoke, stadium, museum, small stores, camping, spa, wildlife, fame, photo mode, businesses, dating app, vampires, music and city sound, barber and tattoos.
+5. Pictures to Drive > Claude code after each finished thing. Nothing published without his yes.
