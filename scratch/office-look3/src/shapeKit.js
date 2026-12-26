@@ -10,7 +10,7 @@ export class ShapeKit{
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
   range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}
   // out (Float32Array of the mesh's points) = base moved by every shape in W. sex picks the big ones (muscle, fat, age, ancestry)
-  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}for(const e of ['l','r']){const v=k=>W[`breast/${e}-${k}`]||0,z=Math.max(0,v('size')),two=(k,w)=>{const q=z*w>0&&this.S.get(`breast/${e}-${k}`);if(q)this.put(out,q,z*w);};two('round~size',Math.max(0,v('round')));two('firm-~size',Math.max(0,-v('firm')));}   // round or hanging on a big one: more than the two apart
+  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}for(const e of ['breast/l','breast/r','buttocks/l','buttocks/r']){const v=k=>W[`${e}-${k}`]||0,z=Math.max(0,v('size')),two=(k,w)=>{const q=z*w>0&&this.S.get(`${e}-${k}`);if(q)this.put(out,q,z*w);};two('round~size',Math.max(0,v('round')));two('firm-~size',Math.max(0,-v('firm')));}   // round or hanging on a big one: more than the two apart
   return this.press(base,out);}
   // the two sides of the chest, and of the backside, press together at the middle, never through each other
   press(base,out){if(!this.mid){const q=new Set();for(const [key,{I}] of this.S)if(/^(breast|buttocks)\/[lr]-/.test(key))for(const i of I)q.add(i);this.mid=[...q];}

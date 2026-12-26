@@ -1072,3 +1072,4 @@ they need to be better than ara and atlas. I need real characters. Were going fo
   further, firm = less, held by what they wear; sliders for how much and how firm, each part, off to a lot. **"just on the females not males"** (owner, same day): women's bodies only. Adults only. Same per-frame layer as src/walkStyle.js (reset before the mixer, apply after).
 - "Is this the max? round and thick are not round or thicj at all" (owner, 2026-12-26, on the chest sheet): rebuild round / thick / bigger as a real ball shape, not a cone; show part way AND max on the next sheet.
 - "I feel like theyre still off. do some research for referece" (owner, 2026-12-26, chest sheet 2): real measurements and proportions first, then rebuild; same for the ass.
+- "much better. let me see the ass one if you have them" (owner, 2026-12-26, chest sheet 3 liked): send the ass sheet, part way and MAX.
