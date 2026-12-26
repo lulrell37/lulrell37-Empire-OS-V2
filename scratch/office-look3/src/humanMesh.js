@@ -13,8 +13,10 @@ export class HumanMesh{
     this.skel=M.skel;const S=this.sk={};for(const s of M.skel)S[s.n]=s;const W=n=>{const s=S[n];if(!s)return{q:[0,0,0,1],p:[0,0,0]};if(!s.w){const u=W(s.p),d=qrot(u.q,s.t);s.w={q:qmul(u.q,s.r),p:u.p.map((v,k)=>v+d[k])};}return s.w;};for(const s of M.skel)W(s.n);
     this.order=[];const go=p=>{for(const s of M.skel)if(p===null?!S[s.p]:s.p===p){this.order.push(s.n);go(s.n);}};go(null);this.gi={};this.order.forEach((n,i)=>this.gi[n]=i);this.levels=[];}
   // every point of the body for these shapes, in the library's own pose (metres)
-  shape(W){const out=new Float32Array(this.n*3);this.kit.apply(this.A.rest,W||{},out);
+  // who = somebody already sculpted (base_person.py): their own points instead of the base's, and every slider still works on top
+  shape(W,who){const out=new Float32Array(this.n*3),me=who?this.people&&this.people[who]:null;if(who&&!me)throw new Error('no body for '+who);this.kit.apply(me||this.A.rest,W||{},out);
     const body=out.subarray(0,NB*3);this.kit.unfold(body,60);return out;}
+  addPerson(buf){const k=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,k))),d=new Int16Array(buf.slice(4+k)),R=this.A.rest;if(M.n!==this.n||M.sex!==this.sex)throw new Error('person '+M.id+' is not on this body');const ps=this.people||(this.people={});for(const [k,at] of [[M.id,0],...(M.heels?[[M.id+'+heels',R.length]]:[])]){const o=ps[k]=new Float32Array(R.length);for(let i=0;i<o.length;i++)o[i]=R[i]+d[at+i]/32767*M.scale;}return ps[M.id];}
   mean(X,I){let x=0,y=0,z=0;for(const i of I){x+=X[i*3];y+=X[i*3+1];z+=X[i*3+2];}const n=I.length;return[x/n,y/n,z/n];}
   // its joints, and the turn of each of its bones to the game's stance -> a 3x4 matrix per bone; the game's joints on this very body
   pose(X){const B=this.B,J=[],P=[],m=new Float32Array(B.length*12),mul=(r,v)=>r?[r[0]*v[0]+r[1]*v[1]+r[2]*v[2],r[3]*v[0]+r[4]*v[1]+r[5]*v[2],r[6]*v[0]+r[7]*v[1]+r[8]*v[2]]:v;

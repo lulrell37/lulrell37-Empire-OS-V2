@@ -1,0 +1,21 @@
+// What A.R.A. and A.T.L.A.S. wear that was made for them (make-person.mjs): their outfit with its shoes, their glasses and their hair, each point held by the skin of theirs it lies over,
+// so it follows whatever their shape is changed to.
+import * as THREE from 'three';
+import {fetchBuf,url} from './stream.js';
+const got=new Map(),D='assets/sim/',tex=(f,srgb)=>{if(!got.has(f))got.set(f,new Promise((res,rej)=>new THREE.TextureLoader().load(url(D+f)||D+f,t=>{t.flipY=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;res(t);},undefined,()=>rej(new Error('no picture '+f)))));return got.get(f);};
+export const ownData=(id,far)=>{const u=`${D}refit_${id}${far?'_lod':''}.bin`;if(!got.has(u))got.set(u,fetchBuf(u).then(b=>{const n=new DataView(b).getUint32(0,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,t=(q,T)=>new T(b,o+q[0],q[1]);
+  return{...j,parts:j.parts.map(p=>({kind:p.kind,n:p.n,I:t(p.I,Uint16Array),W:t(p.W,Uint8Array),D:t(p.D,Float32Array),N:t(p.N,Int8Array),J:t(p.J,Uint8Array),JW:t(p.JW,Uint8Array),U:t(p.U,Float32Array),T:t(p.T,p.big?Uint32Array:Uint16Array)}))};}));return got.get(u);};
+async function material(id,kind,far){
+  if(kind==='lens'){const m=new THREE.MeshPhysicalMaterial({color:0xf2f2f5,transparent:true,opacity:.1,roughness:.03,envMapIntensity:1.4,depthWrite:false});m.name='own-lens';return m;}
+  if(kind==='hair'){const m=new THREE.MeshPhysicalMaterial({map:await tex(`own_${id}_hair.png`,true),roughness:.5,specularIntensity:.45,side:THREE.DoubleSide,alphaTest:.34,alphaToCoverage:true});m.name='own-hair';return m;}
+  const m=new THREE.MeshStandardMaterial({map:await tex(`own_${id}_outfit.jpg`,true),roughnessMap:far?null:await tex(`own_${id}_outfit_r.png`),roughness:far?.6:1,metalness:0,side:THREE.DoubleSide});m.name='own-outfit';return m;}
+// h: the Human (human.js). kinds: which of outfit / lens / hair she has on
+export async function ownParts(h,id,kinds,far){const F=await ownData(id,far),L=[];for(const p of F.parts)if(kinds.includes(p.kind)){const g=new THREE.BufferGeometry(),n=p.n,ix=F.bones.map(b=>h.H.order.indexOf(b)),I=new Uint16Array(n*4),W=new Float32Array(n*4);
+    for(let i=0;i<n;i++){let t=0;for(let k=0;k<4;k++)t+=p.JW[i*4+k];for(let k=0;k<4;k++){const b=ix[p.J[i*4+k]];I[i*4+k]=Math.max(0,b);W[i*4+k]=b<0?0:p.JW[i*4+k]/(t||1);}}
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new THREE.BufferAttribute(p.U,2));g.setAttribute('skinIndex',new THREE.BufferAttribute(I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(W,4));g.setIndex(new THREE.BufferAttribute(p.T,1));
+    const m=h.add(g,await material(id,p.kind,far),(p.kind==='hair'?'hair_own':'clothes_own_')+p.kind);if(p.kind==='lens')m.castShadow=false;L.push({m,p,K:F.K});}
+  return{id,parts:L,covered:kinds.includes('outfit')?F.covered:null,sole:F.sole,outfit:kinds.includes('outfit')};}
+// laid on the shape she has now
+export function layOwn(h,O){const V=h.VT,vs=[],ws=[],e=.01;for(const {m,p,K} of O.parts){const P=m.geometry.attributes.position.array,N=m.geometry.attributes.normal.array;for(let i=0;i<p.n;i++){vs.length=ws.length=0;const at=[p.D[i*3],p.D[i*3+1],p.D[i*3+2]];for(let k=0;k<K;k++){const w=p.W[i*K+k]/255;if(!w)continue;const v=p.I[i*K+k];vs.push(v);ws.push(w);for(let c=0;c<3;c++)at[c]+=V[v*3+c]*w;}
+      const a=h.toBind(at,vs,ws),b=h.toBind([0,1,2].map(c=>at[c]+p.N[i*3+c]/127*e),vs,ws);for(let c=0;c<3;c++){P[i*3+c]=a[c];N[i*3+c]=(b[c]-a[c])/e;}}
+    m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true;m.geometry.computeBoundingSphere();}}

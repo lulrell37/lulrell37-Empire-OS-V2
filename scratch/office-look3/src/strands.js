@@ -100,8 +100,12 @@ void RE_Direct_Hair(const in IncidentLight directLight,const in vec3 geometryPos
  reflectedLight.directSpecular+=directLight.color*vis*uShine*(1.-uDull*.8)*(vec3(.030)*s1+(material.diffuseColor*1.6+.004)*s2*.55);
  float back=pow(max(0.,dot(-geometryViewDir,L)),5.);reflectedLight.directSpecular+=directLight.color*(material.diffuseColor*.8+.003)*back*.6;}
 #undef RE_Direct
-#define RE_Direct RE_Direct_Hair`).replace('#include <opaque_fragment>','reflectedLight.indirectSpecular*=vH.z*.35*(1.-uDull*.7);outgoingLight=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*mix(.35,1.,vH.z)+reflectedLight.directSpecular+reflectedLight.indirectSpecular;\n#include <opaque_fragment>');};
-  m.customProgramCacheKey=()=>'strand1';
+#define RE_Direct RE_Direct_Hair`).replace('#include <opaque_fragment>',`reflectedLight.indirectSpecular*=vH.z*.35*(1.-uDull*.7);{// in shade there is no sun to shine on it: the open sky lays a long soft band on the strands that lie across it
+ vec3 sky=reflectedLight.indirectDiffuse/max(material.diffuseColor*RECIPROCAL_PI,vec3(1e-5)),V=normalize(vViewPosition),Up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),T=normalize(vT),Hs=normalize(Up*1.1+V);float jit=(gHs-1.)*.30;
+ float c1=dot(normalize(T+normal*(.05+jit)),Hs),c2=dot(normalize(T+normal*(.22+jit)),Hs),b1=pow(max(0.,1.-c1*c1),mix(20.,9.,uDull)),b2=pow(max(0.,1.-c2*c2),5.),up=.30+.70*smoothstep(-.45,.75,dot(normal,Up));
+ reflectedLight.indirectSpecular+=sky*(vec3(.034,.0325,.031)*b1*(.55+.9*hq(gHs*37.))+vec3(.0060,.0056,.0053)+vec3(.0135,.0128,.0122)*(.35+1.1*hq(gHs*53.))*pow(max(0.,1.-pow(dot(normalize(T+normal*(.30+jit*1.6)),V),2.)),7.)*smoothstep(.25,.95,dot(normal,V))+material.diffuseColor*.22*b2)*uShine*(1.-uDull*.75)*up*vH.z;}
+outgoingLight=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*mix(.35,1.,vH.z)+reflectedLight.directSpecular+reflectedLight.indirectSpecular;\n#include <opaque_fragment>`);};
+  m.customProgramCacheKey=()=>'strand4';
   const d=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});d.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader=VERT+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+WIDE);s.fragmentShader=FRAG+s.fragmentShader.replace('#include <map_fragment>','{float hs;if(hairA(hs)<.4)discard;}');};d.customProgramCacheKey=()=>'strandD1';return{m,d};}
 // how tall a pixel is, for the thinnest hair to stay whole: call when the picture's size changes (h = its real pixels)
 export const pixelTall=(mat,h)=>{mat.userData.U.uPx.value=2/Math.max(200,h);};

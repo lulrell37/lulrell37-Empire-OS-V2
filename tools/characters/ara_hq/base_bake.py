@@ -2,7 +2,7 @@
 #   CHAR=base_f blender.sh -b --python ara_hq/base_bake.py      -> assets/sim/skin_f_head.jpg, _head_n.png, _head_o.jpg, _body…
 import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "common.py")).read())
 import numpy as np
-load(ARGV[0] if ARGV else "s4_eyes"); S = CHAR[-1]; OUT = "/home/runner/workspace/.wt/game/scratch/office-look3/assets/sim"; SIZE = int(os.environ.get("TEX", 4096)); sc = bpy.context.scene
+load(ARGV[0] if ARGV else "s4_eyes"); S = os.environ.get("AS") or CHAR[-1]; OUT = "/home/runner/workspace/.wt/game/scratch/office-look3/assets/sim"; SIZE = int(os.environ.get("TEX", 4096)); sc = bpy.context.scene
 body = obj("body"); me = body.data; NB = 13380; HB = (.6395, .1475, .9955, .8195)
 for o in list(bpy.data.objects):
     if o is not body and not o.name.startswith("eyes_"): bpy.data.objects.remove(o)
