@@ -6,12 +6,16 @@ import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {url,manager} from './stream.js';
 const q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
 const WANT=q.get('ktx')==='1'||(q.get('ktx')!=='0'&&q.get('q')!=='low');
-let loader=null;export const ktxStats={loads:0,failed:0,on:false};
-export function startKtx(renderer,force=false){if(loader||!(WANT||force)||!url('assets/basis/basis_transcoder.js'))return false;
+let loader=null,chip=null;export const ktxStats={loads:0,failed:0,on:false};
+export function startKtx(renderer,force=false){chip=renderer;if(loader||!(WANT||force)||!url('assets/basis/basis_transcoder.js'))return false;
   const l=new KTX2Loader(manager).setTranscoderPath('assets/basis/').detectSupport(renderer),c=l.workerConfig;
   if(!(c.astcSupported||c.bptcSupported||c.etc2Supported)){l.dispose();return false;}
   l.setWorkerLimit(Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)>>1)));loader=l;return ktxStats.on=true;}
 const path=k=>k&&url(k+'@ktx');
+// put a picture on the graphics chip now, before what wears it is shown. The page's copy of a photo is let go 12 s after nobody drew it, and fetching it back takes a moment: a wall can
+// be dull grey that long, a person can't (2026-12-26: A.R.A. stood there pale for a blink)
+export const onChip=t=>{const q=chip&&chip.properties.get(t);return !!(q&&q.__webglTexture&&q.__version===t.version);};
+export const putUp=t=>{if(chip)chip.initTexture(t);return t;};
 export const hasKtx=k=>!!(loader&&path(k));
 // ---- one copy, not two (2026-12-24, "still very laggy", "game just randomly had a loading screen"): once a photo is on the graphics chip the page's own copy of it is
 // let go (it was held for good: some 900 MB at full quality, and a tablet closes a page that size). three asks an image whether it is `complete` just before it sends it to
@@ -25,6 +29,7 @@ let owed=false;
 export function softWait(renderer){const gl=renderer.getContext(),st=renderer.state,bind=st.bindTexture,T=gl.TEXTURE_2D;let grey=null;const make=()=>{grey=gl.createTexture();bind(T,grey);gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(T,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,150,0]));};
   renderer.domElement.addEventListener('webglcontextrestored',()=>{grey=null;});
   st.bindTexture=(type,tex,slot)=>{if(owed){owed=false;if(!tex&&type===T){if(!grey)make();lean.soft=(lean.soft||0)+1;tex=grey;}}return bind(type,tex,slot);};}
+export const back=d=>need(d)?null:d.busy;   // waits for a photo that was let go
 export const photo=d=>d.img||(d.img=new Photo(d.width,d.height,()=>need(d)));
 // a picture the ordinary way (a decoded bitmap on a shared source, gltf.js): the same
 export function leanSource(s,again){s.again=again;}

@@ -2785,6 +2785,635 @@ export const FRONTS_GLB={
   },
   "tris": 179433
  },
+ "es_barber": {
+  "url": "assets/models/fronts/es_barber.glb",
+  "lod": "assets/models/fronts/es_barber_lod.glb",
+  "size": [
+   4.92,
+   8.83,
+   12.788
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19028
+ },
+ "es_board_a": {
+  "url": "assets/models/fronts/es_board_a.glb",
+  "lod": "assets/models/fronts/es_board_a_lod.glb",
+  "size": [
+   4.33,
+   8.655,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 13416
+ },
+ "es_board_b": {
+  "url": "assets/models/fronts/es_board_b.glb",
+  "lod": "assets/models/fronts/es_board_b_lod.glb",
+  "size": [
+   4.34,
+   8.655,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 12770
+ },
+ "es_brick2a": {
+  "url": "assets/models/fronts/es_brick2a.glb",
+  "lod": "assets/models/fronts/es_brick2a_lod.glb",
+  "size": [
+   4.33,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 18824
+ },
+ "es_brick2b": {
+  "url": "assets/models/fronts/es_brick2b.glb",
+  "lod": "assets/models/fronts/es_brick2b_lod.glb",
+  "size": [
+   4.34,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 14132
+ },
+ "es_brick3a": {
+  "url": "assets/models/fronts/es_brick3a.glb",
+  "lod": "assets/models/fronts/es_brick3a_lod.glb",
+  "size": [
+   5.23,
+   11.873,
+   14.525
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 27548
+ },
+ "es_brick3b": {
+  "url": "assets/models/fronts/es_brick3b.glb",
+  "lod": "assets/models/fronts/es_brick3b_lod.glb",
+  "size": [
+   5.24,
+   11.873,
+   14.525
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19932
+ },
+ "es_brick3c": {
+  "url": "assets/models/fronts/es_brick3c.glb",
+  "lod": "assets/models/fronts/es_brick3c_lod.glb",
+  "size": [
+   5.24,
+   11.873,
+   14.525
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 17744
+ },
+ "es_carryout": {
+  "url": "assets/models/fronts/es_carryout.glb",
+  "lod": "assets/models/fronts/es_carryout_lod.glb",
+  "size": [
+   6.12,
+   8.83,
+   12.214
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20196
+ },
+ "es_church": {
+  "url": "assets/models/fronts/es_church.glb",
+  "lod": "assets/models/fronts/es_church_lod.glb",
+  "size": [
+   15.458,
+   19.667,
+   22.963
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 53494
+ },
+ "es_dumpster": {
+  "url": "assets/models/fronts/es_dumpster.glb",
+  "lod": "assets/models/fronts/es_dumpster_lod.glb",
+  "size": [
+   3.348,
+   1.45,
+   1.62
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3760
+ },
+ "es_flats": {
+  "url": "assets/models/fronts/es_flats.glb",
+  "lod": "assets/models/fronts/es_flats_lod.glb",
+  "size": [
+   24.12,
+   10.425,
+   13.774
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 45544
+ },
+ "es_form2a": {
+  "url": "assets/models/fronts/es_form2a.glb",
+  "lod": "assets/models/fronts/es_form2a_lod.glb",
+  "size": [
+   4.34,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 24712
+ },
+ "es_form2b": {
+  "url": "assets/models/fronts/es_form2b.glb",
+  "lod": "assets/models/fronts/es_form2b_lod.glb",
+  "size": [
+   4.33,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 26576
+ },
+ "es_garden": {
+  "url": "assets/models/fronts/es_garden.glb",
+  "lod": "assets/models/fronts/es_garden_lod.glb",
+  "size": [
+   12.6,
+   2.79,
+   15.064
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 120116
+ },
+ "es_laundry": {
+  "url": "assets/models/fronts/es_laundry.glb",
+  "lod": "assets/models/fronts/es_laundry_lod.glb",
+  "size": [
+   9.12,
+   5.73,
+   13.194
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19916
+ },
+ "es_market": {
+  "url": "assets/models/fronts/es_market.glb",
+  "lod": "assets/models/fronts/es_market_lod.glb",
+  "size": [
+   9.518,
+   9.03,
+   14.16
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 63212
+ },
+ "es_metro": {
+  "url": "assets/models/fronts/es_metro.glb",
+  "lod": "assets/models/fronts/es_metro_lod.glb",
+  "size": [
+   4.24,
+   7.09,
+   7.25
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2980
+ },
+ "es_mural": {
+  "url": "assets/models/fronts/es_mural.glb",
+  "lod": "assets/models/fronts/es_mural_lod.glb",
+  "size": [
+   10.4,
+   5.9,
+   0.041
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3012
+ },
+ "es_paint2a": {
+  "url": "assets/models/fronts/es_paint2a.glb",
+  "lod": "assets/models/fronts/es_paint2a_lod.glb",
+  "size": [
+   4.33,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19132
+ },
+ "es_paint2b": {
+  "url": "assets/models/fronts/es_paint2b.glb",
+  "lod": "assets/models/fronts/es_paint2b_lod.glb",
+  "size": [
+   4.34,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 12488
+ },
+ "es_paint2c": {
+  "url": "assets/models/fronts/es_paint2c.glb",
+  "lod": "assets/models/fronts/es_paint2c_lod.glb",
+  "size": [
+   4.33,
+   8.6,
+   13.025
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 14132
+ },
+ "es_pawn": {
+  "url": "assets/models/fronts/es_pawn.glb",
+  "lod": "assets/models/fronts/es_pawn_lod.glb",
+  "size": [
+   6.12,
+   8.83,
+   12.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 23260
+ },
+ "es_pole": {
+  "url": "assets/models/fronts/es_pole.glb",
+  "lod": "assets/models/fronts/es_pole_lod.glb",
+  "size": [
+   2.4,
+   9.84,
+   2.477
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3908
+ },
+ "es_porch_a": {
+  "url": "assets/models/fronts/es_porch_a.glb",
+  "lod": "assets/models/fronts/es_porch_a_lod.glb",
+  "size": [
+   5.08,
+   8.6,
+   14.975
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15884
+ },
+ "es_porch_b": {
+  "url": "assets/models/fronts/es_porch_b.glb",
+  "lod": "assets/models/fronts/es_porch_b_lod.glb",
+  "size": [
+   5.03,
+   8.6,
+   14.975
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 18536
+ },
+ "es_porch_c": {
+  "url": "assets/models/fronts/es_porch_c.glb",
+  "lod": "assets/models/fronts/es_porch_c_lod.glb",
+  "size": [
+   5.08,
+   8.6,
+   14.975
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15332
+ },
+ "es_rec": {
+  "url": "assets/models/fronts/es_rec.glb",
+  "lod": "assets/models/fronts/es_rec_lod.glb",
+  "size": [
+   26.19,
+   9.78,
+   30.03
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 48428
+ },
+ "es_sale": {
+  "url": "assets/models/fronts/es_sale.glb",
+  "lod": "assets/models/fronts/es_sale_lod.glb",
+  "size": [
+   1.05,
+   1.865,
+   0.205
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5828
+ },
+ "es_school": {
+  "url": "assets/models/fronts/es_school.glb",
+  "lod": "assets/models/fronts/es_school_lod.glb",
+  "size": [
+   34.24,
+   13.25,
+   19.6
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 86340
+ },
+ "es_shelter": {
+  "url": "assets/models/fronts/es_shelter.glb",
+  "lod": "assets/models/fronts/es_shelter_lod.glb",
+  "size": [
+   3.9,
+   2.64,
+   1.762
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1656
+ },
+ "es_stoop": {
+  "url": "assets/models/fronts/es_stoop.glb",
+  "lod": "assets/models/fronts/es_stoop_lod.glb",
+  "size": [
+   2.073,
+   0.983,
+   1.555
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5824
+ },
+ "es_yard_a": {
+  "url": "assets/models/fronts/es_yard_a.glb",
+  "lod": "assets/models/fronts/es_yard_a_lod.glb",
+  "size": [
+   4.295,
+   1.855,
+   7.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 7828
+ },
+ "es_yard_b": {
+  "url": "assets/models/fronts/es_yard_b.glb",
+  "lod": "assets/models/fronts/es_yard_b_lod.glb",
+  "size": [
+   4.32,
+   2.11,
+   7.062
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15492
+ },
+ "es_yard_c": {
+  "url": "assets/models/fronts/es_yard_c.glb",
+  "lod": "assets/models/fronts/es_yard_c_lod.glb",
+  "size": [
+   4.48,
+   1.79,
+   6.55
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 1918
+ },
+ "es_yard_d": {
+  "url": "assets/models/fronts/es_yard_d.glb",
+  "lod": "assets/models/fronts/es_yard_d_lod.glb",
+  "size": [
+   4.295,
+   2.314,
+   7.446
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 15860
+ },
+ "es_yard_e": {
+  "url": "assets/models/fronts/es_yard_e.glb",
+  "lod": "assets/models/fronts/es_yard_e_lod.glb",
+  "size": [
+   4.295,
+   1.855,
+   6.505
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8280
+ },
  "factory": {
   "url": "assets/models/fronts/factory.glb",
   "lod": "assets/models/fronts/factory_lod.glb",

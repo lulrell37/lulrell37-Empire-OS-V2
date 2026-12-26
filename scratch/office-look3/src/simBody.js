@@ -5,6 +5,7 @@
 // Materials (and pushed-out layers) are cloned per sim, so tinting one never recolours A.R.A. in the office or another sim.
 import * as THREE from 'three';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {ready} from './simTex.js';
 import {CLIP,RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
 import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
 import {shapeRoot} from './simShape.js';
@@ -102,7 +103,7 @@ const hipOf=anims=>{const A=anims||[],c=A.find(a=>/(^|\|)Idle_Loop$/.test(a.name
 export class SimBody extends RiggedBody{
   constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.spec=s;}
   // one of the new people (human.js): their own skeleton, skin and clothes, and the soft parts that follow through
-  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
+  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});await ready(h.root);const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
     // the clip's own hips are kept apart: a mixer leaves the bone alone while its value stands still, so the last scaled place must never be scaled again (2026-12-26: he rose off the ground in a fight)
     m.mixer.update=dt=>{pel.position.copy(raw);const r=up(dt);raw.copy(pel.position);pel.position.multiplyScalar(h.hip/p0);return r;};return m;}
   _tick(m,dt){super._tick(m,dt);if(m.human){this._feet(m,dt);m.human.tick(dt);}}
