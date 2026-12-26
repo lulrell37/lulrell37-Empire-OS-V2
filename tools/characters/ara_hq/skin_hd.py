@@ -40,6 +40,11 @@ def attr(name, *c):
     a = me.color_attributes.get(name) or me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT'); d = np.ones((n, 4)); d[:, :len(c)] = np.clip(np.stack(c, 1), 0, 1); a.data.foreach_set("color", d.ravel().astype(np.float32))
 attr("reg_a", np.clip(nosem + bridge * .4, 0, 1), cheek, fore); attr("reg_b", lid, under, lips); attr("reg_c", ear, beard if MALE else beard * 0, smile); attr("reg_d", face, ball(chin + [0, .012, 0], (.026, .03, .02)), np.clip(nosem * 1.2 + bridge + fore * .8, 0, 1))
 r = me.attributes.get("rest") or me.attributes.new("rest", 'FLOAT_VECTOR', 'POINT'); r.data.foreach_set("vector", X.astype(np.float32).ravel())
+body["face_marks"] = json.dumps({k: float(v) for k, v in dict(ez=ez, ey=eye[1][1], ex=eye[1][0], er=er, lipz=lc[2], chinz=chin[2], chiny=chin[1]).items()})
+# smooth at any distance: the body's own points are 8 mm apart, a cheek's outline showed its corners
+if not any(m_.type == 'SUBSURF' for m_ in body.modifiers): body.modifiers.new("smooth", 'SUBSURF')
+for m_ in body.modifiers:
+    if m_.type == 'SUBSURF': m_.levels = m_.render_levels = 2
 # ---- the skin itself
 tex = next(nd.image for mt in me.materials for g in mt.node_tree.nodes if g.type == 'GROUP' for nd in list(g.node_tree.nodes) + list(mt.node_tree.nodes) if nd.type == 'TEX_IMAGE' and nd.image and 'diffuse' in nd.image.name.lower())
 print("PIECE skin picture", tex.name, tuple(tex.size))
@@ -68,8 +73,8 @@ def build(kind):
     bald = m('SUBTRACT', 1., m('MAXIMUM', Bq[0], Bq[2]))
     open_ = m('SUBTRACT', ramp(voro(620.), .05, .42), 1.); fine = m('SUBTRACT', ramp(voro(1050.), .05, .45), 1.); net = m('SUBTRACT', ramp(voro(900., 'DISTANCE_TO_EDGE'), .0, .13), 1.)
     some = ramp(noise(260.), .36, .62)
-    h = m('MULTIPLY', m('MULTIPLY', open_, some), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .000085), m('MULTIPLY', A[1], .00006)), m('ADD', m('MULTIPLY', D[1], .000045), .000006)), bald))
-    h = m('ADD', h, m('MULTIPLY', fine, m('MULTIPLY', m('ADD', m('MULTIPLY', A[2], .000022), .000014), bald))); h = m('ADD', h, m('MULTIPLY', net, m('ADD', .000016, m('MULTIPLY', Bq[0], .00003))))
+    h = m('MULTIPLY', m('MULTIPLY', open_, some), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .00019), m('MULTIPLY', A[1], .00014)), m('ADD', m('MULTIPLY', D[1], .0001), .000006)), bald))
+    h = m('ADD', h, m('MULTIPLY', fine, m('MULTIPLY', m('ADD', m('MULTIPLY', A[2], .00005), .000032), bald))); h = m('ADD', h, m('MULTIPLY', net, m('ADD', .000016, m('MULTIPLY', Bq[0], .00003))))
     def lines(sx, sz, sc, by=0.):
         mp = nd("ShaderNodeMapping"); L.new(bend(.0016, 130.), mp.inputs[0]); mp.inputs["Scale"].default_value = (sx, 1., sz); return noise(sc, 2., .5, mp.outputs[0])
     h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(1., .13, 900.), .36, .56), 1.), m('MULTIPLY', Bq[2], .00016))); h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(.16, 1., 700.), .36, .56), 1.), m('MULTIPLY', Bq[1], .00007)))
@@ -79,13 +84,13 @@ def build(kind):
     im = nd("ShaderNodeTexImage", image=tex); col = im.outputs["Color"]
     def over(c, rgb, f, mode='MULTIPLY'): o = nd("ShaderNodeMix", data_type='RGBA', blend_type=mode); L.new(f, o.inputs[0]) if not isinstance(f, (int, float)) else setattr(o.inputs[0], "default_value", f); L.new(c, o.inputs[6]); o.inputs[7].default_value = (*rgb, 1); return o.outputs[2]
     col = over(col, S.get("tone", (1.28, 1.12, 1.0)), 1.)
-    col = over(col, (1.12, .80, .74), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .55), m('MULTIPLY', A[1], .42)), m('ADD', m('MULTIPLY', C[0], .7), m('MULTIPLY', D[1], .2))), ramp(noise(55., 4.), .25, .75)))
-    col = over(col, (.80, .74, .74), m('MULTIPLY', m('ADD', m('MULTIPLY', Bq[0], .45), m('MULTIPLY', Bq[1], .5)), .8)); col = over(col, (.84, .77, .72), m('MULTIPLY', ramp(noise(38., 5., .6), .5, .8), .5)); col = over(col, (1.1, 1.08, 1.05), m('MULTIPLY', ramp(noise(90., 4.), .52, .8), .35))
+    col = over(col, (1.12, .80, .74), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .34), m('MULTIPLY', A[1], .24)), m('ADD', m('MULTIPLY', C[0], .25), m('MULTIPLY', D[1], .2))), ramp(noise(55., 4.), .25, .75)))
+    col = over(col, (.80, .74, .74), m('MULTIPLY', m('ADD', m('MULTIPLY', Bq[0], .45), m('MULTIPLY', Bq[1], .5)), .8)); col = over(col, (.84, .77, .72), m('MULTIPLY', ramp(noise(38., 5., .6), .5, .8), .22)); col = over(col, (1.1, 1.08, 1.05), m('MULTIPLY', ramp(noise(90., 4.), .52, .8), .35))
     col = over(col, S.get("lips", (.95, .82, .78)), m('MULTIPLY', Bq[2], .9)); col = over(col, (.62, .5, .45), m('MULTIPLY', m('MULTIPLY', m('SUBTRACT', 1., ramp(voro(230., v=bend(.004, 60.)), .06, .16)), ramp(noise(31.), .56, .7)), m('MULTIPLY', D[0], S.get("freckles", .5))))
     if MALE: stub = m('SUBTRACT', 1., ramp(voro(1150.), .08, .2)); col = over(col, (.70, .68, .70), m('MULTIPLY', C[1], .42)); col = over(col, (.18, .15, .14), m('MULTIPLY', m('MULTIPLY', stub, C[1]), .8))
     L.new(col, P.inputs["Base Color"])
     ro = m('ADD', m('SUBTRACT', S.get("Roughness", .46) + .04, m('MULTIPLY', D[2], .13)), m('MULTIPLY', m('SUBTRACT', noise(300., 4.), .5), .22)); ro = m('SUBTRACT', ro, m('MULTIPLY', Bq[2], .09)); L.new(m('SUBTRACT', ro, m('MULTIPLY', open_, .1)), P.inputs["Roughness"])
-    P.inputs["Specular IOR Level"].default_value = .42; P.subsurface_method = 'RANDOM_WALK_SKIN'; P.inputs["Subsurface Weight"].default_value = 1.; P.inputs["Subsurface Radius"].default_value = (1., .28, .14); P.inputs["Subsurface Scale"].default_value = .0032
+    P.inputs["Specular IOR Level"].default_value = .42; P.subsurface_method = 'RANDOM_WALK_SKIN'; P.inputs["Subsurface Weight"].default_value = 1.; P.inputs["Subsurface Radius"].default_value = (1., .28, .14); P.inputs["Subsurface Scale"].default_value = .0016
     P.inputs["Coat Weight"].default_value = .12; P.inputs["Coat Roughness"].default_value = .28; P.inputs["Sheen Weight"].default_value = .06; P.inputs["Sheen Roughness"].default_value = .4   # the soft down on a face catches the light at its edges
     return mt
 hd = build(""); names = [m.name if m else "" for m in me.materials]

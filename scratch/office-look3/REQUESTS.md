@@ -1066,3 +1066,4 @@ they need to be better than ara and atlas. I need real characters. Were going fo
   - "smaller, bigger, etc" (owner, same day): the size slider, both ways, each side.
 - [ ] **"check all those for ass too. these are important"** (owner, same day): bigger / smaller, closer / apart, up / down, thicker (out the back), wider, taller, fuller on top / below, firm / hanging, rounder; each side alone or together.
   - "i feel like 5 isncges is too short" (owner, same day, on how far the ass goes out): ends raised; no low stops anywhere on chest or ass.
+- "let me see man and woman when they finish" (owner, 2026-12-26): send pictures of BOTH bases (Drive › Claude code, and tell him).
