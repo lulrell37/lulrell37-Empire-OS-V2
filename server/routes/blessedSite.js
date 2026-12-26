@@ -88,7 +88,7 @@ const SHOP = /^\/api\/(?:checkout|stripe-webhook)\/?$/i; // the addresses Expres
 const OPEN_MS = 10e3; // how long one read of the setting is good for, so a flood of requests isn't a flood of database reads
 const READ_MS = 2000;
 let gate = { at: 0, open: false }, reading = null;
-let shutByHim = false; // the last answer the database really gave was "closed"
+let wasOpen = false; // the last answer the database really gave was "open"
 function formsOpen() {
   if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
   if (!reading) {
@@ -96,9 +96,9 @@ function formsOpen() {
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('the database took too long')), READ_MS); });
     const read = Promise.resolve().then(() => require('../syncStore').getSetting('blessed_forms_open', 'false'));
     reading = Promise.race([read, late])
-      .then((v) => { const open = v === true || v === 'true'; shutByHim = !open; return open; })
-      // "failed" is the word the sentinel tells him about: only when this may be shutting forms he had opened.
-      .catch((e) => { if (!shutByHim) console.error('blessed site failed: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
+      .then((v) => { wasOpen = v === true || v === 'true'; return wasOpen; })
+      // "failed" is the word the sentinel tells him about: only when this shuts forms he had opened. Closed already = silence.
+      .catch((e) => { if (wasOpen) console.error('blessed site failed: the forms setting could not be read, so the forms stay closed:', e.message); return false; })
       .then((open) => { clearTimeout(timer); gate = { at: Date.now(), open }; reading = null; return open; });
   }
   return reading;
@@ -224,4 +224,4 @@ function byHost(req, res, next) {
   return router(req, res, next);
 }
 
-module.exports = { router, byHost, HOST, ROOT, sendConfirmation, confirmationFor, closeForms, _forgetGate: () => { gate = { at: 0, open: false }; shutByHim = false; } };
+module.exports = { router, byHost, HOST, ROOT, sendConfirmation, confirmationFor, closeForms, _forgetGate: () => { gate = { at: 0, open: false }; wasOpen = false; } };

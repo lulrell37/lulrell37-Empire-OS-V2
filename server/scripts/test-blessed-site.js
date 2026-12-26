@@ -115,7 +115,8 @@ const srv = app.listen(0, async () => {
     // Only exactly true opens it; a database that errors or hangs keeps it closed.
     assert.strictEqual(alarms().length, 0, 'a submission never makes a line the sentinel would tell him about');
     for (const v of ['false', '', '0', '1', 'yes', 'on', 'open', 'truee', 'TRUE ', 'not true', ['true'], null, false, {}, () => { throw new Error('db down'); }, () => new Promise(() => {})]) { set(v); await refused(await post(good), `setting ${typeof v === 'function' ? v : JSON.stringify(v)}`); }
-    assert.ok(alarms().some((l) => /could not be read, so the forms stay closed: db down/.test(l)) && alarms().some((l) => /took too long/.test(l)), 'when it is not known to be closed by him, a failed read is reported');
+    set(() => { throw new Error('db down'); }); for (let i = 0; i < 4; i++) { later(11e3); await refused(await post(good), 'just started, database down'); }
+    assert.strictEqual(alarms().length, 0, 'whatever the database does, someone submitting while closed never sets off an alarm');
     // The page, by every address it answers to: the closed lines, nothing to fill in or send, everything else as it was.
     set(undefined);
     const count = (h, re) => (h.match(re) || []).length;
@@ -155,6 +156,8 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(alarms().length, a, 'closed by him and the database fails: still closed, and still silent');
     setting = 'true'; later(11e3); assert.strictEqual(await status(), 200, 'and open again');
     for (let i = 1; i <= 2; i++) { setting = () => { throw new Error('db down'); }; later(11e3); assert.strictEqual(await status(), 503, 'open, then the database is down: shut, never the old answer'); assert.strictEqual(alarms().length, a + i, 'each failed read is one the sentinel hears (it tells him at two)'); }
+    assert.ok(alarms().every((l) => /could not be read, so the forms stay closed: db down/.test(l)));
+    setting = () => new Promise(() => {}); later(11e3); assert.strictEqual(await status(), 503); assert.match(alarms().pop(), /took too long/, 'a database that hangs is reported the same');
     setting = 'true'; later(11e3); assert.strictEqual(await status(), 200, 'the database is back, and so are the forms');
     quiet('the hidden field');
 
