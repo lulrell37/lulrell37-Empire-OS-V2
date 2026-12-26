@@ -10,8 +10,8 @@
 import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
 import { tiesOf } from './families.js';
 import { HERO_CARS, okPaint } from './heroList.js';
-import {normalizeSpec} from './simSpec.js';
-import {appealOf, attraction, attractionWord, STYLES, VENUES, flirtChance, dateScore, bestVenues, bumpSpark, sparkWord, SPARK_DECAY, SECRET_ODDS, caughtEffects, npcLoveDay} from './romance.js';
+import {normalizeSpec} from './simSpec.js';import {skillRate,appealFrom} from './simWho.js';
+import {TRAITS as APPEAL_TRAITS, appealOf, attraction, attractionWord, STYLES, VENUES, flirtChance, dateScore, bestVenues, bumpSpark, sparkWord, SPARK_DECAY, SECRET_ODDS, caughtEffects, npcLoveDay} from './romance.js';
 
 export const STAGES = [
   // id, label, life days in this stage, years shown at its start and end, scale of the body, needs that apply
@@ -594,7 +594,7 @@ export class Sim {
     this.note(res.text); this.check(); this.save(); return res;
   }
   // ---- deeper romance (romance.js): each person's type, how drawn they are to him, the spark, secrets and getting caught
-  appeal(id) { return appealOf(id, (this.s.appeal || {})[id]); }
+  appeal(id) { const own = (this.s.appeal || {})[id], w = !own && this.life.sims && (this.life.sims()[id] || {}).who; return appealOf(id, own || (w && appealFrom(w, Object.keys(APPEAL_TRAITS))) || undefined); }
   setAppeal(id, a) { (this.s.appeal || (this.s.appeal = {}))[id] = a; this.save(); }
   attractionTo(id) { const a = attraction(this.appeal(this.me), this.appeal(id)); return { ...a, word: attractionWord(a.v) }; }
   spark(a, b) { const bd = this.s.bonds[key2(a, b)]; return bd && bd.stage !== 'none' ? { v: Math.round(bd.spark == null ? 60 : bd.spark), word: sparkWord(bd.spark == null ? 60 : bd.spark) } : null; }
@@ -662,7 +662,7 @@ export class Sim {
     this.stat(me, 'raised'); this.note(text); this.check(); this.save(); return { ok: true, text };
   }
   // ---- skills (0..10)
-  skill(who, sk, by) { const p = this.person(who); if (!p) return 0; p.skills[sk] = clamp((p.skills[sk] || 0) + by, 0, 10); return p.skills[sk]; }
+  skill(who_, sk, by) { const p = this.person(who_); if (!p) return 0; const who = by > 0 && this.life.sims && (this.life.sims()[who_] || {}).who; p.skills[sk] = clamp((p.skills[sk] || 0) + by * (who ? skillRate(who, sk) : 1), 0, 10); return p.skills[sk]; }
   skillLv(who, sk) { const p = this.person(who); return Math.floor((p && p.skills[sk]) || 0); }
   stat(who, k, by = 1) { const st = this.s.stats[who] || (this.s.stats[who] = {}); st[k] = (st[k] || 0) + by; return st[k]; }
 

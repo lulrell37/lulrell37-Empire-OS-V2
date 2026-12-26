@@ -5,7 +5,7 @@
 // his word) changes it.
 import { tie, kinStart } from './families.js';
 import { CREW, CREW_FRIEND, crewId } from './crew.js';
-import {mergeSims,normalizeSpec} from './simSpec.js';
+import {mergeSims,normalizeSpec} from './simSpec.js';import {needRate} from './simWho.js';
 export const NEEDS = [
   { k: 'hunger', label: 'Hunger', icon: '🍔', perHour: 5.5 },
   { k: 'energy', label: 'Energy', icon: '⚡', perHour: 5 },
@@ -196,7 +196,8 @@ export class Life {
     if (dh <= 0 || dh > 3) return; // time jumps (sleep, the time button) are handled by the action that made them
     for (const [id, c] of Object.entries(this.s.chars)) {
       const mul = id === this.s.player ? 1 : .35; // whoever you're not playing is looking after themselves
-      for (const n of NEEDS) c.needs[n.k] = clamp(c.needs[n.k] - n.perHour * dh * mul, 0, 100);
+      const who = (this.sims()[id] || {}).who;   // personality: a homebody misses people less, an athlete tires slower
+      for (const n of NEEDS) c.needs[n.k] = clamp(c.needs[n.k] - n.perHour * dh * mul * (who ? needRate(who, n.k, hour) : 1), 0, 100);
       c.moodlets = c.moodlets.filter((m) => (m.left -= dh) > 0);
     }
     for (const id of Object.keys(this.s.chars)) this.consequences(id, dh);

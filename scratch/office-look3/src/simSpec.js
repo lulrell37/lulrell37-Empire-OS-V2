@@ -12,6 +12,7 @@
 //   hair    any body's hairstyle (or none)
 //   layers  any garment from any body worn on top, each with its own colour and a "fit" push-out so it clears a bigger body
 // Nothing here caps how many sims he makes or how many layers one wears; the numbers are clamped only to what the rig can show.
+import { cleanWho } from './simWho.js';
 export const BASES = {
   haven: { name: 'H.A.V.E.N.', sex: 'f' }, ara: { name: 'A.R.A.', sex: 'f' }, selene: { name: 'S.E.L.E.N.E.', sex: 'f' },
   muse1: { name: 'Jackie', sex: 'f' }, stephanie: { name: 'S.T.E.P.H.A.N.I.E.', sex: 'f' }, aisha: { name: 'A.I.S.H.A.', sex: 'f' },
@@ -142,6 +143,12 @@ export function normalizeSpec(s) {
     layers.push(o);
   }
   const out = { id, name: text(s.name, 40) || 'Sim', base, face, hair, body, colors, clothes, layers, created: Number(s.created) || edited || 0, edited };
+  if (s.who && typeof s.who === 'object') out.who = cleanWho(s.who);      // name, age, voice, walk, personality, family (simWho.js)
+  if (s.shape && typeof s.shape === 'object' && !Array.isArray(s.shape)) {   // the new sliders (shapeKit.js): each stops where the skin would fold, checked by the kit when it is worn
+    const w = {}; let n = 0;
+    for (const [k, v] of Object.entries(s.shape)) { const x = Number(v); if (/^[a-z][\w:/-]{0,59}$/.test(k) && Number.isFinite(x) && Math.abs(x) > 1e-3 && n++ < 900) w[k] = Math.round(Math.max(-20, Math.min(20, x)) * 1000) / 1000; }
+    if (n) out.shape = w;
+  }
   const p = s.placed;
   if (p && typeof p === 'object' && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z))) {
     out.placed = { x: Math.round(Number(p.x) * 100) / 100, z: Math.round(Number(p.z) * 100) / 100, yaw: clampN(p.yaw, -7, 7, 0), mode: ['city', 'office', 'home'].includes(p.mode) ? p.mode : 'city', home: p.home === 'dion' ? 'dion' : 'tarell' };

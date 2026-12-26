@@ -39,15 +39,24 @@ for s in (1, -1):
         nn = np.array(h_[1]); up = max(0., 1 - uu / .22); dr = np.array([s * (.45 + .75 * (1 - up)), 0, up * 1.1 + .16 - .42 * vv * (1 - up)]) + rng.normal(0, .11, 3); dr -= nn * dr.dot(nn); roots.append(np.array(h_[0]) - nn * .0002); dirs.append(unit(dr) + nn * .17); lens.append((.0082 if MALE else .0068) * rng.uniform(.65, 1.1) * (1 - .35 * uu))
 roots, dirs = np.array(roots), np.array(dirs); hairs("brow_hairs", roots, dirs, np.array(lens), rng.uniform(.00004, .000062, len(roots)), -unit(dirs) * 0 + np.c_[np.sign(roots[:, 0]) * .1, 0 * lens[0] + np.full(len(roots), .05), np.full(len(roots), -.12)], DARK)
 # ---- lashes: grown from the edge of the lids, off the ready-made card's own roots, a man's short
-card = next(o for o in bpy.data.objects if o.name.startswith("eyelashes")); ce = card.evaluated_get(bpy.context.evaluated_depsgraph_get()).data; LV = np.empty(len(ce.vertices) * 3); ce.vertices.foreach_get("co", LV); LV = LV.reshape(-1, 3)
-near_ = np.array([bvh.find_nearest(V(p))[3] or 9 for p in LV]); R = LV[near_ < np.quantile(near_, .22)]; rt, dd, ll = [], [], []
+eo = next(o for o in bpy.data.objects if o.name.startswith("eyes")).evaluated_get(bpy.context.evaluated_depsgraph_get()).data; eo.calc_loop_triangles()
+eb = BVHTree.FromPolygons([v.co[:] for v in eo.vertices], [t.vertices[:] for t in eo.loop_triangles]); rt, dd, ll = [], [], []; F_ = V((0, 1, 0))
+def eye_first(xx, zz):      # from the front, is the eyeball what is seen there, or the lid over it?
+    o_ = V((xx, ey - .12, zz)); a, b = eb.ray_cast(o_, F_, .3), bvh.ray_cast(o_, F_, .3); return a[0] is not None and (b[0] is None or a[3] < b[3])
 for s in (1, -1):
-    Q = R[R[:, 0] * s > 0]; c = np.array([s * L["ex"], ey, ez])
-    for upper, cnt, ln in ((1, 130, .0068 if MALE else .0092), (0, 70, .0038 if MALE else .0052)):
-        q = Q[(Q[:, 2] > ez) == bool(upper)]
-        if len(q) < 4: print("PIECE few lash roots", s, upper, len(q)); continue
-        q = q[np.argsort(q[:, 0])]; f = np.sort(rng.random(cnt)) * (len(q) - 1); i = f.astype(int); p = q[i] * (1 - (f - i))[:, None] + q[np.minimum(i + 1, len(q) - 1)] * (f - i)[:, None]
-        out_ = np.c_[(p[:, 0] - c[0]) / er * .55, np.full(cnt, -1.), np.full(cnt, .25 if upper else -.55)] + rng.normal(0, .09, (cnt, 3)); rt.append(p); dd.append(out_); ll.append(ln * rng.uniform(.6, 1.08, cnt))
+    cx = s * L["ex"]; edge = {1: [], 0: []}
+    for xx in np.linspace(cx - er * 1.25, cx + er * 1.25, 60):
+        zz = [q for q in np.arange(ez - .011, ez + .011, .0002) if eye_first(xx, q)]
+        if len(zz) < 4: continue
+        for up_, q in ((1, zz[-1] + .0005), (0, zz[0] - .0005)):
+            h_ = bvh.ray_cast(V((xx, ey - .12, q)), F_, .3)
+            if h_[0] is not None: edge[up_].append(np.array(h_[0]))
+    print("PIECE lid edge", s, len(edge[1]), len(edge[0]))
+    for upper, cnt, ln in ((1, 150, .0066 if MALE else .0092), (0, 75, .0036 if MALE else .0050)):
+        q = np.array(edge[upper])
+        if len(q) < 8: continue
+        f = np.sort(rng.random(cnt)) * (len(q) - 1); i = f.astype(int); p = q[i] * (1 - (f - i))[:, None] + q[np.minimum(i + 1, len(q) - 1)] * (f - i)[:, None]; side = (p[:, 0] - cx) / er
+        rt.append(p); dd.append(np.c_[side * .55, np.full(cnt, -1.), np.full(cnt, .05 if upper else -.5)] + rng.normal(0, .08, (cnt, 3))); ll.append(ln * rng.uniform(.65, 1.08, cnt) * (1 - .35 * np.clip(-side * s, 0, 1)))
 if rt:
     rt, dd, ll = np.concatenate(rt), np.concatenate(dd), np.concatenate(ll); hairs("lash_hairs", rt, dd, ll, np.full(len(rt), .000042), np.c_[0 * ll, 0 * ll, np.where(rt[:, 2] > ez, .55, -.1)], (.006, .004, .004), seg=5)
 for o in list(bpy.data.objects):

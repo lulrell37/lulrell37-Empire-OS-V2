@@ -48,7 +48,7 @@ head = max(pts, key=lambda p: p.z)
 VIEWS = {   # (azimuth deg from front, target z as fraction of height, frame height in m, elevation offset)
   "front": (0, 0.52, H * 1.12, 0.0), "q": (35, 0.52, H * 1.12, 0.0), "side": (90, 0.52, H * 1.12, 0.0),
   "ref": (-70, 0.52, H * 1.12, 0.0), "back": (180, 0.52, H * 1.12, 0.0), "face": (0, 0.935, 0.34, 0.0), "faceq": (30, 0.935, 0.34, 0.0),
-  "bust": (0, 0.78, 0.75, 0.0), "legs": (15, 0.2, 0.9, 0.0), "feet": (35, 0.05, 0.4, 0.05), "hands": (70, 0.45, 0.42, 0.0),
+  "close": (22, 0.925, 0.17, 0.0), "bust": (0, 0.78, 0.75, 0.0), "legs": (15, 0.2, 0.9, 0.0), "feet": (35, 0.05, 0.4, 0.05), "hands": (70, 0.45, 0.42, 0.0),
   "headside": (90, 0.95, 0.5, 0.0), "headref": (-70, 0.95, 0.5, 0.0), "top": (20, 0.97, 0.45, 0.25), "hairback": (160, 0.95, 0.45, 0.05),
 }
 # backdrop and lights turn with the camera, so every view has the wall behind her and the same light on her

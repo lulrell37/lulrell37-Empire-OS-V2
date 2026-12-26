@@ -32,7 +32,10 @@ two = lambda f: np.maximum(f(1), f(-1)); face = sm(chin[2] - .05, chin[2] - .015
 nosem = ball(nose + [0, .012, .004], (.024, .034, .024)); bridge = ball(nose + [0, .012, .028], (.013, .02, .032))
 cheek = two(lambda s: ball([s * .038, nose[1] + .03, nose[2] + .004], (.028, .035, .028))); fore = ball([0, eye[1][1] - .012, ez + .062], (.062, .05, .034))
 lid = two(lambda s: ball([eye[s][0], eye[s][1] - er, ez], (er * 1.65, er * 1.8, er * 1.25))); under = two(lambda s: ball([eye[s][0] - s * .003, eye[s][1] - er, ez - .0145], (.021, .024, .0085)))
-ear = face * 0 + ((ax > .066) & (np.abs(z - (ez - .012)) < .04) & (y > eye[1][1] + .035)) * sm(.066, .074, ax)
+ear = np.zeros(n)                       # the ears are their own slot on the body, so nothing of the scalp beside them is caught
+for p_ in me.polygons:
+    if "ear" in (me.materials[p_.material_index].name if me.materials[p_.material_index] else ""): ear[list(p_.vertices)] = 1
+print("PIECE ear points", int(ear.sum()))
 beard = np.clip(two(lambda s: ball([s * .05, chin[1] + .062, chin[2] + .026], (.036, .07, .042))) + ball(chin + [0, .012, -.002], (.04, .04, .028)) * 1.1 + ball(lc + [0, .0, .0135], (.031, .02, .0085)) * 1.1 + ball(chin + [0, .045, -.026], (.055, .055, .022)) * .7, 0, 1) * (1 - lips) * (1 - sm(.0, .02, z - (nose[2] - .003)))
 smile = two(lambda s: 1 - sm(.25, 1, np.abs((ax - (.017 + (nose[2] + .008 - z) * .44)) / .0045))) * (x * 0 + sm(lc[2] - .012, lc[2] + .006, z) * (1 - sm(nose[2] + .004, nose[2] + .014, z))) * face
 hands = np.clip(sum(group(g) for g in [v.name for v in body.vertex_groups] if any(k in g.lower() for k in ("hand", "finger", "metacarpal", "wrist"))) if True else 0, 0, 1) if False else 0 * x
