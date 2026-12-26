@@ -1,5 +1,6 @@
 // The new people in the game (owner, 2026-12-26: "I need real characters… GTa 6 level realism", "1 male and female base… every new character starts from there"). humanMesh.js works out
 // the body for any shape; here it gets the game's skeleton, its skin, eyes, hair and clothes, and the soft parts that follow through (women only, adults only).
+import {cullBody} from './bodyCull.js';
 import {simTex,readable} from './simTex.js';
 import * as THREE from 'three';
 import {fetchBuf,url} from './stream.js';
@@ -178,7 +179,7 @@ export class Human{
     this.body.userData.fitted=this.head.userData.fitted=true;   // its bones are already inside its limbs (relaxedStand.js leaves them alone)
     const g=this.head.geometry;this.faceMoves=Q.faceMoves;g.morphAttributes.position=[];g.morphTargetsRelative=true;for(const k of FACE){const at=new THREE.BufferAttribute(Q.morph[k],3);at.name=k;g.morphAttributes.position.push(at);}this.head.updateMorphTargets();if(this.head.morphTargetInfluences)this.head.morphTargetInfluences.lidRest=.09;
     await breath();this.extras();await breath();this.reshape(this.look.shape||{});await breath();await this.dress();this.colour();return this;}
-  add(g,mat,n){const m=new THREE.SkinnedMesh(g,mat);m.name=n;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;this.arm.add(m);m.bind(this.skel,new THREE.Matrix4());this.own.push(m);return m;}
+  add(g,mat,n){const m=new THREE.SkinnedMesh(g,mat);m.name=n;cullBody(m);m.castShadow=m.receiveShadow=true;this.arm.add(m);m.bind(this.skel,new THREE.Matrix4());this.own.push(m);return m;}
   // short cuts and beards: strands off the head's own skin (fuzz.js), made the first time they are asked for
   fuzz(){const l=this.look,under=l.hair&&isStrand(l.hair.id)&&STYLES[l.hair.id].cut,short=l.hair&&isShort(l.hair.id)||!!under,b=l.beard&&l.beard.id&&l.beard.id!=='none';setCut(this.skin,l,under);if(!short&&!b){if(this.fz)this.fz.visible=false;return;}
     if(!this.fz){const T=this.H.level(this.L).head.T,g=growFuzz(this.head,this.skin,{layers:this.L?24:9,T}),m=fuzzMaterial(this.skin);const A=this.head.geometry.attributes;m.userData.U.uDen.value=density(A.aRest.array,A.uv.array,T,A.aB.array)*(this.L?1:.6);this.fz=this.add(g,m,'fuzz');this.fz.castShadow=false;this.fz.morphTargetInfluences=this.head.morphTargetInfluences;this.fz.morphTargetDictionary=this.head.morphTargetDictionary;}

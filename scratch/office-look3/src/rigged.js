@@ -1,6 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
+import {cullBody,onePass} from './bodyCull.js';
 import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {standBody} from './standBody.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
 import {shareTextures} from './matCache.js';
@@ -89,8 +90,8 @@ export class RiggedBody{
   _detail(g,id){try{const got=prepareDetailMaterials(g.scene,{anisotropy:THREE.Texture.DEFAULT_ANISOTROPY});if(!got.normal)console.warn('hi-res body has no normal maps',id);}catch(e){console.warn('detail materials failed',id,e&&e.message);}}
   _make(gltf){const m=this._wrap(cloneSkel(gltf.scene)),S=STAND[this.id];if(S)m.stand=standBody(m.root,S[1]);return m;}
   // after(root): runs once the relaxed stand has measured the bind pose (a sim's proportions go on there, simBody.js)
-  _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=!/eyelash|eyebrow|low-poly|teeth|tongue/i.test(o.name);
-      const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;}
+  _wrap(root,after){root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){cullBody(o);o.castShadow=!/eyelash|eyebrow|low-poly|teeth|tongue/i.test(o.name);
+      const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;if(m.alphaTest>0||m.transparent){m.side=THREE.DoubleSide;if(/eyelash|eyebrow/i.test(o.name))onePass(m);}
         // hair is solid strands with cut edges, not glass: drawn see-through, its locks came out in the wrong order (back over front)
         if(m.transparent&&/^hair/i.test(m.name)){m.transparent=false;m.depthWrite=true;m.alphaTest=.4;m.alphaToCoverage=true;m.needsUpdate=true;}});}});
     let relax=null;try{relax=makeRelaxedStand(root);}catch(e){console.warn('relaxed stand failed',this.id,e&&e.message);}   // bind pose: before any clip

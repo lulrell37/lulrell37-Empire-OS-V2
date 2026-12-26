@@ -11,6 +11,21 @@ import {cutaway} from './textures.js';import {mergeGeometries} from 'three/addon
 import {wallMap} from './wallCut.js';
 import {CAT} from './officeCatalog.js';import {surface} from './pbr.js';
 
+// The screens, name plates and door signs, some 55 painted cards each with a picture of its own, on one sheet: one draw a kind, not one a card.
+// Same pixels: each picture is copied as it is, with its edge drawn out PAD px so the small versions of the sheet don't mix neighbours.
+const PAD=16;
+function onePaper(root,live){root.updateMatrixWorld(true);const I=root.matrixWorld.clone().invert(),K=new Map();
+  root.traverse(o=>{const m=o.material;if(!o.isMesh||o.children.length||!m||!m.isMeshBasicMaterial||!m.map||m.map===live||!m.map.isCanvasTexture||o.geometry.type!=='PlaneGeometry'||m.side!==THREE.FrontSide||!m.toneMapped||m.color.getHex()!==0xffffff||m.opacity!==1||!o.visible||o.renderOrder)return;
+    const k=[m.transparent,m.userData.cutaway||'',m.map.anisotropy].join();if(!K.has(k))K.set(k,[]);K.get(k).push(o);});
+  for(const L of K.values()){if(L.length<3)continue;L.sort((a,b)=>b.material.map.image.height-a.material.map.image.height);const W=2048;let x=0,y=0,h=0;const at=[];
+    for(const o of L){const c=o.material.map.image,w=c.width+PAD*2,q=c.height+PAD*2;if(x+w>W){x=0;y+=h;h=0;}at.push([x+PAD,y+PAD]);x+=w;h=Math.max(h,q);}
+    const H=y+h;if(H>4096)continue;const [c,g]=cv(W,H),G=[];
+    L.forEach((o,i)=>{const s=o.material.map.image,[X,Y]=at[i],w=s.width,q=s.height,P=PAD;g.drawImage(s,X,Y);
+      g.drawImage(s,0,0,1,q,X-P,Y,P,q);g.drawImage(s,w-1,0,1,q,X+w,Y,P,q);g.drawImage(c,X-P,Y,w+2*P,1,X-P,Y-P,w+2*P,P);g.drawImage(c,X-P,Y+q-1,w+2*P,1,X-P,Y+q,w+2*P,P);
+      const e=o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(I,o.matrixWorld)),u=e.attributes.uv;for(let j=0;j<u.count;j++)u.setXY(j,(X+u.getX(j)*w)/W,1-(Y+(1-u.getY(j))*q)/H);G.push(e);});
+    const m=L[0].material;for(const o of L){o.removeFromParent();o.geometry.dispose();o.material.map.dispose();}
+    m.map=CT(c,m.map.anisotropy);const M=new THREE.Mesh(mergeGeometries(G),m);M.name='office-cards';root.add(M);}}
+
 // Persona colours: read from src/personas/personas.js (`color:`) -- see test.mjs, which fails if these drift.
 export const PERSONAS={
  ara:{id:'ara',name:'A.R.A.',role:'Chief of Staff',color:'#00CED1',skin:'#d9a273',hair:'#1a1210',hairLong:true,work:['Reading your calendar and email','Triaging Telegram pass-offs','Writing the morning brief','Checking W.I.R.E. headlines'],screens:['calendar','hud','docs'],jobs:['Morning brief','Weather read']},
@@ -328,6 +343,11 @@ function talonRoom(rg,Wd,Dp,r){ const bz=-Dp/2; const dsz=inst('desk').userData.
   for(const o of solids){ const k=o.userData.key; if(['chair','stool','rug','pillow'].includes(k)) continue; blockBox(o,.06); }
   for(const f of extras) wb4(f[0]+OC.x-.35,f[1]+OC.z-.35,f[0]+OC.x+.35,f[1]+OC.z+.35,0);
   wb4(OC.x+EXC-.3,OC.z+EZC-1.5,OC.x+FX,OC.z+EZC+1.5,0);
+  // the 47 panes of glass are one piece (one draw, not 47): same glass, so which is drawn first can't be told. After the signs, which hide what is behind them
+  {root.updateMatrixWorld(true);const I=root.matrixWorld.clone().invert(),P=[];root.traverse(o=>{if(o.isMesh&&o.material===wallGlass)P.push(o);});
+    const g=mergeGeometries(P.map(o=>o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(I,o.matrixWorld))));
+    if(g){for(const o of P){o.removeFromParent();o.geometry.dispose();}const m=new THREE.Mesh(g,wallGlass);m.name='office-glass';m.receiveShadow=true;m.renderOrder=1;root.add(m);}}
+  onePaper(root,boardTexLive);
   // cutaway: the glass round the floor, and each office's front and sides (wallCut.js), in world metres
   let WM=null;const wm=()=>{if(WM)return WM;const w=[],S=(a,b,c,d)=>w.push({a:[OC.x+a,OC.z+b],b:[OC.x+c,OC.z+d]});S(-FX,-FZ,FX,-FZ);S(-FX,FZ,FX,FZ);S(-FX,-FZ,-FX,FZ);S(FX,-FZ,FX,FZ);
     for(const r of ROOMS){if(r.face==='z'){S(r.x0,r.z1,r.x1,r.z1);S(r.x0,r.z0,r.x0,r.z1);S(r.x1,r.z0,r.x1,r.z1);}else{const x=r.face==='x'?r.x1:r.x0;S(x,r.z0,x,r.z1);S(r.x0,r.z0,r.x1,r.z0);S(r.x0,r.z1,r.x1,r.z1);}}

@@ -91,7 +91,7 @@ export function buildRealStreet(RM,mk,scene){const G=RM.rs;if(!G)return;const W=
   const disc=(x,z,r0,r1,a)=>{for(let i=0;i<20;i++){const t=i/20*2*P,u=(i+1)/20*2*P,q=(r,k)=>[x+Math.cos(k)*r,y,z+Math.sin(k)*r];quad(q(r0,t),q(r0,u),q(r1,u),q(r1,t),a,0);}};
   for(const [x,z] of PLANT)disc(x,z,.40,1.0,.6);for(const it of realStreetItems())if(it.post&&it.id!=='rs_planter')disc(it.x,it.z,it.post*.5,it.post*2,.45);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,4));g.setIndex(ix);
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}));m.name='rs-contact';m.renderOrder=1;scene.add(m);}
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}));m.name='rs-contact';m.renderOrder=1;scene.add(m);}
 // roadmesh.js hands over this block's pieces of road, land and paint
 export function takeRS(out,net,lands,fill){const road=polygonClipping.intersection(rsRing,net.road),land=lands.flatMap(({land})=>polygonClipping.intersection(rsRing,land));out.rs={road,land,fill};}
 export function splitPaint(out){const b=out.paint,keep=new Batch(),mine=new Batch();for(let t=0;t<b.i.length;t+=3){const v=[b.i[t],b.i[t+1],b.i[t+2]],x=(b.p[v[0]*3]+b.p[v[1]*3]+b.p[v[2]*3])/3,z=(b.p[v[0]*3+2]+b.p[v[1]*3+2]+b.p[v[2]*3+2])/3,d=inRS(x,z)?mine:keep,k=d.p.length/3;

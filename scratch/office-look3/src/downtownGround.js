@@ -41,7 +41,7 @@ function water(scene){if(!DT.waters.length&&!DT.fountains.length)return;const S=
     fall(2.01,2.505,2.42,.54,5);fall(1.115,4.03,1.36,2.48,3);round(pool,4.07,.52,.6,.52,0,1,8,1);round(pool,1.88,2.47,.4,2.47,0,1,5,1);round(pool,1.03,3.995,.18,3.995,0,1,3,1);
     round(foam,2.78,.535,2.12,.535,0,1,7,1);round(foam,1.6,2.485,1.15,2.485,0,1,4,1);
     for(let k=0;k<8;k++)jet((k+.5)*Math.PI/4,3.62,.5,2.75,.52,.95,.035);for(let k=0;k<4;k++)jet(-(2*k+.5)*Math.PI/4,1.02,1.25,1.75,.53,.10,.045);}
-  const T=[mk(1,.9),mk(1.7,.6),mk(2,.25)],M=t=>new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.25,envMapIntensity:.7,side:THREE.DoubleSide});
+  const T=[mk(1,.9),mk(1.7,.6),mk(2,.25)],M=t=>new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.25,envMapIntensity:.7,side:THREE.DoubleSide,forceSinglePass:true});
   const add=(b,m,n,o)=>{const q=new THREE.Mesh(b.geo(),m);q.name=n;q.renderOrder=o;q.receiveShadow=true;scene.add(q);return q;};
   const a=add(sheet,M(T[0]),'dt-water',3);add(sheet,Object.assign(M(T[1]),{opacity:.8}),'dt-water2',4);add(foam,M(T[2]),'dt-foam',5);
   add(pool,new THREE.MeshStandardMaterial({color:0x2b3a3c,transparent:true,opacity:.72,roughness:.08,metalness:.1,envMapIntensity:1.3,depthWrite:false}),'dt-pool',2);
