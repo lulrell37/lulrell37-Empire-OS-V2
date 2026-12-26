@@ -42,6 +42,9 @@ hands = np.clip(sum(group(g) for g in [v.name for v in body.vertex_groups] if an
 def attr(name, *c):
     a = me.color_attributes.get(name) or me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT'); d = np.ones((n, 4)); d[:, :len(c)] = np.clip(np.stack(c, 1), 0, 1); a.data.foreach_set("color", d.ravel().astype(np.float32))
 attr("reg_a", np.clip(nosem + bridge * .4, 0, 1), cheek, fore); attr("reg_b", lid, under, lips); attr("reg_c", ear, beard if MALE else beard * 0, smile); attr("reg_d", face, ball(chin + [0, .012, 0], (.026, .03, .02)), np.clip(nosem * 1.2 + bridge + fore * .8, 0, 1))
+from mathutils.kdtree import KDTree
+kd = KDTree(len(EY)); [kd.insert(V(q), i) for i, q in enumerate(EY)]; kd.balance(); near = np.array([kd.find(V(q))[2] if abs(q[2] - ez) < .03 and q[1] < eye[1][1] + .02 else 1. for q in X])
+attr("reg_e", 1 - sm(.0009, .0026, near), two(lambda s: ball([s * lw, lc[1] + .008, lc[2]], (.0075, .016, .0065))))      # the bare edge of the lids; the corners of the mouth
 r = me.attributes.get("rest") or me.attributes.new("rest", 'FLOAT_VECTOR', 'POINT'); r.data.foreach_set("vector", X.astype(np.float32).ravel())
 body["face_marks"] = json.dumps({k: float(v) for k, v in dict(ez=ez, ey=eye[1][1], ex=eye[1][0], er=er, lipz=lc[2], chinz=chin[2], chiny=chin[1]).items()})
 # smooth at any distance: the body's own points are 8 mm apart, a cheek's outline showed its corners
@@ -51,6 +54,8 @@ for m_ in body.modifiers:
 # ---- the skin itself
 tex = next(nd.image for mt in me.materials for g in mt.node_tree.nodes if g.type == 'GROUP' for nd in list(g.node_tree.nodes) + list(mt.node_tree.nodes) if nd.type == 'TEX_IMAGE' and nd.image and 'diffuse' in nd.image.name.lower())
 print("PIECE skin picture", tex.name, tuple(tex.size))
+px = np.array(tex.pixels[:], np.float32).reshape(tex.size[1], tex.size[0], 4); uvl = me.uv_layers[0]; fv = set(np.where((np.abs(x) < .03) & (z > ez + .03) & (z < ez + .055) & (y < eye[1][1] + .02))[0].tolist())
+sam = np.array([px[int(uvl.data[l.index].uv[1] * (tex.size[1] - 1)), int(uvl.data[l.index].uv[0] * (tex.size[0] - 1)), :3] for l in me.loops if l.vertex_index in fv]).mean(0) ** 2.2; CHROMA = (sam / (sam @ np.array([.2126, .7152, .0722]))).tolist(); print("PIECE forehead warmth", np.round(CHROMA, 2), len(fv))
 def build(kind):
     mt = bpy.data.materials.new("skin_hd" + kind); mt.use_nodes = True; N = mt.node_tree.nodes; L = mt.node_tree.links; P = N["Principled BSDF"]
     def nd(t, **k):
@@ -65,7 +70,7 @@ def build(kind):
         return o.outputs[0]
     def at(name):
         s = nd("ShaderNodeSeparateColor"); L.new(nd("ShaderNodeAttribute", attribute_name=name).outputs["Color"], s.inputs[0]); return s.outputs
-    A, Bq, C, D = at("reg_a"), at("reg_b"), at("reg_c"), at("reg_d"); pos = nd("ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]
+    A, Bq, C, D = at("reg_a"), at("reg_b"), at("reg_c"), at("reg_d"); Er = at("reg_e"); pos = nd("ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]
     def noise(sc, det=3., rough=.55, v=None): o = nd("ShaderNodeTexNoise"); L.new(v or pos, o.inputs["Vector"]); o.inputs["Scale"].default_value = sc; o.inputs["Detail"].default_value = det; o.inputs["Roughness"].default_value = rough; return o.outputs["Fac"]
     def bend(k, sc):   # the point moved a little by noise: no pattern in rows
         q = nd("ShaderNodeTexNoise"); L.new(pos, q.inputs["Vector"]); q.inputs["Scale"].default_value = sc; s = nd("ShaderNodeVectorMath", operation='SCALE'); L.new(q.outputs["Color"], s.inputs[0]); s.inputs["Scale"].default_value = k; a = nd("ShaderNodeVectorMath", operation='ADD'); L.new(pos, a.inputs[0]); L.new(s.outputs[0], a.inputs[1]); return a.outputs[0]
@@ -74,27 +79,30 @@ def build(kind):
     def ramp(v, a, b): o = nd("ShaderNodeMapRange", interpolation_type='SMOOTHSTEP'); L.new(v, o.inputs[0]); o.inputs[1].default_value = a; o.inputs[2].default_value = b; return o.outputs[0]
     # relief in metres: open pores (nose, cheeks), fine pores, the net of tiny lines all skin has, lip creases, creases under the eyes, gooseflesh-soft lumps
     bald = m('SUBTRACT', 1., m('MAXIMUM', Bq[0], Bq[2]))
-    open_ = m('SUBTRACT', ramp(voro(620.), .05, .42), 1.); fine = m('SUBTRACT', ramp(voro(1050.), .05, .45), 1.); net = m('SUBTRACT', ramp(voro(900., 'DISTANCE_TO_EDGE'), .0, .13), 1.)
-    some = ramp(noise(260.), .36, .62)
-    h = m('MULTIPLY', m('MULTIPLY', open_, some), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .00027), m('MULTIPLY', A[1], .00022)), m('ADD', m('MULTIPLY', D[1], .0001), .000006)), bald))
-    h = m('ADD', h, m('MULTIPLY', fine, m('MULTIPLY', m('ADD', m('MULTIPLY', A[2], .00005), .000032), bald))); h = m('ADD', h, m('MULTIPLY', net, m('ADD', .000016, m('MULTIPLY', Bq[0], .00003))))
+    open_ = m('SUBTRACT', ramp(voro(620.), .04, .25), 1.); fine = m('SUBTRACT', ramp(voro(1050.), .04, .28), 1.); net = m('SUBTRACT', ramp(voro(1700., 'DISTANCE_TO_EDGE'), .0, .16), 1.)
+    some = m('ADD', .45, m('MULTIPLY', ramp(noise(120.), .3, .7), .55))
+    h = m('MULTIPLY', m('MULTIPLY', open_, some), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .00018), m('MULTIPLY', A[1], .00010)), m('ADD', m('MULTIPLY', D[1], .0001), m('MULTIPLY', D[0], .00012))), bald))
+    h = m('ADD', h, m('MULTIPLY', fine, m('MULTIPLY', m('ADD', m('MULTIPLY', A[2], .00005), .00005), bald))); h = m('ADD', h, m('MULTIPLY', net, m('ADD', .000008, m('MULTIPLY', Bq[0], .000003))))
     def lines(sx, sz, sc, by=0.):
         mp = nd("ShaderNodeMapping"); L.new(bend(.0016, 130.), mp.inputs[0]); mp.inputs["Scale"].default_value = (sx, 1., sz); return noise(sc, 2., .5, mp.outputs[0])
-    h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(1., .13, 900.), .36, .56), 1.), m('MULTIPLY', Bq[2], .00016))); h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(.16, 1., 700.), .36, .56), 1.), m('MULTIPLY', Bq[1], .00007)))
+    h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(1., .13, 900.), .36, .56), 1.), m('MULTIPLY', m('MULTIPLY', Bq[2], m('SUBTRACT', 1., Er[1])), .00011))); h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(.16, 1., 700.), .36, .56), 1.), m('MULTIPLY', Bq[1], .00007)))
     h = m('ADD', h, m('MULTIPLY', m('SUBTRACT', ramp(lines(.05, 1., 190.), .38, .5), 1.), m('MULTIPLY', A[2], .00009))); h = m('ADD', h, m('MULTIPLY', C[2], -.00035)); h = m('ADD', h, m('MULTIPLY', noise(170., 4.), .00022))
     bp = nd("ShaderNodeBump"); bp.inputs["Strength"].default_value = 1.; bp.inputs["Distance"].default_value = 1.; L.new(h, bp.inputs["Height"]); L.new(bp.outputs[0], P.inputs["Normal"])
     # colour: the skin's own picture, then blood, melanin and hair under it
     im = nd("ShaderNodeTexImage", image=tex); col = im.outputs["Color"]
     def over(c, rgb, f, mode='MULTIPLY'): o = nd("ShaderNodeMix", data_type='RGBA', blend_type=mode); L.new(f, o.inputs[0]) if not isinstance(f, (int, float)) else setattr(o.inputs[0], "default_value", f); L.new(c, o.inputs[6]); o.inputs[7].default_value = (*rgb, 1); return o.outputs[2]
+    bw_ = nd("ShaderNodeRGBToBW"); L.new(col, bw_.inputs[0]); cc = nd("ShaderNodeCombineColor"); [L.new(m('MULTIPLY', bw_.outputs[0], q), cc.inputs[i]) for i, q in enumerate(CHROMA)]
+    ev_ = nd("ShaderNodeMix", data_type='RGBA'); L.new(m('MULTIPLY', m('SUBTRACT', 1., Bq[2]), .75), ev_.inputs[0]); L.new(col, ev_.inputs[6]); L.new(cc.outputs[0], ev_.inputs[7]); col = ev_.outputs[2]      # grey patches in the picture take the forehead's own warmth
     col = over(col, S.get("tone", (1.28, 1.12, 1.0)), 1.)
     col = over(col, (1.12, .80, .74), m('MULTIPLY', m('ADD', m('ADD', m('MULTIPLY', A[0], .34), m('MULTIPLY', A[1], .24)), m('ADD', m('MULTIPLY', C[0], .25), m('MULTIPLY', D[1], .2))), ramp(noise(55., 4.), .25, .75)))
     col = over(col, (.88, .74, .66), m('MULTIPLY', m('ADD', m('MULTIPLY', Bq[0], .45), m('MULTIPLY', Bq[1], .5)), .8)); col = over(col, (.84, .77, .72), m('MULTIPLY', ramp(noise(38., 5., .6), .5, .8), .22)); col = over(col, (1.1, 1.08, 1.05), m('MULTIPLY', ramp(noise(90., 4.), .52, .8), .35))
     col = over(col, S.get("lips", (.95, .82, .78)), m('MULTIPLY', Bq[2], .9)); col = over(col, (.62, .5, .45), m('MULTIPLY', m('MULTIPLY', m('SUBTRACT', 1., ramp(voro(230., v=bend(.004, 60.)), .06, .16)), ramp(noise(31.), .56, .7)), m('MULTIPLY', D[0], S.get("freckles", .5))))
     if MALE: stub = m('SUBTRACT', 1., ramp(voro(1150.), .08, .2)); col = over(col, (.78, .70, .65), m('MULTIPLY', C[1], .42)); col = over(col, (.18, .15, .14), m('MULTIPLY', m('MULTIPLY', stub, C[1]), .8))
+    col = over(col, (.60, .40, .36), m('MULTIPLY', Er[0], .85)); col = over(col, (.62, .50, .47), m('MULTIPLY', Er[1], .7))
     L.new(col, P.inputs["Base Color"])
-    ro = m('ADD', m('SUBTRACT', S.get("Roughness", .46) + .04, m('MULTIPLY', D[2], .13)), m('MULTIPLY', m('SUBTRACT', noise(300., 4.), .5), .22)); ro = m('SUBTRACT', ro, m('MULTIPLY', Bq[2], .09)); L.new(m('SUBTRACT', ro, m('MULTIPLY', open_, .1)), P.inputs["Roughness"])
+    ro = m('ADD', m('SUBTRACT', S.get("Roughness", .46) + .04, m('MULTIPLY', D[2], .13)), m('MULTIPLY', m('SUBTRACT', noise(300., 4.), .5), .22)); ro = m('SUBTRACT', ro, m('MULTIPLY', Bq[2], .09)); ro = m('ADD', ro, m('ADD', m('MULTIPLY', m('MAXIMUM', Bq[0], Bq[1]), .12), m('MULTIPLY', Er[1], .3))); L.new(m('SUBTRACT', ro, m('MULTIPLY', open_, .1)), P.inputs["Roughness"])
     P.inputs["Specular IOR Level"].default_value = .42; P.subsurface_method = 'RANDOM_WALK_SKIN'; P.inputs["Subsurface Weight"].default_value = 1.; P.inputs["Subsurface Radius"].default_value = (1., .28, .14); P.inputs["Subsurface Scale"].default_value = .0012
-    P.inputs["Coat Weight"].default_value = .12; P.inputs["Coat Roughness"].default_value = .28; P.inputs["Sheen Weight"].default_value = .06; P.inputs["Sheen Roughness"].default_value = .4   # the soft down on a face catches the light at its edges
+    P.inputs["Coat Weight"].default_value = .07; P.inputs["Coat Roughness"].default_value = .28; P.inputs["Sheen Weight"].default_value = .02; P.inputs["Sheen Roughness"].default_value = .4   # the soft down on a face catches the light at its edges
     return mt
 hd = build(""); names = [m.name if m else "" for m in me.materials]
 for i, q in enumerate(names):

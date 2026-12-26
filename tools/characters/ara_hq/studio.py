@@ -14,7 +14,7 @@ sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Base Con
 sc.render.film_transparent = False
 # world: a soft grey studio sky
 w = bpy.data.worlds.new("studio"); sc.world = w; w.use_nodes = True
-bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0.9, 0.95, 1.0, 1); bg.inputs[1].default_value = 0.35      # a bright room, like his photos
+bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (1.0, 0.98, 0.95, 1); bg.inputs[1].default_value = 0.35      # a bright room, like his photos
 # cyclorama
 bpy.ops.mesh.primitive_plane_add(size=1); cyc = bpy.context.object; cyc.name = "cyc"
 bm = bmesh.new(); prof = []
@@ -34,7 +34,7 @@ def area(name, loc, look, size, power, col=(1, 1, 1)):
     o = bpy.data.objects.new(name, l); link(o); o.location = loc
     d = (V(look) - V(loc)); o.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); return o
 area("key", (-1.6, -2.6, 2.4), (0, 0, 1.2), (2.4, 2.6), 135, (1.0, 0.97, 0.93))
-area("fill", (2.2, -2.2, 1.5), (0, 0, 1.0), (2.4, 2.4), 45, (0.93, 0.96, 1.0))
+area("fill", (2.2, -2.2, 1.5), (0, 0, 1.0), (2.4, 2.4), 45, (1.0, 0.98, 0.96))
 area("rim", (0.8, 2.0, 2.6), (0, 0, 1.3), (1.6, 2.4), 90)
 area("top", (0, -0.4, 3.4), (0, 0, 1.4), (2.0, 2.0), 30)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); link(cam); sc.camera = cam
@@ -48,7 +48,7 @@ head = max(pts, key=lambda p: p.z)
 VIEWS = {   # (azimuth deg from front, target z as fraction of height, frame height in m, elevation offset)
   "front": (0, 0.52, H * 1.12, 0.0), "q": (35, 0.52, H * 1.12, 0.0), "side": (90, 0.52, H * 1.12, 0.0),
   "ref": (-70, 0.52, H * 1.12, 0.0), "back": (180, 0.52, H * 1.12, 0.0), "face": (0, 0.935, 0.34, 0.0), "faceq": (30, 0.935, 0.34, 0.0),
-  "close": (22, 0.925, 0.17, 0.0), "bust": (0, 0.78, 0.75, 0.0), "legs": (15, 0.2, 0.9, 0.0), "feet": (35, 0.05, 0.4, 0.05), "hands": (70, 0.45, 0.42, 0.0),
+  "close": (22, 0.925, 0.17, 0.0), "eyez": (22, 0.9335, 0.036, 0.0), "mouthz": (22, 0.897, 0.04, 0.0), "bust": (0, 0.78, 0.75, 0.0), "legs": (15, 0.2, 0.9, 0.0), "feet": (35, 0.05, 0.4, 0.05), "hands": (70, 0.45, 0.42, 0.0),
   "headside": (90, 0.95, 0.5, 0.0), "headref": (-70, 0.95, 0.5, 0.0), "top": (20, 0.97, 0.45, 0.25), "hairback": (160, 0.95, 0.45, 0.05),
 }
 # backdrop and lights turn with the camera, so every view has the wall behind her and the same light on her
@@ -61,6 +61,7 @@ for v in views:
     tgt = V((0, (min(p.y for p in pts) + max(p.y for p in pts)) / 2, zmin + fz * H))
     if v in ("front", "q", "side", "back", "ref"):      # the whole figure, from the floor (platforms included) to the top of her hair
         top_ = zmax + .12; fh = top_ * 1.06; tgt.z = top_ / 2
+    if v in ("eyez", "mouthz") and "face_marks" in body: K = json.loads(body["face_marks"]); tgt = V((K["ex"], K["ey"], K["ez"])) if v == "eyez" else V((.022, K["chiny"] + .012, K["lipz"]))
     dist = fh / 2 / (12 / 85)
     a = math.radians(az)
     cam.location = tgt + V((math.sin(a) * dist, -math.cos(a) * dist, el * dist))

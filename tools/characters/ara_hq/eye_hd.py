@@ -12,8 +12,8 @@ for e in me.edges: par[f(e.vertices[0])] = f(e.vertices[1])
 r = np.array([f(i) for i in range(len(P))]); loc = np.zeros((len(P), 3)); shell = np.zeros(len(P), bool)
 for s in (1, -1):
     ks = [k for k in np.unique(r) if P[r == k][:, 0].mean() * s > 0]; front = {k: P[r == k][:, 1].min() for k in ks}; outer = min(front, key=front.get)      # the clear shell is the one in front
-    for k in ks: q = r == k; c = (P[q].max(0) + P[q].min(0)) / 2; R = np.ptp(P[q][:, 0]) / 2; loc[q] = (P[q] - c) / R; shell[q] = k == outer
-a = me.attributes.get("eyeloc") or me.attributes.new("eyeloc", 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set("vector", loc.astype(np.float32).ravel())
+    for k in ks: q = r == k; c = (P[q].max(0) + P[q].min(0)) / 2; R = np.ptp(P[q][:, 0]) / 2; loc[q] = (P[q] - c) / R * [s, 1, 1]; shell[q] = k == outer; P[q] = c + (P[q] - c) * (1.022 if k == outer else 1)      # the shell clear of the ball all round
+me.vertices.foreach_set("co", P.astype(np.float32).ravel()); a = me.attributes.get("eyeloc") or me.attributes.new("eyeloc", 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set("vector", loc.astype(np.float32).ravel())
 def mat(name): m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes.clear(); return m, m.node_tree.nodes, m.node_tree.links
 # the wet shell: only its reflection, so light still reaches the iris
 m1, N, L = mat("eye_wet"); out = N.new("ShaderNodeOutputMaterial"); mx = N.new("ShaderNodeMixShader"); fr = N.new("ShaderNodeFresnel"); fr.inputs[0].default_value = 1.38
@@ -39,7 +39,7 @@ co = N.new("ShaderNodeCombineXYZ"); L.new(M('DIVIDE', x_, safe), co.inputs[0]); 
 IR = E.get("iris", .385); PU = E.get("pupil", .135); wob = M('MULTIPLY', M('SUBTRACT', noise(co.outputs[0], 3.), .5), .035); fib = S(noise(co.outputs[0], 11., 5.), .34, .68)
 iris = mix(fib, E.get("dark", (.045, .015, .005)), E.get("light", (.21, .085, .026))); ring = M('SUBTRACT', 1., S(M('ABSOLUTE', M('SUBTRACT', M('ADD', rad, wob), PU + .07)), .0, .07)); iris = mix(M('MULTIPLY', ring, .5), iris, E.get("ring", (.24, .11, .04)))
 iris = mix(S(rad, IR * .72, IR * .98), iris, (.012, .007, .005)); iris = mix(S(M('ADD', rad, M('MULTIPLY', wob, .2)), PU - .012, PU + .012), (.0015, .0015, .0015), iris)
-vein = M('SUBTRACT', 1., S(M('ABSOLUTE', M('SUBTRACT', noise(at.outputs["Vector"], 5.5, 6.), .5)), .0, .022)); white = mix(S(rad, .5, 1.), (.80, .74, .69), (.68, .50, .43)); white = mix(M('MULTIPLY', vein, M('MULTIPLY', S(rad, .5, .95), .4)), white, (.42, .13, .09))
-col = mix(S(rad, IR - .02, IR + .035), iris, white); ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = .007; ao.samples = 8; col = mix(1., col, mix(S(ao.outputs["AO"], .05, .7), (.42, .33, .29), (1., 1., 1.)), 'MULTIPLY')   # the lids' own shade
+vein = M('SUBTRACT', 1., S(M('ABSOLUTE', M('SUBTRACT', noise(at.outputs["Vector"], 4.2, 7.), .5)), .0, .022)); white = mix(S(rad, .5, 1.), (.80, .74, .69), (.68, .50, .43)); white = mix(M('MULTIPLY', vein, M('MULTIPLY', S(rad, .42, .8), .6)), white, (.42, .13, .09))
+white = mix(M('MULTIPLY', S(M('MULTIPLY', x_, -1.), .50, .68), .9), white, (.50, .21, .17)); col = mix(S(rad, IR - .02, IR + .035), iris, white); ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = .007; ao.samples = 8; col = mix(1., col, mix(S(ao.outputs["AO"], .05, .6), (.42, .33, .29), (1., 1., 1.)), 'MULTIPLY')   # the lids' own shade
 L.new(col, B.inputs["Base Color"]); B.inputs["Roughness"].default_value = .55; B.inputs["Specular IOR Level"].default_value = 0.; B.inputs["Subsurface Weight"].default_value = .15; B.inputs["Subsurface Radius"].default_value = (1., .4, .25); B.inputs["Subsurface Scale"].default_value = .001
 me.materials.clear(); me.materials.append(m2); me.materials.append(m1); me.polygons.foreach_set("material_index", [int(shell[p.vertices[0]]) for p in me.polygons]); me.update(); print("PIECE eyes", int(shell.sum()), "shell points of", len(P)); save(DST)
