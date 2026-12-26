@@ -4,13 +4,14 @@
 export function readShapes(buf){const n=new DataView(buf).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),S=new Map();
   for(const [key,c,o,lim=1,k] of h.T){const at=4+n+o,I=new Uint16Array(buf.slice(at,at+c*2)),V=new Int16Array(buf.slice(at+c*2,at+c*8));S.set(key,{I,V,lim,k});}return new ShapeKit(S);}
 export class ShapeKit{
-  constructor(S){this.S=S;this.keys=[...new Set([...S.keys()].map(q=>q.replace(/[+-]$/,'')))].filter(q=>!/:mf$/.test(q));this.reach=new Map();
+  constructor(S){this.S=S;this.keys=[...new Set([...S.keys()].map(q=>q.replace(/[+-]$/,'')))].filter(q=>!/:mf$|~/.test(q));this.reach=new Map();
     for(const [key,{I,V,k}] of S){let s=0;for(let j=0;j<I.length;j++)s+=Math.hypot(V[j*3],V[j*3+1],V[j*3+2]);this.reach.set(key,s*k);}}
   // the two ends of a slider; a shape with no opposite only goes one way
   end(key,s){return this.S.get(key+(s<0?'-':'+'))||(s>0?this.S.get(key):null)||null;}
   range(key){const a=this.end(key,-1),b=this.end(key,1);return [a?-a.lim:0,b?b.lim:0];}
   // out (Float32Array of the mesh's points) = base moved by every shape in W. sex picks the big ones (muscle, fat, age, ancestry)
-  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}return this.press(base,out);}
+  apply(base,W,out){out.set(base);for(const key in W)this.add(out,key,W[key]);for(const s of ['m','f']){const m=W[s+':muscle']||0,f=W[s+':fat']||0;if(m>0&&f<0){const e=this.S.get(`${s}:mf-`);if(e)this.put(out,e,Math.min(1.5,m*Math.abs(f)));}}for(const e of ['l','r']){const v=k=>W[`breast/${e}-${k}`]||0,z=Math.max(0,v('size')),two=(k,w)=>{const q=z*w>0&&this.S.get(`breast/${e}-${k}`);if(q)this.put(out,q,z*w);};two('round~size',Math.max(0,v('round')));two('firm-~size',Math.max(0,-v('firm')));}   // round or hanging on a big one: more than the two apart
+  return this.press(base,out);}
   // the two sides of the chest, and of the backside, press together at the middle, never through each other
   press(base,out){if(!this.mid){const q=new Set();for(const [key,{I}] of this.S)if(/^(breast|buttocks)\/[lr]-/.test(key))for(const i of I)q.add(i);this.mid=[...q];}
     for(const i of this.mid){const x=base[i*3];if(x>1e-4&&out[i*3]<.0008)out[i*3]=.0008;else if(x<-1e-4&&out[i*3]>-.0008)out[i*3]=-.0008;}return out;}
