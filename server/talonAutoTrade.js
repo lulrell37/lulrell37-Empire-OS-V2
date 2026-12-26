@@ -127,7 +127,7 @@ async function tick({ force = false } = {}) {
       // A retest he ordered himself still gets its trade.
       await require('./talonRetest').retestTick({ marketOpen }).then(() => systemOk('retest watch pass')).catch((e) => { console.error('talon-retest failed —', e.message); systemFault('retest watch pass', e.message); });
       const r = await paper.tick();
-      if (r && r.error) systemFault('Nasdaq test', r.error); else systemOk('Nasdaq test');
+      if (r && r.error && !r.late) systemFault('Nasdaq test', r.error); else systemOk('Nasdaq test'); // a candle that came late is not a breakdown
       await watchTick({ marketOpen }).catch((e) => console.error('talon-watch failed —', e.message));
       systemOk('trade loop');
       return { skipped: `running the ${paper.NAME} demo test, so only that strategy trades${r && (r.why || r.entered) ? ` (this look: ${r.entered ? 'he entered a trade' : r.why})` : ''}` };

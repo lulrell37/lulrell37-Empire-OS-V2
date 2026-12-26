@@ -158,7 +158,7 @@ async function hud() {
       const all = await d().syncedRows('trades');
       const open = all.filter((t) => t.status === 'open').map((t) => ({ symbol: t.symbol, side: t.side, qty: Number(t.qty) || 0, entry: Number(t.entry_ref) || null, stop: Number(t.stop_loss) || null, target: Number(t.take_profit) || null, setup: t.setup || null }));
       const closedToday = all.filter((t) => t.status !== 'open' && t.closed_at && new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(Number(t.closed_at) || t.closed_at)) === today);
-      const pl = closedToday.reduce((s, t) => s + (Number(t.realized_pl) || 0), 0);
+      const pl = closedToday.filter((t) => !t.bad_fill).reduce((s, t) => s + (Number(t.realized_pl) || 0), 0); // an impossible broker price is not money
       const halted = (await d().getSetting('talon_halt', '0')) === '1';
       return { open, closedToday: closedToday.length, plToday: Math.round(pl * 100) / 100, halted };
     }),

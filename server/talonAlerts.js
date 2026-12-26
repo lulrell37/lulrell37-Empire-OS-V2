@@ -188,15 +188,17 @@ async function runDailyRecap() {
   const dayOf = (ms) => (ms ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms)) : '');
   const trades = (await syncedRows('trades')).filter((t) => t.persona === 'talon');
   const opened = trades.filter((t) => dayOf(t.opened_at) === today);
-  const closed = trades.filter((t) => t.status === 'closed' && dayOf(t.closed_at) === today);
+  const closedAll = trades.filter((t) => t.status === 'closed' && dayOf(t.closed_at) === today);
+  const closed = closedAll.filter((t) => !t.bad_fill), bad = closedAll.length - closed.length; // an impossible broker price is not a result
   const open = trades.filter((t) => t.status === 'open');
-  if (!opened.length && !closed.length && !open.length) return { skipped: 'no trades today' };
+  if (!opened.length && !closedAll.length && !open.length) return { skipped: 'no trades today' };
 
   const pl = closed.reduce((s, t) => s + (Number(t.realized_pl) || 0), 0);
   const wins = closed.filter((t) => t.outcome === 'win').length;
   const losses = closed.filter((t) => t.outcome === 'loss').length;
   const lines = [`📊 **T.A.L.O.N. — today's trading recap**, Mr. Burrus.`,
     `Opened ${opened.length} · Closed ${closed.length} (${wins}W / ${losses}L) · Realized ${money(pl)}`];
+  if (bad) lines.push(`Left out: ${bad} the broker closed at an impossible price.`);
   if (closed.length) {
     lines.push('', '**Closed today**');
     for (const t of closed) lines.push(`• ${String(t.side).toUpperCase()} ${nameOf(t.symbol)} — ${t.outcome} ${money(t.realized_pl)}${t.r_multiple != null ? ` (${t.r_multiple}R)` : ''}`);

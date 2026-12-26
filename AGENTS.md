@@ -556,7 +556,7 @@ He ordered a winning strategy found, put on T.A.L.O.N., shipped without his push
 - **What to expect** (2020-2026 replay): 949 trades, +$1,955 at his size, profit factor 1.27, every year positive, worst drop $456, 2.6 trades a week. Small edge: 30 in a row were ahead 64% of the time.
 `node server/scripts/test-talon-paper.js` (stand-in broker: `fake-broker.js`); `backtest-noise-band.js` and `replay-paper-live.js` (the live loop against recorded prices) need the price file named in them.
 
-**Impossible broker prices are out of the record** (same day): `[TRADE_STATS]` and T.A.L.O.N.'s own record name `bad_fill` trades (gold closed at 7188, or at 0) and never add them up.
+**Impossible broker prices are out of the record** (same day): `[TRADE_STATS]`, T.A.L.O.N.'s own record, the 9 PM recap and the game's P/L name `bad_fill` trades (gold closed at 7188, or at 0) and never add them up. The two-loss day stop still counts one, on purpose (the safe side).
 
 ## T.A.L.O.N.'s setups enter at the zone edge; fills checked; the right position; EUR/USD stops; charts (owner, 2026-12-11)
 

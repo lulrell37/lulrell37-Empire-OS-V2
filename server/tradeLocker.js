@@ -630,8 +630,8 @@ async function tlOrderState(orderId) {
 
 async function tlClosePosition(positionId, qty = 0) {
   await ensureAccount();
-  await api(`/trade/positions/${positionId}`, { method: 'DELETE', body: { qty: Number(qty) || 0 } });
-  tlBustPositions();
+  try { await api(`/trade/positions/${positionId}`, { method: 'DELETE', body: { qty: Number(qty) || 0 } }); }
+  finally { tlBustPositions(); } // no answer can still mean closed: the next read has to be a new one
   return { closed: positionId };
 }
 
