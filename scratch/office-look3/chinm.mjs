@@ -1,0 +1,5 @@
+// her chin from the front: how low the jaw's edge is at each distance from the middle, and where the corners of her lips are (mm): node chinm.mjs look.json…
+import fs from 'fs';import {load} from './prof.mjs';const M=load(),T=M.tri;
+for(const f of process.argv.slice(2)){const X=M.shape(JSON.parse(fs.readFileSync(f)).shape,'ara');let top=-9,zf=-9;for(let i=0;i<13380;i++)top=Math.max(top,X[i*3+1]);for(let i=0;i<13380;i++)if(X[i*3+1]>top-.2)zf=Math.max(zf,X[i*3+2]);
+ const A=M.M||M.A.M,g=A.groups||{};let mx=0,my=0;for(const k of Object.keys(g))if(/lip|mouth/.test(k))for(const i of g[k])if(i<13380&&X[i*3]>mx){mx=X[i*3];my=X[i*3+1];}
+ const o=[];for(let x=.0005;x<.06;x+=.005){let lo=9;for(let i=0;i<T.length;i+=3)for(let e=0;e<3;e++){const a=T[i+e]*3,b=T[i+(e+1)%3]*3,u=(x-X[a])/(X[b]-X[a]);if(!(u>=0&&u<=1))continue;const z=X[a+2]+(X[b+2]-X[a+2])*u,y=X[a+1]+(X[b+1]-X[a+1])*u;if(z>zf-.062&&y>top-.26&&y<lo)lo=y;}o.push((x*1000).toFixed(0)+':'+((top-lo)*1000).toFixed(1));}console.log(f,'lip corner',(mx*1000).toFixed(1),'at',((top-my)*1000).toFixed(0),'\n ',o.join('  '));}
