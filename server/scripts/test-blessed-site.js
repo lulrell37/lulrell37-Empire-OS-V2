@@ -1,7 +1,9 @@
 // node server/scripts/test-blessed-site.js — Blessed Visionary's website (server/site-blessed,
 // routes/blessedSite.js): the page loads at /blessed/ and at the root of blessedvisionary.com, other
 // hosts are untouched, only page files are served, every local link and anchor lands, and the form
-// takes good input, refuses bad, drops bots and is rate limited.
+// takes good input, refuses bad, drops bots and is rate limited. And the temporary lockdown
+// (`blessed_forms_open`, 2026-12-26): closed unless the setting is exactly true, nothing read, saved, sent or emailed, no
+// form on the page, the shop untouched; true brings it all back.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -33,9 +35,24 @@ const sent = [];
 const siteSettings = {};
 const mails = [];
 let failMail = false;
+let setting; // app_settings.blessed_forms_open as stored: undefined = no such row, a function = what the database does instead
+let reads = 0, ahead = 0; // reads of the setting; how far the clock has been moved on
+const now = Date.now; Date.now = () => now() + ahead;
+const later = (ms) => { ahead += ms; };
+const logs = [];
+for (const k of ['log', 'warn', 'error']) { const o = console[k]; console[k] = (...a) => { logs.push(a.join(' ')); if (!/^blessed (site|shop)[: ]/.test(a[0])) o(...a); }; }
 const load = Module._load;
 Module._load = function (req, parent, ...rest) {
-  if (req === '../syncStore') return { upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
+  const from = path.basename((parent && parent.filename) || '');
+  if (req === './db' && from === 'syncStore.js') return { query: async (sql, args) => {
+    assert.deepStrictEqual([/^\s*SELECT/.test(sql), ...args], [true, 'app_settings', 'blessed_forms_open'], 'the only thing read is the setting');
+    reads++;
+    if (typeof setting === 'function') return setting();
+    return { rows: setting === undefined ? [] : [{ data: { key: 'blessed_forms_open', value: setting } }] };
+  } };
+  // The real getSetting, so "no such setting" is what a fresh server really answers.
+  if (req === '../syncStore' && from === 'blessedSite.js') return { getSetting: load.call(this, req, parent, ...rest).getSetting, upsertSyncRow: async (t, id, d) => { sent.push({ t, d }); }, newId: () => 'x' };
+  if (req === '../loud') return { tellAra: (k, t) => { sent.push({ t }); } };
   if (req === './syncStore') return { getSetting: async (k, d) => (k in siteSettings ? siteSettings[k] : d), setSetting: async () => {} };
   if (req === './printify') return { api: async () => { throw new Error('no Printify in this test'); } };
   if (req === './google') return { readDriveNote: async () => null };
@@ -43,7 +60,7 @@ Module._load = function (req, parent, ...rest) {
   if (req === '../telegram') return { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (c, t) => { sent.push({ t }); } }) };
   return load.call(this, req, parent, ...rest);
 };
-const { router, byHost, sendConfirmation, confirmationFor } = require('../routes/blessedSite');
+const { router, byHost, sendConfirmation, confirmationFor, closeForms, _forgetGate } = require('../routes/blessedSite');
 const express = require('express');
 const app = express();
 app.set('trust proxy', true);
@@ -56,7 +73,95 @@ const srv = app.listen(0, async () => {
   const base = `http://127.0.0.1:${port}`;
   const asHost = (p, host, opts = {}) => fetch(`${base}${p}`, { ...opts, headers: { ...(opts.headers || {}), 'X-Forwarded-Host': host }, redirect: 'manual' });
   const post = (b, host) => fetch(`${base}${host ? '' : '/blessed'}/api/form`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(host ? { 'X-Forwarded-Host': host } : {}) }, body: JSON.stringify(b) });
+  const set = (v) => { setting = v; _forgetGate(); };
+  const CLOSED = 'Submissions are temporarily closed.';
+  const quiet = (why) => assert.deepStrictEqual([sent.length, mails.length], [0, 0], `${why}: nothing saved, nobody told, no email`);
+  const refused = async (r, why) => { assert.strictEqual(r.status, 503, why); assert.strictEqual(r.headers.get('cache-control'), 'no-store'); assert.deepStrictEqual(await r.json(), { ok: false, message: CLOSED, error: CLOSED }, why); quiet(why); };
+  const rawGet = (u, headers = {}) => new Promise((ok, no) => require('http').get({ port, path: u, headers }, (r) => { let t = ''; r.on('data', (d) => { t += d; }).on('end', () => ok({ status: r.statusCode, t })); }).on('error', no));
+  const good = { kind: 'contact', topic: 'Contact — Blessed Visionary', name: 'Jay', email: 'jay@x.co', message: 'Wholesale?' };
+  // The words the sentinel would tell him about (its own pattern).
+  const alarms = () => logs.filter((l) => /^([\w .'\-/]{3,60}?)\s+(?:cron\s+)?failed\b[:\s-]*(.*)/i.test(l) && /blessed site/.test(l));
   try {
+    // CLOSED. No setting at all, as on the day this ships; at /blessed and on the domain.
+    set(undefined);
+    for (const host of [undefined, 'blessedvisionary.com', 'www.blessedvisionary.com']) {
+      await refused(await post({ kind: 'newsletter', email: 'fan@x.co' }, host), 'the first-drop sign-up');
+      await refused(await post(good, host), 'the contact form');
+    }
+    await refused(await post({ kind: 'contact', name: 'Probe; sleep 5; #', topic: '$(touch /tmp/prb)', email: 'a@x.co' }), 'a probe');
+    await refused(await post({ website: 'spam' }), 'a bot in the hidden field');
+    // Turned away before the body is looked at: broken JSON and an oversized body are answered the same, not 400 / 413.
+    const raw = (body, type, p = '/blessed/api/form', method = 'POST') => fetch(`${base}${p}`, { method, headers: { 'Content-Type': type }, body });
+    await refused(await raw('{not json', 'application/json'), 'broken JSON');
+    await refused(await raw('x'.repeat(300e3), 'application/json'), 'an oversized body');
+    await refused(await raw('email=a@x.co', 'application/x-www-form-urlencoded'), 'a plain browser form');
+    for (const [p, m] of [['/api/form/', 'POST'], ['/API/FORM', 'POST'], ['/api/form', 'PUT'], ['/api/form', 'PATCH'], ['/api/f%6frm', 'POST'], ['/x.txt', 'PUT'], ['/', 'POST'], ['/index.html', 'DELETE'], ['/api/checkout/../form', 'POST'], ['/api/checkout/x', 'POST'], ['/api/products', 'POST'], ['/api/checkout', 'PUT']]) await refused(await raw('{}', 'application/json', `/blessed${p}`, m), `${m} ${p}`);
+    assert.strictEqual((await fetch(`${base}/blessed/api/form?kind=newsletter&email=a@x.co`)).status, 404, 'a GET sends nothing either'); quiet('a GET');
+    assert.ok(!logs.some((l) => /sleep|touch|Jay|x\.co/.test(l)), 'what was sent is never logged');
+    const lines = () => logs.filter((l) => /submissions? rejected/.test(l));
+    assert.deepStrictEqual(lines(), ['blessed site: submission rejected (forms closed)']);
+    for (let i = 0; i < 60; i++) await post(good);
+    assert.strictEqual(lines().length, 1, 'a flood does not fill the log');
+    later(10 * 60e3); await post(good); await post(good);
+    assert.strictEqual(lines().length, 2); assert.match(lines()[1], /^blessed site: \d\d submissions rejected \(forms closed\)$/, 'ten minutes on, one line says how many');
+    // The shop's own two go on exactly as before: never this gate's answer, whatever way the address is written.
+    for (const p of ['/blessed/api/checkout', '/blessed/api/checkout/', '/blessed/API/Checkout']) {
+      const c = await raw('{"product":"doves-fly","variant":1}', 'application/json', p);
+      assert.strictEqual(c.status, 503); assert.strictEqual((await c.json()).error, "checkout isn't open yet", `${p}: the shop's own answer`);
+    }
+    const hook = await fetch(`${base}/blessed/api/stripe-webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 't=1,v1=00' }, body: '{"type":"checkout.session.completed"}' });
+    assert.strictEqual(hook.status, 400, 'Stripe still reaches the shop (which refuses a bad signature itself)');
+    assert.strictEqual((await fetch(`${base}/blessed/api/products`)).status, 502, 'the shop list is still the shop\'s own answer');
+    // Only exactly true opens it; a database that errors or hangs keeps it closed.
+    assert.strictEqual(alarms().length, 0, 'a submission never makes a line the sentinel would tell him about');
+    for (const v of ['false', '', '0', '1', 'yes', 'on', 'open', 'truee', 'TRUE ', 'not true', ['true'], null, false, {}, () => { throw new Error('db down'); }, () => new Promise(() => {})]) { set(v); await refused(await post(good), `setting ${typeof v === 'function' ? v : JSON.stringify(v)}`); }
+    assert.ok(alarms().some((l) => /could not be read, so the forms stay closed: db down/.test(l)) && alarms().some((l) => /took too long/.test(l)), 'when it is not known to be closed by him, a failed read is reported');
+    // The page, by every address it answers to: the closed lines, nothing to fill in or send, everything else as it was.
+    set(undefined);
+    const count = (h, re) => (h.match(re) || []).length;
+    const closedPage = (t, u) => {
+      assert.ok(!/<form|<input|<textarea|type="submit"/i.test(t), `${u} still has something to submit`);
+      assert.strictEqual(t, html.replace(/<form class="signup"[\s\S]*?<\/form>/, '<p class="closed">Sign-ups are temporarily closed.</p>').replace(/<form class="contact-form"[\s\S]*?<\/form>/, '<p class="closed">This contact form is temporarily closed.</p>'), `${u}: only the two forms changed`);
+      assert.ok(t.includes('id="shop"') && t.includes('class="grid shop-grid"') && t.includes('mailto:') && t.includes('site.js'));
+      assert.strictEqual(count(t, /<div/g), count(t, /<\/div>/g));
+    };
+    for (const [u, h] of [['/blessed/'], ['/blessed/index.html'], ['/blessed/index'], ['/blessed/?a=1'], ['/blessed/?order=thanks'], ['/blessed/index.html?x#y'], ['/', 'blessedvisionary.com'], ['/index', 'www.blessedvisionary.com'], ['/?fbclid=a', 'blessedvisionary.com']]) {
+      const p = await (h ? asHost(u, h) : fetch(`${base}${u}`));
+      assert.strictEqual(p.status, 200, u); assert.match(p.headers.get('content-type'), /text\/html/); assert.strictEqual(p.headers.get('cache-control'), 'no-cache', u);
+      closedPage(await p.text(), u);
+    }
+    assert.strictEqual((await fetch(`${base}/blessed/`, { method: 'HEAD' })).status, 200);
+    // Roundabout addresses, sent raw (fetch would tidy them up first): a page only ever without its forms.
+    const around = ['/#?', '/#/index?', '/#a?b', '/index.html#?', '/x%2f..%2findex.html', '/x/..%2findex.html', '/x/%2e%2e/index.html', '/api/../index.html', '/x/../', '/x/..', '//index', '//', '/./index.html', '/%2e/index', '/x/../../index', '/index.html%00', '/index.html/', '/INDEX.HTML', '/Index', '/%69ndex.html', '\\?#', '\\?a#', '\\#?', '\\#', '/\\?#', '/\\index?#', '\\index?#', '/x\\..\\index.html#', '#', '?#', '?a#/', '/%', '/%zz', '/%c0%ae', '/README.md', '/shirts.json'];
+    for (const [pre, headers] of [['/blessed', {}], ['', { 'X-Forwarded-Host': 'blessedvisionary.com' }], ['/BLESSED', {}], ['/%62lessed', {}]]) for (const u of around) {
+      if (!pre && !u.startsWith('/')) continue;
+      const g = await rawGet(`${pre}${u}`, headers);
+      assert.ok(!/<form|<input/i.test(g.t), `${pre}${u} still shows a form`); assert.ok(g.status < 500, `${pre}${u}: ${g.status}`);
+      if (g.status === 200 && /<html/.test(g.t)) closedPage(g.t, `${pre}${u}`);
+    }
+    for (const u of ['styles.css', 'site.js', 'logo.svg', 'case-mark-11-24.svg']) assert.strictEqual(await (await fetch(`${base}/blessed/${u}`)).text(), fs.readFileSync(path.join(ROOT, u), 'utf8'), `${u} is untouched`);
+    assert.strictEqual(closeForms('<p>Fill in the form to <b>sign up</b></p>'), '<p>Fill in the form to <b>sign up</b></p>', 'words about forms are left alone');
+    assert.ok(!/<input/.test(closeForms('<FORM action="x"><input name="a"></FORM>')), 'a form added later is closed too');
+    quiet('everything above');
+
+    // The gate over time, with nothing wiped in between (set() forgets the last answer; `setting =` does not).
+    const status = async () => (await fetch(`${base}/blessed/api/form`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"website":"x"}' })).status;
+    set(() => new Promise((ok) => setTimeout(ok, 300, { rows: [{ data: { value: 'true' } }] }))); reads = 0; // slow, so they really overlap
+    assert.deepStrictEqual([...new Set(await Promise.all(Array.from({ length: 40 }, status)))], [200]); assert.strictEqual(reads, 1, '40 at once are one read of the setting');
+    setting = 'false'; later(5e3); assert.strictEqual(await status(), 200, 'one read is good for 10 seconds');
+    later(6e3); assert.strictEqual(await status(), 503, 'then he sees it closed');
+    let a = alarms().length;
+    setting = () => { throw new Error('db down'); }; for (let i = 0; i < 3; i++) { later(11e3); assert.strictEqual(await status(), 503); }
+    assert.strictEqual(alarms().length, a, 'closed by him and the database fails: still closed, and still silent');
+    setting = 'true'; later(11e3); assert.strictEqual(await status(), 200, 'and open again');
+    for (let i = 1; i <= 2; i++) { setting = () => { throw new Error('db down'); }; later(11e3); assert.strictEqual(await status(), 503, 'open, then the database is down: shut, never the old answer'); assert.strictEqual(alarms().length, a + i, 'each failed read is one the sentinel hears (it tells him at two)'); }
+    setting = 'true'; later(11e3); assert.strictEqual(await status(), 200, 'the database is back, and so are the forms');
+    quiet('the hidden field');
+
+    // OPEN: that one setting brings back everything, exactly as it was. The rest of this file is the site's own behaviour.
+    set(true); assert.ok((await (await fetch(`${base}/blessed/`)).text()).includes('<form'), 'a real true counts');
+    set('true');
+    for (const u of ['', 'index.html', 'index']) assert.strictEqual(await (await fetch(`${base}/blessed/${u}`)).text(), html, 'the page is back as it was');
     let r = await fetch(`${base}/blessed/`); assert.strictEqual(r.status, 200); assert.match(await r.text(), /Wear the <em>vision/);
     r = await fetch(`${base}/blessed`, { redirect: 'manual' }); assert.strictEqual(r.status, 301); assert.strictEqual(r.headers.get('location'), '/blessed/');
     r = await fetch(`${base}/blessed/styles.css`); assert.strictEqual(r.status, 200);
@@ -118,7 +223,28 @@ const srv = app.listen(0, async () => {
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'retry@x.co' }), 'failed');
     failMail = false;
     assert.strictEqual(await sendConfirmation({ kind: 'contact', email: 'retry@x.co' }), 'sent', 'a failed send can be tried again');
-    console.log('blessed site: all checks passed');
+    // INJECTION: what a visitor types is only ever data. With the forms open, probes in every field start no program, write no
+    // file, load no code; they are saved and told word for word, and never reach the email.
+    const cp = require('child_process'), did = [];
+    const spy = (o, names) => { for (const k of names) { const was = o[k]; o[k] = function (...x) { did.push(`${k} ${String(x[0]).slice(0, 80)}`); return was.apply(this, x); }; } };
+    spy(cp, ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']);
+    spy(fs, ['writeFile', 'writeFileSync', 'appendFile', 'appendFileSync', 'createWriteStream', 'open', 'openSync', 'mkdir', 'mkdirSync', 'rename', 'renameSync', 'symlink', 'unlink', 'rm', 'rmSync']);
+    spy(fs.promises, ['writeFile', 'appendFile', 'open', 'mkdir', 'rename']);
+    later(11 * 60e3); set('true'); sent.length = 0; mails.length = 0;
+    const evilText = ['; touch /tmp/prb531 #', '$(touch /tmp/prb531)', '`touch /tmp/prb531`', '../../../tmp/prb531', "'); require('fs').writeFileSync('/tmp/prb531','x');//", '${process.exit(1)}'];
+    for (const t of evilText.slice(0, 6)) assert.strictEqual((await post({ kind: 'contact', topic: t, name: t, phone: t, message: t, page: t, site: t, email: 'probe@x.co' })).status, 200);
+    later(11 * 60e3); set('true');
+    assert.strictEqual((await post({ kind: '../../x', name: { a: 1 }, phone: ['$(id)'], email: '' })).status, 200, 'not text: made into text');
+    assert.strictEqual((await post({ kind: 'newsletter', email: 'a@x.co\r\nBcc: all@x.co' })).status, 400, 'no second address or header');
+    await new Promise((ok) => setTimeout(ok, 50));
+    const saved = sent.filter((x) => x.t === 'site_leads');
+    assert.deepStrictEqual(saved.slice(0, 6).map((x) => x.d.name), evilText, 'kept word for word as text');
+    assert.ok(saved.every((x) => x.d.site === 'blessed' && x.d.page === 'blessedvisionary' && ['contact', 'newsletter'].includes(x.d.kind)), 'the visitor can\'t set where it is filed');
+    assert.ok(!mails.some((m) => /prb531|process/.test(JSON.stringify(m))), 'none of it is in an email');
+    assert.deepStrictEqual(did, [], 'no program started, no file made'); assert.ok(!fs.existsSync('/tmp/prb531'));
+    // And closed again the moment it isn't true any more.
+    set('false'); sent.length = 0; mails.length = 0; await refused(await post(good), 'closed again');
+    process.stdout.write('blessed site: all checks passed\n'); // console.log is being listened to above
     srv.close(); process.exit(0);
   } catch (e) { console.error(e); srv.close(); process.exit(1); }
 });
