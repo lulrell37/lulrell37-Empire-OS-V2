@@ -46,6 +46,8 @@ def shot(kind, part, size, samples):
 def write(a, name, fmt, q=94):
     h, w = a.shape[:2]; im = bpy.data.images.new("w", w, h); px = np.ones((h, w, 4), np.float32); px[..., :3] = a; im.pixels.foreach_set(px.ravel()); im.filepath_raw = f"{OUT}/{name}"; im.file_format = fmt; im.save(quality=q) if fmt == 'JPEG' else im.save(); bpy.data.images.remove(im)
 os.makedirs(OUT, exist_ok=True)
+if os.environ.get("PAINT"):       # only the colour of the face, from a stage that has the make-up on: PAINT=1 AS=ara_paint CHAR=ara … -- s9_makeup
+    write(shot('DIFFUSE', "head", SIZE, 1), f"skin_{S}_head.jpg", 'JPEG', 96); print("RENDERED paint", S); raise SystemExit
 for part in ("head", "body"):
     write(shot('DIFFUSE', part, SIZE, 1), f"skin_{S}_{part}.jpg", 'JPEG', 95); write(shot('NORMAL', part, SIZE, 1), f"skin_{S}_{part}_n.png", 'PNG')
     ro = shot('ROUGHNESS', part, SIZE // 2, 1); ao = shot('AO', part, SIZE // 2, 48); write(np.stack([ao[..., 0], ro[..., 0], ro[..., 0] * 0], -1), f"skin_{S}_{part}_o.jpg", 'JPEG', 92)
