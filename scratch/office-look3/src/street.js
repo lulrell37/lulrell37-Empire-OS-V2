@@ -16,7 +16,7 @@ import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {rsLight} from './rsLight.js';
 
-const NEAR=55,LAND_Y=.1;const TINY=120,MAX={signal_head:330,ped_head:170,bus_sign:210,bus_shelter:450,street_lamp:560,signal_pole:460,signal_arm:460};   // past TINY metres its speck, past MAX nothing (levels.js)
+const NEAR=55,LAND_Y=.1;const TINY=120,MAX={signal_head:330,ped_head:170,bus_sign:210,bus_shelter:450,street_lamp:560,signal_pole:460,signal_arm:460,signal_lamp:560};   // past TINY metres its speck, past MAX nothing (levels.js)
 const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.008,.008,.008),WHITE=new THREE.Color(1,1,1);
 const LENS={lens_red:'r',lens_amber:'y',lens_green:'g',lens_hand:'hand',lens_walk:'walk'};
 // a lens glows only when its instance colour says so: emissive (and the lens itself) scaled by the instance colour
@@ -43,7 +43,7 @@ export class StreetKit{
         const spot=signalSpot(k,g,g2);t2=spot.t;const r=right(t2),hw=e2.hw,px=spot.x,pz=spot.z;
         const f=[-t2[0],-t2[1]],yaw=Math.atan2(f[0],f[1]);                                     // heads face the drivers coming in
         const reach=hw+.9-m2-.4;add('signal_pole',px,y0,pz,yaw+Math.PI);
-        if(e2.t.style==='city')add('street_lamp',px,y0,pz,0,{meta:{lampDir:[-r[0],-r[1]]}});   // the same mast carries a street light: the middle of every crossing was black at night (2026-12-25)
+        if(e2.t.style==='city')add('signal_lamp',px,y0,pz,0,{meta:{lampDir:[-r[0],-r[1]]}});   // (only its top: a whole second lamp stood inside the mast until 2026-12-26, its base cutting through) the same mast carries a street light: the middle of every crossing was black at night (2026-12-25)
           // the arm and its clamp are built along +X, and the road is on the pole's other side (it reached over the pavement after the lanes changed sides, 2026-12-19, and the lights hung on nothing)
        
         const ax=px-r[0]*armX,az=pz-r[1]*armX;add('signal_arm',ax,y0+armY,az,yaw+Math.PI,{sx:reach/10});
@@ -59,7 +59,7 @@ export class StreetKit{
       add('bus_shelter',x,LAND_Y,z,Math.atan2(-r[0],-r[1]));                                  // its open side faces the road
       const sx=p[0]+r[0]*(e.hw+.45)-t[0]*3.2,sz=p[1]+r[1]*(e.hw+.45)-t[1]*3.2;add('bus_sign',sx,LAND_Y,sz,Math.atan2(t[0],t[1]));}
     // lamps: their arm (+X in the model) must point at the road
-    for(const it of this.items.street_lamp||[]){const d=it.meta.lampDir;it.yaw=Math.atan2(-d[1],d[0]);}
+    for(const it of [...this.items.street_lamp||[],...this.items.signal_lamp||[]]){const d=it.meta.lampDir;it.yaw=Math.atan2(-d[1],d[0]);}
     // they stand there for real (owner, 2026-12-24: "player should not be able to walk through car or other objects")
     if(world.nav&&world.nav.solid){for(const [k,r] of [['street_lamp',.17],['signal_pole',.17],['bus_sign',.08]])for(const it of this.items[k]||[])world.nav.solid(it.x,it.z,r,r);
       for(const it of this.items.bus_shelter||[])world.nav.solid(it.x-Math.sin(it.yaw)*.62,it.z-Math.cos(it.yaw)*.62,2.05,.1,it.yaw);}

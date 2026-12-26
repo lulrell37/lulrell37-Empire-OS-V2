@@ -104,6 +104,32 @@
       ]
     }
   },
+  "signal_lamp": {
+    "file": "signal_lamp.glb",
+    "lod": "signal_lamp_lod.glb",
+    "size": [
+      3.12,
+      1.815,
+      0.404
+    ],
+    "triangles": 13880,
+    "lodTriangles": 3052,
+    "bytes": 438880,
+    "lodBytes": 82884,
+    "description": "the street light on top of a signal mast",
+    "anchors": {
+      "origin": [
+        -1.41,
+        -7.23,
+        -0.0
+      ],
+      "light": [
+        1.21,
+        1.53,
+        -0.0
+      ]
+    }
+  },
   "signal_pole": {
     "file": "signal_pole.glb",
     "lod": "signal_pole_lod.glb",

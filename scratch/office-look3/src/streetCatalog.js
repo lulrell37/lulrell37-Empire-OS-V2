@@ -85,6 +85,28 @@ export const STREET_GLB={
   },
   "tris": 16164
  },
+ "signal_lamp": {
+  "url": "assets/models/street/signal_lamp.glb",
+  "lod": "assets/models/street/signal_lamp_lod.glb",
+  "size": [
+   3.12,
+   1.815,
+   0.404
+  ],
+  "anchors": {
+   "origin": [
+    -1.41,
+    -7.23,
+    0
+   ],
+   "light": [
+    1.21,
+    1.53,
+    0
+   ]
+  },
+  "tris": 13880
+ },
  "signal_pole": {
   "url": "assets/models/street/signal_pole.glb",
   "lod": "assets/models/street/signal_pole_lod.glb",

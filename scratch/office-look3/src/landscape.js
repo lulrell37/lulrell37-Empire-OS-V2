@@ -104,7 +104,7 @@ export function plantLandscape({net,nav,spots=[],far=[]}){const st={ridge:0,wood
   const clash=(x,z,d)=>placed.some(p=>Math.abs(p[0]-x)<d&&Math.abs(p[1]-z)<d&&Math.hypot(p[0]-x,p[1]-z)<d);
   const lots=venueLots(),onLot=(x,z)=>lots.some(l=>{const c=Math.cos(l.yaw),s=Math.sin(l.yaw),dx=x-l.cx,dz=z-l.cz,a=dx*c-dz*s,b=dx*s+dz*c;return Math.abs(a)<l.w/2+3&&b>-l.d/2-3&&b<l.d/2+14;});   // a building of its own, and the way up to it from the road
   const open=(W,x,z)=>!onLot(x,z)&&!W.keep.some(k=>x>k[0]&&x<k[2]&&z>k[1]&&z<k[3])&&![...spots,...(W.clear||[])].some(s=>Math.hypot(x-s[0],z-s[1])<s[2])&&!onRoad(net,x,z)&&wayDist(x,z,null,8)>3.5;
-  const put=(name,x,z,h)=>{if(!plant(name,x,z,h,undefined,hillY(x,z)-.12))return false;placed.push([x,z]);nav.block(x-.5,z-.5,x+.5,z+.5,0);return true;};
+  const put=(name,x,z,h)=>{if(!plant(name,x,z,h,undefined,hillY(x,z)-.12))return false;placed.push([x,z]);if(wayDist(x,z,null,60,true)>1.2)/* one on the canyon's floor shut a square of the bridge over it: cars stuck, 2026-12-26 */nav.block(x-.5,z-.5,x+.5,z+.5,0);return true;};
   const bush=(x,z)=>{const L=SHRUBS.filter(have);if(!L.length)return;const a=hash(x,z,65)*6.283,d=1.7+hash(x,z,66)*1.8,bx=x+Math.cos(a)*d,bz=z+Math.sin(a)*d;if(onRoad(net,bx,bz)||near(bx,bz,1.6))return;
     plant(L[Math.floor(hash(x,z,67)*L.length)%L.length],bx,bz,1.2+hash(x,z,68)*1.5,undefined,hillY(bx,bz)-.08);st.shrubs++;};
   for(const [area,W] of Object.entries(WOODS)){if(!W.box)continue;const [x0,z0,x1,z1]=W.box;

@@ -53,7 +53,7 @@ vec4 wLook(vec2 q,vec3 d,vec3 id,float shop,vec2 dx,vec2 dy){
  if(shop<.5){float half_=step(.5,q.x),b=wH(bay+vec3(7.,half_*3.,1.))*(1.-.4*wCoat)*wBlind,drop=b<.52?0.:b<.78?.26:b<.92?.52:1.;   // blinds: up, a third, half, down
   float y=1.-q.y,edge=.08+drop*.72;if(drop>0.&&y<edge){float sl=fract(q.y*46.),w=fwidth(q.y*46.);float a=mix(smoothstep(0.,.25,sl)*(1.-smoothstep(.75,1.,sl)),.6,clamp(w*1.4,0.,1.));
    vec3 bl=mix(vec3(.80,.77,.70),vec3(.62,.60,.58),step(.7,h1));near=1.;c=bl*((.20+.17*a)*(1.-wNight)+wNight*on*(.10+.13*a)*vec3(1.,.72,.42)+.004);}}
- c*=1.-.45*wCoat*(1.-wNight);return vec4(c,near);}
+ c*=1.-.62*wCoat*(1.-wNight);return vec4(c,near);}
 // no two panes of a wall hang quite true: each mirrors its own bit of sky, bowed a little at the edges
 vec2 wHang(vec2 q,vec3 id){return (vec2(wH(id+3.1),wH(id+9.7))-.5)*vec2(.034,.026)+(q-.5)*vec2(.016,.012);}
 // what the glass mirrors (2026-12-25: panes by the street were flat navy and far towers washed out, both throwing back nothing but open sky): the
@@ -62,7 +62,11 @@ vec4 wAcross(vec3 at,vec3 r){r=normalize(r);bool zx=abs(r.x)>abs(r.z);float dm=m
  float c=floor(u/19.),h=wH(vec3(c,sd,5.)),h2=wH(vec3(c,sd,11.)),H=h<.2?6.:12.+40.*h2*h,a=max(fwidth(p.y),.02),hide=1.-smoothstep(H-a,H+a,p.y);
  vec2 g=vec2(u/3.1,p.y/3.6),w=fwidth(g);vec2 f=abs(fract(g)-.5);float far=clamp(max(w.x,w.y)*2.2,0.,1.),win=mix((1.-smoothstep(.29-w.x,.29+w.x,f.x))*(1.-smoothstep(.30-w.y,.30+w.y,f.y)),.36,far);
  vec3 wall=mix(mix(vec3(.45,.42,.38),vec3(.36,.32,.29),step(.8,h2)),vec3(.38,.41,.45),step(.6,h))*(.5+.6*wH(vec3(c,sd,23.))),day=mix(wall,vec3(.20,.245,.29),win*.75);
- float lit=mix(step(.66,wH(vec3(floor(g),sd))),.34,far);vec3 col=day*(1.-wNight)*.46+wNight*(wall*.035+win*lit*vec3(1.,.72,.44)*.42);
+ // lit rooms over there are rooms, not flat squares: each its own lamp, colour and blind, brightest under the ceiling, a bar down the middle (2026-12-26)
+ float r1=wH(vec3(floor(g),sd)),r2=wH(vec3(floor(g).yx,sd+31.)),fy=fract(g.y),fx=fract(g.x),blind=smoothstep(-.03,.03,(.80-.5*step(.62,r2)*r1)-fy),bar=smoothstep(.012,.03,abs(fx-.5));
+ float glow=(.10+.34*r2*r2)*(.35+.9*smoothstep(.15,.85,fy))*mix(.45,1.,blind)*mix(.3,1.,bar)*(.75+.5*smoothstep(.1,.9,abs(fract(fx+r1)-.5)*2.));
+ vec3 tint=mix(vec3(1.,.70,.42),vec3(.80,.90,1.),step(.82,r2));float lit=mix(step(.70,r1)*glow,.045,far);
+ vec3 col=day*(1.-wNight)*.46+wNight*(wall*.035+win*lit*tint);
  col=mix(col,vec3(.16)*(1.-wNight)+.02,1.-smoothstep(-.5,1.,p.y));return vec4(col,hide);}
 // k = how much of a mirror this glass is head on
 vec3 wMirror(vec3 sky,vec3 n,vec3 at,vec3 k){vec3 v=normalize(at-cameraPosition);float c=clamp(-dot(v,n),0.,1.);vec3 F=k+(1.-k)*pow(1.-c,5.);vec4 b=wAcross(at,reflect(v,n));

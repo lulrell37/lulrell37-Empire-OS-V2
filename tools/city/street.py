@@ -1,6 +1,6 @@
 """Empire City's street furniture, modelled in Blender (headless) for the game (owner's rule: no blocks, no cylinders).
 
-    blender -b -t 2 --python tools/city/street.py -- [all | signal_pole signal_arm signal_head ped_head street_lamp bus_shelter bus_sign]
+    blender -b -t 2 --python tools/city/street.py -- [all | signal_pole signal_arm signal_head ped_head street_lamp signal_lamp bus_shelter bus_sign]
 
 Traffic signals are assembled in the game from parts, so each junction gets the right reach over its lanes:
   signal_pole  galvanised steel pole, 7.4 m: base plate with anchor bolts and nuts, flared base collar, hand-hole cover, tapered
@@ -13,6 +13,7 @@ Traffic signals are assembled in the game from parts, so each junction gets the 
   ped_head     pedestrian signal (hand / walking person) in a black housing with a hood; lens_hand / lens_walk.
   street_lamp  8.6 m tapered octagonal pole on a cast base with an access door, a curved davit arm and a cobra-head luminaire
                with a flat glass lens (lamp_glow). Arm toward +X.
+  signal_lamp  the same luminaire on a flanged riser, for the top of a signal mast (origin at the mast's foot).
   bus_shelter  4.2 m glass shelter: brushed aluminium frame, clear back and end panels with a frit band, curved canopy with a
                gutter, lit advertising panel, perforated metal bench with arm rests, route map frame.
   bus_sign     bus stop sign: round post, blue plate with the bus symbol and a white band, schedule holder.
@@ -229,16 +230,9 @@ def ped_head():
     return parts, 'pedestrian signal (hand and walking person) with a hood', {'origin': (0, 0, 0)}, {}, {'dir': (0.5, -1.0, 0.25), 'zoom': 1.15}
 
 
-def street_lamp():
-    M = mats()
-    H = 8.6
-    parts = base_plate(M, 0.17)
-    # cast base: a fluted skirt with an access door
-    parts.append(C.lathe('skirt', [(0.0, 0.035), (0.22, 0.035), (0.215, 0.1), (0.17, 0.25), (0.15, 0.9), (0.16, 0.95), (0.13, 1.0), (0.0, 1.0)], segs=8, mat=M['steel_dark']))
-    parts.append(C.rbox('door', (0.012, 0.13, 0.34), (-0.155, 0, 0.55), M['steel_dark'], bev=0.004))
-    # octagonal tapered shaft (eight facets, like the real thing)
-    parts.append(C.lathe('shaft', [(0.0, 1.0), (0.125, 1.0), (0.11, 4.0), (0.085, H), (0.0, H)], segs=8, mat=M['galv'], smooth=False))
-    C.smooth_by_angle(parts[-1], 30)
+def luminaire(M, H, r0=0.065):
+    """the davit arm toward +X and its cobra head, on a shaft that ends at H; returns its parts and where the light is"""
+    parts = []
     # davit: a pipe curving up and over toward +X, then the cobra head
     pts = []
     for k in range(17):
@@ -252,7 +246,7 @@ def street_lamp():
         tx, tz = q[0] - o[0], q[2] - o[2]
         l = math.hypot(tx, tz) or 1
         nx, nz = -tz / l, tx / l
-        rr = 0.065 - 0.015 * j / len(pts)
+        rr = r0 - 0.015 * j / len(pts)
         rings.append([(p[0] + nx * math.cos(a) * rr, math.sin(a) * rr, p[2] + nz * math.cos(a) * rr) for a in [TAU * i / 20 for i in range(20)]])
     parts.append(C.loft('davit', rings, M['galv'], cap_start=True, cap_end=True))
     ex, ez = pts[-1][0], pts[-1][2]
@@ -270,7 +264,41 @@ def street_lamp():
         parts.append(C.rbox('fin', (0.4, 0.01, 0.025), (ex + 0.34, -0.1 + k * 0.04, ez + 0.13), M['galv'], bev=0.003))
     parts.append(C.lathe('photocell', [(0.0, 0.0), (0.04, 0.0), (0.04, 0.05), (0.03, 0.07), (0.0, 0.075)], segs=16, mat=M['housing']))
     parts[-1].data.transform(Matrix.Translation((ex + 0.18, 0, ez + 0.11)))
-    return parts, 'cobra-head street lamp on a tapered octagonal pole', {'origin': (0, 0, 0), 'light': (ex + 0.42, 0, ez - 0.1)}, {}, {'dir': (0.6, -1.0, 0.3), 'zoom': 1.15}
+    return parts, (ex + 0.42, 0, ez - 0.1)
+
+
+def signal_lamp():
+    """the street light a signal mast carries: a flanged riser bolted on the mast's top (7.4 m) that goes on up to the same davit
+    and cobra head as the lamps along the street. Origin at the mast's foot, so it is placed exactly where signal_pole is."""
+    M = mats()
+    T, H = 7.4, 8.6
+    # the slip collar over the mast's top, a weld bead, a bolted flange, then the riser
+    parts = [C.lathe('collar', [(0.0, T - 0.17), (0.106, T - 0.17), (0.122, T - 0.16), (0.122, T + 0.05), (0.15, T + 0.055), (0.15, T + 0.085), (0.112, T + 0.095),
+                                (0.104, T + 0.13), (0.0, T + 0.13)], segs=36, mat=M['galv']),
+             taper_pole('riser', H - T - 0.05, 0.1, 0.074, M['galv'], z0=T + 0.05),
+             C.lathe('cap', [(0.0, H - 0.01), (0.08, H - 0.01), (0.078, H + 0.02), (0.045, H + 0.045), (0.0, H + 0.05)], segs=28, mat=M['galv'])]
+    for k in range(6):
+        a = TAU * (k + 0.5) / 6
+        b = C.lathe('fbolt', [(0.0, 0.0), (0.012, 0.0), (0.012, 0.014), (0.0, 0.017)], segs=6, mat=M['steel_dark'])
+        b.data.transform(Matrix.Translation((math.cos(a) * 0.134, math.sin(a) * 0.134, T + 0.085)))
+        parts.append(b)
+    head, light = luminaire(M, H, 0.068)
+    return parts + head, 'the street light on top of a signal mast', {'origin': (0, 0, 0), 'light': light}, {}, {'dir': (0.6, -1.0, 0.3), 'zoom': 1.15}
+
+
+def street_lamp():
+    M = mats()
+    H = 8.6
+    parts = base_plate(M, 0.17)
+    # cast base: a fluted skirt with an access door
+    parts.append(C.lathe('skirt', [(0.0, 0.035), (0.22, 0.035), (0.215, 0.1), (0.17, 0.25), (0.15, 0.9), (0.16, 0.95), (0.13, 1.0), (0.0, 1.0)], segs=8, mat=M['steel_dark']))
+    parts.append(C.rbox('door', (0.012, 0.13, 0.34), (-0.155, 0, 0.55), M['steel_dark'], bev=0.004))
+    # octagonal tapered shaft (eight facets, like the real thing)
+    parts.append(C.lathe('shaft', [(0.0, 1.0), (0.125, 1.0), (0.11, 4.0), (0.085, H), (0.0, H)], segs=8, mat=M['galv'], smooth=False))
+    C.smooth_by_angle(parts[-1], 30)
+    head, light = luminaire(M, H)
+    parts += head
+    return parts, 'cobra-head street lamp on a tapered octagonal pole', {'origin': (0, 0, 0), 'light': light}, {}, {'dir': (0.6, -1.0, 0.3), 'zoom': 1.15}
 
 
 def bus_shelter():
@@ -352,7 +380,7 @@ def bus_sign():
 
 
 BUILDERS = {'signal_pole': signal_pole, 'signal_arm': signal_arm, 'signal_head': signal_head, 'ped_head': ped_head,
-            'street_lamp': street_lamp, 'bus_shelter': bus_shelter, 'bus_sign': bus_sign}
+            'street_lamp': street_lamp, 'signal_lamp': signal_lamp, 'bus_shelter': bus_shelter, 'bus_sign': bus_sign}
 
 if __name__ == '__main__':
     C.run(BUILDERS)
