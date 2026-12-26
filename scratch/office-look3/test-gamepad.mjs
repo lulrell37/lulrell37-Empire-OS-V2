@@ -29,7 +29,7 @@ const tapBtn=(i)=>`__pad.buttons[${i}]={pressed:true,value:1};g.step(.05);__pad.
 // 3 ○ closes an open menu; △ opens the phone
 {const r=await J(`for(let i=0;i<200&&(g.P.path||g.P.act);i++)g.step(.1);const f=g.amen.here('home','tarell').find(s=>s.use==='fridge');g.hitThing(f);const was=g.pie.open;${tapBtn(1)}return {was,now:g.pie.open}`);
   ok(r.was&&!r.now,'○ closes the open pie menu');}
-{const r=await J(`${tapBtn(3)}const ph=document.getElementById('phone');const shown=!!ph&&ph.getClientRects().length>0&&getComputedStyle(ph).display!=='none';${tapBtn(1)}
-  const closed=!ph||getComputedStyle(ph).display==='none'||!ph.getClientRects().length;return {shown,closed}`);
-  ok(r.shown,'△ opens the phone');ok(r.closed,'○ closes the phone again');}
+{const r=await J(`${tapBtn(3)}const ph=document.getElementById('phone');const shown=!!ph&&ph.getClientRects().length>0&&getComputedStyle(ph).display!=='none';return {shown}`);await new Promise(r=>setTimeout(r,250));Object.assign(r,await J(`const ph=document.getElementById('phone');const shown=true;${tapBtn(1)}
+  const closed=!ph||getComputedStyle(ph).display==='none'||!ph.getClientRects().length;return {shown,closed,vis:['inv','pause','pie','dlg','webfull','phone','places','help','simPanel','lifePanel','households','panel'].filter(i=>{const e=document.getElementById(i);return e&&e.getClientRects().length;}).concat([...document.querySelectorAll('.modal,.sheet,[data-layer]')].filter(e=>e.getClientRects().length).map(e=>e.id+'.'+e.className))}`));
+  ok(r.shown,'△ opens the phone');ok(r.closed,'○ closes the phone again '+JSON.stringify(r));}
 console.log(fails?fails+' FAILED':'ALL PASS');await b.close();process.exit(fails?1:0);

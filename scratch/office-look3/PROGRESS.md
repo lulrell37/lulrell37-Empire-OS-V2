@@ -11,7 +11,11 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
-- **WALKS, WAIST, GEAR (2026-12-26 evening; not published, needs his yes).** "most of the walks look the same… arms pointed like the old way": every walk is now worked out on the person's own body
+- **BEFORE THE PUBLISH HE ORDERED (2026-12-26 night: "push the game when the tests are done").** Fixed on the way: taxis and phone rides (`rides.js`, `traffic.js` `send({ride})`: they start on his
+  street facing him with a clear road, a stuck one hands over to a closer one (`another`), and a passenger is no longer "run over" by his own cab, `rides.on` in `healthStep` and the traffic blockers); the
+  police wanted board (`pwanted` was taken for a Port key `pw…`); the controller's ○ uses the phone's own Back. Weapon buttons are gone from the screen (Tab = wheel). Known and going out as is: Eastside B+,
+  the blue hypercar not built, Vandal has one tail light. AFTER the publish: Eastside to an A+, then every showroom and street car to an A+. Home doors stay as they are (his word).
+- **WALKS, WAIST, GEAR (2026-12-26 evening).** "most of the walks look the same… arms pointed like the old way": every walk is now worked out on the person's own body
   (`src/gait.js`: planted feet, bent-knee legs, arms swinging from the shoulder; 17 walks, Sexy for grown women only) for new AND older photo-built people (`walkBody` in `standBody.js`; how they stand is unchanged).
   Look: `SEX=f|m node walk-look.mjs [walks]`, `node walk-crowd.mjs [ids]`. "raising waist pushes rib cage forward": `torso/waist-line` (`shapeKit.waistLine`) moves only the narrow part; the old stretch is "Midsection length"
   (`node waist-look.mjs`). GEAR button shows on a phone whenever he owns a weapon (`arms.js`). Known: his own character walks 4.6 m/s (a real walk is 1.4), so feet slide at that speed, his call; a little skin shows at A.R.A.'s skirt

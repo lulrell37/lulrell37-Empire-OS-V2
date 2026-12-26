@@ -101,8 +101,11 @@ export class Traffic{
   // the nearest point of any street to a place (rides.js), within r metres
   nearestRoad(x,z,r=160){let best=null,bd=r;for(const e of this.edges){const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-r||x>bb[2]+r||z<bb[1]-r||z>bb[3]+r)continue;for(let s=e.s0+4;s<=e.s1-4;s+=4){const p=e.line.at(s,_pa),d=Math.hypot(p[0]-x,p[1]-z);if(d<bd&&(!this.allow||this.allow(p[0],p[1]))){bd=d;best={x:p[0],z:p[1]};}}}return best;}
   // send a car of this type to (x, z) from a street out of his sight, blue lights on; null = no street free for it right now
-  send(type,x,z,{min=70,max=200}={}){if(!this.focus)return null;const [fx,fz]=this.focus;let best=null,bs=1e9;for(const e of this.nearEdges(max)){if(e.s1-e.s0<18||e.t.style==='estate'&&BIG.has(type.kind)&&type.kind!=='police')continue;for(const dir of [1,-1])for(let s=e.s0+7;s<e.s1-7;s+=9){const lane=0,p=this.pose(e,dir,s,this.laneOff(e,lane)),d=Math.hypot(p.x-fx,p.z-fz);if(d<min||d>max||this.allow&&!this.allow(p.x,p.z))continue;
-        if(this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11))continue;const w=Math.abs(d-110)+((s*13+(e.id?String(e.id).length:0)*31)%25);if(w<bs){bs=w;best=[e,dir,lane,s];}}}
+  send(type,x,z,{min=70,max=200,ride=false}={}){if(!this.focus)return null;const [fx,fz]=this.focus;let best=null,bs=1e9;for(const e of this.nearEdges(max)){if(e.s1-e.s0<18||e.t.style==='estate'&&BIG.has(type.kind)&&type.kind!=='police')continue;for(const dir of [1,-1])for(let s=e.s0+7;s<e.s1-7;s+=9){const lane=0,p=this.pose(e,dir,s,this.laneOff(e,lane)),d=Math.hypot(p.x-fx,p.z-fz);if(d<min||d>max||this.allow&&!this.allow(p.x,p.z))continue;
+        if(this.cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<11))continue;let w=Math.abs(d-110)+((s*13+(e.id?String(e.id).length:0)*31)%25);
+        // someone's ride: already on his street and coming toward him, with the fewest cars waiting between
+        if(ride){const gx=x-p.x,gz=z-p.z,L=Math.hypot(gx,gz)||1,al=(gx*Math.sin(p.yaw)+gz*Math.cos(p.yaw))/L;w=L+(1-al)*160;for(const q of this.cars){const u=((q.x-p.x)*gx+(q.z-p.z)*gz)/L;if(u>0&&u<L&&Math.abs((q.x-p.x)*gz-(q.z-p.z)*gx)/L<5)w+=q.v<2?26:8;}}
+        if(w<bs){bs=w;best=[e,dir,lane,s];}}}
     if(!best)return null;const c=this.spawn(best[0],best[1],best[2],best[3],type);if(!c)return null;c.goal={x,z};c.siren=true;c.f=1.55;c.v=12;return c;}
   // the drive through the junction: a curve from this lane to the next one's
   pathFor(c,nx){const id=this.endNode(c.e,c.dir),k=this.node[id];

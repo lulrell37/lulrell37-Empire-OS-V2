@@ -13,13 +13,15 @@ export class Rides{
   road(x,z){return this.h.cars().sim.nearestRoad(x,z,160);}
   call(kind,dest=null){const {P,status}=this.h;if(this.r)return 'You already have a ride.';if(P.mode!=='city')return 'Step outside first.';if(this.h.wanted())return 'Nobody stops with the police after you.';if(dest&&this.h.sim().cash(this.h.sim().me)<fare(kind,this.dist(dest)))return 'Not enough money for that ride.';
     const C=this.h.cars(),at=this.road(P.x,P.z);if(!at)return 'No street close enough. Walk to a road.';
-    // a cab already going by, on this side of forty metres, or one from round the corner
-    let c=null;if(kind==='taxi'){let bd=75;for(const q of C.sim.cars)if(q.kind==='taxi'&&!q.goal&&!q.path){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d>12&&d<bd){bd=d;c=q;}}}
-    if(c)c.goal={...at};else c=C.callIn(at.x,at.z,{min:60,max:220},kind==='taxi'?'taxi':['midsize','crossover','fullsize','suv']);if(!c)return 'No car free right now. Try again in a moment.';
+    // a cab already coming his way (one going the other way would have to drive round the block), or one from round the corner
+    let c=null;if(kind==='taxi'){let bd=75;for(const q of C.sim.cars)if(q.kind==='taxi'&&!q.goal&&!q.path){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d>12&&d<bd&&(at.x-q.x)*Math.sin(q.yaw)+(at.z-q.z)*Math.cos(q.yaw)>d*.7){bd=d;c=q;}}}
+    if(c)c.goal={...at};else c=C.callIn(at.x,at.z,{min:45,max:220,ride:true},kind==='taxi'?'taxi':['midsize','crossover','fullsize','suv']);if(!c)return 'No car free right now. Try again in a moment.';
     c.siren=false;c.f=1.1;c.keep=true;this.r={kind,dest,c,st:'come',t:0,from:null};if(kind==='taxi')this.h.act('wave',1.4);status(kind==='taxi'?'🚕 A cab is pulling over.':`🚙 Your Glide is on the way: ${this.look(c)}.`,3000);return '';}
   look(c){const n=(c.type||'car').replace(/^[a-z]_|_\d+$/g,'').replace(/_/g,' ');return `a ${n==='taxi'?'yellow cab':n}`;}
   dist(d){const P=this.h.P;return Math.hypot(d.x-P.x,d.z-P.z)*1.25;}
   end(say){const r=this.r;if(!r)return;const c=r.c;this.r=null;this.bar('');if(c){c.goal=null;c.there=false;c.siren=false;c.keep=false;c.f=1;}if(say)this.h.status(say,2600);}
+  // held up at the lights or in a queue: another one that is closer takes it over, so a ride always comes (2026-12-26: a cab sat at a red light until it gave up)
+  another(){const r=this.r,{P}=this.h,C=this.h.cars(),at=this.road(P.x,P.z);r.again=(r.again||0)+1;const c=at&&C.callIn(at.x,at.z,{min:40,max:110+r.again*30,ride:true},r.kind==='taxi'?'taxi':['midsize','crossover','fullsize','suv']);if(!c)return;const o=r.c;o.goal=null;o.there=false;o.keep=false;o.f=1;c.siren=false;c.f=1.1;c.keep=true;r.c=c;}
   cancel(){if(this.r&&this.r.st==='come')this.end('Ride cancelled.');}
   getIn(){const r=this.r,{P}=this.h;if(!r||r.st!=='wait')return;if(!r.dest)return this.ask();r.st='ride';r.t=0;r.from=[P.x,P.z];r.paid=fare(r.kind,this.dist(r.dest));P.path=null;P.onArrive=null;P.act={hide:true,ride:true};
     r.far=this.h.areaOf(r.dest.x,r.dest.z)!==this.h.area();const g=r.far?null:this.road(r.dest.x,r.dest.z);if(!r.far&&!g)r.far=true;r.c.there=false;r.c.goalD=1e9;r.c.goal=g?{...g}:null;r.c.keep=true;this.h.status(`On the way to ${r.dest.name}.`,2400);}
@@ -35,7 +37,7 @@ export class Rides{
   update(dt){const r=this.r;if(!r)return;const {P,cars}=this.h,c=r.c;r.t+=dt;if(!cars().sim.cars.includes(c)&&!r.skip){if(r.st==='ride')return this.skip();return this.end('The car could not make it. Try again.');}
     if(r.st!=='ride'&&(P.mode!=='city'||this.h.wanted()))return this.end(this.h.wanted()?'The driver saw the police and left.':'');
     const d=Math.hypot(c.x-P.x,c.z-P.z);
-    if(r.st==='come'){const near=c.v<.6&&(c.there||d<16);if(near){r.st='wait';r.t=0;c.goal={x:c.x,z:c.z};this.h.toast(r.kind==='taxi'?'The cab is here.':'Your Glide is here.',2000);}else if(r.t>75)return this.end('The car got stuck in traffic. Try again.');this.bar(`${r.kind==='taxi'?'🚕 Cab':'🚙 Glide'} ${Math.round(d)} m away`,[['Cancel',()=>this.cancel()]]);return;}
+    if(r.st==='come'){const near=c.v<.6&&(c.there||d<16);if(near){r.st='wait';r.t=0;c.goal={x:c.x,z:c.z};this.h.toast(r.kind==='taxi'?'The cab is here.':'Your Glide is here.',2000);}else if(r.t>(r.again||0)*28+28&&(r.again||0)<4&&d>30)this.another();else if(r.t>150)return this.end('The car got stuck in traffic. Try again.');this.bar(`${r.kind==='taxi'?'🚕 Cab':'🚙 Glide'} ${Math.round(d)} m away`,[['Cancel',()=>this.cancel()]]);return;}
     if(r.st==='wait'){if(r.t>60||d>45)return this.end('The driver could not wait any longer.');this.bar(d<14?'Your ride is here':'Your ride is waiting',[['Get in',()=>this.walkIn(),true],['Send it off',()=>this.end('')]]);return;}
     if(r.skip)return;P.x=c.x;P.z=c.z;P.yaw=c.yaw;P.path=null;if(!P.act||!P.act.ride)P.act={hide:true,ride:true};
     const L=Math.hypot(r.dest.x-c.x,r.dest.z-c.z);this.bar(`${r.dest.name} · ${Math.round(L)} m · $${r.paid}`,[['Skip ahead',()=>this.skip(),true],...(r.stop?[]:[['Stop here',()=>this.stopHere()]])]);

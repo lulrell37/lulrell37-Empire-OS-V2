@@ -4,7 +4,7 @@ import {launch,pageUrl} from './lib.mjs';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const b=await launch({w:640,h:360,port:9524}),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(5);}},
-  S=g.play&&(typeof g.play==='function'?g.play():g.play),sim=S&&S.sim,life=g.life||sim.life,settle=async(n=30)=>{for(let i=0;i<n;i++){await steps(5,.1);await wait(60);}},area=()=>typeof g.area==='function'?g.area():g.area,need=k=>life.me.needs[k],
+  S=g.play&&(typeof g.play==='function'?g.play():g.play),sim=S&&S.sim,life=g.life||sim.life,settle=async(n=30)=>{for(let i=0;i<n;i++){await steps(5,.1);await wait(60);}for(let i=0;i<300&&g.busy;i++){await steps(2,.05);await wait(60);}},area=()=>typeof g.area==='function'?g.area():g.area,need=k=>life.me.needs[k],
   dlg=()=>[...document.querySelectorAll('#dlg button')].map(b=>b.textContent),txt=()=>(document.querySelector('#dlg .txt')||{}).textContent||'',tap=async re=>{const q=[...document.querySelectorAll('#dlg button')].find(b=>re.test(b.textContent));if(q)q.click();await steps(6);return !!q;},
   talk=async(k,n,re)=>{const u=g.venues.open.uses.filter(q=>q.use===k)[n||0];document.getElementById('dlg').innerHTML='';P.x=u.go[0];P.z=u.go[1];P.path=null;await steps(3);g.useFixture(u);await steps(6);const first=txt();let t2='';if(re){if(!(await tap(re)))return {first,t:'',no:dlg()};t2=txt();}return {first,t:t2};};
   return JSON.stringify(await (async()=>{${js}})());})()`));
