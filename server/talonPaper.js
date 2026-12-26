@@ -75,14 +75,25 @@ function wantedDays(day, n = 16) {
 }
 const whole = (s) => s && s.open > 0 && s.close > 0 && Object.keys(s.at || {}).length >= 74;
 let tableMem = null; // { day, table }
+let askedAt = 0; // the last time the broker was asked for the missing sessions
 async function tableFor(day) {
   if (tableMem && tableMem.day === day) return tableMem.table;
   const days = wantedDays(day);
   let saved = {};
   try { saved = parse(await d().getSetting(SESSIONS, '{}'), {}); } catch { saved = {}; }
-  if (days.some((x) => !whole(saved[x]))) {
-    const bars = await d().tl.tlHistory(MARKET, '5m', 7600);
-    for (const s of N.sessions(bars)) if (s.day < day && whole(s)) saved[s.day] = { open: s.open, close: s.close, at: s.at };
+  const missing = () => days.filter((x) => !whole(saved[x]));
+  if (missing().length && Math.abs(d().now() - askedAt) > 20 * 60e3) {
+    askedAt = d().now();
+    const take = async (bars, end) => { for (const s of N.sessions(await d().tl.tlHistory(MARKET, '5m', bars, end))) if (s.day < day && whole(s)) saved[s.day] = { open: s.open, close: s.close, at: s.at }; };
+    // A month in one go; what the broker refuses or cuts short is asked for again a few days at a time.
+    if (missing().length > 2) await take(7600).catch((e) => console.log(`talon paper: a month of candles in one request didn't work (${e.message}); asking in pieces`));
+    let tries = 0, err = null;
+    for (let i = days.length - 1; i >= 0 && tries < 18; i--) {
+      if (whole(saved[days[i]])) continue;
+      tries++;
+      await take(1200, Date.parse(`${days[i]}T22:00:00Z`)).catch((e) => { err = e; });
+    }
+    if (err) console.log(`talon paper: some older candles are not there yet (${err.message})`);
     const keep = Object.fromEntries(Object.entries(saved).filter(([k]) => days.includes(k)));
     await d().setSetting(SESSIONS, JSON.stringify(keep));
     saved = keep;
@@ -173,6 +184,7 @@ async function enter(s) {
   const r = read({ bars, table, closeMs, lastExit: exits.length ? Math.max(...exits) : null });
   if (!r.sig) return { why: r.why };
 
+  if (d().now() - closeMs > 2 * FRESH_MS) return { why: 'the broker was too slow, so the candle got old' };
   const { sig } = r, dir = sig.side === 'buy' ? 1 : -1;
   const base = { closeMs, day, rejects: slot.day === day ? slot.rejects || 0 : 0, skippedAt: slot.day === day ? slot.skippedAt || null : null };
   const q = await tl.tlQuote(MARKET);
@@ -187,7 +199,7 @@ async function enter(s) {
   const stop = roundPrice(mid - dir * dist);
   const balance = num((await tl.tlAccountState()).balance);
   const why = `${NAME}: 5m close ${roundPrice(sig.close)} ${dir > 0 ? 'above' : 'below'} the noise line ${roundPrice(dir > 0 ? sig.band.upper : sig.band.lower)}, trend strength ${sig.er.toFixed(2)}. Out at 3:55 PM ET`;
-  const row = { symbol: MARKET, side: sig.side, qty: lots, entry: mid, stopLoss: stop, takeProfit: null, rationale: why, setup: SETUP, auto: true, setupId: `${MARKET}-${closeMs}-${STRATEGY}`, alert: false,
+  const row = { symbol: MARKET, side: sig.side, qty: lots, entry: mid, stopLoss: stop, takeProfit: undefined, rationale: why, setup: SETUP, auto: true, setupId: `${MARKET}-${closeMs}-${STRATEGY}`, alert: false,
     extra: { q_bid: num(q.bid), q_ask: num(q.ask), balance_before: balance, usd_per_point: contract, signal_at: closeMs } };
   // Written down before the order goes: this candle is used, and an order whose answer is lost can be found again.
   const intent = { ...base, sent: { at: now, row } };
@@ -319,7 +331,7 @@ async function price(t) {
   if (t.late_exit) return out('it was closed after its 3:55 PM exit');
   // Only the strategy's own result counts: not one he closed, moved or gave a target, nor one the broker closed for another reason.
   if (t.closed_by && t.closed_by !== 'strategy') return out('Mr. Burrus closed it himself');
-  if (num(t.take_profit) != null || Math.abs(num(t.stop_loss) - num(t.init_stop)) > 1e-6) return out('Mr. Burrus changed its stop or target');
+  if (num(t.take_profit) || Math.abs(num(t.stop_loss) - num(t.init_stop)) > 1e-6) return out('Mr. Burrus changed its stop or target');
   if (t.closed_by !== 'strategy' && (exit - t.stop_loss) * dir > 0.15 * Math.abs(fill - t.stop_loss)) return out('something other than its stop or its 3:55 exit closed it');
   const real = +((exit - fill) * dir * per).toFixed(2); // from the two real fills, not the journal's estimate
   if (gross == null || Math.abs(gross - real) > 0.05) await journal.patchTrade(t.sync_id, { realized_pl: real });
@@ -406,6 +418,7 @@ async function statusText() {
   const L = [`PAPER_TEST: ${NAME} on the Nasdaq (strategy "${STRATEGY}"), ${s.status.toUpperCase()}${s.startedAt ? ` since ${when(s.startedAt)} ET` : ''}. ${s.status === 'ended' ? '' : `T.A.L.O.N. is ${halted ? 'OFF' : 'ON'}, on the ${env === 'demo' ? 'DEMO account' : env ? 'LIVE account, where this strategy never trades' : 'account: couldn\'t read which'}.`}`,
     `Count: ${say(c)}. Target ${RULE.target}.${c.open ? ` ${c.open} open now.` : ''}${c.waiting ? ` ${c.waiting} finished, cost still being confirmed.` : ''}`];
   for (const v of s.verdicts || []) L.push(`Verdict at ${v.n}: ${v.v} (${usd(v.net)}).`);
+  if (isActive(s)) L.push(await tableFor(N.et(d().now()).day).then((x) => `Price history: ready (${N.RULES.sessions} sessions up to ${x.prevDay}).`, (e) => `Price history: NOT ready, so no trade yet: ${e.message}.`));
   if (last) L.push(`Last look ${when(last.at)} ET: ${last.what}.`);
   if (s.status === 'ready') L.push('It has not started: [PAPER_TEST_START] switches T.A.L.O.N. on for it (once, on Mr. Burrus\'s standing order of December 26).');
   L.push('Backtest 2020-2026 with the same code: 949 trades, +$1,955 at his size, profit factor 1.27, about 2.6 trades a week, worst drop $456. 30 trades take about 12 weeks.');
@@ -450,4 +463,4 @@ const WHO = new Set(['ara', 'jarvis', 'atlas', 'talon']);
 const TOOLS = ` - [PAPER_TEST] — T.A.L.O.N.'s demo test of the Nasdaq noise-band strategy: where it stands of 30 trades, won and lost, net after real costs, the verdict. Read it before saying anything about how the test is going. [PAPER_TEST_START] (A.R.A., J.A.R.V.I.S.) switches him on for it, once, on Mr. Burrus's order of December 26. [PAPER_TEST_END] only on his words. While it runs nothing else of T.A.L.O.N.'s trades, and never on a live account.`;
 
 module.exports = { STRATEGY, MARKET, SETUP, NAME, RULE, TAGS, WHO, TOOLS, seed, gate, active, tick, manage, read, tableFor, wantedDays, counted, verdict, judge, start, end, tag, statusText, shortLine, load, isMine,
-  _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; last = null; busy = false; } };
+  _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; askedAt = 0; last = null; busy = false; } };

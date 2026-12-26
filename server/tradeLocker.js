@@ -421,11 +421,12 @@ async function tlQuote(symbol = 'XAUUSD') {
   return q;
 }
 
-async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
-  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}`, ({ '1H': 60e3, '4H': 120e3, '1D': 120e3 })[resolution] || 20000, async () => {
+// `end`: the bars before that moment instead of the newest ones.
+async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120, end = 0) {
+  return cachedRead(`h:${symbol.toUpperCase()}:${resolution}:${bars}${end ? `:${end}` : ''}`, ({ '1H': 60e3, '4H': 120e3, '1D': 120e3 })[resolution] || 20000, async () => {
     const m = await tlInstrument(symbol);
     const step = RES_MS[resolution] || RES_MS['1H'];
-    const to = Date.now();
+    const to = end || Date.now();
     const from = to - step * Math.min(bars, 20000);
     const j = await api('/trade/history', { query: { routeId: m.infoRouteId, tradableInstrumentId: m.id, resolution, from, to } });
     const raw = (j.d?.barDetails || []).map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }));
@@ -436,7 +437,7 @@ async function tlHistory(symbol = 'XAUUSD', resolution = '1H', bars = 120) {
     if (dropped && !droppedLogged.has(dk)) { droppedLogged.add(dk); console.error(`tradelocker failed: ${symbol} ${resolution}: ${dropped} candle(s) with an impossible price left out`); }
     const last = clean[clean.length - 1];
     // The reference for quotes: refreshed from clean candles every 10 min at most.
-    if (last && Number(last.c) > 0 && resolution !== '1D') {
+    if (last && Number(last.c) > 0 && resolution !== '1D' && !end) {
       const sym = String(symbol).toUpperCase(), g = lastGood[sym];
       if (!g || Date.now() - g.at > 10 * 60e3) lastGood[sym] = { price: Number(last.c), at: Date.now() };
     }
