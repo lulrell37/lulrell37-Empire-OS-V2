@@ -150,7 +150,7 @@ export function legOn(fig,side,target,pole){const m=fig.userData.rigged&&fig.use
   B[2].quaternion.copy(B[2].parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));B[2].updateMatrixWorld(true);return true;}
 // a foot set flat along the way he faces, as it stood when the body was made, tipped by a (toes up is +)
 export function footFlat(fig,side,yaw,a=0){const m=fig.userData.rigged&&fig.userData.rigged.active;if(!m)return false;const K=m.ftb||(m.ftb={});let F=K[side];if(!F){let s=null;m.root.traverse(o=>{if(!s&&o.isSkinnedMesh&&o.skeleton.bones.some(b=>b.name==='foot_'+side))s=o;});if(!s)return false;const i=s.skeleton.bones.findIndex(b=>b.name==='foot_'+side);
-  F=K[side]={b:s.skeleton.bones[i],q:new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(s.skeleton.boneInverses[i].clone().invert()))};}
+  F=K[side]={b:s.skeleton.bones[i],q:new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation((s.skeleton.tInverses||s.skeleton.boneInverses)[i].clone().invert()))};}
   const w=new THREE.Quaternion().setFromEuler(new THREE.Euler(-a,yaw,0,'YXZ')).multiply(F.q);F.b.quaternion.copy(F.b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w));F.b.updateMatrixWorld(true);return true;}
 export function hipsOf(fig){const A=bonesOf(fig);if(!A||A.simple||!A.pelvis)return null;fig.updateMatrixWorld(true);return A.pelvis.getWorldPosition(new THREE.Vector3());}
 

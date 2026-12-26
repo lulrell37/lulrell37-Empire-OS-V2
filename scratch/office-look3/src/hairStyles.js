@@ -13,7 +13,7 @@ export const STYLES={
   cornrows:{label:'Cornrows',how:'rows',len:.34,g:14,n:14*27,seg:180,w:.0027,braid:[.0050,.021],frizz:.12,scalp:.12},
   straight:{label:'Long, middle part',how:'fall',len:.36,g:520,n:6600,seg:20,w:.0026,frizz:.12,fall:1,clump:.35,lift:.002,thick:.010,part:.0},
   sidepart:{label:'Long, side part',how:'fall',len:.31,g:520,n:6600,seg:20,w:.0026,frizz:.14,fall:1,clump:.4,lift:.003,thick:.011,part:.034,wave:[.006,.13]},
-  wavy:{label:'Long waves',how:'fall',len:.33,g:420,n:9000,seg:28,w:.0019,frizz:.14,fall:1,clump:.22,lift:.006,thick:.016,part:.016,wave:[.013,.085]},
+  wavy:{label:'Long waves',how:'fall',len:.33,g:420,n:9000,seg:44,w:.0019,frizz:.14,fall:1,clump:.22,lift:.006,thick:.016,part:.016,wave:[.013,.085]},
   bob:{label:'Bob',how:'fall',len:.185,g:480,n:6000,seg:16,w:.0025,frizz:.1,fall:1,clump:.3,lift:.004,thick:.012,part:.022,under:1},
   ponytail:{label:'Ponytail',how:'tie',len:.36,g:420,n:8200,seg:30,w:.0018,frizz:.14,clump:.04,tie:[.0,.62,-1.],wave:[.007,.12]},
   highpony:{label:'High ponytail',how:'tie',len:.40,g:420,n:8200,seg:32,w:.0018,frizz:.14,clump:.04,tie:[.0,1.12,-.62],wave:[.006,.13]},

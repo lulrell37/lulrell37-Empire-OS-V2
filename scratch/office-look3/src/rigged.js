@@ -1,7 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
-import {unturn} from './contact.js';
+import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
 import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
@@ -113,14 +113,17 @@ export class RiggedBody{
   // what the mouth says (face.js): the words of a line, or a real voice while it plays
   say(text){this.face.say(text);}
   voice(on,level){this.face.voice(on,level);}
-  _tick0(m,dt){unturn(m);if(m.style)m.style.reset();if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
+  _tick0(m,dt){unturn(m);if(m.stance)m.stance.reset();if(m.style)m.style.reset();if(m.relax)m.relax.reset();m.mixer.update(dt);if(!m.relax)return;m.relax.keep(m.mixer);
     const w=n=>{const c=this._clip(n),a=c&&m.mixer.existingAction(c);return a&&a.isRunning()?a.getEffectiveWeight():0;};
     const idle=w(CLIP.idle),talk=w(CLIP.talk);m.relax.apply(Math.min(1,idle+talk),Math.min(1,idle+talk*.4));
     m.relax.walk(Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual)+w(CLIP.back)));   // arms hang and swing against the legs
     const wk=styleOf(this.spec&&this.spec.who,this.outfit),lift=wk?((m.style===undefined?m.style=makeWalkStyle(m.root):m.style)||{apply:()=>0}).apply(wk,Math.min(1,w(CLIP.walk)+w(CLIP.walkCasual))):0;   // their own walk (walkStyle.js)
     const act=n=>{const c=this._clip(n);return c&&m.mixer.existingAction(c);};
     const seated=seatedAmount({sitIdle:act(CLIP.sitIdle),sitTalk:act(CLIP.sitTalk),sitIn:act(CLIP.sitIn),sitOut:act(CLIP.sitOut)});
-    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
+    m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(m.human)this._stand(m,dt,idle,talk);if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
+  // standing about: their own way of standing (stance.js), worked out on their own body; talking, the hands go back to the talking clip
+  _stand(m,dt,idle,talk){const w=Math.min(1,idle+talk),sp=this.spec||{},h=m.human,cl=h.look.clothes||{};if(w<.002)return;if(!m.stance)m.stance=new Stance(h,sp.id||this.id);
+    m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{stance:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit),still:this.stillStand});}
   // seated and spoken to: the head comes up from the desk to the person in front (the sitting clips look down at the work)
   _attend(m,dt,seated){const want=this.faceOpts&&this.faceOpts.near?seated:0;this.att=(this.att||0)+(want-(this.att||0))*(1-Math.exp(-dt*4));if(this.att<.01)return;
     if(!m.hb){m.hb=[m.root.getObjectByName('neck_01'),m.root.getObjectByName('Head')];}

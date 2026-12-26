@@ -81,11 +81,36 @@ varying vec3 vR;uniform vec3 uCol;uniform float uKind,uHip,uCr,uWa,uCh,uSh,uKn,u
 float cutd(){float x=abs(vR.x),y=vR.y,z=vR.z,arm=x-.27;float d;
  if(uKind<.5)d=max(y-(uHip+.055),mix(uCr-.10,uCr-.012+max(0.,x-.03)*mix(1.05,.55,step(0.,-z)),uF)-y);
  else if(uKind<1.5){float neck=uCh+.035+x*x*3.;float strap=abs(x-.083)-.021;d=max(uCh-.105-y,min(y-neck-.03,max(strap,y-uSh-.2)));d=max(d,min(x-(.135+max(0.,uCh+.05-y)*.9),strap));}
- else if(uKind<2.5){float strap=abs(x-.088)-.030;d=max(uHip-.02-y,min(y-(uCh+.06+x*x*4.),strap));d=max(d,min(x-(.145+max(0.,uCh+.03-y)*1.2),strap));}
+ else if(uKind<2.5){float hole=min(y-(uCh+.055+x*x*5.),.060-x),armh=x-(.122+max(0.,uCh+.075-y)*.55+max(0.,uCh-.02-y)*3.);d=max(uHip-.02-y,max(hole,armh));}
  else if(uKind<3.5)d=max(y-(uWa+.01),uAn+.03-y);else if(uKind<4.5)d=max(y-(uWa+.0),uCr-.17-y);else d=y-(uAn+.07);
  if(uKind>.5&&uKind<2.5)d=max(d,x-.30);else if(uKind<4.5)d=max(d,step(.36,x)*step(uCr-.35,y)*1.);return d;}`).replace('#include <map_fragment>',`float cd=cutd();if(cd>0.)discard;float hem=smoothstep(-.012,-.0105,cd);vec2 wv=vec2(vR.x+vR.z,vR.y)*2600.;float kn=.5+.5*sin(wv.x)*sin(wv.y);diffuseColor.rgb=uCol*(.82+.26*kn)*mix(1.,.74,hem*step(-.0115,cd)*(1.-smoothstep(-.0105,-.0085,cd)))*mix(1.,1.12,smoothstep(-.010,-.004,cd));`);
-    };m.customProgramCacheKey=()=>'skincloth3'+(soft?'s':'');return m;}
+    };m.customProgramCacheKey=()=>'skincloth4'+(soft?'s':'');return m;}
 
+// ---- what cloth does on a body (2026-12-26): folds that drag from the armpits, gather where a top meets the waist and stack above the hem of a trouser leg, hollows a little darker,
+// and no cloth brighter than cloth is (white cotton gives back about two thirds of the light: any more and it glowed in the sun)
+const FOLD=`varying vec3 vFo;uniform vec4 uFm;uniform vec4 uFl;uniform float uFk;
+float rdg(vec3 p){float d=2.*n3(p)-1.;float a=1.-sqrt(d*d+.035);return max(a,0.)*max(a,0.)*1.5;}
+float foldH(vec3 p){float x=sqrt(p.x*p.x+.0006),h=0.;vec3 s=vec3(p.x*7.,p.y+p.x*.05,p.z*7.);
+ if(uFk<1.5){vec2 a=vec2(x-.175,p.y-(uFm.y+.075));float r=length(a);vec2 u=a/max(r,.02);
+  h+=rdg(vec3(u*2.1+p.x*2.,r*3.5+p.z*6.))*.0085*smoothstep(.30,.10,r)*smoothstep(.015,.10,r);
+  float w=exp(-pow((p.y-(uFm.x-.05))/.10,2.));h+=rdg(vec3(s.x*.75,p.y*15.+x*7.+n3(p*7.)*2.4,s.z*.8+3.))*.0100*w;
+  h+=rdg(vec3(p.x*11.+p.y*4.+n3(p*4.5)*3.,p.y*3.2-x*3.,p.z*10.+9.))*.0075*(1.-w*.6)*smoothstep(uFm.y+.10,uFm.y-.10,p.y);
+  float sl=smoothstep(.17,.22,x);h+=rdg(vec3(p.x*13.,p.y*12.+x*9.,p.z*9.+5.))*.0065*sl;}
+ else{vec2 a=vec2(x,p.y-uFm.z);float r=length(a);vec2 u=a/max(r,.015);h+=rdg(vec3(u*2.6+p.x*2.,r*4.+p.z*6.))*.0075*smoothstep(.25,.06,r)*smoothstep(.0,.05,r);
+  float hipc=exp(-pow((p.y-uFm.z-.055)/.05,2.))*smoothstep(.03,.09,x);h+=rdg(vec3(s.x*.7,p.y*22.-x*15.,s.z))*.0055*hipc;
+  float kn=exp(-pow((p.y-uFl.x)/.075,2.));h+=rdg(vec3(s.x*.9,p.y*22.+n3(p*9.)*2.,s.z*.9))*.0075*kn*(.5+.5*smoothstep(.03,-.03,p.z));
+  float an2=smoothstep(uFl.y+.20,uFl.y+.02,p.y);h+=rdg(vec3(s.x*.6+n3(p*6.),p.y*27.+n3(p*10.)*2.,s.z*.6))*.0100*an2;}
+ return h;}`;
+function folded(m,kind,M){const U={uFm:{value:new THREE.Vector4(M.waist,M.chest,M.crotch,M.hip)},uFl:{value:new THREE.Vector4(M.knee,M.ankle,0,0)},uFk:{value:kind},uFa:{value:1}};m.userData.fold=U;const f=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.onBeforeCompile=s=>{f.call(m,s);Object.assign(s.uniforms,U);s.vertexShader='attribute vec3 aFo;varying vec3 vFo;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFo=aFo;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+uniform float uFa;${NOISE}
+${FOLD}`).replace('#include <alphamap_fragment>',`{${kind?'float fo=foldH(vFo);diffuseColor.rgb*=mix(1.,mix(.80,1.04,smoothstep(.0002,uFk<1.5?.0036:.0050,fo)),uFa);':''}float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));diffuseColor.rgb*=1./(1.+max(0.,mx-.42)*1.05);}
+#include <alphamap_fragment>`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+${kind?'{float fq=uFa*(uFk<1.5?2.5:1.),fh=foldH(vFo),hX=(foldH(vFo+dFdx(vFo))-fh)*fq,hY=(foldH(vFo+dFdy(vFo))-fh)*fq;vec3 fX=dFdx(-vViewPosition),fY=dFdy(-vViewPosition),fA=cross(fY,normal),fB=cross(normal,fX);float fT=dot(fX,fA);vec3 fG=sign(fT)*(hX*fA+hY*fB);normal=normalize(abs(fT)*normal-fG*.9);}':''}`);};
+  m.customProgramCacheKey=()=>key+'fold2'+(kind?1:0);return m;}
+
+const _bm=new THREE.Matrix4(),_bv=new THREE.Vector3(),_bq=new THREE.Quaternion();
 const FACE=['smile','open','wide','round','press','blink','brows'];
 export class Human{
   // look: {sex:'m'|'f', shape:{…}, skin:'#…', eyes, hair:{id,color}, brows, clothes:{…}, face:{…}}. detail 1 = close up (smoothed), 0 = far
@@ -103,6 +128,7 @@ export class Human{
       g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(c*3),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(c*3),3));g.setAttribute('uv',new THREE.BufferAttribute(p.uv,2));g.setAttribute('aRest',new THREE.BufferAttribute(rr,3));g.setAttribute('aA',new THREE.BufferAttribute(a,4));g.setAttribute('aB',new THREE.BufferAttribute(b,4));
       if(S1){const o=new Float32Array(c*4);for(let i=0;i<c;i++)for(let k=0;k<4;k++)o[i*4+k]=S1[p.P[i]*4+k];g.setAttribute('aSoft',new THREE.BufferAttribute(o,4));}g.setAttribute('skinIndex',new THREE.BufferAttribute(p.I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(p.W,4));g.setIndex(new THREE.BufferAttribute(p.T,1));return this.add(g,mat,n);};
     this.body=part(lv.body,'body',skinMaterial({map:bm,n:bn,o:bo,avg:seamAverage(s+this.L,lv,hm,bm)},lk,'body',this.so));this.head=part(lv.head,'head',skinMaterial({map:hm,n:hn,o:ho},lk,'head',this.so));
+    this.body.userData.fitted=this.head.userData.fitted=true;   // its bones are already inside its limbs (relaxedStand.js leaves them alone)
     // the moving face: how far each point goes for a smile, an 'oh', a blink
     const g=this.head.geometry,c=lv.head.P.length;this.faceMoves={};g.morphAttributes.position=[];g.morphTargetsRelative=true;for(const k of FACE){const d=new Float32Array(NB*3),I=H.A['fi_'+k],F=H.A['fv_'+k];for(let j=0;j<I.length;j++)if(I[j]<NB)for(let q=0;q<3;q++)d[I[j]*3+q]=F[j*3+q];this.faceMoves[k]=[I,F];const r=H.refine(d,this.L),o=new Float32Array(c*3);for(let i=0;i<c;i++)for(let q=0;q<3;q++)o[i*3+q]=r[lv.head.P[i]*3+q];const at=new THREE.BufferAttribute(o,3);at.name=k;g.morphAttributes.position.push(at);}this.head.updateMorphTargets();if(this.head.morphTargetInfluences)this.head.morphTargetInfluences.lidRest=.09;
     this.extras();this.reshape(this.look.shape||{});await this.dress();this.colour();return this;}
@@ -125,8 +151,11 @@ export class Human{
   reshape(shape){const H=this.H;this.look.shape=shape;const X=this.X=H.shape(shape),po=this.po=H.pose(X),V=this.V=H.skin(X,po.m,NB),P=H.refine(V,this.L),N=H.normals(P,this.L),lv=H.level(this.L);this.P=P;this.N=N;this.N0=null;
     for(const [p,m] of [[lv.body,this.body],[lv.head,this.head]]){const a=m.geometry.attributes.position.array,b=m.geometry.attributes.normal.array;for(let i=0;i<p.P.length;i++){const v=p.P[i]*3;a[i*3]=P[v];a[i*3+1]=P[v+1];a[i*3+2]=P[v+2];b[i*3]=N[v];b[i*3+1]=N[v+1];b[i*3+2]=N[v+2];}m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true;m.geometry.computeBoundingSphere();}
     // bones where this body's joints are
-    const inv=new THREE.Matrix4(),q=new THREE.Quaternion(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();H.order.forEach((n,i)=>{const b=this.B[n],s=H.sk[n],p=po.JP[s.p]||[0,0,0],pq=H.sk[s.p]?H.sk[s.p].w.q:[0,0,0,1];v.set(...po.JP[n].map((x,k)=>x-p[k])).applyQuaternion(q.fromArray(pq).invert());b.position.copy(v);b.quaternion.fromArray(s.r);b.scale.set(1,1,1);this.skel.boneInverses[i].copy(inv.compose(v.set(...po.JP[n]),q.fromArray(s.w.q),one)).invert();});this.root.updateMatrixWorld(true);
+    const inv=new THREE.Matrix4(),q=new THREE.Quaternion(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();H.order.forEach((n,i)=>{const b=this.B[n],s=H.sk[n],p=po.JP[s.p]||[0,0,0],pq=H.sk[s.p]?H.sk[s.p].w.q:[0,0,0,1];v.set(...po.JP[n].map((x,k)=>x-p[k])).applyQuaternion(q.fromArray(pq).invert());b.position.copy(v);b.quaternion.fromArray(s.r);b.scale.set(1,1,1);const T=(this.skel.tInverses||(this.skel.tInverses=[]))[i]||(this.skel.tInverses[i]=new THREE.Matrix4()),u=po.un[n];T.copy(inv.compose(v.set(...po.JP[n]),q.fromArray(s.w.q),one)).invert();this.skel.boneInverses[i].copy(T).multiply(inv.set(...u,0,0,0,1));});this._VT=null;this.root.updateMatrixWorld(true);
     for(const n in this.ex)this.placeExtra(n);for(const k in this.worn)this.fit(this.worn[k]);if(this.st){clearTimeout(this._gt);this._gt=setTimeout(()=>this.st&&this.strands(),140);}this.height=(()=>{let t=0;for(let i=1;i<V.length;i+=3)t=Math.max(t,V[i]);return t;})();this.hip=po.hip;this.softPlaces();return this;}
+  // the same skin with the arms straight out, as the clips' skeleton stands (what clothes cut elsewhere are measured against), and a point of that taken back to the sculpted pose with the skin at v
+  get VT(){return this._VT||(this._VT=this.H.skin(this.X,this.po.turn,NB));}
+  toBind(p,vs,ws){const {wi,ww}=this.H.A,m=this.po.turn,t=this.po.m,L=new Float64Array(12);let s=0;vs.forEach((v,j)=>{for(let k=0;k<8;k++){const q=ww[v*8+k]*ws[j];if(!q)continue;s+=q;for(let e=0;e<12;e++)L[e]+=q*m[wi[v*8+k]*12+e];}});for(let e=0;e<12;e++)L[e]/=s;const M=_bm.set(...L,0,0,0,1).invert(),q=_bv.set(...p).applyMatrix4(M);return[q.x+t[3],q.y+t[7],q.z+t[11]];}
   placeExtra(n){const H=this.H,A=H.A,e=this.ex[n],g=e.m.geometry,I=A[n+'I'],K=A[n+'K'];let P=H.ride(this.X,A[n+'P'],I,K);
     if(n==='eyes'){// an eye stays round: one size for the whole ball
       const R=A.rest,X=this.X;P=new Float32Array(A.eyesP);for(const s of [1,-1]){const G=H.M.groups[s>0?'helper-l-eye':'helper-r-eye'],c0=H.mean(R,G),c1=H.mean(X,G);let a=0,b=0;for(const i of G){a+=Math.hypot(R[i*3]-c0[0],R[i*3+1]-c0[1],R[i*3+2]-c0[2]);b+=Math.hypot(X[i*3]-c1[0],X[i*3+1]-c1[1],X[i*3+2]-c1[2]);}const f=b/a;for(let i=0;i<P.length/3;i++)if(P[i*3]*s>0)for(let k=0;k<3;k++)P[i*3+k]=c1[k]+(A.eyesP[i*3+k]-c0[k])*f;}}
@@ -143,8 +172,9 @@ export class Human{
     await Promise.all(Object.entries(want).map(async([k,o])=>{let w=this.worn[k];if(!w){w=o.id[0]==='@'?this.layer(k,o):await this.garment(k,o);if(!w)return;this.worn[k]=w;this.fit(w);}w.o=o;this.tint(w,o);}));this.hide();}
   drop(w){this.arm.remove(w.m);this.own=this.own.filter(q=>q!==w.m);w.m.geometry.dispose();w.m.material.dispose();}
   layer(k,o){const lv=this.H.level(this.L),p=lv.body,g=new THREE.BufferGeometry(),s=this.body.geometry;for(const a of ['uv','aRest','skinIndex','skinWeight',...(this.so?['aSoft']:[])])g.setAttribute(a,s.attributes[a]);g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p.P.length*3),3));g.setAttribute('normal',s.attributes.normal);const kind=o.id.slice(1),M=this.marks(),rest=s.attributes.aRest.array;
-    // only the part of the body it can cover
-    const y0={briefs:M.crotch-.16,bra:M.chest-.16,tank:M.hip-.08,leggings:-1,shorts:M.crotch-.24,socks:-1}[kind],y1={briefs:M.hip+.12,bra:M.shoulder+.12,tank:M.shoulder+.12,leggings:M.waist+.06,shorts:M.waist+.06,socks:M.ankle+.12}[kind],T=p.T,o2=[];for(let i=0;i<T.length;i+=3){const y=rest[T[i]*3+1];if(y>y0&&y<y1)o2.push(T[i],T[i+1],T[i+2]);}g.setIndex(o2);
+    // only the part of the body it can cover (nothing cut for the trunk is ever drawn on an arm)
+    let limb=null;if(/bra|tank|briefs/.test(kind)){const arm=this.H.order.map(n=>/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n));limb=new Float32Array(p.P.length);for(let i=0;i<limb.length;i++)for(let q=0;q<4;q++)if(arm[p.I[i*4+q]])limb[i]+=p.W[i*4+q];}
+    const y0={briefs:M.crotch-.16,bra:M.chest-.16,tank:M.hip-.08,leggings:-1,shorts:M.crotch-.24,socks:-1}[kind],y1={briefs:M.hip+.12,bra:M.shoulder+.12,tank:M.shoulder+.12,leggings:M.waist+.06,shorts:M.waist+.06,socks:M.ankle+.12}[kind],T=p.T,o2=[];for(let i=0;i<T.length;i+=3){const y=rest[T[i]*3+1];if(y>y0&&y<y1&&!(limb&&limb[T[i]]>.55&&limb[T[i+1]]>.55&&limb[T[i+2]]>.55))o2.push(T[i],T[i+1],T[i+2]);}g.setIndex(o2);
     const m=this.add(g,clothMaterial(kind,o,M,this.so),'clothes_'+kind);return{id:o.id,m,layer:true,off:{briefs:.0016,bra:.0018,tank:.0032,leggings:.0014,shorts:.003,socks:.0014}[kind]};}
   async garment(k,o){const L=(await wearList()).find(q=>q.id===o.id);if(!L)return null;const [w,t,n]=await Promise.all([garment(o.id),tex(`wear/${o.id}.${L.ext||'png'}`,true),L.n?tex(`wear/${o.id}_n.jpg`):null]);const g=new THREE.BufferGeometry();
     // close up, a coarse piece is cut finer once or twice
@@ -153,7 +183,8 @@ export class Human{
     // dyed cloth takes the new colour whole: the picture gives only its light and dark, never its old tint (a white dye on a blue shirt stayed blue)
     if(!o.hair&&o.id!=='sneakers'){const f=m.onBeforeCompile,key=m.customProgramCacheKey(),D=m.userData.dye={value:new THREE.Vector4(0,0,0,0)};m.onBeforeCompile=s=>{f.call(m,s);s.uniforms.uDye=D;s.fragmentShader='uniform vec4 uDye;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(uDye.w>0.){float l=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))/uDye.w;diffuseColor.rgb=uDye.rgb*min(l,1.6);}');};m.customProgramCacheKey=()=>key+'dye';}
     // the city's own sneaker: his colour goes on the leather, the sole and laces stay white
-    if(o.id==='sneakers'){const f=m.onBeforeCompile;m.roughness=.52;m.normalScale.set(.8,.8);m.onBeforeCompile=s=>{f.call(m,s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','if(vMapUv.y<.292)diffuseColor.rgb=vec3(.86,.855,.84);\n#include <map_fragment>').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vMapUv.y<.292)roughnessFactor=.72;');};m.customProgramCacheKey=()=>'wear-shoe'+(this.so?1:0);}const M=this.add(g,m,(o.hair?'hair_':'clothes_')+o.id);const WI=new Uint16Array(w.I.length),WK=new Float32Array(w.W.length);for(let i=0;i<w.I.length;i++){WI[i]=w.I[i];WK[i]=Math.max(0,w.W[i]);}return{id:o.id,m:M,w,sub,WI,WK,hair:!!o.hair,near:o.hair||w.scale.box?null:this.nearest(o.id,w),gap:/pants|jean|skirt|short|legging/.test(o.id)?.006:k==='shoes'?.0015:k==='under'?.002:.0115};}
+    if(o.id==='sneakers'){const f=m.onBeforeCompile;m.roughness=.52;m.normalScale.set(.8,.8);m.onBeforeCompile=s=>{f.call(m,s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','if(vMapUv.y<.292)diffuseColor.rgb=vec3(.86,.855,.84);\n#include <map_fragment>').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vMapUv.y<.292)roughnessFactor=.72;');};m.customProgramCacheKey=()=>'wear-shoe'+(this.so?1:0);}if(!o.hair){let F=this.H.wear(w,this.H.A.rest),sS=w.S,sT=w.T;for(const L of sub){F=laySplit(F,normalsOf(F,sS,sT),L);sS=L.S;sT=L.T;}const q=new Float32Array(sS.length*3);for(let i=0;i<sS.length;i++)for(let c=0;c<3;c++)q[i*3+c]=F[sS[i]*3+c];g.setAttribute('aFo',new THREE.BufferAttribute(q,3));
+      folded(m,/shoe|sneak|boot|heel|hat|cap|fedora|sock|glass/.test(o.id)||k==='shoes'||k==='hat'?0:/pant|jean|trouser|short|skirt|legging/.test(o.id)||k==='bottom'?2:1,this.marks());}const M=this.add(g,m,(o.hair?'hair_':'clothes_')+o.id);const WI=new Uint16Array(w.I.length),WK=new Float32Array(w.W.length);for(let i=0;i<w.I.length;i++){WI[i]=w.I[i];WK[i]=Math.max(0,w.W[i]);}return{id:o.id,m:M,w,sub,WI,WK,hair:!!o.hair,near:o.hair||w.scale.box?null:this.nearest(o.id,w),gap:/pants|jean|skirt|short|legging/.test(o.id)?.006:k==='shoes'?.0015:k==='under'?.002:.0115};}
   // each point of a garment and the point of the plain body nearest to it (worked out once a garment, a sex)
   nearest(id,w){const H=this.H,K=H._near||(H._near=new Map());if(K.has(id))return K.get(id);const X=H.A.rest,P=H.wear(w,X),c=.03,G=new Map(),kk=(a,b,d)=>a*4194304+b*2048+d,f=v=>Math.floor(v/c)+512;for(let i=0;i<NB;i++){const k=kk(f(X[i*3]),f(X[i*3+1]),f(X[i*3+2]));let a=G.get(k);if(!a)G.set(k,a=[]);a.push(i);}const o=new Int32Array(P.length/3).fill(-1);for(let i=0;i<o.length;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];let m=.0036;for(let a=-2;a<3;a++)for(let b=-2;b<3;b++)for(let d=-2;d<3;d++)for(const v of G.get(kk(f(x)+a,f(y)+b,f(z)+d))||[]){const q=(X[v*3]-x)**2+(X[v*3+1]-y)**2+(X[v*3+2]-z)**2;if(q<m){m=q;o[i]=v;}}}K.set(id,o);return o;}
   fit(w){const g=w.m.geometry,a=g.attributes.position.array;if(w.layer){const p=this.body.geometry.attributes.position.array,n=this.body.geometry.attributes.normal.array;for(let i=0;i<a.length;i++)a[i]=p[i]+n[i]*w.off;}
@@ -193,8 +224,12 @@ export class Human{
   // a pull in the world, as the same pull on the unposed body (what the shapes are written in)
   pullOf(i,v){const m=new THREE.Matrix4(),t=new THREE.Matrix4(),s=new Float32Array(16),{I,W}=this.b4;for(let k=0;k<4;k++){const q=W[i*4+k];if(!q)continue;t.multiplyMatrices(this.bones[I[i*4+k]].matrixWorld,this.skel.boneInverses[I[i*4+k]]);for(let j=0;j<16;j++)s[j]+=q*t.elements[j];}
     const wi=this.H.A.wi,ww=this.H.A.ww,L=new Float32Array(12);for(let k=0;k<8;k++){const q=ww[i*8+k];if(q)for(let j=0;j<12;j++)L[j]+=q*this.po.m[wi[i*8+k]*12+j];}m.fromArray(s);t.set(L[0],L[1],L[2],0,L[4],L[5],L[6],0,L[8],L[9],L[10],0,0,0,0,1);m.multiply(t).setPosition(0,0,0).invert();return v.clone().transformDirection?new THREE.Vector3(v.x,v.y,v.z).applyMatrix4(m):v;}
+  // the shoulder joint isn't a hinge: as an arm comes down the ball of it rolls in and under, and lifted past level it rides up. A plain hinge pushes the muscle outward and squares them off (2026-12-26)
+  shoulders(){const J=this.po.JP,S=this.H.sk;for(const [e,g] of [['l',1],['r',-1]]){const u=this.B['upperarm_'+e],c=this.B['clavicle_'+e],r=u.userData;if(r.of!==this.V){r.of=this.V;r.at=u.position.clone();const q=new THREE.Quaternion(...S.spine_03.w.q).invert();r.up=new THREE.Vector3(0,1,0).applyQuaternion(q);r.out=new THREE.Vector3(g,0,0).applyQuaternion(q);r.k=Math.abs(J['upperarm_'+e][0])/.152*(this.H.sex==='f'?1:.8);}
+      const v=_bv.copy(this.B['lowerarm_'+e].position).applyQuaternion(u.quaternion).applyQuaternion(c.quaternion).normalize(),h=v.dot(r.up),a=Math.max(0,Math.min(1,(-h-.35)/.6)),b=Math.max(0,Math.min(1,h)),dn=a*a*(3-2*a);
+      u.position.copy(r.out).multiplyScalar((-.024*dn-.018*b)*r.k).addScaledVector(r.up,(-.006*dn+.016*b)*r.k).applyQuaternion(_bq.copy(c.quaternion).invert()).add(r.at);}}
   // after the pose for this frame is final
-  tick(dt){if(!this.soft)return;this.soft.update(dt);SOFT_KEYS.forEach((k,i)=>{const v=this.soft.get(k);if(v)this.so.value[i].copy(v);});}
+  tick(dt){this.shoulders();if(!this.soft)return;this.soft.update(dt);SOFT_KEYS.forEach((k,i)=>{const v=this.soft.get(k);if(v)this.so.value[i].copy(v);});}
   dispose(){for(const m of this.own){m.geometry.dispose();m.material.dispose();}this.own=[];}
 }
 export async function human(look,o){const h=new Human(await mesh(look.sex==='m'?'m':'f'),look,o);return h.build();}

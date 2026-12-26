@@ -20,7 +20,7 @@ export const GRADE={uniforms:{tDiffuse:{value:null},amount:{value:1},night:{valu
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`uniform sampler2D tDiffuse;uniform float amount,night;uniform vec4 tile;varying vec2 vUv;
     void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;float l=dot(c,vec3(.2126,.7152,.0722));
-      vec3 g=mix(vec3(l),c,1.14+.06*night);                                    // saturation
+      float mx=max(c.r,max(c.g,c.b)),st=(mx-min(c.r,min(c.g,c.b)))/max(mx,.001);vec3 g=mix(vec3(l),c,mix(1.14+.06*night,.98,smoothstep(.22,.68,st))); /* pale things gain colour, what is already strong (denim, skin, brick) doesn't */                                   // saturation
       g+=vec3(-.012,.018,.03)*pow(1.-l,2.)*mix(.35,2.,night);                         // teal shadows (bluer at night)
       g+=vec3(.035,.012,-.025)*l*l*(1.-.6*night);                              // warm highlights
       g=mix(g,g*g*(3.-2.*g),mix(.46,.18,night));                                              // S-curve
@@ -133,6 +133,6 @@ export class Post{
   setSize(){if(!this.on)return;const s=this.r.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.k).round();this.composer.setPixelRatio(1);this.composer.setSize(s.x,s.y);if(this.sharp)this.sharp.uniforms.px.value.set(1/s.x,1/s.y);}
   render(){if(!this.on){this.r.render(this.scene,this.camera);return;}
     try{if(this.own){this.composer.readBuffer=this.composer.renderTarget2;this.composer.writeBuffer=this.composer.renderTarget1;}this.composer.render();}catch(e){this.fail(e);this.r.render(this.scene,this.camera);}}
-  night(k){if(this.grade)this.grade.uniforms.night.value=k;}
+  night(k){if(this.grade)this.grade.uniforms.night.value=k;if(this.bloom)this.bloom.threshold=1.9-.9*k;}   // by day only lamps, chrome and glass glow, never a white shirt
   stats(){return {k:this.k,on:this.on,failed:this.failed,grade:!!(this.on&&this.grade),passes:this.on?this.composer.passes.map(p=>p.constructor.name):[]};}
 }

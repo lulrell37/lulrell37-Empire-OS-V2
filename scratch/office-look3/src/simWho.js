@@ -31,6 +31,8 @@ export const WALKS={natural:g('Natural',{}),swagger:g('Swagger',{pace:.86,swing:
   bouncy:g('Bouncy',{pace:1.12,swing:1.3,sway:2,bob:.03,chin:4}),relaxed:g('Relaxed',{pace:.82,swing:.75,sway:2,lean:-2}),hurried:g('In a hurry',{pace:1.28,swing:1.2,lean:6}),shy:g('Shy',{pace:.93,swing:.45,lean:4,chin:-11,wide:-.03}),
   proud:g('Proud',{pace:.94,swing:.8,roll:2,lean:-5,chin:9}),tired:g('Tired',{pace:.74,swing:.6,sway:2,roll:2,lean:8,chin:-9}),goofy:g('Goofy',{pace:1.08,swing:1.7,sway:6,roll:6,bob:.035,wide:.05}),
   soldier:g('Soldier',{pace:1.05,swing:.95,lean:-3,chin:5}),old:g('Older',{pace:.68,swing:.5,sway:3,lean:11,chin:-3,wide:.03}),limp:g('Limp',{pace:.76,swing:.8,sway:4,roll:4,limp:1})};
+// how they stand (stance.js works each one out on the body); nothing picked = one that suits them, chosen once
+export const STANDS={easy:'Easy',hip:'Hip out',handhip:'Hand on hip',both:'Both hands on hips',crossed:'Arms crossed',pockets:'Hands in pockets',one:'One hand in pocket',front:'Hands together',behind:'Hands behind back',proud:'Tall and proud',wide:'Feet apart',slouch:'Slouched',shy:'Shy'};
 export const RUNS={natural:'Natural',long:'Long strides',quick:'Quick steps',heavy:'Heavy'};
 export const VOICES={warm:'Warm',deep:'Deep',smooth:'Smooth',bright:'Bright',raspy:'Raspy',soft:'Soft',bold:'Bold',sharp:'Sharp'};
 export const OUTFITS={everyday:'Everyday',formal:'Formal',work:'Work',gym:'Gym',sleep:'Sleep',party:'Party',swim:'Swim',cold:'Cold weather',hot:'Hot weather'};
@@ -45,6 +47,8 @@ export function cleanWho(w){w=w&&typeof w==='object'&&!Array.isArray(w)?w:{};con
   o.age=has(AGES,w.age,'young');o.into=['men','women','everyone'].filter(k=>Array.isArray(w.into)&&w.into.includes(k));o.exploring=!!w.exploring;
   o.voice={kind:has(VOICES,w.voice&&w.voice.kind,'warm'),pitch:num(w.voice&&w.voice.pitch,-1,1,0),pace:num(w.voice&&w.voice.pace,-1,1,0)};
   o.walk=has(WALKS,w.walk,'natural');o.run=has(RUNS,w.run,'natural');if(w.feel!=null)o.feel=num(w.feel,0,2,1);   // how strongly the walk shows
+  if(has(STANDS,w.stance,null))o.stance=w.stance;
+  o.stanceBy={};for(const k in w.stanceBy&&typeof w.stanceBy==='object'?w.stanceBy:{})if(Object.hasOwn(OUTFITS,k)&&has(STANDS,w.stanceBy[k],null))o.stanceBy[k]=w.stanceBy[k];
   o.walkBy={};for(const k in w.walkBy&&typeof w.walkBy==='object'?w.walkBy:{})if(Object.hasOwn(OUTFITS,k)&&has(WALKS,w.walkBy[k],null))o.walkBy[k]=w.walkBy[k];   // a walk of its own per outfit
   o.traits=[];for(const k of Array.isArray(w.traits)?w.traits:[])if(has(TRAITS,k,null)&&!o.traits.includes(k)&&!clash(o.traits,k).length&&o.traits.length<MAX_TRAITS)o.traits.push(k);
   o.goal=str(w.goal,20)||null;const pick=(L,not=[])=>[...new Set((Array.isArray(L)?L:[]).filter(q=>Object.entries(LIKES).some(([k,v])=>typeof q==='string'&&q.startsWith(k+':')&&v.includes(q.slice(k.length+1)))&&!not.includes(q)))];

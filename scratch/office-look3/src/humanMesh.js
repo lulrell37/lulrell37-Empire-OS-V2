@@ -26,7 +26,11 @@ export class HumanMesh{
     const posed=this.skin(X,m,NB);let low=1e9;for(let i=1;i<posed.length;i+=3)if(posed[i]<low)low=posed[i];const sh=[-pel[0],-low,w('pelvis')[2]-pel[2]];for(let i=0;i<B.length;i++)for(let a=0;a<3;a++)m[i*12+a*4+3]+=sh[a];
     const JP={},mv={};for(const n of this.order){const p=G[n].p,W=this.M.where[n],T=this.M.tail[n];let q=null;if(n==='pelvis')q=pel;else if(W)q=at(W);else if(T){const i=this.name[T],b=B[i],t=this.mean(X,b.t),d=mul(b.r,t.map((v,k)=>v-J[i][k]));q=P[i].map((v,k)=>v+d[k]);}
       if(n==='root'){JP[n]=w(n).slice();mv[n]=[0,0,0];continue;}JP[n]=q?q.map((v,k)=>v+sh[k]):w(n).map((v,k)=>v+(mv[p]||[0,0,0])[k]);mv[n]=JP[n].map((v,k)=>v-w(n)[k]);}
-    return{m,JP,hip:JP.pelvis[1]/w('pelvis')[1]};}
+    // the skin is hung on the bones as it was sculpted, arms down at the sides (2026-12-26: it used to be turned to the clips' arms-out pose first and back again every frame, and that second
+    // bending of an already bent shoulder is what made them square and puffed). flat = only the body's place; un[n] = the game bone's turn from the sculpted pose to the clips' own
+    const pv=this.name['pelvis.L'],flat=new Float32Array(B.length*12),t=[3,7,11].map(k=>m[pv*12+k]);for(let i=0;i<B.length;i++){flat[i*12]=flat[i*12+5]=flat[i*12+10]=1;for(let a=0;a<3;a++)flat[i*12+a*4+3]=t[a];}
+    const un={};for(const n of this.order){const L=this.M.where[n]?this.M.where[n][0]:this.M.tail[n],i=L===undefined?-1:this.name[L];if(i<0){un[n]=un[G[n].p]||[1,0,0,0,0,1,0,0,0,0,1,0];continue;}const o=Array.from(m.subarray(i*12,i*12+12));for(let a=0;a<3;a++)o[a*4+3]-=o[a*4]*t[0]+o[a*4+1]*t[1]+o[a*4+2]*t[2];un[n]=o;}
+    return{m:flat,turn:m,un,JP,hip:JP.pelvis[1]/w('pelvis')[1]};}
   skin(X,m,n=this.n){const o=new Float32Array(n*3),wi=this.A.wi,ww=this.A.ww;for(let i=0;i<n;i++){const x=X[i*3],y=X[i*3+1],z=X[i*3+2];let a=0,b=0,c=0;for(let k=0;k<8;k++){const w=ww[i*8+k];if(!w)continue;const j=wi[i*8+k]*12;a+=w*(m[j]*x+m[j+1]*y+m[j+2]*z+m[j+3]);b+=w*(m[j+4]*x+m[j+5]*y+m[j+6]*z+m[j+7]);c+=w*(m[j+8]*x+m[j+9]*y+m[j+10]*z+m[j+11]);}o[i*3]=a;o[i*3+1]=b;o[i*3+2]=c;}return o;}
   // points that ride on others: own = its library points, I/K = which four body points and how much of each
   ride(X,P,I,K){const R=this.A.rest,o=new Float32Array(P);for(let i=0;i<P.length/3;i++)for(let k=0;k<4;k++){const w=K[i*4+k],j=I[i*4+k]*3;for(let a=0;a<3;a++)o[i*3+a]+=w*(X[j+a]-R[j+a]);}return o;}
