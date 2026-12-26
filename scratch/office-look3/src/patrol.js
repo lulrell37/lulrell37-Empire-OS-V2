@@ -41,7 +41,7 @@ export class Patrol{
     for(const u of this.units){if(!u.c||u.men||!n)continue;u.t+=T;const d=Math.hypot(u.c.x-L.last.x,u.c.z-L.last.z);
       if((u.c.v<1.2&&(u.c.there||d<60&&(u.stuck=(u.stuck||0)+T)>3.5))&&this.cops.length<(h.few?4:12)){u.men=[];u.c.goal={x:u.c.x,z:u.c.z};for(const s of [1,-1])u.men.push(this.getOut(u,s));}else if(u.c.v>=1.2)u.stuck=0;}
     // over: back to the car and away
-    if(!n)for(const u of this.units){if(!u.c)continue;if(!u.men||!u.men.some(o=>this.cops.includes(o)&&!this.out(o.p))){u.c.goal=null;u.c.siren=false;u.c.there=false;u.c.f=.95;u.done=true;}}
+    if(!n)for(const u of this.units){if(!u.c)continue;u.c.siren=false;if(!u.men||!u.men.some(o=>this.cops.includes(o)&&!this.out(o.p))){u.c.goal=null;u.c.siren=false;u.c.there=false;u.c.f=.95;u.done=true;}}
     this.units=this.units.filter(u=>!u.done);
     alive.forEach((o,i)=>{const p=o.p;o.x=p.x;o.z=p.z;
       if(!n){o.act='back';const c=o.u.c,near=c&&Math.hypot(c.x-p.x,c.z-p.z)<2.6,far=Math.hypot(p.x-me.x,p.z-me.z)>75;if(near||far||!h.cars.sim.cars.includes(c)&&far)return this.gone(o);if(c&&h.cars.sim.cars.includes(c))this.walk(o,c.x,c.z,1.9,T);else if(!p.path)this.walk(o,p.x+30,p.z+10,1.4,T);return;}

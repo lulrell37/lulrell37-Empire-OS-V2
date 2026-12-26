@@ -126,7 +126,7 @@ export class LifeUI {
     this.$pill = document.createElement('div'); this.$pill.className = 'pill'; this.$pill.id = 'lifePill'; top.insertBefore(this.$pill, top.children[1] || null);
     this.$pill.onclick = () => { const v = this.$needs.style.display === 'block'; this.$needs.style.display = v ? 'none' : 'block'; if (!v) this.renderStatus(); };
     const btn = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; top.appendChild(b); return b; };
-    this.$bPhone = btn('Phone', () => this.togglePhone()); this.$bPhone.id = 'bPhone'; btn('Empire', () => this.toggleHud()).id = 'bEmpire'; this.$bSwap = btn('Households', () => this.onSwitch()); this.$bSwap.id = 'bSwap';
+    this.$bPhone = btn('Phone', () => this.togglePhone()); this.$bPhone.id = 'bPhone'; btn('Inventory', () => this.onBag && this.onBag()).id = 'bBag'; btn('Empire', () => this.toggleHud()).id = 'bEmpire'; this.$bSwap = btn('Households', () => this.onSwitch()); this.$bSwap.id = 'bSwap';
     this.life.on(() => this.renderStatus());
     this.renderBadge();
   }

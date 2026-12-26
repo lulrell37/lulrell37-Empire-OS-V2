@@ -1041,3 +1041,19 @@ hoops, tennis, golf; dealerships. Ours and not theirs: real talking personas, a 
 7. Phone and media: [ ] camera and photo mode [ ] car radio with stations and podcasts (his own songs and shows), TV shows of our own.
 8. Fighting and moving: [ ] slow-motion aim, limb hits and disarm [ ] real falling bodies (ragdoll) [ ] break glass and cover [ ] dive, crawl, carry a body [ ] binoculars.
 9. Secrets: [ ] hidden places, legends and jokes of our own all over the map.
+
+## Bandana, no heists, areas by income (his words, 2026-12-26)
+"i know we havent donclothes yet but we need to be able to put on bandana. also dont worry about the heists or big jobs. Also we talked about different income areas, we need that too. Study how real places work we have a lot
+of open area in between some places, especial close to the city"
+- [NOT STARTED] Bandana worn and taken off, before the clothes work. - [DROPPED BY HIM] heists, big jobs, the bank with a crew. - [NOT STARTED] areas by income; the open land between places filled, near the city first, from a study of real cities.
+
+## Create-A-Sim rebuilt on two real bases (owner, 2026-12-26) — NEXT, right after the bandana and My Things, before Eastside
+"i feel like creat a sim lacks the deatil you should have. Can we have create a sim open blender?" (told: Blender cannot run in the game or on the phone; the shapes are made in Blender and the controls live in Create-A-Sim) then
+"i like that but, just make 1 male and female base for the editing so every new character starts from there but id be able to grab and drag or slide slider anywhere i want. Everything about create a sim needs to be A+, base blender models included,
+they need to be better than ara and atlas. I need real characters. Were going for GTa 6 level realism."
+**"Listen, i need you to go all out with the realism. Dont hold back because if the device. Give me what im asking for"** (owner, 2026-12-26): no triangle, texture or shader limit set for the phone's sake on the bases. Speed is solved afterwards with lighter copies at a distance, never by a plainer face up close.
+- [ ] One MALE base and one FEMALE base (Blender, better than A.R.A. and Atlas: real skin, eyes, lashes, brows, teeth, hands, muscle). Every new character starts from one of the two.
+- [PARTLY] Grab and drag anywhere on the face or body; sliders for everything as well; undo. (2026-12-26: the engine is done and tested, `pack-shapes.mjs` → `assets/sim/shapes.bin`, `src/shapeKit.js`, `test-shape-kit.mjs`: 343 sliders off 604 sculpted shapes, pull any point. NOT yet wired to a body or the Create-A-Sim screen.)
+- [ ] Sculpted shapes (eyes, nose, lips, jaw, cheeks, ears), muscle and fat apart, skin (pores, freckles, moles, scars, wrinkles, age, undertone, make-up, tattoos), hair (fades, waves, locs, braids, afros, curls), beards, brows, hairlines, clothes that fit any body.
+- [ ] One face finished completely and shown to him before the rest. This lifts "people wait" for Create-A-Sim and its bases only.
+- "The inventoru should not be an app put an icone that opne sup on screen" (2026-12-26): done in code, `src/invUI.js`, dock icon + I key; the phone's My Things app is gone. Still to do: real pictures instead of the simple icons for small things.

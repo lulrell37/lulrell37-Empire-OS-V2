@@ -2,6 +2,7 @@
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
+import * as Things from './things.js';
 import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
 import {repairCost} from './crashCore.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
@@ -129,11 +130,11 @@ export class LifePlay {
       if (op.k === 'in') return { text: 'What goes in?', opts: page(carried().map((e) => ({ ...e, k: 'put' })), 'in', op.p || 0) };
       if (op.k === 'out') return { text: 'What comes out?', opts: page(B.trunk(rec).map((e, i) => ({ label: nameOf(e), k: 'take', v: i })), 'out', op.p || 0) };
       if (op.k === 'put') { this.act && this.act('use', .9);
-        if (op.f === 'things') { const L = own(), t = L[op.v]; if (!t) return main(); const r = B.trunkRoom(rec), e = { name: t.n, n: 1, size: { home: 4, sport: 2.5, toy: 1.5, style: 1, tech: 1, book: .5, gem: .3 }[t.k] || 1, kind: t.k, paid: t.p };
-          if (r.used + sizeOf(e) > r.max) return main('The trunk is full.'); const f = B.trunk(rec).find((q) => !q.id && q.name === e.name); if (f) f.n = (f.n || 1) + 1; else B.trunk(rec).push(e); if (t.q > 1) t.q--; else L.splice(op.v, 1); this.sim.save(); return main(`${t.n} goes in.`); }
+        if (op.f === 'things') { const L = own(), t = L[op.v]; if (!t) return main(); const r = B.trunkRoom(rec), e = { name: t.n, n: 1, size: { home: 4, sport: 2.5, toy: 1.5, style: 1, tech: 1, book: .5, gem: .3 }[t.k] || 1, kind: t.k, paid: t.p, ...Object.fromEntries(['key', 'dye', 'fit', 'page'].filter((k) => t[k]).map((k) => [k, t[k]])) };
+          if (r.used + sizeOf(e) > r.max) return main('The trunk is full.'); const f = B.trunk(rec).find((q) => !q.id && q.name === e.name && !q.key && !q.page && !e.key && !e.page); if (f) f.n = (f.n || 1) + 1; else B.trunk(rec).push(e); if (t.q > 1) t.q--; else L.splice(op.v, 1); this.sim.save(); return main(`${t.n} goes in.`); }
         const r = B.putIn(me, rec, op.v); return main(r.ok ? `${r.name} goes in.` : r.text); }
       if (op.k === 'take') { this.act && this.act('use', .9); const e = B.trunk(rec)[op.v]; if (!e) return main();
-        if (!e.id) { const L = own(), had = L.find((t) => t.n === e.name); if (had) had.q = (had.q || 1) + 1; else L.push({ n: e.name, k: e.kind || 'gift', p: e.paid || 0, at: this.sim.now() }); if ((e.n || 1) > 1) e.n--; else B.trunk(rec).splice(op.v, 1); this.sim.save(); return main(`${e.name} comes out.`); }
+        if (!e.id) { Things.add(this.sim.person(me), { n: e.name, k: e.kind || 'gift', p: e.paid || 0, ...Object.fromEntries(['key', 'dye', 'fit', 'page'].filter((k) => e[k]).map((k) => [k, e[k]])) }, this.sim.now()); if ((e.n || 1) > 1) e.n--; else B.trunk(rec).splice(op.v, 1); this.sim.save(); return main(`${e.name} comes out.`); }
         const r = B.takeOut(me, rec, op.v); return main(r.ok ? `${r.name} comes out.` : r.text); }
       return main(); });
   }

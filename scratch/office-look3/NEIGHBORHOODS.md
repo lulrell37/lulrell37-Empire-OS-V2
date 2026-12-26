@@ -37,3 +37,20 @@ shifts, stoop and corner life all evening, church Sunday 10-1, cookouts; downtow
 dog walks, porches; subdivision — school buses, practice 5-8 pm, Saturday yard work; estates — staff arrive 7-9, golf; historic —
 late starts, evening events; waterfront — tourists 10 am-10 pm; rural — trades 5-7 am, retirees home; Latveria — dawn market,
 bells, evening promenade 5-8 pm on the square.
+
+## What sits between downtown and the suburbs (looked up 2026-12-26, for "a lot of open area in between some places, especial close to the city")
+Going out from downtown a real old east-coast city never stops at a field: (a) tight Victorian rowhouses and midrise flats against the core, (b) rowhouse blocks with light industry mixed in, corner stores, cafes and bars on the corners,
+(c) past the city line detached houses on small lots (Philadelphia Fed, "Making sense of urban patterns"; the urban transect, CNU). Real open space there is schoolyards, churchyards, car parks and a few lots where a house came down.
+Rowhouse facts: 2-3 storeys, two bays, 12-14 ft (3.7-4.3 m) wide, shared rear alleys, smaller alley houses inside the block, bigger ones on the outer streets, white marble steps people sit on (baltimoreheritage.org, oldhouseonline.com, CHAP).
+Our map: `worldPlan.js` already plans **Eastside** (working class: row homes, corner stores; centre 500,-270, about 480 x 340 m, on Eastside Avenue, right next to downtown and Midtown), never built. That is the first one. Then the strips along Harbor
+Boulevard (light industry, rail, car lots), between Midtown and the beltway (streetcar suburb), Airport Business Park. Measure the true gaps on the live map before placing anything.
+Sources: https://www.philadelphiafed.org/the-economy/regional-economics/making-sense-of-urban-patterns · https://www.cnu.org/node/1943 · https://baltimoreheritage.org/resources/anatomy-of-a-rowhouse/ · https://www.oldhouseonline.com/house-tours/baltimores-varied-row-houses
+
+### The empty land, measured on our map (out/dt/gap.mjs, 2026-12-26)
+29% of the land within 600 m of downtown has nothing on it, nearly all of it EAST: x 215-850, z -420 to 300, between downtown / Midtown and the Beltway / the port. Order, outward from downtown as real cities run:
+1. **Eastside** (x 260-740, z -430 to -110, on Eastside Avenue): working class. Rowhouse blocks 90-150 x 60-75 m with rear alleys, marble steps, corner stores every 1-2 blocks, a carryout, a laundromat, a barber, a church, a rec centre with its court, a
+   schoolyard, the metro stop (480,-230), a few boarded houses and lots where a house came down (one made a garden). Row fronts are new models (ours); outsides and public insides only, no homes inside.
+2. **The works strip** (x 330-800, z -100 to 170, along Harbor Boulevard to the port): brick workshops turned lofts, body shop, scrap yard, self storage, rail spur, truck stop, the Factories pin.
+3. **Streetcar suburb** (north of Eastside to the Beltway, z -560 to -430): middle income, small detached houses with porches on 12-18 m lots, a small brick main street.
+4. **Riverfront Park and Empire Stadium**, **Airport Business Park** (both already planned), then the trailer park / rural edge past the Beltway on Old Mill Road.
+Existing by income: Empire Hills (wealthy), Lakeside (upper middle), the Suburbs (middle), downtown (mixed). What is missing is everything below middle.

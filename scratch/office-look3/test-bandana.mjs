@@ -1,0 +1,6 @@
+// node test-bandana.mjs : the cloth's own sums on a made-up head: clears the skin everywhere, covers nose to chin, leaves the eyes, any size
+import {fitCloth} from './src/faceCover.js';let f=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)f++;};
+const head=(k=1)=>{const P=[];for(let j=0;j<=60;j++)for(let i=0;i<90;i++){const w=j/60*Math.PI,a=i/90*2*Math.PI;let x=Math.sin(w)*Math.sin(a)*.075,y=Math.cos(w)*.115,z=Math.sin(w)*Math.cos(a)*.095;const n=Math.exp(-((x/.012)**2)-((y+.012)/.016)**2);if(z>0)z+=.024*n;P.push([x*k,y*k,z*k]);}return P;};
+for(const k of [1,100,.6]){const S=head(k),F=fitCloth(S,[]);ok(!!F,'fits a head of size '+k);let lo=1e9,hi=-1e9,in_=0;const n=132*0+129*34;for(let i=0;i<n;i++){const x=F.pos[i*3]-F.cx,y=F.pos[i*3+1],z=F.pos[i*3+2]-F.cz,r=Math.hypot(x,z),t=Math.atan2(x,z);lo=Math.min(lo,y);if(Math.abs(t)<.3)hi=Math.max(hi,y);if(r<F.R(t,y)-.0005*F.m)in_++;}
+  ok(in_===0,'never inside the skin ('+in_+')');ok(hi>F.nose&&hi<F.nose+.03*F.m,'over the nose, under the eyes '+((hi-F.nose)/F.m*1000).toFixed(0)+' mm');ok(lo<F.chin-.06*F.m,'hangs below the chin');ok(F.pos.every(Number.isFinite)&&F.idx.every(i=>i<F.pos.length/3),'sound');}
+ok(!!fitCloth(head(),[],{mode:'neck'}),'round the neck');ok(fitCloth([[0,0,0]],[])===null,'no head, no cloth');console.log(f?f+' FAILED':'ALL PASS');process.exit(f?1:0);

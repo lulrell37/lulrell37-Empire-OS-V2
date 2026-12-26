@@ -8,6 +8,7 @@ const P = {
   home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
   places: '<circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-2.2 5-5 2.2 2.2-5z"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.4v.6"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/>',
+  bag: '<path d="M5.2 11.2a6.8 6.8 0 0 1 13.6 0v7.6a2.4 2.4 0 0 1-2.4 2.4H7.6a2.4 2.4 0 0 1-2.4-2.4z"/><path d="M9 4.9V4a1.6 1.6 0 0 1 1.6-1.6h2.8A1.6 1.6 0 0 1 15 4v.9M8.4 21.2v-5.6a1.4 1.4 0 0 1 1.4-1.4h4.4a1.4 1.4 0 0 1 1.4 1.4v5.6M9.4 9.6h5.2M10.6 17h2.8"/>',
   phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.8 18.6h2.4"/>',
   empire: '<path d="M3.5 8.5 7.8 12 12 5.5l4.2 6.5 4.3-3.5L19 18.5H5z"/><path d="M5.5 21h13"/>',
   households: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20.5c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.2" cy="9" r="2.5"/><path d="M16.6 14.2c2.6.3 4.4 2.5 4.4 5.3"/>',

@@ -1,0 +1,16 @@
+// node test-shape-kit.mjs : sliders and "grab it anywhere" on the real sculpted shapes, on the free base mesh. No browser.
+import fs from 'fs';import {readShapes,twin} from './src/shapeKit.js';let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++;};
+const f=fs.readFileSync('assets/sim/shapes.bin'),K=readShapes(f.buffer.slice(f.byteOffset,f.byteOffset+f.length));
+const obj=fs.readFileSync((process.env.TARGETS||'/home/runner/workspace/.config/blender/4.2/extensions/user_default/mpfb/data/targets')+'/../3dobjs/base.obj','utf8'),P=[];for(const l of obj.split('\n'))if(l.startsWith('v '))P.push(...l.slice(2).trim().split(/\s+/).map(v=>v*.1));const base=new Float32Array(P),n=13380,out=new Float32Array(base.length);
+ok(K.keys.length>150,K.keys.length+' sliders');ok(K.keys.every(k=>{const [a,b]=K.range(k);return a<0||b>0;}),'every slider moves something');
+ok(['nose/nose-hump','m:muscle','m:fat','m:age','f:age','nose/nose-trans-y','nose/nose-trans-z','eyes/l-eye-scale','mouth/mouth-lowerlip-volume'].every(k=>K.keys.includes(k)),'muscle and fat apart, age, each eye');
+K.apply(base,{},out);ok(out.every((v,i)=>v===base[i]),'nothing set, nothing moved');
+const nearest=(x,y,z)=>{let b=0,d=1e9;for(let i=0;i<n;i++){const q=(base[i*3]-x)**2+(base[i*3+1]-y)**2+(base[i*3+2]-z)**2;if(q<d){d=q;b=i;}}return b;};
+let tip=0;for(let i=0;i<n;i++)if(Math.abs(base[i*3])<.004&&base[i*3+1]>base[tip*3+1]*0+.6&&base[i*3+2]>base[tip*3+2])tip=i;const at=[...base.slice(tip*3,tip*3+3)];
+const spots={'nose tip':[at,[0,.004,.004]],'nose side':[[at[0]+.016,at[1]+.002,at[2]-.014],[.003,0,0]],'cheek':[[.045,at[1]+.005,at[2]-.035],[.003,0,.003]],'chin':[[0,at[1]-.07,at[2]-.02],[0,-.004,.003]],'lower lip':[[0,at[1]-.036,at[2]-.012],[0,-.001,.003]],'jaw corner':[[.055,at[1]-.045,at[2]-.07],[.004,0,0]],'brow':[[.03,at[1]+.045,at[2]-.02],[0,.003,0]],'forehead':[[0,at[1]+.08,at[2]-.025],[0,0,.003]],
+  'belly':[[0,at[1]-.55,.1],[0,0,.01]],'shoulder':[[.17,at[1]-.2,-.02],[.008,0,0]],'thigh':[[.12,at[1]-.95,.06],[0,0,.006]],'ear':[[.075,at[1]+.01,at[2]-.1],[.004,0,0]]};
+for(const [k,[q,d]] of Object.entries(spots)){const i=nearest(...q),t=performance.now(),W=K.pull({},i,d),ms=performance.now()-t;K.apply(base,W,out);const g=[0,1,2].map(c=>out[i*3+c]-base[i*3+c]),L=Math.hypot(...d),along=(g[0]*d[0]+g[1]*d[1]+g[2]*d[2])/L/L,side=Math.hypot(...g.map((v,c)=>v-d[c]*along))/L;
+  ok(along>.7&&along<1.25&&side<.45&&ms<60,`${k}: ${(along*100).toFixed(0)}% of the pull, ${(side*100).toFixed(0)}% sideways, ${Object.keys(W).length} shapes, ${ms.toFixed(0)} ms`);}
+{const i=nearest(.045,at[1]+.005,at[2]-.035),W=K.pull({},i,[.003,0,.003]);ok(Object.keys(W).filter(k=>/\/l-/.test(k)).every(k=>Math.abs(W[k]-(W[twin(k)]||0))<1e-9),'both sides move together');const X=K.pull({},i,[.003,0,.003],{mirror:false});ok(Object.keys(X).some(k=>twin(k)&&Math.abs(X[k]-(X[twin(k)]||0))>.01),'or one side alone');}
+{let W={};const i=nearest(...at);for(let s=0;s<30;s++)W=K.pull(W,i,[0,.02,.02]);ok(Object.entries(W).every(([k,v])=>{const [a,b]=K.range(k);return v>=a-1e-6&&v<=b+1e-6;}),'however hard he pulls it stops at the ends');K.apply(base,W,out);ok(out.every(Number.isFinite),'and stays whole');}
+console.log(bad?bad+' FAILED':'ALL PASS');process.exit(bad?1:0);
