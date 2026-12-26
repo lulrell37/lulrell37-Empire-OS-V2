@@ -186,8 +186,15 @@ export class Traffic{
     if(this.hisDriving)return;for(const h of this.hisWas){const put=!was.some(w=>Math.hypot(w[0]-h[0],w[1]-h[1])<40);
       for(const [id,l] of this.parkedOn){if(String(id).startsWith('lot:'))continue;const out=l.filter(c=>!(this.boxesIn(h,c)&&(put||c.vis===false)));if(out.length!==l.length)this.parkedOn.set(id,out);}}}
   // ---- one step
+  // a siren behind: cars draw apart to the two sides of the road and a police car or an ambulance comes through down the middle of them (it used to wait in the queue)
+  giveWay(dt,leaderIn){const S=this._sir||(this._sir=[]);S.length=0;for(const c of this.cars)if(c.siren&&!c.there)S.push(c);
+    for(const c of this.cars){if(!c.siren){let t=0;for(const q of S){const dx=c.x-q.x,dz=c.z-q.z;if(dx*dx+dz*dz>2600)continue;const sn=Math.sin(q.yaw),cs=Math.cos(q.yaw),f=dx*sn+dz*cs,l=Math.abs(dx*cs-dz*sn);if(f>-9&&f<50&&l<13&&Math.abs(Math.cos(c.yaw-q.yaw))>.8){t=c.e.t.lanes>1&&c.lane===0?-.8:.8;break;}}
+        const w=c.pull||0;if(t||w){const q=dt*(.3+Math.min(1,c.v)*.7);c.pull=w+Math.max(-q,Math.min(q,t-w));if(!t&&Math.abs(c.pull)<.02)c.pull=0;}continue;}
+      if(!S.includes(c)&&!c.mid)continue;let to=0;if(!c.path&&!c.there){const p=c.s*c.dir,L=leaderIn(this.key(c.e,c.dir,c.lane),p),T=c.e.t,g=L?L.p-p-(L.c.len+c.len)/2:99;
+        if(L&&!L.c.siren&&g<(c.mid?16:30)&&(L.c.v<7||c.mid)||c.mid&&this.cars.some(o=>o!==c&&!o.siren&&o.e===c.e&&o.dir===c.dir&&Math.abs(o.s-c.s)<(o.len+c.len)/2+2)){const off=this.laneOff(c.e,c.lane),mid=T.lanes>1?T.median/2+T.lw:T.median>1?off:0;to=off-mid;}}
+      else if(c.path)to=c.mid||0;if(to)c.midTo=Math.abs(to);const w=c.mid||0,d=dt*(.5+c.v*.35);c.mid=w+Math.max(-d,Math.min(d,to-w));if(!to&&Math.abs(c.mid)<.02)c.mid=0;}}
   place(c){if(c.path){c.yaw0=undefined;const q=this.pathAt(c.path,c.path.u);c.x=q.x;c.z=q.z;c.yaw=q.yaw;}else{const q=this.poseXY(c.e,c.dir,c.s,this.laneOff(c.e,c.lane)+(c.shift||0)-(c.round||0));c.x=q.x;c.z=q.z;c.yaw0=q.yaw;c.yaw=q.yaw+(c.shift?Math.atan2(-(c.shiftV||0),Math.max(2,c.v)):0)+(c.roundV?Math.max(-.5,Math.min(.5,Math.atan2(c.roundV,Math.max(1.5,c.v)))):0);}
-    if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move
+    {const k=(c.mid||0)-(c.pull||0);if(k){const y=c.yaw0??c.yaw;c.x+=Math.cos(y)*k;c.z-=Math.sin(y)*k;}}if(c.ko){c.x+=c.ko.x;c.z+=c.ko.z;c.yaw+=c.ko.yaw;}}   // knocked off its line by a crash (crashCore.js)   // drifting over: nose a little into the move
   stopKey(e,dir){const K=e._sk||(e._sk=[]);return K[dir>0?1:0]||(K[dir>0?1:0]=`${e.id}|${dir}`);}
   // lane key: made once per edge, direction and lane and kept on the edge (a new string per car per frame was most of the traffic's
   // per-frame garbage, which made the browser stop and clean up: the hitches, 2026-12-21)
@@ -204,11 +211,12 @@ export class Traffic{
     for(const c of this.cars)if(c.path){let a=inJunction.get(c.path.node);if(!a)inJunction.set(c.path.node,a=[]);a.push(c);}
     const leaderIn=(k,p)=>{const a=tracks.get(k);if(!a)return null;for(const q of a)if(q.p>p+.01)return q;return null;};
     const askers=this.askers||(this.askers=[]);askers.length=0;for(const c of this.cars)if(c.ask&&!c.path&&c.ask.e===c.e)askers.push(c);
-    const OB=this._ob||(this._ob=[]);let nOb=0;const ob=(gap,vl,why,who)=>{const o=OB[nOb]||(OB[nOb]=[0,0,'',null]);nOb++;o[0]=gap;o[1]=vl;o[2]=why;o[3]=who||null;};
-    for(const c of this.cars){nOb=0;let p,vmax;
+    const OB=this._ob||(this._ob=[]);let nOb=0;let me=null;const ob=(gap,vl,why,who)=>{if(me&&(why==='lead'&&who&&!who.siren||why==='box'))return;const o=OB[nOb]||(OB[nOb]=[0,0,'',null]);nOb++;o[0]=gap;o[1]=vl;o[2]=why;o[3]=who||null;};
+    this.giveWay(dt,leaderIn);
+    for(const c of this.cars){nOb=0;me=c.siren&&Math.abs(c.mid||0)>.75*(c.midTo||9)?c:null;let p,vmax;
       if(c.path){const to=c.path.to;p=this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u);const L=leaderIn(this.key(to.e,to.dir,to.lane),p);
         if(L)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);vmax=to.turn==='s'?10:6.5;}
-      else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f*(c.limp||1);
+      else{p=c.s*c.dir;const e=c.e,rem=(this.endS(e,c.dir)-c.s)*c.dir;vmax=e.t.speed*c.f*(c.limp||1);if(c.pull&&!c.siren)vmax=Math.min(vmax,3.2);
         if(c.goal){const gd=Math.hypot(c.goal.x-c.x,c.goal.z-c.z);if(gd<13||c.there&&gd<24||gd<34&&gd>(c.goalD??1e9)+.05){c.there=true;ob(.05,0,'hit');}else c.there=false;c.goalD=gd;}
         if(!c.next&&rem<45)c.next=this.choose(c);
         const L=leaderIn(this.key(e,c.dir,c.lane),p);

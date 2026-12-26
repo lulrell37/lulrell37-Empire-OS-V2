@@ -25,10 +25,13 @@ for(const kind of ['hair','clothes'])for(const d of fs.readdirSync(path.join(ROO
   const vs=obj.filter(l=>l.startsWith('v ')).map(l=>l.split(/\s+/).slice(1,4).map(Number));
   // a whole outfit comes apart into its pieces (a shirt here, jeans there), so he can mix them
   const cut=SPLIT[name],jobs=[];if(cut){const up=vs.map((_,i)=>i),root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;};for(const f of q)for(const [v] of f)up[root(v)]=root(f[0][0]);const box=new Map();vs.forEach((v,i)=>{const r=root(i),e=box.get(r)||[1e9,-1e9];e[0]=Math.min(e[0],v[1]);e[1]=Math.max(e[1],v[1]);box.set(r,e);});
-    const isTop=v=>{const e=box.get(root(v));return e[1]>TOPLINE;};const T0=vs.map((_,i)=>isTop(i)),edge=[Math.max(...vs.filter((_,i)=>!T0[i]).map(v=>v[1])),Math.min(...vs.filter((v,i)=>T0[i]&&Math.abs(v[0])<1.6).map(v=>v[1]))];
+    const isTop=v=>{const e=box.get(root(v));return e[1]>TOPLINE;};let T0=vs.map((_,i)=>isTop(i)),fTop=f=>T0[f[0][0]];
+    // sewn together at the waist (one piece of points): it comes apart by the patches of cloth in its picture instead
+    if(!T0.includes(false)){const n=vt.length/2,u2=Array.from({length:n},(_,i)=>i),r2=i=>{while(u2[i]!==i)i=u2[i]=u2[u2[i]];return i;};for(const f of q)for(const [,t] of f)u2[r2(t)]=r2(f[0][1]);const hi=new Map();for(const f of q)for(const [v,t] of f){const k=r2(t);hi.set(k,Math.max(hi.get(k)??-1e9,vs[v][1]));}fTop=f=>hi.get(r2(f[0][1]))>TOPLINE;T0=vs.map(()=>false);for(const f of q)if(fTop(f))for(const [v] of f)T0[v]=true;}
+    const edge=[Math.max(...vs.filter((_,i)=>!T0[i]).map(v=>v[1])),Math.min(...vs.filter((v,i)=>T0[i]&&Math.abs(v[0])<1.6).map(v=>v[1]))];
     // skin hidden by one piece only: whichever piece is over it, stopping short of that piece's own edge
     const owner=v=>{let bd=1e9,b=0;for(let i=0;i<vs.length;i++){const d=(vs[i][0]-BASE[v][0])**2+(vs[i][1]-BASE[v][1])**2+(vs[i][2]-BASE[v][2])**2;if(d<bd){bd=d;b=i;}}return T0[b];};const own=del.map(owner);
-    if(cut[0])jobs.push([cut[0],q.filter(f=>T0[f[0][0]]),del.filter((v,i)=>own[i]&&(Math.abs(BASE[v][0])>1.6||BASE[v][1]>edge[1]+.35))]);if(cut[1])jobs.push([cut[1],q.filter(f=>!T0[f[0][0]]),del.filter((v,i)=>BASE[v][1]<edge[0]-.35&&(!own[i]||BASE[v][1]>edge[1]-.3)&&Math.abs(BASE[v][0])<2.6)]);console.log('split',name,edge,jobs.map(j=>[j[0],j[1].length,j[2].length].join(':')).join(' '));}
+    if(cut[0])jobs.push([cut[0],q.filter(f=>fTop(f)),del.filter((v,i)=>own[i]&&(Math.abs(BASE[v][0])>1.6||BASE[v][1]>edge[1]+.35))]);if(cut[1])jobs.push([cut[1],q.filter(f=>!fTop(f)),del.filter((v,i)=>BASE[v][1]<edge[0]-.35&&(!own[i]||BASE[v][1]>edge[1]-.3)&&Math.abs(BASE[v][0])<2.6)]);console.log('split',name,edge,jobs.map(j=>[j[0],j[1].length,j[2].length].join(':')).join(' '));}
   if(!cut||cut[2])jobs.push([name,q,del]);
   const ao=fs.readdirSync(dir).find(z=>/_ao\.png$/.test(z));
   for(const [nm,Q,dl] of jobs){const key=new Map(),src=[],uv=[],tri=[],used=new Map(),i2=[],w2=[],o2=[];const pt=v=>{if(!used.has(v)){used.set(v,used.size);i2.push(I[v*3],I[v*3+1],I[v*3+2]);w2.push(W[v*3],W[v*3+1],W[v*3+2]);o2.push(O[v*3],O[v*3+1],O[v*3+2]);}return used.get(v);};

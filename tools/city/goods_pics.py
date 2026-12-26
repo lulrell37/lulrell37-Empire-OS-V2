@@ -208,7 +208,7 @@ def golf(k):
 
 
 def game():
-    m = mat('lid', (.32, .02, .03), .4, coat=.4); box(m, (.95, .95, .15), (0, 0, .13), .012); box(CARD(), (.93, .93, .08), (0, 0, .04), .008); g = GOLD(); text(g, 'EMPIRE!', .2, (0, .24, .206)); [box(mat('tw%d' % (i % 3), [(.05, .12, .25), (.75, .55, .2), (.6, .62, .65)][i % 3], .4), (.075, .004 + h, .003), (-.33 + i * .083, -.33 + h / 2, .207), 0) for i, h in enumerate((.16, .3, .22, .42, .52, .36, .26, .34, .14))]; [box(g, (.88 if a else .008, .008 if a else .88, .002), (0, s * .44, .206) if a else (s * .44, 0, .206), 0) for s in (-1, 1) for a in (0, 1)]
+    m = mat('lid', (.32, .02, .03), .4, coat=.4); box(m, (.95, .95, .15), (0, 0, .13), .012); box(CARD(), (.93, .93, .08), (0, 0, .04), .008); g = GOLD(); text(WHITE(), 'EMPIRE!', .2, (0, .24, .206)); [box(mat('tw%d' % (i % 3), [(.05, .12, .25), (.75, .55, .2), (.6, .62, .65)][i % 3], .4), (.075, .004 + h, .003), (-.33 + i * .083, -.33 + h / 2, .207), 0) for i, h in enumerate((.16, .3, .22, .42, .52, .36, .26, .34, .14))]; [box(g, (.88 if a else .008, .008 if a else .88, .002), (0, s * .44, .206) if a else (s * .44, 0, .206), 0) for s in (-1, 1) for a in (0, 1)]
     w = WHITE(); [(box(w, (.09, .09, .09), p, .016, r), [ball(BLACK(), .009, (p[0] + u, p[1] + v, p[2] + .045), (1, 1, .3), n=12) for u, v in ((-.02, -.02), (.02, .02), (0, 0))]) for p, r in (((.36, -.6, .045), (0, 0, .4)), ((.22, -.63, .045), (0, 0, -.2)))]
 
 
@@ -235,12 +235,22 @@ def zipbag(m, kind):
     elif kind == 'cap': [(lathe(m, [(.09, 0), (.08, .035), (.045, .06), (0, .067)], (x, y, .09), (R.random() * 1.2, R.random() * .6, 0), 24), tube(mat('stem', (.75, .68, .55), .8), [(x, y, .09), (x + .03, y - .08, .07), (x + .02, y - .14, .07)], .018)) for x, y in ((-.15, .08), (.05, .12), (.17, -.02), (-.1, -.1), (.08, -.14))]
 def pills(): o = mat('amber', (.85, .3, .03), .1, trans=.85); lathe(o, [(0, 0), (.19, 0), (.2, .02), (.2, .5), (.17, .54), (.17, .58)], n=64); lathe(WHITE(), [(.21, .53), (.215, .54), (.215, .66), (.2, .68), (0, .68)]); lathe(mat('plab', (.9, .9, .88), .7), [(.2025, .1), (.2025, .42)]); box(BLACK(), (.12, .004, .012), (0, -.204, .33), 0); box(BLACK(), (.16, .004, .012), (0, -.204, .28), 0); R = random.Random(2); [rod(WHITE(), .035, .025, (R.uniform(.1, .42), R.uniform(-.42, -.24), .015), (0, 0, 0), .3) for i in range(6)]
 def tabs(): box(mat('foil', (.6, .61, .63), .25, 1), (.72, .72, .006), (0, 0, .003), .002); C = [(.7, .1, .4), (.1, .4, .7), (.9, .6, .1), (.2, .6, .3)]; [box(mat('tb%d' % ((i + j) % 4), C[(i + j) % 4], .85), (.1, .1, .004), (-.275 + i * .11, -.275 + j * .11, .009), .001) for i in range(6) for j in range(6)]
-def medkit(): r = mat('medr', (.6, .02, .025), .35, coat=.4); w = WHITE(); box(r, (.86, .34, .56), (0, 0, .3), .06); box(BLACK(), (.862, .342, .012), (0, 0, .34), 0); tube(BLACK(), [(-.16, 0, .57), (-.14, 0, .68), (.14, 0, .68), (.16, 0, .57)], .025); rod(w, .17, .01, (0, -.172, .28), (PI / 2, 0, 0)); [box(r, s, (0, -.18, .28), .004) for s in ((.2, .006, .065), (.065, .006, .2))]; [box(STEEL(), (.07, .02, .07), (s * .28, -.172, .36), .008) for s in (-1, 1)]
+def medkit(): r = mat('medr', (.03, .22, .1), .35, coat=.4); w = WHITE(); box(r, (.86, .34, .56), (0, 0, .3), .06); box(BLACK(), (.862, .342, .012), (0, 0, .34), 0); tube(BLACK(), [(-.16, 0, .57), (-.14, 0, .68), (.14, 0, .68), (.16, 0, .57)], .025); rod(w, .17, .01, (0, -.172, .28), (PI / 2, 0, 0)); [box(r, s, (0, -.18 - i * .0008, .28), .0005) for i, s in enumerate( ((.2, .006, .065), (.065, .006, .2)))]; [box(STEEL(), (.07, .02, .07), (s * .28, -.172, .36), .008) for s in (-1, 1)]
 def vest(): m = mat('kev', (.03, .033, .03), .85, bump=.5, scale=380); soft(m, (.62, .7, .16), (0, 0, .4), (PI / 2, 0, 0), .25, .012, 1); [box(m, (.13, .1, .34), (s * .2, 0, .82), .03, (0, s * .12, 0)) for s in (-1, 1)]; [box(RUB(), (.56, .014, .03), (0, -.092, .2 + i * .085), .004) for i in range(4)]; [soft(m, (.15, .2, .08), (x, -.12, .2), (PI / 2, 0, 0), .3, .005) for x in (-.18, 0, .18)]; box(mat('patch', (.5, .5, .48), .8), (.26, .01, .07), (0, -.095, .62), .004)
 def skimask(): m = mat('knit', (.02, .02, .024), .95, bump=.9, scale=26, kind='wave', sheen=.3); lathe(m, [(.19, 0), (.2, .1), (.21, .25), (.255, .42), (.265, .58), (.235, .73), (.15, .85), (.05, .895), (0, .9)], sc=(.86, 1, 1)); k = mat('hole2', (.004, .004, .004), 1); [(ball(k, .05, (s * .085, -.245, .56), (1.15, .35, .75)), torus(m, .055, .012, (s * .085, -.255, .56), (PI / 2, 0, 0), (1.15, .75, 1))) for s in (-1, 1)]; ball(k, .05, (0, -.235, .38), (1.3, .3, .5)); torus(m, .06, .012, (0, -.245, .38), (PI / 2, 0, 0), (1.25, .5, 1))
 def laptop(): a = mat('alu2', (.55, .56, .58), .3, .9); box(a, (.95, .65, .03), (0, 0, .015), .012); box(BLACK(), (.8, .27, .004), (0, .1, .031), .01); [box(mat('keyc', (.03, .03, .033), .6), (.052, .045, .006), (-.36 + i * .06, .205 - j * .053, .034), .004, seg=2) for i in range(13) for j in range(5)]; box(mat('pad', (.48, .49, .51), .35, .8), (.3, .18, .002), (0, -.2, .031), .004); R = Matrix.Rotation(-.28, 3, 'X'); box(a, (.95, .018, .62), (0, .42, .32), .008, (-.28, 0, 0)); box(BLACK(), (.93, .004, .6), (0, .409, .318), .006, (-.28, 0, 0)); box(mat('scrl', (.05, .12, .4), .4, c2=(.75, .25, .4), scale=1.6, emit=0), (.89, .003, .54), (0, .405, .321), .003, (-.28, 0, 0))
-def vase(): lathe(mat('glz', (.02, .17, .2), .12, coat=1, c2=(.04, .32, .33), scale=3), [(0, 0), (.13, 0), (.15, .03), (.24, .2), (.27, .36), (.22, .52), (.11, .66), (.09, .76), (.12, .84), (.11, .845), (.08, .77), (.09, .67), (0, .5)], n=96)
-def lamp(): lathe(GOLD(), [(0, 0), (.2, 0), (.2, .03), (.06, .06), (.03, .1), (.07, .2), (.09, .3), (.06, .42), (.02, .5), (.02, .62), (0, .62)]); lathe(mat('shade', (.95, .82, .6), .9, emit=.9, bump=.2, scale=300), [(.3, .52), (.19, .88), (.187, .88), (.297, .52)]); [torus(GOLD(), r, .006, (0, 0, z)) for r, z in ((.3, .52), (.19, .88))]
+def curve(P, k=6):
+    """a round line through the points"""
+    o = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        for j in range(k): t = j / k; o.append(tuple(.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3) for q in (0, 1)))
+    return o + [P[-1]]
+
+
+def vase(): lathe(mat('glz', (.02, .17, .2), .12, coat=1, c2=(.04, .32, .33), scale=3), [(0, 0), (.13, 0)] + curve([(.15, .03), (.24, .2), (.27, .36), (.22, .52), (.11, .66), (.09, .76), (.12, .84)]) + [(.11, .845), (.08, .77), (.09, .67), (0, .5)], n=96)
+def _vase0(): lathe(mat('glz', (.02, .17, .2), .12, coat=1, c2=(.04, .32, .33), scale=3), [(0, 0), (.13, 0), (.15, .03), (.24, .2), (.27, .36), (.22, .52), (.11, .66), (.09, .76), (.12, .84), (.11, .845), (.08, .77), (.09, .67), (0, .5)], n=96)
+def lamp(): lathe(GOLD(), [(0, 0), (.2, 0), (.2, .03), (.06, .06)] + curve([(.03, .1), (.07, .2), (.09, .3), (.06, .42), (.02, .5)]) + [(.02, .62), (0, .62)]); lathe(mat('shade', (.95, .82, .6), .9, emit=.9, bump=.2, scale=300), [(.3, .52), (.19, .88), (.187, .88), (.297, .52)]); [torus(GOLD(), r, .006, (0, 0, z)) for r, z in ((.3, .52), (.19, .88))]
 def tin(c): b = mat('can' + str(c[0]), c, .4, .3); lathe(b, [(0, 0), (.17, 0), (.18, .02), (.18, .6), (.15, .64), (0, .65)]); lathe(WHITE(), [(.182, .2), (.182, .26)]); rod(STEEL(), .06, .12, (0, 0, .71)); box(STEEL(), (.05, .1, .02), (0, -.06, .77), .006); box(STEEL(), (.05, .02, .4), (0, -.2, .57), .006, (-.08, 0, 0)); torus(STEEL(), .06, .009, (.12, 0, .75), (PI / 2, 0, 0))
 
 
@@ -248,7 +258,7 @@ WR = '/home/runner/workspace/.config/blender/4.2/extensions/.user/user_default/m
 ARMS = os.path.join(HERE, '..', '..', 'assets', 'models', 'arms')
 
 
-def worn(d, part=None, tint=None, rough=.85):
+def worn(d, part=None, tint=None, rough=.85, cut=None):
     """a garment off the wardrobe's own model, on nobody. part: 'top' | 'low' of a whole outfit, 'shoe' leaves the sock out"""
     f = os.path.join(WR, d); obj = next(x for x in os.listdir(f) if x.endswith('.obj')); before = set(bpy.data.objects); bpy.ops.wm.obj_import(filepath=os.path.join(f, obj)); o = (set(bpy.data.objects) - before).pop()
     pics = [x for x in os.listdir(f) if x.lower().endswith(('.png', '.jpg'))]; dif = next((x for x in pics if 'diffuse' in x.lower()), None) or next(x for x in pics if 'norm' not in x.lower() and '_ao' not in x.lower() and 'bump' not in x.lower()); nrm = next((x for x in pics if 'norm' in x.lower()), None)
@@ -268,10 +278,29 @@ def worn(d, part=None, tint=None, rough=.85):
                     if c not in seen: seen.add(c); st.append(c)
             hi = max(a.co.y for a in isl); lo = min(a.co.y for a in isl); print('ISL', d, len(isl), round(lo, 2), round(hi, 2), flush=True)
             if (part == 'top') != (hi > 3.2) if part != 'shoe' else hi > -6.6: kill += isl
-        bmesh.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(o.data); bm.free()
+        bmesh.ops.delete(bm, geom=kill, context='VERTS')
+        if part == 'shoe':   # the pair side by side
+            near = min(abs(v.co.x) for v in bm.verts)
+            for v in bm.verts: v.co.x -= math.copysign(near - .06, v.co.x)
+        if cut is not None: bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < cut], context='FACES')
+        bm.to_mesh(o.data); bm.free()
     o.data.materials.clear(); o.data.materials.append(m)
     for p in o.data.polygons: p.use_smooth = True; p.material_index = 0
     q = o.modifiers.new('s', 'SUBSURF'); q.levels = q.render_levels = 1; return o
+
+
+def kicks(leather, sole=(.8, .79, .76), rough=.5):
+    """the city's own sneaker (make-sneakers.mjs), a pair, one turned a little"""
+    f = os.path.join(HERE, '..', '..', 'scratch', 'office-look3'); before = set(bpy.data.objects); bpy.ops.wm.obj_import(filepath=os.path.join(f, 'out', 'sneakers.obj')); o = (set(bpy.data.objects) - before).pop()
+    m = bpy.data.materials.new('kick'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; b = N['Principled BSDF']; b.inputs['Roughness'].default_value = rough
+    t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.abspath(os.path.join(f, 'assets', 'sim', 'wear', 'sneakers.jpg'))); q = N.new('ShaderNodeTexImage'); q.image = bpy.data.images.load(os.path.abspath(os.path.join(f, 'assets', 'sim', 'wear', 'sneakers_n.jpg'))); q.image.colorspace_settings.name = 'Non-Color'; w = N.new('ShaderNodeNormalMap'); L.new(q.outputs[0], w.inputs[1]); L.new(w.outputs[0], b.inputs['Normal'])
+    c = N.new('ShaderNodeTexCoord'); sp = N.new('ShaderNodeSeparateXYZ'); L.new(c.outputs['UV'], sp.inputs[0]); g = N.new('ShaderNodeMath'); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = .292; L.new(sp.outputs[1], g.inputs[0])
+    pick = N.new('ShaderNodeMix'); pick.data_type = 'RGBA'; pick.inputs[6].default_value = (*sole, 1); pick.inputs[7].default_value = (*leather, 1); L.new(g.outputs[0], pick.inputs[0]); mul = N.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1; L.new(pick.outputs[2], mul.inputs[6]); L.new(t.outputs[0], mul.inputs[7]); L.new(mul.outputs[2], b.inputs['Base Color'])
+    o.data.materials.clear(); o.data.materials.append(m)
+    near = min(abs(v.co.x) for v in o.data.vertices)
+    for v in o.data.vertices: v.co.x -= math.copysign(near - .012, v.co.x)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
 
 
 def arm(n):
@@ -284,8 +313,8 @@ G = {'crowns': (lambda: book((.16, .015, .03), 'CROWNS|A HISTORY', 1), (.35, -1,
      'robot': (robot, (.5, -1, .3)), 'blocks': (blocks, (.4, -1, .45)), 'teddy': (teddy, (.35, -1, .25)), 'game': (game, (.4, -1, 1.1)), 'cologne': (cologne, (.45, -1, .3)), 'holdall': (lambda: bag(LEA(), mat('leatherd', (.07, .025, .012), .4, coat=.2)), (.4, -1, .4)), 'duffel': (lambda: bag(mat('nylb', (.02, .022, .024), .8, bump=.4, scale=420), RUB(), (1.1, .46, .46)), (.4, -1, .4)), 'backpack': (backpack, (.4, -1, .3)), 'cushions': (cushions, (.2, -1, .35)), 'lamp': (lamp, (.3, -1, .25)), 'vase': (vase, (.3, -1, .3)),
      'cap': (cap, (.6, -1, .4)), 'glove': (glove, (.1, -.4, 1.4)), 'balls': (lambda: golf('balls'), (.3, -1, .5)), 'driver': (lambda: golf('driver'), (-.4, -1, .3)), 'irons': (lambda: golf('irons'), (.2, -1, .15)), 'standbag': (lambda: golf('bag'), (.7, -1, .3)), 'overcoat': (lambda: coat((.42, .24, .1)), (.35, -1, 1.2)), 'cash': (cash, (.5, -1, .7)), 'jewels': (jewels, (.2, -.8, 1)), 'cigarettes': (cigs, (.5, -1, .3)), 'cigars': (cigars, (.45, -1, .6)), 'weed': (lambda: zipbag(mat('bud', (.1, .2, .04), .95, bump=1, scale=40, c2=(.25, .3, .08)), 'bud'), (.15, -.6, 1.4)), 'powder': (lambda: zipbag(mat('pow', (.9, .9, .88), .95), 'powder'), (.15, -.6, 1.4)), 'shards': (lambda: zipbag(mat('shd', (.65, .85, .95), .05, trans=.5), 'shard'), (.15, -.6, 1.4)), 'mushrooms': (lambda: zipbag(mat('capm', (.45, .25, .1), .8, c2=(.6, .4, .2), scale=6), 'cap'), (.15, -.6, 1.4)), 'pills': (pills, (.4, -1, .5)), 'tabs': (tabs, (.25, -.7, 1.4)),
      'medkit': (medkit, (.45, -1, .35)), 'vest': (vest, (.35, -1, .2)), 'mask': (skimask, (.35, -1, .12)), 'smoke': (lambda: tin((.2, .24, .16)), (.5, -1, .35)), 'flash': (lambda: tin((.35, .36, .38)), (.5, -1, .35)),
-     'jacket': (lambda: worn('male_casualsuit05', 'top'), (.35, -1, .08)), 'jeans': (lambda: worn('male_casualsuit03', 'low'), (.35, -1, .05)), 'knit': (lambda: worn('toigo_fisherman_sweater'), (.3, -1, .08)), 'polo': (lambda: worn('namuhekam_male_polo_shirt'), (.3, -1, .08)), 'shirt': (lambda: worn('male_casualsuit01', 'top'), (.3, -1, .08)), 'dress': (lambda: worn('toigo_halter_dress_midi'), (.3, -1, .06)),
-     'sneakers': (lambda: worn('shoes05', 'shoe'), (.8, -1, .6)), 'hightops': (lambda: worn('shoes02', 'shoe', (1.5, .5, .4)), (.8, -1, .6)), 'runners': (lambda: worn('shoes05', 'shoe', (.75, .52, .33)), (.8, -1, .6))}
+     'jacket': (lambda: worn('male_casualsuit05', 'top'), (.35, -1, .08)), 'jeans': (lambda: worn('male_casualsuit03', 'low'), (.35, -1, .05)), 'knit': (lambda: worn('toigo_fisherman_sweater'), (.3, -1, .08)), 'polo': (lambda: worn('namuhekam_male_polo_shirt'), (.3, -1, .08)), 'shirt': (lambda: worn('male_casualsuit01', 'top', cut=1.75), (.3, -1, .08)), 'dress': (lambda: worn('toigo_halter_dress_midi'), (.3, -1, .06)),
+     'sneakers': (lambda: kicks((.82, .81, .78)), (1, -.8, .75)), 'hightops': (lambda: kicks((.5, .03, .03)), (1, -.8, .75)), 'runners': (lambda: kicks((.42, .25, .13), rough=.95), (1, -.8, .75))}
 G.update({k: (lambda k=k: arm(k), (1, -.35, .3)) for k in ('g_vesper', 'g_stagg', 'g_sheriff', 'g_wasp', 'g_porter', 'g_ranger', 'g_longview', 'm_bat', 'm_crowbar', 'm_torch')})
 
 
@@ -294,7 +323,7 @@ def light(k, loc, e, size, c=(1, 1, 1)):
 
 
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 85
-KEEP = {cam, light('k', (-2.2, -2.6, 3.4), 190, 1.6, (1, .95, .88)), light('f', (3, -2, 1.2), 60, 2.4, (.8, .9, 1)), light('r', (1.2, 3, 2.4), 170, 1.2, (.9, .95, 1))}
+KEEP = {cam, light('k', (-2.2, -2.6, 3.4), 92, 1.4, (1, .95, .88)), light('f', (3, -2, 1.2), 22, 2.4, (.8, .9, 1)), light('r', (1.2, 3, 2.4), 105, 1.2, (.9, .95, 1))}
 for n, (f, d) in G.items():
     if A and n not in A: continue
     try: f()

@@ -1,5 +1,5 @@
 // He reads for real: an open book in both hands, his head down to it, a page turned now and then, until he moves or the sitting is over (things.js read()).
-import * as THREE from 'three';import {gripHand,openHands,bonesOf} from './contact.js';
+import * as THREE from 'three';import {layHand,openHands,bonesOf} from './contact.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),ss=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);},COVER={'Crowns, a history':'#5b1f24','The Long Road':'#2f4a3c','Night City, a thriller':'#1c2436'};
 // one side of the open book: the block of pages, bowed from the gutter
 function side(s,mat){const W=.135,H=.205,n=10,P=[],U=[],I=[];for(let i=0;i<=n;i++){const u=i/n,x=s*u*W,y=.018*Math.sin(Math.min(1,u*1.5)*Math.PI*.62)*(1-u*.35);for(const z of [-H/2,H/2]){P.push(x,y+.004,z);U.push(s>0?u:1-u,z>0?0:1);}}for(let i=0;i<n;i++){const a=i*2;s>0?I.push(a,a+1,a+2,a+1,a+3,a+2):I.push(a,a+2,a+1,a+1,a+2,a+3);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return new THREE.Mesh(g,mat);}
@@ -16,8 +16,9 @@ export class Reading{
     const c=this.t%3.1,k=ss(2.3,3.0,c);this.leaf.rotation.z=k*Math.PI;this.leaf.visible=c>2.3&&c<3.02;
     // each hand on its own side of the open book: the palm to the cover, fingers under it, thumb over the page; the right one leaves to turn a leaf
     const Q=this.g.quaternion,up=V(0,0,-1).applyQuaternion(Q),nrm=V(0,1,0).applyQuaternion(Q),wide=V(1,0,0).applyQuaternion(Q);
-    for(const [sd,s] of [['l',-1],['r',1]]){const to=at.clone().addScaledVector(wide,s*.142).addScaledVector(up,-.035).addScaledVector(nrm,-.006);if(sd==='r'&&c>2.2){const q=Math.sin(Math.min(1,(c-2.2)/.9)*Math.PI);to.addScaledVector(wide,-q*.13).addScaledVector(nrm,q*.06);}
-      gripHand(f,to,up,nrm,sd);}
+    for(const [sd,s] of [['l',-1],['r',1]]){const to=at.clone().addScaledVector(wide,s*.088).addScaledVector(up,-.045).addScaledVector(nrm,-.019),al=up.clone().multiplyScalar(.86).addScaledVector(wide,-s*.5),out=nrm.clone();let c1=.16;
+      if(sd==='r'&&c>2.1){const q=Math.sin(Math.min(1,(c-2.1)/1.0)*Math.PI);to.addScaledVector(wide,.07*q-.16*q*Math.max(0,(c-2.45)/.65)).addScaledVector(nrm,q*.075);out.addScaledVector(wide,-1.5*q);c1=.16+.5*q;}
+      layHand(f,to,al,out,sd,c1);}
     b.Head.rotateX&&this.nod(b.Head,f,.42*e);}
   // his head tips down to the page, about his own left-right line whatever way the bone's own lines run
   nod(head,f,a){const q=head.parent.getWorldQuaternion(new THREE.Quaternion()),ax=V(1,0,0).applyQuaternion(f.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(q.invert());head.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax.normalize(),a));}

@@ -98,12 +98,13 @@ export function freeSimRoot(root){for(const o of root.userData.owned||[]){[].con
 export const needs=spec=>[...new Set([spec.base,spec.face,spec.hair!=='none'?spec.hair:null,...(spec.layers||[]).map(l=>l.from)].filter(Boolean))];
 
 // how high the clips carry the hips (the library's own skeleton)
-const hipOf=anims=>{const c=(anims||[]).find(a=>/Idle_Loop/.test(a.name)),t=c&&c.tracks.find(t=>/pelvis\.position/.test(t.name));if(!t)return .9;const v=t.values;return Math.max(Math.abs(v[0]),Math.abs(v[1]),Math.abs(v[2]));};
+const hipOf=anims=>{const A=anims||[],c=A.find(a=>/(^|\|)Idle_Loop$/.test(a.name))||A.find(a=>/(^|\|)(Sword_)?Idle$/.test(a.name)),t=c&&c.tracks.find(t=>/pelvis\.position/.test(t.name));if(!t)return .9;const v=t.values;return Math.max(Math.abs(v[0]),Math.abs(v[1]),Math.abs(v[2]));};
 export class SimBody extends RiggedBody{
   constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.spec=s;}
   // one of the new people (human.js): their own skeleton, skin and clothes, and the soft parts that follow through
-  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),last=new THREE.Vector3(NaN);
-    m.mixer.update=dt=>{const r=up(dt);if(!pel.position.equals(last)){const k=h.hip/p0;pel.position.multiplyScalar(k);last.copy(pel.position);}return r;};return m;}
+  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
+    // the clip's own hips are kept apart: a mixer leaves the bone alone while its value stands still, so the last scaled place must never be scaled again (2026-12-26: he rose off the ground in a fight)
+    m.mixer.update=dt=>{pel.position.copy(raw);const r=up(dt);raw.copy(pel.position);pel.position.multiplyScalar(h.hip/p0);return r;};return m;}
   _tick(m,dt){super._tick(m,dt);if(m.human)m.human.tick(dt);}
   _maps(on){if(!this.spec.look)super._maps(on);}
   _dropHi(){if(!this.spec.look)return super._dropHi();if(this.activeKey==='hi'&&this.models.lod)this._show('lod');const h=this.models.hi;if(h){try{h.mixer.stopAllAction();}catch(e){}delete this.models.hi;h.human.dispose();}}
@@ -116,8 +117,8 @@ export class SimBody extends RiggedBody{
   // Legs longer or shorter: the clips key the hip height from the library's mannequin, so it is scaled by the legs right after
   // the mixer writes it (before the relaxed stand, which then sets the feet on the floor as for any body). Walking, jogging and
   // sitting keep the feet on the floor the same way.
-  _hips(m){const pel=m.root.getObjectByName('pelvis');if(!pel)return;const up=m.mixer.update.bind(m.mixer),last=new THREE.Vector3(NaN);
-    m.mixer.update=(dt)=>{const r=up(dt);const L=legsOf(this.spec);if(L!==1&&!pel.position.equals(last)){pel.position.multiplyScalar(L);last.copy(pel.position);}return r;};}
+  _hips(m){const pel=m.root.getObjectByName('pelvis');if(!pel)return;const up=m.mixer.update.bind(m.mixer),raw=pel.position.clone();
+    m.mixer.update=(dt)=>{pel.position.copy(raw);const r=up(dt);raw.copy(pel.position);const L=legsOf(this.spec);if(L!==1)pel.position.multiplyScalar(L);return r;};}
   // sliders and colours: live on every model already built (a new base / face / hair / layer needs a fresh SimBody)
   update(spec){const s=normalizeSpec(spec);if(!s)return;this.spec=s;for(const m of Object.values(this.models))if(m.human)this._freshen(m.human,s);else applyShape(m.root,s);}
   _freshen(h,s){const was=h.look,now={...dressed(s.look,s.shape,this.outfit),adult:!s.child};h.look=now;if(JSON.stringify(was.shape)!==JSON.stringify(now.shape))h.reshape(now.shape);h.colour();if(JSON.stringify([was.clothes,was.hair])!==JSON.stringify([now.clothes,now.hair]))h.dress().then(()=>h.softPlaces());else h.softPlaces();}
