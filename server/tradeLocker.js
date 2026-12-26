@@ -578,7 +578,8 @@ async function tlPlaceOrder({ symbol = 'XAUUSD', side, qty = MAX_QTY, stopLoss, 
     if (!lots) throw Object.assign(new Error(tooWideText(symbol, dist)), { goldTooWide: true, tooWide: true });
     if (lots !== q) { sizedFrom = q; body.qty = lots; }
   }
-  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body });
+  // `sent`: it left for the broker, so an error here can still mean the order is in (everything thrown above this line never left).
+  const j = await api(`/trade/accounts/${session.accountId}/orders`, { method: 'POST', body }).catch((e) => { tlBustPositions(); throw Object.assign(e, { sent: true }); });
   tlBustPositions();
   if (widenedFrom != null) console.log(`tradelocker: ${symbol} ${side} stop ${widenedFrom} widened to ${stopLoss} (main stop rule)`);
   if (sizedFrom != null) console.log(`tradelocker: ${symbol} ${side} sized ${sizedFrom} → ${body.qty} lot (stop ${Math.abs(entry - Number(stopLoss)).toFixed(2)} away, $${maxLossFor(symbol)} limit)`);

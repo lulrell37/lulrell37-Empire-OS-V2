@@ -29,6 +29,7 @@ const fresh = async (over = {}) => {
   await paper.seed();
 };
 const run = async (from, to, { fast = true, main = true } = {}) => { let r; for (let t = at(from, 0); t <= at(to, 0); t += 5 * M) { if (fast) { B.to(t + 7e3); r = await paper.tick(); } if (main) { B.to(t + 20e3); await auto.tick(); } } return r; };
+const settle = async () => { await paper.manage(); for (let i = 0; i < 60; i++) await new Promise(setImmediate); }; // the looks, then the reports going out
 const start = () => paper.tag('PAPER_TEST_START', { persona: 'ara' });
 const T = []; const test = (n, f) => T.push([n, f]);
 
@@ -187,11 +188,11 @@ test('the count, the verdict and the early stop follow A.T.L.A.S.\'s lines', asy
   assert.strictEqual(paper.verdict(c({ net: 60, best: 40 })).v, 'PASS'); assert.strictEqual(paper.verdict(c({ net: 60, best: 80 })).v, 'NOT ENOUGH');
   assert.strictEqual(paper.verdict(c({ net: -20 })).v, 'NOT ENOUGH'); assert.strictEqual(paper.verdict(c({ net: -150 })).v, 'FAIL'); assert.strictEqual(paper.verdict(c({ net: 60, best: 10, avgCost: 2.4 })).v, 'FAIL');
   const put = (i, net, more = {}) => B.rows.set(`trades|x${i}`, { persona: 'talon', symbol: 'NAS100', side: 'buy', setup: 'strat:noise_band', status: 'closed', cost_state: 'measured', net_pl: net, realized_pl: net, fees: 0.1, spread_usd: 0.2, qty: 0.02, opened_at: at('9:00') + i * 1000, closed_at: at('9:00') + i * 1000, ...more });
-  await fresh(); await start(); for (let i = 1; i <= 9; i++) put(i, 5); await paper.report(); assert.strictEqual(B.notes.length, 0, 'quiet until 10');
-  put(10, -3); put(11, 9000, { cost_state: 'left out', left_out: 'x', bad_fill: true }); await paper.report(); await paper.report();
+  await fresh(); await start(); for (let i = 1; i <= 9; i++) put(i, 5); await settle(); assert.strictEqual(B.notes.length, 0, 'quiet until 10');
+  put(10, -3); put(11, 9000, { cost_state: 'left out', left_out: 'x', bad_fill: true }); await settle(); await settle();
   assert.strictEqual(B.notes.length, 1, 'once'); assert(/10 of 30/.test(B.notes[0]) && /\+\$42\.00 after costs/.test(B.notes[0]), B.notes[0]);
-  for (let i = 12; i <= 31; i++) put(i, 2); await paper.report(); assert(/Verdict.*PASS/.test(B.notes[1])); assert.strictEqual((await paper.load()).status, 'running', 'stays on demo after a pass');
-  for (let i = 40; i < 60; i++) put(i, -30); await paper.report(); assert.strictEqual((await paper.load()).status, 'failed'); assert(/stopped the .* test early/.test(B.notes[B.notes.length - 1]));
+  for (let i = 12; i <= 31; i++) put(i, 2); await settle(); assert(/Verdict.*PASS/.test(B.notes[1])); assert.strictEqual((await paper.load()).status, 'running', 'stays on demo after a pass');
+  for (let i = 40; i < 60; i++) put(i, -30); await settle(); assert.strictEqual((await paper.load()).status, 'failed'); assert(/stopped the .* test early/.test(B.notes[B.notes.length - 1]));
   assert(/test failed/.test(await sw.blocked('NAS100', { strategy: 'noise_band' }))); assert(await sw.blocked('XAUUSD'), 'and the old playbook does not take over by itself');
 });
 test('old trades and other strategies never count toward the 30', async () => {
@@ -221,9 +222,9 @@ test('a price 10% off is never traded or counted', async () => {
 // --- found by the review of 2026-12-26 ---
 const his = (o) => { B.orders.push({ id: 'hisO', side: 'buy', type: 'market', status: 'Filled', qty: 0.02, filledQty: 0.02, avgPrice: 20100, position: 'hisP', at: B.now, ...o }); B.positions.push({ id: 'hisP', side: 'buy', qty: (o && o.qty) || 0.02, px: 20100, sl: null, at: B.now }); };
 test('his own Nasdaq position opened in the same minute is never taken for T.A.L.O.N.\'s, touched or counted', async () => {
-  for (const how of ['refused', 'bigger, no answer', 'before, no answer']) {
+  for (const how of ['refused', 'bigger, no answer', 'before, no answer', 'same size, no stop, no answer', 'smaller, his own stop, no answer']) {
     await fresh(); await start(); let done = false;
-    B.fail.http = (m, p) => { if (m === 'POST' && /\/orders$/.test(p) && !done) { done = true; const now = B.now; if (how === 'before, no answer') B.now -= 40e3; his(how === 'bigger, no answer' ? { qty: 0.1, filledQty: 0.1 } : {}); B.now = now; if (how === 'refused') { B.fail.reject = 'Not enough margin'; return null; } return 'fetch failed'; } return null; };
+    B.fail.http = (m, p) => { if (m === 'POST' && /\/orders$/.test(p) && !done) { done = true; const now = B.now; if (how === 'before, no answer') B.now -= 40e3; his(how.startsWith('bigger') ? { qty: 0.1, filledQty: 0.1 } : how.startsWith('smaller') ? { qty: 0.01, filledQty: 0.01, sl: 19700 } : {}); B.now = now; if (how === 'refused') { B.fail.reject = 'Not enough margin'; return null; } return 'fetch failed'; } return null; };
     await run('9:30', '16:15');
     assert.strictEqual(B.trades().length, 0, how); const p = B.positions.find((x) => x.id === 'hisP'); assert(p && p.sl == null, `${how}: still open, no stop put on it`);
   }
@@ -278,8 +279,30 @@ test('server down from the entry to the next morning: closed at once, and left o
 });
 test('a report that could not be sent goes out later, once', async () => {
   await fresh(); await start(); for (let i = 1; i <= 10; i++) B.rows.set(`trades|x${i}`, { persona: 'talon', setup: 'strat:noise_band', status: 'closed', cost_state: 'measured', net_pl: 5, qty: 0.02, opened_at: at('9:00') + i });
-  const T2 = require('../telegram'), b = T2.botFor(), ok = b.sendMessage; b.sendMessage = async () => { throw new Error('telegram down'); }; await paper.report(); assert.strictEqual(B.notes.length, 0);
-  b.sendMessage = ok; await paper.manage(); await paper.manage(); assert.strictEqual(B.notes.filter((n) => /10 of 30/.test(n)).length, 1);
+  const T2 = require('../telegram'), b = T2.botFor(), ok = b.sendMessage; b.sendMessage = async () => { throw new Error('telegram down'); }; await settle(); assert.strictEqual(B.notes.length, 0);
+  b.sendMessage = ok; await settle(); assert.strictEqual(B.notes.length, 0, 'not hammered: 30 minutes'); B.now += 31 * M; await settle(); await settle(); assert.strictEqual(B.notes.filter((n) => /10 of 30/.test(n)).length, 1);
+});
+test('a report stuck in Telegram never holds up the 3:55 exit or the loop', async () => {
+  await fresh(); await start(); await run('9:30', '15:50'); const s = await paper.load(); s.outbox = [{ text: 'stuck', tries: 0, next: 0 }]; B.set('talon_paper_test', s);
+  const b = require('../telegram').botFor(), ok = b.sendMessage; b.sendMessage = () => new Promise(() => {}); const imm = global.setTimeout; global.setTimeout = (fn, ms, ...x) => (ms > 100e3 ? setImmediate(() => {}) : imm(fn, ms, ...x));
+  try { B.to(at('15:55')); await paper.tick(); assert.strictEqual(B.positions.length, 0, 'out at 3:55'); B.to(at('15:55', 20)); assert(!/already running/.test((await auto.tick()).skipped)); } finally { b.sendMessage = ok; global.setTimeout = imm; }
+});
+test('one empty answer about positions does not lose an open trade', async () => {
+  await fresh(); await start(); await run('9:30', '13:00'); const p = B.positions[0]; B.hidden.add(p.id); B.to(at('13:05', 20)); await auto.tick(); assert.strictEqual(B.trades()[0].status, 'closed'); B.hidden.clear();
+  await run('13:10', '16:05'); assert.strictEqual(B.log.filter((x) => x.open).length, 1); assert.strictEqual(B.positions.length, 0); assert.strictEqual(B.trades()[0].cost_state, 'measured', B.trades()[0].left_out);
+});
+test('the broker refuses the 3:55 close and he closes it by hand: his close, left out', async () => {
+  await fresh(); await start(); await run('9:30', '15:50'); B.fail.close = 'busy'; await run('15:55', '15:55'); B.fail.close = null; B.now += 60e3; B.close(B.positions[0], B.bid() + 40); await run('16:00', '16:15');
+  assert.strictEqual(B.trades()[0].cost_state, 'left out');
+});
+test('a database blip before the order leaves is not an order that got lost', async () => {
+  await fresh(); await start(); let n = 0; B.fail.db = (sql) => /trade_creds/.test(sql) && B.get('talon_paper_slot') && JSON.parse(B.get('talon_paper_slot')).sent && n++ < 1; await run('9:30', '16:05');
+  assert(!B.notes.some((x) => /talon-paper-lost/.test(x))); assert.strictEqual(B.log.filter((x) => x.open).length, 1, 'the next candle can still trade');
+});
+test('a plain yes to "end the test?" ends it: the judge sees the question', async () => {
+  await fresh(); await start(); const I = require('../intentJudge'); let seen = ''; I._setAsk(async (_s, u) => { seen = u; return /end the test\?/i.test(u) ? 'YES' : 'NO'; });
+  assert(/not ended/.test(await paper.tag('PAPER_TEST_END', { asked: 'yes', persona: 'ara', context: 'A.R.A.: want some lunch?' }))); I._clear();
+  assert(/✓ ended/.test(await paper.tag('PAPER_TEST_END', { asked: 'yes', persona: 'ara', context: 'A.R.A.: Should I end the test?' })), seen);
 });
 test('impossible prices stay out of the 9 PM recap too', async () => {
   await fresh(); const day = new Date(); B.rows.set('trades|b', { persona: 'talon', symbol: 'XAUUSD', side: 'sell', status: 'closed', outcome: 'loss', realized_pl: -3620, bad_fill: true, opened_at: +day - 1000, closed_at: +day });

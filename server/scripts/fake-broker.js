@@ -77,12 +77,12 @@ function install({ bars, spread = 1, slip = 0, feePerLot = 0, contract = 10, bal
     if (p === '/trade/history') return ok({ barDetails: agg(RES[q.resolution], Math.max(Number(q.from), B.historyFrom), Math.min(Number(q.to), B.now)) });
     if (/\/state$/.test(p)) return ok({ accountDetailsData: [B.balance] });
     if (/\/positions$/.test(p)) return ok({ positions: B.positions.filter((x) => !B.hidden.has(x.id)).map((x) => [x.id, x.inst || id, 1, x.side, x.qty, x.px, x.sl == null ? null : `s${x.id}`, null, x.at, (bid() - x.px) * (x.side === 'buy' ? 1 : -1) * x.qty * contract]) });
-    if (/\/ordersHistory$/.test(p)) return ok({ ordersHistory: B.orders.filter((o) => !B.hidden.has(o.id)).map((o) => [o.id, o.inst || id, 1, o.type, o.side, o.status, o.qty, o.filledQty, o.avgPrice, 0, 0, 'IOC', 0, o.position, null, null, null, null, null, o.at, o.at]) });
+    if (/\/ordersHistory$/.test(p)) return ok({ ordersHistory: B.orders.filter((o) => !B.hidden.has(o.id)).map((o) => [o.id, o.inst || id, 1, o.type, o.side, o.status, o.qty, o.filledQty, o.avgPrice, 0, 0, 'IOC', 0, o.position, o.sl ?? null, null, null, null, null, o.at, o.at]) });
     if (/\/trade\/orders\//.test(p) && m === 'DELETE') return ok({});
     if (/\/orders$/.test(p) && m === 'GET') return ok({ orders: [] });
     if (/\/orders$/.test(p) && m === 'POST') {
       if (B.fail.reject) return bad(B.fail.reject);
-      const o = { id: `o${B.seq++}`, side: body.side, type: 'market', qty: body.qty, position: `p${B.seq++}`, at: B.now, status: 'Filled', filledQty: body.qty };
+      const o = { id: `o${B.seq++}`, side: body.side, type: 'market', qty: body.qty, position: `p${B.seq++}`, at: B.now, status: 'Filled', filledQty: body.qty, sl: body.stopLoss };
       const px = body.side === 'buy' ? bid() + spread + slip : bid() - slip;
       o.avgPrice = px; B.orders.push(o); B.balance -= (feePerLot * body.qty) / 2;
       B.positions.push({ id: o.position, side: body.side, qty: body.qty, px, sl: body.stopLoss, tp: body.takeProfit, at: B.now });

@@ -225,7 +225,7 @@ async function enter(s) {
     if (e.halted || e.tooWide) { await d().setSetting(SLOT, JSON.stringify(base)); return { why: e.message }; }
     // No answer is not a refusal: then look for the order. A clear refusal is final, and nothing is looked for (a position
     // Mr. Burrus opened himself in that minute must never be taken for this one).
-    if (/fetch failed|timeout|timed out|aborted|ECONN|socket|network|non-JSON|\b50[0-9]\b|internal|gateway|unavailable/i.test(e.message)) {
+    if (e.sent && /fetch failed|timeout|timed out|aborted|ECONN|socket|network|non-JSON|\b50[0-9]\b|internal|gateway|unavailable/i.test(e.message)) {
       await d().wait(3000);
       const got = await adopt(intent).catch((x) => { console.error(`talon paper failed: looking for the order: ${x.message}`); return null; });
       if (got) return { entered: true, recovered: true };
@@ -267,8 +267,18 @@ async function adopt(slot) {
   const inst = await tl.tlInstrument(MARKET), known = new Set(all.map((t) => String(t.order_id)));
   // Same side, no bigger than what he sent, made right after he sent it, and with his stop when the broker shows one.
   const hit = (await tl.tlOrdersHistory()).filter((r) => String(r.tradableInstrumentId) === String(inst.id) && r.side === sent.row.side && /market/i.test(String(r.type || 'market'))
-    && !known.has(String(r.id)) && Number(r.filledQty) > 0 && Number(r.filledQty) <= sent.row.qty + 1e-9 && rowTime(r) - sent.at > -5e3 && rowTime(r) - sent.at < 60e3
-    && !(Number(r.stopLoss) > 0 && Math.abs(Number(r.stopLoss) - sent.row.stopLoss) > sent.row.stopLoss * 5e-4));
+    && !known.has(String(r.id)) && Number(r.filledQty) > 0 && Number(r.filledQty) <= sent.row.qty + 1e-9 && rowTime(r) - sent.at > -5e3 && rowTime(r) - sent.at < 60e3);
+  // Every order of his carries his stop. One without it, or with another, is not his, however well the rest fits.
+  if (hit.length) {
+    const [positions, resting] = [await tl.tlPositions(), await tl.tlOrders().catch(() => [])];
+    const stopOf = (r) => {
+      if (Number(r.stopLoss) > 0) return Number(r.stopLoss);
+      const p = positions.find((x) => String(x.id) === String(r.position ?? r.positionId ?? r.positionID ?? '')), o = p && p.stopLossId && resting.find((x) => String(x.id) === String(p.stopLossId));
+      return o ? Number(o.stopPrice) || Number(o.price) || 0 : 0;
+    };
+    const ok = hit.filter((r) => Math.abs(stopOf(r) - sent.row.stopLoss) <= sent.row.stopLoss * 5e-4);
+    hit.splice(0, hit.length, ...ok);
+  }
   if (hit.length === 1) { await book(slot, { orderId: hit[0].id, qty: num(hit[0].filledQty) }); return true; }
   if (hit.length > 1) console.error(`talon paper failed: ${hit.length} orders could be the one sent at ${when(sent.at)}; not guessing`);
   // He keeps looking and takes no other trade that day; Mr. Burrus hears once. The next day it is over.
@@ -282,11 +292,15 @@ async function adopt(slot) {
 
 // --- open and finished trades, on every tick whatever is switched off ------------------------------------------------------
 async function manageNow() {
-  const { tl } = d();
-  await report();
+  try { await manageTrades(); }
+  finally { await judge().catch((e) => console.error(`talon paper failed: the count: ${e.message}`)); report().catch((e) => console.error(`talon paper failed: report to him: ${e.message}`)); } // never waited for: a slow Telegram must not hold up an exit
+}
+async function manageTrades() {
+  const { tl, journal } = d();
   const slot = parse(await d().getSetting(SLOT, '{}'), {});
   const list = await mine(), now = d().now();
-  const open = list.filter((t) => t.status === 'open'), lost = list.filter((t) => t.status === 'unknown' && !t.given_up);
+  let open = list.filter((t) => t.status === 'open');
+  const lost = list.filter((t) => t.status === 'unknown' && !t.given_up);
   const unpriced = list.filter((t) => t.status === 'closed' && !t.cost_state);
   if ((await tl.tlActiveEnv().catch(() => null)) === 'live') { // its trades are on demo and can't be reached from the live account
     for (const t of (await d().rows('trades')).filter((x) => x.persona === 'talon' && isMine(x) && x.status === 'open' && !x.parked_told)) {
@@ -300,13 +314,21 @@ async function manageNow() {
   if (tl.tlStatus().env !== 'demo') return; // its trades are on demo: nothing to see from the live account
   await tl.tlContractSize(MARKET).catch(() => 0); // the journal's P/L needs it, and a restart forgets it
   if (slot.sent) await adopt(slot);
+  // Booked as closed with no exit price while the broker still lists it (one empty answer from the broker does that): it is open.
+  const blind = unpriced.filter((t) => t.position_id && num(t.exit_price) == null);
+  if (blind.length) {
+    const ids = new Set((await tl.tlPositions()).map((p) => String(p.id)));
+    for (const t of blind.filter((x) => ids.has(String(x.position_id)))) {
+      open = [...open, await journal.patchTrade(t.sync_id, { status: 'open', closed_at: null, outcome: null, realized_pl: null, r_multiple: null, closed_by: null, misses: 0 })];
+      console.log(`talon paper: #${t.position_id} was booked closed but is still open at the broker; open again`);
+    }
+  }
   for (const t of lost) await revive(t).catch((e) => console.error(`talon paper failed: matching ${t.sync_id}: ${e.message}`));
   for (const t of open) await timeExit(t).catch(async (e) => {
     console.error(`talon paper failed: 3:55 exit: ${e.message}`);
     await d().tell('talon-paper-exit', `⚠️ T.A.L.O.N. couldn't close his demo Nasdaq ${t.side} at 3:55 PM (${String(e.message).slice(0, 160)}). Its stop is still on; he keeps trying every 5 minutes.`);
   });
   for (const t of unpriced) if (now - Number(t.closed_at) > 60e3) await price(t).catch((e) => console.error(`talon paper failed: cost of ${t.sync_id}: ${e.message}`));
-  if (unpriced.length) await report();
 }
 
 // The journal gave up on it ("never appeared"): the order's own row in the broker's history says what really happened.
@@ -340,7 +362,7 @@ async function timeExit(t) {
   await journal.patchTrade(t.sync_id, { position_id: String(id), closed_by: 'strategy', exit_quote: q ? num(t.side === 'buy' ? q.bid : q.ask) : null, late_exit: n.day !== o.day || n.min >= N.CLOSE ? 1 : null });
   try { await tl.tlClosePosition(id); }
   catch (e) { // gone anyway = the close went through without an answer, or its stop was faster; price() tells which from the fill
-    if ((await tl.tlPositions()).some((p) => String(p.id) === String(id))) throw e;
+    if ((await tl.tlPositions()).some((p) => String(p.id) === String(id))) { await journal.patchTrade(t.sync_id, { closed_by: null, exit_quote: null }); throw e; }
     return;
   }
   console.log(`talon paper: closed ${t.side} ${MARKET} #${id} at the 3:55 PM exit`);
@@ -414,7 +436,7 @@ async function judge() {
   const s = await load();
   if (!s || s.status !== 'running') return;
   const c = await counted(s);
-  const note = async (t) => { s.outbox = [...(s.outbox || []), t]; await save(s); }; // sent by report(), and again until it went out
+  const note = async (text) => { s.outbox = [...(s.outbox || []), { text, tries: 0, next: 0 }]; await save(s); }; // sent by report(), and again until it went out
   if (c.net + c.leftNet <= RULE.stopNet) {
     s.status = 'failed'; s.verdicts.push({ at: d().now(), n: c.n, v: 'STOPPED', net: c.net });
     return note(`🛑 **T.A.L.O.N. → A.R.A.: I stopped the ${NAME} test early.** It is down past $${-RULE.stopNet}, A.T.L.A.S.'s line. ${say(c)}. No new trades from me until Mr. Burrus decides what is next. It was all demo money.`);
@@ -432,15 +454,25 @@ async function judge() {
   }
   return note(text);
 }
+// His reports, outside the line above: one at a time, 3 minutes at most, a failed one again after 30 minutes as text only.
+let sending = false;
 async function report() {
-  await judge();
-  const s = await load();
-  for (const t of (s && s.outbox) || []) {
-    const ok = await Promise.resolve(d().alerts.sendFromAra(t, t, { from: 'talon', report: true })).catch((e) => { console.error(`talon paper failed: report to him: ${e.message}`); return false; });
-    if (!ok) return;
-    const now = await load(); now.outbox = now.outbox.filter((x) => x !== t); await save(now);
-  }
+  if (sending) return;
+  sending = true;
+  try {
+    for (const m of ((await load()) || {}).outbox || []) {
+      if ((m.next || 0) > d().now()) return;
+      // Written down first, so a restart or a hang in the middle waits its 30 minutes too.
+      await box((o) => o.map((x) => (x.text === m.text ? { ...x, tries: (x.tries || 0) + 1, next: d().now() + 30 * 60e3 } : x)));
+      const go = d().alerts.sendFromAra(m.text, m.text, m.tries ? { from: 'talon', alert: true } : { from: 'talon', report: true });
+      let timer; const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('Telegram took over 3 minutes')), 180e3); });
+      const ok = await Promise.race([Promise.resolve(go), late]).catch((e) => { console.error(`talon paper failed: report to him: ${e.message}`); return false; }).finally(() => clearTimeout(timer));
+      if (!ok) return;
+      await box((o) => o.filter((x) => x.text !== m.text));
+    }
+  } finally { sending = false; }
 }
+const box = (fn) => inLine(async () => { const s = await load(); if (s) { s.outbox = fn(s.outbox || []); await save(s); } });
 
 // --- what the personas see -------------------------------------------------------------------------------------------------
 async function shortLine(get = undefined) {
@@ -486,10 +518,10 @@ async function start() {
   try { await tableFor(N.et(d().now()).day); ready = 'Its price history is loaded.'; } catch (e) { ready = `One thing to watch: ${e.message}. It takes no trade until that is in.`; }
   return `PAPER_TEST: ✓ T.A.L.O.N. is ON, demo account only, trading only the ${NAME} strategy. Count: 0 of ${RULE.target}. ${ready} He looks at every 5-minute candle 9:45 AM-3 PM ET on full market days and is out by 3:55 PM; expect about 2 or 3 trades a week, so quiet days are normal.`;
 }
-async function end(asked) {
+async function end(asked, context = '') {
   const s = await load();
   if (!isActive(s)) return 'PAPER_TEST: no test is running.';
-  if (!(await require('./intentJudge').orders('paper test', asked, "end T.A.L.O.N.'s demo test of the Nasdaq strategy, so his other strategies can trade again"))) return 'PAPER_TEST: not ended. Only Mr. Burrus\'s own words end the test.';
+  if (!(await require('./intentJudge').orders('paper test', asked, "end T.A.L.O.N.'s demo test of the Nasdaq strategy, so his other strategies can trade again (a yes to being asked whether to end it counts)", { context: context ? `What was said just before (the question he is answering may be in it):\n${String(context).slice(-1500)}` : '' }))) return 'PAPER_TEST: not ended. Only Mr. Burrus\'s own words end the test.';
   s.status = 'ended'; s.endedAt = d().now(); await save(s);
   const cfg = parse(await d().getSetting('talon_strategies', '{}'), {});
   cfg[MARKET] = s.was || { base: 'playbook', windows: [] };
@@ -497,13 +529,13 @@ async function end(asked) {
   return `PAPER_TEST: ✓ ended at ${(await counted(s)).n} trades. T.A.L.O.N.'s other strategies can trade again${await d().sw.isHalted() ? ' once he is switched on' : ' from his next cycle'}. An open test trade still closes at 3:55 PM.`;
 }
 const TAGS = new Set(['PAPER_TEST', 'PAPER_TEST_START', 'PAPER_TEST_END']);
-async function tag(name, { asked = '', persona = '' } = {}) {
-  if (name === 'PAPER_TEST_START') return ['ara', 'jarvis'].includes(persona) ? start() : 'PAPER_TEST: only A.R.A. or J.A.R.V.I.S. start it. Nothing changed.';
-  if (name === 'PAPER_TEST_END') return end(asked);
+async function tag(name, { asked = '', persona = '', context = '' } = {}) {
+  if (name === 'PAPER_TEST_START') return ['ara', 'jarvis'].includes(persona) ? inLine(start) : 'PAPER_TEST: only A.R.A. or J.A.R.V.I.S. start it. Nothing changed.';
+  if (name === 'PAPER_TEST_END') return inLine(() => end(asked, context));
   return statusText();
 }
 const WHO = new Set(['ara', 'jarvis', 'atlas', 'talon']);
 const TOOLS = ` - [PAPER_TEST] — T.A.L.O.N.'s demo test of the Nasdaq noise-band strategy: where it stands of 30 trades, won and lost, net after real costs, the verdict. Read it before saying anything about how the test is going. [PAPER_TEST_START] (A.R.A., J.A.R.V.I.S.) switches him on for it, once, on Mr. Burrus's order of December 26. [PAPER_TEST_END] only on his words. While it runs nothing else of T.A.L.O.N.'s trades, and never on a live account.`;
 
 module.exports = { STRATEGY, MARKET, SETUP, NAME, RULE, TAGS, WHO, TOOLS, seed, gate, onNote, active, tick, manage, read, tableFor, wantedDays, counted, verdict, report, start, end, tag, statusText, shortLine, load, isMine,
-  _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; askedAt = 0; last = null; } };
+  _setDeps: (x) => { deps = x; }, _reset: () => { tableMem = null; askedAt = 0; last = null; sending = false; } };
