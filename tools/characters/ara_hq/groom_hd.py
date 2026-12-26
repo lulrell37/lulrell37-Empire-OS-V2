@@ -29,14 +29,14 @@ def hairs(name, root, d0, length, width, bend, col, seg=4, rough=.42, coil=0., t
     o = bpy.data.objects.new(name, m); link(o); mt = bpy.data.materials.new(name); mt.use_nodes = True; b = mt.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough; b.inputs["Specular IOR Level"].default_value = .45; m.materials.append(mt); print("PIECE", name, k, "strands"); return o
 DARK = GR.get("color", (.012, .008, .006)); x, y, z = X.T; ax = np.abs(x); face_front = y < ey + .05
 # ---- brows: a full natural man's brow (or a tidy woman's), thick inside, thinning to the tail; hairs stand up at the inner end and lie outward after
-bw = GR.get("brow", {}); H0, W0 = bw.get("height", .0172 if MALE else .0195), bw.get("thick", .0066 if MALE else .0042); roots, dirs, lens = [], [], []
+bw = GR.get("brow", {}); H0, W0 = bw.get("height", .0172 if MALE else .0195), bw.get("thick", .0070 if MALE else .0054); roots, dirs, lens = [], [], []
 for s in (1, -1):
-    ex = L["ex"]; x0, x1 = ex - er * bw.get("in", 1.35), ex + er * bw.get("out", 1.75); k = bw.get("count", 760 if MALE else 480); u = rng.beta(1.05, 1.15, k); v = np.clip(rng.normal(0, .42, k), -1, 1)
+    ex = L["ex"]; x0, x1 = ex - er * bw.get("in", 1.35), ex + er * bw.get("out", 1.75); k = bw.get("count", 1050 if MALE else 820); u = rng.beta(1.05, 1.15, k); v = np.clip(rng.normal(0, .42, k), -1, 1)
     arch = bw.get("arch", .0035 if MALE else .0055); zc = ez + H0 + arch * np.sin(np.clip(u / .68, 0, 1) * math.pi / 2) - np.clip(u - .68, 0, 1) ** 1.2 * .026; th = W0 * (np.clip(u / .07, .45, 1)) * (1 - sm(.45, 1.02, u) * .82)
     for xx, zz, uu, vv in zip(s * (x0 + (x1 - x0) * u), zc + v * th * (1 + .0), u, v):
         h_ = bvh.ray_cast(V((xx, ey - .12, zz + s * L.get("brow_tilt", .0006))), V((0, 1, 0)), .3)
         if h_[0] is None: continue
-        nn = np.array(h_[1]); up = max(0., 1 - uu / .22); dr = np.array([s * (.45 + .75 * (1 - up)), 0, up * 1.1 + .16 - .42 * vv * (1 - up)]) + rng.normal(0, .11, 3); dr -= nn * dr.dot(nn); roots.append(np.array(h_[0]) - nn * .0002); dirs.append(unit(dr) + nn * .17); lens.append((.0082 if MALE else .0068) * rng.uniform(.65, 1.1) * (1 - .35 * uu))
+        nn = np.array(h_[1]); up = max(0., 1 - uu / .22); dr = np.array([s * (.45 + .75 * (1 - up)), 0, up * 1.1 + .16 - .42 * vv * (1 - up)]) + rng.normal(0, .11, 3); dr -= nn * dr.dot(nn); roots.append(np.array(h_[0]) - nn * .0002); dirs.append(unit(dr) + nn * .17); lens.append((.0062 if MALE else .0052) * rng.uniform(.65, 1.1) * (1 - .35 * uu))
 roots, dirs = np.array(roots), np.array(dirs); hairs("brow_hairs", roots, dirs, np.array(lens), rng.uniform(.00004, .000062, len(roots)), -unit(dirs) * 0 + np.c_[np.sign(roots[:, 0]) * .1, 0 * lens[0] + np.full(len(roots), .05), np.full(len(roots), -.12)], DARK)
 # ---- lashes: grown from the edge of the lids, off the ready-made card's own roots, a man's short
 eo = next(o for o in bpy.data.objects if o.name.startswith("eyes")).evaluated_get(bpy.context.evaluated_depsgraph_get()).data; eo.calc_loop_triangles()
@@ -63,7 +63,7 @@ for o in list(bpy.data.objects):
     if o.name.startswith(("eyelashes", "eyebrows")): o.hide_render = True; o.hide_viewport = True
 # ---- the scalp: a natural hairline, corners at the temples, sideburns, round the ears, down to the nape
 nz = lambda k: np.sin(x * k + 1.3) * np.sin(z * k * 1.1 + y * k * .7)
-front = ez + GR.get("hairline", .069) - 5. * np.minimum(ax, .034) ** 2 + .006 * np.exp(-((ax - .040) / .011) ** 2) + .0022 * nz(420) + .0012 * nz(1300); side_y = ey + .046 + .0011 * nz(1100); scalp = sm(-.0035, .0045, z - front) * (1 - sm(.052, .058, ax) * (y < side_y))
+front = ez + GR.get("hairline", .069) - (5. * np.minimum(ax, .034) ** 2 - .006 * np.exp(-((ax - .040) / .011) ** 2) if MALE else 7. * np.minimum(ax, .062) ** 2.) + .0030 * nz(420) + .0012 * nz(1300); side_y = ey + .046 + .0011 * nz(1100); scalp = sm(-.006, .008, z - front) * (1 - sm(.052, .058, ax) * (y < side_y))
 low = np.where(y < ey + .075, ez - .02, np.interp(y, [ey + .075, ey + .11, ey + .16], [ez - .02, lipz + .012, lipz - .012])); scalp = np.where(z < front, sm(0, .002, y - side_y) * sm(-.002, .003, z - low) * (ax > .035), scalp); scalp = scalp * (1 - sm(.02, .2, C[:, 0])) * (y > ey - .01) * (Nv[:, 2] > -.75)
 if MALE or GR.get("cut"):
     top_ = sm(ez + .028, ez + .085, z); LT, LS = GR.get("top", .0042), GR.get("sides", .0009); p, nn, w = scatter(scalp * (.55 + .45 * top_), GR.get("density", 260)); tz = sm(ez + .028, ez + .085, p[:, 2]); ln = LS + (LT - LS) * tz; keep = w > rng.random(len(w)) * .5; p, nn, ln = p[keep], nn[keep], ln[keep]
