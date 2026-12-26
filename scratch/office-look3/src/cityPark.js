@@ -2,7 +2,7 @@
 // lights, bins, drifts of flowering shrubs in the bends and meadow glades between the trees. landscape.js keeps its trunks off the paths (pathGap).
 import * as THREE from 'three';
 import {Batch,col} from './util.js';import {surface} from './pbr.js';
-import {hash,plantFixed,have,SHRUBS,TRUNKS} from './trees.js';
+import {hash,plantFixed,have,SHRUBS,TRUNKS,treesPlaced} from './trees.js';
 const RUNS=[
   [[-214,-116],[-224,-140],[-237,-168],[-226,-200],[-200,-221],[-160,-228],[-120,-218],[-80,-226],[-40,-236],[0,-226],[36,-231],[54,-222]],
   [[-200,-221],[-192,-254],[-152,-282],[-104,-275],[-62,-291],[-22,-272],[0,-226]],
@@ -34,7 +34,7 @@ export function buildPark(scene,y=0){const b=new Batch(),e=new Batch(),W=col('#f
 // what lies on the grass once the trees are in: leaves under each tree by a path and along the edging, daisies and clover in loose drifts, and a warm
 // lamp in the ground at the foot of a tree every so often. One mesh, no shadows of its own.
 const LEAF=['#8a6a2f','#a9772c','#7c4f22','#93853a','#6f7a34','#b58d3e'],BLOOM=['#f4f1e6','#f6f3ec','#e9d35a','#d9a7d6'];
-export function parkFloor(scene,DT,y=0){const P=[],N=[],C=[],I=[],c=new THREE.Color();let ups=0;
+export function parkFloor(scene,DT,y=0,street=null){const P=[],N=[],C=[],I=[],c=new THREE.Color();let ups=0;
   const bit=(x,z,r,yaw,tip,color,h)=>{const g=P.length/3,a=Math.cos(yaw)*r,b=Math.sin(yaw)*r,w=.55;c.set(color);const k=.8+.4*hash(x*7,z*5,3);
     for(const [u,v,t] of [[1,0,tip],[0,w,0],[-1,0,-tip*.4],[0,-w,0]]){P.push(x+a*u-b*v,h+t*r,z+b*u+a*v);N.push(-Math.cos(yaw)*tip*.3,1,-Math.sin(yaw)*tip*.3);C.push(c.r*k,c.g*k,c.b*k);}I.push(g,g+2,g+1,g,g+3,g+2);};
   const lit=[];for(let i=0;i<TRUNKS.length;i+=3){const x=TRUNKS[i],z=TRUNKS[i+1],R=TRUNKS[i+2];if(x<-330||x>340||z>30||z<-330)continue;const g=pathGap(x,z);if(g>9||R<.2)continue;
@@ -43,5 +43,9 @@ export function parkFloor(scene,DT,y=0){const P=[],N=[],C=[],I=[],c=new THREE.Co
   PATHS.forEach(Q=>Q.forEach(([x,z,nx,nz],i)=>{for(const sd of [-1,1]){if(hash(x,z,40+sd)<.55){const d=HW-.1+hash(x,z,42)*.35;bit(x+nx*d*sd,z+nz*d*sd,.05+.03*hash(x,z,43),i,.45,LEAF[i%LEAF.length],y+.095);}
     // a drift of flowers, thick in the middle, gone at the rim
     if(hash(x,z,44+sd)>.955){const ox=x+nx*sd*(HW+2.6+hash(x,z,46)*5),oz=z+nz*sd*(HW+2.6+hash(x,z,46)*5),col=BLOOM[Math.floor(hash(z,x,47)*BLOOM.length)];for(let k=0;k<70;k++){const a=hash(k,x,48)*6.283,d=hash(k,z,49)*(1.2+2.4*hash(k,1,50)),u=ox+Math.cos(a)*d,v=oz+Math.sin(a)*d;if(pathGap(u,v)<.35)continue;const h=y+.09+.07*hash(k,i,51);bit(u,v,.026+.012*hash(k,2,52),a,.1,col,h+.03);bit(u,v,.011,a,0,'#d9a92c',h+.034);}}}}));
+  // the street trees shed too (owner's photo, 2026-12-26): a loose ring under each, thicker where the wind leaves them against the kerb; on the road they lie on the road
+  if(street)for(const t of treesPlaced()){if(t.x<-200||t.x>200||t.z<-200||t.z>30||/shrub|bush|palm|pine/.test(t.name))continue;const n=46+Math.floor(hash(t.x,t.z,61)*44);
+    for(let k=0;k<n;k++){const a=hash(t.x+k,t.z,62)*6.283,d=.7+Math.pow(hash(t.x,t.z+k,63),.8)*4.4,u=t.x+Math.cos(a)*d,v=t.z+Math.sin(a)*d,rd=street.road(u,v);if(!street.free(u,v)||rd&&hash(k,t.x,64)<.6)continue;
+      bit(u,v,.055+.05*hash(k,t.x,65),a*3,.3+.6*hash(k,t.z,66),LEAF[Math.floor(hash(t.x+k,t.z+k,67)*LEAF.length)],rd?.032:.166);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);
   const o=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,side:THREE.DoubleSide,envMapIntensity:.5}));o.name='dt-park-floor';o.receiveShadow=true;scene.add(o);return {tris:I.length/3,ups};}

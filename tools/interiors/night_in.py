@@ -35,7 +35,7 @@ D.MAKE.update({
     'oxb': LE('oxblood', (0.16, 0.02, 0.022)), 'redl': LE('nl_red_leather', (0.33, 0.022, 0.026)), 'bkl': LE('blackleather', (0.022, 0.022, 0.024)), 'tan': LE('tan', (0.36, 0.17, 0.07)),
     'blk': lambda: flat('nt_black', (0.018, 0.018, 0.02), 0.5), 'rub': lambda: flat('nt_rubber', (0.022, 0.022, 0.024), 0.85), 'wht': lambda: flat('nt_white', (0.84, 0.84, 0.82), 0.4), 'pap': lambda: flat('nt_paper', (0.80, 0.78, 0.72), 0.85), 'cash': lambda: flat('nt_cash', (0.30, 0.42, 0.29), 0.85), 'band': lambda: flat('nt_band', (0.62, 0.46, 0.20), 0.8),
     'red': lambda: flat('nt_red', (0.60, 0.03, 0.03), 0.4), 'grn': lambda: flat('nt_green', (0.05, 0.30, 0.12), 0.45), 'blu': lambda: flat('nt_blue', (0.04, 0.14, 0.50), 0.4), 'yel': lambda: flat('nt_yellow', (0.80, 0.55, 0.05), 0.4), 'pnk': lambda: flat('nt_pink', (0.80, 0.22, 0.42), 0.5), 'pur': lambda: flat('nt_purple', (0.20, 0.06, 0.36), 0.5),
-    'gls': lambda: flat('nt_glass', (0.03, 0.036, 0.036), 0.03, alpha=0.10), 'gls2': lambda: flat('nt_glass2', (0.82, 0.88, 0.9), 0.05, alpha=0.4), 'smk': lambda: flat('nt_smoke', (0.03, 0.03, 0.036), 0.05, alpha=0.7), 'mir': lambda: flat('nt_mirror', (0.80, 0.82, 0.84), 0.03, metal=1.0), 'skin': lambda: pbr('nt_drumhead', asset='Fabric026', tint=(0.84, 0.82, 0.76), mix=0.96, rough=0.6, normal=0.1, size=512),
+    'smir': lambda: flat('nt_smokedmirror', (0.20, 0.17, 0.17), 0.05, metal=1.0), 'gls': lambda: flat('nt_glass', (0.03, 0.036, 0.036), 0.03, alpha=0.10), 'gls2': lambda: flat('nt_glass2', (0.82, 0.88, 0.9), 0.05, alpha=0.4), 'smk': lambda: flat('nt_smoke', (0.03, 0.03, 0.036), 0.05, alpha=0.7), 'mir': lambda: flat('nt_mirror', (0.80, 0.82, 0.84), 0.03, metal=1.0), 'skin': lambda: pbr('nt_drumhead', asset='Fabric026', tint=(0.84, 0.82, 0.76), mix=0.96, rough=0.6, normal=0.1, size=512),
     'cym': ME('cymbal', (0.80, 0.60, 0.25), 0.28), 'plat': lambda: flat('nt_platinum', (0.86, 0.86, 0.88), 0.14, metal=1.0), 'gdsc': lambda: flat('nt_golddisc', (0.96, 0.68, 0.24), 0.15, metal=1.0),
     'b1': lambda: flat('nt_b1', (0.32, 0.13, 0.02), 0.06, alpha=0.8), 'b2': lambda: flat('nt_b2', (0.02, 0.13, 0.05), 0.06, alpha=0.85), 'b3': lambda: flat('nt_b3', (0.74, 0.82, 0.84), 0.05, alpha=0.4), 'b4': lambda: flat('nt_b4', (0.05, 0.10, 0.42), 0.06, alpha=0.8), 'b5': lambda: flat('nt_b5', (0.60, 0.40, 0.10), 0.12, metal=0.9),
     'gP': GL('neonpink', (1.0, 0.35, 0.68), (1.0, 0.12, 0.5), 3.0), 'gV': GL('neonviolet', (0.72, 0.42, 1.0), (0.5, 0.16, 1.0), 2.8), 'gB': GL('neonblue', (0.35, 0.65, 1.0), (0.1, 0.4, 1.0), 2.8), 'gW': GL('warm', (1.0, 0.86, 0.62), (1.0, 0.74, 0.44), 2.4), 'gG': GL('goldlight', (1.0, 0.78, 0.36), (1.0, 0.58, 0.14), 2.6), 'gR': GL('redlight', (1.0, 0.2, 0.14), (1.0, 0.07, 0.04), 2.4), 'gN': GL('greenlight', (0.3, 1.0, 0.45), (0.1, 0.95, 0.3), 1.8),
@@ -922,6 +922,142 @@ def b_keys():
     P += kb(0.78, 1.34, 'rdl', 52, -0.06) + kb(1.06, 0.98, 'wtl', 36, 0.02) + [rb(M, 'scr', (0.14, 0.05, 0.003), (0, 0.13, 1.102), 0.0)]
     P += [softbox('pd', (0.24, 0.24, 0.04), 0.01, 0.05, M['blk'], loc=(0.36, 0.05, 1.125))] + [rb(M, ('gP', 'gB', 'gN', 'amb')[(i * 3 + j) % 4] if (i + j) % 2 else 'gun', (0.045, 0.045, 0.012), (0.285 + i * 0.05, -0.025 + j * 0.05, 1.148), 0.004) for i in range(4) for j in range(4)]
     return P, 'the keyboards', {}
+
+
+# ---------------------------------------------------------------- the Velvet Crown, 2026-12-26: what the best rooms of the kind have on their walls and ceilings
+def tufted(M, m, w, h, x0, z0, y, nx, nz, deep=0.055, sub=7):
+    """button-tufted velvet: diamonds that swell between their buttons, a soft crease from button to button"""
+    NX, NZ = nx * sub * 2, nz * sub * 2
+    bm = bmesh.new()
+    V_ = []
+    for j in range(NZ + 1):
+        for i in range(NX + 1):
+            u, v = i / (sub * 2), j / (sub * 2)
+            a, b = u + v, u - v
+            fa, fb = abs(a - round(a)) * 2, abs(b - round(b)) * 2       # 0 on a crease, 1 in the middle of a diamond
+            k = (fa * (2 - fa)) ** 0.55 * (fb * (2 - fb)) ** 0.55
+            e = min(1.0, min(i, NX - i, j, NZ - j) / sub)
+            V_.append(bm.verts.new((x0 + w * i / NX, y - deep * (0.12 + 0.88 * k) * (0.25 + 0.75 * e), z0 + h * j / NZ)))
+    for j in range(NZ):
+        for i in range(NX):
+            q = j * (NX + 1) + i
+            bm.faces.new((V_[q], V_[q + 1], V_[q + NX + 2], V_[q + NX + 1])).smooth = True
+    me = bpy.data.meshes.new('tuft')
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('tuft', me)
+    bpy.context.collection.objects.link(o)
+    me.materials.append(M[m])
+    C.uv_box(o, 0.5)
+    P = [o]
+    for j in range(nz * 2 + 1):
+        for i in range(nx * 2 + 1):
+            if (i + j) % 2 == 0 and 0 < i < nx * 2 and 0 < j < nz * 2:
+                P.append(ball(M, 'gold', 0.011, (x0 + w * i / (nx * 2), y - 0.012, z0 + h * j / (nz * 2)), 8))
+    return P
+
+
+def tuft_panel(m, w=1.9, h=3.3):
+    M, P = Lz(), []
+    P += [rb(M, 'lac', (w + 0.16, 0.05, h + 0.16), (0, 0.03, h / 2 + 0.08), 0.01)]
+    P += tufted(M, m, w - 0.06, h - 0.06, -w / 2 + 0.03, 0.11, 0.0, 5, 8)
+    for s in (-1, 1):
+        P += [rb(M, 'gold', (0.035, 0.09, h + 0.05), (s * w / 2, 0.0, h / 2 + 0.08), 0.008), rb(M, 'gG', (0.012, 0.012, h - 0.1), (s * (w / 2 + 0.045), 0.02, h / 2 + 0.08), 0.003)]
+    P += [rb(M, 'gold', (w + 0.035, 0.09, 0.035), (0, 0.0, z), 0.008) for z in (0.075, h + 0.085)]
+    return P
+
+
+def b_tuft():
+    """a tall panel of button-tufted midnight velvet in a brass frame, light washing out from behind it"""
+    return tuft_panel('plum'), 'a tufted velvet panel', {}
+
+
+def b_tuftr():
+    """the same in wine red, for the Crown Room"""
+    return tuft_panel('wine', 1.7, 2.5), 'a tufted velvet panel', {}
+
+
+def b_sconce():
+    """a brass wall lamp: a fluted back plate, two arms, two pleated shades with the light coming out above and below"""
+    M, P = Lz(), []
+    P += [rb(M, 'gold', (0.10, 0.02, 0.46), (0, -0.01, 0.23), 0.008), rb(M, 'gold', (0.06, 0.03, 0.54), (0, -0.018, 0.23), 0.01), ball(M, 'gold', 0.03, (0, -0.03, 0.52), 14), ball(M, 'gold', 0.024, (0, -0.03, -0.06), 14)]
+    for s in (-1, 1):
+        P += [pipe(M, 'gold', [(0, -0.03, 0.16), (s * 0.07, -0.09, 0.09), (s * 0.15, -0.13, 0.12), (s * 0.17, -0.13, 0.22)], 0.009, True), turned(M, 'gold', [(0, 0), (0.035, 0.005), (0.04, 0.02), (0.012, 0.03), (0.012, 0.06), (0, 0.06)], (s * 0.17, -0.13, 0.21), None, 20)]
+        n = 32
+        pr = [(0.085, 0.0), (0.055, 0.17)]
+        rows = [[(s * 0.17 + (r + (0.004 if k % 2 else 0)) * math.cos(TAU * k / (n * 2)), -0.13 + (r + (0.004 if k % 2 else 0)) * math.sin(TAU * k / (n * 2)), 0.25 + z) for k in range(n * 2)] for r, z in pr]
+        P += [loft('shade', rows, M['gW'], closed=True), ring(M, 'gold', 0.086, 0.004, (s * 0.17, -0.13, 0.25), n=36), ring(M, 'gold', 0.056, 0.004, (s * 0.17, -0.13, 0.42), n=30)]
+    return P, 'a brass wall lamp', {}
+
+
+def b_chand():
+    """a crystal chandelier: three brass hoops hung with cut drops, a bowl of strings below, small bulbs inside"""
+    M, P = Lz(), []
+    H = 1.75
+    P += [turned(M, 'gold', [(0, H + 1.0), (0.16, H + 1.0), (0.17, H + 0.97), (0.10, H + 0.93), (0, H + 0.92)], (0, 0, 0), None, 32), pipe(M, 'gold', [(0, 0, 0.62), (0, 0, H + 0.95)], 0.014)]
+    tiers = [(0.78, 0.66, 52, 0.30), (0.54, 1.06, 38, 0.26), (0.30, 1.40, 24, 0.20)]
+    for r, z, n, drop in tiers:
+        P += [ring(M, 'gold', r, 0.014, (0, 0, z), n=64), ring(M, 'gold', r * 0.96, 0.008, (0, 0, z + 0.06), n=64)]
+        P += [pipe(M, 'gold', [(0, 0, z + 0.12), (r * math.cos(a), r * math.sin(a), z)], 0.006) for a in [TAU * k / 6 for k in range(6)]]
+        for k in range(n):
+            a = TAU * k / n
+            x, y = r * math.cos(a), r * math.sin(a)
+            d = drop * (0.82 + 0.18 * math.cos(a * 6))
+            P += [turned(M, 'gls2', [(0, 0), (0.011, 0.03), (0.013, 0.05), (0.006, 0.075), (0, 0.08)], (x, y, z - d), None, 6)]
+            P += [ball(M, 'gls2', 0.008, (x, y, z - d + 0.09 + q * 0.026), 6) for q in range(int((d - 0.1) / 0.026))]
+        for k in range(max(4, n // 5)):
+            a = TAU * (k + 0.5) / max(4, n // 5)
+            P += [turned(M, 'bulb', [(0, 0), (0.012, 0.01), (0.016, 0.03), (0.006, 0.07), (0, 0.08)], (r * 0.8 * math.cos(a), r * 0.8 * math.sin(a), z + 0.04), None, 10)]
+    for k in range(26):
+        a = TAU * k / 26
+        for q in range(12):
+            t = q / 11
+            rr = 0.76 * math.cos(t * math.pi / 2)
+            P += [ball(M, 'gls2', 0.011, (rr * math.cos(a), rr * math.sin(a), 0.62 - 0.46 * math.sin(t * math.pi / 2)), 6)]
+    P += [ball(M, 'gls2', 0.05, (0, 0, 0.08), 12), ball(M, 'gold', 0.02, (0, 0, 0.14), 10)]
+    return P, 'a crystal chandelier', {}
+
+
+def b_column():
+    """a square column in smoked mirror: bevelled sheets between brass strips, a stone foot, a brass collar throwing light up it"""
+    M, P = Lz(), []
+    H, w = 6.4, 0.62
+    P += [rb(M, 'mrb', (w + 0.14, w + 0.14, 0.22), (0, 0, 0.11), 0.02), rb(M, 'gold', (w + 0.07, w + 0.07, 0.035), (0, 0, 0.238), 0.008), rb(M, 'lac', (w - 0.02, w - 0.02, H - 0.25), (0, 0, H / 2 + 0.12), 0.004)]
+    z = [0.27, 1.55, 2.83, 4.11, H - 0.35]
+    for q in range(4):
+        for a in range(4):
+            P.append(at(rb(M, 'smir', (w - 0.05, 0.014, z[q + 1] - z[q] - 0.03), (0, 0, 0), 0.006), (math.sin(a * math.pi / 2) * w / 2, -math.cos(a * math.pi / 2) * w / 2, (z[q] + z[q + 1]) / 2), RZ(a * 90)))
+        P.append(rb(M, 'gold', (w + 0.03, w + 0.03, 0.022), (0, 0, z[q + 1] - 0.004), 0.005))
+    P += [rb(M, 'gold', (0.028, 0.028, H - 0.6), (sx * w / 2, sy * w / 2, H / 2 - 0.03), 0.006) for sx in (-1, 1) for sy in (-1, 1)]
+    P += [rb(M, 'gold', (w + 0.16, w + 0.16, 0.05), (0, 0, H - 0.30), 0.01), rb(M, 'gG', (w + 0.11, w + 0.11, 0.02), (0, 0, H - 0.265), 0.004), rb(M, 'lac', (w + 0.1, w + 0.1, 0.24), (0, 0, H - 0.12), 0.01), rb(M, 'gold', (w + 0.2, w + 0.2, 0.04), (0, 0, H - 0.02), 0.01)]
+    return P, 'a mirrored column', {}
+
+
+def b_drapes():
+    """a pair of heavy velvet curtains tied back from a doorway, a swag and gold fringe over them"""
+    M, P = Lz(), []
+    W, H = 3.3, 3.25
+    P += [pipe(M, 'gold', [(-W / 2 - 0.16, -0.10, H), (W / 2 + 0.16, -0.10, H)], 0.022)] + [ball(M, 'gold', 0.045, (s * (W / 2 + 0.19), -0.10, H), 16) for s in (-1, 1)]
+    for s in (-1, 1):
+        n, N = 7, 70
+        def row(z, inner, k):
+            a, b = s * (W / 2 + 0.12), s * inner * 1.36
+            return [(a + (b - a) * i / N, -0.10 - 0.055 * k * (0.5 + 0.5 * math.sin(TAU * i * n / N + 0.6 * math.sin(i * 0.21))), z) for i in range(N + 1)]
+        o = loft('dr', [row(H - 0.02, 0.36, 0.8), row(2.4, 0.52, 1.0), row(1.75, 0.82, 1.0), row(1.32, 1.02, 0.7), row(1.22, 1.05, 0.55), row(1.0, 0.98, 0.9), row(0.5, 0.86, 1.2), row(0.015, 0.82, 1.3)], M['vel'], closed=False)
+        C.uv_box(o, 0.5)
+        C.solidify(o, 0.012)
+        P += [o, pipe(M, 'gold', [(s * 1.81, -0.03, 1.30), (s * 1.60, -0.19, 1.24), (s * 1.33, -0.17, 1.27), (s * 1.36, -0.06, 1.30)], 0.018, True), turned(M, 'band', [(0, 0), (0.035, 0.0), (0.026, 0.15), (0.03, 0.17), (0.014, 0.2), (0, 0.2)], (s * 1.52, -0.2, 1.02), None, 18)]
+    for q in range(3):
+        x0 = -W / 2 + q * W / 3
+        rows = []
+        for j in range(7):
+            t = j / 6
+            rows.append([(x0 + W / 3 * i / 24, -0.15 - 0.07 * math.sin(math.pi * i / 24) * (0.4 + t) - 0.018 * (j % 2), H - 0.02 - (0.12 + 0.40 * t) * math.sin(math.pi * i / 24) ** 0.8 * t - 0.05 * t) for i in range(25)])
+        o = loft('sw', rows, M['vel'], closed=False)
+        C.uv_box(o, 0.5)
+        C.solidify(o, 0.01)
+        P += [o, pipe(M, 'band', [(p[0], p[1] - 0.006, p[2] - 0.012) for p in rows[-1]], 0.013, True)]
+    return P, 'velvet curtains', {}
 
 
 BUILDERS = {('lb_' if n[2:] in ('logo', 'recept', 'award1', 'award2', 'award3', 'ssl', 'rack', 'drums', 'guitars', 'amps', 'stand', 'merch', 'board', 'cyc', 'cam', 'keys') else 'nl_') + n[2:]: f for n, f in list(globals().items()) if n.startswith('b_') and callable(f)}

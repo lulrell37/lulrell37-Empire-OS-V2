@@ -3,14 +3,21 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
-**The newest "Next step" is the first one below (2026-12-25, streets and buildings).**
+**The newest "Next step" is the first one below (2026-12-26, number 4).**
 
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
-## Next step (NEWEST, 2026-12-25, saved at his "save your place we'll continue later"): DOWNTOWN STREETS AND BUILDINGS to an A+
+## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
+- **HIS ORDER, 2026-12-26:** "lets put all ou ton hold, start number 4, dont rush, but move quickly. i need it to be A+ first try"; then "You have the updated list now, start the same task".
+- **REQUESTS.md statuses are out of date: search `src/` before calling anything missing** (cooking, groceries, leftovers, autonomy were all built). His phone has the 2026-12-24 build: no weapons, wheel, robbing, police, gangs, clubs or label.
+- **Order:** (1) play, fix and grade what is built and never fully played: weapons + wheel, facing people, witnesses, police, robbing a place, fence, gangs, smoking. (2) Inventory (everything a sim owns: see, use, place, give, sell).
+  (3) pets, house parties. (4) the rest really missing: gym / piano / painting / pool done for real, weddings, sickness, old age and death, chores, bills, gardening, festivals, karaoke, stadium, museum, small stores, wildlife, fame, photo mode, businesses, dating app, camping, spa, bank job, vampires, music and city sound. GTA 6 comparison list: still SAVED ONLY. Clothes, barber, tattoos: with the people step.
+- **On hold, in the code, NOT seen or tested:** downtown last pass (cracks, more leaves, rougher stone: kerbs.js, cityPark.js, fronts.js; tower glass and worn walks were seen, good; grade before it A-) and the Velvet Crown's new pieces (nl_tuft / tuftr / sconce / chand / column / drapes, all baked; placed in nightIn.js; test-venues crown passes). To pick up: `./clubs.sh crown`, look, grade.
+
+## Next step (ON HOLD, 2026-12-25, saved at his "save your place we'll continue later"): DOWNTOWN STREETS AND BUILDINGS to an A+
 - **Session of 2026-12-25, 23:15 on:** EVERY downtown picture before this had NO SUN SHADOWS: the photo camera never moved the sun's shadow box off the spot he first stood on (the game itself was right), and test pages capped it
   at 512. Fixed (`placeCamera` main.js; `__texMax`, lib.mjs). Old day pictures are not a fair grade; judge from z2a / z2b on. Also: brick was orange (`BW` world.js, `ap_brick` in `TONE` fronts.js), window frames lighter (`FIN`),
   trees down in the canyon no longer stop cars on the Canyon Bridge (`wayDist`, main.js). Views: out/dt/z2a.json, z2b.json. Tests: `out/dt/tests2.sh` ONCE on the final build. Kerbs read as planks (photo stretched over the gutter): fixed, kerbs.js + realStreet.js. All 12 corners looked at by day, good. The Lexington's three plain sides: `arcade()` in tools/city/apts.py, baked with `.tools/game-checks/bake.sh tools/city/apts.py ap_aisha_base`, then `bash try.sh fronts ap_aisha_base` (old models kept in out/dt/ap_aisha_base*.glb). LEFT: see it in the game (out/dt/n1.json), nights n2.json, tests, test-glow, AA=1 pictures, grade, Drive, tell him.

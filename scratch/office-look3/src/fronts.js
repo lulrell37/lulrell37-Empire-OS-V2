@@ -31,6 +31,21 @@ const NEAR=60,GROUND={dt_fountain:60,dt_bed:18,dt_beds:16,dt_grate:16,dt_cafe:20
 const FAR_MAX={dt_grate:46,dt_bowl:90,dt_cafe:100,dt_post:90,ch_pew:70,ch_altar:80,ch_pulpit:70,ch_lectern:60,ch_font:60,ch_organ:70,ch_corona:80,ch_candlestand:50,ch_rail:60,ch_board:110,ch_bench:90,ch_grave_a:120,ch_grave_b:120,ch_grave_c:120,ch_grave_d:120,rs_litter:60,rs_scooter:110,rs_hydrant:90,rs_ubox:100,rs_manhole:70,rs_bin:80,lat_barrels:70,lat_cart:90,lat_stall:130,lat_stall_b:130,lat_well:110,lat_lamp:150,lat_bench:80,lat_cross:90,lat_grave:70,lat_hayrick:170,lat_fence:120,lat_trough:80,lat_sheaf:120,gt_hydrant:70,gt_newsbox:80,gt_bin:60,gt_stack:80,gt_dumpster:70,gt_crates:80,gt_drums:80,gt_bags:60,gt_alleylamp:80,gt_bollard:90,gt_bench:80,dune_grass:160,beach_wrack:120};
 // house fronts washed by street light and floodlights after dark: name of the paint → [how strong, colour of the light]. The paint's own photo carries it
 export const WASH=n=>n==='brushed_gold'?[.09,'#dcecae']:n==='ap_bronze'?[.13,'#e6dca6']:/^bd_(white|pink|mint|sky|butter|peach|lilac|coral|aqua|sand)$/.test(n)?[.20,'#ffd9b0']:/^wy_(stone|dressed)/.test(n)?[.022,'#c9d2e6']:/^cd_wall/.test(n)?[.085,'#8fe6b4']:/^cd_(copper|coping)/.test(n)?[.06,'#a6e8c0']:null;
+// real stone is not flat paint (owner's photo, 2026-12-26): pits, tool marks and swellings that the lamps rake across, worked out from the place in the
+// world so no two blocks match, with dust in the hollows and rain below the ledges. Fades out where it would be smaller than a dot
+const ROUGH=/^(ap_limestone|ap_limestone_dark|ap_brick|ap_brick_dark|rs_wall_(cast|col|pale)|ch_stone)$/;
+export function rough(m,k=1){if(m.userData.rough||!ROUGH.test(m.name))return m;m.userData.rough=1;const old=m.onBeforeCompile,key=m.customProgramCacheKey?m.customProgramCacheKey():'';if(/brick/.test(m.name))k*=.5;
+  m.onBeforeCompile=(s,r)=>{old.call(m,s,r);if(!/varying vec3 vWP/.test(s.fragmentShader))return;
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+float roH(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float roN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(roH(i),roH(i+vec3(1,0,0)),f.x),mix(roH(i+vec3(0,1,0)),roH(i+vec3(1,1,0)),f.x),f.y),mix(mix(roH(i+vec3(0,0,1)),roH(i+vec3(1,0,1)),f.x),mix(roH(i+vec3(0,1,1)),roH(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float roA=0.,roB=0.,roF=0.;`)
+     .replace('#include <map_fragment>',`#include <map_fragment>
+{float px=length(fwidth(vWP));roF=1.-smoothstep(.02,.11,px);roA=roN(vWP*7.);if(roF>.01){float a=roN(vWP*26.),b=roN(vWP*71.);roB=(roA*.030+a*.014+smoothstep(.62,.80,b)*-.008)*roF;diffuseColor.rgb*=mix(1.,(.80+.34*a)*(1.-.30*smoothstep(.66,.84,b)),roF*${(.8*k).toFixed(2)});}
+float run=roN(vec3(vWP.x*1.6,vWP.y*.14,vWP.z*1.6));diffuseColor.rgb*=(1.-.34*smoothstep(.50,.82,run))*(.84+.30*roN(vWP*.7));}`)
+     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+if(roF>.01){vec3 sx=dFdx(vViewPosition),sy=dFdy(vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(roB)*r1+dFdy(roB)*r2);vec3 nn=abs(dt)*normal+gr*${(1.5*k).toFixed(2)};if(dot(nn,nn)>1e-20)normal=normalize(nn);}`);};
+  m.customProgramCacheKey=()=>key+'ro'+k;m.needsUpdate=true;return m;}
 // stone that reads blue under the open sky (its photo is a neutral grey): warmed to the limestone it is meant to be
 // the clubs' and the label's stone was one stained photo blown up over a whole wall: evened out on copies of their own (East Avenue keeps its look)
 const STONE={rs_wall_cast:1.22,rs_wall_col:1.18,rs_wall_pale:1.12},OWN=new Map();
@@ -83,7 +98,7 @@ export class FrontsKit{
       for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
       d.nearOk=d.impOk=false;}}
   build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;const photo=kind==='imp'&&!gl.tiny;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};if(/^nt_/.test(id)&&STONE[n]&&p.mat.map)p={...p,mat:ownStone(p.mat)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);
+    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{d[kind]=parts.map(p=>{const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};if(/^nt_/.test(id)&&STONE[n]&&p.mat.map)p={...p,mat:ownStone(p.mat)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);if(kind==='near')rough(p.mat);
         if(G&&!this.glow.has(p.mat)){this.glow.set(p.mat,G);this.night(this.k);}
         {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
         if(n==='rs_glass'){p.mat.transparent=true;p.mat.opacity=.2;p.mat.depthWrite=false;p.mat.envMapIntensity=1.6;}if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}if(n==='hill_curtain')p.mat.envMapIntensity=.3;   // a curtain hangs in a room, not under the open sky; and clear glass shows what is behind it, not a sheet of blue

@@ -26,16 +26,28 @@ export function kerbRuns(land,skip,road){const out=[];
   return out;}
 // a big surface: light and dark over tens of metres (dust, wear, damp), and for the road a second look at the photo turned another way,
 // so eight metres of it never repeat in a row. Costs one more photo read.
-export function ground(m,{turn=false,amt=.26}={}){const old=m.onBeforeCompile,key=m.customProgramCacheKey?m.customProgramCacheKey():'';
+// worn = what feet, rain and years leave on a pavement (owner's photo, 2026-12-26: "too clean and too even"): trodden gum, drips and spills with a dark rim,
+// broad damp and grime, every poured slab a shade of its own, hair cracks. By position, so nothing repeats; faded out where it would be smaller than a dot
+const WORN=`{float px=max(fwidth(g.x),fwidth(g.y));float grime=gN(g*.55+31.)*gN(g*1.7+5.);diffuseColor.rgb*=1.-.40*smoothstep(.26,.58,grime);
+vec2 sl=floor(g/1.5);diffuseColor.rgb*=1.+.13*(gH(sl+3.)-.5);
+for(int k=0;k<2;k++){float C=k==0?.62:2.7;vec2 q=g/C+float(k)*17.3,i=floor(q),f=fract(q);float a=gH(i+1.7),b=gH(i+9.1),c=gH(i+23.);
+ vec2 o=vec2(.25)+.5*vec2(a,b)-f;float r=k==0?mix(.022,.045,c):mix(.07,.22,c);r=r*(1.+.5*(gN(g*(k==0?60.:9.))-.5));float d=length(o),w=px/C+.004;
+ float in_=1.-smoothstep(r-w,r+w,d);if(k==0){if(c>.42)diffuseColor.rgb*=1.-in_*.62*(1.-smoothstep(.05,.14,px));}
+ else if(c>.50){float rim=in_*smoothstep(r*.72,r*.97,d);diffuseColor.rgb*=1.-in_*.30-rim*.18;}}
+// a crack runs across a slab, corner to edge, jagged; one slab in eight has one
+{vec2 q=fract(g/1.5)-.5;float a=gH(sl+41.)*3.14,on=step(.875,gH(sl+19.));float dl=dot(q,vec2(cos(a),sin(a)))+.10*(gN(g*4.)-.5)+.03*(gN(g*17.)-.5)+.25*(gH(sl+7.)-.5);diffuseColor.rgb*=1.-.55*on*(1.-smoothstep(.0016,.0016+px*.7+.003,abs(dl)))*(1.-smoothstep(.02,.08,px));}
+// old spills: long dark runs toward the kerb and pale worn patches where people walk
+diffuseColor.rgb*=1.+.10*(gN(g*vec2(.33,.41)+90.)-.5);}`;
+export function ground(m,{turn=false,amt=.26,worn=false}={}){const old=m.onBeforeCompile,key=m.customProgramCacheKey?m.customProgramCacheKey():'';
   m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
 #ifdef USE_MAP
 {vec2 g=vWP.xz;float n1=gN(g*.047),n2=gN(g*.19+7.3),n3=gN(g*.013+3.1);
 vec4 c0=texture2D(map,vMapUv);${turn?'vec4 c1=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.83+vec2(.37,.61));c0=mix(c0,c1,smoothstep(.42,.58,gN(g*.085+11.7)));':''}
-diffuseColor*=c0;diffuseColor.rgb*=1.+${amt.toFixed(3)}*(n1*.9+n2*.5+n3*.8-1.1);}
+diffuseColor*=c0;diffuseColor.rgb*=1.+${amt.toFixed(3)}*(n1*.9+n2*.5+n3*.8-1.1);${worn?WORN:''}}
 #endif`).replace('#include <map_pars_fragment>','#include <map_pars_fragment>\nfloat gH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1.,0.)),f.x),mix(gH(i+vec2(0.,1.)),gH(i+vec2(1.,1.)),f.x),f.y);}');};
-  m.customProgramCacheKey=()=>key+'gnd'+(turn?1:0)+amt;return m;}
+  m.customProgramCacheKey=()=>key+'gnd'+(turn?1:0)+amt+(worn?'w':'');return m;}
 // the city's worn asphalt (8 m to a repeat) and poured pavement (6 m), for every place that lays its own ground
 export const ROAD=new THREE.Color(2.1,2.1,2.12);   // the photo reads as fresh tar (3.5%); a used street gives back 7-8%
 let RD,WK;export const rsRoad=()=>RD||(RD=ground(surface('rs_road',{envMapIntensity:.5,normalScale:1.25,color:ROAD}),{turn:true}));
-export const rsWalk=()=>WK||(WK=ground(surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)})));
+export const rsWalk=()=>WK||(WK=ground(surface('rs_walk',{envMapIntensity:.45,normalScale:1.1,color:new THREE.Color(1.04,1.10,1.17)}),{worn:true}));
 export const rsKerb=()=>surface('rs_walk',{envMapIntensity:.4,color:new THREE.Color(1.45,1.62,1.8)});

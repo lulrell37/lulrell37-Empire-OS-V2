@@ -17,7 +17,7 @@ export function buildDowntownGround(scene){
   const K=[['flags',4.2,0xd6cfc4],['brickway',2.2,0xe0c4b4],['paving',3.2,0xe4e2dc],['setts',2.4,0xe6ddd0]],B=K.map(()=>new Batch()),edge=new Batch(),strip=new Batch(),lawn=new Batch();
   for(const y of DT.yards){fillPolys(B[y.kind],[y.poly],Y,K[y.kind][1],WHITE);for(const r of y.poly)course(edge,r,.42,Y+.005,1.5);}
   for(const s of DT.strips)fillPolys(strip,[s],Y+.005,1.9,WHITE);
-  K.forEach(([n,,c],i)=>add(B[i],ground(surface(n,{envMapIntensity:.4,color:new THREE.Color(c)}),{amt:.2}),'dt-yard-'+n));
+  K.forEach(([n,,c],i)=>add(B[i],ground(surface(n,{envMapIntensity:.4,color:new THREE.Color(c)}),{amt:.2,worn:true}),'dt-yard-'+n));
   add(edge,ground(surface('setts',{envMapIntensity:.4,color:new THREE.Color(.50,.48,.46)}),{amt:.2}),'dt-course',-2);
   add(strip,ground(surface('brickway',{envMapIntensity:.35,color:new THREE.Color(1.05,.98,.95)}),{amt:.24}),'dt-strip',-2);
   // small lawns inside a granite edging

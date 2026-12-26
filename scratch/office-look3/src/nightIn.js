@@ -10,15 +10,18 @@ const face=(x,z,cx,cz)=>Math.atan2(cx-x,cz-z);
 // ---------------------------------------------------------------- the Velvet Crown
 // the pictures on the walls: [which, x, z, faces, height]; each has its own small lamp. And the key lights: warm, high, out in front of whoever is on
 const D4={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]},lit=(P,h)=>P.map(([,x,z,d,y])=>[x+D4[d][0]*.75,Math.min(h,y+1.35),z+D4[d][1]*.75,3.2,3.2,0xffcf96]);
-const HANG=[['jkArt1',-19,-5.4,'e',2.35],['jkArt3',-19,5.9,'e',2.35],['jkArt2',-12.2,-7,'s',2.5],['jkArt3',8.6,-7,'s',2.7],['jkArt1',-7.2,8.5,'n',2.35],['jkArt2',-3.4,8.5,'n',2.35],['jkArt1',5.4,8.5,'n',2.35]],
+const HANG=[['jkArt1',-19,-5.4,'e',2.35],['jkArt3',-19,5.9,'e',2.35],['jkArt3',8.6,-7,'s',2.7],['jkArt1',-7.9,8.5,'n',2.35],['jkArt2',-4.9,8.5,'n',2.35],['jkArt1',5.4,8.5,'n',2.35]],
   HANGV=[['jkArt3',11,4.3,'e',2.0],['jkArt1',19,6.9,'w',2.1],['jkArt2',12.9,8.5,'n',2.0]];
+// the brass wall lamps [x, z, faces]: each really lights the wall and the floor by it; the chandeliers over the floor [x, z] (2026-12-26)
+const SCON=[[-19,-4.15,'e'],[-19,4.3,'e'],[-14.4,-7,'s'],[-10.95,-7,'s'],[3.55,-7,'s'],[-9.45,8.5,'n'],[-6.4,8.5,'n'],[6.75,8.5,'n'],[9.15,8.5,'n'],[11,-3.05,'w'],[11,.8,'w'],[11,4.75,'w']],SCONV=[[11,-.3,'e'],[11,3.3,'e'],[13.0,-1,'s'],[17.6,-1,'s'],[19,1.1,'w'],[14.3,8.5,'n']],
+  glow=(P,y)=>P.map(([x,z,d])=>[x+D4[d][0]*.34,y,z+D4[d][1]*.34,1.7,3.0,0xffbd78]),CHAN=[[-11.6,.1],[1.5,6.3],[7.4,.9]];
 const KEYS=[[-4,4.7,5.0,17,7.5,0xffdcb4],[-6.3,4.7,-2.3,15,6.5,0xffd2b0],[-1.7,4.7,-2.3,15,6.5,0xffd2b0],[4.9,4.5,3.7,14,6.5,0xffdcb4]];
 export const CROWN={stage:[-4,2,1.02],pole:[[-7.2,-4.9],[-.8,-4.9],[-4,2]],dj:[7.2,-5.3],vip:[15,3.4]};
 export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',fr=(fill,rail,s=1.6)=>({style:'frames',fill,rail,step:s}),R=[
     r('ent','The entrance',-3.5,8.5,3.5,13,'blackmarble',PL,{...low,lamp:16,lampColor:0xffc9a0,finish:fr(PL,GOLD)}),r('coat','Coat check',-8.5,8.5,-3.5,13,'walnut','#2a2024',{...low,lamp:10}),
     r('wc1','Gents',-19,8.5,-13.75,13,'publictile','#2c3a44',{...low,lamp:9}),r('wc2','Ladies',-13.75,8.5,-8.5,13,'publictile','#5b2c40',{...low,lamp:9}),r('sec','Security',3.5,8.5,9,13,'station','#2b2f36',{...low,lamp:10}),
     r('cig','The cigar lounge',9,8.5,19,13,'herring','#33231b',{...low,lamp:14,lampColor:0xffc88a,finish:fr('#33231b','#6d4a2a')}),
-    r('main','The Velvet Crown',-19,-7,11,8.5,'plumcarpet',NV,{band:{floor:'blackmarble',w:.7,in:0},lamp:60,lampColor:0xffa6c4,lights:false,wash:{i:30,c:['#ff5fa8','#8a6bff']},ceilCol:'#120d16',coffer:'#2a1a24',spots:[...KEYS,...lit(HANG,5)],finish:fr(NV,GOLD,2.2)}),r('vip','The Crown Room',11,-1,19,8.5,'plumcarpet','#401226',{ch:4.2,lamp:20,lampColor:0xffa070,lights:false,wash:{i:13,c:['#ff8a4a','#ff4f8a']},ceilCol:'#1a0f16',coffer:'#3a1a26',spots:[[13.4,3.7,5.0,9,6,0xffdcb4],[15,2.4,.4,2.6,3.2,0xffb070],[17.6,2.4,3.4,2.6,3.2,0xffb070],[16.4,2.4,7.2,2.6,3.2,0xffb070],...lit(HANGV,3.8)],finish:fr('#401226',GOLD)}),
+    r('main','The Velvet Crown',-19,-7,11,8.5,'plumcarpet',NV,{band:{floor:'blackmarble',w:.7,in:0},lamp:60,lampColor:0xffa6c4,lights:false,wash:{i:30,c:['#ff5fa8','#8a6bff']},ceilCol:'#120d16',coffer:'#2a1a24',spots:[...KEYS,...lit(HANG,5),...glow(SCON,2.3),...CHAN.map(([x,z])=>[x,3.5,z,6,6.5,0xffd9a6])],finish:fr(NV,GOLD,2.2)}),r('vip','The Crown Room',11,-1,19,8.5,'plumcarpet','#401226',{ch:4.2,lamp:20,lampColor:0xffa070,lights:false,wash:{i:13,c:['#ff8a4a','#ff4f8a']},ceilCol:'#1a0f16',coffer:'#3a1a26',spots:[[13.4,3.7,5.0,9,6,0xffdcb4],[15,2.4,.4,2.6,3.2,0xffb070],[17.6,2.4,3.4,2.6,3.2,0xffb070],[16.4,2.4,7.2,2.6,3.2,0xffb070],...lit(HANGV,3.8),...glow(SCONV,2.2)],finish:fr('#401226',GOLD)}),
     r('art',"The artists' lounge",11,-7,19,-1,'navycarpet','#20263c',{...low,lamp:14}),
     r('kit','The kitchen',-19,-13,-13,-7,'publictile','#d9ddd6',{...low,lamp:14}),r('stock','The stockroom',-13,-13,-9.5,-7,'station','#55534e',{...low,lamp:8}),r('dress','The dressing room',-9.5,-13,1.2,-7,'oak','#6b3a4c',{...low,lamp:18,lampColor:0xfff0dc}),
     r('dwc','Dressing room bath',1.2,-13,3.6,-9.6,'publictile','#b98a98',{...low,lamp:7}),r('cor2','Backstage',1.2,-9.6,3.6,-7,'oak','#2a2024',{...low,lamp:6,g:'bk'}),r('cor','Backstage',3.6,-13,5.4,-7,'oak','#2a2024',{...low,lamp:8,g:'bk'}),
@@ -49,6 +52,11 @@ export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',f
   for(const z of [-1.1,2.7]){F.set(11,z,'w').p('nlBooth',0,1.24);blk(9.72,z,2.42,3.25);}use('nlbooth','A VIP booth',9.7,2.7,7.95,2.7,2.3,3.2,1.2);use('nlbooth','A VIP booth',9.7,-1.1,7.95,-1.1,2.3,3.2,1.2);
   for(const [k,x,z,d,y] of [...HANG,...HANGV])art(k,x,z,d,y);
   F.hang('nlTruss',-4,-1.2,1.35);for(const z of [-2.2,0,2.2])F.hang('nlPend',-16.6,z,3.6);
+  // the walls and the ceiling (2026-12-26): tufted velvet, brass lamps, crystal, smoked-mirror columns, heavy curtains at the way in
+  F.set(-12.65,-7,'s').p('nlTuft',0,.05,0,1.0);F.set(6.35,-7,'s').p('nlTuft',0,.05,0,1.0);F.set(-13.75,8.5,'n').p('nlTuft',0,.05,0,1.0);F.set(7.95,8.5,'n').p('nlTuft',0,.05,0,1.0);for(const z of [-1.1,2.7])F.set(11,z,'w').p('nlTuft',0,.05,0,1.5);
+  for(const [x,z,d] of SCON)F.set(x,z,d).p('nlSconce',0,.03,0,2.0);for(const [x,z,d] of SCONV)F.set(x,z,d).p('nlSconce',0,.03,0,1.9);
+  for(const [x,z] of [[-13.4,-2.4],[-13.4,2.4],[-2.75,8.0],[2.75,8.0]]){put('nlColumn',x,z);blk(x,z,.76,.76);}F.set(0,8.5,'n').p('nlDrapes',0,.04);for(const [x,z] of CHAN)F.hang('nlChand',x,z,2.75);
+  F.set(15,-1,'s').p('nlTuftr',0,.05,0,1.35);F.set(19,3.4,'w').p('nlTuftr',0,.05,0,1.35);F.set(16.4,8.5,'n').p('nlTuftr',0,.05,0,1.35);
   // the Crown Room: a round stage of its own, three booths, bottle service
   put('nlPodium',15,3.4);blk(15,3.4,2.5,2.5);use('nlpodium','The small stage',15,3.4,13.2,3.4,2.4,2.4,1);F.set(15,-1,'s').p('nlBooth',0,1.24);blk(15,.28,3.25,2.42);F.set(19,3.4,'w').p('nlBooth',0,1.24);blk(17.72,3.4,2.42,3.25);F.set(16.4,8.5,'n').p('nlBooth',0,1.24);blk(16.4,7.22,3.25,2.42);
   use('nlbottle','Bottle service',16.4,7.2,14.2,6.6,3.2,2.3,1.2);F.set(11,1.6,'e').p('nlSign',0,.09,0,1.7);F.hang('nlPend',15,.4,1.9);F.hang('nlPend',17.6,3.4,1.9);F.hang('nlPend',16.4,7.2,1.9);
