@@ -29,9 +29,10 @@ const twice=all.map(a=>a[0]).filter((q,i,L)=>L.indexOf(q)!==i);if(twice.length)t
   const C=[.077,.379],Z=.157,bell=q=>q>=1?0:Math.cos(q*Math.PI/2)**2,ss=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
   for(const [e,s] of [['l',1],['r',-1]]){const make=(name,f)=>{const o=new Map();for(let i=0;i<13380;i++){const x=P[i][0]*s;if(x<=0)continue;const d=f(i,x,P[i][1],P[i][2]);if(d&&Math.hypot(...d)>2e-5)o.set(i,[d[0]*s,d[1],d[2]]);}all.push(['breast/'+e+'-'+name,o]);};
     const w=(x,y,z)=>z<.03?0:bell(Math.hypot((x-C[0])/(x<C[0]?.077:.1),(y-C[1])/.125))*ss(.03,.09,z),D=i=>{const a=big.get(i)||[0,0,0],b=small.get(i)||[0,0,0];return [(a[0]-b[0])*s,a[1]-b[1],a[2]-b[2]];},at=(m,i)=>{const d=m.get(i);return d&&[d[0]*s,d[1],d[2]];};
-    make('size+',i=>at(big,i));make('size-',i=>at(small,i));
+    const firmBig=read(path.join(R,Y+'maxcup-maxfirmness.target.gz')),ball=(x,y)=>bell(Math.hypot((x-C[0])/(x<C[0]?.074:.082),(y-C[1]+.012)/(y>C[1]?.105:.082)));   // bigger grows round and full; hanging is its own slider (firm)
+    make('size+',(i,x,y,z)=>{const d=at(firmBig,i)||[0,0,0],g=z<.03?0:ball(x,y);return [d[0]*.45+(x-C[0])*.2*g,d[1]*.3+(y-C[1])*.12*g,d[2]*.45+.03*Math.sqrt(g)*g**.25];});for(const [q,k] of [['+',1],['-',-1]])make('round'+q,(i,x,y,z)=>{const g=z<.03?0:ball(x,y);return g&&[0,0,k*(.042*Math.sqrt(g)*(1-.45*g)-.012*g)];});make('size-',i=>at(small,i));
     for(const [q,k] of [['+',1],['-',-1]]){make('apart'+q,(i,x,y,z)=>{const g=w(x,y,z);return g&&[k*.026*g,0,-k*.004*g];});make('height'+q,(i,x,y,z)=>{const g=w(x,y,z);return g&&[0,k*.03*g,0];});
-      make('thick'+q,i=>[0,0,k*.6*D(i)[2]]);make('wide'+q,(i,x,y)=>[k*.9*D(i)[0]+k*(x-C[0])*.22*bell(Math.hypot(x-C[0],y-C[1])/.1),0,0]);make('tall'+q,(i,x,y,z)=>{const g=w(x,y,z);return g&&[0,k*(y-C[1])*.4*g,0];});
+      make('thick'+q,(i,x,y,z)=>{const g=z<.03?0:ball(x,y);return g&&[0,0,k*.03*g**.7];});make('wide'+q,(i,x,y)=>[k*.9*D(i)[0]+k*(x-C[0])*.22*bell(Math.hypot(x-C[0],y-C[1])/.1),0,0]);make('tall'+q,(i,x,y,z)=>{const g=w(x,y,z);return g&&[0,k*(y-C[1])*.4*g,0];});
       make('top'+q,(i,x,y)=>{const d=D(i),g=k*.6*ss(C[1]-.02,C[1]+.05,y);return [0,0,Math.abs(d[2])*g+.012*g*w(x,y,.12)];});make('under'+q,(i,x,y)=>{const d=D(i),g=k*.45*(1-ss(C[1]-.04,C[1]+.02,y));return d.map(v=>v*g);});
       make('turn'+q,(i,x,y,z)=>{const g=w(x,y,z);return g&&[k*.35*(z-.09)*g,0,-k*.35*(x-C[0])*g];});}
     make('firm+',i=>at(firm,i));make('firm-',i=>at(softD,i));}}
