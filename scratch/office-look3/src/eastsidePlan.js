@@ -49,6 +49,8 @@ export const spot=(l,a,b)=>[l.x+(l.yaw?-a:a),l.z+(l.yaw?-b:b)];
 export const doorOf=l=>spot(l,(l.door||0)*(l.w/2-.78),l.d/2);
 // ---- the public pieces
 export const CHURCH={x:337.4,z:-335.6},SCHOOL={x:350,z:-170.9},REC={x:429,z:-174},COURT=[449.5,-178.6,466.7,-147],FLATS=[[509,-171.6],[543,-171.6]],METRO={x:501.6,z:-239},GARDENS=[];
+// the cars that stand behind the rec centre and the flats, in their bays
+export const lotCars=()=>{const o=[],w=17.6/7;for(let i=0;i<7;i++)for(const [z,yaw] of [[-146.7,0],[-169.2,PI]])o.push({x:396.6+(i+.5)*w,z,yaw});for(let i=0;i<23;i++)o.push({x:497.4+(i+.5)*60/23,z:-161,yaw:hash(i,2,6)<.8?0:PI});return o;};
 export const alleys=()=>{const y=ES.yard,o=[];const A=(z0,z1)=>{for(let c=0;c<3;c++)o.push([ES.X[c]+5.9,z0,ES.X[c+1]-5.9,z1]);};
   A(ES.Z.linden+ES.line+11+y,ES.Z.avenue-ES.line-12.5-y);A(ES.Z.avenue+ES.line+12.5+y,ES.Z.cooper-ES.line-11-y);A(ES.Z.linden-ES.line-2.4-11-y-4.6,ES.Z.linden-ES.line-2.4-11-y);return o;};
 export const poles=()=>alleys().map(([x0,z0,x1,z1],k)=>[8,29.5,51,x1-x0-3].map(d=>({x:x0+d,z:k>5?z0+.4:z1-.35,run:k})));
@@ -66,6 +68,12 @@ export function eastsideItems(){const o=[],put=(id,x,z,yaw=0,obb,y=KERB_Y,m={})=
   put('es_metro',METRO.x,METRO.z,PI/2,[[-1.45,0,.2,3.6],[1.45,0,.2,3.6],[0,-3.35,1.5,.2],[2.2,3.2,.4,.4]]);
   for(const g of lots())if(g.gap&&g.w<14&&g.w>13.55){put('es_garden',g.x,g.z+g.sd*8.6,g.sd<0?0:PI,[[-3.6,2.2,1.9,5.9],[3.6,2.2,1.9,5.9],[-4.6,-6.2,1.3,1]],KERB_Y-.02);
     const wall=lots().filter(l=>!l.gap&&l.row===g.row&&l.x<g.x).pop();put('es_mural',wall.x+wall.w/2+.03,wall.z,PI/2,null,KERB_Y,{sx:.98});}
+  // the bare end walls of the rows: a painting on two, an old sign worn back to the brick on others, the rest plain brick
+  ROWS.forEach((_,r)=>{const R=lots().filter(l=>l.row===r&&!l.gap);[R[0],R[R.length-1]].forEach((l,e)=>{if(l.id==='es_market'||l.id==='es_laundry')return;const q=h(l.x,l.z,41);if(q>.72)return;const s=e?1:-1;
+    put(q<.16?'es_mural':q<.44?'es_ghost_a':'es_ghost_b',l.x+s*(l.w/2+.03),l.z,s*PI/2,null,KERB_Y,{sx:.98});});});
+  // benches and a bin along the green and by the ball court
+  for(const [x,z,y] of [[502,-142.2,0],[517,-142.2,0],[536,-142.2,0],[551,-142.2,0],[470,-158,PI/2],[470,-166,PI/2],[447.7,-160,-PI/2]])put('pz_bench',x,z,y,[[0,0,1,.45]],KERB_Y+(z===-142.2?.09:0));
+  for(const [x,z] of [[524,-142.1],[470,-162]])put('pz_bin',x,z,0,[[0,0,.35,.35]],KERB_Y+(z<-150?0:.09));
   for(const run of poles())for(const p of run)put('es_pole',p.x,p.z,PI/2,[[0,0,.2,.2]]);
   for(const [x,z,y] of [[343,-243.6,PI],[452,-260.4,0],[541,-243.6,PI],[440,-321.4,0]])put('es_shelter',x,z,y,[[0,-.6,1.7,.2]]);
   return o;}

@@ -2800,7 +2800,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 19028
+  "tris": 19052
  },
  "es_board_a": {
   "url": "assets/models/fronts/es_board_a.glb",
@@ -2817,7 +2817,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 13416
+  "tris": 13464
  },
  "es_board_b": {
   "url": "assets/models/fronts/es_board_b.glb",
@@ -2834,7 +2834,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 12770
+  "tris": 12818
  },
  "es_brick2a": {
   "url": "assets/models/fronts/es_brick2a.glb",
@@ -2851,7 +2851,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 18824
+  "tris": 18872
  },
  "es_brick2b": {
   "url": "assets/models/fronts/es_brick2b.glb",
@@ -2868,7 +2868,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 14132
+  "tris": 14180
  },
  "es_brick3a": {
   "url": "assets/models/fronts/es_brick3a.glb",
@@ -2885,7 +2885,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 27548
+  "tris": 27716
  },
  "es_brick3b": {
   "url": "assets/models/fronts/es_brick3b.glb",
@@ -2902,7 +2902,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 19932
+  "tris": 20100
  },
  "es_brick3c": {
   "url": "assets/models/fronts/es_brick3c.glb",
@@ -2919,7 +2919,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 17744
+  "tris": 17864
  },
  "es_carryout": {
   "url": "assets/models/fronts/es_carryout.glb",
@@ -2936,7 +2936,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 20196
+  "tris": 20232
  },
  "es_church": {
   "url": "assets/models/fronts/es_church.glb",
@@ -2987,7 +2987,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 45544
+  "tris": 45712
  },
  "es_form2a": {
   "url": "assets/models/fronts/es_form2a.glb",
@@ -3004,7 +3004,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 24712
+  "tris": 24760
  },
  "es_form2b": {
   "url": "assets/models/fronts/es_form2b.glb",
@@ -3021,7 +3021,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 26576
+  "tris": 26624
  },
  "es_garden": {
   "url": "assets/models/fronts/es_garden.glb",
@@ -3039,6 +3039,40 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 120116
+ },
+ "es_ghost_a": {
+  "url": "assets/models/fronts/es_ghost_a.glb",
+  "lod": "assets/models/fronts/es_ghost_a_lod.glb",
+  "size": [
+   8.513,
+   3.815,
+   0.008
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 8256
+ },
+ "es_ghost_b": {
+  "url": "assets/models/fronts/es_ghost_b.glb",
+  "lod": "assets/models/fronts/es_ghost_b_lod.glb",
+  "size": [
+   8.5,
+   3.801,
+   0.008
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 6020
  },
  "es_laundry": {
   "url": "assets/models/fronts/es_laundry.glb",
@@ -3072,7 +3106,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 63212
+  "tris": 63284
  },
  "es_metro": {
   "url": "assets/models/fronts/es_metro.glb",
@@ -3123,7 +3157,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 19132
+  "tris": 19180
  },
  "es_paint2b": {
   "url": "assets/models/fronts/es_paint2b.glb",
@@ -3140,7 +3174,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 12488
+  "tris": 12536
  },
  "es_paint2c": {
   "url": "assets/models/fronts/es_paint2c.glb",
@@ -3157,7 +3191,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 14132
+  "tris": 14180
  },
  "es_pawn": {
   "url": "assets/models/fronts/es_pawn.glb",
@@ -3174,7 +3208,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 23260
+  "tris": 23296
  },
  "es_pole": {
   "url": "assets/models/fronts/es_pole.glb",
@@ -3208,7 +3242,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 15884
+  "tris": 15932
  },
  "es_porch_b": {
   "url": "assets/models/fronts/es_porch_b.glb",
@@ -3225,7 +3259,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 18536
+  "tris": 18584
  },
  "es_porch_c": {
   "url": "assets/models/fronts/es_porch_c.glb",
@@ -3242,7 +3276,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 15332
+  "tris": 15380
  },
  "es_rec": {
   "url": "assets/models/fronts/es_rec.glb",
@@ -3293,7 +3327,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 86340
+  "tris": 86604
  },
  "es_shelter": {
   "url": "assets/models/fronts/es_shelter.glb",

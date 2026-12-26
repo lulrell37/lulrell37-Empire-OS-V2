@@ -66,8 +66,10 @@ def skin(w, m, z0, z1, ops, thick=T, out=0.0):
     """brickwork (or stone) round the openings: one panel between cuts, the photo running on unbroken"""
     cuts = sorted({-w.L / 2, w.L / 2, *[x for o in ops for x in (o[0] - o[1] / 2, o[0] + o[1] / 2)]})
     for s, e in zip(cuts, cuts[1:]):
-        op = next((o for o in ops if abs((s + e) / 2 - o[0]) < o[1] / 2), None)
-        for a, b in ([(z0, min(z1, op[2])), (max(z0, op[3]), z1)] if op else [(z0, z1)]):
+        z, spans = z0, []                                               # every opening in this column, floor over floor (only the first was cut before: upstairs windows were bricked over)
+        for lo, hi in sorted((o[2], o[3]) for o in ops if abs((s + e) / 2 - o[0]) < o[1] / 2):
+            spans.append((z, min(z1, lo))); z = max(z, hi)
+        for a, b in spans + [(z, z1)]:
             if b - a > 0.03 and e - s > 0.02:
                 w.b(m, (e - s, thick, b - a), ((s + e) / 2, thick / 2 - out, (a + b) / 2), 0.0, uv=1.8)
 

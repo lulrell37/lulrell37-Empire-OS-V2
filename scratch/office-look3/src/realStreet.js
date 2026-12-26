@@ -1,7 +1,7 @@
 // The real-look street (owner, 2026-12-24: "do a street and show me"): East Avenue between Flagler and Brickell, by his garage. Scanned
 // concrete paving and asphalt with joints, cracks, tar and stains (tools/city/rs_tex.py), a real kerb with its gutter, worn paint, the
 // Meridian and the stone front of his own tower, cast-iron lamps, planted trees, scooters, leaves and litter (tools/city/rstreet.py).
-import * as THREE from 'three';
+import {ES} from './eastsidePlan.js';import * as THREE from 'three';
 import {Batch,col} from './util.js';
 import {polygonClipping} from './roads.js';
 import {surface as photo} from './pbr.js';
@@ -26,10 +26,12 @@ const y0=LAND+.004,P=Math.PI;
 // every other downtown and Midtown street is dressed the same way (owner, 2026-12-25: "all out, entire game"): planted trees, hydrants, bins, power boxes, parked
 // scooters, drain covers and leaves in the gutter, each at its own spot along the kerb, never in a crossing, a doorway or a driveway
 const DRESS=[];export const dressed=()=>DRESS;
-export function dressCity(net,bad){DRESS.length=0;const h=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
+// Eastside has trees in the ground, in pits cut in the pavement, not in downtown's tubs (eastside.js plants them)
+export const PITS=[];
+export function dressCity(net,bad){DRESS.length=0;PITS.length=0;const h=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
   net.edges.forEach((e,n)=>{const t=e.t;if(t.style!=='city'||!t.walk||e.s1-e.s0<24)return;
     for(const sd of [1,-1]){const at=(s,o)=>{const p=e.line.at(s),q=e.line.tan(s);return [p[0]-q[1]*o*sd,p[1]+q[0]*o*sd,-q[1]*sd,q[0]*sd];};   // x, z, and the way out from the road
-      const put=(id,s,o,yaw,x={})=>{if(s<e.s0+8||s>e.s1-8)return;const [X,Z,nx,nz]=at(s,o);if(inRS(X,Z,3)||bad(X,Z))return;DRESS.push({id,x:X,y:y0,z:Z,yaw:Math.atan2(nx,nz)+yaw,...x});};
+      const put=(id,s,o,yaw,x={})=>{if(s<e.s0+8||s>e.s1-8)return;const [X,Z,nx,nz]=at(s,o);if(inRS(X,Z,3)||bad(X,Z))return;if(X>ES.box[0]&&X<ES.box[2]&&Z>ES.box[1]&&Z<ES.box[3]){if(id==='rs_planter'){PITS.push([X,Z,Math.atan2(nx,nz)]);return;}if(id==='rs_scooter'&&h(X,Z)>.3)return;}DRESS.push({id,x:X,y:y0,z:Z,yaw:Math.atan2(nx,nz)+yaw,...x});};
       let k=Math.floor(h(n,sd)*5);
       for(let s=e.s0+12;s<e.s1-8;s+=26,k++){put('rs_planter',s+8.6,e.hw+1.05,h(s,n)*6.28,{s:.94+.12*h(n,s),post:.62});
         const w=k%5,s2=s+17.2;if(w===0)put('rs_hydrant',s2,e.hw+.45,P,{post:.2});else if(w===1)put('rs_bin',s2,e.hw+.8,h(s,3)*.4-.2,{post:.4});else if(w===2)put('rs_ubox',s2,e.hw+.65,P,{post:.4});

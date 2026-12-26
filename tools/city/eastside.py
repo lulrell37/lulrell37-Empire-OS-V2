@@ -17,10 +17,10 @@ from works import beam
 BR = lambda n, t, mix=0.62, a='Bricks101': (lambda: C.pbr(n, asset=a, tint=t, mix=mix, rough=0.88, normal=1.1))
 PT = lambda n, t, r=0.45: (lambda: flat(n, t, r, coat=0.15))
 F.Lazy.MAKE.update({
-    'bk_red': BR('es_brick_red', (0.42, 0.15, 0.09)), 'bk_deep': BR('es_brick_deep', (0.27, 0.085, 0.06), 0.7), 'bk_orange': BR('es_brick_orange', (0.5, 0.22, 0.12)),
-    'bk_iron': BR('es_brick_iron', (0.42, 0.29, 0.18), 0.72), 'bk_back': BR('es_brick_back', (0.36, 0.15, 0.1), 0.55),
+    'bk_red': BR('es_brick_red', (0.33, 0.145, 0.105)), 'bk_deep': BR('es_brick_deep', (0.2, 0.085, 0.07), 0.72), 'bk_orange': BR('es_brick_orange', (0.4, 0.21, 0.145), 0.68),
+    'bk_iron': BR('es_brick_iron', (0.37, 0.305, 0.235), 0.82), 'bk_back': BR('es_brick_back', (0.29, 0.155, 0.125), 0.68),
     'bk_white': BR('es_paint_white', (0.75, 0.73, 0.67), 0.93), 'bk_sage': BR('es_paint_sage', (0.29, 0.36, 0.28), 0.94), 'bk_blue': BR('es_paint_blue', (0.17, 0.26, 0.36), 0.94),
-    'bk_gold': BR('es_paint_gold', (0.62, 0.44, 0.19), 0.94), 'bk_plum': BR('es_paint_plum', (0.26, 0.08, 0.1), 0.94), 'bk_grey': BR('es_paint_grey', (0.3, 0.3, 0.3), 0.94),
+    'bk_gold': BR('es_paint_gold', (0.56, 0.47, 0.31), 0.95), 'bk_plum': BR('es_paint_plum', (0.26, 0.08, 0.1), 0.94), 'bk_grey': BR('es_paint_grey', (0.3, 0.3, 0.3), 0.94),
     'fs_a': lambda: C.pbr('es_formstone_a', asset='Rock030', tint=(0.5, 0.47, 0.42), mix=0.85, rough=0.95, normal=1.3), 'fs_b': lambda: C.pbr('es_formstone_b', asset='Rock030', tint=(0.42, 0.37, 0.31), mix=0.85, rough=0.95, normal=1.3),
     'fs_c': lambda: C.pbr('es_formstone_c', asset='Rock030', tint=(0.36, 0.36, 0.36), mix=0.85, rough=0.95, normal=1.3), 'mortar': lambda: C.pbr('es_mortar', asset='Concrete034', tint=(0.55, 0.52, 0.46), rough=0.95, normal=0.7),
     'marble': lambda: C.pbr('es_marble', asset='Marble006', tint=(0.8, 0.79, 0.75), mix=0.8, rough=0.5, normal=0.4), 'concr': lambda: C.pbr('es_concrete', asset='Concrete034', tint=(0.5, 0.49, 0.46), rough=0.92, normal=0.8),
@@ -642,6 +642,20 @@ def es_mural():
     M, P = new(); w = Wall(M, P, 10.6, ((0, 0, 0), 0), 3); w.b('concr', (10.4, .02, 5.9), (0, -.012, 3.2), 0); mural(w, 0, .3, 10.2, 5.7); return done(M, P, 'painted end wall', dir=(.2, -1, .1))
 
 
+def ghost(rows, m, kind):
+    """a sign painted straight on the end wall a lifetime ago, worn back to the brick: letters and a border, chipped out in patches (faces -Y)"""
+    def go():
+        M, P = new(); w = Wall(M, P, 10.6, ((0, 0, 0), 0), 5); r = Rn(len(rows) + kind); W, H, z0 = 8.4, 3.7, 3.0
+        for z, h in ((z0, .1), (z0 + H, .1)): w.b(m, (W, .004, h), (0, -.02, z), 0)
+        for s in (-1, 1): w.b(m, (.1, .004, H), (s * W / 2, -.02, z0 + H / 2), 0)
+        z = z0 + H - .3
+        for text, size in rows: z -= size * .82; w.put(letters(text, size, M[m], (0, -.02, z + size * .32), depth=.001, bevel=0)); z -= size * .34
+        for k in range(150):                                            # where the paint has let go
+            a = r.uniform(.03, .16); w.b('bk_back', (a * r.uniform(1, 2.4), .003, a * .5), (r.uniform(-W / 2, W / 2), -.0245, z0 + r.uniform(-.03, H + .03)), 0, uv=1.8)
+        return done(M, P, 'old painted sign', dir=(.2, -1, .1))
+    return go
+
+
 def es_flats():
     """garden apartments: three storeys of brick, a stair hall in the middle, balconies, one entrance canopy"""
     M, P = new(); W, D, H, bk = 24.0, 11.0, 9.0, 'bk_orange'; xs = [-10.4, -7.8, -4.4, -2.0 - .3, 4.4 - .0, 2.3, 7.8, 10.4]; ops = [(0, 1.9, .15, 2.6), (0, 1.5, 3.6, 5.0), (0, 1.5, 6.6, 8.0)] + [(u, 1.35, .95 + 2.95 * k, 2.4 + 2.95 * k) for k in range(3) for u in (-10.2, -3.2, 3.2, 10.2)] + [(u, 1.9, .3 + 2.95 * k, 2.45 + 2.95 * k) for k in range(3) for u in (-6.7, 6.7)]; f, b, L, R = shell(M, P, W, D, H, bk, ops, 60, par=.4)
@@ -814,7 +828,7 @@ def es_dumpster():
     return done(M, P, 'dumpster', dir=(.5, -1, .5))
 
 
-BUILD = dict(HOUSES, es_market=es_market, es_church=es_church, es_rec=es_rec, es_mural=es_mural, es_flats=es_flats, es_school=es_school, es_metro=es_metro, es_pole=es_pole, es_garden=es_garden, es_stoop=es_stoop, es_shelter=es_shelter, es_dumpster=es_dumpster, es_sale=es_sale,
+BUILD = dict(HOUSES, es_ghost_a=ghost([('KEENE & DAUGHTERS', .62), ('COAL  ICE  MOVING', .5), ('SINCE 1908', .34), ('ANY HOUR', .5)], 'mu_cream', 1), es_ghost_b=ghost([('DRINK', .42), ('BLUE HERON', .95), ('BIRCH BEER', .72), ('5 CENTS', .4)], 'mu_cream', 2), es_market=es_market, es_church=es_church, es_rec=es_rec, es_mural=es_mural, es_flats=es_flats, es_school=es_school, es_metro=es_metro, es_pole=es_pole, es_garden=es_garden, es_stoop=es_stoop, es_shelter=es_shelter, es_dumpster=es_dumpster, es_sale=es_sale,
     es_carryout=lambda: store('carryout', 6.0, 11.0, 'bk_deep', ('brick', 'bk_deep'), 80, carry), es_laundry=lambda: store('coin laundry', 9.0, 12.0, 'bk_white', ('brick', 'bk_white'), 81, laundry, flat_=False), es_barber=lambda: store('barber shop', 4.8, 11.0, 'bk_red', ('metal', 'corn_k'), 82, barber), es_pawn=lambda: store('pawnbroker', 6.0, 11.0, 'bk_blue', ('metal', 'corn_b'), 83, pawn),
     **{'es_yard_' + 'abcde'[k]: yard(k + (1 if k == 9 else 0)) for k in range(5)})
 if __name__ == '__main__':
