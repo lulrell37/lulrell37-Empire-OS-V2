@@ -12,9 +12,8 @@ try{
 ok(await b.open(page),'page loads at ?q=low, no errors '+b.errors.join(' | '));
 await J(`await wait(()=>g&&g.creator);g.pause(true);localStorage.clear();return 1`);
 // ---- the phone's Create-A-Sim app opens the creator
-let r=await J(`g.setMode('city');g.ui.openPhone('home');const home=document.querySelector('#phone .scr').textContent;g.ui.show('sims');
-  document.querySelector('#simNew').click();await wait(()=>g.creator.open&&g.creator.body&&g.creator.body.ready);return {home:/Create-A-Sim/.test(home),open:g.creator.open,ready:!!(g.creator.body&&g.creator.body.ready)}`);
-ok(r.home&&r.open&&r.ready,'the phone has Create-A-Sim and it opens the creator with a body to edit');
+let r=await J(`g.setMode('city');g.ui.openPhone('home');const home=document.querySelector('#phone .scr').textContent;g.ui.closePhone();g.openCreator(null);await wait(()=>g.creator.open&&g.creator.body&&g.creator.body.ready);return {home:!/Create-A-Sim/.test(home),open:g.creator.open,ready:!!(g.creator.body&&g.creator.body.ready)}`);
+ok(r.home&&r.open&&r.ready,'no Create-A-Sim on the phone, and the creator opens with a body to edit');
 // ---- shape it: wide hips, a tall frame, a name; Place next to me (every control of the studio itself: test-studio.mjs)
 r=await J(`const c=g.creator,$=q=>document.querySelector('#cs '+q);await wait(()=>c.h);if(c.spec.look.sex!=='f'){const o=c.h;$('[data-t=who]').click();$('[data-ch=sex] [data-v=f]').click();await wait(()=>c.h&&c.h!==o);}
   $('[data-t=body]').click();for(const k of ['overall','thighs']){const p=$('[data-part] [data-v="'+k+'"]');if(!p)continue;p.click();const i=$('[data-s]');i.onpointerdown();i.value=.7;i.oninput();}c.show();

@@ -1845,7 +1845,7 @@ function padWalk(lx,ly,run,dt,back=false){if(!busy&&doer.cur&&doer.cur.auto)doer
 // Only when he heads AT the door, and not again until he has let go or come away from it, so he never bounces straight back.
 const OPEN_KS={hdoor:1,elev:1,tower:1,venue:1,gelev:1,house:'tarell',pent:'tarell',dion:'dion',steph:'mansion',jackie:'jackie',apt:1,nb:1};let doorT=0,doorAt=-9,doorHeld=false,doorSeen=-9;
 const doorPt=it=>it.box&&it.k!=='hdoor'?[(it.box[0]+it.box[3])/2,(it.box[2]+it.box[5])/2]:[it.x,it.z];
-function doorAhead(ux,uz){let best=null,bd=1.9;for(const it of interactables()){const o=OPEN_KS[it.k];if(!o||it.back)continue;const [x,z]=doorPt(it),dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz);if(d>=bd)continue;
+function doorAhead(ux,uz){let best=null,bd=9;for(const it of interactables()){const o=OPEN_KS[it.k];if(!o||it.back)continue;const [x,z]=doorPt(it),dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz);if(d>=bd||d>(it.k==='venue'?3.8:1.9))continue;if(d>1.9&&(world.nav.at(P.x+ux*.45,P.z+uz*.45)||Math.abs(dx*uz-dz*ux)>1.5))continue;   /* a deep doorway stops him short of its door: there it counts once he is right up against it */
     if(it.k==='nb'?!(it.owned&&it.H.mine):it.k==='apt'?myHomeId()!==it.id:typeof o==='string'&&myHomeId()!==o)continue;
     if(d>.35&&(dx*ux+dz*uz)/d<.6)continue;const g=it.go;if(g){const gx=x-g[0],gz=z-g[1],l=Math.hypot(gx,gz);if(l>.3&&(gx*ux+gz*uz)/l<.55)continue;}bd=d;best=it;}return best;}
 function walkThrough(ux,uz,dt){if(t-doorSeen>.25)doorHeld=false;doorSeen=t;doorT-=dt;if(doorT>0||busy||dlgOpen||pie.open)return;doorT=.1;const it=doorAhead(ux,uz);if(!it)return;if(doorHeld&&t-doorAt<1.6)return;doorHeld=true;doorAt=t;
