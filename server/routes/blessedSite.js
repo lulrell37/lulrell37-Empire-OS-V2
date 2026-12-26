@@ -90,7 +90,7 @@ const READ_MS = 2000;
 let gate = { at: 0, open: false }, reading = null, asked = 0;
 let wasOpen = false; // the last answer the database really gave was "open"
 function formsOpen() {
-  if (gate.at && Date.now() - gate.at < OPEN_MS) return Promise.resolve(gate.open);
+  if (gate.at && Math.abs(Date.now() - gate.at) < OPEN_MS) return Promise.resolve(gate.open);
   if (!reading) {
     let timer;
     const n = ++asked, at = Date.now();
@@ -116,18 +116,20 @@ function logRejected() { // never what was sent
   console.log(`blessed site: ${turned.n === 1 ? 'submission' : `${turned.n} submissions`} rejected (forms closed)`);
   turned = { at: Date.now(), n: 0 };
 }
-router.use(async (req, res, next) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || (req.method === 'POST' && SHOP.test(req.path)) || await formsOpen()) return next();
+async function openOnly(req, res, next) {
+  if (await formsOpen()) return next();
   logRejected();
   // `error` is what a page still open from before the lockdown shows its visitor.
   res.status(503).set('Cache-Control', 'no-store').json({ ok: false, message: CLOSED_TEXT, error: CLOSED_TEXT });
-});
+}
+router.use((req, res, next) => (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || (req.method === 'POST' && SHOP.test(req.path)) ? next() : openOnly(req, res, next)));
 // The page with each form swapped for one line saying it's closed. His email and Instagram under the contact form stay.
 function closeForms(html) {
   return html.replace(/<form\b([^>]*)>[\s\S]*?<\/form>/gi, (_, attrs) => `<p class="closed">${/\bdata-kind="newsletter"/.test(attrs) ? 'Sign-ups are temporarily closed.' : /\bdata-kind="contact"/.test(attrs) ? 'This contact form is temporarily closed.' : CLOSED_TEXT}</p>`);
 }
 
-router.post('/api/form', express.json({ limit: '20kb' }), async (req, res) => {
+// openOnly again once the body is in: one begun while the forms were open and finished after he closed them is refused too.
+router.post('/api/form', express.json({ limit: '20kb' }), openOnly, async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ ok: true }); // the hidden field: a bot filled it
   if (limited(req.ip)) return res.status(429).json({ error: 'too many tries — wait a few minutes' });

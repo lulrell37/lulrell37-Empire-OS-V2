@@ -166,6 +166,16 @@ const srv = app.listen(0, async () => {
     set('false'); set(slow('true', 2600)); assert.strictEqual(await status(), 503); setting = 'false'; later(11e3); assert.strictEqual(await status(), 503); await wait(900);
     a = alarms().length; setting = () => { throw new Error('db down'); }; assert.strictEqual(await status(), 503, 'an old late "open" never undoes a newer "closed"'); later(11e3); await status(); assert.strictEqual(alarms().length, a, 'nor does it bring the alarm back');
     set(slow('true', 2300)); assert.strictEqual(await status(), 503); later(11e3); setting = 'false'; await wait(500); assert.strictEqual(await status(), 503, 'and one that is out of date is asked for again');
+    // Begun while open, finished after he closed it: refused. And a server clock that steps back never keeps an old "open".
+    set('true');
+    const held = await new Promise((ok, no) => {
+      const body = JSON.stringify({ kind: 'newsletter', email: 'held@x.co' });
+      const q = require('http').request({ port, path: '/blessed/api/form', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } }, (x) => { x.resume(); ok(x.statusCode); }).on('error', no);
+      q.write(body.slice(0, 5)); setTimeout(() => { setting = 'false'; later(11e3); q.end(body.slice(5)); }, 150);
+    });
+    assert.strictEqual(held, 503, 'a half-sent form finished after closing');
+    set('true'); assert.strictEqual(await status(), 200); setting = 'false'; later(-3600e3); assert.strictEqual(await status(), 503, 'the clock went back an hour'); later(3600e3);
+    set('true'); assert.strictEqual(await status(), 200);
     quiet('the hidden field');
 
     // OPEN: that one setting brings back everything, exactly as it was. The rest of this file is the site's own behaviour.
