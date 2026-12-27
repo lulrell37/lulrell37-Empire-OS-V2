@@ -62,7 +62,7 @@ export class MiniMap{
     const p=this.spot(),k=(p.x*20|0)+','+(p.z*20|0)+','+(cam.yaw*200|0)+','+((this.h.heading?this.h.heading():p.yaw)*50|0)+','+(this.zoom*50|0);this.idle=k===this.was?(this.idle||0)+1:0;this.was=k;if(this.idle%5)return;this.draw(cam.yaw);}
   draw(yaw){const P=this.spot(),a=this.h.area(),M=this.h.maps.of(a);if(!M)return;const d=Math.min(2,devicePixelRatio||1),S=this.cv.clientWidth||150,q=Math.round(S*d);if(this.cv.width!==q)this.cv.width=this.cv.height=q;const c=this.c,m=S/2,s=S/150*this.zoom*.95;   // px a metre
     c.setTransform(d,0,0,d,0,0);c.fillStyle='#2b352d';c.fillRect(0,0,S,S);c.save();c.translate(m,m*1.18);c.rotate(yaw);c.scale(s,s);c.translate(-P.x,-P.z);   // up = the way he looks (the camera stands at yaw, looking back along it)
-    c.imageSmoothingQuality='high';const id=v=>v;this.h.maps.water(c,id,id,1);c.drawImage(M.cv,M.x0,M.z0,M.W,M.H);this.h.maps.ways(c,id,id,1);
+    c.imageSmoothingQuality='high';const id=v=>v,far=S*1.4/s,see=[P.x-far,P.z-far,P.x+far,P.z+far];this.h.maps.water(c,id,id,1,0,0,see);c.drawImage(M.cv,M.x0,M.z0,M.W,M.H);this.h.maps.ways(c,id,id,1,undefined,0,see);
     for(const e of this.h.exits)if(e.area===a&&e.to==='savage'){c.fillStyle=this.h.areas[e.to].color;c.beginPath();c.arc(e.x,e.z,3.4/s,0,7);c.fill();c.strokeStyle='#0a0d13';c.lineWidth=1/s;c.stroke();}
     const w=this.way;if(this.line){c.lineJoin=c.lineCap='round';c.beginPath();this.line.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(P.x,P.z));c.strokeStyle='rgba(20,14,0,.85)';c.lineWidth=7/s;c.stroke();c.strokeStyle='#ffc93c';c.lineWidth=4.2/s;c.stroke();}
     c.restore();

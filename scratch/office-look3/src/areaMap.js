@@ -4,6 +4,7 @@
 import {curveOn} from './planArt.js';import {WAYS} from './highways.js';import {costRow} from './wayfind.js';
 const ROAD=new Set(['asphalt','setts','cobbles','rs_road']),WALK=new Set(['paving','rs_walk','brickway','concrete','flags','deck','gravel','sand']);
 const C={land:'#2b352d',walk:'#454d58',road:'#8f99a8',house:'#1a2028',edge:'#5b6675',water:'#21506f'};
+const boxOf=(L,pad)=>{const b=[1e9,1e9,-1e9,-1e9];for(const p of L){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);}return [b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad];};
 export class AreaMap{
   constructor({areas,nav,plan}){Object.assign(this,{areas,nav,plan});this.tris={};this.cur=null;}
   // every flat piece of road and pavement, kept as plain x,z triangles by area. Once, at the start, before anything is merged or let go
@@ -33,9 +34,11 @@ export class AreaMap{
     const G=B.all||(B.all={x0:N.x0,z0:N.z0,c,w,h,road:B.road,walk:B.walk}),K=B.K||(B.K=new Float32Array(w*h));B.r=B.r||0;for(;B.r<h;B.r++){if(performance.now()>end)return false;costRow(G,K,B.r);}
     G.cost=K;this.all=G;this.build=null;return true;}
   // the roads between the places
-  ways(c,X,Z,s,col=C.road,min=0){c.strokeStyle=col;c.lineCap=c.lineJoin='round';for(const w of WAYS){if(w.area||w.kind==='path')continue;c.lineWidth=Math.max(min,w.k.hw*2*s);c.beginPath();w.pts.forEach((p,i)=>i?c.lineTo(X(p.x),Z(p.z)):c.moveTo(X(p.x),Z(p.z)));c.stroke();}}
+  // see = [x0,z0,x1,z1], what can be seen of it: a road that is nowhere near isn't drawn (the mini map, twenty times a second)
+  ways(c,X,Z,s,col=C.road,min=0,see=null){c.strokeStyle=col;c.lineCap=c.lineJoin='round';for(const w of WAYS){if(w.area||w.kind==='path')continue;if(see){const b=w.mbb||(w.mbb=boxOf(w.pts.map(p=>[p.x,p.z]),w.k.hw+4));if(b[0]>see[2]||b[2]<see[0]||b[1]>see[3]||b[3]<see[1])continue;}c.lineWidth=Math.max(min,w.k.hw*2*s);c.beginPath();w.pts.forEach((p,i)=>i?c.lineTo(X(p.x),Z(p.z)):c.moveTo(X(p.x),Z(p.z)));c.stroke();}}
   fill(c,t,X,Z,col){if(!t.length)return;c.fillStyle=c.strokeStyle=col;c.lineWidth=.8;for(let i=0;i<t.length;){c.beginPath();for(let k=0;k<400&&i<t.length;k++,i+=6){c.moveTo(X(t[i]),Z(t[i+1]));c.lineTo(X(t[i+2]),Z(t[i+3]));c.lineTo(X(t[i+4]),Z(t[i+5]));c.closePath();}c.fill();c.stroke();}}
-  water(c,X,Z,s,W,H){const P=this.plan&&this.plan.WATER;if(!P)return;const curve=curveOn(c,X,Z);c.fillStyle=c.strokeStyle=C.water;const co=P.coast;c.beginPath();c.moveTo(X(co[0][0]),Z(co[0][1]));for(const q of co)c.lineTo(X(q[0]),Z(q[1]));c.lineTo(X(co[co.length-1][0]),Z(9000));c.lineTo(X(co[0][0]),Z(9000));c.closePath();c.fill();
+  water(c,X,Z,s,W,H,see=null){const P=this.plan&&this.plan.WATER;if(!P)return;
+    if(see){const B=P.mbb||(P.mbb=[(b=>[b[0],b[1],b[2],9e3])(boxOf(P.coast,80)),boxOf(P.bay,150),boxOf(P.lake,150),boxOf(P.river,150)]);if(!B.some(b=>b[0]<=see[2]&&b[2]>=see[0]&&b[1]<=see[3]&&b[3]>=see[1]))return;}const curve=curveOn(c,X,Z);c.fillStyle=c.strokeStyle=C.water;const co=P.coast;c.beginPath();c.moveTo(X(co[0][0]),Z(co[0][1]));for(const q of co)c.lineTo(X(q[0]),Z(q[1]));c.lineTo(X(co[co.length-1][0]),Z(9000));c.lineTo(X(co[0][0]),Z(9000));c.closePath();c.fill();
     curve(P.bay,true);c.fill();curve(P.lake,true);c.fill();c.lineCap=c.lineJoin='round';const R=P.river,w=P.riverW;for(let i=0;i<R.length-1;i++){c.lineWidth=Math.max(2,w[i]*s);c.beginPath();c.moveTo(X(R[i][0]),Z(R[i][1]));c.lineTo(X(R[i+1][0]),Z(R[i+1][1]));c.stroke();}}
   // 2 m squares for the way there: is it asphalt, can he stand on it
   grid(T,x0,z0,W,H){const c=2,w=Math.ceil(W/c),h=Math.ceil(H/c),cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});this.fill(g,T.road,x=>(x-x0)/c,z=>(z-z0)/c,'#fff');const D=g.getImageData(0,0,w,h).data,road=new Uint8Array(w*h),walk=new Uint8Array(w*h),N=this.nav;

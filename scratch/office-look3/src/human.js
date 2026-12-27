@@ -167,9 +167,9 @@ const ch=typeof MessageChannel!=='undefined'&&typeof window!=='undefined'?new Me
 const moment=()=>tempo.easy?pace():breath();
 const breath=()=>ch?new Promise(r=>{wait.push(r);ch.port2.postMessage(0);}):Promise.resolve();
 // The long pieces of work on a body are written in steps (function*, a yield wherever it may pause). all() does the lot at once, as the sliders need it. slow() is for somebody built while the game is
-// being played: about 5 ms of work a picture, then the next picture goes first (owner, 2026-12-27: "as smooth as possible"; one passer-by used to hold the picture 100 to 200 ms). Same numbers either way.
+// being played: about 3 ms of work a picture, then the next picture goes first (owner, 2026-12-27: "as smooth as possible"; one passer-by used to hold the picture 100 to 200 ms). Same numbers either way.
 // tempo.easy: main.js says so while he is playing (not behind a loading screen or in Create-A-Sim, where it should simply be done soonest)
-export const tempo={easy:false};let t0=0;const SLICE=5,pace=()=>performance.now()-t0<SLICE?null:new Promise(r=>{let d=false;const f=()=>{if(d)return;d=true;breath().then(()=>{t0=performance.now();r();});};requestAnimationFrame(f);setTimeout(f,80);});
+export const tempo={easy:false};let t0=0;const SLICE=3,pace=()=>performance.now()-t0<SLICE?null:new Promise(r=>{let d=false;const f=()=>{if(d)return;d=true;breath().then(()=>{t0=performance.now();r();});};requestAnimationFrame(f);setTimeout(f,80);});
 export const slow=async g=>{for(;;){const q=g.next();if(q.done)return q.value;const w=pace();if(w)await w;}};
 // clothes move with the body under them, a little less, by what they are made of (owner, 2026-12-26: "the clothes should jiggle with the jigle ohysics but reduced ny a little
 // depending on the clothes"): close-fitting knits nearly all of it, a loose piece less, denim and tailoring least. On top of how much each holds the body itself (softBody.js HOLD)

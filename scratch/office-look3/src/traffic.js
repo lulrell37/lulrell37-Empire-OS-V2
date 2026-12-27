@@ -129,18 +129,21 @@ export class Traffic{
   target(){let lane=0;for(const e of this.nearEdges(this.radius)){const L=e.s1-e.s0;lane+=L*e.t.lanes*2/e.spacing;}return Math.min(this.max,Math.round(lane*.55*flowAt(this.hour)));}
   // him and his car, wherever they are right now (main.js): nothing may appear on top of them when the streets fill after a jump
   clearOf(x,z,r){const L=this.where?this.where():[];return !L.some(q=>q&&Math.hypot(q.x-x,q.z-z)<r);}
-  fill(all){if(!this.focus||!this.types.length)return;const want=this.target();let tries=0;const R=this.radius,[fx,fz]=this.focus,edges=this.nearEdges(R);
+  // all: the lot at once (he has just arrived). Otherwise a few tries a step until it is done (2026-12-27, the lag: a busy block's missing cars were all looked for in one picture)
+  fill(all){this.job=null;if(!this.focus||!this.types.length)return;const want=this.target(),edges=this.nearEdges(this.radius);
     if(!edges.length)return;
     // weight by lane length so busy roads get more
     const w=edges.map(e=>(e.s1-e.s0)*e.t.lanes/e.spacing),tot=w.reduce((a,b)=>a+b,0);
-    while(this.cars.length<want&&tries++<want*25){let r=this.R()*tot,e=edges[0];for(let i=0;i<edges.length;i++){if((r-=w[i])<0){e=edges[i];break;}}
+    const J={all,want,edges,w,tot,left:want*25+1};if(all)this.fillMore(J,Infinity);else this.job=J;}
+  fillMore(J,n){const {all,want,edges,w,tot}=J,R=this.radius,[fx,fz]=this.focus;
+    while(this.cars.length<want&&--J.left>0){if(n--<=0)return false;let r=this.R()*tot,e=edges[0];for(let i=0;i<edges.length;i++){if((r-=w[i])<0){e=edges[i];break;}}
       const L=e.s1-e.s0;if(L<18)continue;const dir=this.R()<.5?1:-1,lane=Math.floor(this.R()*e.t.lanes),s=this.startS(e,dir)+dir*(6+this.R()*Math.max(0,L-22));/* from 6 m in to 16 m short of the junction: always behind its stop line */const p=this.pose(e,dir,s,this.laneOff(e,lane));
       const d=Math.hypot(p.x-fx,p.z-fz);if(d>R)continue;if(!all&&d<R*.62)continue;   // new cars appear out at the edge, not in front of him
       if(this.allow&&!this.allow(p.x,p.z))continue;
       if(this.cars.some(c=>!c.path&&c.e===e&&c.dir===dir&&c.lane===lane&&Math.abs(c.s-s)<15))continue;
       if(!this.clearOf(p.x,p.z,18)||this.cars.some(c=>c.round&&Math.hypot(c.x-p.x,c.z-p.z)<15))continue;
       if((this.clearOn(e)||[]).some(([a,b])=>s>a-7&&s<b+7))continue;   // not across a driveway
-      this.spawn(e,dir,lane,s);}}
+      this.spawn(e,dir,lane,s);}return true;}
   spawn(e,dir,lane,s,type=this.pickType()){if(e.t.style==='estate'){let k=0;while(BIG.has(type.kind||'car')&&k++<12)type=this.pickType();if(BIG.has(type.kind||'car'))return null;}const c={id:++this.uid,type:type.id,kind:type.kind||'car',len:type.len||4.6,e,dir,lane,s,
       v:Math.min(e.t.speed,8)*(.6+this.R()*.4),f:type.kind==='bus'?.72:.85+this.R()*.3,T:IDM.T*(.8+this.R()*.5),path:null,next:null,brake:false,dwell:0,served:null,
       paint:this.R(),x:0,z:0,yaw:0};this.place(c);this.cars.push(c);return c;}
@@ -295,7 +298,7 @@ export class Traffic{
       this.place(c);}
     // keep it full around him; drop what's far behind
     if(this.focus){const [fx,fz]=this.focus,R2=(this.radius*1.25)**2;this.cars=this.cars.filter(c=>c.keep||(c.x-fx)**2+(c.z-fz)**2<R2);
-      this.spawnT=(this.spawnT||0)-dt;if(this.spawnT<=0){this.spawnT=.5;this.fill(false);
+      this.spawnT=(this.spawnT||0)-dt;if(this.job&&this.fillMore(this.job,40))this.job=null;if(this.spawnT<=0){this.spawnT=.5;if(!this.job)this.fill(false);
         // a car held still 2 min+ (over two light cycles) well away from him is taken off quietly (GTA does the same), so no jam can lock the map
         for(let i=this.cars.length-1;i>=0;i--){const c=this.cars[i];if(c.stuckT>120&&(c.x-fx)**2+(c.z-fz)**2>70*70){this.cars.splice(i,1);this.cleared=(this.cleared||0)+1;}}
         const want=this.target();if(this.cars.length>want*1.08){let n=Math.max(1,Math.ceil((this.cars.length-want)/40));   // thin out in proportion (dense traffic)

@@ -10,6 +10,7 @@ const M=new THREE.Matrix4();
 const KEEP=25,PARTS=6;let now=1;   // seconds of play
 let ask=0;   // is everything above it shown: worked out once per parent per picture, not once per piece
 const up=p=>{if(!p)return false;if(p.isScene)return p.visible;if(p._askT===ask)return p._askV;p._askT=ask;return p._askV=p.visible&&up(p.parent);};
+const _pl=new Float64Array(24);
 const shown=(o)=>o.visible&&(o.isScene||up(o.parent));   // taken out of the scene = not shown
 const attrs=(g)=>Object.keys(g.attributes).filter(k=>!g.attributes[k].isInstancedBufferAttribute);
 const layout=(g)=>attrs(g).sort().map(k=>{const a=g.attributes[k];return k+a.itemSize+(k.startsWith('uv')?'f':(a.array||a.data.array).constructor.name+(a.normalized?'n':''));}).join();
@@ -86,10 +87,16 @@ export class Many extends THREE.Mesh{
   // The same view and the same pieces as last time it was asked: the answer still stands (it was worked out twice for every picture, and again for every picture he stood still; 2026-12-27, the lag)
   cull(cam){_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);{const e=_pm.elements,w=this.pm;let same=this.asked&&this.nr===Many.rooms.length;for(let i=0;i<16;i++)if(w[i]!==e[i]){w[i]=e[i];same=false;}if(same)return;this.asked=true;this.nr=Many.rooms.length;}
     _f.setFromProjectionMatrix(_pm);const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
-    for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3],D=(x-cx)**2+(y-cy)**2+(z-cz)**2;c=r*r<D*K?0:this.shapes[this.of[q]].ni;
-      if(c&&K&&r>-3)for(const I of R)if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}
-      if(c)for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
-      this._multiDrawCounts[q]=c;if(c)last=q+1;}this._multiDrawCount=last;}
+    // the six sides of the view as plain numbers, left and right first (most of what is out is out to the side): 30,000 copies are asked on every picture he turns in (2026-12-27, the lag)
+    for(let i=0;i<6;i++){const p=P[i],n=p.normal;_pl[i*4]=n.x;_pl[i*4+1]=n.y;_pl[i*4+2]=n.z;_pl[i*4+3]=p.constant;}
+    const a0=_pl[0],a1=_pl[1],a2=_pl[2],a3=_pl[3],b0=_pl[4],b1=_pl[5],b2=_pl[6],b3=_pl[7],c0=_pl[8],c1=_pl[9],c2=_pl[10],c3=_pl[11],d0=_pl[12],d1=_pl[13],d2=_pl[14],d3=_pl[15],e0=_pl[16],e1=_pl[17],e2=_pl[18],e3=_pl[19],f0=_pl[20],f1=_pl[21],f2=_pl[22],f3=_pl[23];
+    const N=this.n,on=this.on,of=this.of,sh=this.shapes,out=this._multiDrawCounts,nR=K?R.length:0;
+    for(let q=0,o=0;q<N;q++,o+=4){if(!on[q]){out[q]=0;continue;}const x=b[o],y=b[o+1],z=b[o+2],rr=b[o+3],r=-rr;
+      if(a0*x+a1*y+a2*z+a3<r||b0*x+b1*y+b2*z+b3<r||c0*x+c1*y+c2*z+c3<r||d0*x+d1*y+d2*z+d3<r||e0*x+e1*y+e2*z+e3<r||f0*x+f1*y+f2*z+f3<r){out[q]=0;continue;}
+      const X=x-cx,Y=y-cy,Z=z-cz,D=X*X+Y*Y+Z*Z;if(rr*rr<D*K){out[q]=0;continue;}
+      let c=sh[of[q]].ni;if(nR&&rr<3)for(let i=0;i<nR;i++){const I=R[i];if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}}
+      out[q]=c;if(c)last=q+1;}
+    this._multiDrawCount=last;}
   onBeforeRender(r,s,cam){this.cull(cam);}
   onBeforeShadow(r,o,cam,shadowCam){this.cull(shadowCam);if(Many.sweep)this.unseen(cam,shadowCam);}
   // of what the sun can reach: the copies whose shadow can't be in the picture are left out. A copy's shadow lies somewhere along its ball
@@ -203,12 +210,12 @@ export class Merge{
   // the search goes a couple of milliseconds a picture until it is through (every piece of furniture and street kit was looked at in one picture, twice a second; 2026-12-27); scan() = all at once
   scan(){this.look0=null;for(const _ of this.scanG());}
   *scanG(){const seen=new Set();let n=0;for(const g of this.groups)for(const m of walk(g)){if(++n%300===0)yield;if(this.ok(m))seen.add(m);}yield;
-    const lots=new Map();for(const g of this.loose){for(const m of this.split(g))this.parts(m);yield;}
+    const lots=new Map();for(const g of this.loose){for(const m of this.split(g)){this.parts(m);yield;}yield;}
     for(const g of this.loose)for(const m of walk(g)){if(++n%150===0)yield;if(!this.okLoose(m))continue;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;continue;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);}   // one whose material was swapped starts again
     for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
-    for(const b of this.by.values())for(const s of b.src)if(!seen.has(s))b.take(s);
+    yield;for(const b of [...this.by.values()])for(const s of b.src){if(++n%400===0)yield;if(!seen.has(s))b.take(s);}
     const grow=new Set();this.new0=false;
-    for(const s of seen){if(s.userData.mg||!s.parent)continue;this.new0=true;const key=this.key(s);
+    for(const s of seen){if(++n%400===0)yield;if(s.userData.mg||!s.parent)continue;if(n%16===0)yield;this.new0=true;const key=this.key(s);
       // a batch already on the graphics card stays as it is: a shape it hasn't got goes into a small batch beside it (up to PARTS). Adding one planter used to copy and send all the
       // planters again, 129 times in a two-block walk (2026-12-27, the lag)
       const C=this.row.get(key)||[];let b=C.find(q=>q.gone||!q.mesh||grow.has(q)||this.todo.has(q)||q.fits(s));
