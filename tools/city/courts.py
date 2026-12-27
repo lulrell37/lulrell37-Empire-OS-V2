@@ -8,15 +8,37 @@ Everything here is our own: no real project's name, plan or sign.
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eastside as E
-from eastside import F, C, ST, Wall, box, at, flat, glow, pipe, turned, RX, RY, RZ, TAU, Matrix, Vector, BR, PT, done, new, iron, sash, door, skin, soldier, letters, shopwall, shopdoor, signbox, neon, shelves, can, lawnchair, pot, flower, dish, acunit
+from eastside import F, C, ST, Wall, box, at, flat, glow, pipe, turned, RX, RY, RZ, TAU, Matrix, Vector, BR, PT, done, new, iron, sash, door, soldier, letters, shopwall, shopdoor, signbox, neon, shelves, can, lawnchair, pot, flower, dish, acunit
 
 F.Lazy.MAKE.update({
-    'buff': BR('hc_brick_buff', (0.44, 0.27, 0.15), 0.74), 'buff2': BR('hc_brick_buff_dark', (0.36, 0.205, 0.115), 0.74), 'base': BR('hc_brick_base', (0.2, 0.09, 0.068), 0.72),
+    'buff': BR('hc_brick_buff', (0.46, 0.335, 0.21), 0.86), 'buff2': BR('hc_brick_buff_dark', (0.39, 0.275, 0.17), 0.86), 'base': BR('hc_brick_base', (0.2, 0.09, 0.068), 0.72),
     'steelw': PT('hc_window_steel', (0.42, 0.43, 0.41), 0.5), 'slab': lambda: C.pbr('hc_slab', asset='Concrete034', tint=(0.44, 0.43, 0.4), rough=0.94, normal=0.9), 'piper': PT('hc_pipe_rail', (0.05, 0.1, 0.075), 0.5),
     'gravelr': lambda: C.pbr('hc_roof_gravel', asset='Concrete034', tint=(0.3, 0.29, 0.27), mix=0.9, rough=0.98, normal=1.2), 'flood': lambda: glow('warm_flood', (0.95, 0.9, 0.75), (1.0, 0.86, 0.6), 2.4),
     'stucco': lambda: C.pbr('hc_stucco', asset='Concrete034', tint=(0.62, 0.55, 0.43), mix=0.9, rough=0.95, normal=0.5), 'stucco2': lambda: C.pbr('hc_stucco_red', asset='Concrete034', tint=(0.36, 0.12, 0.08), mix=0.9, rough=0.95, normal=0.5),
     'gate': PT('hc_gate_green', (0.03, 0.12, 0.08), 0.6), 'mailb': lambda: flat('hc_mail_steel', (0.42, 0.43, 0.44), 0.4, metal=0.6)})
 Rn = random.Random
+
+
+def skin(w, m, z0, z1, ops, thick=.36, out=0.0):
+    """the brickwork as ONE sheet with its openings cut out and their sides turned in, so no panel seams show (schools.skin laid it in pieces)"""
+    ops = [o for o in ops if o[3] > z0 and o[2] < z1]; R = lambda q: round(q, 4)
+    X = sorted({R(-w.L / 2), R(w.L / 2), *[R(o[0] + s * o[1] / 2) for o in ops for s in (-1, 1)]}); Z = sorted({R(z0), R(z1), *[R(min(z1, max(z0, z))) for o in ops for z in o[2:]]})
+    solid = lambda i, k: 0 <= i < len(X) - 1 and 0 <= k < len(Z) - 1 and not any(abs((X[i] + X[i + 1]) / 2 - o[0]) < o[1] / 2 and o[2] < (Z[k] + Z[k + 1]) / 2 < o[3] for o in ops)
+    V, F_, ix = [], [], {}
+    def v(x, y, z):
+        if (x, y, z) not in ix: ix[(x, y, z)] = len(V); V.append((x, y, z))
+        return ix[(x, y, z)]
+    f, b = -out, thick - out
+    for i in range(len(X) - 1):
+        for k in range(len(Z) - 1):
+            if not solid(i, k): continue
+            x0, x1, a, c = X[i], X[i + 1], Z[k], Z[k + 1]; F_.append([v(x0, f, a), v(x1, f, a), v(x1, f, c), v(x0, f, c)]); F_.append([v(x1, b, a), v(x0, b, a), v(x0, b, c), v(x1, b, c)])
+            if not solid(i - 1, k): F_.append([v(x0, b, a), v(x0, f, a), v(x0, f, c), v(x0, b, c)])
+            if not solid(i + 1, k): F_.append([v(x1, f, a), v(x1, b, a), v(x1, b, c), v(x1, f, c)])
+            if not solid(i, k + 1): F_.append([v(x0, f, c), v(x1, f, c), v(x1, b, c), v(x0, b, c)])
+            if not solid(i, k - 1): F_.append([v(x0, b, a), v(x1, b, a), v(x1, f, a), v(x0, f, a)])
+    import bpy
+    me = bpy.data.meshes.new('skin'); me.from_pydata(V, [], F_); me.update(); o = bpy.data.objects.new('skin', me); bpy.context.collection.objects.link(o); me.materials.append(w.M[m]); C.uv_box(o, 1.8); w.put(o)
 
 
 def steel(w, o, r, ac=False, room=None):
@@ -82,7 +104,7 @@ def row(seed, homes=4, bk='buff'):
     """a row of two-storey homes: each its own front door on the court and its own back door"""
     def go():
         M, P = new(); r = Rn(seed); w1 = 5.7; W, D, H, par = homes * w1, 8.6, 5.75, .42
-        f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), seed), Wall(M, P, W, ((0, D / 2, 0), 180), seed + 1); L, R_ = Wall(M, P, D, ((-W / 2, 0, 0), -90), seed + 2), Wall(M, P, D, ((W / 2, 0, 0), 90), seed + 3)
+        f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), seed), Wall(M, P, W, ((0, D / 2, 0), 180), seed + 1); L, R_ = Wall(M, P, D - .72, ((-W / 2, 0, 0), -90), seed + 2), Wall(M, P, D - .72, ((W / 2, 0, 0), 90), seed + 3)
         us = [-W / 2 + (k + .5) * w1 for k in range(homes)]; dx = [u + (1.75 if k % 2 == 0 else -1.75) for k, u in enumerate(us)]     # doors in pairs, as they were built
         fo = [(x, 1.02, .36, 2.64) for x in dx]; wo = []
         for k, u in enumerate(us):
@@ -113,7 +135,7 @@ def row(seed, homes=4, bk='buff'):
 
 def block():
     """the flats at the head of the court: three storeys, a stair hall with one tall window and a raised brick crown over it"""
-    M, P = new(); r = Rn(40); W, D, H, par = 21.0, 10.0, 8.9, .45; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 40), Wall(M, P, W, ((0, D / 2, 0), 180), 41); L, R_ = Wall(M, P, D, ((-W / 2, 0, 0), -90), 42), Wall(M, P, D, ((W / 2, 0, 0), 90), 43)
+    M, P = new(); r = Rn(40); W, D, H, par = 21.0, 10.0, 8.9, .45; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 40), Wall(M, P, W, ((0, D / 2, 0), 180), 41); L, R_ = Wall(M, P, D - .72, ((-W / 2, 0, 0), -90), 42), Wall(M, P, D - .72, ((W / 2, 0, 0), 90), 43)
     fz = (1.15, 4.05, 6.95); wo = [(s * u, wd, z, z + 1.35) for z in fz for u, wd in ((3.1, 1.5), (6.1, 2.0), (9.0, 1.5)) for s in (-1, 1)]; tall = (0, 1.35, 3.7, 8.5); en = (0, 2.0, .15, 2.55)
     skin(f, 'base', 0, .95, wo + [tall, en], .36); skin(f, 'buff', .95, H + par, wo + [tall, en], .36); bo = [(u, 1.2, z, z + 1.2) for z in fz for u in (-8.6, -5.4, -2.2, 2.2, 5.4, 8.6)]; so = [(u, 1.1, z, z + 1.25) for z in fz for u in (-2.6, 2.6)]
     for q, O in ((b, bo), (L, so), (R_, so)): skin(q, 'base', 0, .95, O, .34); skin(q, 'buff2' if q is b else 'buff', .95, H + par, O, .34)
@@ -136,7 +158,7 @@ def block():
 
 def center():
     """the community centre: one long low storey, a clerestory over the hall, the laundry at one end, the office at the other, a mural of hands"""
-    M, P = new(); W, D, H, par = 26.0, 11.0, 4.0, .4; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 50), Wall(M, P, W, ((0, D / 2, 0), 180), 51); L, R_ = Wall(M, P, D, ((-W / 2, 0, 0), -90), 52), Wall(M, P, D, ((W / 2, 0, 0), 90), 53)
+    M, P = new(); W, D, H, par = 26.0, 11.0, 4.0, .4; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 50), Wall(M, P, W, ((0, D / 2, 0), 180), 51); L, R_ = Wall(M, P, D - .72, ((-W / 2, 0, 0), -90), 52), Wall(M, P, D - .72, ((W / 2, 0, 0), 90), 53)
     sh = [(-9.3, 5.4, .5, 2.9), (3.6, 4.6, .8, 2.9), (9.6, 3.6, .8, 2.9)]; dr = [(-5.6, 1.1, .02, 2.6), (0, 2.1, .02, 2.8)]
     skin(f, 'base', 0, .5, sh + dr, .36); skin(f, 'buff', .5, H + par, sh + dr, .36); [skin(q, 'base', 0, .5, [], .34) or skin(q, 'buff', .5, H + par, [], .34) for q in (b, L, R_)]
     for u, wd, z0, z1 in sh: shopwall(f, u - wd / 2, u + wd / 2, z0, z1, 'steelw', 4 if wd > 4 else 3, base='base')
@@ -160,7 +182,7 @@ def center():
 
 def boiler():
     """the boiler house that once heated every home: tall steel windows, coal doors, the round brick stack with iron bands"""
-    M, P = new(); r = Rn(8); W, D, H = 11.0, 9.0, 6.6; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 1), Wall(M, P, W, ((0, D / 2, 0), 180), 2); L, R_ = Wall(M, P, D, ((-W / 2, 0, 0), -90), 3), Wall(M, P, D, ((W / 2, 0, 0), 90), 4)
+    M, P = new(); r = Rn(8); W, D, H = 11.0, 9.0, 6.6; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 1), Wall(M, P, W, ((0, D / 2, 0), 180), 2); L, R_ = Wall(M, P, D - .72, ((-W / 2, 0, 0), -90), 3), Wall(M, P, D - .72, ((W / 2, 0, 0), 90), 4)
     fo = [(-3.7, 1.9, 1.6, 5.4), (3.7, 1.9, 1.6, 5.4), (0, 2.8, .02, 3.6)]; so = [(-2.3, 1.8, 1.6, 5.4), (2.3, 1.8, 1.6, 5.4)]
     for q, O in ((f, fo), (b, so), (L, so), (R_, so)):
         skin(q, 'base', 0, 1.1, O, .4); skin(q, 'buff2', 1.1, H + .6, O, .4); q.b('slab', (q.L + .1, .5, .12), (0, .14, H + .66), .014, 2); [q.b('base', (q.L + .02, .06, .14), (0, -.01, z), 0, uv=1.8) for z in (5.9, 6.3)]
@@ -229,7 +251,7 @@ SHOPS = [('BEAUTY & BRAIDS', 'sg_r', 7.0), ('PENNY & PINCH', 'sg_y', 11.0), ('CH
 
 
 def strip():
-    M, P = new(); W = sum(s[2] for s in SHOPS); D, H, par = 14.0, 4.6, 1.5; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 70), Wall(M, P, W, ((0, D / 2, 0), 180), 71); L, R_ = Wall(M, P, D, ((-W / 2, 0, 0), -90), 72), Wall(M, P, D, ((W / 2, 0, 0), 90), 73)
+    M, P = new(); W = sum(s[2] for s in SHOPS); D, H, par = 14.0, 4.6, 1.5; f, b = Wall(M, P, W, ((0, -D / 2, 0), 0), 70), Wall(M, P, W, ((0, D / 2, 0), 180), 71); L, R_ = Wall(M, P, D - .72, ((-W / 2, 0, 0), -90), 72), Wall(M, P, D - .72, ((W / 2, 0, 0), 90), 73)
     ops, x = [], -W / 2; at_ = []
     for k, (n, m, wd) in enumerate(SHOPS): c = x + wd / 2; dx = c + (wd / 2 - 1.3) * (1 if k % 2 else -1); g0, g1 = (x + .35, dx - .75) if k % 2 else (dx + .75, x + wd - .35); ops += [((g0 + g1) / 2, g1 - g0, .55, 3.0), (dx, 1.2, .02, 3.0)]; at_.append((c, dx, g0, g1, x, wd)); x += wd
     skin(f, 'stucco2', 0, .55, ops, .34); skin(f, 'stucco', .55, H + par, ops, .34); [(skin(q, 'stucco2', 0, 1.0, [], .34), skin(q, 'stucco', 1.0, H + (par if q is not b else .3), [], .34)) for q in (b, L, R_)]

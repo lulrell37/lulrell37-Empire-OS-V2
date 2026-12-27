@@ -21,7 +21,7 @@ export const WAYS=[
   {name:'Hills Parkway',kind:'country',p:[[-1125.5,-760],[-1168,-757],[-1204,-742],[-1240,-690],[-1262,-560],[-1230,-420],[-1100,-330],[-900,-292],[-700,-262],[-545,-262]]},
   // Backbone Ridge, the off-road park: a gravel lane down from the parkway to its log arch (2026-12-27)
   {name:'Backbone Lane',kind:'gravel',p:[[-1098,-328.5],[-1104,-318],[-1112,-306.5],[-1123,-300.5],[-1137,-299.5]],meets:'ab'},
-  {name:'Harbor Boulevard',kind:'country',p:[[199,0],[214,1],[232,9],[256,28],[300,52],[400,62],[520,130],[640,170],[740,176],[800,192],[848,216],[872,227],[887,232]],meets:'ab'},
+  {name:'Harbor Boulevard',kind:'country',p:[[199,0],[214,1],[232,9],[256,28],[300,52],[400,62],[485.6,111.2],[520,130],[640,170],[740,176],[800,192],[848,216],[872,227],[887,232]],meets:'ab'},
   // round the north of the bay to Gotham (2026-12-24: there was only grass between the port and the city)
   {name:'Bay Road',kind:'ave',p:[[1147,232],[1158,235],[1172,245],[1190,254],[1236,262],[1290,282],[1380,304],[1470,320],[1560,325],[1680,315],[1790,317],[1880,330],[1950,341],[1986,350],[2003.5,363]],meets:'ab'},
   {name:'Empire Beltway',kind:'highway',loop:true,over:true,p:[[-500,-340],[-330,-480],[-150,-560],[80,-585],[300,-540],[520,-460],[700,-340],[810,-190],[845,-10],[830,220],[720,440],[430,560],[200,606],[0,606],[-330,520],[-600,410],[-800,310],[-872,100],[-800,-130],[-660,-270]]},
@@ -38,6 +38,9 @@ export const WAYS=[
   // Eastside (2026-12-26): from Midtown's General Avenue, up from Harbor Boulevard, and north to the Beltway
   {name:'General Avenue',kind:'ave',p:[[235,-316],[246,-315],[264,-313],[278,-313],[290,-313]],meets:'ab'},
   {name:'Eastside Avenue',kind:'ave',p:[[232,9],[246,-6],[254,-40],[256,-90],[257,-150],[260,-205],[268,-236],[280,-250],[290,-252]],meets:'ab'},
+  // Linwood Courts (2026-12-27): its street down to Harbor Boulevard, its drive over to Eastside Avenue
+  {name:'Marsh Street',kind:'ave',p:[[486,44],[486,70],[486,92],[485.6,111.2]],meets:'ab'},
+  {name:'Linwood Drive',kind:'ave',p:[[254,-40],[262,-38],[274,-36.4],[290,-36]],meets:'ab'},
   {name:'Mill Road',kind:'ave',p:[[486,-366],[486,-384],[490,-410],[498,-440],[506,-468]],meets:'ab'},
   {name:'Wayne Estate Road',kind:'gravel',p:[[2260,-104],[2260,-88],[2254,-66],[2238,-44],[2212,-24],[2170,-4],[2110,24],[2050,60],[2016,120],[2004,200],[2008,300],[2008,374]]},
   // from the end of Empire Hills Drive on the summit, over the canyon, to the houses on the hills beyond (2026-12-24). air: its deck runs straight from one end's height to the other's

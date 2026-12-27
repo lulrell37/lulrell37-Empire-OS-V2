@@ -56,6 +56,8 @@ node('MN1',93,-404);node('MN2',170,-405);node('MS1',95,-250);node('MS2',176,-251
 node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills moved north-west (2026-12-22), the roads between places are stage 3
 // Eastside (2026-12-26, eastsidePlan.js): three streets across, four down, joined to the city by highways.js (General Avenue, Eastside Avenue, Mill Road)
 for(const [k,z] of [['L',-313],['A',-252],['C',-191]])[318,402,486,570].forEach((x,i)=>node('E'+k+i,x,z,{signal:k==='A'}));
+// Linwood Courts (2026-12-27, courtsPlan.js): Marsh Street on down from Eastside, Linwood Drive across it
+node('HM',486,-36,{signal:true});node('HS',486,44);node('HW',290,-36);node('HE',560,-36,{bulb:9});
 node('ELW',293,-313);node('EAW',293,-252);node('EN',486,-363);
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
@@ -93,7 +95,8 @@ export const ROADS=[
   ['Cooper Street','ave2',['EC0','EC1','EC2','EC3']],
   ['Carver Street','ave2',['EL0','EA0','EC0']],
   ['Delia Street','ave2',['EL1','EA1','EC1']],
-  ['Marsh Street','ave2',['EN','EL2','EA2','EC2']],
+  ['Marsh Street','ave2',['EN','EL2','EA2','EC2','HM','HS']],
+  ['Linwood Drive','res',['HW','HM','HE']],
   ['Ropewalk Street','ave2',['EL3','EA3','EC3']],
   ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[412,-281],[382,-289],[350,-301],[327,-327],[325,-358],[340,-381],[366,-389.2],[398,-389.2],'HT'])],
   ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],
