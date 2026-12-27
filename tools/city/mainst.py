@@ -21,7 +21,7 @@ F.Lazy.MAKE.update({
     'bikeb': PT('mh_bike_blue', (.02, .22, .30), .35), 'bread': PT('mh_bread', (.55, .28, .09), .75), 'bread2': PT('mh_bread_dark', (.34, .15, .05), .75), 'petalp': PT('mh_petal_pink', (.8, .25, .42), .6), 'petalw': PT('mh_petal_white', (.85, .84, .78), .6), 'petalv': PT('mh_petal_violet', (.3, .13, .5), .6)})
 Rn = random.Random
 F.Lazy.MAKE.setdefault('winglow', lambda: glow('lat_window', (.2, .22, .24), (1, .82, .55), .6))
-F.Lazy.MAKE.setdefault('mqwhite', lambda: glow('mh_marquee_light', (1, .93, .78), 2.2))
+F.Lazy.MAKE.setdefault('mqwhite', lambda: glow('mh_marquee_light', (1, .93, .78), (1, .90, .70), 2.2))
 
 
 # ---------------------------------------------------------------- wood houses

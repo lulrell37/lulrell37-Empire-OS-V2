@@ -6,15 +6,17 @@ import {bake} from './crowdFar.js';import {person,join,part} from './clubFolk.js
 const CLIPS=()=>[{k:'dance',n:28,pose:{moving:false,emote:'dance'}},{k:'cheer',n:16,pose:{moving:false,act:'cheer',actN:1},pre:1},{k:'talk',n:14,pose:{moving:false,talk:true},max:7},{k:'drink',n:14,pose:{moving:false,act:'drink',actN:2},pre:8},
   {k:'sit',n:6,pose:{moving:false,sit:true},pre:90,max:4},{k:'sittalk',n:14,pose:{moving:false,sit:true,sitAct:'sittalk',actN:3},max:7},{k:'drinksit',n:14,pose:{moving:false,sit:true,sitAct:'drinksit',actN:4}}];
 const MIX={dance:['dance','dance','dance','cheer'],stand:['talk','drink','talk'],sit:['sittalk','drinksit','sit','sittalk'],watch:['sit','drinksit','sit']};
-const W=['deandre','wm_dick','wm_bruce'],G=['dina','elisa','resident1','resident2','resident4','wm_kate','wm_helena'];
+export const W=['deandre','wm_dick','wm_bruce'];export const G=['dina','elisa','resident1','resident2','resident4','wm_kate','wm_helena'];
 const TOP=['#0f0f13','#8d1230','#b9b4ac','#16324d','#5b1f6b','#c99a3a','#0c3b34','#e8e2d6','#3a0f1c','#23252c','#a8421c','#6c7078'],LOW=['#101116','#1a1c24','#23242a','#2b2430','#0d1420'];
 const rnd=s=>()=>{s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0;return ((s^s>>>13)>>>0)/4294967296;};
-const baked=new Map();   // kept once made: the second visit is there at once
+const baked=new Map();export const guestShader=k=>s=>{s.uniforms.uPos={value:k.tex};s.uniforms.uTH={value:k.TH};
+    s.vertexShader=HEAD+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=mix(cl(aB),cl(aA),aA.w);vTint=aTint>1.5?aLow:aTint>.5?aTop:vec3(1.);vHas=aTint>.5?1.:0.;');
+    s.fragmentShader='varying vec3 vTint;varying float vHas;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vHas>.5){float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=vTint*(.55+.9*g);}');};   // kept once made: the second visit is there at once
 const HEAD=`attribute float aV;attribute float aTint;attribute vec4 aA;attribute vec4 aB;attribute vec3 aTop;attribute vec3 aLow;uniform sampler2D uPos;uniform float uTH;varying vec3 vTint;varying float vHas;
 vec3 cp(float r){float y=floor(aV/1024.);return texelFetch(uPos,ivec2(int(aV-y*1024.),int(r*uTH+y)),0).xyz;}
 vec3 cl(vec4 a){float w=a.z*a.y,i=floor(w);return mix(cp(a.x+mod(i,a.y)),cp(a.x+mod(i+1.,a.y)),w-i);}
 `;
-const kind=(id,anims)=>{if(!baked.has(id))baked.set(id,(async()=>{const C=CLIPS(),k=await bake(id,anims,C);k.of=Object.fromEntries(C.map((c,i)=>[c.k,k.clips[i]]));
+export const kind=(id,anims)=>{if(!baked.has(id))baked.set(id,(async()=>{const C=CLIPS(),k=await bake(id,anims,C);k.of=Object.fromEntries(C.map((c,i)=>[c.k,k.clips[i]]));
   const m=k.mat=new THREE.MeshStandardMaterial({map:k.map,roughness:.78,alphaTest:.42});m.name='guest-'+id;m.onBeforeCompile=s=>{s.uniforms.uPos={value:k.tex};s.uniforms.uTH={value:k.TH};
     s.vertexShader=HEAD+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=mix(cl(aB),cl(aA),aA.w);vTint=aTint>1.5?aLow:aTint>.5?aTop:vec3(1.);vHas=aTint>.5?1.:0.;');
     s.fragmentShader='varying vec3 vTint;varying float vHas;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vHas>.5){float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=vTint*(.55+.9*g);}');};m.customProgramCacheKey=()=>'guests';return k;})());return baked.get(id);};

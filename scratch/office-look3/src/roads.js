@@ -8,7 +8,7 @@
 // rounded kerb returns); a node with `ring` is a roundabout; a node with `bulb` is a cul-de-sac. Pure data + maths here; world.js
 // draws it (roadMeshes), traffic.js drives on it (lanes()).
 import {HILLS_SHIFT} from './hills.js';
-import polygonClipping from 'polygon-clipping';
+import polygonClipping from './polyclip.js';
 
 // lanes: per direction; lw lane width; park: parking lane each side (parked cars); median: centre strip width (palms on blvd);
 // walk: sidewalk width (city: the whole land is paved, walk is only the kerb-side strip); style: how the land beside it is drawn.

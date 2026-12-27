@@ -1,0 +1,24 @@
+// node test-match.mjs: the football is football: scores add up, downs run right, everybody stays on the field and nobody stands in anybody.
+import * as M from './src/matchSim.js';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const Gs=[];for(let s=1;s<=300;s++)Gs.push(M.plan(810000+s*7));
+const pts=Gs.map(g=>g.final[0]+g.final[1]),av=pts.reduce((a,b)=>a+b)/300,np=Gs.map(g=>g.plays.length);
+ok(av>26&&av<56,'points a game: '+av.toFixed(1));ok(Math.max(...pts)<130,'no silly scores: '+Math.max(...pts));ok(Math.min(...np)>45&&Math.max(...np)<175,`plays ${Math.min(...np)}..${Math.max(...np)}`);
+ok(Gs.every(g=>Math.abs(g.len-(M.GAME-1.2)*60)<200),'a game lasts its time: '+[Math.min(...Gs.map(g=>g.len)),Math.max(...Gs.map(g=>g.len))].map(v=>(v/60).toFixed(1)));
+let bad=0,badS=0,badD=0;for(const g of Gs){let sc=[0,0];g.plays.forEach((p,i)=>{if(p.y<1||p.y>99)bad++;const e=p.end;for(const k of [0,1]){const d=e[k]-p.sc[k];if(![0,1,3,6].includes(d))badS++;}if(p.sc[0]!==sc[0]||p.sc[1]!==sc[1])badS++;sc=e;const n=g.plays[i+1];if(n&&!p.half&&!p.ot&&(p.kind==='run'||p.kind==='pass')&&n.kind!=='kickoff'&&n.kind!=='xp'){if(p.fd&&n.down!==1)badD++;if(!p.fd&&!p.turn&&!p.tod&&(n.down!==p.down+1||n.off!==p.off||n.y!==p.y+p.gain))badD++;if((p.turn||p.tod)&&n.off===p.off)badD++;}if(p.down>4||p.pre<4)badD++;});}
+ok(!bad,'the ball is always on the field '+bad);ok(!badS,'every score adds up '+badS);ok(!badD,'the downs run right '+badD);
+ok(JSON.stringify(M.plan(99))===JSON.stringify(M.plan(99)),'the same game twice is the same game');
+// the men
+let off=0,ov=0,n=0,fast=0,tackled=0,runs=0,jump=0,nan=0,far=0;const kinds={};for(const g of Gs.slice(0,8)){let last=null;for(const p of g.plays){const r=M.run(p,last);kinds[p.kind+(p.res||'')]=1;for(let i=0;i<r.N;i++)if(last){const d=Math.hypot(r.A[i*2]-last[i*2],r.A[i*2+1]-last[i*2+1]);if(d>1.2){jump++;console.log('jump',i,d,p.kind);}}
+    for(let f=0;f<r.T;f+=5)for(let i=0;i<22;i++){const a=r.A[(f*r.N+i)*2],b=r.A[(f*r.N+i)*2+1];if(!(a===a))nan++;if(Math.abs(a)>62||Math.abs(b)>28.5)off++;for(let j=i+1;j<22;j++){n++;if(Math.hypot(a-r.A[(f*r.N+j)*2],b-r.A[(f*r.N+j)*2+1])<.36)ov++;}if(f){const v=Math.hypot(a-r.A[((f-1)*r.N+i)*2],b-r.A[((f-1)*r.N+i)*2+1])/M.DT;if(v>10.6)fast++;}}
+    if(r.down&&!(p.res==='int')){runs++;const f=Math.min(r.T-1,Math.round(r.E/M.DT)),c=[r.A[(f*r.N+r.car)*2],r.A[(f*r.N+r.car)*2+1]],s=r.car<11?11:0;let m=9;for(let i=s;i<s+11;i++)m=Math.min(m,Math.hypot(r.A[(f*r.N+i)*2]-c[0],r.A[(f*r.N+i)*2+1]-c[1]));if(m<1.3)tackled++;else far=Math.max(far,m);if(!p.gain&&p.gain!==0);else{const x=((p.y+p.gain)-50)*.9144*p.dir;if(Math.abs(c[0]-x)>.4){jump++;console.log('spot',p.kind,p.res,p.gain,p.y,c[0]-x,p.td);}}}
+    if(p.half)last=null;else last=r.last;}}
+ok(!nan,'every place is a number');ok(!jump,'nobody jumps between plays and every play ends where the ball is spotted '+jump);ok(!off,'nobody leaves the field '+off);ok(ov/n<.0006,'nobody stands in anybody '+(ov/n*1e4).toFixed(2)+' in 10,000');ok(fast<runs*.25,'nobody runs faster than a man can '+fast);ok(tackled/runs>.9,`he is brought down by somebody ${tackled}/${runs} (furthest ${far.toFixed(1)} m)`);
+console.log('kinds',Object.keys(kinds).join(' '));
+const sat=new Date(2026,11,26),mon=new Date(2026,11,28),tue=new Date(2026,11,29);ok(M.gameAt(sat,13)&&!M.gameAt(sat,11)&&!M.gameAt(mon,20)&&M.gameAt(tue,19.2)&&!M.gameAt(tue,14)&&!M.gameAt(sat,22.6),'games on their days');ok(M.gameAt(sat,12.01).k===0&&M.gameAt(sat,12.6).k===1,'one after another');
+ok(M.nextGame(tue,10)>=19&&M.nextGame(tue,10)<19.1,'the next one is told');const g=Gs[0],e=g.plays.find(p=>p.td&&p.off===0);ok(e&&M.roar(e,e.pre+e.dur)>.8&&M.roar(e,1)<.6,'the place goes up for a touchdown');
+// his own kicks, passes and the dash
+{const G=await import('./src/matchGames.js'),{KICK,through,DASH,dashTime}=G,good=(a,l,y)=>through(KICK.kick(a,l,y),y);let edge=0,inz=0,out=0,wide=0,n=0;for(let y=30;y<=KICK.max;y+=8){const need=KICK.need(y);for(let k=0;k<=20;k++){n++;if(good(.5,need+(1-need)*k/20,y))inz++;}if(good(.5,need-.09,y))out++;for(const s of [-1,1]){if(good(.5+s*KICK.aim(y)*.98,1,y))edge++;if(good(.5+s*(KICK.aim(y)+.12),1,y))wide++;}}
+ok(inz===n,'a leg in the green always gets there '+inz+'/'+n);ok(!out,'a weak leg never does '+out);ok(edge===10,'an aim in the green is always between the posts '+edge);ok(!wide,'an aim far off never is '+wide);
+const dash=gap=>{let v=0,s=0,t=0,n=0;while(s<40*.9144&&t<30){n-=1/60;if(n<=0){v=DASH.push(v,gap);n=gap;}v=DASH.drag(v,1/60);s+=v/60;t+=1/60;}return dashTime(t);};const a=dash(.13),b=dash(.2),c=dash(.5);ok(a<b&&b<c&&a>4.2&&a<6.2&&c>6.5,`the forty: quick feet ${a.toFixed(2)}, steady ${b.toFixed(2)}, slow ${c.toFixed(2)}`);ok(G.passHit({x:0,z:0},[1,1])&&!G.passHit({x:0,z:0},[2,2]),'a pass near him is caught, one past him is not');}
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

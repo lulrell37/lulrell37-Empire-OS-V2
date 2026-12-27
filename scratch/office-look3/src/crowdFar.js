@@ -10,9 +10,11 @@ const h=(i,k)=>{let x=Math.imul(i+1,2654435761)^Math.imul(k+7,1597334677);x=Math
 export const farBody=streetBody;
 class Baked extends RiggedBody{async _load(){return this._make(this.src);}}
 const WALK=[{n:W,pose:{moving:true,speed:1.6}},{n:IDLE,pose:{moving:false},max:4}];
-export async function bake(id,anims,clips=WALK){const ROWS=clips.reduce((a,c)=>a+c.n,0);const g=await loadGLB(`../../assets/models/crowd/${id}.glb`),b=new Baked(id,anims,{casual:!SUITS.has(id)&&!/^wm_/.test(id)});b.src=g;await b.init();
+// track: bones whose place is kept for every picture (a helmet on a head, a ball in a hand): out.track[name] = 16 numbers a picture
+export async function bake(id,anims,clips=WALK,track=[]){const ROWS=clips.reduce((a,c)=>a+c.n,0);const g=await loadGLB(`../../assets/models/crowd/${id}.glb`),b=new Baked(id,anims,{casual:!SUITS.has(id)&&!/^wm_/.test(id)});b.src=g;await b.init();
   let m=null;b.group.traverse(o=>{if(o.isSkinnedMesh)m=o;});const n=m.geometry.attributes.position.count,TW=1024,TH=Math.ceil(n/TW),P=new Uint16Array(TW*TH*ROWS*4),H=THREE.DataUtils.toHalfFloat,v=new THREE.Vector3();
-  const take=r=>{b.group.updateMatrixWorld(true);m.skeleton.update();for(let i=0;i<n;i++){v.fromBufferAttribute(m.geometry.attributes.position,i);m.applyBoneTransform(i,v);v.applyMatrix4(m.matrixWorld);const o=(r*TH*TW+i)*4;P[o]=H(v.x);P[o+1]=H(v.y);P[o+2]=H(v.z);}};
+  const take=r=>{b.group.updateMatrixWorld(true);m.skeleton.update();for(let i=0;i<n;i++){v.fromBufferAttribute(m.geometry.attributes.position,i);m.applyBoneTransform(i,v);v.applyMatrix4(m.matrixWorld);const o=(r*TH*TW+i)*4;P[o]=H(v.x);P[o+1]=H(v.y);P[o+2]=H(v.z);}for(const k in TB)TB[k].matrixWorld.toArray(TR[k],r*16);};
+  const TB={},TR={};for(const k of track)m.skeleton.bones.forEach(o=>{if(!TB[k]&&o.name.toLowerCase()===k.toLowerCase()){TB[k]=o;TR[k]=new Float32Array(ROWS*16);}});
   const idx=m.geometry.index;
   let row=0;for(const c of clips){for(let i=0;i<(c.pre||30);i++)b.setPose(c.pose,.05);const a=b.active.cur,D=Math.min(c.max||1e9,a.getClip().duration)/(c.scale||1);if(c.pose.moving)a.time=0;c.dur=D;c.row=row;
     for(let r=0;r<c.n;r++){b.setPose(c.pose,r||!c.pose.moving?D/c.n:0);take(row++);await new Promise(q=>setTimeout(q));}}
@@ -21,7 +23,7 @@ export async function bake(id,anims,clips=WALK){const ROWS=clips.reduce((a,c)=>a
   const geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),nrm=new Float32Array(n*3);m.skeleton.update();const B=new THREE.Matrix4(),N=new THREE.Vector3(),q=new THREE.Vector3();
   for(let i=0;i<n;i++){v.fromBufferAttribute(m.geometry.attributes.position,i);N.fromBufferAttribute(m.geometry.attributes.normal,i).multiplyScalar(.01).add(v);m.applyBoneTransform(i,q.copy(v));m.applyBoneTransform(i,N);q.applyMatrix4(m.matrixWorld);N.applyMatrix4(m.matrixWorld).sub(q).normalize();pos.set([q.x,q.y,q.z],i*3);nrm.set([N.x,N.y,N.z],i*3);}
   const ids=new Float32Array(n);for(let i=0;i<n;i++)ids[i]=i;geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));geo.setAttribute('uv',m.geometry.attributes.uv);geo.setAttribute('aV',new THREE.BufferAttribute(ids,1));geo.setAttribute('aTint',m.geometry.attributes._tint||new THREE.BufferAttribute(new Float32Array(n),1));geo.setIndex(idx.clone());
-  const map=m.material.map;b.dispose();return{geo,tex:t,map,TH,clips:clips.map(c=>({row:c.row,n:c.n,dur:c.dur}))};}
+  const map=m.material.map;b.dispose();return{geo,tex:t,map,TH,track:TR,clips:clips.map(c=>({row:c.row,n:c.n,dur:c.dur}))};}
 const HEAD=`attribute float aV;attribute float aTint;attribute vec4 aGo;attribute vec3 aTop;attribute vec3 aLow;uniform sampler2D uPos;uniform float uTH;varying vec3 vTint;varying float vHas;
 vec3 cp(float r){float y=floor(aV/1024.);return texelFetch(uPos,ivec2(int(aV-y*1024.),int(r*uTH+y)),0).xyz;}
 vec3 cAt(){float w=aGo.x*${W}.,i=floor(w);vec3 a=mix(cp(mod(i,${W}.)),cp(mod(i+1.,${W}.)),w-i);float d=aGo.y*${IDLE}.,j=floor(d);vec3 b=mix(cp(${W}.+mod(j,${IDLE}.)),cp(${W}.+mod(j+1.,${IDLE}.)),d-j);return mix(b,a,aGo.z);}

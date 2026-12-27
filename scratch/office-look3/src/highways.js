@@ -32,6 +32,8 @@ export const WAYS=[
   {name:'Lakeside Road',kind:'country',p:[[-704,371],[-705,392],[-701,430],[-698,456],[-698,476]],meets:'b'},
   {name:'Airport Road',kind:'country',p:[[-630,317],[-630,334],[-624,356],[-612,384],[-603,404]]},
   {name:'Westgate Boulevard',kind:'ave',p:[[-922,17.5],[-912,17.5],[-896,19],[-880,24],[-866,33],[-857,45]]},
+  // Empire Stadium (2026-12-27): off the Beltway across from Westgate Boulevard, into its lot
+  {name:'Stadium Drive',kind:'ave',p:[[-806,44],[-822,44],[-840,44.6],[-857,45]]},
   // the university: from downtown's west side along the campus, then up to the Hills Parkway
   {name:'College Avenue',kind:'ave',p:[[-186,-101],[-215,-104],[-260,-107],[-300,-104],[-321.5,-104]],meets:'ab'},
   {name:'College Avenue',kind:'ave',p:[[-528.5,-104],[-545,-106],[-562,-118],[-574,-145],[-578,-190],[-574,-232],[-566,-258]]},
@@ -65,7 +67,7 @@ export function wayCut(x,z,area){const d=wayDist(x,z,area,30);if(d>=24)return 1;
 const DECK=7.2,RAMP=130;
 {const bumps=new Map();const bump=(w,s,flat)=>{let L=bumps.get(w);if(!L)bumps.set(w,L=[]);L.push([s,flat]);};
   for(const w of WAYS){if(w.area||w.air)continue;let from=null;w.pts.forEach((p,i)=>{const wet=riverDist(p.x,p.z)<13;if(wet&&from==null)from=p.s;if(from!=null&&(!wet||i===w.pts.length-1)){bump(w,(from+p.s)/2,(p.s-from)/2+12);from=null;}});}
-  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area||w.air)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway'||w.name==='Bay Road'||w.name==='Mill Road'||w.name==='Backbone Lane')continue;   // these join it
+  const belt=WAYS.find(w=>w.over);for(const w of WAYS){if(w===belt||w.area||w.air)continue;const e=w.pts[w.pts.length-1];if(w.name==='Shore Road'||w.name==='Hills Parkway'||w.name==='Airport Road'||w.name==='Airport Bridge'||w.name==='Westgate Boulevard'||w.name==='Stadium Drive'||w.name==='College Avenue'||w.name==='Lakeside Road'||w.name==='Fort Empire Road'||w.name==='Ocean Parkway'||w.name==='Bay Road'||w.name==='Mill Road'||w.name==='Backbone Lane')continue;   // these join it
     for(const p of belt.pts){let d=1e9;for(const q of w.pts){const t=Math.hypot(p.x-q.x,p.z-q.z);if(t<d)d=t;}if(d<5)bump(belt,p.s,w.k.hw+16);}}
   for(const [w,L] of bumps)for(const p of w.pts)for(const [s,flat] of L){let d=Math.abs(p.s-s);if(w.loop)d=Math.min(d,w.len-d);d-=flat;const t=d<=0?1:Math.max(0,1-d/(w.ramp||RAMP)),h=(w.deck||DECK)*t*t*(3-2*t);if(h>p.h)p.h=h;if(d<14)p.open=true;}}
 // the surface over the ground: a hand's breadth, down to almost nothing where a road meets an area's own paving

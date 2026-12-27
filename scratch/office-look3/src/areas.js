@@ -34,6 +34,8 @@ export const AREAS={
   alder:     {name:'Alder Heights',sub:'Alder Avenue · the Alder Theatre · the library',        box:[256,100,444,330],entry:{x:361.2,z:110,yaw:0},color:'#8fb573'},
   // the lofts, galleries and food hall north of downtown (2026-12-27, pressPlan.js): he comes in off Chapel Lane at the marker, the street running west ahead of him
   press:     {name:'Press Row',sub:'Lofts · the Dock Gallery · Freight Hall · Last Press Brewing',box:[-300,-412,-92,-240],entry:{x:-95.4,z:-311.6,yaw:-Math.PI/2},color:'#d9693a'},
+  // on the river between the airport and the university (2026-12-27, stadiumPlan.js): he comes in on the plaza by the bell, the open end of the horseshoe ahead of him
+  stadium:   {name:'Riverfront Park',sub:'Empire Stadium · the river walk · the amphitheatre',box:[-806,-104,-527,102],entry:{x:-546,z:17,yaw:-Math.PI/2},color:'#dfae55'},
   courts:    {name:'Linwood Courts',sub:'The courts · the community center · Linwood Plaza', box:[282,-114,580,42],entry:{x:458.4,z:-46.2,yaw:Math.PI},color:'#d9a066'},
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-58],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall

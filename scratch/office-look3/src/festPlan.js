@@ -5,7 +5,8 @@ import {festsOn,FESTS} from './occasions.js';import {GREEN} from './lakePlan.js'
 const PI=Math.PI,R=PI/2;
 // where: middle, which way the way in looks (yaw: v's direction), half sizes. Festival Green is a glade in the city park kept clear of trees all year (landscape.js)
 export const GLADE={x:-120,z:-251,yaw:0,hw:36,hd:18};
-export const SITES={winter:GLADE,lantern:GLADE,taste:GLADE,blossom:{x:GREEN.x,z:GREEN.z,yaw:0,hw:26,hd:15},crab:{x:1010,z:352,yaw:0,hw:26,hd:14},block:{x:0,z:0,yaw:0,hw:24,hd:14},harvest:{x:-53,z:125,yaw:0,hw:24,hd:16}};
+// the crab feast is on the quay's empty east end, past the tractors' loop (they turn at x 1088); the block party on the green beside Eastside Avenue, its arch to the avenue
+export const SITES={winter:GLADE,lantern:GLADE,taste:GLADE,blossom:{x:GREEN.x,z:GREEN.z,yaw:0,hw:26,hd:15},crab:{x:1119,z:377,yaw:PI,hw:26,hd:14},block:{x:286,z:-200,yaw:-R,hw:24,hd:14},harvest:{...GLADE,hw:24,hd:16}};
 export const inGlade=(x,z,m=0)=>Math.abs(x-GLADE.x)<GLADE.hw+m&&Math.abs(z-GLADE.z)<GLADE.hd+m;
 export const at=(S,u,v)=>{const c=Math.cos(S.yaw),s=Math.sin(S.yaw);return [S.x+u*c+v*s,S.z-u*s+v*c];};
 const BOX={hut:[[0,.05,1.75,1.65]],tent:[[0,0,1.6,1.6]],stage:[[0,-.2,4.8,3.4]],tree:[[0,0,1.7,1.7]],arch:[[-3.2,0,.33,.33],[3.2,0,.33,.33]],string:[[-4,0,.38,.38],[4,0,.38,.38]],lantern:[[-4,0,.38,.38],[4,0,.38,.38]],corn:[[0,0,1.5,.34]],crabs:[[0,0,2.5,.86]],pit:[[1.2,0,2.4,.8]],patch:[[0,.6,3.7,2.3]],yard:[[-1.9,0,1.3,.9],[1.9,0,1.3,.9],[-3.8,2.1,.42,.42],[3.8,2.1,.42,.42],[-3.8,-2.1,.42,.42],[3.8,-2.1,.42,.42]],
