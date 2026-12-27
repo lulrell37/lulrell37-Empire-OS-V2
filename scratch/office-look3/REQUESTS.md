@@ -1098,3 +1098,24 @@ i want you to researh all sims 4 mmods and include anything we dont have. Aterr 
 - [ ] FIRST: a repaired car must stop smoking and lose its damage.
 - [ ] Mod shops around the map (no longer on hold). Once they are in: repairing a car yourself goes away, the shops do it.
 - [ ] After the work in hand: research the Sims 4 mods, list what we do not have, build it.
+
+### Sims 4 mods: what they add that we do not have (researched 2026-12-27; ideas only, our own code, words and art, nobody's files)
+Sources: https://findingdulcinea.com/best-sims-4-mods-you-need/ , https://thecozygameshub.com/blog/best-sims-4-mods/ , https://simscommunity.info/2026/02/23/20-essential-the-sims-4-mods-2026-edition/ ,
+https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Index of Sims 4 Mods" document (docs.google.com/document/d/12zld_vXH2UXELLkABDjFnu3WDNGaZuExUr_DIrkR9D8).
+(We already had: loans, credit score, card, weekly home bills with shut-off, illness, attraction, funerals and heirs, fame, own businesses.) Counted against src/ by searching for each. Tick when built, tested and looked at.
+- [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Bank and bills** (banking / bills / insurance / taxes mods): checking and savings with interest, credit score, card, loans and mortgage with a schedule, separate utilities by use with shut-offs, health / home / car insurance, tax day, unemployment and benefits
+- [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Odd jobs and work life**: a board of day jobs with their own tasks and pay, freelance work, layoffs, career counselling, more careers
+- [ ] **Health**: catching things, allergies, long-term conditions, prescriptions, dentist, eyes and glasses, therapy, surgery, a clinic to run (hospital exists)
+- [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **How people feel**: first impressions, attraction and compatibility, grudges and feuds, memories that come back, moods that last and fade, fears, dreams and nightmares, diary, more traits, birthday sign
+- [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Life events**: invitations from friends and family (brunch, barbecue, spa day), people turning up for birthdays and funerals, grief, burglars, power cuts, random drama, accidents
+- [PARTLY 2026-12-27, `src/moreLife.js`] **Family**: foster, babysitter, daycare, allowance, curfew, discipline, chores for kids, custody and support after a split, retirement and pension, wills and funerals
+- [PARTLY 2026-12-27, `src/moreLife.js`] **School**: preschool, private school, after-school teams, dances, science fair, school trips, summer camp, university applications, essays and scholarships
+- [PARTLY 2026-12-27, `src/moreLife.js`] **Phone and fame**: photos and posts with followers, comments and sponsors, podcast, news app, book tours
+- [ ] **Getting about**: driving licence and test, passport, subway, flights with a ticket
+- [ ] **Food**: groceries needed to cook, thirst, more recipes and a cookbook, food trucks, drinks that do something (21 and over)
+- [PARTLY 2026-12-27, `src/moreLife.js`] **Hobbies**: lessons and recitals, pottery, knitting, book club, flea market and thrift, collecting, crosswords
+- [PARTLY 2026-12-27, `src/moreLife.js`] **Town**: charity and volunteering, elections and mayor, protests, club memberships and entry fees, new holidays and New Year resolutions
+- [ ] **Supernatural** (on the Later list already): vampires, werewolves, witches and fairies, mermaids, ghosts and seances, zombies
+- Already ours: population that lives by itself, pregnancy and birth, ownable cars, gangs / police / courts, height and body sliders, arcades, build tools, robots, school, university, restaurants, weather, pets.
+- Not built, told before: explicit content, teen pregnancy, serial killer / gore mods as they are.
+- Left out as fixes for Sims 4 itself: bug fixers, cheats, search bars, load-time mods.

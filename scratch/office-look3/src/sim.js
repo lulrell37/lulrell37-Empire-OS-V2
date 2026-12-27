@@ -164,7 +164,7 @@ export const CAREERS = {
   army: { name: 'Fort Empire', where: 'Fort Empire', start: 6, end: 18, skill: 'fitness', real: 'Fort Empire', levels: [['Private', 115], ['Corporal', 180], ['Sergeant', 280], ['Captain', 450]] },
   ware: { name: 'Warehouse 7', where: 'the port', start: 13, end: 22, skill: 'fitness', real: 'Warehouse 7', levels: [['Picker', 100], ['Forklift driver', 155], ['Shift lead', 235], ['Warehouse manager', 370]] },
 };
-export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street', 'painting'];
+export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street', 'painting', 'music', 'craft'];
 // ---- property for sale (Empire City dollars). Owned houses can be moved into; homes 'tarell' and 'dion' already exist.
 export const START_MONEY = 20000;   // what a household he makes starts with
 export const PROPERTY = {
@@ -330,6 +330,8 @@ export function mergeSim(a, b) {
   // a dog adopted on the phone is not lost when the computer's save is the newer one
   if (older.pets && older.pets.all) { const n = newer.pets || { all: {}, seq: 0, gone: [] }, gone = [...(n.gone || []), ...(older.pets.gone || [])].filter((g, i, L) => !g.id || L.findIndex((q) => q.id === g.id) === i), all = { ...older.pets.all, ...n.all }; for (const g of gone) if (g.id) delete all[g.id]; out.pets = { ...n, all, gone }; }
   if (older.wild || newer.wild) out.wild = [...new Set([...(older.wild || []), ...(newer.wild || [])])];   // the wild animals he has spotted
+  // a diary page or a memory written on either is kept; the rest of everyday life is the newer save's
+  if (older.more) { const n = newer.more || older.more, me = { ...(n.me || {}) }, un = (x, y) => [...(x || []), ...(y || [])].filter((e, i, L) => L.findIndex((q) => q.t === e.t && q.text === e.text) === i).sort((x1, y1) => x1.t - y1.t); for (const [k, o] of Object.entries(older.more.me || {})) me[k] = me[k] ? { ...me[k], diary: un(o.diary, me[k].diary).slice(-120), mem: un(o.mem, me[k].mem).slice(-60) } : o; out.more = { ...n, me }; }
   // nor a business opened on the phone; one sold on either is sold on both
   if (older.stand && older.stand.biz) { const n = newer.stand || { fame: {}, biz: [], seq: 0, match: {} }, sold = [...new Set([...(n.sold || []), ...(older.stand.sold || [])])].slice(-60), biz = [...(n.biz || []), ...older.stand.biz].filter((b, i, L) => !sold.includes(b.id) && L.findIndex((q) => q.id === b.id) === i); out.stand = { ...n, biz, sold, fame: { ...older.stand.fame, ...n.fame } }; }
   return out;
@@ -492,7 +494,8 @@ export class Sim {
     const text = this.note(`💵 Paid $${pay} on the ${LOANS[l.kind].label.toLowerCase()}.${l.balance > 0 ? ` $${l.balance} left.` : ' Paid off!'}${free ? ' Debt free!' : ''}`, who);
     this.save(); return { ok: true, text }; }
   // a bill: cash first, the rest on the card while it has room; returns false only when neither covers it
-  charge(who, amount, what) { const c = this.cash(who); if (c >= amount) { this.pay(who, -amount); return 'cash'; }
+  // the policies he pays for take their part of a bill first (moreLife.js)
+  charge(who, amount, what) { if (this.more) { const n = this.more.bill(who, amount, what); if (n < amount) { this.note(`🩹 Insurance covered $${amount - n} of ${what}.`, who); amount = n; } } const c = this.cash(who); if (c >= amount) { this.pay(who, -amount); return 'cash'; }
     const rest = amount - Math.max(0, c), room = this.loanRoom(who, 'card'); if (rest > room) return false;
     if (c > 0) this.pay(who, -c); this.addLoan(who, 'card', rest, what); this.note(`💳 $${rest} of ${what} went on the credit card.`, who); return 'card'; }
   // once a day: interest, then the minimum payment
@@ -566,6 +569,7 @@ export class Sim {
     if (this.pets) out.push(...this.pets.tick());
     if (this.occ) out.push(...this.occ.tick());
     if (this.stand) out.push(...this.stand.tick());
+    if (this.more) out.push(...this.more.tick());
     if (out.length) this.check();
     return out.filter(Boolean);
   }
@@ -760,7 +764,7 @@ export class Sim {
     const day = Math.floor(this.now() / DAY), c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
     const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45) * (done ? done.part * (.3 + .9 * done.score) : 1);
     j.perf = clamp(j.perf + gain, 0, 100); j.shifts++; j.lastDay = day;
-    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); this.skill(who, c.skill, 0.35);
+    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); if (this.more) this.more.earned(who, pay); this.skill(who, c.skill, 0.35);
     this.life.fill(done ? { social: 8 } : { energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
     if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }

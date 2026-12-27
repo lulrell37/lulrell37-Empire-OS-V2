@@ -5,7 +5,7 @@ import {BREEDS,FEES} from './pets.js';import {PARTY,MEDAL} from './occasions.js'
 import { MAJORS } from './degrees.js';
 import {PRODUCTS, SMOKES} from './gangs.js';
 import {START_MONEY, STAGES, CAREERS, PROPERTY, CARS, ASPIRATIONS, STREET, hr, isAdult, LOANS} from './sim.js';
-import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
+import {moreView,moreAct} from './moreUI.js';import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -33,7 +33,7 @@ const STYLE = `
 #simP input{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:6px 8px}#simP select{font:inherit;color:#e8f4ff;background:#0f1722;border:1px solid #2c3a4e;border-radius:8px;padding:5px}
 `;
 const DECOR_WORD = { xmas: 'Christmas tree and lights', halloween: 'pumpkins and cobwebs', hearts: 'hearts', flags: 'flags', eggs: 'Easter eggs', clover: 'shamrocks', newyear: 'New Year sparkle', kwanzaa: 'the kinara', turkey: 'autumn harvest' };
-const TABS = [['house', '🏠 Households'], ['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['house2', '🧺 House & Garden'], ['pets', '🐾 Pets'], ['party', '🎉 Parties'], ['fame', '🌟 Fame & Business'], ['money', '💳 Money & Debt'], ['cal', '📅 Calendar'], ['settings', '⏳ Aging']];
+const TABS = [['house', '🏠 Households'], ['more', '🧭 Everyday'], ['family', '🌳 Family'], ['goals', '⭐ Goals'], ['job', '💼 Job'], ['street', '🌃 Street'], ['hero', '🦇 Batman & Lab'], ['home', '🏠 Homes & Car'], ['house2', '🧺 House & Garden'], ['pets', '🐾 Pets'], ['party', '🎉 Parties'], ['fame', '🌟 Fame & Business'], ['money', '💳 Money & Debt'], ['cal', '📅 Calendar'], ['settings', '⏳ Aging']];
 
 const s_name = (sim, e) => sim.nameHousehold(e.dataset.hhname, e.value);
 const AREA_ORDER = ['eastside', 'suburbs', 'lakeside', 'empirewood'], AREAS_NAME = { eastside: 'Eastside', suburbs: 'The Suburbs', lakeside: 'Lakeside', empirewood: 'Empire Hills' };
@@ -292,6 +292,7 @@ export class SimUI {
   // everybody he has met or lives with who could come: never the people who work for him (they have their own day)
   askable() { const s = this.sim, home = (s.person(s.me) || {}).home, C = Object.values(s.life.contacts()).filter((c) => !(String(c.id).replace(/^actor:/, '') in PERSONA_GENDER)).map((c) => ({ id: c.id, name: c.name })), F = Object.values(s.s.people).filter((p) => p.id !== s.me && !(p.id in PERSONA_GENDER) && p.home && p.home !== home && !['baby', 'toddler'].includes(p.stage)).map((p) => ({ id: p.id, name: p.name })); return [...F, ...C].filter((x, i, A) => A.findIndex((y) => y.id === x.id) === i).slice(0, 60); }
   // ---------------- fame, and the businesses he owns in the city (Empire City dollars only)
+  t_more() { return this.head() + moreView(this); }
   t_fame() {
     const s = this.sim, A = s.stand; if (!A) return ''; const f = A.fame(), mine = A.mine(), till = mine.reduce((a, b) => a + b.till, 0);
     const card = (b) => { const B = BIZ[b.kind], w = b.books.slice(-7), net = w.reduce((a, x) => a + x.net, 0); return `<div class="card">${B.icon} <b>${esc(b.name)}</b> <span class="note">· ${esc(B.name)}${b.open ? '' : ' · closed'}</span><div class="row"><span>Last ${w.length || 0} days</span><b>${net < 0 ? '-' : ''}${usd(Math.abs(net))}</b></div><div class="row"><span>In the till</span><b>${usd(b.till)}</b></div>` +
@@ -315,6 +316,7 @@ export class SimUI {
   act(k, v, el) {
     const s = this.sim, w = this.where();
     switch (k) {
+      case 'mo': return moreAct(this, v);
       case 'pick': this.sel = v; return this.draw();
       case 'playas': if (!s.canPlay(v)) return this.say({ text: "They can't be played." }); if (s.homeless(v)) { this.toast('First, somewhere to live.', 2600); return this.pickHome(s.person(v).home); } this.close(); return this.playAs && this.playAs(v);
       // the first person of a new household: Create-A-Sim, then somewhere to live

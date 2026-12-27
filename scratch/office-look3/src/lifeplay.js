@@ -6,7 +6,7 @@ import * as Things from './things.js';
 import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
 import {AREAS} from './areas.js';import {repairCost} from './crashCore.js';import {SHOPS as MODSHOPS,BAY,spot as shopSpot} from './modPlan.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
-import {HomeDays} from './homeDays.js';import {Pets} from './pets.js';import {Occasions} from './occasions.js';import {Standing} from './standing.js';import {calendarOn} from './seasons.js';
+import {HomeDays} from './homeDays.js';import {Pets} from './pets.js';import {Occasions} from './occasions.js';import {Standing} from './standing.js';import {MoreLife} from './moreLife.js';import {calendarOn} from './seasons.js';
 import {PROPERTY, CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
 import {makeFigure} from './people.js';
 import {deco} from './kit.js';
@@ -49,6 +49,7 @@ export class LifePlay {
     this.sim.pets = new Pets(this.sim);   // dogs and cats (pets.js); petWorld.js draws them
     this.sim.occ = new Occasions(this.sim, { rel: (id) => this.life.rel(id), adult: (id) => { const c = this.life.contacts()[id], p = this.sim.person(id); return c && c.age != null ? c.age >= 18 : !p || !['baby', 'toddler', 'child', 'teen'].includes(p.stage); } });   // parties (partyWorld.js draws them)
     this.sim.stand = new Standing(this.sim);   // fame and his own businesses
+    this.sim.more = new MoreLife(this.sim, { known: () => Object.values(this.life.contacts()).filter((c) => c && c.id && !(String(c.id).replace(/^actor:/, '') in PERSONA_GENDER)), weather: () => { const w = this.sky && this.sky.wxNow; return w && (w.rain > .75 || w.storm || w.thunder) ? 'storm' : ''; } });   // everyday life (moreLife.js)
     this.life.illDrain = (id, need) => this.sim.days.drain(id)[need] || 1;
     this.life.nameOf = (id) => { const p = this.sim.person(id); return p ? p.name : null; };   // a household member's name while played
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, playAs: (id) => this.playAs && this.playAs(id), where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),
