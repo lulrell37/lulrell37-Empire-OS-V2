@@ -10,6 +10,28 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+## HIS NEW ORDERS (2026-12-27 night), before the update goes out; do all six, then the checks, then publish
+
+**WHERE I AM (saved 2026-12-27 night, "save these incase we get cut off"):**
+- Order 5, sliders: IN PROGRESS. `slider-zones.mjs` (new) keeps every shape to its own part when `node pack-shapes.mjs` packs `assets/sim/shapes.bin` (the file before is `out/shapes_before.bin`). The ass sliders no longer
+  fatten the thighs (the `~leg` shapes and the "Thighs follow the ass" switch are gone); lower belly is a shape of our own; waist height and belly width in `src/shapeKit.js` no longer move the arms.
+  Check: `node test-slider-zones.mjs` (both bodies, both ends of every slider; it was at 81 faults and falling). Then: `test-shape-kit.mjs` (its "biggest ass: thighs fill out" line must be turned
+  round: thighs stay put; 3 old failures on the very largest bodies), `test-sim-look.mjs`, the face sliders, pictures, grade.
+- Order 6, clothes: NOT STARTED. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
+  covered, waistband height at the back, floating / loose gaps, torn or stretched cloth), fix, pictures, grade until A+.
+- Orders 1-4 (other characters get only the basics but keep their own contacts and relationships; no insides on the street; full-detail distance halved; facing-first loading): NOT STARTED.
+- Then: all checks, build, publish (he said push when everything passes).
+
+**Added by him right after (same night):** each character keeps THEIR OWN contacts and relationships (switching must not mix or lose them). And for clothes (order 6), these all count as faults: body
+showing where it shouldn't (e.g. pants not going all the way up in the back), clothes torn / destroyed by body sliders, bagginess and loose spaces, clothes that look like they float on the body.
+1. Other characters: no J.A.R.V.I.S., no office, not his phone apps; only the basics everyone has. All of it is Tarell's alone.
+2. No insides loaded at all while he is on the street (office floor and penthouse are today; they load when he goes up).
+3. Full detail from HALF the distance, everything (fronts NEAR/GROUND, street 55, homes 70, trees 30, people 46, cars).
+4. What was recommended: the Suburbs out of memory while downtown, what he faces loads first, shadows and effects measured for lag (`out/beh.js`, `out/beh2.js`: what is behind him is already not drawn).
+5. Create a Sim: a slider moves only the part it is named for.
+6. Clothes fit every body type; "Dont come back until that is an A+ for all clothes and all body types". From pictures.
+Smoothness test with where the time goes (smoothTest.js, main.js, lifeui.js) is written, not tried in the game, not committed. Checks stopped: trail-game (wash rack, sports car in the bog), fronts (count of food trucks is old), traffic (memory), mods-game (needs live.mjs open) still to settle; still, areas, homes, smoke not run.
+
 ## Next step (NEWEST, 2026-12-27 evening): finish the checks, publish the update
 **LIVE now: `a/444bf10508238871.js`** (version 20261227163536; he plays on it). **Waiting to go out: `a/42b8a8a766b48b99.js`** in dist/city, commit d7b4559c, NOT live. If any game code changes: `node js-build.mjs dist/city` first (it needs the existing folder).
 **His orders:** "ok keep going and fix those four", then "ok keep going and push it when everything passes". So when every check below passes, publish without asking again; a check that fails for real is fixed first.
