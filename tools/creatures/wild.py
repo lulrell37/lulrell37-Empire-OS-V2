@@ -13,7 +13,7 @@ D = {
  'redhead': dict(src='14f196c2', yaw=-.6453, cut=(-.13, .078, 0), tall=.36, neck=(.08, .66), belly=.17, foot='web', pitch=36, bend=62, wing=(.36, .13), up=(.46, .46, .46), tip=(.22, .21, .21), low=(.80, .80, .79)),
  'shoveler': dict(src='9dc987a5', yaw=-2.4094, cut=(-.08, .108, -.03), tall=.34, neck=(.40, .70), belly=.27, foot='web', pitch=17, bend=48, wing=(.35, .12), up=(.40, .50, .64), tip=(.16, .14, .13), low=(.82, .80, .77)),
  'gull': dict(src='cb1b6006', yaw=-.9985, cut=(.12, .150, -.15), tall=.42, neck=(.45, .80), belly=.38, foot='web', pitch=24, bend=26, wing=(.64, .17), up=(.66, .68, .71), tip=(.06, .06, .065), low=(.93, .93, .92)),
- 'crow': dict(src='56e3d41f', yaw=-.6344, cut=(.20, .315, -.10), tall=.27, neck=(.78, .80), belly=.47, foot='toes', pitch=8, bend=-6, wing=(.43, .20), up=(.035, .034, .042), tip=(.022, .022, .026), low=(.05, .05, .055)),
+ 'crow': dict(src='56e3d41f', yaw=-.6344, cut=(.20, .315, -.10), tall=.215, neck=(.78, .80), belly=.47, foot='toes', pitch=8, bend=-6, wing=(.43, .20), up=(.035, .034, .042), tip=(.022, .022, .026), low=(.05, .05, .055)),
  'pigeon': dict(src='cc36e7c5', yaw=2.7553, cut=(-.04, .088, -.03), tall=.27, neck=(.24, .72), belly=.20, foot='toes', pitch=30, bend=44, wing=(.31, .13), up=(.52, .55, .60), tip=(.20, .21, .24), low=(.80, .82, .85), dye='pigeon'),
  'rabbit': dict(src='48caf8a6', yaw=-2.5092, cut=(.0, .165, 0), tall=.25, neck=(.18, .72), belly=.25, foot=None, dye='rabbit')}
 
@@ -26,9 +26,9 @@ def paint(kind, P, N):
         sh = .5 + .5 * np.sin(z * 34 + x * 11); c = L(c, (.16, .46, .36), ring * sh * .85); c = L(c, (.44, .25, .46), ring * (1 - sh) * .85)
         side = smooth((np.abs(y) - .10) / .05); s = -x * .86 + (z - .45) * .5
         for a in (.17, .30): c = L(c, (.13, .14, .16), side * smooth((s - a) / .018) * (1 - smooth((s - a - .055) / .018)) * (z > .22))
-        c = L(c, (.16, .17, .19), smooth((-x - .72) / .05)); c = L(c, (.72, .74, .78), smooth((-x - .28) / .08) * (1 - smooth((-x - .42) / .08)) * smooth((N[:, 2] - .2) / .3) * .7); c = L(c, (.95, .42, .36), smooth((.19 - z) / .03)); c = L(c, (.33, .32, .32), smooth((x - .39) / .02) * (z > .80))
+        c = L(c, (.16, .17, .19), smooth((-x - .72) / .05)); c = L(c, (.72, .74, .78), smooth((-x - .28) / .08) * (1 - smooth((-x - .42) / .08)) * smooth((N[:, 2] - .2) / .3) * .7); c = L(c, (.95, .42, .36), smooth((.19 - z) / .03) * (np.abs(x + .04) < .16)); c = L(c, (.33, .32, .32), smooth((x - .39) / .02) * (z > .80))
     else:
-        c[:] = (.50, .39, .28); c = L(c, (.86, .80, .72), smooth((-N[:, 2] - .25) / .5) * .9 * (z < .6)); c = L(c, (.60, .36, .20), smooth((.10 - np.hypot(x - .16, z - .76)) / .06) * .7); c = L(c, (.97, .95, .92), smooth((-x - .40) / .05) * (z < .42)); g = np.sin(x * 97 + y * 61) * np.sin(z * 113 + x * 41); c *= (1 + .10 * g)[:, None]; c = L(c, (.44, .33, .25), smooth((z - .86) / .06) * .6)
+        c[:] = (.44, .37, .29); c = L(c, (.86, .80, .72), smooth((-N[:, 2] - .25) / .5) * .9 * (z < .6)); c = L(c, (.50, .34, .22), smooth((.10 - np.hypot(x - .16, z - .76)) / .06) * .7); c = L(c, (.97, .95, .92), smooth((-x - .40) / .05) * (z < .42)); g = np.sin(x * 97 + y * 61) * np.sin(z * 113 + x * 41); c *= (1 + .10 * g)[:, None]; c = L(c, (.44, .33, .25), smooth((z - .86) / .06) * .6)
     return np.clip(c, 0, 1)
 
 
@@ -100,7 +100,7 @@ def run(k, see):
     if d['foot']:
         for s in (1, -1): q = low[(low[:, 1] * s > 0) & (np.abs(low[:, 0] - x0) < .2)]; legs.append(q[:, :2].mean(0) if len(q) else np.array([x0, s * .1]))
         print('legs', [l.round(3) for l in legs])
-    unit = d['tall'] / P[:, 2].max(); d = dict(d, toe={'goose': .13, 'gull': .15, 'redhead': .16, 'shoveler': .14, 'crow': .22, 'pigeon': .13}.get(k, .1))
+    unit = d['tall'] / P[:, 2].max(); d = dict(d, toe={'goose': .13, 'gull': .15, 'redhead': .16, 'shoveler': .14, 'crow': .15, 'pigeon': .13}.get(k, .1))
     me.vertices.foreach_set('co', P.ravel()); me.update()
     if d['foot']: ob = feet(ob, d, legs, 1.0); me = ob.data
     if 'dye' in d:
@@ -109,7 +109,7 @@ def run(k, see):
     def light(o, want): t = C.tri_count(o); s = o.modifiers.new('d', 'DECIMATE'); s.ratio = min(1, want / t); s.use_collapse_triangulate = True; o = C.apply_mods(o); C.set_smooth(o); return o
     fly = None; nx, nz = d['neck']; nz -= drop; by = d['belly'] - drop
     if 'wing' in d:
-        fly = C.dup(ob, 'fly'); bm = bmesh.new(); bm.from_mesh(fly.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < by - .02 and abs(v.co.x - x0) < .14 and v.co.x > x0 - .14], context='VERTS'); bm.to_mesh(fly.data); bm.free(); P = np.array([v.co[:] for v in fly.data.vertices])
+        fly = C.dup(ob, 'fly'); bm = bmesh.new(); bm.from_mesh(fly.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < by - .02 and abs(v.co.x - x0) < .26 and (v.co.z < .06 or abs(v.co.x - x0) < .14)], context='VERTS'); bm.to_mesh(fly.data); bm.free(); P = np.array([v.co[:] for v in fly.data.vertices])
         up = smooth(((P[:, 0] - nx) * .5 + (P[:, 2] - nz) * .86 + .10) / .20); q = math.radians(d['bend']); X, Z = P[:, 0] - nx, P[:, 2] - nz; aa = up * q; P[:, 0], P[:, 2] = X * np.cos(aa) + Z * np.sin(aa) + nx, -X * np.sin(aa) + Z * np.cos(aa) + nz   # neck out
         q = math.radians(d['pitch']); mx, mz = P[:, 0].mean(), P[:, 2].mean(); X, Z = P[:, 0] - mx, P[:, 2] - mz; P[:, 0], P[:, 2] = X * math.cos(q) + Z * math.sin(q), -X * math.sin(q) + Z * math.cos(q); fly.data.vertices.foreach_set('co', (P * unit).ravel()); fly.data.update(); fly = light(fly, 1100); fly.name = 'fly'
         wg = wing(name, d); hi = P[np.abs(P[:, 1]) > np.percentile(np.abs(P[:, 1]), 90)]; sho = [round(float(v) * unit, 4) for v in (np.percentile(P[:, 0], 62), np.percentile(np.abs(P[:, 1]), 80), np.percentile(P[:, 2], 72))]

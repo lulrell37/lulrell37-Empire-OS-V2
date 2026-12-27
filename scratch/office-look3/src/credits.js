@@ -63,8 +63,15 @@ export const CAR_CREDITS=[
   ["The boxer and the Cane Corso","PAndras",'8a495827f4c245889ce9be6526e429cd'],
   ["The Doberman","victory_mirosya",'2f9986e6ba4345fdabf71ed43c1086dd'],
   ["The Labrador","Yury Misiyuk",'a89b49b3d9c647a8805d8d5287f47f48'],
+  ["The Canada goose","Innovation Studio",'50f4ace96846465f85f2e9a9f5c84453'],
+  ["The redhead duck","Innovation Studio",'14f196c232d14b4d819c9377463169ff'],
+  ["The shoveler duck","Innovation Studio",'9dc987a5ecc0472cae1893f1cde48d6a'],
+  ["The gull","Innovation Studio",'cb1b6006dbb64f5ba321abf27e0f97f9'],
+  ["The crow","Innovation Studio",'56e3d41fcab24b6699abf536419b7c47'],
+  ["The rabbit","Innovation Studio",'48caf8a64509421b9d8845e8b95bdac1'],
+  ["The pigeon (public domain)","State Darwin Museum",'cc36e7c5445a4270b301f7ef938e671a'],
 ];
 const by=()=>{const m=new Map();for(const c of CAR_CREDITS){if(!m.has(c[1]))m.set(c[1],[]);m.get(c[1]).push(c);}return m;};
-export const creditsHtml=()=>'<div class="note">Our cars and pets are built over 3D models shared by these makers. Each was changed: the cars their name, badge, plate, wheels, lamps and trim; the pets their coat, and a skeleton to move with.</div>'+
+export const creditsHtml=()=>'<div class="note">Our cars, pets and wild animals are built over 3D models shared by these makers. Each was changed: the cars their name, badge, plate, wheels, lamps and trim; the animals their coat, feet and wings, and how they move. The birds and the rabbit began as scans from the Carnegie Museum of Natural History.</div>'+
   [...by()].map(([who,L])=>`<div class="row" style="display:block"><b>${who}</b><div class="note" style="margin:2px 0 0">${L.map(([n,,id])=>`<a href="https://sketchfab.com/3d-models/${id}" target="_blank" rel="noopener" style="color:inherit">${n}</a>`).join(' · ')}</div></div>`).join('')+
   '<div class="note">Used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">Creative Commons Attribution 4.0</a>. The makers do not endorse this game.</div>';

@@ -7,10 +7,10 @@ import {wildSound} from './wildSound.js';
 import {LK} from './lakePlan.js';
 const MAX=36,M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ'),V=new THREE.Vector3(),S=new THREE.Vector3();
 // how far the body and the neck go down to feed, and how it holds itself between bites (radians)
-const BEND={pigeon:[.62,1.0,0],gull:[.34,1.05,0],crow:[.26,.25,-.42],goose:[.26,2.0,0],redhead:[.3,1.7,.32],shoveler:[.2,1.35,0],rabbit:[0,.5,0]};
+const BEND={pigeon:[.62,1.0,0],gull:[.34,1.05,0],crow:[.26,.35,-.16],goose:[.5,1.55,0],redhead:[.3,1.7,.32],shoveler:[.2,1.35,0],rabbit:[0,.5,0]};
 const TURN='vec2 rot(vec2 p,vec2 o,float a){float c=cos(a),s=sin(a);p-=o;return o+vec2(p.x*c-p.y*s,p.x*s+p.y*c);}\n';
 const bodyGL=(D,B)=>['attribute vec4 iPose;\n'+TURN,`{vec2 nk=vec2(${D.neck[1].toFixed(4)},${D.neck[0].toFixed(4)}),hp=vec2(${D.leg.toFixed(4)},${D.belly.toFixed(4)});float T=${D.tall.toFixed(3)};
- float w=smoothstep(-.12*T,.14*T,(transformed.z-nk.x)*.5+(transformed.y-nk.y)*.86),lg=1.-smoothstep(hp.y-.04*T,hp.y+.05*T,transformed.y);
+ float w=smoothstep(-.12*T,.14*T,(transformed.z-nk.x)*.5+(transformed.y-nk.y)*.86),lg=(1.-smoothstep(hp.y-.04*T,hp.y+.05*T,transformed.y))*(1.-smoothstep(.13*T,.22*T,abs(transformed.z-hp.x)));
  vec2 p=transformed.zy;p=rot(p,nk,-iPose.x*${B[1].toFixed(2)}*w+iPose.w*w*(1.-iPose.x)*0.);
  float body=(1.-lg)*(${B[2].toFixed(2)}+iPose.x*(${(B[0]-B[2]).toFixed(2)}));p=rot(p,hp,-body);
  float st=lg*iPose.y*(transformed.x>0.?1.:-1.);p=rot(p,hp,st*.55);transformed.zy=p;transformed.y+=lg*max(0.,(transformed.x>0.?1.:-1.)*iPose.z)*.09*T*step(.01,abs(iPose.y));
@@ -26,7 +26,7 @@ class Kind{
   get meshes(){return [this.stand,this.fly,this.wl,this.wr].filter(Boolean);}
   begin(){this.n=this.nf=0;}
   add(a,time){const D=this.D,air=a.state==='air';S.setScalar(a.size);
-    if(!air){const m=this.stand,i=this.n;if(i>=MAX)return;this.n++;a.stride=(a.stride||0)+a.v*.16;const st=a.swim?0:Math.min(1,a.v*2.5),ph=time*(a.kind==='pigeon'?13:9)+a.i;a.look=a.look==null?0:a.look;if(Math.random()<.006)a.lookTo=(Math.random()-.5)*1.5;a.look+=((a.dip>.05||a.v>.05?0:a.lookTo||0)-a.look)*.12;
+    if(!air){const m=this.stand,i=this.n;if(i>=MAX)return;this.n++;a.stride=(a.stride||0)+a.v*.16;const st=a.swim||a.K.hops?0:Math.min(1,a.v*2.5),ph=time*(a.kind==='pigeon'?13:9)+a.i;a.look=a.look==null?0:a.look;if(Math.random()<.006)a.lookTo=(Math.random()-.5)*1.5;a.look+=((a.dip>.05||a.v>.05?0:a.lookTo||0)-a.look)*.12;
       const bob=a.kind==='pigeon'&&st?Math.sin(ph*2)*.1:0;m.geometry.attributes.iPose.setXYZW(i,a.dip+bob,st*Math.sin(ph),st*Math.cos(ph),a.look);
       V.set(a.x,a.y+a.lift+(a.swim?-(D.belly+D.tall*(a.kind==='goose'?.09:.13))*a.size:0),a.z);E.set(-a.tilt,a.yaw,a.bank);m.setMatrixAt(i,M.compose(V,Q.setFromEuler(E),S));return;}
     const i=this.nf;if(i>=MAX||!this.fly)return;this.nf++;const lag=Math.sin(a.flap*Math.PI*2-1.1)*(.25+.75*(a.power||0));V.set(a.x,a.y+.1,a.z);E.set(-Math.max(-.5,Math.min(.6,a.up*.12)),a.yaw,a.bank);M.compose(V,Q.setFromEuler(E),S);M.multiply(MID.makeTranslation(0,-a.beat*.03*D.tall,0));this.fly.setMatrixAt(i,M);

@@ -1,0 +1,53 @@
+// The city's festivals on the ground (occasions.js FESTS says which days; tools/city/fest.py made the pieces). Looked up first (2026-12-27, links in PROGRESS.md): stalls ten feet
+// apart, lanes ten to twenty feet wide, a way in you can see from the road, the stage at the far end with room to dance before it, food together, tables beside it.
+// Each is laid out in its own metres, u to the right and v toward the way in, and stood on its site only on its days.
+import {festsOn,FESTS} from './occasions.js';import {GREEN} from './lakePlan.js';
+const PI=Math.PI,R=PI/2;
+// where: middle, which way the way in looks (yaw: v's direction), half sizes. Festival Green is a glade in the city park kept clear of trees all year (landscape.js)
+export const GLADE={x:-120,z:-251,yaw:0,hw:36,hd:18};
+export const SITES={winter:GLADE,lantern:GLADE,taste:GLADE,blossom:{x:GREEN.x,z:GREEN.z,yaw:0,hw:26,hd:15},crab:{x:1010,z:352,yaw:0,hw:26,hd:14},block:{x:0,z:0,yaw:0,hw:24,hd:14},harvest:{x:-53,z:125,yaw:0,hw:24,hd:16}};
+export const inGlade=(x,z,m=0)=>Math.abs(x-GLADE.x)<GLADE.hw+m&&Math.abs(z-GLADE.z)<GLADE.hd+m;
+export const at=(S,u,v)=>{const c=Math.cos(S.yaw),s=Math.sin(S.yaw);return [S.x+u*c+v*s,S.z-u*s+v*c];};
+const BOX={hut:[[0,.05,1.75,1.65]],tent:[[0,0,1.6,1.6]],stage:[[0,-.2,4.8,3.4]],tree:[[0,0,1.7,1.7]],arch:[[-3.2,0,.33,.33],[3.2,0,.33,.33]],string:[[-4,0,.38,.38],[4,0,.38,.38]],lantern:[[-4,0,.38,.38],[4,0,.38,.38]],corn:[[0,0,1.5,.34]],crabs:[[0,0,2.5,.86]],pit:[[1.2,0,2.4,.8]],patch:[[0,.6,3.7,2.3]],yard:[[-1.9,0,1.3,.9],[1.9,0,1.3,.9],[-3.8,2.1,.42,.42],[3.8,2.1,.42,.42],[-3.8,-2.1,.42,.42],[3.8,-2.1,.42,.42]],
+  rink:[[0,4.55,.02,.02],[-4.3,4.5,3.3,.12],[4.3,4.5,3.3,.12],[0,-4.6,7.6,.2],[-7.55,0,.14,4.5],[7.55,0,.14,4.5],[-3.6,5.65,1.15,.35],[3.6,5.65,1.15,.35],[6.6,5.7,.95,.3]]};
+const boxOf=id=>BOX[/^fs_hut/.test(id)?'hut':/^fs_tent/.test(id)?'tent':/^fs_arch/.test(id)?'arch':id==='pr_yard'?'yard':id.slice(3)]||null;
+// a maze nobody has to be shown out of: depth-first over the cells, from one seed. rows of standing corn on every wall left
+export function maze(n,m,seed=5){let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,open=new Set(),seen=new Set(['0,0']),st=[[0,0]];while(st.length){const [i,j]=st[st.length-1],N=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[i+a,j+b]).filter(([a,b])=>a>=0&&b>=0&&a<n&&b<m&&!seen.has(a+','+b));if(!N.length){st.pop();continue;}const [a,b]=N[Math.floor(rnd()*N.length)];open.add([i,j,a,b].join());open.add([a,b,i,j].join());seen.add(a+','+b);st.push([a,b]);}
+  const W=[];for(let i=0;i<n;i++)for(let j=0;j<=m;j++){if(j===0?i===0:j===m?i===n-1:open.has([i,j-1,i,j].join()))continue;W.push([i+.5,j,0]);}for(let j=0;j<m;j++)for(let i=0;i<=n;i++){if(i>0&&i<n&&open.has([i-1,j,i,j].join()))continue;W.push([i,j+.5,R]);}return W;}
+// p: what stands there [id,u,v,yaw]; g: people [u,v,yaw,do]; a: things to do {id,u,v}; band: where the music comes from; lights [u,v,r,k]
+const rows=(L,v,yaw,ids)=>ids.map((id,i)=>[id,L[i],v,yaw]);
+export const LAYOUT={
+  winter(){const p=[['fs_arch_winter',5,16.4,0],['fs_tree',5,1.5,0],['fs_rink',-19,-3,0],...rows([-7,-2,3,8,13,18],-12.6,0,['fs_hut_cocoa','fs_hut_toys','fs_hut_bake','fs_hut_wool','fs_hut_cocoa','fs_hut_toys']),['fs_hut_bake',27,-6.5,-R],['fs_hut_wool',27,-1,-R],['fs_hut_cocoa',27,4.5,-R],['fs_hut_toys',27,10,-R],['fs_hut_wool',14,11.5,PI],['fs_hut_bake',19,11.5,PI],
+      ['fs_string',5,-7,0],['fs_string',14.5,-6.4,0],['fs_string',14,4,0],['fs_string',-3.5,9,0],['pr_yard',17.5,-1.5,0],['fs_string',-14,11,0]];
+    return{p,a:[['skate',-19,3.2],['cocoa',-7,-9.6],['tree',5,5.4],['bake',3,-9.6],['toys',-2,-9.6],['carols',9,7.2],['scarf',8,-9.6]],skaters:9,rink:[-19,-3,6.3,3.4],choir:[9,4.2],band:[9,4.2],lights:[[5,1.5,8,7],[-19,-3,10,7],...[-7,-2,3,8,13,18].map(u=>[u,-10.2,4.5,4.5]),...[-6.5,-1,4.5,10].map(v=>[24.6,v,4.5,4.5]),[16.5,9,5,4.5],[14.5,-6,6,4],[5,15,6,4]]};},
+  lantern(){const p=[['fs_arch_lantern',0,16.4,0],['fs_stage',0,-12.6,0],...[-18.8,-9.4,0,9.4,18.8].flatMap(u=>[['fs_lantern',u,-3,0],['fs_lantern',u,3,0]]),['fs_lantern',-9.4,9.5,0],['fs_lantern',9.4,9.5,0],['fs_tent_fire',-26,-8,R],['fs_tent_gold',-26,-3,R],['fs_tent_pies',-26,2,R],['fs_tent_fire',26,-8,-R],['fs_tent_farm',26,-3,-R],['fs_tent_gold',26,2,-R],['pr_yard',-18,-9.5,0],['pr_yard',18,-9.5,0]];
+    return{p,a:[['lanternup',0,7],['riddle',-8,1],['skewers',-23,-8],['sweets',23,2],['drums',0,-7.6],['dance',4,-6]],band:[0,-12],floor:[0,-6.6,7,2.2],lights:[[0,-10,8,6],...[-18.8,-9.4,0,9.4,18.8].flatMap(u=>[[u,-3,7,5],[u,3,7,5]]),[-24,-3,6,4.5],[24,-3,6,4.5],[0,15,6,4]]};},
+  taste(){const L=[-27,-22,-17,-12],Q=[12,17,22,27],p=[['fs_arch_taste',0,16.4,0],['fs_stage',0,-12.6,0],...rows(L,-13,0,['fs_tent_fire','fs_tent_farm','fs_tent_pies','fs_tent_blue']),...rows(Q,-13,0,['fs_tent_gold','fs_tent_fire','fs_tent_farm','fs_tent_pies']),...rows(L,9.5,PI,['fs_tent_gold','fs_tent_blue','fs_tent_fire','fs_tent_farm']),...rows(Q,9.5,PI,['fs_tent_pies','fs_tent_gold','fs_tent_blue','fs_tent_fire']),['pr_yard',-20,-2,0],['pr_yard',20,-2,0],['fs_pit',-10,4,0],['fs_string',0,2.5,0],['fs_string',9.6,-4,0],['fs_string',-9.6,-4,0]];
+    return{p,a:[['pepper',12,-10],['cookoff',-9,6.4],['skewers',-27,-10],['pies',27,-10],['farm',-22,-10],['dance',3,-6.4]],band:[0,-12],floor:[0,-6.4,6.5,2],lights:[[0,-10,8,6],...[...L,...Q].flatMap(u=>[[u,-10.6,4.2,4],[u,7,4.2,4]]),[-20,-2,6,4],[20,-2,6,4],[0,15,6,4]]};},
+  blossom(){const p=[['fs_arch_blossom',0,13.6,0],['fs_tent_gold',-14,-6,R*.6],['fs_tent_pies',-15,0,R],['fs_tent_farm',14,-6,-R*.6],['fs_tent_gold',15,0,-R],['fs_string',-8,8,0],['fs_string',8,8,0],['pr_yard',-20,8,0],['pr_yard',20,8,0]];
+    return{p,a:[['kite',9,11.4],['picnic',-8,11],['blossoms',-6,5.4],['pies',-12,0],['band',0,5.6]],band:[0,0],floor:[0,6.8,4,1.2],kites:7,lights:[[-13,-4,6,4],[13,-4,6,4],[-8,8,6,4],[8,8,6,4],[0,3,7,5]]};},
+  crab(){const p=[['fs_arch_crab',0,12.6,0],['fs_stage',0,-9.8,0],['fs_crabs',-13,-2,0],['fs_crabs',-13,2.6,0],['fs_crabs',13,-2,0],['fs_crabs',13,2.6,0],['fs_crabs',-6.2,5.4,0],['fs_crabs',6.2,5.4,0],['fs_tent_blue',-21,-5,R],['fs_tent_blue',-21,0,R],['fs_tent_gold',21,-5,-R],['fs_tent_blue',21,0,-R],['fs_pit',-15,-8.6,0],['fs_string',-13,.3,0],['fs_string',13,.3,0],['fs_string',0,8.6,0]];
+    return{p,a:[['crabs',-6.2,7],['contest',6.2,7],['skewers',-18,0],['dance',2,-3.4],['band',-3,-4.4]],band:[0,-9],floor:[0,-3.4,6,1.9],lights:[[0,-7,8,6],[-13,0,8,5],[13,0,8,5],[-19,-2.5,6,4],[19,-2.5,6,4],[0,7,6,4]]};},
+  block(){const p=[['fs_arch_block',0,12.6,0],['fs_stage',0,-9.8,0],['fs_pit',-15,-6.5,0],['fs_pit',11,-7.5,0],['fs_tent_fire',-20,1,R],['fs_tent_pies',20,1,-R],['pr_yard',-12,2,0],['pr_yard',12,2,0],['fs_string',-9.4,7.4,0],['fs_string',9.4,7.4,0]];
+    return{p,a:[['dj',-3,-4.6],['dance',2,-3],['plate',-14,-4.6],['dominoes',-13.9,3.8],['pies',17,1]],band:[0,-9],floor:[0,-3.2,6,2],lights:[[0,-7,8,6],[-12,2,7,5],[12,2,7,5],[-18,1,5,4],[18,1,5,4],[0,9,7,4]]};},
+  harvest(){const M=maze(5,4),p=[['fs_arch_harvest',10,14.6,0],['fs_patch',-16,9.6,0],['fs_patch',-7,9.6,0],...M.map(([i,j,y])=>['fs_corn',-19+i*3,-12+j*3.1+(y?0:0),y]),['fs_tent_pies',4,-10,0],['fs_tent_farm',9,-10,0],['fs_tent_gold',14,-10,0],['fs_pit',18,-9.4,0],['pr_yard',9,-1.5,0],['fs_string',9,4.6,0],['fs_string',-11,5.5,0]];
+    return{p,a:[['pumpkin',-11.6,6.6],['maze',-17.5,-13.6],['pies',4,-7],['piecontest',14,-7],['farm',9,-7]],band:[9,-4.6],mazeOut:[-5.5,2.2],lights:[[-12,8,8,5],[4,-7.6,4.5,4],[9,-7.6,4.5,4],[14,-7.6,4.5,4],[9,-1.5,6,5],[10,13,6,4]]};}};
+const cache=new Map();
+export const layout=id=>{if(!cache.has(id))cache.set(id,LAYOUT[id]());return cache.get(id);};
+// ?fest=winter looks at one out of its days; ?fest=0 at none
+export function openFests(date=new Date(),q=typeof location!=='undefined'?location.search:''){const m=/[?&]fest=(\w+)/.exec(q);if(m)return FESTS.filter(f=>f.id===m[1]).map(f=>({...f,on:true,day:1}));return festsOn(date).filter(f=>f.on);}
+export function placed(id,S=SITES[id],y=.05){const L=layout(id);return L.p.map(([m,u,v,yaw])=>{const [x,z]=at(S,u,v),b=boxOf(m);return{id:m,x,y,z,yaw:yaw+S.yaw,...(b?{obb:b}:{}),fest:id};});}
+export const festItems=(date,q)=>openFests(date,q).flatMap(f=>placed(f.id));
+export const festLights=(date,q)=>openFests(date,q).flatMap(f=>layout(f.id).lights.map(([u,v,r,k])=>{const [x,z]=at(SITES[f.id],u,v);return{x,y:.1,z,r,k};}));
+// who is there: folk at the counters, in the lane, dancing by the stage, round the tree. n scales with the hour and the weather
+export function folk(id,n=1,seed=3){const L=layout(id),o=[];let s=seed*7919+1;const r=()=>(s=(s*16807)%2147483647)/2147483647,solid=[];for(const [m,u,v,y] of L.p)for(const [cx,cz,hw,hd] of boxOf(m)||[]){const c=Math.cos(y),q=Math.sin(y);solid.push([u+cx*c+cz*q,v-cx*q+cz*c,c,q,hw+.32,hd+.32]);}
+  const clear=(u,v)=>!solid.some(([a,b,c,q,hw,hd])=>{const x=u-a,z=v-b;return Math.abs(x*c-z*q)<hw&&Math.abs(x*q+z*c)<hd;})&&!(L.rink&&Math.abs(u-L.rink[0])<L.rink[2]+1.5&&Math.abs(v-L.rink[1])<L.rink[3]+1.5),far=(u,v,d)=>o.every(p=>Math.hypot(p[0]-u,p[1]-v)>d)&&L.a.every(p=>Math.hypot(p[1]-u,p[2]-v)>.75),put=(u,v,y,d,m=.62)=>{if(clear(u,v)&&far(u,v,m)&&Math.abs(u)<SITES[id].hw-.5&&Math.abs(v)<SITES[id].hd-.5)o.push([u,v,y,d]);};
+  for(const [m,u,v,y] of L.p){const c=Math.cos(y),q=Math.sin(y),P=(a,b)=>[u+a*c+b*q,v-a*q+b*c];if(/_(hut|tent)_/.test(m)){const k=Math.round((1+r()*2.6)*n);for(let i=0;i<k;i++){const [a,b]=P((i-(k-1)/2)*.85+(r()-.5)*.2,2.25+r()*.5);put(a,b,y+PI+(r()-.5)*.5,'stand');}if(m!=='fs_hut_none'){const [a,b]=P((r()-.5)*1.2,/hut/.test(m)?-.15:-.1);o.push([a,b,y,'keep']);}}
+    if(m==='fs_crabs')for(let i=0;i<4;i++)for(const e of [-1,1])if(r()<.8*n){const [a,b]=P(-1.95+i*1.2+(i>1?.3:0),e*.76);o.push([a,b,y+(e>0?PI:0),'sit']);}
+    if(m==='pr_yard')for(const t of [-1.9,1.9])for(const e of [-1,1])for(const w of [-.6,.15,.8])if(r()<.62*n){const [a,b]=P(t+w,e*.79);o.push([a,b,y+(e>0?PI:0),'sit']);}
+    if(m==='fs_tree')for(let i=0;i<7*n;i++){const t=r()*6.28,d=3.1+r()*1.6;put(u+Math.sin(t)*d,v+Math.cos(t)*d,t+PI,'stand');}}
+  if(L.floor){const [u,v,hw,hd]=L.floor;for(let i=0,k=0;i<60&&k<14*n;i++){const a=u+(r()*2-1)*hw,b=v+(r()*2-1)*hd,q=o.length;put(a,b,PI+(r()-.5)*1.4,'dance',.8);if(o.length>q)k++;}}
+  if(L.choir)for(let i=0;i<8;i++)o.push([L.choir[0]+(i%4-1.5)*.62,L.choir[1]+(i>3?-.6:0),0,'sing']);
+  // friends stood about in the lanes, in twos and threes
+  const S=SITES[id];for(let i=0,k=0;i<160&&k<9*n;i++){const u=(r()*2-1)*(S.hw-2),v=(r()*2-1)*(S.hd-2);if(!clear(u,v)||!far(u,v,2.6))continue;k++;const c=2+Math.floor(r()*2.2),t0=r()*6.28;for(let j=0;j<c;j++){const t=t0+j/c*6.28;put(u+Math.cos(t)*.58,v+Math.sin(t)*.58,Math.atan2(-Math.cos(t),-Math.sin(t)),'stand',.55);}}
+  return o;}
