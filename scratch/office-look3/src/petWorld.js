@@ -8,7 +8,7 @@ import {BREEDS,TRICKS} from './pets.js';
 import {petSound} from './petSound.js';
 const TAU=Math.PI*2,turn=(a,b)=>((b-a+Math.PI)%TAU+TAU)%TAU-Math.PI,R=(a,b)=>a+Math.random()*(b-a);
 // a breed with no model of its own yet borrows the nearest one
-const NEAR={mutt:['dog_mutt','dog_shepherd','dog_lab'],black:['cat_black','cat_tabby'],tux:['cat_tux','cat_tabby'],longhair:['cat_longhair','cat_tabby']};
+const NEAR={cane:['dog_cane','dog_boxer'],black:['cat_black','cat_tabby'],tux:['cat_tux','cat_tabby'],longhair:['cat_longhair','cat_tabby']};
 export const modelFor=b=>{const K=BREEDS[b];if(!K)return null;return [`${K.kind}_${b}`,...(NEAR[b]||[]),K.kind==='cat'?'cat_tabby':'dog_lab'].find(k=>CREATURE_GLB[k])||null;};
 export const petScale=(b,S,years=4)=>{const K=BREEDS[b],grown=Math.min(1,.42+years*.58);return K.size/S.hip*grown;};
 export class PetBody{

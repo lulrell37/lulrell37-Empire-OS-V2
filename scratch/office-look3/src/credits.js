@@ -59,8 +59,11 @@ export const CAR_CREDITS=[
   ["Ironhead Forty-Two","Antonio Rodriguez",'c7a16342073e481b99bb9cdb21945a98'],
   ["Kitsune Taiga 500","rummsfeld",'c530d12cf32441c489033c9477dca8d5'],
   ["Halden Ace 750","oscarherry3d",'dddd830af69a486fbf5e79c8e6515b4f'],
+  ["The boxer and the Cane Corso","PAndras",'8a495827f4c245889ce9be6526e429cd'],
+  ["The Doberman","victory_mirosya",'2f9986e6ba4345fdabf71ed43c1086dd'],
+  ["The Labrador","Yury Misiyuk",'a89b49b3d9c647a8805d8d5287f47f48'],
 ];
 const by=()=>{const m=new Map();for(const c of CAR_CREDITS){if(!m.has(c[1]))m.set(c[1],[]);m.get(c[1]).push(c);}return m;};
-export const creditsHtml=()=>'<div class="note">Our cars are our own designs, built over 3D models shared by these makers. Each was changed: name, badge, plate, wheels, lamps and trim.</div>'+
+export const creditsHtml=()=>'<div class="note">Our cars and dogs are built over 3D models shared by these makers. Each was changed: the cars their name, badge, plate, wheels, lamps and trim; the dogs their coat, and a skeleton to move with.</div>'+
   [...by()].map(([who,L])=>`<div class="row" style="display:block"><b>${who}</b><div class="note" style="margin:2px 0 0">${L.map(([n,,id])=>`<a href="https://sketchfab.com/3d-models/${id}" target="_blank" rel="noopener" style="color:inherit">${n}</a>`).join(' · ')}</div></div>`).join('')+
   '<div class="note">Used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">Creative Commons Attribution 4.0</a>. The makers do not endorse this game.</div>';

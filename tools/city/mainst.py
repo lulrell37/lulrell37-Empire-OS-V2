@@ -118,9 +118,13 @@ def rocker(M, P, x, y, z, rz, m='trimw'):
 def clipped(M, P, x, y, r, h, seed):
     """a clipped box shrub: a dark heart, a skin of small leaves"""
     q = Rn(seed); P.append(turned(M, 'leaf_deep', [(0, 0), (r * .8, .02), (r * .93, h * .4), (r * .8, h * .78), (r * .45, h * .93), (0, h * .96)], (x, y, 0), segs=14))
-    for k in range(int(330 * r / .5)):
-        a, t = q.uniform(0, TAU), q.random(); R = r * (.98 if t < .55 else math.cos((t - .55) / .45 * 1.45)) + .01; Z = h * (t * 1.35 if t < .55 else .74 + .26 * math.sin((t - .55) / .45 * 1.57))
-        ST.add(('leaf', 'leaf', 'leaf_lite')[k % 3], (.075, .05, .003), (0, 0, 0), 0, Matrix.Translation((x + R * math.cos(a), y + R * math.sin(a), Z)) @ RZ(math.degrees(a) + q.uniform(-50, 50)) @ RY(q.uniform(20, 100)) @ RX(q.uniform(-40, 40)))
+    # small pointed leaves folded along the rib, one mesh for each of the three greens
+    G = {c: ([], []) for c in ('leaf', 'leaf_lite', 'leaf_deep')}
+    for k in range(int(1900 * r * h / .35)):
+        a, t = q.uniform(0, TAU), q.random(); R = r * (.95 if t < .55 else math.cos((t - .55) / .45 * 1.45)) * (1 + .05 * math.sin(3 * a + seed) + .04 * math.sin(7 * a + 9 * t)) + q.uniform(-.015, .035); Z = h * (t * 1.35 if t < .55 else .74 + .26 * math.sin((t - .55) / .45 * 1.57)) + q.uniform(-.01, .03)
+        X = Matrix.Translation((x + R * math.cos(a), y + R * math.sin(a), max(Z, .03))) @ RZ(math.degrees(a) + q.uniform(-60, 60)) @ RY(q.uniform(-65, 25)) @ RX(q.uniform(-45, 45)); l = q.uniform(.036, .058); w = l * .27; V, Q = G[('leaf', 'leaf', 'leaf_lite', 'leaf_deep')[k % 4]]; n = len(V)
+        V += [X @ Vector(v) for v in ((0, 0, 0), (l * .45, w, w * .5), (l, 0, 0), (l * .45, -w, w * .5))]; Q += [(n, n + 1, n + 2), (n, n + 2, n + 3)]
+    for c, (V, Q) in G.items(): o = C.mesh_obj('box', V, Q, M[c]); C.uv_box(o, 1); P.append(o)
 
 
 def gutter(M, P, x0, x1, y, z, s=-1, down=(), zf=.1, wy=None):
@@ -624,7 +628,7 @@ def bikes():
         T = lambda *q: [(x, a, b) for a, b in q]; [P.append(C.tube('fr', T(*q), radius=t, mat=M['bikeb'], res=3, bevel_res=2)) for q, t in ((((-.1, .86), (-.3, .5), (-.62, .36), (-.72, .8)), .03), (((-.02, .35), (-.1, .86), (-.12, .98)), .022), (((-.62, .34), (-1.02, .35)), .018), (((-.7, .7), (-1.02, .35)), .014))]
         P.append(C.tube('hb', [(x - .27, -.32, 1.02), (x - .2, -.18, 1.04), (x, -.1, 1.03), (x + .2, -.18, 1.04), (x + .27, -.32, 1.02)], radius=.013, mat=M['ironk'], res=3, bevel_res=2)); P.append(at(C.softbox('st', (.19, .27, .08), radius=.035, step=.03, mat=M['black']), (x, -.76, .92))); iron(M, P, [(x, -.72, .78), (x, -.75, .9)], .013, 'galv'); box(M, 'ironk', (.3, .2, .2), (x, .1, .93), .02) if False else [iron(M, P, [(x - .16, .02 + q, .84), (x + .16, .02 + q, .84), (x + .19, .02 + q, 1.02), (x - .19, .02 + q, 1.02), (x - .16, .02 + q, .84)], .006) for q in (.0, .11, .22)]; [iron(M, P, [(x + s * .19, .02, 1.02), (x + s * .19, .24, 1.02)], .006) for s in (-1, 1)]
         P.append(at(turned(M, 'galv', [(0, -.01), (.09, -.01), (.09, .01), (0, .01)], segs=18), (x + .05, -.62, .36), RY(90))); [iron(M, P, [(x + s * .06, -.62, .36), (x + s * .07, -.62 + s * .16, .36 - s * .06)], .01) or box(M, 'ink', (.1, .08, .025), (x + s * .13, -.62 + s * .16, .36 - s * .06), .006) for s in (-1, 1)]; box(M, 'sg_r', (.06, .02, .04), (x, -1.4, .6), .008)
-    x = 3.35; box(M, 'ironk', (.5, .28, 1.75), (x, .25, .9), .03, 3); box(M, 'sg_b', (.36, .012, .26), (x, .105, 1.4), .006); box(M, 'bikeb', (.5, .29, .34), (x, .25, 1.92), .03, 3); P.append(letters('ROLL', .17, M['white'], (x, .1, 1.92), depth=.004, bevel=0)); box(M, 'galv', (.5, .3, .04), (x, .25, 2.6), .006, rot=RX(-20)) ; iron(M, P, [(x, .25, 2.05), (x, .25, 2.6)], .025, 'galv'); [box(M, 'dark', (.14, .02, .05), (x, .105, 1.15 - k * .12), .004) for k in range(2)]
+    x = 3.35; box(M, 'ironk', (.5, .28, 1.75), (x, .25, .9), .03, 3); box(M, 'sg_b', (.36, .012, .26), (x, .105, 1.4), .006); box(M, 'bikeb', (.5, .29, .34), (x, .25, 1.92), .03, 3); P.append(letters('ROLL', .17, M['white'], (x, .1, 1.92), depth=.004, bevel=0)); ST.add('galv', (.5, .3, .04), (0, 0, 0), .006, Matrix.Translation((x, .25, 2.6)) @ RX(-20)) ; iron(M, P, [(x, .25, 2.05), (x, .25, 2.6)], .025, 'galv'); [box(M, 'dark', (.14, .02, .05), (x, .105, 1.15 - k * .12), .004) for k in range(2)]
     return done(M, P, 'a dock of hire bicycles', dir=(-.5, -1, .4))
 
 
@@ -632,7 +636,7 @@ def sign():
     """the neighbourhood's sign on its brick base among flowers"""
     M, P = new(); box(M, 'bk_main', (3.2, .6, .6), (0, 0, .3), .004, uv=1.8); box(M, 'limew', (3.4, .74, .1), (0, 0, .65), .016); [box(M, 'trimw', (.2, .2, 1.9), (s * 1.4, 0, 1.6), .01) or P.append(turned(M, 'trimw', [(0, 0), (.13, 0), (.14, .05), (.06, .09), (.12, .18), (.12, .24), (0, .34)], (s * 1.4, 0, 2.55), segs=20)) for s in (-1, 1)]
     box(M, 'd_green', (2.6, .08, 1.15), (0, 0, 1.75), .012); [box(M, 'trimw', (2.6, .1, .06), (0, 0, z), .008) for z in (1.16, 2.34)]
-    for s in (-1, 1): [P.append(at(letters(t, q, M[c], (0, -.045, z), depth=.012, bevel=.002), (0, 0, 0), RZ(0 if s < 0 else 180))) for t, q, z, c in (('ALDER HEIGHTS', .27, 1.88, 'cl_cream'), ('a neighborhood since 1911', .125, 1.5, 'mu_gold'))]
+    for s in (-1, 1): [P.append(at(letters(t, q, M[c], (0, -.045, z), depth=.012, bevel=.002), (0, 0, 0), RZ(0 if s < 0 else 180))) for t, q, z, c in (('ALDER HEIGHTS', .27, 1.88, 'mu_gold'), ('a neighborhood since 1911', .125, 1.5, 'mu_gold'))]
     [flower(M, P, -1.9 + k * .32, -.6 - .28 * (k % 2), 0, .22, k, ('petalp', 'petalw', 'petalv')) for k in range(13)]; [clipped(M, P, s * 2.1, 0, .4, .62, 4 + s) for s in (-1, 1)]; box(M, 'soil', (4.9, 1.9, .05), (0, -.2, .025), .02)
     return done(M, P, 'the neighbourhood sign', dir=(.4, -1, .3))
 
