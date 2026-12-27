@@ -1091,3 +1091,10 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 ## Cars: real ones only (owner, 2026-12-27)
 "your missing the most important part. Real cars only. change name and few things like gta does" → every car from one real car, recognisable at a glance, own name and badge, a few details changed. [NOT STARTED, after Eastside]
 "do everything in that exact order … one pass better be an a+ then keep going … keep going dont stop"; "one pass on eastside thats it".
+
+## 2026-12-27 (owner, while the extras were being built)
+"there's a glitch where you repair car and it's still smoking and damaged. also add the mod shops around the map. one you do the remove self repair feature
+i want you to researh all sims 4 mmods and include anything we dont have. Aterr you finish what your doing"
+- [ ] FIRST: a repaired car must stop smoking and lose its damage.
+- [ ] Mod shops around the map (no longer on hold). Once they are in: repairing a car yourself goes away, the shops do it.
+- [ ] After the work in hand: research the Sims 4 mods, list what we do not have, build it.

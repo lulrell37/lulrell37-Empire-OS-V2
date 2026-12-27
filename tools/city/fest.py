@@ -318,13 +318,14 @@ def arch(text, a, b, tc='cv_w'):
     M, P = new(); W, H = 6.4, 3.7
     for s in (-1, 1):
         x = s * W / 2; box(M, 'pined', (.3, .3, H + .5), (x, 0, (H + .5) / 2), .012, uv=.9); box(M, 'pined', (.62, .62, .44), (x, 0, .22), .016, uv=.9); box(M, a, (.44, .44, .06), (x, 0, H + .53), .012); ball(M, P, 'b_gold', x, 0, H + .7, .14)
-        for k in range(5): P.append(C.loft('bn', [[(x + s * .16 + s * .0 + q * .0 + (u - .5) * .56 * (1 if j < 4 else 1), -.17 - .02 * math.sin(j + u * 5), H - .15 - j * .42) for u in (0, .25, .5, .75, 1)] for j in range(5)] + [[(x + s * .16 + (u - .5) * .56, -.17, H - .15 - 1.68 - .28 + abs(u - .5) * .4) for u in (0, .25, .5, .75, 1)]], M[a], closed=False, smooth=True, uv=.5)) if k == 0 else None
+        for k in range(5): P.append(C.loft('bn', [[(x + s * .16 + (u - .5) * .56 * (1 if j < 4 else 1), -.17 - .02 * math.sin(j + u * 5), H - .15 - j * .42) for u in (0, .25, .5, .75, 1)] for j in range(5)] + [[(x + s * .16 + (u - .5) * .56, -.17, H - .15 - 1.68 - .28 + abs(u - .5) * .4) for u in (0, .25, .5, .75, 1)]], M[a], closed=False, smooth=True, uv=.5)) if k == 0 else None
     n = 24; crv = lambda t: H - .05 + .5 * math.sin(math.pi * t); up = [(-W / 2 + W * k / n, crv(k / n) + .42) for k in range(n + 1)]; lo = [(-W / 2 + W * k / n, crv(k / n) - .3) for k in range(n + 1)]
     for y, sg in ((-.05, 1), (.05, -1)): P.append(C.loft('ab', [[(x, y, z) for x, z in lo], [(x, y, z) for x, z in up]], M[b], closed=False, smooth=False, uv=0))
     for L in (up, lo): P.append(C.tube('ae', [(x, 0, z) for x, z in L], radius=.055, mat=M['pined'], res=1, bevel_res=1))
     sz = min(.5, 6.6 / len(text)); t = len(text); wd = .66 * sz
     for i, c in enumerate(text):
-        x = (i - (t - 1) / 2) * wd * 1.12; u = (x + W / 2) / W; q = letters(c, sz, M[tc], (0, 0, 0), depth=.02, bevel=.004); P.append(at(q, (x, -.06, crv(u) + .06), RY(-math.degrees(math.atan2(.5 * math.pi / W * math.cos(math.pi * u), 1))))) if c != ' ' else None
+        if c == ' ': continue
+        x = (i - (t - 1) / 2) * wd * 1.12; u = (x + W / 2) / W; q = letters(c, sz, M[tc], (0, 0, 0), depth=.02, bevel=.004); P.append(at(q, (x, -.06, crv(u) + .06), RY(-math.degrees(math.atan2(.5 * math.pi / W * math.cos(math.pi * u), 1)))))
     [P.append(turned(M, 'bulb', [(0, .045), (.03, .02), (.03, -.02), (0, -.045)], (x, -.09, z + .0), segs=10)) for L in (up, lo) for x, z in L]; return done(M, P, 'the way in: ' + text, dir=(.3, -1, .12))
 
 

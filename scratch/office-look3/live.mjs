@@ -1,9 +1,10 @@
 // node live.mjs  (in the background; AA=1 = with edge smoothing): one test browser kept open, so a picture or a check takes seconds, not a fresh two-minute load each time.
+// AT=press starts in that area, so downtown is never drawn (about 1 GB less); LITE=1 leaves out shadows and the finishing pass.
 // POST http://127.0.0.1:9588/ with the script to run; it has g (window.__game), P, run(n), until(f), wait(ms), THREE-free. Query: ?shot=name saves
 // out/live/name.png after it (cam=x,y,z,tx,ty,tz in the world, or in=1 in the open building's own metres). /quit closes it. Same guards as lib.mjs.
 process.env.TEXMAX??='512';import http from 'http';import fs from 'fs';import {launch,pageUrl,availMB} from './lib.mjs';fs.mkdirSync('out/live',{recursive:true});
 const b=await launch({w:+(process.env.W||900),h:+(process.env.H||506),port:9589}),J=(s,timeout=90000)=>b.ev(`(async()=>{const g=window.__game,P=g.P,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async n=>{for(let i=0;i<n;i++){g.step(.05);if(i%5===0)await wait(8);}},until=async(f,n=500)=>{for(let i=0;i<n;i++){if(f())return true;await run(1);if(i%6===0)await wait(30);}return !!f();};${s}})()`,{timeout});
-await b.open(pageUrl()+`?q=low&t=${process.env.T||22}&capture=1&stream=1&people=${process.env.PEOPLE||0}&post=1&shadows=1`);
+await b.open(pageUrl()+`?q=low&t=${process.env.T||22}&capture=1&stream=1&people=${process.env.PEOPLE||0}${process.env.LITE?'':'&post=1&shadows=1'}${process.env.AT?'&at='+process.env.AT:''}`);
 await J(`g.pause(true);for(const e of document.querySelectorAll('body *'))if(e.tagName!=='CANVAS'&&!e.querySelector('canvas'))e.style.visibility='hidden';g.quiet=1;`);
 // edge smoothing takes three quarters of a drawing on this machine's processor (20 s against 6): off for working rounds, AA=1 for the pictures a place is graded from. The game keeps its own
 if(process.env.AA!=='1')await J(`const R=g.renderer||g.sky.renderer,o=R.setRenderTarget.bind(R);R.setRenderTarget=(t,...a)=>{if(t&&t.samples){t.samples=0;t.dispose();}return o(t,...a);};return 1`);

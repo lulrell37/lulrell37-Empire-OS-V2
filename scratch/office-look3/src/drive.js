@@ -215,13 +215,13 @@ export class Drive{
   setMudOf(k,who=this.who){const c=this.mudRec(who);if(!c)return;if(k>0)c.mud=Math.round(k*200)/200;else delete c.mud;}
   // ---- damage (crashCore.js): kept on the car he owns, in the save. Buying another car starts fresh
   damage(who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return null;if(c.dmg&&!okDmg(c.dmg))c.dmg=fresh();return c.dmg||null;}
-  setDamage(d,who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return;if(d)c.dmg=d;else delete c.dmg;if(this.car&&who===(this.owner||this.who))this.car.dmg=d||undefined;}
+  setDamage(d,who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return;if(d)c.dmg=d;else delete c.dmg;if(this.car&&who===(this.owner||this.who))this.car.dmg=d||undefined;if(this.stand&&who===this.who)this.stand.o.dmg=d||undefined;}
   // pushed by a crash: he goes with the car. false = there's a wall there
   shove(x,z,yaw){const {P}=this.h,c=this.car;if(!c||!fits(x,z,yaw,this.free()))return false;c.x=x;c.z=z;c.yaw=wrap(yaw);P.x=x;P.z=z;P.yaw=c.yaw;return true;}
   // the car as crashCore sees it: the one he's driving, else the one parked where he is (null: in a garage, another area, none)
   body(){const {hl,hw,cut}=this.box();if(this.crossing)return null;if(this.driving&&this.car){if(!this.car.dmg)this.car.dmg=this.damage(this.owner||this.who)||undefined;return {o:this.car,hl,hw,cut,m:1,driving:true,move:(x,z,y)=>this.shove(x,z,y)};}
     const c=this.parked();if(!c||c.garage||this.h.P.mode!=='city'||Math.hypot(c.x-this.h.P.x,c.z-this.h.P.z)>400)return null;
-    if(!this.stand||this.stand.spot!==c)this.stand={spot:c,o:{x:c.x,z:c.z,yaw:c.yaw||0,v:0,parked:true,dmg:this.damage()||undefined}};const o=this.stand.o;if(o.x!==c.x||o.z!==c.z){o.x=c.x;o.z=c.z;o.yaw=c.yaw||0;}
+    if(!this.stand||this.stand.spot!==c)this.stand={spot:c,o:{x:c.x,z:c.z,yaw:c.yaw||0,v:0,parked:true,dmg:this.damage()||undefined}};const o=this.stand.o;o.dmg=this.damage()||undefined;/* the save decides: a repaired car kept smoking off this copy, and the next bump wrote the old damage back (owner, 2026-12-27) */if(o.x!==c.x||o.z!==c.z){o.x=c.x;o.z=c.z;o.yaw=c.yaw||0;}
     return {o,hl,hw,cut,m:1,driving:false,move:(x,z,y)=>{if(!fits(x,z,y,this.free()))return false;o.x=c.x=x;o.z=c.z=z;o.yaw=c.yaw=wrap(y);return true;}};}
   // ---- his garage (main.js): in it, out of it, and whether it is there (a car in a garage is safe: locks.js breakInRisk)
   garaged(who=this.who){const c=this.raw(who);return c&&c.garage?c:null;}
