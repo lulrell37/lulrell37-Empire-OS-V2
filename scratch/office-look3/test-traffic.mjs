@@ -10,7 +10,7 @@ let r=await J(`const C=g.cars;for(let i=0;i<40;i++){g.step(.1);await new Promise
   const T=C.types;await Promise.all(Object.values(T).map(d=>d.farP));for(let i=0;i<4;i++)g.step(.1);
   return {n:C.cars.length,typed:C.cars.every(c=>c.type),types:Object.keys(T),stats:C.stats(),
     names:C.group.children.map(m=>m.name).filter(n=>!n.startsWith('car-')),
-    taxi:C.cars.filter(c=>c.type==='taxi').map(c=>c.pal.body.getHexString()),police:C.cars.filter(c=>c.type==='police').map(c=>c.pal.body.getHexString())}`);
+    taxi:C.cars.filter(c=>c.type==='taxi').map(c=>C.pal(c).body.getHexString()),police:C.cars.filter(c=>c.type==='police').map(c=>C.pal(c).body.getHexString())}`);
 console.log('  traffic',JSON.stringify(r.stats));
 ok(r.n>=100&&r.typed,`${r.n} cars, each a modelled vehicle type`);ok(r.types.length>=5,'at least five vehicle types on the road: '+r.types.join(', '));
 ok(r.names.length===0,'nothing but vehicle models in the traffic group'+(r.names.length?': '+r.names.slice(0,4).join(', '):''));
