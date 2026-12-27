@@ -1113,7 +1113,7 @@ def shots(ob, name, cam=None):
     b = C.MATS['paint_body'].node_tree.nodes['Principled BSDF']
     old = tuple(b.inputs['Base Color'].default_value)
     b.inputs['Base Color'].default_value = (*col, 1)
-    C.MATS['paint_lid'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
+    if 'paint_lid' in C.MATS: C.MATS['paint_lid'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
     if os.environ.get('FULL'):
         C._preview(ob, name, cam)
     sc.render.engine = 'CYCLES'
@@ -1150,7 +1150,7 @@ def shots(ob, name, cam=None):
     co = C.link(bpy.data.objects.new('cam', cd))
     add.append(co)
     sc.camera = co
-    L = s['L']
+    L = s['L'] if s['L'] > 3 else s['L'] * 1.12      # a bike stands taller for its length
     out = []
     for k, (d, z) in enumerate((((-.72, -1, 0), 1.25), ((.75, 1, 0), 1.45), ((-1, 0, 0), .95))):
         v = Vector(d).normalized() * (L * 1.33)

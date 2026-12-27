@@ -19,12 +19,21 @@ void dentAt(inout vec3 p,inout vec3 n){mat4 A=uCarI*modelMatrix;mat4 B=inverse(A
 const ROLL=`attribute vec4 aWheel;uniform vec2 uRoll;vec3 wturn(vec3 p){float c=cos(uRoll.x),s=sin(uRoll.x);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);if(aWheel.w>1.5){c=cos(uRoll.y);s=sin(uRoll.y);p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}return p;}
 `;
 // a copy of a material that dents with U (one set of numbers per car); wheel = its tagged wheel vertices roll and never dent
-export function dentMat(src,U,wheel=false){const m=src.clone();m.name=src.name;const old=src.onBeforeCompile,key=src.customProgramCacheKey.call(src);m.onBeforeCompile=function(s,r){if(old)old.call(src,s,r);Object.assign(s.uniforms,U);
+// mud on everything but the wheels of a car he drives (mudCore.js coat): up from the sills as it thickens, thrown in gobs above that, wet and then dull
+const MUDV='varying vec3 vMud;',MUDF=`varying vec3 vMud;uniform float uMud;float mdh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float mdn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(mdh(i),mdh(i+vec3(1,0,0)),f.x),mix(mdh(i+vec3(0,1,0)),mdh(i+vec3(1,1,0)),f.x),f.y),mix(mix(mdh(i+vec3(0,0,1)),mdh(i+vec3(1,0,1)),f.x),mix(mdh(i+vec3(0,1,1)),mdh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float mdK;`;
+export function dentMat(src,U,wheel=false,mud=false){const m=src.clone();m.name=src.name;const old=src.onBeforeCompile,key=src.customProgramCacheKey.call(src);m.onBeforeCompile=function(s,r){if(old)old.call(src,s,r);Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+DENT+(wheel?ROLL:''))
       .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>\n  vec3 dentP=position;${wheel?'if(aWheel.w>.5){objectNormal=wturn(objectNormal);dentP=aWheel.xyz+wturn(position-aWheel.xyz);}else ':''}if(dot(uDent,uDent)>0.)dentAt(dentP,objectNormal);`)
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n  transformed=dentP;');};
-  m.customProgramCacheKey=()=>'dent|'+(wheel?1:0)+key;return m;}
-export const dentUniforms=(hl=2.1,hw=.95)=>({uCarI:{value:new THREE.Matrix4()},uCarW:{value:new THREE.Matrix4()},uDent:{value:new THREE.Vector4()},uHalf:{value:new THREE.Vector3(hl,hw,0)},uRoll:{value:new THREE.Vector2()}});
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n  transformed=dentP;'+(mud?'vMud=(uCarI*modelMatrix*vec4(position,1.)).xyz;':''));
+    if(mud){s.vertexShader=MUDV+'\n'+s.vertexShader;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+MUDF).replace('#include <color_fragment>',`#include <color_fragment>
+  mdK=0.;if(uMud>.01){float a=mdn(vMud*3.3),b=mdn(vMud*11.),c=mdn(vMud*33.),h=vMud.y-.15*(a-.5)-.10*b;mdK=1.-smoothstep(.12+.62*uMud,.42+.95*uMud,h);mdK=smoothstep(.12,.55,mdK*(.55+.7*b)+.25*(c-.5)*step(.02,mdK));
+   mdK=max(mdK,smoothstep(.80-.16*uMud,.86-.16*uMud,mdn(vMud*vec3(15.,15.,8.)+7.)*(1.-.30*vMud.y))*smoothstep(.15,.6,uMud));mdK*=smoothstep(0.,.12,uMud);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.066,.038),vec3(.235,.165,.105),c*.6+a*.4),mdK);diffuseColor.a=mix(diffuseColor.a,1.,mdK*.92);}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n  roughnessFactor=mix(roughnessFactor,.72,mdK);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n  metalnessFactor*=1.-mdK;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n  totalEmissiveRadiance*=1.-.8*mdK;')
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat*=1.-mdK;\n#endif');}};
+  m.customProgramCacheKey=()=>'dent|'+(wheel?1:0)+(mud?'m':'')+key;return m;}
+export const dentUniforms=(hl=2.1,hw=.95)=>({uCarI:{value:new THREE.Matrix4()},uCarW:{value:new THREE.Matrix4()},uDent:{value:new THREE.Vector4()},uHalf:{value:new THREE.Vector3(hl,hw,0)},uRoll:{value:new THREE.Vector2()},uMud:{value:0}});
 export function setDent(U,world,dmg,roll=0,steer=0){U.uCarW.value.copy(world);U.uCarI.value.copy(world).invert();const d=dmg?dmg.d:null;d?U.uDent.value.set(d[0],d[1],d[2],d[3]):U.uDent.value.set(0,0,0,0);U.uRoll.value.set(roll,steer);}
 
 function puffTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
@@ -35,7 +44,7 @@ export class Wrecks{
   // h: {scene, groundY, catalog (VEH_GLB), parts(type) -> close-up parts or null, pal(c), warm, lamp: {name: key}}
   constructor(h){this.h=h;this.g=new THREE.Group();this.g.name='wrecks';this.g.userData.areaShared=true;h.scene.add(this.g);this.by=new Map();this.puffs=[];this.bits=null;this.smokeT=0;}
   make(c,parts){const gl=this.h.catalog[c.type],U=dentUniforms(gl.size[2]/2,gl.size[0]/2),g=new THREE.Group();g.matrixAutoUpdate=false;g.visible=false;const pal=this.h.pal(c),W={g,U,type:c.type,mats:[],lamps:[],ready:false};
-    for(const p of parts){const wheel=isWheelMat(p.mat.name)&&(p.geo.attributes.aWheel?true:tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0);
+    for(const p of parts){const wheel=isWheelMat(p.mat.name)&&(p.geo.attributes.aWheel?true:tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:/bike/.test(gl.family)})>0);
       const m=dentMat(p.mat,U,wheel),col=pal[p.key];if(col&&m.color)m.color.multiply(col);if(p.mat.name==='lamp_tail'||p.mat.name==='lamp_head')W.lamps.push({m,tail:p.mat.name==='lamp_tail'});W.mats.push(m);
       const o=new THREE.Mesh(p.geo,m);o.matrixAutoUpdate=false;o.matrix.copy(p.local);o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;o.userData.noMerge=true;o.userData.rider=/^(rider|helmet|visor)/.test(p.mat.name);g.add(o);}
     this.by.set(c,W);const put=()=>{if(this.by.get(c)===W){this.g.add(g);W.ready=true;}};const w=this.h.warm&&this.h.warm(g.children.slice());if(w)Promise.resolve(w).then(put,put);else put();return W;}

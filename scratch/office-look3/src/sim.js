@@ -11,7 +11,7 @@
 import {PROPERTIES} from './eastsidePlan.js';
 import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
 import { tiesOf } from './families.js';
-import { HERO_CARS, okPaint } from './heroList.js';
+import { HERO_CARS,WORK_CARS, okPaint } from './heroList.js';
 import {normalizeSpec} from './simSpec.js';import {skillRate,appealFrom} from './simWho.js';
 import {TRAITS as APPEAL_TRAITS, appealOf, attraction, attractionWord, STYLES, VENUES, flirtChance, dateScore, bestVenues, bumpSpark, sparkWord, SPARK_DECAY, SECRET_ODDS, caughtEffects, npcLoveDay} from './romance.js';
 
@@ -181,7 +181,7 @@ export const CARS = {
   sedan: { name: 'Sedan', price: 0, speed: 26, color: '#1c2233' },
   coupe: { name: 'Sports coupe', price: 38000, speed: 34, color: '#b0121b' },
   suv: { name: 'SUV', price: 26000, speed: 24, color: '#2d2f33' },
-  ...HERO_CARS,   // the dealerships' cars (2026-12-25): real models of their own, in the colour he picks
+  ...WORK_CARS,...HERO_CARS,   // the dealerships' cars (2026-12-25): real models of their own, in the colour he picks
 };
 
 // ---- aspirations (Sims-style life goals): milestones are checked from the state; each pays aspiration points

@@ -7,7 +7,7 @@ const PI=Math.PI;
 // Two finds in three are guns, all seven kinds, and a part of town never hides the same one twice in a day until every kind is out (owner: "different guns should be able to be found")
 const GUNS={street:['g_vesper','g_stagg','g_sheriff','g_porter','g_wasp','g_ranger'],rough:['g_wasp','g_vesper','g_ranger','g_porter','g_stagg','g_sheriff','g_longview'],quiet:['g_vesper','g_sheriff','g_porter'],wild:['g_longview','g_porter','g_sheriff','g_ranger'],base:['g_ranger','g_longview','g_wasp']},
   REST={street:['m_bat','m_crowbar','m_torch'],rough:['m_crowbar','m_bat','t_smoke','t_flash'],quiet:['m_bat','m_torch','m_crowbar'],wild:['m_torch','m_crowbar'],base:['t_flash','t_smoke','m_torch']};
-export const WHERE={city:[6,'street'],suburbs:[2,'quiet'],eastside:[7,'rough'],port:[5,'rough'],gothcity:[6,'rough'],beach:[3,'quiet'],lakeside:[3,'wild'],fort:[2,'base'],westgate:[2,'street'],airport:[1,'street'],latveria:[2,'wild'],empirewood:[2,'quiet'],gotham:[2,'wild']};
+export const WHERE={city:[6,'street'],trail:[2,'wild'],suburbs:[2,'quiet'],eastside:[7,'rough'],port:[5,'rough'],gothcity:[6,'rough'],beach:[3,'quiet'],lakeside:[3,'wild'],fort:[2,'base'],westgate:[2,'street'],airport:[1,'street'],latveria:[2,'wild'],empirewood:[2,'quiet'],gotham:[2,'wild']};
 export const rnd=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
 // a spot: open ground with a wall close on one side and room to stand; far from the last ones

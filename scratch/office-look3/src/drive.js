@@ -6,7 +6,7 @@
 // the old separate store: it is read once into the sim and no longer written. The car stays on
 // the area's walk grid (roads, pavements, plazas: never through a building, the river or into another area); an edge sign
 // ("⇢ LATVERIA") takes him on to the next area like walking up to it does. Physics: driveCore.js (tested in node).
-import * as THREE from 'three';
+import * as THREE from 'three';import {copyMat} from './carWear.js';
 import {CAR,CAR_BOX,stepCar,pursue,exitSpot,parkSpot,fits,wrap,fwd} from './driveCore.js';
 import {loadProto,CAR_LEN,HOME_SPOT} from './car.js';
 import {heroProto,heroSize} from './heroCars.js';import {loadGLB} from './rigged.js';
@@ -15,7 +15,7 @@ import {rollCar} from './wheels.js';
 import {wear,okDmg,fresh} from './crashCore.js';
 import {dentMat,dentUniforms,setDent} from './wrecks.js';
 import {CarControls,VIEWS,lampKit,hingesOf} from './carControls.js';
-import {outward} from './areas.js';
+import {outward} from './areas.js';import {bikeOf,BikeRide} from './bikeRide.js';import {flex,planeOf} from './crawler.js';
 
 // his car's four wheels: the model's own wheel groups. Rolling parts (tyre, rim, disc) turn inside a steering group; the caliper only steers
 function carWheels(m){const out=[];m.updateMatrixWorld(true);const toM=m.matrixWorld.clone().invert();
@@ -36,15 +36,19 @@ const PAINT={tarell:'#0d0f14',dion:'#3a2a6a'};   // only without a life sim (no 
 let WARM=null;   // (list) => promise: build the shaders first (set by Drive from main.js)
 // one dressed copy of the model: painted, able to dent, wheels that turn, lamps that light, and (loose) doors and hood on hinges
 function dress(base,paint,model){const hero=heroSize(model),m=base.clone(true);if(!hero)m.scale.setScalar(CAR.len/CAR_LEN);const c=new THREE.Color(paint);
-  m.traverse(o=>{if(!o.isMesh)return;const ms=[].concat(o.material).map(x=>{if(x&&/^Paint/.test(x.name||'')){const y=x.clone();y.color=c.clone();return y;}return x;});o.material=Array.isArray(o.material)?ms:ms[0];});
+  m.traverse(o=>{if(!o.isMesh)return;const ms=[].concat(o.material).map(x=>{if(x&&/^Paint/.test(x.name||'')){const y=copyMat(x);y.color=c.clone();return y;}return x;});o.material=Array.isArray(o.material)?ms:ms[0];});
   // the bodywork can crumple (wrecks.js); the wheels can't
   const U=dentUniforms((hero?hero[2]:CAR.len)/2,(hero?Math.min(hero[0],2.1):CAR.wid)/2),seen=new Map();m.traverse(o=>{if(!o.isMesh)return;for(let p=o;p&&p!==m;p=p.parent)if(/^Wheel(Front|Rear)[LR]$/.test(p.name||''))return;
-    const ms=[].concat(o.material).map(x=>{if(!x||!x.isMeshStandardMaterial)return x;if(!seen.has(x))seen.set(x,dentMat(x,U));return seen.get(x);});o.material=Array.isArray(o.material)?ms:ms[0];});
-  return {m,dent:U,wheels:carWheels(m),kit:lampKit(m)};}
+    const ms=[].concat(o.material).map(x=>{if(!x||!x.isMeshStandardMaterial)return x;if(!seen.has(x))seen.set(x,dentMat(x,U,false,true));return seen.get(x);});o.material=Array.isArray(o.material)?ms:ms[0];});
+  // its wheels take the mud as a colour
+  const muck=[],own=new Map();m.traverse(o=>{if(!o.isMesh)return;let w=false;for(let p=o;p&&p!==m;p=p.parent)w=w||/^Wheel(Front|Rear)[LR]$/.test(p.name||'');if(!w||Array.isArray(o.material)||!o.material.color)return;let q=own.get(o.material);if(!q){q=copyMat(o.material);own.set(o.material,q);muck.push([q,q.color.clone(),q.roughness,q.metalness]);}o.material=q;});
+  return {m,dent:U,muck,wheels:carWheels(m),kit:lampKit(m)};}
+const MUDC=new THREE.Color(.15,.10,.06);
+export function setMud(g,k){const U=g.userData.dent;if(!U||g.userData.mudWas===k)return;g.userData.mudWas=k;U.uMud.value=k;const a=Math.min(1,k*1.3)*.85;for(const [m,c,r,e] of g.userData.muck||[]){m.color.copy(c).lerp(MUDC,a);m.roughness=r+(.85-r)*a;m.metalness=e*(1-a);}}
 // a car bought at a dealership is its own model (heroCars.js), at its own size; any other is the first one
 const protoOf=(model,loose)=>heroSize(model)?heroProto(model,loadGLB):loadProto(loose);
 function carMesh(paint,model){const g=new THREE.Group();g.userData.paint=paint;g.userData.of=model;
-  const wear=(D,hinges)=>{const put=()=>{if(g.userData.model)g.remove(g.userData.model);Object.assign(g.userData,{model:D.m,dent:D.dent,wheels:D.wheels,kit:D.kit,hinges,ready:true});g.add(D.m);};
+  const wear=(D,hinges)=>{const put=()=>{if(g.userData.model)g.remove(g.userData.model);Object.assign(g.userData,{model:D.m,dent:D.dent,muck:D.muck,mudWas:undefined,wheels:D.wheels,kit:D.kit,hinges,ready:true});g.add(D.m);};
     // its shaders are built in the background before it's added (WARM, main.js): added straight away, the phone built 9 of them
     // the moment it first showed, a freeze (owner, 2026-12-19: "still laggy")
     const w=WARM&&WARM([D.m]);if(w)Promise.resolve(w).then(put,put);else put();};
@@ -78,6 +82,7 @@ export class Drive{
   paintOf(who){const m=this.sim(),c=m&&m.car(who);return c?c.color||(CARS[c.model]||CARS.sedan).color:(PAINT[who]||'#1c2233');}
   // the model he drives: his top speed is that model's (CARS speed, m/s), never past the physics' own limit
   topSpeed(who){const m=this.sim(),c=m&&m.car(who);return c&&CARS[c.model]?Math.min(CARS[c.model].speed,CAR.maxF*(heroSize(c.model)?2.1:1.6)):CAR.maxF;}
+  bikeNow(who=this.owner||this.who){return bikeOf(this.modelOf(who));}
   modelOf(who){const m=this.sim(),c=m&&m.car(who);return c&&heroSize(c.model)?c.model:null;}
   // its bodywork for a crash and for what it fits through: a dealership car's own size
   box(who=this.owner||this.who){const s=heroSize(this.modelOf(who));return s?{hl:s[2]/2-.04,hw:Math.min(s[0]/2,1.04),cut:CAR_BOX.cut}:CAR_BOX;}
@@ -122,8 +127,9 @@ export class Drive{
   arriving(dt){const a=this.coming;if(!a)return null;a.t+=dt;const u=Math.min(1,a.t/a.T),l=a.L*(1-u)*(1-u*.0)*(1-u),k=Math.min(1,l/14),s=k*k*(3-2*k),turn=6*k*(1-k)*(a.side/14);if(u>=1){this.coming=null;return null;}
     return {x:a.sp.x-a.fx*l+a.rx*a.side*s,z:a.sp.z-a.fz*l+a.rz*a.side*s,yaw:a.sp.yaw-Math.atan(-turn)};}
   getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
-    P.path=null;P.onArrive=null;P.act={hide:true,drive:true};P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);cam.yaw=this.car.yaw+Math.PI;this.seat();
-    this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+'W A S D to drive, or click where to go. Click the car for everything else.',2600);return true;}
+    P.path=null;P.onArrive=null;P.act=this.seated();P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);cam.yaw=this.car.yaw+Math.PI;this.seat();
+    this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+(this.bikeNow()?'W A S D to ride. Click the bike for everything else.':'W A S D to drive, or click where to go. Click the car for everything else.'),2600);return true;}
+  seated(){return this.bikeNow()?{drive:true,sit:true}:{hide:true,drive:true};}   // on a bike he is there to be seen (bikeRide.js)
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
   getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car,on=this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;
@@ -139,7 +145,7 @@ export class Drive{
   // heading away from the edge, still moving. A trip that fails leaves him parked on this side.
   cross(e){const {P}=this.h,v=this.car.v;this.crossing=true;this.path=null;this.car.v=0;
     Promise.resolve(this.h.cross(e)).then(t=>{this.crossing=false;if(!t||!this.driving){if(this.driving)this.getOut({quiet:true});return;}
-      this.car={x:t.x,z:t.z,yaw:t.yaw,v:Math.min(Math.max(v,0),10)};P.x=t.x;P.z=t.z;P.yaw=t.yaw;P.path=null;P.act={hide:true,drive:true};this.save();this.show(true);},
+      this.car={x:t.x,z:t.z,yaw:t.yaw,v:Math.min(Math.max(v,0),10)};P.x=t.x;P.z=t.z;P.yaw=t.yaw;P.path=null;P.act=this.seated();this.save();this.show(true);},
       ()=>{this.crossing=false;if(this.driving)this.getOut({quiet:true});});}
   // people on foot in front of the car (the street crowd, residents): it brakes for them instead of driving through
   yieldTo(inp){const ppl=this.h.people?this.h.people():null;if(!ppl||!ppl.length||!inp.throttle)return;const c=this.car,dir=inp.throttle>0&&c.v>=-.3?1:-1;
@@ -164,7 +170,7 @@ export class Drive{
     // something else moved him (travel, the Places menu, a switch of player, going indoors): the car stays parked where it was
     if(this.crossing)return;   // on the road into the next area (cross, below): he stays in the car through the loading screen
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
-    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));if(!this.spec||this.spec.maxF!==top*wr)this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)*Math.max(1,top/34)};const r=stepCar(this.car,inp,dt,this.free(),this.spec);
+    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));if(!this.spec||this.spec.maxF!==top*wr)this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)*Math.max(1,top/34)};const bk=this.bikeNow();if(bk&&!this.spec.bike)this.spec={...BikeRide.spec(this.spec,bk),bike:true};else if(!bk&&this.spec.bike)this.spec=null;const v0=this.car.v,r=stepCar(this.car,inp,dt,this.free(),this.spec);if(this.h.mire)this.h.mire(this,v0,inp,dt,r);
       if(r.hit&&this.h.onWall)this.h.onWall(this.car,r);else if(r.hit&&r.hard&&performance.now()-this.honked>1500){this.honked=performance.now();this.h.toast('Bump! Watch the road.',1200);}
       if(this.path&&Math.abs(this.car.v)<.3&&inp.throttle){this.stuck+=dt;if(this.stuck>2.5){this.path=null;this.stuck=0;this.h.toast("The car can't get through there. Steer it out.");}}else this.stuck=0;
       P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;P.path=null;
@@ -181,7 +187,7 @@ export class Drive{
     this.place(dt);}
   // ---- the camera while he drives (owner, 2026-12-23): low behind the car so he can see ahead, from the moment he is in; never round
   // the other way when he reverses; his own drag or zoom is kept a moment, then it eases back behind the car
-  seat(){const {cam}=this.h,V=VIEWS[this.view];cam.pitch=V.pitch;cam.dist=V.dist;this.far=V.dist;this.camSaw=null;this.held=0;}
+  seat(){const {cam}=this.h,V=VIEWS[this.view];cam.pitch=V.pitch;cam.dist=this.far=V.dist*(this.bikeNow()?.7:1);this.camSaw=null;this.held=0;}
   unseat(){const {cam}=this.h;if(this.camWas){cam.pitch=this.camWas.pitch;cam.dist=this.camWas.dist;this.camWas=null;}}
   get hoodCam(){return this.driving&&this.car&&!!VIEWS[this.view].hood;}
   ride(dt){const {cam}=this.h,V=VIEWS[this.view],s=this.camSaw;
@@ -200,8 +206,13 @@ export class Drive{
       const in_=!mine&&id===this.who?this.arriving(dt):null;if(!mine&&!this.driving&&id===this.who)this.ctl.idle(dt,c,m,P.mode==='city'&&c&&!c.garage?Math.hypot(c.x-P.x,c.z-P.z):1e9);const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(mine||Math.hypot(c.x-P.x,c.z-P.z)<400);m.visible=vis;if(!vis)continue;if(!m.userData.ready)m.userData.load();
       const q=in_||c;{const [fx,fz]=fwd(q.yaw),A=1.5,B=.85,f=groundY(q.x+fx*A,q.z+fz*A),b=groundY(q.x-fx*A,q.z-fz*A),l=groundY(q.x+fz*B,q.z-fx*B),r=groundY(q.x-fz*B,q.z+fx*B),k=mine&&dt?1-Math.exp(-dt*14):1,L=v=>Math.max(-.9,Math.min(.9,v)),y=Math.max((f+b)/2,(l+r)/2);
         // it stands on its four wheels: nose up a hill, leaning on a bank
-        const t=m.userData.tilt=m.userData.tilt||{y,p:0,r:0},j=Math.abs(t.y-y)>2.5?1:k;t.y+=(y-t.y)*(mine?Math.max(j,.6):1);t.p+=(L(-Math.atan2(f-b,2*A))-t.p)*j;t.r+=(L(Math.atan2(l-r,2*B))-t.r)*j;m.position.set(q.x,t.y+.02,q.z);m.rotation.set(t.p,q.yaw,t.r,'YXZ');}if(mine)turnWheels(m,c,dt);
-      if(m.userData.dent){m.updateMatrixWorld();setDent(m.userData.dent,m.matrixWorld,this.damage(id));}}}
+        const t=m.userData.tilt=m.userData.tilt||{y,p:0,r:0},j=Math.abs(t.y-y)>2.5?1:k;t.y+=(y-t.y)*(mine?Math.max(j,.6):1);t.p+=(L(-Math.atan2(f-b,2*A))-t.p)*j;t.r+=(L(Math.atan2(l-r,2*B))-t.r)*j;m.position.set(q.x,t.y+.02,q.z);const bk=bikeOf(m.userData.of),ro=bk&&this.h.riding?this.h.riding().roll(bk,q,mine,dt):0;if(bk){t.r=0;m.position.y+=Math.abs(Math.sin(ro))*(Math.abs(ro)>1?.24:.05);}m.rotation.set(t.p,q.yaw,t.r+ro,'YXZ');
+        if(m.userData.of==='h_crawler'){const X=.8,Z=1.6,g=(x,z)=>groundY(q.x+fz*x+fx*z,q.z-fx*x+fz*z),N=planeOf([g(X,Z),g(-X,Z),g(X,-Z),g(-X,-Z)],X,Z),kk=mine&&dt?1-Math.exp(-dt*9):1,u=m.userData.body=m.userData.body||{...N};if(Math.abs(u.y-N.y)>2.5)Object.assign(u,N);u.y+=(N.y-u.y)*kk;u.pitch+=(N.pitch-u.pitch)*kk;u.roll+=(N.roll-u.roll)*kk;m.position.y=u.y+.02;m.rotation.set(u.pitch,q.yaw,u.roll,'YXZ');flex(m,groundY,dt);}}if(mine)turnWheels(m,c,dt);
+      if(m.userData.dent){setMud(m,this.mudOf(id));m.updateMatrixWorld();setDent(m.userData.dent,m.matrixWorld,this.damage(id));}}}
+  // mud on each of the cars, kept in the save (trailPlay.js puts it on; the wash rack at the trail takes it off)
+  mudRec(who=this.who){const s=this.sim();return s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});}
+  mudOf(who=this.who){const c=this.mudRec(who);return c&&c.mud>0?Math.min(1,+c.mud||0):0;}
+  setMudOf(k,who=this.who){const c=this.mudRec(who);if(!c)return;if(k>0)c.mud=Math.round(k*200)/200;else delete c.mud;}
   // ---- damage (crashCore.js): kept on the car he owns, in the save. Buying another car starts fresh
   damage(who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return null;if(c.dmg&&!okDmg(c.dmg))c.dmg=fresh();return c.dmg||null;}
   setDamage(d,who=this.who){const s=this.sim(),c=s?s.car(who):(this.memD=this.memD||{},this.memD[who]=this.memD[who]||{});if(!c)return;if(d)c.dmg=d;else delete c.dmg;if(this.car&&who===(this.owner||this.who))this.car.dmg=d||undefined;}

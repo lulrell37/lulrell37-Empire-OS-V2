@@ -15,6 +15,7 @@ export const ITEMS={
   g_longview:W('Longview','long',7800,5,{maker:'Kestrel',dmg:95,rate:.9,mag:5,reach:220,kick:7,ammo:'rifle',auto:false,scope:4}),
   m_bat:W('Baseball bat','melee',45,3,{dmg:22,rate:1.4,reach:1.3}),m_crowbar:W('Crowbar','melee',38,2,{dmg:20,rate:1.5,reach:1.1,opens:true}),m_torch:W('Long torch','melee',55,1,{dmg:14,rate:1.8,reach:.9,light:true}),
   t_smoke:W('Smoke can','throw',60,1,{carry:4}),t_flash:W('Flash can','throw',110,1,{carry:4}),
+  t_slim:T('Slim bar','item',1,{price:120}),t_cloner:T('Key copier','item',1,{price:4800}),
   a_vest:T('Body armour','gear',3,{price:1200}),a_med:T('First aid kit','item',1,{price:80,heal:60,carry:4}),a_mask:T('Ski mask','gear',.5,{price:15}),
   b_duffel:T('Duffel bag','bag',2,{price:70,adds:10}),b_pack:T('Backpack','bag',1.5,{price:90,adds:7}),
   o_cash:T('Bundle of cash','goods',.2),o_jewels:T('Jewellery','goods',.4),
@@ -24,7 +25,7 @@ export const ITEMS={
 export const AMMO={'9mm':{name:'9 mm rounds',max:180,price:.6},'45':{name:'.45 rounds',max:96,price:.9},shell:{name:'Shells',max:40,price:1.4},rifle:{name:'Rifle rounds',max:180,price:1.2}};
 const POCKETS=6,SLOTS={handgun:['h1','h2'],long:['l1','l2'],melee:['m']};
 // trunk room, in the same units as size (a handgun is 1, a rifle 4, a duffel 2)
-const ROOM={h_vento:7,h_rosso:10,h_neun:9,h_mako:26,h_raijin:26,h_k3evo:24,h_ronin:22,h_mirage:9,h_senator:36,h_brougham:42,h_montclair:32,h_homestead66:58,h_zenith:7,h_tempesta:8,h_serrano:14,h_sovereign:34,h_bastion:46,h_eldora:40,h_marauder:26,h_kaiser:32,h_vandal:26,h_ion:34,h_summit:52,h_homestead:60,h_pepper:20,h_hachi:18,h_civitas:30,sedan:30,coupe:16,suv:46};
+const ROOM={h_fiamma:6,h_seraph:14,h_skyliner:38,h_sixtythree:44,h_nomad:34,h_granite:44,h_aurel:40,h_k3s:26,h_consul:32,h_metro:36,h_altis:30,h_pico:18,h_vireo:26,h_mainstay:34,h_courier:80,h_hauler:160,h_vento:7,h_rosso:10,h_neun:9,h_mako:26,h_raijin:26,h_k3evo:24,h_ronin:22,h_mirage:9,h_senator:36,h_brougham:42,h_montclair:32,h_homestead66:58,h_zenith:7,h_tempesta:8,h_serrano:14,h_sovereign:34,h_bastion:46,h_eldora:40,h_marauder:26,h_kaiser:32,h_vandal:26,h_ion:34,h_summit:52,h_homestead:60,h_pepper:20,h_hachi:18,h_civitas:30,sedan:30,coupe:16,suv:46};
 export const roomOf=model=>ROOM[model]||26;
 const MAX=999,num=(v,hi=MAX)=>Math.max(0,Math.min(hi,Math.floor(+v||0)));
 // a stack: {id,n} for loose things; a gun is its own entry {id,clip}. A thing that isn't in ITEMS (bought at the mall) is {name,n,size}

@@ -8,7 +8,7 @@ grille / lamps / trim / stance, every real mark taken off. The real names stay i
 h_<id> = the showroom car (see-through glass, full detail), r_<id> = the same car for the streets (lighter, dark glass). What each source
 part becomes is in real_specs.py (numbers from survey.py). The nose is found from the lamps, the wheels from the tyres, the scale from the length.
 """
-import os, sys, math
+import os, sys, math, subprocess, tempfile
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -16,6 +16,8 @@ import bpy, bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 import vehicles as V
+sys.path.remove(HERE) if HERE in sys.path else None
+sys.path.insert(0, HERE)               # vehicles.py puts interiors/ first, and that folder has a hero.py too
 import hero as H
 import survey as S
 from vehicles import C
@@ -61,11 +63,44 @@ def soup(f):
     return {k: (ax(np.concatenate([a for a, _ in v])), ax(np.concatenate([m for _, m in v]))) for k, v in T.items()}
 
 
+def parts(rule, P, L):
+    c = P.mean(1)
+    slot = np.full(len(P), rule if isinstance(rule, str) else rule[-1], object)
+    if not isinstance(rule, str):
+        for cond, to in reversed(rule[:-1]): slot[cond(np.abs(c[:, 0]), c[:, 1] / L + .5, c[:, 2])] = to
+    return slot
+
+
+def fit(q):
+    """The tyre's circle: it stands on the ground, so its middle is as high as its radius; most points sit on the tread."""
+    q = q[::max(1, len(q) // 12000)]
+    low = q[q[:, 2] < .03]
+    y0 = np.median(low[:, 1]) if len(low) else np.median(q[:, 1])
+    best = (-1e9, y0, .33)
+    for y in np.arange(y0 - .12, y0 + .121, .01):
+        for r in np.arange(.26, .46, .004):
+            up = q[:, 2] > r * .5                                     # the ground end fits every circle, so only the rest votes
+            d = np.hypot(q[up, 1] - y, q[up, 2] - r) - r
+            n = (np.abs(d) < .006).sum() - .5 * ((d > .012) & (d < .06)).sum()   # and nothing of the tyre lies just outside its tread
+            if n > best[0]: best = (n, y, r)
+    return best[1:]
+
+
 def place(T, s):
     """Turned nose to -Y, true size, centred, tyres on the ground. Returns (parts by slot, wheels [(x, y, r, width)])."""
     T = {k: v for k, v in T.items() if k in s['map'] and s['map'][k] != 'X'}
     if s.get('crop'): T = {k: tuple(q[s['crop'](v[0].mean(1))] for q in v) for k, v in T.items()}
     P = np.concatenate([v[0].reshape(-1, 3) for v in T.values()])
+    if s.get('square') is not None:                                               # this one stands crooked in its file: straightened on its body (material number)
+        q = T[s['square']][0]; w_ = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1); c = q.mean(1)
+        c = c - (c * w_[:, None]).sum(0) / w_.sum()
+        E = np.linalg.eigh((c * w_[:, None]).T @ c)[1].T              # a car is the same left and right, so one of these is straight across it
+        i = 0 if np.ptp(P[:, 0]) < np.ptp(P[:, 1]) else 1
+        a = E[np.argmax(np.abs(E[:, i]))]; a = a * np.sign(a[i])
+        f = np.eye(3)[1 - i]; f = f - a * (f @ a); f /= np.linalg.norm(f)
+        Z = np.zeros((3, 3)); Z[i], Z[1 - i] = a, f; Z[2] = np.cross(Z[0], Z[1])
+        T = {k: (v[0] @ Z.T, v[1] @ Z.T) for k, v in T.items()}
+        P = P @ Z.T
     lo, hi = P.min(0), P.max(0)
     turn = [np.eye(3)]
     if hi[0] - lo[0] > hi[1] - lo[1]: turn.append(np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.]]))
@@ -81,18 +116,28 @@ def place(T, s):
     P = np.concatenate([v[0].reshape(-1, 3) for v in T.values()]) @ R.T
     lo, hi = P.min(0), P.max(0)
     k = s['L'] / (hi[1] - lo[1])
-    ty = np.concatenate([T[m][0].reshape(-1, 3) for m in T if s['map'][m] == 'tyre']) @ R.T
+    if s.get('axles'):                                                # tyres share a material with other black parts: given by hand
+        o = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        return {m: ((v[0] @ R.T - o) * k, v[1] @ R.T) for m, v in T.items()}, [[sx, *a] for sx in (-1, 1) for a in s['axles']]
+    def rubber(m):                                                    # tyres in one material with other black parts: told apart by where they are
+        rule = s['map'][m]
+        if isinstance(rule, str): return T[m][0] if rule == 'tyre' else T[m][0][:0]
+        q = (T[m][0] @ R.T - [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]) * k
+        slot = parts(rule, q, s['L'])
+        return T[m][0][slot == 'tyre']
+    ty = np.concatenate([rubber(m).reshape(-1, 3) for m in T]) @ R.T
     bottom = np.percentile(ty[:, 2], .5) if len(ty) else lo[2]
     o = np.array([(np.percentile(ty[:, 0], 1) + np.percentile(ty[:, 0], 99)) / 2, (lo[1] + hi[1]) / 2, bottom])
     T = {m: ((v[0] @ R.T - o) * k, v[1] @ R.T) for m, v in T.items()}
     ty = (ty - o) * k
+    ty = ty[np.abs(ty[:, 0]) > np.percentile(np.abs(ty[:, 0]), 99) * .56]     # the steering wheel is often the same rubber
     W = []
     for sx in (-1, 1):
         for sy in (-1, 1):
             q = ty[(ty[:, 0] * sx > .3) & (ty[:, 1] * sy > .3)]
-            z0, z1 = np.percentile(q[:, 2], .3), np.percentile(q[:, 2], 99.7)
-            top = q[np.abs(q[:, 2] - z1) < .05]                       # a steered wheel is measured at its crown
-            W.append([sx, np.median(top[:, 1]) if len(top) else np.median(q[:, 1]), (z1 - z0) / 2, np.percentile(np.abs(q[:, 0]), 99.5), np.percentile(np.abs(q[:, 0]), .5)])
+            y, r = fit(q)
+            q = q[np.abs(np.hypot(q[:, 1] - y, q[:, 2] - r) - r * .85) < r * .19]
+            W.append([sx, y, r, np.percentile(np.abs(q[:, 0]), 99.5), np.percentile(np.abs(q[:, 0]), .5)])
     for i in (0, 1):                                                  # left and right alike
         a, b = W[i], W[i + 2]
         for n in (1, 2, 3, 4): a[n] = b[n] = (a[n] + b[n]) / 2
@@ -110,12 +155,16 @@ def bucket(T, s, W):
         if not s.get('src_wheels') and first not in ('paint', 'under', 'well'):
             for sx, y, r, x1, x0 in W:
                 keep &= ~((np.hypot(P[..., 1] - y, P[..., 2] - r).max(1) < r * 1.03) & (P[..., 0] * sx > x0 - .12).all(1))
-        if first == 'tyre' and not s.get('src_wheels'): continue
-        slot = np.full(len(P), first, object)
-        if not isinstance(rule, str):
-            for cond, to in reversed(rule[:-1]): slot[cond(x, u, h)] = to
+        if first == 'tyre' and not s.get('src_wheels'):
+            if not s.get('spare'): continue
+            keep &= u > .9                                                # the spare on the tailgate stays
+        slot = parts(rule, P, L)
+        for a0, a1, b0, b1, c0, c1, q in s.get('pods', []):             # a small lamp of its own: every corner inside this box
+            only = q[2:] if q.startswith('X:') else None                  # 'X:chrome' takes only the chrome in the box
+            slot = np.where((True if only is None else slot == only) & ((np.abs(P[..., 0]) > a0) & (np.abs(P[..., 0]) < a1) & (P[..., 1] > b0) & (P[..., 1] < b1) & (P[..., 2] > c0) & (P[..., 2] < c1)).all(1), 'X' if only else q, slot)
         for q in set(slot):
             k = (slot == q) & keep
+            if q == 'tyre' and first != 'tyre' and not s.get('src_wheels'): continue
             if q != 'X' and k.any(): out.setdefault(q, []).append((P[k], N[k]))
     return {q: (np.concatenate([a for a, _ in v]), np.concatenate([b for _, b in v])) for q, v in out.items()}
 
@@ -150,11 +199,28 @@ def solid(name, P, N, mat, weld=2e-5):
 def thin(ob, want):
     n = C.tri_count(ob)
     if n <= want * 1.05: return ob
-    lo = C.dup(ob, ob.name + '_t')
-    d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = want / n; d.use_collapse_triangulate = True
-    t = lo.modifiers.new('n', 'DATA_TRANSFER'); t.object = ob; t.use_loop_data = True; t.data_types_loops = {'CUSTOM_NORMAL'}; t.loop_mapping = 'POLYINTERP_NEAREST'
-    lo = C.apply_mods(lo)
-    bpy.data.objects.remove(ob)
+    me = ob.data; P = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', P)
+    F = np.empty(n * 3, np.int32); me.loops.foreach_get('vertex_index', F)
+    f = os.path.join(tempfile.gettempdir(), f'thin{os.getpid()}')
+    with open(f, 'wb') as o: o.write(np.array([len(P) // 3, n], np.uint32).tobytes() + P.tobytes() + F.astype(np.uint32).tobytes())
+    subprocess.run(['node', os.path.join(S.ROOT, 'simplify.mjs'), f, f + 'o', str(int(want))] + (['prune'] if want < 9000 else []), check=True)
+    d = open(f + 'o', 'rb').read(); os.remove(f); os.remove(f + 'o')
+    G = np.frombuffer(d, np.uint32, offset=8).reshape(-1, 3).astype(np.int64)
+    print('THIN', ob.name, n, '->', len(G), 'of', int(want), 'worst mm', round(float(np.frombuffer(d, np.float32, 1, 4)[0]) * 1000, 1))
+    # the shading of the car as it was: every corner takes the source's own normals at that very point, only those that face the way its triangle does
+    N = np.empty(n * 9, np.float32); me.corner_normals.foreach_get('vector', N); N = N.reshape(-1, 3)
+    o = np.argsort(F, kind='stable'); cnt = np.bincount(F, minlength=len(P) // 3); at = np.cumsum(cnt) - cnt
+    X = P.reshape(-1, 3)[G]; g = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+    c = G.ravel(); fn = np.repeat(g, 3, 0); k = cnt[c]; own = np.repeat(np.arange(len(c)), k)
+    q = N[o[np.repeat(at[c] - (np.cumsum(k) - k), k) + np.arange(k.sum())]]
+    dot = (q * fn[own]).sum(1); best = np.full(len(c), -1., np.float32); np.maximum.at(best, own, dot)
+    ok = (dot > .35) & (dot > best[own] - .25); R = fn * 1e-3
+    for j in range(3): R[:, j] += np.bincount(own[ok], q[ok, j], len(c))
+    R /= np.maximum(np.linalg.norm(R, axis=1, keepdims=True), 1e-12)
+    use, inv = np.unique(c, return_inverse=True)
+    m2 = bpy.data.meshes.new(ob.name + '_t'); m2.from_pydata(P.reshape(-1, 3)[use].tolist(), [], inv.reshape(-1, 3).tolist())
+    m2.polygons.foreach_set('use_smooth', np.ones(len(G), bool)); m2.materials.append(me.materials[0]); m2.normals_split_custom_set(R.astype(np.float32))
+    lo = C.link(bpy.data.objects.new(ob.name + '_t', m2)); bpy.data.objects.remove(ob)
     return lo
 
 
@@ -190,7 +256,7 @@ def on(ob, p, n, off=.002):
     return H.turn(ob, Matrix.Translation(p + n * off) @ Vector((0, -1, 0)).rotation_difference(n).to_matrix().to_4x4())
 
 
-def seats(M, g, two):
+def seats(M, g, two, roof):
     """Our own plain cabin for a source that has none: floor, dash, wheel, seats, all under the glass (g = the glass's box)."""
     (x0, y0, z0), (x1, y1, z1) = g
     w, top = x1 * .8, z1
@@ -200,39 +266,144 @@ def seats(M, g, two):
          C.softbox('tunnel', (.24, 1.1, .3), radius=.05, step=.08, mat=M['dark'], loc=(0, y0 + 1.2, z0 - .3), uv=0)]
     ring = H.turn(C.poly_tube('swheel', [(.18 * math.cos(H.TAU * i / 28), .18 * math.sin(H.TAU * i / 28), 0) for i in range(28)], .015, M['dark'], sides=8), Matrix.Rotation(1.1, 4, 'X'))
     P.append(H.turn(ring, Matrix.Translation((w * .47, y0 + .88, z0 - .02))))
-    rows = [y0 + 1.42] + ([] if two else [y0 + 2.24])
+    room = lambda y: min(q[0].z for q in (roof.hit('top', sx * w * .47, y + dy) for sx in (-1, 1) for dy in (.1, .28, .42)) if q) - .09 - (z0 - .26) if any(roof.hit('top', w * .47, y + dy) for dy in (.1, .28, .42)) else .7
+    y = y0 + 1.42
+    while room(y) < .6 and y > y0 + 1.05: y -= .04
+    rows = [y] + ([] if two or room(y + .82) < .42 else [y + .82])
     for y in rows:
         for sx in (-1, 1):
-            hb = min(.72, top - (z0 - .22) - .08)
+            hb = min(.72, room(y))
             P += [C.softbox('cush', (.5, .5, .16), radius=.06, step=.05, mat=M['leather'], loc=(sx * w * .47, y, z0 - .28)),
                   H.turn(C.softbox('back', (.48, .14, hb), radius=.06, step=.05, mat=M['leather'], loc=(0, 0, hb / 2)), Matrix.Translation((sx * w * .47, y + .24, z0 - .26)) @ Matrix.Rotation(-.26, 4, 'X'))]
     return P
 
 
+def wipe(B, L, boxes):
+    """The real maker's letters off: whatever lies wholly inside a box (face, x0, x1, z0, z1); whole loose pieces only."""
+    for face, x0, x1, z0, z1 in boxes:
+        for k in list(B):
+            if k in ('under', 'tyre'): continue
+            P, N = B[k]
+            if face == 'side': end, X = np.abs(P[..., 0]) > .55, P[..., 1]     # on the flanks x0, x1 run along the car
+            else: end, X = (P[..., 1] < -L * .28) if face == 'front' else (P[..., 1] > L * .28), P[..., 0]
+            at = end & (X > x0) & (X < x1) & (P[..., 2] > z0) & (P[..., 2] < z1)
+            ins = at.all(1)
+            if ins.any():                                             # a piece that also has a corner outside the box is the car itself
+                key, F = np.unique(np.round(P.reshape(-1, 3) / 2e-4).astype(np.int64), axis=0, return_inverse=True)
+                F = F.reshape(-1, 3); lab = np.arange(len(key))
+                keep = np.zeros(len(key), bool); keep[F[~ins].ravel()] = True
+                F2 = F[ins]
+                for _ in range(400):
+                    m = keep[F2].any(1); n = keep.sum(); keep[F2[m].ravel()] = True
+                    if keep.sum() == n: break
+                ins[np.flatnonzero(ins)[keep[F2].any(1)]] = False
+            B[k] = (P[~ins], N[~ins])
+            if not len(B[k][0]): B.pop(k)
+
+
+def lamps(B, L):
+    """A lamp needs something behind its glass that lights up: where the source has none, a reflector of the glass's own shape, a little smaller, just inside."""
+    for slot, glass, sg, deep in (('head', 'lens', -1, .03), ('tail', 'lensr', 1, .016)):
+        if slot in B or glass not in B: continue
+        P, N = B[glass]
+        c = P.mean(1); m = (c[:, 1] * sg > L * .3) & (N.reshape(len(P), -1, 3).mean(1)[:, 1] * sg > .15)
+        if not m.any(): continue
+        P, N, c = P[m].copy(), N[m], c[m]
+        for side in (-1, 1):
+            k = c[:, 0] * side > 0
+            if k.any():
+                o = (P[k].reshape(-1, 3).min(0) + P[k].reshape(-1, 3).max(0)) / 2; o[1] = 0
+                P[k] = o + (P[k] - o) * (.9, 1, .9)
+        P[..., 1] -= sg * deep
+        B[slot] = (P, N)
+
+
+def grille(M, sk, w, z0, z1, bars='h', n=5, low=1., frame='chrome', bar=None, r=.009, face='front'):
+    """Our own grille over the real one: a dark net laid on the nose, a frame round it and our bars. w = half width at the top, low = how much
+    of that is left at the bottom; bars h (level), v (upright), d (crossed), or '' for the net alone."""
+    nx, nz = 25, 13
+    X, Z = np.linspace(-1, 1, nx), np.linspace(0, 1, nz)
+    wide = lambda t: w * (low + (1 - low) * t)
+    sg = 1 if face == 'front' else -1                                 # y grows into the car at the front, out of it at the rear
+    # the skin round the opening says how the nose curves; the holes and the bars inside it do not
+    ring, Q = [(u, t) for u in np.linspace(-1, 1, 21) for t in (-.06, 1.06)] + [(u, t) for u in (-1.04, 1.04) for t in np.linspace(0, 1, 9)], []
+    for u, t in ring:
+        q = sk.hit(face, u * wide(t), z0 + (z1 - z0) * t)
+        if q: Q.append((u * u, t, q[0].y * sg))
+    Q = np.array(Q); A = np.stack([np.ones(len(Q)), Q[:, 0], Q[:, 1]], 1); wt = np.ones(len(Q))
+    for _ in range(12):
+        c = np.linalg.lstsq(A * wt[:, None], Q[:, 2] * wt, rcond=None)[0]; d = np.abs(Q[:, 2] - A @ c); wt = 1 / np.sqrt(np.maximum(d, .004))
+    k = (z1 - z0) * .7                                                # a grille leans, it never lies flat (a wedge nose's lip and bonnet are not its slope)
+    if abs(c[2]) > k: c[2] = k * np.sign(c[2]); c[0] = np.median(Q[:, 2] - A[:, 1] * c[1] - A[:, 2] * c[2])
+    c[1] = min(max(c[1], 0), .16)                                     # a nose bends back towards its corners, never forward
+    base = lambda u, t: float(np.dot([1, u * u, t], c))
+    D = [base(u, t) - q[0].y * sg for t in Z[1:-1] for u in X[1:-1] for q in [sk.hit(face, u * wide(t), z0 + (z1 - z0) * t)] if q]
+    out = min(max(np.percentile(D, 97) if D else 0, -.02), .035)      # how far the real bars stand out: ours go just over them
+    at = lambda u, t, o=0.: (u * wide(t), (base(u, t) - out - .004 - o) * sg, z0 + (z1 - z0) * t)
+    V = [at(u, t) for t in Z for u in X]
+    F = [(i * nx + j, i * nx + j + 1, (i + 1) * nx + j + 1, (i + 1) * nx + j) for i in range(nz - 1) for j in range(nx - 1)]
+    me = bpy.data.meshes.new('gnet'); me.from_pydata(V, [], F); me.materials.append(M['gloss']); net = C.link(bpy.data.objects.new('gnet', me))
+    P = [net]
+    ring = [at(u, 0) for u in np.linspace(-1, 1, 21)] + [at(1, t) for t in np.linspace(0, 1, 9)[1:-1]] + [at(u, 1) for u in np.linspace(1, -1, 21)] + [at(-1, t) for t in np.linspace(1, 0, 9)[1:-1]]
+    P.append(C.poly_tube('gframe', ring, r * 1.25, M[frame], sides=8))
+    b = M[bar or frame]
+    if bars == 'h': L_ = [[at(u, t, .004) for u in np.linspace(-1, 1, 21)] for t in np.linspace(0, 1, n + 2)[1:-1]]
+    elif bars == 'v': L_ = [[at(u, t, .004) for t in np.linspace(0, 1, 9)] for u in np.linspace(-1, 1, n + 2)[1:-1]]
+    elif bars == 'd':
+        L_, m = [], int(n)
+        for way in (-1, 1):
+            for i in range(-m, m * 2 + 1):
+                l = [(-1 + 2 * (i + t * m * .45) / m, t if way > 0 else 1 - t) for t in np.linspace(0, 1, 9)]
+                l = [at(u, t, .003) for u, t in l if -1 <= u <= 1]
+                if len(l) > 1: L_.append(l)
+    else: L_ = []
+    P += [C.poly_tube('gbar', l, r * (.55 if bars == 'd' else .8), b, closed=False, sides=6) for l in L_]
+    return P
+
+
 def plate(M, sk, face, h, w=.31, ht=.155):
-    q = sk.hit(face, 0, h)
-    if not q: return []
-    o = C.join([C.rbox('plate', (w, .008, ht), (0, 0, 0), M['plate'], bev=.003), C.rbox('pframe', (w + .015, .006, ht + .015), (0, .003, 0), M['gloss'], bev=.004)], 'plate')
-    return [on(o, q[0], q[1], .008)]
+    """Upright on the panel behind it: leaning as the panel does (a little), clear of its highest point so no edge sinks in."""
+    sg = 1 if face == 'front' else -1
+    Q = [(z, q[0].y * sg) for x in np.linspace(-.46, .46, 7) * w for z in np.linspace(-.46, .46, 5) * ht for q in [sk.hit(face, x, h + z)] if q]
+    if not Q: return []
+    Q = np.array(Q); m = np.median(Q[:, 1]); Q = Q[np.abs(Q[:, 1] - m) < .09]
+    lean = float(np.clip(np.median([(b[1] - a[1]) / (b[0] - a[0]) for a in Q for b in Q if b[0] - a[0] > .03] or [0]), -.05, .3))      # facing up a little, never down at the road
+    y = float(np.percentile(Q[:, 1] - lean * Q[:, 0], 4)) - .009
+    o = C.join([C.rbox('plate', (w, .008, ht), (0, 0, 0), M['plate'], bev=.003), C.rbox('pframe', (w + .015, .006, ht + .015), (0, .003 * sg, 0), M['gloss'], bev=.004)], 'plate')
+    o.location = (0, y * sg, h); o.rotation_euler = (-math.atan(lean) * sg, 0, 0)
+    return [o]
 
 
 def build(cid, s, street=False):
     M = H.mats(dict(s, paint=s['paint']))
     M['lamp_a'] = M['amber']
     M['lug'] = M['chrome']
+    for k_, c_, r_, m_ in (('susp_arm', (.05, .05, .055), .45, .6), ('susp_coil', (.55, .03, .02), .35, .3), ('susp_shock', (.62, .63, .66), .25, .9), ('susp_boot', (.03, .03, .032), .8, 0)): M[k_] = C.pbr(k_, color=c_, rough=r_, metal=m_, rough_tex=False, normal_tex=False)
     M['leather2'] = M['dark']
     M['plast'] = C.pbr('rubber_trim', color=(0.018, 0.018, 0.02), rough=0.6, rough_tex=False, normal_tex=False)
+    if s['family'] not in ('sports', 'muscle', 'hatch', 'coupe'): M['caliper'] = M['rimd']            # red brakes are for the quick ones
     if street: M['clear'] = M['glass']
     T, W = place(soup(os.path.join(SRC, s['src'] + '.glb')), s)
     B = bucket(T, s, W)
     if s.get('warp'):
         for P, _ in B.values(): P[...] = s['warp'](P)
+    if s.get('lift'):                                                 # stood up on its suspension, on taller tyres (where the body goes, how much bigger)
+        for q_, (P, _) in B.items(): P[..., 2] += s['lift']
+        for w in W: w[2] *= s['tall']; w[3] += .05; w[4] = w[3] - .33
+        s = dict(s, axles=[list(map(float, w)) for w in W])
+    if s.get('stretch'):                                              # a limousine: cut across and drawn out (where, how much)
+        y0, d = s['stretch']
+        for P, _ in B.values(): P[..., 1] += np.where(P[..., 1] > y0, d, 0) - d / 2
+        for w in W: w[1] += (d if w[1] > y0 else 0) - d / 2
+        s = dict(s, L=s['L'] + d)
     if street:
         for k in INSIDE: B.pop(k, None)
+    wipe(B, s['L'], s.get('wipe', []))
+    lamps(B, s['L'])
     L = s['L']
     tris = {k: len(v[0]) for k, v in B.items()}
     obs = {k: solid(k, P, N, M[k]) for k, (P, N) in B.items()}
-    want = shares({k: C.tri_count(o) for k, o in obs.items()}, s.get('tris', 118000) if not street else s.get('stris', 30000))
+    want = shares({k: C.tri_count(o) for k, o in obs.items()}, s.get('tris', 140000) if not street else s.get('stris', 30000))
     obs = {k: thin(o, want[k]) for k, o in obs.items()}
     print('PARTS', cid, {k: (tris[k], C.tri_count(o)) for k, o in obs.items()}, 'wheels', [[round(float(v), 3) for v in w] for w in W[:2]])
     sk = Skin([obs[k] for k in ('paint', 'gloss', 'plast', 'mesh', 'chrome', 'paint2', 'paint3') if k in obs], L)
@@ -242,15 +413,19 @@ def build(cid, s, street=False):
         for i, (sx, y, r, x1, x0) in enumerate(W):
             w = max(.17, min(x1 - x0, .36))
             r = r * ws.get('grow', 1)
+            lip = np.concatenate([B[k][0].reshape(-1, 3) for k in ('paint', 'paint2', 'paint3', 'plast', 'gloss') if k in B])
+            lip = np.abs(lip[(np.abs(lip[:, 1] - y) < r * 1.2) & (lip[:, 2] > r * 1.25) & (lip[:, 2] < r * 2.35)][:, 0])
+            if len(lip) > 20: x1 = min(x1, float(np.percentile(lip, 98)) - .012 + ws.get('poke', 0))     # tucked under its arch, never poking out of it
             P.append(H.wheel(M, dict(ws, **(ws.get('rear', {}) if y > 0 else {})), sx * (x1 - w / 2 + ws.get('out', 0)), y, r, w))
             P.append(C.poly_tube('axle', [(0, y, r), (sx * (x1 - w * .7), y, r)], .035, M['under'], closed=False))
-    ride = s.get('ride', .16)
+    ride = s.get('ride', .16) + s.get('lift', 0) * 1.1
     P.append(C.rbox('floor', (W[0][4] * 1.96, L * .8, .03), (0, 0, ride + .06), M['under'], bev=.01, uv=0))
     if not street and s.get('cabin') and 'clear' in B:
         g = B['clear'][0].reshape(-1, 3)
         u = g[:, 1] / L + .5
         g = g[(g[:, 2] > np.percentile(g[:, 2], 20)) & (u > .2) & (u < .92)]
-        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2)
+        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L))
+    for g_ in s.get('grille', []): P += grille(M, sk, **g_)
     if s.get('plate_f'): P += plate(M, sk, 'front', s['plate_f'])
     if s.get('plate_r'): P += plate(M, sk, 'rear', s['plate_r'])
     class B_:
@@ -260,7 +435,7 @@ def build(cid, s, street=False):
         if sk.hit(face, 0, h): P += H.Car.badge(car, face, h, r)
     if s.get('more'): P += s['more'](M, sk, C, H, s)
     axles = [W[0], W[1]]
-    extra = {'paint': 'paint_body', 'tint': s['paint'], 'family': 'hero' if not street else s['family'], 'name': s['name'], 'maker': s['maker'], 'real': True,
+    extra = {'paint': 'paint_body', 'tint': s['paint'], 'family': 'hero' if not street else s.get('sfam', s['family']), 'name': s['name'], 'maker': s['maker'], 'real': True,
              'wheels': [list(C.blender_to_gltf((0, a[1], a[2]))) for a in axles]}
     if street: extra['kind'] = s.get('kind', 'car')
     return P, f"{s['maker']} {s['name']}: {s['desc']}", {}, extra, {'dir': (-.8, -1.0, .36), 'zoom': .92}

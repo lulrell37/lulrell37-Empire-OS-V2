@@ -76,8 +76,8 @@ export class Traffic{
   poseXY(e,dir,s,off){const p=e.line.at(s,_pa),t=e.line.tan(s,_pt),q=_pq;q.x=p[0]-t[1]*off*dir;q.z=p[1]+t[0]*off*dir;q.yaw=Math.atan2(t[0]*dir,t[1]*dir);return q;}
   endS(e,dir){return dir>0?e.s1:e.s0;}startS(e,dir){return dir>0?e.s0:e.s1;}endNode(e,dir){return dir>0?e.b:e.a;}
   // the vehicle models in use (people.js Cars' rotating pool): new cars and new parked rows come from these
-  setTypes(types){this.types=types;this.typeW=types.reduce((a,t)=>a+(t.weight||1),0);}
-  pickType(){let x=this.R()*this.typeW;for(const t of this.types){if((x-=(t.weight||1))<0)return t;}return this.types[0];}
+  setTypes(types){this.types=types;this.movers=types.filter(t=>t.kind!=='bikepark');this.typeW=this.movers.reduce((a,t)=>a+(t.weight||1),0);}
+  pickType(){let x=this.R()*this.typeW;const L=this.movers||this.types;for(const t of L){if((x-=(t.weight||1))<0)return t;}return L[0];}
   // ---- choosing the road after a junction
   // a road out whose first stretch is a standing queue (any lane): drivers avoid it when they have another way (dense traffic)
   backedUp(e,dir,me){if(!this.tracks)return false;const p2=this.startS(e,dir)*dir;
@@ -165,10 +165,12 @@ export class Traffic{
   // is (x, z) in a driving lane (not the parking lane, not off the road)?
   inLane(x,z){for(const e of this.edges){const bb=e.bb2||(e.bb2=bbox(e.line.p));if(x<bb[0]-14||x>bb[2]+14||z<bb[1]-14||z>bb[3]+14)continue;const w=e.t.median/2+e.t.lanes*e.t.lw;
       for(let s=e.s0;s<=e.s1;s+=1){const p=e.line.at(s);if(Math.hypot(p[0]-x,p[1]-z)<w-.3)return true;}}return false;}
+  // a car he took (theftPlay.js): off the street, and not back in the same space when he comes round again
+  take(c){(this.taken||(this.taken=new Set())).add(c.id);this.cars=this.cars.filter(q=>q!==c);for(const [id,l] of this.parkedOn)if(l.includes(c))this.parkedOn.set(id,l.filter(q=>q!==c));this.parked=this.parked.filter(q=>q!==c);}
   parkAround(){if(!this.useParked||!this.focus)return;const keep=new Set();
     for(const e of this.nearEdges(this.radius)){if(!(e.t.park>0))continue;keep.add(e.id);if(this.parkedOn.has(e.id))continue;const list=[];
       for(const side of [1,-1])for(let s=e.s0+9,i=0;s<e.s1-9;s+=6.6,i++){const h=hash(`pk${e.id}|${side}|${i}`);if(h>(e.quiet?.14:.5))continue;   // suburb families park in their drives
-        const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police'||t.kind==='bike')continue;   // a motorbike's model has its rider on it: it rides, it never stands parked
+        const t=this.types[Math.floor(hash(`pt${e.id}|${side}|${i}`)*this.types.length)];if(!t||t.kind==='bus'||t.kind==='police'||t.kind==='bike')continue;   // that one has its rider on it: it rides. The same bike with nobody on it (kind 'bikepark') stands parked
         const p=this.pose(e,side,s,e.t.median/2+e.t.lanes*e.t.lw+e.t.park/2);if(this.allow&&!this.allow(p.x,p.z))continue;if((this.his||[]).some(h=>this.boxesIn(h,p))||!this.clearOf(p.x,p.z,t.len/2+3.2)||this.keepClear.some(k=>Math.hypot(p.x-k.x,p.z-k.z)<k.r+t.len/2+.6))continue;
         list.push({id:`p${e.id}.${side}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw,paint:hash(`pc${e.id}|${side}|${i}`),parked:true,brake:false});}
       this.parkedOn.set(e.id,list);}
@@ -177,6 +179,7 @@ export class Traffic{
       L.spots.forEach((p,i)=>{const H=n=>{let h=Math.imul(i+1,2654435761)^Math.imul(n+3,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return ((h^h>>>16)>>>0)/4294967296;};if(H(0)>L.full)return;const T=this.types.filter(t=>t&&!['bus','police','bike'].includes(t.kind)&&t.len<5.3),t=T[Math.floor(H(1)*T.length)];if(!t)return;
         list.push({id:`${k}.${i}`,type:t.id,kind:'parked',x:p.x,z:p.z,yaw:p.yaw+(H(2)<.25?Math.PI:0),paint:H(3),parked:true,brake:false});});this.parkedOn.set(k,list);}
     for(const id of [...this.parkedOn.keys()])if(!keep.has(id))this.parkedOn.delete(id);
+    if(this.taken)for(const [id,l] of this.parkedOn)if(l.some(c=>this.taken.has(c.id)))this.parkedOn.set(id,l.filter(c=>!this.taken.has(c.id)));
     this.roomForHis();this.parked=[...this.parkedOn.values()].flat();}
   // a car already standing right in front of or behind his is gone by the time he comes back to it: he pressed the gas and drove
   // straight into it ("my car still breaks when i get in it", 2026-12-23). Only one he can't see, or when his car has just been put

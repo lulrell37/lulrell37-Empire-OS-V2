@@ -47,6 +47,12 @@ measurements (length, width, height, wheelbase, wheel size), and must be recogni
 Keep a list: our name | the real car it comes from | what was changed | area(s) it spawns in | grade beside the real photos.
 
 
+## 2026-12-27: THE CARS, WHERE IT STANDS (in work, not in dist/city yet)
+Tools: `tools/vehicles/real.py` + `real_specs.py` (cars `h_` dealership, `r_` street), `bike.py` + `bike_fit.py` (bikes), `simplify.mjs`; each made by `.tools/blender.sh`. List of real cars: CARS.md (real names stay there only).
+Code written: by area (`carPlaces.js`), stealing (`theft.js`, `theftPlay.js`), wear (`carWear.js`), bikes (`bikeRide.js`), lifted truck (`crawler.js`), mud (`mudCore.js`, `trailPlay.js`, mud skin in `wrecks.js dentMat`), the off-road park **Backbone Ridge** (`trailPlan.js`, `trail.js`, `tools/city/trail.py`), wired into areas / world / fronts / highways / map.
+Left: finish the bakes, then `r_*` and street bikes, `node gen-vehicle-catalog.mjs`, `bash try.sh vehicles h_` (then `r_`, `p_`, and fronts `tr_`), browser tests (`test-trail-game`, `test-ride`, `test-theft-game`, `test-areas`, `test-car-places`, `test-dealer`), look, grade.
+Watch for real makers' stickers cut into the source models: zoom in on every side panel.
+
 ## 2026-12-27: Eastside's one pass is DONE (grade A+; build 8a607bcdefb2f466, not published)
 New brick / painted / formstone walls, shop backs with meters, pipes and coolers, clean alley concrete, crates and bags, whole trees up close (the
 `nt_street_*` tree files were missing from dist/city), houses appear whole (`farOk`, 6 s limit), homes lit at night room by room (`weather.js` 'home',

@@ -3,7 +3,7 @@ import {tinyUrl} from './levels.js';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
-import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';
+import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';import {wearMat} from './carWear.js';
 import {Traffic} from './traffic.js';import {APART} from './areas.js';import {carMix} from './carPlaces.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
@@ -122,6 +122,9 @@ export class Crowd{
   follow(px,pz,area){const w=FOLK[area];if(!w)return;const first=this.at!==area;this.at=area;const N=this.nav,L=this.list.filter(p=>!p.police&&!p.tac&&!p.gang&&!p.crew&&!p.calling&&!p.beat&&!p.rig&&!p.hidden&&!(p.downT>0)&&!(p.gone>0)&&p.home0!==false),n=Math.round(L.length*w);let k=0;
     for(let i=0;i<n;i++){const p=L[i],d=Math.hypot(p.x-px,p.z-pz);if(d<155&&this.inArea(p.x,p.z))continue;if(!first&&++k>4)break;
       for(let t=0;t<26;t++){const a=this.R()*6.283,r=first?14+this.R()*105:78+this.R()*55,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;if(!N.at(x,z)||!this.inArea(x,z)||this.offRoad&&!this.offRoad(x,z))continue;p.x=p.sx=x;p.z=p.sz=z;p.path=null;p.wait=this.R()*2;break;}}}
+  // somebody gets out of a car (theftPlay.js): one of the people out of his sight steps out at (x, z)
+  stepOut(x,z,yaw,px=x,pz=z){let p=null,bd=-1;for(const q of this.list){if(q.police||q.tac||q.gang||q.crew||q.calling||q.beat||q.rig||q.hidden||q.downT>0||q.gone>0||q.kind.job==='student')continue;const d=this.inArea(q.x,q.z)?Math.hypot(q.x-px,q.z-pz):1e4;if(d>bd){bd=d;p=q;}}
+    if(!p)return null;p.x=p.sx=x;p.z=p.sz=z;p.yaw=yaw;p.path=null;p.wait=1;p.talking=0;return p;}
   // areas.js: only the people of the area he is in are drawn or can be tapped (main.js sets area + areaOf)
   inArea(x,z){return !this.areaOf||this.areaOf(x,z)===this.area;}
   nearest(x,z,r=1.8){let best=null,bd=r*r;for(const p of this.list){if(!this.inArea(p.x,p.z))continue;const d=(p.x-x)**2+(p.z-z)**2;if(d<bd){bd=d;best=p;}}return best;}
@@ -148,7 +151,7 @@ const CAR_VIEW_R=14;
 const VKIND={bus:'bus',taxi:'taxi',police:'police'};
 const VWEIGHT={sedan:3,suv:3,taxi:2,pickup:2,van:2,police:1,bus:3};
 // how common each family is on the road (fleet.py families)
-const FAMW={motorbike:5,compact:10,midsize:12,fullsize:6,luxury:4,coupe:4,hatch:8,wagon:3,sports:2.5,muscle:2,convertible:1.5,cruiser:1,lowrider:1,crossover:11,
+const FAMW={motorbike:5,bikepark:4,compact:10,midsize:12,fullsize:6,luxury:4,coupe:4,hatch:8,wagon:3,sports:2.5,muscle:2,convertible:1.5,cruiser:1,lowrider:1,crossover:11,
   suv:11,pickup:8,minivan:4,cargovan:3,limo:.4,ambulance:.5,boxtruck:2,stepvan:1.5,taxi:7,police:2.5};
 const PAINTS=['#b8322a','#1f4f99','#e6e6e6','#1a1a1c','#b8b9bc','#6c7279','#0f3b2e','#7a1420','#c9a227','#2b3f5c','#f2f0ea','#3a3a3d','#5b2a86','#e07b39','#9fb7c9','#2e2e30'];
 const ROTATE=12,FREE_EVERY=5;
@@ -197,7 +200,7 @@ export class Cars{
     this.body=this.lights=this.group;this.glow=new CarGlow(this.group);this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
     this.all=Object.entries(VEH_GLB).map(([id,g])=>{const fam=g.family;const fw=fam&&FAMW[fam]!=null?FAMW[fam]:null;
       const nFam=fam?Object.values(VEH_GLB).filter(x=>x.family===fam).length:1;
-      return {id,len:g.size[2],kind:VKIND[id]||(fam==='taxi'?'taxi':fam==='police'?'police':fam==='motorbike'?'bike':(fam==='stepvan'||fam==='cargovan'||fam==='boxtruck')?'delivery':'car'),family:fam||id,
+      return {id,len:g.size[2],kind:VKIND[id]||(fam==='taxi'?'taxi':fam==='police'?'police':fam==='motorbike'?'bike':fam==='bikepark'?'bikepark':(fam==='stepvan'||fam==='cargovan'||fam==='boxtruck')?'delivery':'car'),family:fam||id,
         weight:fw!=null?fw/nFam:(VWEIGHT[id]||1)*(Object.values(VEH_GLB).some(x=>x.family)?.15:1)};});
     this.POOL=Math.min(this.all.length,mobile?16:28);
     this.sim=new Traffic(NET,{rng:rng(5),types:[],max:count,radius:mobile?170:230,allow:(x,z)=>!this.areaOf||this.areaOf(x,z)===this.area});this.sim.hwOf=c=>c.hwT===c.type?c.hwV:(c.hwT=c.type,c.hwV=this.size(c).hw);
@@ -211,7 +214,8 @@ export class Cars{
   areaPool(){if(this.poolArea===this.area)return;const first=this.poolArea===undefined;this.poolArea=this.area;if(first&&!this.area)return;this.pool=[];this.fillPool();}
   fillPool(){const have=new Set(this.pool.map(t=>t.id));
     for(const must of ['bus'])if(VEH_GLB[must]&&!have.has(must)){const t=this.all.find(t=>t.id===must);this.pool.push(t);have.add(must);}
-    if(!this.pool.some(t=>t.kind==='bike')){const b=this.all.filter(t=>t.kind==='bike'&&!have.has(t.id));if(b.length){const t=b[Math.floor(this.R()*b.length)];this.pool.push(t);have.add(t.id);}}   // always some motorbikes
+    if(!this.pool.some(t=>t.kind==='bike')){const b=this.all.filter(t=>t.kind==='bike'&&!have.has(t.id));if(b.length){const w=b.map(t=>carMix(this.area,t));let x=this.R()*w.reduce((a,c)=>a+c,0),t=b.find((q,i)=>(x-=w[i])<0)||b[0];this.pool.push(t);have.add(t.id);}}   // always some motorbikes
+    if(!this.pool.some(t=>t.kind==='bikepark')){const b=this.all.filter(t=>t.kind==='bikepark'&&!have.has(t.id));if(b.length){const w=b.map(t=>carMix(this.area,t));let x=this.R()*w.reduce((a,c)=>a+c,0),t=b.find((q,i)=>(x-=w[i])<0)||b[0];this.pool.push(t);have.add(t.id);}}
     while(this.pool.length<this.POOL){const t=this.drawOne(have);if(!t)break;this.pool.push(t);have.add(t.id);}
     this.syncPool();}
   syncPool(){for(const t of this.pool)if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}
@@ -240,14 +244,14 @@ export class Cars{
       const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(gl.lod);}delete this.types[id];this.freed++;}}
   build(t,kind){const d=this.types[t],gl=VEH_GLB[t];if(!d||!gl||d[kind+'P'])return;const cap=this.cap;
     d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?TINYCAR(gl):gl.lod).then(parts=>{if(this.types[t]!==d)return;
-      if(kind==='far'&&TINYCAR(gl))this.build(t,'tiny');if(kind!=='near'){const geo=mergeFar(parts,gl.axles,gl.family==='motorbike');if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(kind==='tiny'?TINYCAR(gl):gl.lod);   // merged: the file's own geometry isn't needed
+      if(kind==='far'&&TINYCAR(gl))this.build(t,'tiny');if(kind!=='near'){const geo=mergeFar(parts,gl.axles,/bike/.test(gl.family));if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(kind==='tiny'?TINYCAR(gl):gl.lod);   // merged: the file's own geometry isn't needed
         const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=false;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
         m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-${kind}`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
         this.group.add(m);d[kind]=[m];return;}
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
-      const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:gl.family==='motorbike'})>0;
-        const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):rsLight(turns?wheelMat(p.mat):p.mat),cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
+      const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:/bike/.test(gl.family)})>0;
+        const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):rsLight(turns?wheelMat(p.mat):p.key==='body'?wearMat(p.mat,t,gl.axles,p.local):p.mat),cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
         m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.rider=RIDER.test(p.mat.name);m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
       d.parts=parts;{const h=lensAt(parts,'lamp_head'),q=lensAt(parts,'lamp_tail');d.lens={...(h&&{hx:h.x,hy:h.y,hz:h.z}),...(q&&{tx:q.x,ty:q.y,tz:q.z})};}const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
@@ -258,7 +262,7 @@ export class Cars{
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
   // the close-up parts of a model already loaded (wrecks.js draws a dented car from them)
   nearParts(t){const d=this.types[t];return d&&d.near&&d.parts||null;}
-  size(c){const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6],k=c.type==='bus'?7:g&&g.family==='motorbike'?.25:/truck|stepvan|ambulance/.test(g&&g.family||'')?2.6:1;const bike=k===.25;return {hl:s[2]/2-(bike?.06:.08),hw:bike?.26:s[0]/2*.86,m:k,cut:bike?.1:.34};}   // the catalogue's width is mirror to mirror; the body is narrower
+  size(c){const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6],k=c.type==='bus'?7:g&&/bike/.test(g.family)?.25:/truck|stepvan|ambulance/.test(g&&g.family||'')?2.6:1;const bike=k===.25;return {hl:s[2]/2-(bike?.06:.08),hw:bike?(s[0]>1?.5:.26):s[0]/2*.86,m:k,cut:bike?.1:.34};}   // the catalogue's width is mirror to mirror; the body is narrower
   pal(c){if(!c.pal){const gl=VEH_GLB[c.type];c.pal={body:new THREE.Color(gl&&gl.tint||PAINTS[Math.floor(c.paint*PAINTS.length)%PAINTS.length]),acc:new THREE.Color('#f4f4f2')};}return c.pal;}
   // The traffic thinks some 22 times a second, not on every picture, and is drawn moving evenly from one place to the next in between (2026-12-27, the lag: 300 drivers deciding was the
   // dearest thing in a downtown picture). c.x, c.z, c.yaw are always where a car is seen; a car somebody else moved (a crash) stays where they put it.

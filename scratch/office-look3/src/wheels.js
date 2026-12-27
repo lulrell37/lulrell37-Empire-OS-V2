@@ -4,7 +4,7 @@
 // centre of its wheel (aWheel), and the vertex shader rolls it about the axle by that car's own distance driven and steers the front
 // ones (aRoll, one pair per car). Body vertices carry no tag and don't move.
 import * as THREE from 'three';
-const ROLLS=/^(tyre|rim_alloy|steel_wheel|bike_alloy|brake_disc|chrome)$/;   // calipers stay still, like the real thing
+const ROLLS=/^(tyre|rim_alloy|rim_dark|rim_gold|whitewall|bike_rim|steel_wheel|bike_alloy|brake_disc|chrome)$/;   // calipers stay still, like the real thing
 // a part's wheel tag: xyz = the wheel's centre in the geometry's own space, w = 0 not a wheel, 1 rolls, 2 rolls and steers
 // name null = a merged LOD, then `isWheel(i)` says which vertices came from a wheel material
 export function tagWheels(geo,local,axles,{name=null,names=null,bike=false}={}){const P=geo.attributes.position,n=P.count,out=new Float32Array(n*4);let hit=0;

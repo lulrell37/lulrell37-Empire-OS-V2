@@ -31,6 +31,8 @@ export const AREAS={
   // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-58],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall
+  // the off-road park under the Hills Parkway (2026-12-27, trailPlan.js): he comes in under the log arch
+  trail:     {name:'Backbone Ridge',sub:'The off-road trail · mud, logs, rock · the lifted trucks',box:[-1292,-308,-1132,-158],entry:{x:-1141,z:-296,yaw:-Math.PI/2},color:'#d98a4e'},
   port:      {name:'Industrial District & Port', sub:'Empire Works · Warehouse 7 · the container terminal', box:[888,108,1152,404],entry:{x:1070,z:239.8,yaw:-Math.PI/2},color:'#e08a3c'},
   // south of the Beltway round Lake Serene (2026-12-23, lakePlan.js): he comes in on Lakeshore Drive by the green, the lake in front of him
   lakeside:  {name:'Lakeside',      sub:'Lake Serene · the Boathouse · the homes on the water', box:[-890,474,-506,756],entry:{x:-689.5,z:535.5,yaw:0},color:'#9be3c7'},

@@ -3,9 +3,11 @@
 // what each costs and how fast it is, the colours it comes in, and the model made ready to drive: painted, the wheels cut loose so they
 // roll and steer, the lamps named the way his car's controls expect (carControls.js lampKit). Each is downloaded the first time it is seen.
 import * as THREE from 'three';
-import {HERO_GLB} from './heroCatalog.js';
-import {HERO_CARS} from './heroList.js';
+import {HERO_GLB as SHOW_GLB} from './heroCatalog.js';import {VEH_GLB} from './vehicleCatalog.js';
+import {HERO_CARS,WORK_CARS} from './heroList.js';
+import {wearMat} from './carWear.js';import {MOVES,rigSusp} from './crawler.js';
 export {HERO_CARS};
+const HERO_GLB={...SHOW_GLB};for(const id of Object.keys(WORK_CARS))if(VEH_GLB[id])HERO_GLB[id]=VEH_GLB[id];   // a cab or a van he took off the street is drawn with its street model
 const LAMPS={lamp_head:'Headlight',lamp_tail:'Brakelight',lamp_amber:'Signallight'};
 // one mesh cut in two or more by a rule on each triangle's middle point: pick(x,y,z) => a bucket's name
 function split(o,pick){const g=o.geometry,P=g.attributes.position,ix=g.index,n=ix?ix.count:P.count,v=new THREE.Vector3(),by=new Map(),M=o.matrixWorld;
@@ -21,18 +23,20 @@ function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const 
   out.setIndex(I);return out;}
 const inWheel=(W,x,y,z)=>{for(const w of W)if(Math.hypot(y-w.y,z-w.z)<w.r*1.012&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
 // a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
-export function fitHero(scene,id){const d=HERO_GLB[id],root=new THREE.Group();scene.updateMatrixWorld(true);
+const BIKE_ROLL=/^(tyre|bike_rim|brake_disc|whitewall)$/;   // on a bike only these turn: fork, chain and calipers sit inside the same circle
+export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}).bike,root=new THREE.Group();scene.updateMatrixWorld(true);
   const W=d.axles.map(([y,z,r,x,hw],i)=>({n:i?'WheelRear':'WheelFront',y,z,r,x,hw:hw+.05})),wheel={};
   for(const w of W)for(const s of ['L','R']){const g=new THREE.Group();g.name=w.n+s;g.position.set(s==='L'?w.x:-w.x,w.y,w.z);root.add(g);wheel[w.n+s]=g;}
-  const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});
+  const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});const susp=list.some(o=>MOVES.test(o.material.name||''))?rigSusp(root,W):null;
   // the trunk lid is a piece of its own, hung on its front edge
   for(const o of list)if((o.material.name||'')==='paint_lid'){const b=new THREE.Box3().setFromObject(o,true),at=new THREE.Vector3(0,b.max.y,b.max.z),g=new THREE.Group();g.name='TrunkLid';g.position.copy(at);root.add(g);
     const N=(o.geometry.index||o.geometry.attributes.position).count,q=new THREE.Mesh(cut(o,Array.from({length:N},(_,i)=>o.geometry.index?o.geometry.index.getX(i):i),at),o.material);o.material.name='PaintLid';q.name='lid';q.castShadow=q.receiveShadow=true;g.add(q);o.userData.hung=true;}
-  for(const o of list){if(o.userData.hung){o.geometry.dispose();continue;}const m=o.material,nm=m.name||'',lamp=LAMPS[nm];
+  for(const o of list){if(o.userData.hung){o.geometry.dispose();continue;}const nm=o.material.name||'',m=nm==='paint_body'?wearMat(o.material,id,d.axles):o.material,lamp=LAMPS[nm];
+    if(susp&&MOVES.test(nm)){const at=new Map();for(const [n,idx] of split(o,(x,y,z)=>{const g=susp(nm,x,y,z);at.set(g.name,g);return g.name;})){const g=at.get(n),q=new THREE.Mesh(cut(o,idx,g.position),m);q.name=nm;q.castShadow=q.receiveShadow=true;g.add(q);}o.geometry.dispose();continue;}
     if(lamp)m.name=lamp;if(nm==='paint_body')m.name='Paint';
     if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
     const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};
-    for(const [k,idx] of split(o,(x,y,z)=>/^(paint_body|glass|underbody|lens|lamp)/.test(nm)&&nm!=='paint_body'?'':inWheel(W,x,y,z)))
+    for(const [k,idx] of split(o,(x,y,z)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(paint_body|glass|underbody|lens|lamp)/.test(nm)&&nm!=='paint_body'?'':inWheel(W,x,y,z)))
       if(k)add(wheel[k],cut(o,idx,wheel[k].position),nm==='caliper'?'BrakePad-'+nm:nm);else add(root,cut(o,idx,null),nm);
     o.geometry.dispose();}
   root.updateMatrixWorld(true);return root;}

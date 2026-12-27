@@ -1,0 +1,22 @@
+// node test-ride.mjs : a bike of his own: on it for everyone to see, hands and boots where they belong, it leans into a bend, stands when he stops,
+// a hard hit throws him off; bikes stand parked in the street with nobody on them. SHOTS=dir for pictures. ONE=h_ace for one of them.
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {BIKE_CARS} from './src/heroList.js';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const b=await launch({w:900,h:506,port:9594}),J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,S=g.playRef().sim,me=S.me,D=g.drive,C=g.cars.sim,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(i%6===5)await wait(0);}};const r=await (async()=>{${s}})();return JSON.stringify(r===undefined?1:r);})()`));
+const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS,{recursive:true});await J(`for(let i=0;i<8;i++){await wait(100);g.render(.02,true);}return 1`);await b.shot(`${process.env.SHOTS}/${n}.png`);};
+try{ok(await b.open(pageUrl()+`?q=low&t=13&capture=1&stream=1&people=6`+(process.env.SHOTS?'&post=1&shadows=1':'')),'page loads');await b.ev(`window.__game.pause(true);1`);
+let r=await J(`const n=g.world.nav.nearest(6,-3,20);P.x=n[0];P.z=n[1];S.pay(me,90000);await run(20);C.parkAround();const L=C.parked.filter(c=>c.type.startsWith('p_'));return {pool:g.cars.pool.filter(t=>/bike/.test(t.kind)).map(t=>t.id+'/'+t.kind),parked:C.parked.length,bikes:L.length,ridden:C.cars.filter(c=>c.kind==='bikepark').length};`);
+ok(r.pool.some(t=>/bikepark/.test(t))&&r.pool.some(t=>/bike$/.test(t)),'bikes ridden and parked are both in the street '+JSON.stringify(r));ok(r.ridden===0,'nobody-on-it bikes never drive themselves');
+for(const id of (process.env.ONE?[process.env.ONE]:Object.keys(BIKE_CARS))){
+ r=await J(`if(D.driving)D.getOut({quiet:true});S.car(me).model='${id}';S.car(me).color=null;D.sync&&D.sync();await run(4);for(let i=0;i<200&&!(D.meshes[D.who]&&D.meshes[D.who].userData.of==='${id}');i++){g.step(.05);await wait(15);}const m=D.meshes[D.who];return {of:m&&m.userData.of,fns:Object.getOwnPropertyNames(Object.getPrototypeOf(D)).join(' ')};`);
+ ok(r.of===id,id+' stands there as his '+(r.of===id?'':JSON.stringify(r)));if(r.of!==id)continue;
+ r=await J(`const s=D.raw(D.who);P.x=s.x+1;P.z=s.z;D.getIn();await run(10);C.focus=null;g.render(.02,true);const f=g.player||g.playerRef&&g.playerRef();return {drv:D.driving,vis:f?f.visible:null,act:P.act,hw:D.box()};`);ok(r.drv&&r.act&&!r.act.hide,id+' he is on it and seen '+JSON.stringify(r));await J(`const c=D.car;window.__shotCam=[c.x+2.6,1.5,c.z+2.2,c.x,.75,c.z];await run(6)`);await shot(id+'_still');
+ r=await J(`const c=D.car,o=C.cars,q=C.parked;const f0=D.free;D.free=()=>()=>true;let lean=0,vm=0;const y0=c.yaw;D.keys={w:1};await run(50);D.keys={w:1,d:1};for(let i=0;i<16;i++){g.step(.05);g.render(.02,true);const e=D.meshes[D.who].rotation.z;if(Math.abs(e)>Math.abs(lean))lean=e;vm=Math.max(vm,Math.abs(c.v));}window.__turn=c.yaw-y0;window.__shotCam=[c.x+Math.sin(c.yaw)*4.2,1.4,c.z+Math.cos(c.yaw)*4.2,c.x,.8,c.z];g.render(.001,true);D.free=f0;return {lean:+lean.toFixed(2),v:+vm.toFixed(1),turn:+window.__turn.toFixed(2)};`);
+ const quad=BIKE_CARS[id].bike.kind==='quad';ok(quad?Math.abs(r.lean)<.05:Math.abs(r.lean)>.12,id+(quad?' stays flat in a bend ':' leans in a bend ')+JSON.stringify(r));await shot(id+'_bend');
+ await J(`D.keys={};D.car.v=0;window.__shotCam=null;await run(4);D.getOut({quiet:true});await run(3)`);
+}
+r=await J(`const s=D.raw(D.who);P.x=s.x+1;P.z=s.z;P.hp=100;D.getIn();await run(4);D.car.v=12;const f=g.riding.fall(9,1);await run(4);const a={f,drv:D.driving,down:P.downT,hp:P.hp,lying:D.raw(D.who).fallen};const c=D.raw(D.who);window.__shotCam=[c.x+4,2,c.z+3,c.x,.4,c.z];return a;`);
+ok(r.f&&!r.drv&&r.down>1&&r.hp<100&&r.lying,'a hard hit: off he comes, the bike lies there '+JSON.stringify(r));await shot('fall');
+r=await J(`window.__shotCam=null;await run(200);const s=D.raw(D.who);P.x=s.x+1;P.z=s.z;D.getIn();await run(4);return {drv:D.driving,down:P.downT||0,rz:+D.meshes[D.who].rotation.z.toFixed(2)};`);ok(r.drv&&Math.abs(r.rz)<.3,'he gets up, picks it up and rides on '+JSON.stringify(r));
+ok(!b.errors.length,'no page errors '+b.errors.slice(0,3).join(' | '));}catch(e){fails++;console.log('FAIL',e.stack);}finally{await b.close();}
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

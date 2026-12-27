@@ -39,6 +39,7 @@ export const AREAS = [
   { id: 'suburbs', name: 'Riverside Heights', sub: 'the Suburbs · middle income · your house · Dion\'s old house · the park · the schools', state: 'built', color: '#7fd3ff', shape: [[-215, 110], [-40, 104], [205, 112], [250, 200], [215, 458], [0, 466], [-212, 456], [-240, 210]], streets: 'curvy' },
   { id: 'lakeside', name: 'Lakeside', sub: 'homes round Lake Serene · the Boathouse · the beach', state: 'built', color: '#9be3c7', shape: blob(-640, 580, 310, 200, 11, .16), streets: 'curvy' },
   { id: 'eastside', name: 'Eastside', sub: 'rowhouses · corner stores · Greater Hope · the ball court · houses for sale', state: 'built', color: '#e2a37a', shape: [[290, -366], [594, -366], [594, -128], [290, -128]], streets: 'grid' },
+  { id: 'trail', name: 'Backbone Ridge', sub: 'the off-road park: the bog, the log ladder, the climb, the Vertebrae', state: 'built', color: '#d98a4e', shape: [[-1292, -308], [-1132, -308], [-1132, -158], [-1292, -158]], streets: 'winding' },
   { id: 'industrial', name: 'Industrial District & Port', sub: 'factories · warehouses · rail yard · container docks', state: 'built', color: '#e08a3c', shape: blob(1015, 262, 165, 160, 13, .12), streets: 'grid' },
   { id: 'hills', name: 'Empire Hills', sub: 'the wealthy part: gated estates on the slopes', state: 'built', color: '#ff69b4', shape: blob(-1030, -830, 430, 330, 17, .16, 16), streets: 'winding' },
   // the land between downtown, the hills and the airport is lived in, not just woods (owner, 2026-12-22: "there should be things there")

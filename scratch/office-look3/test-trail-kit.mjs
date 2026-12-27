@@ -1,0 +1,2 @@
+let n=0,f=0;export const ok=(t,c,x='')=>{n++;if(!c)f++;console.log(c?'ok  ':'FAIL',t,x?`(${x})`:'');};export const done=()=>{console.log(f?`${f} of ${n} FAILED`:`all ${n} passed`);process.exit(f?1:0);};
+export function trackBad(I,T){const o=[];for(const i of I)for(const [u,v,w,d] of i.obb||[]){const c=Math.cos(i.yaw),s=Math.sin(i.yaw),x=i.x+u*c+v*s,z=i.z-u*s+v*c,q=T.onLoop(x,z);if(q&&q.d<2.2+Math.min(w,d)&&q.s>12&&q.s<T.LOOP.len-12)o.push(`${i.id} ${q.d.toFixed(1)} at ${q.s.toFixed(0)}`);}return o;}
