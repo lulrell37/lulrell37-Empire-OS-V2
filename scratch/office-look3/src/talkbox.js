@@ -39,7 +39,7 @@ const esc=(s)=>String(s==null?'':s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&l
 const clean=(s)=>String(s||'').replace(/\[[a-z][^\]]{0,40}\]\s*/g,'').trim();   // lowercase voice cues are for the voice, not the box
 const CSS=`
 #tbox{position:fixed;z-index:60;width:330px;max-width:calc(100vw - 16px);max-height:62vh;display:none;flex-direction:column;background:rgba(10,14,22,.9);
-  border:1px solid rgba(255,255,255,.14);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);color:#e8f1ff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;backdrop-filter:blur(8px)}
+  border:1px solid rgba(255,255,255,.14);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);color:#e8f1ff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
 #tbox .th{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
 #tbox .th b{flex:1;font-size:14px;letter-spacing:.5px}#tbox .th small{display:block;font-weight:400;color:#9fb4cc;font-size:11px;letter-spacing:0}
 #tbox .dot{width:10px;height:10px;border-radius:50%}

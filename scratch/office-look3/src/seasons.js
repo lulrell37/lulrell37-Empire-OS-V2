@@ -3,10 +3,14 @@
 // Jun-Aug summer, Sep-Nov autumn), and US holidays on their real days, each with traditions (things to do that give a
 // moodlet) and how the world dresses for it (decor keys the homes and streets read).
 const TZ = 'America/New_York';
+let lastDay = null;   // the day in New York, asked for on every picture: worked out once a minute (it built a calendar each time)
 export function etDate(d = new Date()) {
+  const min = Math.floor(d / 6e4);
+  if (lastDay && lastDay[0] === min) return { ...lastDay[1] };
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
     .formatToParts(d).map((x) => [x.type, x.value]));
-  return { y: +p.year, m: +p.month, d: +p.day };
+  const r = { y: +p.year, m: +p.month, d: +p.day }; lastDay = [min, r];
+  return { ...r };
 }
 export const SEASONS = {
   winter: { name: 'Winter', icon: '❄️', months: [12, 1, 2], look: { leaves: 0, grass: .55, snowChance: .35 } },

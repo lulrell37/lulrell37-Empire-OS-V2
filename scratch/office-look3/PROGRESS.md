@@ -10,6 +10,23 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+## HIS ORDER BEFORE BED, 2026-12-27: THE SCHEDULE BELOW, IN THAT EXACT ORDER, DO NOT STOP
+"do everything in that exact order. we dont have all day to spend on east side, one pass better be an a+ then keep going. im going to sleep son let make good progress. keep going dont stop"
+So: talking → lag → full test → Eastside (ONE pass, A+) → cars → areas by income → extras (as listed) → places → people → later. Pictures to Drive after each. NOT a yes to publish: finish, commit here, ask him when he is up.
+The list he saw also had, under Extras "need finishing": gym, piano, painting, pool, store robberies, weapons, police, gangs. Under Places: downtown last pass, Crown pieces, snow area, islands, bigger Latveria / Marches / statue, A.I.S.H.A. out of the office, build mode stairs / levels / roofs / pools.
+
+## THE WHOLE SCHEDULE (2026-12-27; asked "do you have the what next schedule", got a short one, said "your missing a lot"). Give him THIS one
+Put together from this file and REQUESTS.md (the ledger of every ask; its "not started" marks are partly out of date: search `src/` first).
+1. Talking to people (street, both clubs). 2. Lag: finish the checks, grade, ask before publishing. 3. Release checks (`node suite.mjs $(cat out/release.txt)`).
+4. Eastside all out to an A+, some houses for sale, no house interiors. 5. Car revamp (next section). 6. The other income areas; the open land near the city filled.
+7. His "not started, in order" (REQUESTS.md, HIS ORDER BEFORE BED, 4): pets, house parties, weddings, sickness, old age and death, chores, bills, gardening, festivals, karaoke, stadium, museum, small stores, camping, spa, wildlife,
+   fame, photo mode, businesses, dating app, vampires, music and city sound, barber and tattoos.
+No set spot: gym / piano / painting / pool for real, store robbery full run; downtown last pass and the Crown's new pieces (paused); A.I.S.H.A. out of the office (office.js ORDER still has them; the apartment is built); build mode stairs / levels / roofs / pools; vacation islands; bigger Latveria and Marches, Doom's statue (check what is left); snow area, resort, hiking;
+offroad truck and trail (after cars); Amazon (later, ask him what he wants in it); clothes and A.T.L.A.S. on the new body (with the people, after the places).
+Code state checked 2026-12-27: `pets.js`, `occasions.js` (parties, weddings, festivals), `standing.js` (fame, businesses, dating app) are rules only, imported by nothing in src/; `homeDays.js` is wired (lifeplay, simui), not seen in the browser.
+Already built, off the list: Stephanie's house and lab (`stephIn.js`, `labIn.js`), the four apartments (`aptSites.js`, `aptPlans.js`).
+On hold: Savage Land, mod shops. Saved only: the GTA 6 comparison (but car stealing is ordered). Dropped: heists. Last: romance.
+
 ## HIS ORDER 2026-12-27 ~00:50 UTC: AFTER EASTSIDE, THE CAR REVAMP
 His words: "After east side we need, a car revamp, street cars and dealership. Different areas spawn diffent cars depending on theat area typ. I want the car steaking system to replicate gta 6, we also need motercycles etc"
 1. Street cars AND dealership cars redone to an A+ (models: lights, glass, trim, interiors, wheels).
@@ -17,6 +34,18 @@ His words: "After east side we need, a car revamp, street cars and dealership. D
 3. Car stealing that works the way GTA 6's does: look up what has really been SHOWN of it first, dont guess; how it plays, our own art, names and code.
 4. Motorcycles "etc": bikes and the other kinds of vehicle too, to see, buy, steal and ride.
 Publishing any of it needs his yes again.
+PLAN TOLD TO HIM 2026-12-27 (he asked "whats the plan for the cars?"; he may change it): (1) every street and dealership car redone, all types, own names, old ones with wear; blue hypercar built, Vandal's second tail light. (2) by area: Hills exotics /
+luxury SUVs; Eastside older sedans, beaters, some nice old-school; downtown taxis, business, sports; suburbs family SUVs, minivans, pickups; port trucks and vans; beach convertibles, jeep types. (3) stealing like GTA 6, looked up first: door, window, slim jim,
+hot-wire, key cloner; alarms, trackers, witnesses, police after that car; drivers pulled out, some fight; somewhere to sell. (4) sport bikes, cruisers, dirt bikes, ATVs, scooters: buy, steal, ride, leaning and falling off. (5) offroad truck and trail.
+EASTSIDE: "one pass on eastside thats it".
+GTA 6 CAR STEALING, LOOKED UP 2026-12-27 (fan guides, not Rockstar's own words: mobalytics, gtabase, gtaboom.com/gta-6-vehicle-theft-security-13aa; they differ on details): phone scan of a car from outside (tool it needs, alarm yes/no, tracker none / standard / advanced, resale, cost to
+register) → open door = just get in; smash window = fast, loud, sets off a fitted alarm; slim jim = quiet timed stick game, doesn't start it; key cloner = keyless cars only, opens and starts → older cars then need a hot-wire game (line up both sticks, hold to fill). Trackers: standard only says where it was taken and blocks keeping it;
+advanced calls police (two stars) after ~5 s of slow driving or standing, so keep moving to a shop that takes it out. Occupied cars: pull the driver out. After: respray clears the car's description, change clothes from the trunk clears his, plates; sell to a parts shop (more in good shape; refuses tracked ones or stolen too close by), a buyer with
+a wish list, or pay to register and keep (needs a garage slot); impound to buy back or break into. Bikes the same with less security. Ours: own names, art, app and shops.
+**THE FIRST RULE FOR THE CARS (his words, 2026-12-27): "your missing the most important part. Real cars only. change name and few things like gta does".** Every car, street and dealership, is modelled from ONE named real car, off photos of it from every side and its real
+measurements (length, width, height, wheelbase, wheel size), and must be recognised at a glance; then our own name and badge and a FEW details changed (grille, lamps, trim). No made-up or generic shapes: the generic `f_*` street fleet is replaced. Never the real name, logo or badge in the game.
+Keep a list: our name | the real car it comes from | what was changed | area(s) it spawns in | grade beside the real photos.
+
 
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
 - **PUBLISHING 2026-12-27 ~00:42 UTC, his words: "just give me the game ill test it".** Code `a/00af6c85e878fac3.js`; he did not wait for the full browser checks, so they were NOT all run on it (83 of 84 plain checks pass, the page loads with no errors). Check it is live: `curl -s <server>/city/ | grep 00af6c85e878fac3`.
@@ -1319,3 +1348,14 @@ Wait for the owner's go. Agreed with the owner, from three photos they put in Dr
 - No lingerie, bras or underwear on the stage. Each dancer her own routine, entrance, spotlight and name on the screen.
 How: `tools/characters/fit_crown.py` (not written) in the way of `fit_gotham.py`, garments grown from `resident3.glb`'s body (rest pose arms out, z up, front -y; waist 1.05, bust 1.25, fork ~.86), exported as `assets/models/characters/crown_*.glb`;
 bound to her bones the way `harness.js` `clothe` does; the skirts swing in the vertex shader (lag of the turn, flare with spin speed). Routines: `userData.setPose({gesture:{w:1,clip:'dance',R,L,…}})` over the walk and dance clips. Dancers are `CAST` in `src/nightAct.js`.
+
+## The lag work + two Create-A-Sim asks (2026-12-27) — read this first
+- His asks: left / right halves out of Create-A-Sim; height a real slider; "i want the game to run as smooth as possible. please look at any and everything except quality". So: **no fix may lower the picture**.
+- Create-A-Sim: every "left / right" slider is gone; Height is the first slider in Body > Whole body (`simSliders.js`, `simStudio.js`; `test-height.mjs`).
+- What made it stutter, and what was done: (1) a passer-by was built in one go, 160-590 ms: now in slices (`human.js` `gentle` / `tempo`, `humanMesh.js`, `ownWear.js`, `stance.js` `measureG`, `crowdBodies.js`). (2) copying a material wrote its
+  pictures out as PNG text and threw it away, 40-190 ms whenever somebody came close or walked off: `matcopy.js`. (3) shared batches were rebuilt and re-sent whole: small batches beside them, the search and the preparing spread over pictures (`merge.js`).
+  (4) throwaway memory of a walk 260 -> 143 MB (`traffic.js`, `health.js`, `camClear.js`, `people.js`, `fronts.js` keeps each piece's place). (5) see-through blurred panels are solid dark ones.
+- **Measure:** `./relag.sh` (readable build + one low-quality browser, `Q=&full=1` = the full crowd), `./lag.sh "$(cat script)" 'prof=1'`, `mem=1` = who makes throwaway memory, `prof=1&spike=<line>` = what the longest runs of one function were made of.
+  Always finish with a normal `node js-build.mjs dist/city`.
+- **Driving between areas has had no loading screen since 2026-12-24** (`areas.js` DRAWN, `drive.js`, `exits: []`): live.
+- **Next step:** `node suite.mjs $(cat out/release.txt)`, then Eastside to A+ (marble steps too dark, tree pits' brick edge too orange, chain-link hard to see, school / rec walls plain, evening and night pictures, buying a house played through, same-red end walls, alley slabs, plain shop backs), then the cars.

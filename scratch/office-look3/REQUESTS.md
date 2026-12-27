@@ -1087,3 +1087,7 @@ they need to be better than ara and atlas. I need real characters. Were going fo
 5. Pictures to Drive > Claude code after each finished thing. Nothing published without his yes.
 6. [ ] **"also creat a sim needs a modern ui upgrade too. similar to sims"** (owner, same night): part of step 1. The sim big in the middle, clean icon tabs, tap / drag the body part itself, live preview, undo, randomise. The way it works like the Sims, our own look and icons.
 7. "ifferent guns dhould be able to be found around map too" (owner, same night): all seven guns turn up, two finds in three are guns, no repeats in one part of town on the same day (finds.js).
+
+## Cars: real ones only (owner, 2026-12-27)
+"your missing the most important part. Real cars only. change name and few things like gta does" → every car from one real car, recognisable at a glance, own name and badge, a few details changed. [NOT STARTED, after Eastside]
+"do everything in that exact order … one pass better be an a+ then keep going … keep going dont stop"; "one pass on eastside thats it".

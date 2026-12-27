@@ -3,6 +3,7 @@
 // shoulders tip against the hips, the head levels out, and the arms hang clear of that body's own hips, thighs and clothes. It breathes, drifts, and changes legs with a small step.
 // Laid over the clip after the mixer; reset() gives the clip its bones back before the next frame. x = their left, y = up, z = forward, metres.
 import * as THREE from 'three';
+import {all} from './humanMesh.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),D=Math.PI/180,X=V(1),Y=V(0,1),Z=V(0,0,1),cl=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,ease=t=>{t=cl(t,0,1);return t*t*(3-2*t);},win=(t,a,b)=>ease((t-a)/(b-a));
 const FINGERS=['index','middle','ring','pinky','thumb'],SIDES=[['l',1],['r',-1]];
 // ---- the ways to stand. out = how far the hip goes over the standing leg (parts of half the hips), tip = hips' tip (degrees), gap = free foot's distance, fwd = how far in front, toe = turned out,
@@ -24,20 +25,24 @@ const turnTo=(a0,b0,a1,b1)=>new THREE.Quaternion().setFromRotationMatrix(frame(a
 const rot=(ax,a)=>new THREE.Quaternion().setFromAxisAngle(ax,a),noise=(t,s)=>Math.sin(t*.61+s)*.5+Math.sin(t*1.07+s*2.3)*.3+Math.sin(t*.23+s*4.1)*.5;
 const BONES=['pelvis','spine_01','spine_02','spine_03','neck_01','Head',...SIDES.flatMap(([e])=>['clavicle','upperarm','lowerarm','hand','thigh','calf','foot','ball',...FINGERS.flatMap(f=>[1,2,3].map(k=>f+'_0'+k))].map(n=>n+'_'+e))];
 
+const KEPT=['J','W','hw','g','rad','thick','sex','rest','tight','tightF'];
 export class Stance{
   // h: a Human (human.js). seed: anything that is this person's own
   constructor(h,seed='x'){this.h=h;const n=hash(seed);this.t=n%997/7;this.seed=n%613;this.r=()=>{this._r=(this._r===undefined?n:Math.imul(this._r^this._r>>>15,0x2c1b3c6d)+0x9e3779b9)>>>0;return this._r/4294967296;};this.side=n&1?1:-1;this.was=null;this.bone=BONES.map(b=>h.B[b]);this.old=BONES.map(()=>new THREE.Quaternion());this.oldP=V();this.on=false;this.next=5+this.r()*9;this.k=1;}
   // this body: its joints, and how far its hips, thighs and clothes come out (what the arms have to clear)
-  measure(){const h=this.h,own=h.own.filter(m=>/^(body|clothes_)/.test(m.name)),key=own.map(m=>m.uuid).join();if(this.V===h.V&&this.key===key)return;this.V=h.V;this.key=key;this.room={};if(h.shared&&h.shared.J){Object.assign(this,h.shared);this.room={};return;}this.tight=this.tightF=false;const J=this.J={},W=this.W={},S=h.H.sk;for(const n of h.H.order){J[n]=V(...h.po.JP[n]);W[n]=new THREE.Quaternion(...S[n].w.q);}
+  // Worked out once for a body and kept on it (his way of standing and his walk both ask). It takes a tenth of a second and used to come all at once the first time somebody on the street stood
+  // or walked, a hitch each time; a body made during play has it done beforehand, a little every picture (simBody.js; 2026-12-27)
+  measure(){all(this.measureG());}
+  *measureG(){const h=this.h,own=h.own.filter(m=>/^(body|clothes_)/.test(m.name)),key=own.map(m=>m.uuid).join();if(this.V===h.V&&this.key===key)return;this.V=h.V;this.key=key;this.room={};if(h.shared&&h.shared.J){Object.assign(this,h.shared);this.room={};return;}if(h._ms&&h._ms.V===h.V&&h._ms.key===key){Object.assign(this,h._ms.m);return;}this.tight=this.tightF=false;const J=this.J={},W=this.W={},S=h.H.sk;for(const n of h.H.order){J[n]=V(...h.po.JP[n]);W[n]=new THREE.Quaternion(...S[n].w.q);}
     this.hw=J.thigh_l.x;const N=80,K=18,g=this.g={side:new Float32Array(N*K),fr:new Float32Array(N*K),bk:new Float32Array(N*K)},names=h.H.order,arm=names.map(n=>/clavicle|upperarm|lowerarm|hand_|index|middle|ring|pinky|thumb/.test(n)),low=names.map(n=>/upperarm|lowerarm/.test(n)?n:null);this.rad={u:.04,l:.03};const rs={u:[],l:[]};
-    for(const m of own){const p=m.geometry.attributes.position,I=m.geometry.attributes.skinIndex,w=m.geometry.attributes.skinWeight,step=Math.max(1,Math.floor(p.count/9000));for(let i=0;i<p.count;i+=step){let b=0,bw=-1;for(let k=0;k<4;k++){const q=w.getComponent(i,k);if(q>bw){bw=q;b=I.getComponent(i,k);}}const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    for(const m of own){const p=m.geometry.attributes.position,I=m.geometry.attributes.skinIndex,w=m.geometry.attributes.skinWeight,step=Math.max(1,Math.floor(p.count/9000));for(let i=0,n=0;i<p.count;i+=step){if(++n%1500===0)yield;let b=0,bw=-1;for(let k=0;k<4;k++){const q=w.getComponent(i,k);if(q>bw){bw=q;b=I.getComponent(i,k);}}const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
         if(arm[b])continue;const a=Math.floor(y*50),c=Math.floor((z+.27)/.03),e=Math.floor(Math.abs(x)/.03);if(a<0||a>=N)continue;if(c>=0&&c<K)g.side[a*K+c]=Math.max(g.side[a*K+c],Math.abs(x));if(e<K){g.fr[a*K+e]=Math.max(g.fr[a*K+e],z+.5);g.bk[a*K+e]=Math.max(g.bk[a*K+e],.5-z);}}}
-    {const T=h.VT,b4=h.b4||(h.b4=h.H.bones4(Array.from({length:T.length/3},(_,i)=>[[i,1]])));for(let i=0;i<T.length/3;i++){const n=low[b4.I[i*4]];if(n&&T[i*3]>0&&b4.W[i*4]>.8)rs[n[0]].push(Math.hypot(T[i*3+1]-J[n].y,T[i*3+2]-J[n].z));}}
+    {const T=h.VT,b4=h.b4||(h.b4=yield* h.H.bones4G(Array.from({length:T.length/3},(_,i)=>[[i,1]])));yield;for(let i=0;i<T.length/3;i++){const n=low[b4.I[i*4]];if(n&&T[i*3]>0&&b4.W[i*4]>.8)rs[n[0]].push(Math.hypot(T[i*3+1]-J[n].y,T[i*3+2]-J[n].z));}}
     for(const k of ['u','l'])if(rs[k].length>20){rs[k].sort((a,b)=>a-b);this.rad[k]=cl(rs[k][Math.floor(rs[k].length*.7)],.025,.12);}
-    for(const k in g){const a=g[k],o=a.slice();for(let y=0;y<N;y++)for(let c=0;c<K;c++){if(a[y*K+c])continue;let m=0,n=0;for(let d=-2;d<3;d++)for(let e=-1;e<2;e++)if(y+d>=0&&y+d<N&&c+e>=0&&c+e<K&&a[(y+d)*K+c+e]){m+=a[(y+d)*K+c+e];n++;}o[y*K+c]=n>1?m/n:0;}g[k]=o;}
+    yield;for(const k in g){const a=g[k],o=a.slice();for(let y=0;y<N;y++)for(let c=0;c<K;c++){if(a[y*K+c])continue;let m=0,n=0;for(let d=-2;d<3;d++)for(let e=-1;e<2;e++)if(y+d>=0&&y+d<N&&c+e>=0&&c+e<K&&a[(y+d)*K+c+e]){m+=a[(y+d)*K+c+e];n++;}o[y*K+c]=n>1?m/n:0;}g[k]=o;}
     // legs that touch at the top need their feet further apart
     let inner=.2;{const p=h.body.geometry.attributes.position,y0=J.thigh_l.y-.16;for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-y0)<.03&&p.getX(i)>0&&p.getX(i)<this.hw)inner=Math.min(inner,p.getX(i));}this.thick=cl((.016-inner)/.016,0,1)*.5+cl((this.at('side',y=>J.thigh_l.y-.14,0)-.19)/.12,0,1);
-    this.sex=h.H.sex;this.rest={};for(const b of BONES)this.rest[b]=W[b];if(h.shared)for(const k of ['J','W','hw','g','rad','thick','sex','rest','tight','tightF'])h.shared[k]=this[k];}
+    this.sex=h.H.sex;this.rest={};for(const b of BONES)this.rest[b]=W[b];const m={};for(const k of KEPT)m[k]=this[k];if(h.shared)Object.assign(h.shared,m);h._ms={V:h.V,key,m};}
   look(a,y,c){const N=80,K=18;y=cl(y*50-.5,0,N-1.01);c=cl(c-.5,0,K-1.01);const i=y|0,j=c|0,u=y-i,v=c-j;return (a[i*K+j]*(1-v)+a[i*K+j+1]*v)*(1-u)+(a[i*K+K+j]*(1-v)+a[i*K+K+j+1]*v)*u;}
   at(k,y,z){y=typeof y==='function'?y():y;return k==='side'?this.look(this.g.side,y,(z+.27)/.03):this.look(this.g[k],y,Math.abs(z)/.03)-.5;}
 

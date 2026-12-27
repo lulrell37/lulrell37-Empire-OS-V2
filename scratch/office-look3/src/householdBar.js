@@ -6,7 +6,7 @@
 // camera glides over; somewhere else, the loading screen).
 
 const CSS = `#hhbar{position:fixed;left:max(8px,var(--sal,0px));bottom:max(8px,var(--sab,0px));display:flex;gap:5px;z-index:29;padding:4px 6px 3px;border-radius:14px;
-background:rgba(10,13,20,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+background:rgba(10,13,20,.74);border:1px solid rgba(255,255,255,.1);box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #hhbar:empty{display:none}
 body:has(#hhbar:not(:empty)) #toast{bottom:calc(max(10px,var(--sab,0px)) + 54px)}body:has(#hhbar:not(:empty)) #queue{bottom:calc(max(10px,var(--sab,0px)) + 104px)}
 #hhbar .m{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;width:38px}

@@ -44,6 +44,8 @@ export function carComing(px, pz, ax, az, cars, { look = 2.5, gap = 1.3 } = {}) 
   return !near(px, pz) && near(ax, az);
 }
 
+// the next one from i on who is within reach of a car
+function nextNear(at, n, i, x, z, r) { for (; i < n; i++) { const dx = at[i * 2] - x, dz = at[i * 2 + 1] - z; if (!(dx > r || dx < -r || dz > r || dz < -r)) return i; } return n; }
 export class Health {
   // h: { free(x, z) -> can a person stand there (the walk map), now() -> seconds }
   constructor(h = {}) { this.h = h; this.events = []; this.t = 0; this.hits = 0; this.runOvers = 0; }
@@ -72,11 +74,14 @@ export class Health {
         }
       } else if (p.hp < HP_MAX) p.hp = Math.min(HP_MAX, p.hp + dt * HP_MAX / (REGEN_MIN * 60));
     }
+    // where everyone stands, as plain numbers: asked for every person for every car in the traffic, twice a picture's worth of throwaway memory (2026-12-27, the hitches)
+    const n = people.length; if (!this._at || this._at.length < n * 2) this._at = new Float64Array(n * 2 + 64);
+    const at = this._at; for (let i = 0; i < n; i++) { at[i * 2] = people[i].p.x; at[i * 2 + 1] = people[i].p.z; }
     for (const c of cars) {
       if (!(c.v > .8)) continue;
       const L = c.len / 2, W = c.wid / 2, reach = L + 1.5;
-      for (const it of people) {
-        const p = it.p; if (p.gone > 0 || p.hidden && it.kind === 'npc' && !p.downT) continue;
+      for (let i = nextNear(at, n, 0, c.x, c.z, reach); i < n; i = nextNear(at, n, i + 1, c.x, c.z, reach)) {
+        const it = people[i], p = it.p; if (p.gone > 0 || p.hidden && it.kind === 'npc' && !p.downT) continue;
         if (Math.abs(p.x - c.x) > reach || Math.abs(p.z - c.z) > reach) continue;
         const hitAt = inCar(p.x, p.z, it.r || .4, c.x, c.z, c.yaw, L, W); if (!hitAt) continue;
         const same = p.lastHit && p.lastHit.id === c.id && t - p.lastHit.t < 2.5; p.lastHit = { id: c.id, t };

@@ -57,7 +57,9 @@ export class MiniMap{
   // where he is on the street map: himself, or the door of the building he is in (indoors too: owner, 2026-12-23, "keep the map on indoors too")
   spot(){this.inside=this.h.P.mode!=='city';return this.inside&&this.h.door&&this.h.door()||this.h.P;}
   update(dt){const {cam}=this.h,on=!this.h.hidden();if(on!==this.on){this.on=on;this.el.style.display=on?'flex':'none';document.body.classList.toggle('mmon',on);}if(!on)return;this.work();
-    this.t-=dt;this.tl-=dt;if(this.tl<=0){this.tl=.4;this.plan();this.show();}const drv=this.h.driving(),want=drv?.62:1;this.zoom+=(want-this.zoom)*Math.min(1,dt*2);if(this.t>0)return;this.t=.05;this.draw(cam.yaw);}
+    this.t-=dt;this.tl-=dt;if(this.tl<=0){this.tl=.4;this.plan();this.show();}const drv=this.h.driving(),want=drv?.62:1;this.zoom+=(want-this.zoom)*Math.min(1,dt*2);if(this.t>0)return;this.t=.05;
+    // nothing round him turned or moved: the little map is drawn again four times a second, not twenty
+    const p=this.spot(),k=(p.x*20|0)+','+(p.z*20|0)+','+(cam.yaw*200|0)+','+((this.h.heading?this.h.heading():p.yaw)*50|0)+','+(this.zoom*50|0);this.idle=k===this.was?(this.idle||0)+1:0;this.was=k;if(this.idle%5)return;this.draw(cam.yaw);}
   draw(yaw){const P=this.spot(),a=this.h.area(),M=this.h.maps.of(a);if(!M)return;const d=Math.min(2,devicePixelRatio||1),S=this.cv.clientWidth||150,q=Math.round(S*d);if(this.cv.width!==q)this.cv.width=this.cv.height=q;const c=this.c,m=S/2,s=S/150*this.zoom*.95;   // px a metre
     c.setTransform(d,0,0,d,0,0);c.fillStyle='#2b352d';c.fillRect(0,0,S,S);c.save();c.translate(m,m*1.18);c.rotate(yaw);c.scale(s,s);c.translate(-P.x,-P.z);   // up = the way he looks (the camera stands at yaw, looking back along it)
     c.imageSmoothingQuality='high';const id=v=>v;this.h.maps.water(c,id,id,1);c.drawImage(M.cv,M.x0,M.z0,M.W,M.H);this.h.maps.ways(c,id,id,1);

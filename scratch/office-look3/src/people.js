@@ -87,7 +87,7 @@ const AGES={'hot dog vendor':[28,62],jogger:[22,45],'office worker':[24,55],stud
 const ROLE={'police officer':'Walks the beat for the 1st Precinct.','hot dog vendor':'Runs a hot dog stand downtown near the plaza.',jogger:'Runs the riverside loop most mornings.','office worker':'Works in one of the glass towers downtown.',student:'A student who walks to class through downtown.','dog walker':'Walks dogs around the city and the park.',builder:'Construction worker on the crews building downtown.',tourist:'Visiting the city for the first time.'};
 const SKIN={'#f1c8a0':'light skin','#d9a273':'tan skin','#b57a52':'brown skin','#8a5a3a':'dark brown skin','#6b4429':'deep brown skin'};
 const SHIRT={'#d9473a':'red','#3a7bd9':'blue','#f2c230':'yellow','#3aa655':'green','#e07b39':'orange','#8e5ac8':'purple','#e8e8e8':'white','#222':'black','#e377a0':'pink','#4a8f8f':'teal'};
-export function crowdIdentity(p,where){const job=p.kind.job,[lo,hi]=AGES[job]||[20,60];
+export function crowdIdentity(p,where){if(p.who)return{...p.who,met:{where:p.where||where||'the city'}};const job=p.kind.job,[lo,hi]=AGES[job]||[20,60];
   return{id:'npc:'+p.i,name:p.name,gender:GENDER[p.name]||'male',age:lo+(p.i*37)%(hi-lo+1),job,role:ROLE[job]||'',look:[SKIN[p.skin],p.shirt&&SHIRT[p.shirt]?SHIRT[p.shirt]+' top':''].filter(Boolean).join(', '),met:{where:where||'the city'},backstory:''};}
 const LIE=new THREE.Euler(0,0,0,'YXZ');
 const BEAT=10;
@@ -141,7 +141,7 @@ export class Crowd{
 //    the paint as a vertex attribute (one draw call per model);
 //  - a model out of the pool with no car left is freed (GPU and memory).
 // Every car keeps its own paint (taxis yellow, police black-and-white, ambulances white from the catalog).
-const VNEAR=45,VHYST=6;
+const VNEAR=45,VHYST=6,SIM_DT=.045;
 // a car out of the camera's view isn't placed or drawn (main.js sets frustum each picture); CAR_VIEW_R is generous so a car just
 // outside the edge still throws its shadow into the picture and one picture of camera lag never shows a gap
 const CAR_VIEW_R=14;
@@ -191,6 +191,7 @@ function lampMat(src){if(LAMPMATS.has(src))return LAMPMATS.get(src);const m=src.
 const VTINY=48,TINYCAR=gl=>tinyUrl(gl);
 // what of a motorbike's model is its rider: hidden once he has been knocked off it (riders.js)
 export const RIDER=/^(rider|helmet|visor)/;
+const NONE=[],SHOWN3=['near','far','tiny'];
 export class Cars{
   constructor(scene,count,mobile){this.group=new THREE.Group();this.group.name='traffic';this.group.userData.areaShared=true;scene.add(this.group);
     this.body=this.lights=this.group;this.glow=new CarGlow(this.group);this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
@@ -250,27 +251,42 @@ export class Cars{
       d.parts=parts;{const h=lensAt(parts,'lamp_head'),q=lensAt(parts,'lamp_tail');d.lens={...(h&&{hx:h.x,hy:h.y,hz:h.z}),...(q&&{tx:q.x,ty:q.y,tz:q.z})};}const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
       if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
   // is a car here drawn? His own area's, the open road between places (nobody's area) and anything close by over a border: what isn't drawn can't be hit (c.ghost)
-  shows(x,z,cam){if(!this.areaOf)return true;const a=this.areaOf(x,z);return !a||a===this.area||!!cam&&!APART.has(a)&&!APART.has(this.area)&&Math.hypot(x-cam[0],z-cam[1])<120;}
+  shows(x,z,cam){if(this.seeR<Infinity&&cam&&Math.hypot(x-cam[0],z-cam[1])>this.seeR)return false;if(!this.areaOf)return true;const a=this.areaOf(x,z);return !a||a===this.area||!!cam&&!APART.has(a)&&!APART.has(this.area)&&Math.hypot(x-cam[0],z-cam[1])<120;}
   // camera position (main.js, every quarter second): traffic is kept full around it; full models near, LODs far
   view(cx,cz){this.cam=[cx,cz];this.sim.setFocus(cx,cz);}
   // the close-up parts of a model already loaded (wrecks.js draws a dented car from them)
   nearParts(t){const d=this.types[t];return d&&d.near&&d.parts||null;}
   size(c){const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6],k=c.type==='bus'?7:g&&g.family==='motorbike'?.25:/truck|stepvan|ambulance/.test(g&&g.family||'')?2.6:1;const bike=k===.25;return {hl:s[2]/2-(bike?.06:.08),hw:bike?.26:s[0]/2*.86,m:k,cut:bike?.1:.34};}   // the catalogue's width is mirror to mirror; the body is narrower
   pal(c){if(!c.pal){const gl=VEH_GLB[c.type];c.pal={body:new THREE.Color(gl&&gl.tint||PAINTS[Math.floor(c.paint*PAINTS.length)%PAINTS.length]),acc:new THREE.Color('#f4f4f2')};}return c.pal;}
-  update(dt){if(!this.paused){this.sim.step(dt);this.tRot+=dt;this.tFree+=dt;
+  // The traffic thinks some 22 times a second, not on every picture, and is drawn moving evenly from one place to the next in between (2026-12-27, the lag: 300 drivers deciding was the
+  // dearest thing in a downtown picture). c.x, c.z, c.yaw are always where a car is seen; a car somebody else moved (a crash) stays where they put it.
+  drive(dt){const S=this.sim;this.lag=(this.lag||0)+dt;
+    if(this.lag>=SIM_DT){for(const c of S.cars){const w=c._w;if(w&&w.on&&c.x===w.x&&c.z===w.z){c.x=w.bx;c.z=w.bz;c.yaw=w.byaw;}}   // back to their real places, then a step
+      for(const c of S.cars){const w=c._w||(c._w={on:false});if(!w.on||w.x===undefined){w.x=c.x;w.z=c.z;w.yaw=c.yaw;}w.ax=w.x;w.az=w.z;w.ayaw=w.yaw;}
+      S.step(this.lag);this.span=this.lag;this.lag=0;
+      for(const c of S.cars){const w=c._w||(c._w={});w.bx=c.x;w.bz=c.z;w.byaw=c.yaw;w.on=w.ax!==undefined&&Math.abs(w.bx-w.ax)+Math.abs(w.bz-w.az)<6;}}
+    const k=Math.min(1,(this.lag+dt)/(this.span||SIM_DT));   // full way there just before the next step
+    for(const c of S.cars){const w=c._w;if(!w||!w.on)continue;if(this.lag&&(c.x!==w.x||c.z!==w.z)){w.on=false;w.x=undefined;continue;}
+      const t=Math.atan2(Math.sin(w.byaw-w.ayaw),Math.cos(w.byaw-w.ayaw));c.x=w.x=w.ax+(w.bx-w.ax)*k;c.z=w.z=w.az+(w.bz-w.az)*k;c.yaw=w.yaw=w.ayaw+t*k;}}
+  update(dt){if(!this.paused){if(dt)this.drive(dt);this.tRot+=dt;this.tFree+=dt;
       if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
-    const cam=this.cam,all=this.cars;const by=new Map();if(this.wrecks)this.wrecks.update(all.filter(c=>c.m&&this.types[c.type]),cam,this.nightK,(this.sim.time*1.6)%1<.5);
-    for(const c of all){if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,groundY(c.x,c.z)+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);
+    const cam=this.cam,all=this.cars;const by=this._by||(this._by=new Map()),tmp=this._tmp||(this._tmp=[]);for(const L of by.values())L.length=0;   // the lists are kept from picture to picture (2026-12-27, the hitches)
+    if(this.wrecks){tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if(c.dmg&&c.near&&c.m&&this.types[c.type])tmp.push(c);}this.wrecks.update(tmp,cam,this.nightK,(this.sim.time*1.6)%1<.5);}
+    for(let i=0;i<all.length;i++){const c=all[i],far=!c.wreckOn&&c.m&&this.frustum;if(far){c.shown=this.shows(c.x,c.z,cam);if(!c.shown||!this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,(c.gy||0)+1,c.z),CAR_VIEW_R+2))){   // out of the picture: nothing more to work out
+        c.vis=false;const T=this.types[c.type]||(this.types[c.type]={});if(!T.farP)this.build(c.type,'far');if(cam&&c.near)c.near=Math.hypot(c.x-cam[0],c.z-cam[1])<VNEAR+VHYST;c.ghost=!c.shown||!(T.near||T.far);continue;}}
+      if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,(c.gy=groundY(c.x,c.z))+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
       c.shown=this.shows(c.x,c.z,cam);c.vis=c.shown&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
       if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');c.wee=dd>(c.wee?VTINY-6:VTINY);}
       {const T=this.types[c.type];c.ghost=!c.shown||!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
-    this.glow.update(all.filter(c=>c.vis&&!c.wreckOn&&!c.ghost),cam,this.nightK,c=>this.size(c),t=>this.types[t]&&this.types[t].lens,(this.sim.time*1.6)%1<.5);
-    for(const [t,d] of Object.entries(this.types)){const mine=by.get(t)||[],nearOk=!!d.near;
-      for(const [kind,list0] of [['near',nearOk?mine.filter(c=>c.near):[]],['far',mine.filter(c=>!(nearOk&&c.near)&&!(d.tiny&&c.wee))],['tiny',mine.filter(c=>c.wee&&!(nearOk&&c.near))]]){const ms=d[kind];if(!ms)continue;const list1=list0.slice(0,this.cap),bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
-        for(const m of ms){const list=m.userData.rider?bare:list1;const key=m.userData.paint,L=m.userData.local;m.count=list.length;
+    tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if(c.vis&&!c.wreckOn&&!c.ghost)tmp.push(c);}
+    this.glow.update(tmp,cam,this.nightK,c=>this.size(c),t=>this.types[t]&&this.types[t].lens,(this.sim.time*1.6)%1<.5);
+    for(const t in this.types){const d=this.types[t],mine=by.get(t)||NONE,nearOk=!!d.near,S=d.sets||(d.sets={near:[],far:[],tiny:[]}),cap=this.cap;S.near.length=S.far.length=S.tiny.length=0;
+      for(let i=0;i<mine.length;i++){const c=mine[i];if(nearOk&&c.near){if(S.near.length<cap)S.near.push(c);continue;}if(!(d.tiny&&c.wee)&&S.far.length<cap)S.far.push(c);if(c.wee&&S.tiny.length<cap)S.tiny.push(c);}
+      for(let q=0;q<3;q++){const kind=SHOWN3[q],ms=d[kind];if(!ms)continue;const list1=S[kind],bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
+        for(let w=0;w<ms.length;w++){const m=ms[w],list=m.userData.rider?bare:list1;if(!list.length&&!m.count&&!m.visible)continue;const key=m.userData.paint,L=m.userData.local;m.count=list.length;
           if(key==='brake'||key==='headlamp'){const nt=this.nightK,blink=(this.sim.time*1.6)%1<.5,lv=key==='brake'?c=>GLOW.setScalar(c.brake||(c.hazard&&blink)?1:.06+nt*.3):()=>GLOW.setScalar(.02+nt*.9);
             list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));m.setColorAt(i,lv(c));});}
           else list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));const P=this.pal(c);m.setColorAt(i,key&&P[key]?P[key]:WHITE_C);});

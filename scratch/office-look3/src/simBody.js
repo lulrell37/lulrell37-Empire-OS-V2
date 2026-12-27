@@ -9,7 +9,7 @@ import {ready} from './simTex.js';
 import {CLIP,RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
 import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
 import {shapeRoot} from './simShape.js';
-import {human} from './human.js';import {dressed} from './simLook.js';
+import {human,slow,tempo} from './human.js';import {Stance} from './stance.js';import {dressed} from './simLook.js';
 
 const isHair=n=>/^hair_/i.test(n),isBrow=n=>/^eyebrows_/i.test(n),isEyes=n=>/^eyes_/i.test(n);
 const isCloth=n=>/^clothes_/i.test(n);
@@ -101,9 +101,9 @@ export const needs=spec=>[...new Set([spec.base,spec.face,spec.hair!=='none'?spe
 // how high the clips carry the hips (the library's own skeleton)
 const hipOf=anims=>{const A=anims||[],c=A.find(a=>/(^|\|)Idle_Loop$/.test(a.name))||A.find(a=>/(^|\|)(Sword_)?Idle$/.test(a.name)),t=c&&c.tracks.find(t=>/pelvis\.position/.test(t.name));if(!t)return .9;const v=t.values;return Math.max(Math.abs(v[0]),Math.abs(v[1]),Math.abs(v[2]));};
 export class SimBody extends RiggedBody{
-  constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.spec=s;}
+  constructor(spec,anims,opts={}){const s=normalizeSpec(spec);super(s.base,anims,opts);this.opts0=opts;this.spec=s;}
   // one of the new people (human.js): their own skeleton, skin and clothes, and the soft parts that follow through
-  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1});await ready(h.root);const m=this._wrap(h.root);m.human=h;const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
+  async _loadHuman(lod){const h=await human({...dressed(this.spec.look,this.spec.shape,this.outfit),adult:!this.spec.child},{detail:lod?0:1,gentle:!!this.opts0.gentle});await ready(h.root);const m=this._wrap(h.root);m.human=h;if(this.opts0.gentle||tempo.easy)await slow(new Stance(h,0).measureG());const p0=this._refHip||(this._refHip=hipOf(this.anims)),pel=h.B.pelvis,up=m.mixer.update.bind(m.mixer),raw=pel.position.clone().multiplyScalar(p0/h.hip);
     // the clip's own hips are kept apart: a mixer leaves the bone alone while its value stands still, so the last scaled place must never be scaled again (2026-12-26: he rose off the ground in a fight)
     m.mixer.update=dt=>{pel.position.copy(raw);const r=up(dt);raw.copy(pel.position);pel.position.multiplyScalar(h.hip/p0);return r;};return m;}
   _tick(m,dt){super._tick(m,dt);if(m.human){this._feet(m,dt);m.human.tick(dt);}}

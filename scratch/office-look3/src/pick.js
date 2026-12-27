@@ -18,13 +18,18 @@ export function boxOf(it, floorY = 0) {
 // The nearest interactable whose box the ray passes through, or null. floorOf(it) gives that item's floor height. A box only
 // counts when the ray reaches it before the floor (so a box behind the camera's floor hit, or under the floor, never wins).
 export function pickByRay(ray, items, floorOf = () => 0, maxT = Infinity, res = null) {
-  let best = null, bt = maxT; const v = new THREE.Vector3();
+  let best = null, bt = maxT, far = 0; const v = new THREE.Vector3();
   for (const it of items) { const fy = floorOf(it);
     // it.boxes: a thing one box can't follow (a flight of stairs is a row of boxes, one per few treads)
     for (const bx of it.boxes || [it.box]) { const b = boxOf(bx ? { box: bx } : it, fy); const p = ray.intersectBox(b, v); if (!p) continue;
-      const t = p.distanceTo(ray.origin); if (t < bt) { bt = t; best = it; } } }
-  if (res) res.t = best ? bt : Infinity; return best;
+      const t = p.distanceTo(ray.origin); if (t < bt) { bt = t; best = it; far = b.containsPoint(ray.origin) ? Infinity : leaves(ray, b); } } }
+  if (res) { res.t = best ? bt : Infinity; res.far = best ? far : Infinity; } return best;
 }
+// how far along the ray it comes out of a box again
+function leaves(ray, b) { let t = Infinity; for (const k of ['x', 'y', 'z']) { const d = ray.direction[k]; if (Math.abs(d) > 1e-9) t = Math.min(t, ((d > 0 ? b.max[k] : b.min[k]) - ray.origin[k]) / d); } return t; }
+// Somebody in front of a thing, or inside its box, gets the tap: a doorway's box reaches out over the pavement, a booth's takes in everyone sitting at the table, and a tap on the
+// people waiting at the clubs' doors walked him inside (owner, 2026-12-27). With the view itself inside the box, whoever is tapped comes first. Only somebody on the far side doesn't.
+export const personWins = (who, item, isPerson = true) => who.t < Infinity && who.t <= (isPerson ? item.far ?? item.t : item.t);
 // Same for people: a standing body is a box ~0.9 m wide and `h` tall around (x, y, z). Used for the walking residents and
 // anyone else whose skinned mesh can't be picked directly (a skinned mesh's bounds are its bind pose, not where it walks).
 export function pickPeople(ray, list, { r = .45, h = 1.9 } = {}, res = null) {

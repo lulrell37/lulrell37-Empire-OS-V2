@@ -214,7 +214,7 @@ export class Traffic{
     for(const c of this.cars)if(c.path){let a=inJunction.get(c.path.node);if(!a)inJunction.set(c.path.node,a=[]);a.push(c);}
     const leaderIn=(k,p)=>{const a=tracks.get(k);if(!a)return null;for(const q of a)if(q.p>p+.01)return q;return null;};
     const askers=this.askers||(this.askers=[]);askers.length=0;for(const c of this.cars)if(c.ask&&!c.path&&c.ask.e===c.e)askers.push(c);
-    const OB=this._ob||(this._ob=[]);let nOb=0;let me=null;const ob=(gap,vl,why,who)=>{if(me&&(why==='lead'&&who&&!who.siren||why==='box'))return;const o=OB[nOb]||(OB[nOb]=[0,0,'',null]);nOb++;o[0]=gap;o[1]=vl;o[2]=why;o[3]=who||null;};
+    this.packNear();const NBL=this._nb||(this._nb=[]),NPL=this._np||(this._np=[]);const OB=this._ob||(this._ob=[]);let nOb=0;let me=null;const ob=(gap,vl,why,who)=>{if(me&&(why==='lead'&&who&&!who.siren||why==='box'))return;const o=OB[nOb]||(OB[nOb]=[0,0,'',null]);nOb++;o[0]=gap;o[1]=vl;o[2]=why;o[3]=who||null;};
     this.giveWay(dt,leaderIn);
     for(const c of this.cars){nOb=0;me=c.siren&&Math.abs(c.mid||0)>.75*(c.midTo||9)?c:null;let p,vmax;
       if(c.path){const to=c.path.to;p=this.startS(to.e,to.dir)*to.dir-(c.path.L-c.path.u);const L=leaderIn(this.key(to.e,to.dir,to.lane),p);
@@ -264,19 +264,20 @@ export class Traffic{
       // a driver who just hit someone (health.js) stops where he is, hazards on, for hitStop seconds
       if(c.hitStop>0){c.hitStop-=dt;ob(.05,0,'hit');c.hazard=true;if(c.hitStop<=0&&c.kind!=='delivery')c.hazard=false;}
       // someone stuck behind his standing car wants to come over into this lane: the next driver who can stop gently holds back for him
-      if(!c.path)for(const q of this.askers){const k=q.ask;if(!k||q===c||k.e!==c.e||k.dir!==c.dir||k.lane!==c.lane)continue;const g=q.s*q.dir-q.len/2-.5-p-c.len/2;
+      if(!c.path)for(let i=0;i<askers.length;i++){const q=askers[i],k=q.ask;if(!k||q===c||k.e!==c.e||k.dir!==c.dir||k.lane!==c.lane)continue;const g=q.s*q.dir-q.len/2-.5-p-c.len/2;
         if(g>.5&&g<40&&(c.v<1||g>c.v*c.v/6))ob(g+IDM.s0*.6,0,'letin');}
       if(c.ask&&(c.roundTo||c.round)&&!c.path){const L=leaderIn(this.key(c.ask.e,c.ask.dir,c.ask.lane),p);if(L&&L.c!==c)ob(L.p-p-(L.c.len+c.len)/2,L.c.v,'lead',L.c);}   // and he minds the car in front over there
       // him, his car
-      for(const b of this.blockers){if(b.car){if(Math.abs(b.x-c.x)>46||Math.abs(b.z-c.z)>46)continue;const m=this.seen(c,b);   // his car: its real place and size
+      const NB=this.nearBlocks(c.x,c.z,NBL),NP=this.nearPeds(c.x,c.z,NPL);
+      for(let i=0;i<NB.length;i++){const b=NB[i];if(b.car){if(Math.abs(b.x-c.x)>46||Math.abs(b.z-c.z)>46)continue;const m=this.seen(c,b);   // his car: its real place and size
           if(m.f>0&&m.f<45&&Math.abs(m.l-(c.round||0)+(c.shift||0))<m.ext+this.halfW(c)+.1)ob(m.f-c.len/2-m.hl-(b.still&&!c.roundTo?3.5:-.9),0,'blocker');continue;}
         const dx=b.x-c.x,dz=b.z-c.z,f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
         // someone on foot (walk): seen from the kerb edge, not only once dead ahead, and stopped for a body-length short (owner,
         // 2026-12-18: dense traffic was knocking him down at junctions he crossed)
         const side=(b.r||1)+(b.walk?2.1:1.1);if(f>0&&f<40&&Math.abs(l)<side)ob(f-c.len/2-(b.r||1)-(b.walk?1.5:0),0,'blocker');}
-      this.goRound(c,dt);
+      this.goRound(c,dt,NB);
       // people on foot in the lane ahead (the crowd crossing): stop well short of them
-      for(const b of this.peds){const dx=b.x-c.x,dz=b.z-c.z;if(dx*dx+dz*dz>900)continue;const f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
+      for(let i=0;i<NP.length;i++){const b=NP[i],dx=b.x-c.x,dz=b.z-c.z,f=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw),l=dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw);
         if(f>0&&f<28&&Math.abs(l)<1.5)ob(f-c.len/2-1.4,0,'ped');}
       // IDM
       const v=c.v,v0=Math.max(.5,c.roundTo||c.round?Math.min(vmax,4.5):vmax),T=c.T;let acc=IDM.a*(1-Math.pow(v/v0,4));
@@ -319,8 +320,14 @@ export class Traffic{
   halfW(c){return this.hwOf?this.hwOf(c):c.kind==='bus'?1.28:c.len>7?1.2:c.len>5?1.02:.95;}
   // a car left standing in the lane (his): after a few seconds the driver checks nobody is coming and eases round it, by as much as it
   // takes from where it really stands, on the right if there's room by the kerb, else on the left
-  goRound(c,dt){const w=this.halfW(c);let b=null,k=null;const mid=c.roundTo||Math.abs(c.round||0)>.3;   // mid-pass: finish it, whatever he does
-    if(!c.path)for(const q of this.blockers){if(!q.car||!(q.still||mid)||Math.abs(q.x-c.x)>24||Math.abs(q.z-c.z)>24)continue;const m=this.seen(c,q);
+  // Who is anywhere near this car, found by small loops of their own over plain numbers. Asked of every person and every standing thing for every car inside step(), it was a quarter of all the
+  // throwaway memory in the game, and each clean-up of that is a hitch (2026-12-27). Only who can't matter is left out: the tests on the ones it gives back are the same as ever.
+  packNear(){const P=this.peds,B=this.blockers;if(!this._pp||this._pp.length<P.length*2)this._pp=new Float64Array(P.length*2+64);if(!this._bp||this._bp.length<B.length*3)this._bp=new Float64Array(B.length*3+48);
+    const p=this._pp,q=this._bp;for(let i=0;i<P.length;i++){p[i*2]=P[i].x;p[i*2+1]=P[i].z;}for(let i=0;i<B.length;i++){const b=B[i];q[i*3]=b.x;q[i*3+1]=b.z;q[i*3+2]=b.car?46:40+(b.r||1)+(b.walk?2.1:1.1);}}
+  nearPeds(x,z,out){const p=this._pp,n=this.peds.length;let k=0;for(let i=0;i<n;i++){const dx=p[i*2]-x,dz=p[i*2+1]-z;if(dx*dx+dz*dz<=900)out[k++]=this.peds[i];}out.length=k;return out;}
+  nearBlocks(x,z,out){const q=this._bp,n=this.blockers.length;let k=0;for(let i=0;i<n;i++){const r=q[i*3+2],dx=q[i*3]-x,dz=q[i*3+1]-z;if(dx<=r&&dx>=-r&&dz<=r&&dz>=-r)out[k++]=this.blockers[i];}out.length=k;return out;}
+  goRound(c,dt,near=this.blockers){const w=this.halfW(c);let b=null,k=null;const mid=c.roundTo||Math.abs(c.round||0)>.3;   // mid-pass: finish it, whatever he does
+    if(!c.path)for(let i=0;i<near.length;i++){const q=near[i];if(!q.car||!(q.still||mid)||Math.abs(q.x-c.x)>24||Math.abs(q.z-c.z)>24)continue;const m=this.seen(c,q);
         if(m.f>-(c.len/2+m.hl+1)&&m.f<c.len/2+m.hl+10&&(c.roundTo||Math.abs(m.l-(c.round||0)+(c.shift||0))<m.ext+w+.1)){b=q;k=m;break;}}
     const was=c.round||0;
     if(!b){c.waitT=0;c.roundTo=0;if(Math.abs(was)<.7||c.path)c.ask=null;   // still half over there: they go on holding back until he's home

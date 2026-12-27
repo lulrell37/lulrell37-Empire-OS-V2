@@ -33,7 +33,7 @@ c*=(.72+.38*b);c*=.42+.58*led;gl_FragColor=vec4(c*on*1.5+.004,1.);
     const U=[];L.push(...seated(f0.items,X,Z,y,{fill:.62,seed:11,keep}));U.push(...seated(f1.items,X,Z,y1,{fill:.5,seed:23}));
     const round=(items,yy,k,L)=>items.filter(t=>t.key==='agPost').forEach((t,i)=>{for(let q=0;q<3;q++){if(R(i+k,q+20)<.34||(k===0&&t.x>10&&t.z>4&&q===0))continue;const a=q*2.09+R(i+k,30+q)*.7+(k?1.2:0),x=t.x+.62*Math.sin(a),z=t.z+.62*Math.cos(a);L.push({x:X(x),y:yy,z:Z(z),yaw:a+Math.PI,do:'stand'});}});round(f0.items,y,0,L);round(f1.items,y1,50,U);
     for(const x of [-8.8,-5.6,-4.9,3.8,9.1])U.push({x:X(x),y:y1,z:Z(3.75),yaw:Math.PI,do:R(Math.round(x*7),3)<.4?'dance':'stand'});
-    this.crowd=new Guests(g,this.h.anims,L,5);this.above=new Guests(g,this.h.anims,U,31);this.on={home,X,Z,y,g,sun,cones,pool};this.show(0);return dt=>this.show(dt);}
+    this.crowd=new Guests(g,this.h.anims,L,5,'glowIn');this.above=new Guests(g,this.h.anims,U,31,'glowUp');this.on={home,X,Z,y,g,sun,cones,pool};this.show(0);return dt=>this.show(dt);}
   close(){for(const c of [this.crowd,this.above])if(c)c.close();this.crowd=this.above=null;const o=this.on;this.on=null;if(o){o.g.removeFromParent();o.sun.material.dispose();}}
   show(dt){const o=this.on;if(!o)return;if(!o.g.parent)return this.close();this.t+=Math.min(dt,.1);CLOCK.value=this.t;const t=this.t,up=glowIsOpen(this.h.hour()),beat=(t*this.bpm/60)%1,b=Math.pow(1-beat,2.2),[fx,fz]=GLOWIN.floor;
     const u=o.sun.material.uniforms;u.t.value=t;u.b.value=up?b:0;u.on.value=up?1:.10;

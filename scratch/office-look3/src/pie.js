@@ -16,7 +16,7 @@ const CSS = `
   background:linear-gradient(180deg,rgba(28,34,48,.94),rgba(14,18,27,.94));border:1px solid rgba(255,255,255,.12);border-bottom:2px solid var(--ac,#f2c94c);color:#f2f5f9;
   font:700 13px/1.25 system-ui,-apple-system,sans-serif;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;
   box-shadow:0 8px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);cursor:pointer;animation:piein .2s cubic-bezier(.2,.8,.2,1) both;white-space:normal;
-  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:filter .12s,border-color .12s}
+  transition:filter .12s,border-color .12s}
 #pie .pb.sub::after{content:'›';position:absolute;right:8px;top:50%;margin-top:-9px;font-size:15px;line-height:18px;color:var(--ac,#f2c94c);opacity:.9}
 #pie .pb.sub{padding-right:20px}
 #pie .pb small{display:block;font-weight:600;font-size:10.5px;opacity:.7;margin-top:2px;font-variant-numeric:tabular-nums}

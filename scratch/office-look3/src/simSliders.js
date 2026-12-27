@@ -1,4 +1,4 @@
-// Every slider in Create-A-Sim, by the part of the body it shapes, in plain words (shapeKit.js holds the shapes). '*' = left and right together (or apart when the sides are unlinked);
+// Every slider in Create-A-Sim, by the part of the body it shapes, in plain words (shapeKit.js holds the shapes). '*' = left and right, always together;
 // '%' = the man's or the woman's own. No three.js (test-sim-look.mjs checks that every shape named here exists).
 const L=s=>s.trim().split(/\s*;\s*/).map(q=>{const i=q.indexOf('=');return[q.slice(0,i).trim(),q.slice(i+1).trim()];});
 export const BODY=[
@@ -26,7 +26,6 @@ export const FACE=[
   {id:'jaw',name:'Jaw and chin',cam:'head',S:L('chin/chin-width=Chin width;chin/chin-height=Chin length;chin/chin-prominent=Chin forward;chin/chin-bones=Jaw corners;chin/chin-jaw-drop=Jaw line;chin/chin-prognathism=Jaw forward;chin/chin-flat=Flat chin;chin/chin-triangle=Pointed chin;chin/chin-cleft=Cleft;neck/neck-double=Under the chin')},
   {id:'ears',name:'Ears',cam:'head',yaw:-1.1,S:L('ears/*-ear-scale=Size;ears/*-ear-wing=Stick out;ears/*-ear-lobe=Lobes;ears/*-ear-shape-pointed=Pointed;ears/*-ear-shape-round=Round;ears/*-ear-flap=Fold;ears/*-ear-rot=Turn;ears/*-ear-trans-y=Height;ears/*-ear-scale-vert=Length;ears/*-ear-scale-depth=Width')},
   {id:'heritage',name:'Features and age',cam:'head',S:L('%:african=African features;%:asian=Asian features;%:caucasian=European features;%:age=Age')},
-  {id:'uneven',name:'Uneven',cam:'face',S:L('asym/asym-eye-1-l=One eye higher;asym/asym-eye-7-l=One eye smaller;asym/asym-brown-1-l=One brow higher;asym/asym-nose-1-l=Nose to one side;asym/asym-nose-3-l=Bent nose;asym/asym-mouth-1-l=Crooked mouth;asym/asym-jaw-1-l=Jaw to one side;asym/asym-cheek-1-l=One cheek fuller;asym/asym-ear-1-l=One ear higher')},
 ];
 export const forSex=(P,sex)=>P.filter(p=>!(p.f&&sex!=='f')&&!(p.m&&sex!=='m'));
 export const keysOf=(k,sex,side)=>{k=k.replace('%',sex);return k.includes('/*-')?(side?[k.replace('/*-','/'+side+'-')]:[k.replace('/*-','/l-'),k.replace('/*-','/r-')]):[k];};
@@ -42,4 +41,4 @@ export const BUILDS={
 };
 export function buildShape(name,sex){const o={};for(const [k,v] of Object.entries(BUILDS[name][sex==='m'?0:1]))for(const q of keysOf(k,sex))o[q]=v;return o;}
 // a face nobody has seen before: small moves of many shapes, both sides alike
-export function randomFace(kit,sex,rand=Math.random,much=.55){const o={};for(const p of FACE){if(p.id==='uneven')continue;for(const [k] of p.S){if(k==='%:age'||rand()<.35)continue;const K=keysOf(k,sex),[lo,hi]=kit.range(K[0]);const g=(rand()+rand()+rand())/1.5-1,v=k[0]==='%'?Math.max(0,g)*1.1*hi:g*much*(g<0?-Math.max(lo,-1):Math.min(hi,1));if(Math.abs(v)<.03)continue;for(const q of K)o[q]=v;}}return o;}
+export function randomFace(kit,sex,rand=Math.random,much=.55){const o={};for(const p of FACE){for(const [k] of p.S){if(k==='%:age'||rand()<.35)continue;const K=keysOf(k,sex),[lo,hi]=kit.range(K[0]);const g=(rand()+rand()+rand())/1.5-1,v=k[0]==='%'?Math.max(0,g)*1.1*hi:g*much*(g<0?-Math.max(lo,-1):Math.min(hi,1));if(Math.abs(v)<.03)continue;for(const q of K)o[q]=v;}}return o;}

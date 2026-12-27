@@ -2,7 +2,7 @@
 // clubs had four performers and two staff in them). The light bodies of the street crowd (crowdFar.js) baked once in the poses of a night out: one
 // draw a body, no skeletons, so sixty guests cost less than two of the full people. Nobody here is anybody he knows; staff and performers are full people.
 import * as THREE from 'three';
-import {bake} from './crowdFar.js';
+import {bake} from './crowdFar.js';import {person,join,part} from './clubFolk.js';
 const CLIPS=()=>[{k:'dance',n:28,pose:{moving:false,emote:'dance'}},{k:'cheer',n:16,pose:{moving:false,act:'cheer',actN:1},pre:1},{k:'talk',n:14,pose:{moving:false,talk:true},max:7},{k:'drink',n:14,pose:{moving:false,act:'drink',actN:2},pre:8},
   {k:'sit',n:6,pose:{moving:false,sit:true},pre:90,max:4},{k:'sittalk',n:14,pose:{moving:false,sit:true,sitAct:'sittalk',actN:3},max:7},{k:'drinksit',n:14,pose:{moving:false,sit:true,sitAct:'drinksit',actN:4}}];
 const MIX={dance:['dance','dance','dance','cheer'],stand:['talk','drink','talk'],sit:['sittalk','drinksit','sit','sittalk'],watch:['sit','drinksit','sit']};
@@ -20,17 +20,19 @@ const kind=(id,anims)=>{if(!baked.has(id))baked.set(id,(async()=>{const C=CLIPS(
     s.fragmentShader='varying vec3 vTint;varying float vHas;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vHas>.5){float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=vTint*(.55+.9*g);}');};m.customProgramCacheKey=()=>'guests';return k;})());return baked.get(id);};
 export class Guests{
   // list: [{x,y,z,yaw,do:'dance'|'stand'|'sit'|'watch',g:'f'|'m'?}]; places already in the world's metres
-  constructor(parent,anims,list,seed=7){const R=rnd(seed);this.R=R;this.t=0;this.parts=[];this.n=list.length;this.up=true;this.group=new THREE.Group();this.group.name='guests';this.group.userData.noMerge=true;parent.add(this.group);
-    const by={};list.forEach((p,i)=>{const f=p.g?p.g==='f':R()<.52,L=f?G:W,id=L[Math.floor(R()*L.length)];(by[id]||(by[id]=[])).push({...p,s:.96+R()*.07,a:0,left:R()*6,ph:R(),rate:p.do==='dance'?.92+R()*.18:.8+R()*.4,top:new THREE.Color(TOP[Math.floor(R()*TOP.length)]),low:new THREE.Color(LOW[Math.floor(R()*LOW.length)])});});
+  constructor(parent,anims,list,seed=7,place=null){const R=rnd(seed);this.R=R;this.t=0;this.parts=[];this.n=list.length;this.up=true;this.group=new THREE.Group();this.group.name='guests';this.group.userData.noMerge=true;parent.add(this.group);
+    const by={};list.forEach((p,i)=>{const f=p.g?p.g==='f':R()<.52,L=f?G:W,id=L[Math.floor(R()*L.length)];(by[id]||(by[id]=[])).push({...p,k:i,s:.96+R()*.07,a:0,left:R()*6,ph:R(),rate:p.do==='dance'?.92+R()*.18:.8+R()*.4,top:new THREE.Color(TOP[Math.floor(R()*TOP.length)]),low:new THREE.Color(LOW[Math.floor(R()*LOW.length)])});});
+    // place: they are people he can talk to (clubFolk.js)
+    this.folk=[];if(place){this.mode=/In$|Up$/.test(place)?'home':'city';for(const id in by)for(const p of by[id]){p.id=id;p.man=W.includes(id);}Object.values(by).flat().sort((a,b)=>a.k-b.k).forEach(p=>this.folk.push(p.who=person(p,place,p.k)));join(this);}
     this.ready=!anims?Promise.resolve(this):Promise.all(Object.entries(by).map(async([id,L])=>{try{const k=await kind(id,anims);if(!this.dead)this.stand(k,L);}catch(e){console.warn('guests failed',id,e&&e.message);}})).then(()=>this);}
   stand(k,L){const n=L.length,g=k.geo.clone(),A=(s)=>new THREE.InstancedBufferAttribute(new Float32Array(n*s),s),aA=A(4),aB=A(4),aT=A(3),aL=A(3);g.setAttribute('aA',aA);g.setAttribute('aB',aB);g.setAttribute('aTop',aT);g.setAttribute('aLow',aL);
     const m=new THREE.InstancedMesh(g,k.mat,n);m.frustumCulled=false;m.receiveShadow=true;m.userData.noMerge=true;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0);
-    L.forEach((p,i)=>{M.compose(new THREE.Vector3(p.x,p.y,p.z),Q.setFromAxisAngle(Y,p.yaw),new THREE.Vector3(p.s,p.s,p.s));m.setMatrixAt(i,M);aT.setXYZ(i,p.top.r,p.top.g,p.top.b);aL.setXYZ(i,p.low.r,p.low.g,p.low.b);p.clip=p.old=k.of[this.pick(p)];p.w=1;});
+    L.forEach((p,i)=>{M.compose(new THREE.Vector3(p.x,p.y,p.z),Q.setFromAxisAngle(Y,p.yaw),new THREE.Vector3(p.s,p.s,p.s));m.setMatrixAt(i,M);if(p.who){p.who.put=()=>{const n=p.who.hidden?0:p.s;M.compose(new THREE.Vector3(p.x,p.y,p.z),Q.setFromAxisAngle(Y,p.who.yaw),new THREE.Vector3(n,n,n));m.setMatrixAt(i,M);m.instanceMatrix.needsUpdate=true;};}aT.setXYZ(i,p.top.r,p.top.g,p.top.b);aL.setXYZ(i,p.low.r,p.low.g,p.low.b);p.clip=p.old=k.of[this.pick(p)];p.w=1;});
     this.group.add(m);this.parts.push({k,L,m,aA,aB});this.tick(0);}
   pick(p){const S=MIX[p.do]||MIX.stand;return S[Math.floor(this.R()*S.length)];}
-  tick(dt){dt=Math.min(dt,.1);if(this.group.visible!==this.up)this.group.visible=this.up;if(!this.up)return;for(const {k,L,aA,aB} of this.parts){L.forEach((p,i)=>{p.left-=dt;if(p.left<0){p.left=5+this.R()*11;const c=k.of[this.pick(p)];if(c!==p.clip){p.old=p.clip;p.op=p.ph;p.clip=c;p.w=0;if(c===k.of.cheer)p.left=c.dur/p.rate;}}
+  tick(dt){dt=Math.min(dt,.1);if(this.group.visible!==this.up)this.group.visible=this.up;if(!this.up)return;for(const w of this.folk){if(w.talking>0)w.talking-=dt;else if(w.yaw!==w.yaw0&&!w.hidden){w.yaw=w.yaw0;w.hp=100;w.ko=false;w.downT=0;}}for(const {k,L,aA,aB} of this.parts){L.forEach((p,i)=>{p.left-=dt;if(p.left<0){p.left=5+this.R()*11;const c=k.of[this.pick(p)];if(c!==p.clip){p.old=p.clip;p.op=p.ph;p.clip=c;p.w=0;if(c===k.of.cheer)p.left=c.dur/p.rate;}}
       p.w=Math.min(1,p.w+dt*3);p.ph=(p.ph+dt*p.rate/p.clip.dur)%1;p.op=((p.op??p.ph)+dt*p.rate/p.old.dur)%1;aA.setXYZW(i,p.clip.row,p.clip.n,p.ph,p.w*p.w*(3-2*p.w));aB.setXYZW(i,p.old.row,p.old.n,p.op,0);});aA.needsUpdate=aB.needsUpdate=true;}}
-  close(){this.dead=true;this.group.removeFromParent();for(const p of this.parts){p.m.geometry.dispose();p.m.dispose();}this.parts=[];}
+  close(){this.dead=true;part(this);this.group.removeFromParent();for(const p of this.parts){p.m.geometry.dispose();p.m.dispose();}this.parts=[];}
 }
 // where people sit on each piece of furniture, in its own metres (its front is +z): [x, z, height of the seat's floor, yaw]
 const nest=[8,52,90,128,172].map(d=>{const a=d*Math.PI/180;return [1.02*Math.cos(a),-1.02*Math.sin(a),.32,Math.atan2(-Math.cos(a),Math.sin(a))];});

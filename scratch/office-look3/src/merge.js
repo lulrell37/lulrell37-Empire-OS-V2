@@ -7,7 +7,10 @@
 import * as THREE from 'three';
 
 const M=new THREE.Matrix4();
-const shown=(o)=>{for(let p=o;p;p=p.parent){if(!p.visible)return false;if(p.isScene)return true;}return false;};   // taken out of the scene = not shown
+const KEEP=25,PARTS=6;let now=1;   // seconds of play
+let ask=0;   // is everything above it shown: worked out once per parent per picture, not once per piece
+const up=p=>{if(!p)return false;if(p.isScene)return p.visible;if(p._askT===ask)return p._askV;p._askT=ask;return p._askV=p.visible&&up(p.parent);};
+const shown=(o)=>o.visible&&(o.isScene||up(o.parent));   // taken out of the scene = not shown
 const attrs=(g)=>Object.keys(g.attributes).filter(k=>!g.attributes[k].isInstancedBufferAttribute);
 const layout=(g)=>attrs(g).sort().map(k=>{const a=g.attributes[k];return k+a.itemSize+(k.startsWith('uv')?'f':(a.array||a.data.array).constructor.name+(a.normalized?'n':''));}).join();
 // some models keep their texture coordinates as 16-bit fractions, most as floats: one batch needs one kind
@@ -119,18 +122,21 @@ const white=(m)=>{const w=m.clone();w.onBeforeCompile=m.onBeforeCompile;w.custom
 // can be built in the background before the batch is first drawn (Merge.warm)
 export function batchTwin(s){const p=s.isInstancedMesh?null:look(s.material);const m=p?white(s.material):s.instanceColor?tinted(s.material):s.material;
   const t=new THREE.Mesh(s.geometry,m);t.isBatchedMesh=true;t.castShadow=s.castShadow;t.receiveShadow=s.receiveShadow;return t;}
+const EVEN=new Map();   // shapes ready for the next make()
 class Batch{
   constructor(scene,key,like){this.scene=scene;this.key=key;this.src=new Set();this.mesh=null;this.look=!!like.userData.mgP;this.mat=this.look?white(like.material):like.instanceColor?tinted(like.material):like.material;this.cast=like.castShadow;this.recv=like.receiveShadow;}
   // room for everything in it now plus a quarter, so a building coming into range usually fits without starting over
-  drop(){this.end();this.gone=true;for(const s of this.src)this.hold(s);}
+  drop(){this.off=0;this.end();this.gone=true;for(const s of this.src)this.hold(s);}
   hold(s){s.userData.mg={b:this,slots:[],on:0,mv:-1,cv:-1,rv:-1};s.layers.mask=0;}
   make(){this.gone=false;this.makes=(this.makes||0)+1;this.end();const geos=new Set();let n=0,v=0,i=0;for(const s of this.src){n+=need(s);if(!geos.has(s.geometry)){geos.add(s.geometry);v+=verts(s.geometry);i+=idx(s.geometry);}}
     this.geo=new Map();this.free=[];const b=this.mesh=new Many(Math.ceil(n*1.4)+8,v,i,this.mat);b.name='merged-'+(this.mat.name||this.mat.type);b.castShadow=this.cast;b.receiveShadow=this.recv;
     b.matrixAutoUpdate=false;b.userData.areaShared=true;b.visible=false;this.scene.add(b);
-    for(const s of this.src)this.put(s);b.slim();}
+    for(const s of this.src)this.put(s);this.sent=b.v*28+b.i*b.bytes;b.slim();}
+  // the slow part of make(), its shapes put in one form and measured, done beforehand a few milliseconds a picture: what it draws now stays up until then (2026-12-27, the hitches)
+  *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g))continue;const e=even(g);if(!e.boundingSphere)e.computeBoundingSphere();EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
   end(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
   fits(s){const g=s.geometry,b=this.mesh,nw=!this.geo.has(g);return b.n-this.free.length+need(s)<=b.maxN&&!nw;}
-  put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(even(g));this.geo.set(g,id);}
+  put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(EVEN.get(g)||even(g));EVEN.delete(g);this.geo.set(g,id);}
     const u=s.userData.mg={b:this,id,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
   // places for n copies of this piece; false = the batch is full
   room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.on[q]=0;u.slots.push(q);}return true;}
@@ -147,7 +153,9 @@ class Batch{
       if(u.mv!==s.instanceMatrix.version){u.mv=s.instanceMatrix.version;for(let k=0;k<n;k++){s.getMatrixAt(k,M);b.setAt(u.slots[k],s.userData.mgW?M.premultiply(s.matrixWorld):M);}}
       const c=s.instanceColor;if(c&&u.cv!==c.version){u.cv=c.version;for(let k=0;k<n;k++){const a=c.array,o=k*3;b.setTint(u.slots[k],a[o],a[o+1],a[o+2]);}}
       const ro=s.userData.roll;if(ro&&u.rv!==ro.version){u.rv=ro.version;for(let k=0;k<n;k++)b.setRoll(u.slots[k],ro.getX(k),ro.getY(k));}}
-    if(!any){this.drop();return;}   // nothing of it in this area: all its memory goes back
+    // nothing of it shown: not drawn, and after KEEP seconds of that its memory goes back. It used to go back at once: the batch of all far cars (176,000 points) was thrown away
+    // whenever no far car happened to be in view and built and sent again a picture later, a freeze every time he looked away from the traffic and back (2026-12-27, the lag)
+    if(!any){b.visible=false;if(!this.off)this.off=now;else if(now-this.off>KEEP)this.drop();return;}this.off=0;
     // behind the camera (and nothing of it casts a shadow): not drawn, and its pictures aren't loaded until he turns round
     b.visible=!this.warming&&(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}   // warming: its shader is still being built (Merge.warm)
 }
@@ -155,8 +163,10 @@ class Batch{
 // can these pieces be on screen right away? Not while the batch that draws them is still building its shader: a kit that swaps a far model
 // for its near one keeps the far one up until then (2026-12-22: Latveria's cathedral vanished for a moment when he came near it)
 export const batchReady=ms=>ms.every(m=>m.userData.mg?!m.userData.mg.b.warming:m.layers.mask!==0);
+// everything under g, top down, as it is when each is reached
+function* walk(g){const L=[g];while(L.length){const o=L.pop();yield o;for(let i=o.children.length-1;i>=0;i--)L.push(o.children[i]);}}
 export class Merge{
-  constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();}
+  constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();this.todo=new Set();this.row=new Map();this.uid=0;}
   // a piece added to a watched group doesn't draw itself in the meantime: before the next scan (up to a quarter second) it would, and
   // the phone would build a shader for it alone, then another for its batch, each a freeze (owner, 2026-12-19: "still laggy")
   watch(...gs){for(const g of gs)if(g&&!this.groups.includes(g)){this.groups.push(g);const add=g.add.bind(g),me=this;
@@ -175,23 +185,35 @@ export class Merge{
   key(s){const p=s.isInstancedMesh?null:look(s.material);s.userData.mgP=!!p;return [p||s.material.uuid,!!s.instanceColor,s.castShadow,s.receiveShadow,s.userData.areaFixed||'',s.geometry.userData.mgL||(s.geometry.userData.mgL=layout(s.geometry))].join('|');}
   ok(m){return m.isInstancedMesh&&m.geometry.index&&!m.userData.noMerge&&!Array.isArray(m.material)&&!m.customDepthMaterial&&!m.morphTexture&&m.renderOrder===0&&!this.failed.has(m);}
   // look for pieces that have come or gone (4 times a second), then keep every batch in step with its pieces (each frame)
-  tick(dt=.016,cam=null){if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.t<=0){this.scan();this.t=this.new0?.25:.7;}
+  tick(dt=.016,cam=null){ask++;now+=dt;if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.look0){const t0=performance.now();let q;do q=this.look0.next();while(!q.done&&performance.now()-t0<Math.max(2,dt*120));if(q.done){this.look0=null;this.t=this.new0?.25:.7;}}else if(this.t<=0)this.look0=this.scanG();if(this.todo.size)this.build(false,Math.max(3,dt*180));
     for(const b of this.by.values())this.safe(b,()=>b.sync(cam));}
-  scan(){const seen=new Set();for(const g of this.groups)g.traverse(m=>{if(this.ok(m))seen.add(m);});
-    const lots=new Map();for(const g of this.loose)for(const m of this.split(g))this.parts(m);
-    for(const g of this.loose)g.traverse(m=>{if(!this.okLoose(m))return;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;return;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);});   // one whose material was swapped starts again
+  // a batch is sent to the graphics card whole, up to tens of MB; when a block came into range they all went in one picture, a freeze (2026-12-27: 34 MB in one). Now some 4 MB a picture;
+  // until its turn a batch draws what it had. all = behind a loading screen
+  build(all=false,ms=3){let mb=0;const t0=performance.now();for(const b of this.todo){if(!all&&b.src.size&&!b.gone){const p=b.pg||(b.pg=b.prepare());let q;try{do q=p.next();while(!q.done&&performance.now()-t0<ms);}catch(e){q={done:true};}if(!q.done)return;}
+      b.pg=null;this.todo.delete(b);if(!b.src.size||b.gone)continue;this.safe(b,()=>b.make());if(b.mesh)mb+=b.sent;if(!all&&(mb>4e6||performance.now()-t0>ms+1))break;}if(!this.todo.size)EVEN.clear();}
+  // (a slow device, few pictures a second, does more in each: it is through as soon as ever)
+  // the search goes a couple of milliseconds a picture until it is through (every piece of furniture and street kit was looked at in one picture, twice a second; 2026-12-27); scan() = all at once
+  scan(){this.look0=null;for(const _ of this.scanG());}
+  *scanG(){const seen=new Set();let n=0;for(const g of this.groups)for(const m of walk(g)){if(++n%300===0)yield;if(this.ok(m))seen.add(m);}yield;
+    const lots=new Map();for(const g of this.loose){for(const m of this.split(g))this.parts(m);yield;}
+    for(const g of this.loose)for(const m of walk(g)){if(++n%150===0)yield;if(!this.okLoose(m))continue;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;continue;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);}   // one whose material was swapped starts again
     for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
     for(const b of this.by.values())for(const s of b.src)if(!seen.has(s))b.take(s);
     const grow=new Set();this.new0=false;
-    for(const s of seen){if(s.userData.mg)continue;this.new0=true;const key=this.key(s);
-      let b=this.by.get(key);if(!b){this.by.set(key,b=new Batch(this.scene,key,s));
+    for(const s of seen){if(s.userData.mg||!s.parent)continue;this.new0=true;const key=this.key(s);
+      // a batch already on the graphics card stays as it is: a shape it hasn't got goes into a small batch beside it (up to PARTS). Adding one planter used to copy and send all the
+      // planters again, 129 times in a two-block walk (2026-12-27, the lag)
+      const C=this.row.get(key)||[];let b=C.find(q=>q.gone||!q.mesh||grow.has(q)||this.todo.has(q)||q.fits(s));
+      if(!b&&C.length>=PARTS)b=C.reduce((a,q)=>q.mesh.v<a.mesh.v?q:a);
+      if(!b&&C.length){b=new Batch(this.scene,key,s);b.mat=C[0].mat;b.warming=C[0].warming;if(b.warming)(C[0].kin||(C[0].kin=[])).push(b);C.push(b);this.by.set(key+'~'+(++this.uid),b);}
+      if(!b){this.by.set(key,b=new Batch(this.scene,key,s));this.row.set(key,[b]);
         // a material never drawn as a batch before: its shader is built in the background and the batch stays hidden until it's ready
         // (a few frames) instead of the picture freezing while the phone builds it at first sight (owner, 2026-12-19: "still laggy")
-        if(this.warm){const w=this.warm([batchTwin(s)]);if(w){b.warming=true;const done=()=>{b.warming=false;};Promise.resolve(w).then(done,done);}}}
+        if(this.warm){const w=this.warm([batchTwin(s)]);if(w){b.warming=true;const done=()=>{b.warming=false;for(const k of b.kin||[])k.warming=false;};Promise.resolve(w).then(done,done);}}}
       s.updateWorldMatrix(true,false);if(s.isInstancedMesh)s.userData.mgW=!s.matrixWorld.equals(I);
       b.src.add(s);if(b.gone)b.hold(s);else if(b.mesh&&!grow.has(b)&&b.fits(s))this.safe(b,()=>b.put(s));else grow.add(b);}
-    for(const b of grow)this.safe(b,()=>b.make());
-    for(const [k,b] of this.by)if(!b.src.size){b.end();this.by.delete(k);}}
+    for(const b of grow)this.todo.add(b);
+    for(const [k,b] of this.by)if(!b.src.size){b.end();this.by.delete(k);const C=(this.row.get(b.key)||[]).filter(q=>q!==b);if(C.length)this.row.set(b.key,C);else this.row.delete(b.key);}}
   // a batch that can't be made leaves its pieces drawing themselves, and says so
   safe(b,f){try{f();}catch(e){console.warn('merge',b.mat.name,e&&e.message);for(const s of [...b.src]){this.failed.add(s);b.src.delete(s);s.userData.mg=null;s.layers.mask=1;}b.end();}}
   bytes(){const L=[];for(const b of this.by.values())if(b.mesh){const m=b.mesh;let n=m.data.byteLength+(m.geometry.index?m.geometry.index.array.byteLength:0);for(const k in m.geometry.attributes)n+=m.geometry.attributes[k].array.byteLength;L.push([b.mat.name,+(n/1e6).toFixed(1),b.src.size,b.makes]);}return L.sort((x,y)=>y[1]-x[1]);}

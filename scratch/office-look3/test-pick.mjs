@@ -1,6 +1,6 @@
 // node test-pick.mjs : the hit-box maths in src/pick.js, no browser (owner, 2026-12-13: taps on the top of the bed, on people
 // walking by, and the walk into a bathroom on a coarse grid).
-import * as THREE from 'three';import {boxOf,pickByRay,pickPeople,reachNear,routeTo} from './src/pick.js';import {Nav} from './src/util.js';
+import * as THREE from 'three';import {boxOf,pickByRay,pickPeople,personWins,reachNear,routeTo} from './src/pick.js';import {Nav} from './src/util.js';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 // a camera high up and behind, looking down at a point, like the game's
 const rayTo=(x,y,z,from=[0,20,25])=>{const o=new THREE.Vector3(...from);return new THREE.Ray(o,new THREE.Vector3(x,y,z).sub(o).normalize());};
@@ -27,6 +27,11 @@ ok(pickByRay(rayTo(-2.5,0,-3.2),[bed])===null,'a ray to the floor a metre beside
   ok(pickPeople(rayTo(0,1,-1.5,[0,1,30]),L).id==='r1','people: one in front of another gets the tap');
   ok(pickPeople(rayTo(0,1.7,0),[{...L[0],visible:false}])===null,'people: a hidden one is never picked');
   ok(pickPeople(rayTo(0,61.7,0,[0,80,20]),[{x:0,z:0,y:60}])!==null,'people stand at their own height (y)');}
+// a club's doorway (its box reaches 1.7 m out over the pavement) and people round it: in front of the door they get the tap, behind it the door does, and a tap on the bare door is the door's
+{const dr={k:'venue',x:0,z:0,r:3.4,box:[-1.7,0,-1.7,1.7,3.2,1.7]},win=(z,y=1.2)=>{const ray=rayTo(0,y,z,[0,3,9]),A={},B={};pickPeople(ray,[{x:0,z,y:0}],undefined,A);pickByRay(ray,[dr],()=>0,Infinity,B);return personWins(A,B);};
+  ok(win(2.4)&&win(1.2)&&win(.6),'somebody standing in front of a club door gets the tap, inside its box too');ok(!win(-3.2,.4),'somebody on the far side of the door does not');
+  {const booth={k:'use',x:0,z:0,r:2,box:[-1.6,0,-1.2,1.6,1.35,1.2]},ray=rayTo(0,.95,-.7,[0,2.6,6]),A={},B={};pickPeople(ray,[{x:0,z:-.7,y:0,h:1.4}],undefined,A);pickByRay(ray,[booth],()=>0,Infinity,B);ok(personWins(A,B),'somebody sitting in a booth gets the tap, not the table');}
+  {const r=rayTo(-2.5,1.2,1,[.7,1.8,1]),A={},B={};pickPeople(r,[{x:-2.5,z:1,y:0}],undefined,A);pickByRay(r,[dr],()=>0,Infinity,B);ok(personWins(A,B),'the view inside the doorway box, looking along the line: the person gets the tap');}const B={},A={};const r=rayTo(0,1.2,0,[0,3,9]);pickPeople(r,[{x:3,z:1,y:0}],undefined,A);ok(pickByRay(r,[dr],()=>0,Infinity,B)===dr&&!personWins(A,B),'the door itself still opens with nobody in the way');}
 // the walk to a fixture on a coarse grid: a 2 m grid with a sealed room still gets him there through its doorway
 {const n=new Nav(-10,-10,10,10,2);n.block(0,0,10,.5,0);n.block(0,0,.5,10,0); // a room x 0..10, z 0..10 behind thin walls the 2 m cells make solid
   const spot={go:[3,3],via:[[1,-1],[1,1]]};ok(!n.path(-6,-6,3,3)||Math.hypot(n.path(-6,-6,3,3).slice(-1)[0][0]-3,n.path(-6,-6,3,3).slice(-1)[0][1]-3)>1,'(setup: the grid alone has no way into the room)');

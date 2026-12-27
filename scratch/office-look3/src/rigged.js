@@ -151,7 +151,7 @@ export class RiggedBody{
   _show(k){if(this.active===this.models[k])return;const prev=this.active;if(prev){this.group.remove(prev.root);}
     this.active=this.models[k];this.group.add(this.active.root);this.activeKey=k;
     if(prev&&prev.cur&&this.active){const n=prev.curName,t=prev.cur.time;this._play(this.active,n,{time:t,fade:0,loop:prev.curLoop,scale:prev.curScale});}}
-  _clip(name){return THREE.AnimationClip.findByName(this.anims,'Armature|'+name);}
+  _clip(name){const A=this.anims,L=A._by&&A._n===A.length?A._by:(A._n=A.length,A._by=new Map());let c=L.get(name);if(c===undefined)L.set(name,c=THREE.AnimationClip.findByName(A,'Armature|'+name));return c;}   // asked for ten times a person a picture
   _play(m,name,{loop=true,fade=.3,time=0,scale=1}={}){if(!m)return;if(m.curName===name&&m.curLoop===loop){m.cur.timeScale=scale;return;}
     const clip=this._clip(name);if(!clip)return;const a=m.mixer.clipAction(clip);a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;a.timeScale=scale;a.time=time;
     if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}

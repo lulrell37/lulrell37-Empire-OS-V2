@@ -3,7 +3,7 @@
 // camera switch to the full model; nothing in the traffic group is a hand-made box; taxis and police keep their paint.
 // SHOTS=1 saves street pictures of a few of them (out/vehicles/street-*.png).
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';
-const b=await launch({w:640,h:360});let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
+const W=+process.env.W||(process.env.SHOTS?640:320),b=await launch({w:W,h:W*9/16});let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
 await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1&shadows=1&post=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;return JSON.stringify(await (async()=>{${js}})())})()`));
 let r=await J(`const C=g.cars;for(let i=0;i<40;i++){g.step(.1);await new Promise(r=>setTimeout(r,50));}

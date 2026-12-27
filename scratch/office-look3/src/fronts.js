@@ -111,7 +111,10 @@ export class FrontsKit{
           a.userData.local=p.local;a.name=m.name+'-nosign';this.group.add(a);m.userData.alt=a;}
         return m;});this.dirty=true;})
       .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
-  matrixOf(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
+  // a piece that hasn't moved keeps its place worked out (all of the city's, again on every change, was a good part of a picture; 2026-12-27)
+  matrixOf(id,it){const k=it._fk;if(k&&k.id===id&&k.x===it.x&&k.y===it.y&&k.z===it.z&&k.yaw===it.yaw&&k.s===it.s&&k.sx===it.sx&&k.lift===it.lift&&k.pitch===it.pitch&&k.roll===it.roll)return k.M;
+    const M=this.matrixNew(id,it);if(it.q)return M;const n=k||(it._fk={M:new THREE.Matrix4()});n.id=id;n.x=it.x;n.y=it.y;n.z=it.z;n.yaw=it.yaw;n.s=it.s;n.sx=it.sx;n.lift=it.lift;n.pitch=it.pitch;n.roll=it.roll;return n.M.copy(M);}
+  matrixNew(id,it){const a=FRONTS_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);const s=it.s||1;
     if(it.q)this.Q.copy(it.q);else if(it.pitch||it.roll)this.Q.setFromEuler(this.E.set(-(it.pitch||0),it.yaw,it.roll||0,'YXZ'));else this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.M.compose(this.P.set(it.x,it.y,it.z),this.Q,this.S.set(s*(it.sx||1),s,s));
     if(it.pivot)this.M.multiply(this.T2.makeTranslation(it.pivot[0],it.pivot[1],it.pivot[2])).multiply(this.R2.makeRotationZ(it.lift||0));
     return this.M.multiply(this.O);}

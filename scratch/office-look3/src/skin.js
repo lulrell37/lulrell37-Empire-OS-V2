@@ -17,13 +17,14 @@ const icVars = Object.entries(ICON_OF).map(([id, n]) => `#${id}{--ic:${maskUrl(n
 
 const CSS = `
 :root{--gold:#d4a017;--gold2:#f2c94c;--gold-soft:rgba(212,160,23,.18);--ink:#eef2f7;--mut:#9aa7b8;--dim:#6b7686;
- --glass:rgba(14,18,27,.66);--glass2:rgba(10,13,20,.9);--edge:rgba(255,255,255,.09);--edge2:rgba(255,255,255,.16);
+ --glass:rgba(14,18,27,.82);--glass2:rgba(10,13,20,.95);--edge:rgba(255,255,255,.09);--edge2:rgba(255,255,255,.16);
  --sh:0 10px 30px rgba(0,0,0,.42),0 2px 6px rgba(0,0,0,.25);--hi:inset 0 1px 0 rgba(255,255,255,.07);
  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
  --t:cubic-bezier(.2,.8,.2,1)}
 ${icVars}
+/* never backdrop-filter here: blurring the running game behind a panel makes the phone copy and blur the picture again for every panel, every frame (2026-12-27, the lag) */
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
-.pill{background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:8px 12px;backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);box-shadow:var(--sh),var(--hi);pointer-events:auto}
+.pill{background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:8px 12px;box-shadow:var(--sh),var(--hi);pointer-events:auto}
 button{font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 14px;
  pointer-events:auto;cursor:pointer;transition:background-color .18s var(--t),border-color .18s var(--t),transform .12s var(--t),box-shadow .18s var(--t),color .18s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 @media (hover:hover){button:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2)}}
@@ -44,7 +45,7 @@ button.on{background:linear-gradient(180deg,rgba(242,201,76,.32),rgba(212,160,23
 #bTime::before{content:'';width:22px;height:22px;background:currentColor;-webkit-mask:var(--ic) center/22px no-repeat;mask:var(--ic) center/22px no-repeat}
 
 #dock{margin-left:auto;display:flex;align-items:center;gap:2px;padding:4px;border-radius:20px;pointer-events:auto;flex:none;
- background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);box-shadow:var(--sh),var(--hi)}
+ background:var(--glass);border:1px solid var(--edge);box-shadow:var(--sh),var(--hi)}
 #dock .sep{display:block;width:1px;height:26px;background:linear-gradient(transparent,rgba(255,255,255,.18),transparent);margin:0 3px;font-style:normal}
 #dock button{position:relative;width:44px;height:44px;padding:0;border:0;border-radius:14px;background:transparent;color:#d9e0ea;font-size:0;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1;white-space:nowrap}
@@ -98,7 +99,7 @@ body:has(#pie[style*="block"]) #top,body:has(#pie[style*="block"]) #lifePill,bod
 #needs .note{color:var(--dim)!important;font-size:11px;line-height:1.4}
 
 /* ---------- hint + status line: bottom left (owner, 2026-12-13) */
-#hint{left:max(10px,var(--sal));bottom:max(10px,var(--sab));max-width:min(46vw,440px);padding:6px 11px;border-radius:11px;background:rgba(8,10,15,.42);border:0;box-shadow:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+#hint{left:max(10px,var(--sal));bottom:max(10px,var(--sab));max-width:min(46vw,440px);padding:6px 11px;border-radius:11px;background:rgba(8,10,15,.62);border:0;box-shadow:none;
  font-size:12px;font-weight:500;line-height:1.45;color:rgba(232,238,246,.82);text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}
 #toast{left:max(10px,var(--sal));bottom:max(10px,var(--sab));max-width:min(60vw,440px);padding:10px 14px 10px 30px;font-size:13px;font-weight:600;line-height:1.35;
  opacity:0;transition:opacity .25s;z-index:4;background:var(--glass2);border-radius:14px;border-color:rgba(242,201,76,.28)}
@@ -109,7 +110,7 @@ body:has(#pie[style*="block"]) #top,body:has(#pie[style*="block"]) #lifePill,bod
 /* one column hanging from under the top bar: J.A.R.V.I.S., the camera, the level switcher */
 #sideWrap{position:fixed;right:max(10px,var(--sar));top:calc(max(10px,var(--sat)) + 64px);z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;transition:opacity .2s}
 #side,#levels{position:static;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:26px;
- background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--sh),var(--hi);pointer-events:auto}
+ background:var(--glass);border:1px solid var(--edge);box-shadow:var(--sh),var(--hi);pointer-events:auto}
 #levels[hidden],#side button[hidden]{display:none}#levels{align-items:center;gap:0}
 #lvN{min-width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
 #levels.away #lvN{background:var(--gold2);color:#161005}
@@ -203,7 +204,7 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 
 /* ---------- Life / Households panel */
 #simP{top:max(10px,var(--sat))!important;bottom:max(10px,var(--sab))!important;width:min(820px,calc(100vw - 20px))!important;border-radius:22px!important;background:var(--glass2)!important;
- border:1px solid var(--edge2)!important;box-shadow:0 0 0 100vmax rgba(3,5,9,.45),0 24px 70px rgba(0,0,0,.6),var(--hi)!important;overflow:hidden;font-size:13.5px!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+ border:1px solid var(--edge2)!important;box-shadow:0 0 0 100vmax rgba(3,5,9,.45),0 24px 70px rgba(0,0,0,.6),var(--hi)!important;overflow:hidden;font-size:13.5px!important;}
 #simP .tabs{gap:4px!important;padding:10px 10px 0!important;border-bottom:1px solid var(--edge)!important;background:linear-gradient(180deg,rgba(255,255,255,.04),transparent);scrollbar-width:none;align-items:flex-end}
 #simP .tabs::-webkit-scrollbar{display:none}
 #simP .tabs button{position:relative;background:transparent!important;color:var(--mut)!important;border:0!important;border-radius:12px 12px 0 0!important;padding:11px 13px 13px!important;font-size:13px!important;font-weight:700;min-height:44px}
@@ -239,7 +240,7 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #phone .ic{border-radius:15px!important;position:relative;overflow:hidden;box-shadow:0 6px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}
 #phone .ic::after{content:'';position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%,rgba(0,0,0,.12));pointer-events:none}
 #phone .app{font-weight:600;color:#e6ebf2}
-#phone .dock{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);border-radius:24px!important}
+#phone .dock{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.08);border-radius:24px!important}
 #phone .wdg{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.04))!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:20px!important}
 #phone .nav{height:44px!important;background:rgba(5,7,11,.85)!important;border-top:1px solid rgba(255,255,255,.07)!important}
 #phone .nav button{color:#cfd7e2!important;height:38px!important;border-radius:12px!important}

@@ -13,7 +13,7 @@ export function rayLot(l,ox,oy,oz,dx,dy,dz,max){const o=l.obb;let px,pz,vx,vz,hx
   if(o){const c=Math.cos(o.yaw),s=Math.sin(o.yaw),x=ox-o.cx,z=oz-o.cz;px=x*c-z*s;pz=x*s+z*c;vx=dx*c-dz*s;vz=dx*s+dz*c;hx=o.w/2;hz=o.d/2;}
   else{px=ox-(l.x0+l.x1)/2;pz=oz-(l.z0+l.z1)/2;vx=dx;vz=dz;hx=(l.x1-l.x0)/2;hz=(l.z1-l.z0)/2;}
   if(Math.abs(px)<hx&&Math.abs(pz)<hz)return Infinity;let m=M;if(Math.abs(px)<hx+m&&Math.abs(pz)<hz+m)m=0;
-  let a=0,b=max;for(const [p,v,h] of[[px,vx,hx+m],[pz,vz,hz+m]]){if(Math.abs(v)<1e-9){if(Math.abs(p)>=h)return Infinity;continue;}let t0=(-h-p)/v,t1=(h-p)/v;if(t0>t1)[t0,t1]=[t1,t0];a=Math.max(a,t0);b=Math.min(b,t1);if(a>=b)return Infinity;}
+  let a=0,b=max;for(let i=0;i<2;i++){const p=i?pz:px,v=i?vz:vx,h=i?hz+m:hx+m;if(Math.abs(v)<1e-9){if(Math.abs(p)>=h)return Infinity;continue;}let t0=(-h-p)/v,t1=(h-p)/v;if(t0>t1){const q=t0;t0=t1;t1=q;}a=Math.max(a,t0);b=Math.min(b,t1);if(a>=b)return Infinity;}
   const top=l.h+.4;if(oy+dy*a>=top){if(dy>=0)return Infinity;const t=(top-oy)/dy;return t<b?t:Infinity;}return a;}
 const clear=(lots,x,y,z,yaw,p,max)=>{const c=Math.cos(p),dx=Math.sin(yaw)*c,dy=Math.sin(p),dz=Math.cos(yaw)*c;let t=max;for(const l of lots)t=Math.min(t,rayLot(l,x,y,z,dx,dy,dz,t));return t;};
 // where it can stand for one direction: how far back, and how high it has to look from
