@@ -277,7 +277,7 @@ export class Cars{
   update(dt){if(!this.paused){if(dt)this.drive(dt);this.tRot+=dt;this.tFree+=dt;
       this.areaPool();if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
     const cam=this.cam,all=this.cars;const by=this._by||(this._by=new Map()),tmp=this._tmp||(this._tmp=[]);for(const L of by.values())L.length=0;   // the lists are kept from picture to picture (2026-12-27, the hitches)
-    if(this.wrecks){tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if(c.dmg&&c.near&&c.m&&this.types[c.type])tmp.push(c);}this.wrecks.update(tmp,cam,this.nightK,(this.sim.time*1.6)%1<.5);}
+    if(this.wrecks){tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if((c.dmg||c.opens)&&c.near&&c.m&&this.types[c.type])tmp.push(c);}this.wrecks.update(tmp,cam,this.nightK,(this.sim.time*1.6)%1<.5);}
     for(let i=0;i<all.length;i++){const c=all[i],far=!c.wreckOn&&c.m&&this.frustum;if(far){c.shown=this.shows(c.x,c.z,cam);if(!c.shown||!this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,(c.gy||0)+1,c.z),CAR_VIEW_R+2))){   // out of the picture: nothing more to work out
         c.vis=false;const T=this.types[c.type]||(this.types[c.type]={});if(!T.farP)this.build(c.type,'far');if(cam&&c.near)c.near=Math.hypot(c.x-cam[0],c.z-cam[1])<VNEAR+VHYST;c.ghost=!c.shown||!(T.near||T.far);continue;}}
       if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,(c.gy=groundY(c.x,c.z))+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);

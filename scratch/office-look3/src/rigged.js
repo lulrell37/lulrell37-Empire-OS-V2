@@ -1,7 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
-import {cullBody,onePass} from './bodyCull.js';
+import {Settle} from './settle.js';import {cullBody,onePass} from './bodyCull.js';
 import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {Gait,gaitOf} from './gait.js';import {standBody,walkBody} from './standBody.js';
 import {BASES} from './simSpec.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
@@ -187,7 +187,10 @@ export class RiggedBody{
   // what is laid over a pose afterwards (a hand on a bar, a lean) goes on fresh every picture: while they wait, the pose under it is put back first
   _hold(keep){const m=this.active;if(!m||!m.root)return;if(!m.held){if(!keep)return;m.held=[];m.root.traverse(o=>{if(o.isBone)m.held.push([o,o.quaternion.clone(),o.position.clone(),o.scale.clone()]);});return;}
     for(const [o,q,v,s] of m.held)if(keep){q.copy(o.quaternion);v.copy(o.position);s.copy(o.scale);}else{o.quaternion.copy(q);o.position.copy(v);o.scale.copy(s);}}
-  setPose(p,dt){if(!this.ready||!this.active)return;dt=this._wait(p,dt);if(dt<0)return;this._pose(p,dt);if(this._slow)this._hold(true);}
+  setPose(p,dt){if(!this.ready||!this.active)return;dt=this._wait(p,dt);if(dt<0)return;const o=this._came(p,dt);this._pose(o&&o.w&&!p.moving&&!p.sit&&!p.act?{...p,moving:true,speed:Math.max(1.1,Math.min(3,o.v)),gesture:null}:p,dt);this._bring(o);if(this._slow)this._hold(true);}
+  // put somewhere in one go (a seat, a bed, back on his feet beside it): the body is brought there (settle.js)
+  _came(p,dt){const f=this.group.parent;if(!f||!f.isObject3D||f.isScene)return null;const e=f.position;return (this.came||(this.came=new Settle())).step({x:e.x,y:e.y,z:e.z,yaw:f.rotation.y,seen:f.visible,key:f.uuid,placed:!!f.userData.placed},dt,!!p.moving,p.speed||2.4);}
+  _bring(o){const r=this.active&&this.active.root,f=this.group.parent;if(!r)return;if(!o){if(this.off){this.off=false;r.rotation.y=0;}return;}this.off=true;const c=Math.cos(f.rotation.y),n=Math.sin(f.rotation.y),k=1/(f.scale.x*this.group.scale.x||1);r.position.x+=(o.x*c-o.z*n)*k;r.position.z+=(o.x*n+o.z*c)*k;r.position.y+=o.y*k;r.rotation.y=o.yaw;}
   _pose(p,dt){const s=this.state,m=this.active;this.faceOpts={near:!!p.talk,smile:p.emote==='dance'?.8:0};
     if(p.act&&ACTS[p.act]&&(s.phase==='stand')){this._act(m,p.act,p.actN||0,dt);return;}
     if(p.sitAct&&ACTS[p.sitAct]&&p.sit&&s.phase==='sit'){this._act(m,p.sitAct,p.actN||0,dt);return;}   // eating at the table: his arms eat, he stays sat
