@@ -5,7 +5,7 @@
 import {USE,WC,MID} from './caveIn.js';
 import {STANDS} from './fronts.js';
 import * as THREE from 'three';
-import { cutaway } from './textures.js';
+import { cutaway } from './textures.js';import {disposeTree,track,whenNear} from './stream.js';import {officeModels} from './office.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = (m) => cutaway(m, { wall: true });   // a restroom's partitions drop with the walls button wherever it stands
@@ -357,6 +357,13 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
   const OVER = { cave: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: .55, metalness: .5 })) }, chapel: { wall: () => W(new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: .9 })) } };
   const area = (name, nav, group, y = 0, fn) => { const P = new Parts(); const k = kit(P, nav, spots, name, { inst: office.inst, group, y }); fn(k); P.flush(group, y, OVER[name]); };
 
+  // a restroom that comes with its room and goes with it: where it can be used and where he can't walk is known from the start, the fixtures and walls are made by on()
+  const NOWT = { inst: () => ({ position: { set() {} }, rotation: {} }), group: { add() {} } };
+  const late = (name, nav, group, y, fn, inst, again = null) => { fn(kit(new Parts(), nav, spots, name, { ...NOWT, y })); let want = false, busy = null;
+    const off = () => { want = false; if (busy) return; for (const c of [...group.children]) { c.removeFromParent(); disposeTree(c); } };
+    const on = () => { want = true; return busy || (busy = track((async () => { off(); want = true; const M = await inst(); if (want) { const P = new Parts(); fn(kit(P, again, [], name, { inst: M, group, y })); P.flush(group, y, OVER[name]); } busy = null; if (!want) off(); })())); };
+    return { on, off }; };
+  const baths = () => officeModels(['toilet', 'bathSink', 'mirror', 'shower']);
   // ---- homes: bathroom in the front-left corner (toilet, sink, shower); the kitchen gets a fridge and a stove
   for (const [id, h] of Object.entries(homes)) {
     // interior.js homes lay out their own fixtures, floor by floor (built into that floor's furniture group, so they hide with it);
@@ -371,26 +378,28 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     });
   }
   // ---- the office (local frame centred on OC, floor at OFFY): restroom in the south-west corner; the coffee bar is the kitchen
-  area('office', office.nav, groups.office, OFFY, (k) => {
+  const officeRest = (k) => {
     const X = OC.x, Z = OC.z;
     bathroom(k, { x0: X - 13.9, z0: Z + 4.6, x1: X - 10, z1: Z + 8.9, door: { side: 'e', at: Z + 5.6 }, open: ['w', 's'] });
     k.toilet(X - 13.3, Z + 8.2, 'e'); k.toilet(X - 11.2, Z + 8.2, 'w'); k.sink(X - 13.4, Z + 5.4, 'e');
     k.fridge(X + 8.6, Z + 3.1, 'w'); k.spot('coffee', X + 4.8, Z + 3.2, X + 4.8, Z + 4.4, 'Coffee machine', [X + 4.3, 0, Z + 2.7, X + 5.3, 1.6, Z + 3.7]);
-  });
+  };
+  const officeRoom = late('office', office.nav, groups.office, OFFY, officeRest, async () => office.inst, office.nav);   // (its own squares are asked again: up there the nav is the real furniture's)
   // ---- the chapel: a small restroom in the front-left corner
   { const { dx, dz } = places.CHAPEL_SHIFT || { dx: 0, dz: 0 };   // the chapel's own lot (places_a.js CHAPEL_SHIFT)
-    area('chapel', world.nav, groups.city, 0, (k) => {
+    groups.chapel = new THREE.Group(); groups.city.add(groups.chapel);
+    const wc = late('chapel', world.nav, groups.chapel, 0, (k) => {
       bathroom(k, { x0: 255.3 + dx, z0: 15.3 + dz, x1: 258.6 + dx, z1: 19.6 + dz, door: { side: 'e', at: 18.6 + dz }, open: ['w', 'n'] });
       k.toilet(255.9 + dx, 16.1 + dz, 'e'); k.sink(257.8 + dx, 16.0 + dz, 's');
-    }); }
+    }, baths); whenNear(255 + dx, 15 + dz, 259 + dx, 20 + dz, wc.on, wc.off, 42, 85); }
   // ---- the Batcave: a locker-room restroom by the training area (cave floor is LY; own nav)
-  { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
-  area('cave', places.navFor('cave'), groups.cave, LY, (k) => {
+  let caveRoom = null; { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
+  caveRoom = late('cave', places.navFor('cave'), groups.cave, LY, (k) => {
     const X = MID.u + dx, Z = MID.v + dz, w = { x0: X + WC.x0, z0: Z + WC.z0, x1: X + WC.x1, z1: Z + WC.z1 };
     bathroom(k, { ...w, door: { side: 'n', at: (w.x0 + w.x1) / 2 } });
     k.toilet(w.x0 + 1, w.z1 - .8, 'n'); k.toilet(w.x0 + 3.1, w.z1 - .8, 'n'); k.sink(w.x0 + .75, w.z0 + 2.2, 'e'); k.shower(w.x1 - 2.4, w.z1 - 1.6, w.x1 - .1, w.z1 - .1, 'n');
     for (const [use, name, u, v, gu, gv, hw, hd, h] of USE) k.spot(use, X + u, Z + v, X + gu, Z + gv, name, [X + u - hw, 0, Z + v - hd, X + u + hw, h, Z + v + hd]);
-  }); }
+  }, baths); }
   // ---- the city: public restrooms + food stands (tower plaza, the park)
   area('city', world.nav, groups.city, 0, (k) => {
     // the buildings themselves are Blender models (fronts.js STANDS); here: what he can use and where he can't walk
@@ -401,7 +410,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     }
   });
   return {
-    groups, spots,
+    groups, spots, officeRoom,
 signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.4 : 3.9, s.z]),
     // spots usable where the player is now
     here(mode, homeId, floor) {
@@ -410,7 +419,7 @@ signs: Object.values(STANDS).map((s) => [s.sign, s.x, s.id === 'food_truck' ? 4.
         : mode === 'office' ? s.area === 'office' : s.area === want && (s.floor == null || !homes[homeId] || (floor ?? (homes[homeId].floor || 0)) === s.floor));
     },
     setMode(mode, homeId) {
-      groups.city.visible = groups.office.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave';
+      groups.city.visible = groups.office.visible = mode === 'city' || mode === 'office'; groups.cave.visible = mode === 'cave'; if (mode === 'cave') caveRoom.on(); else caveRoom.off();
       for (const id of Object.keys(homes)) groups['home:' + id].visible = mode === 'home' && homeId === id;
     },
   };

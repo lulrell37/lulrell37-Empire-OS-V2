@@ -6,7 +6,8 @@
 //    estateProps.place into that floor's furniture group; the big pieces block the walking grid.
 // All positions are the plan's local metres (homePlans.js); W() turns them into the world.
 import * as THREE from 'three';
-import {place, tint} from './estateProps.js';
+import {place, tint, forget} from './estateProps.js';
+import {scope} from './stream.js';
 import {calendarOn} from './seasons.js';
 import {dress} from './dress.js';import {Floor} from './neighborPlans.js';import {PENTHOUSE} from './homePlans.js';
 
@@ -18,9 +19,11 @@ const PI = Math.PI, N = PI, S = 0, E = PI / 2, Wd = -PI / 2;   // a model's fron
 // don't load while he's on the street under the tower (the streaming loader goes by map distance, not height). Nav blocks are immediate.
 export function furnishPenthouse(home, {lazy = false} = {}) {
   const fl = home.floors, X = (x) => home.ox + x, Z = (z) => home.oz + z;
-  const queue = []; home.items = fl.map(() => []);   // the same pieces as data, in the plan's own metres (build mode: homeLive.js)
+  const queue = []; let drop = null; home.items = fl.map(() => []);   // the same pieces as data, in the plan's own metres (build mode: homeLive.js)
   const put = (fi, key, x, z, yaw = 0, y = 0, fit) => { const a = [fl[fi].furniture, key, X(x), fl[fi].y + y, Z(z), yaw, fit]; home.items[fi].push({ key, x, z, yaw, y, fit }); if (lazy) queue.push(a); else place(...a); };
-  home.furnishNow = () => { if (home.edits) { queue.length = 0; return home.edits.fillAll(); } const q = queue.splice(0); for (const a of q) place(...a); return q.length; };
+  // in with him, out again once he has left (main.js homesTick)
+  home.furnishNow = () => { if (drop) return 0; if (home.edits) { const L = fl.map((f, i) => home.edits.fill(i)); drop = () => L.forEach((d) => d()); } else drop = scope(() => { for (const a of queue) place(...a); }); return queue.length; };
+  home.empty = () => { if (!drop) return; drop(); drop = null; for (const f of fl) { forget(f.furniture); f.furniture.clear(); } };
   const taken = fl.map(() => []);
   const block = (fi, x0, z0, x1, z1) => { taken[fi].push([x0, z0, x1, z1]); fl[fi].nav.block(X(x0), Z(z0), X(x1), Z(z1), 0); };
 

@@ -167,7 +167,9 @@ export function buildInterior(scene,plan,o={}){
   const CELL=plan.cell||.25;
   let asleep=!!o.lazy,photos=null,under=false;
   const shell=(F,fi)=>{
-    const fy=Y0+F.y,H=F.h||3.0;const g=asleep?new Mute():new Geo(),gc=asleep?new Mute():new Geo();LEAVES=[];
+    // far: a home built on top of a real building (the penthouse) while nobody is in it: only what the street sees through its glass, its outer walls, windows and
+    // slabs, and the walls between the rooms as plain sheets. gi = everything only somebody inside can see
+    const far=asleep&&!!o.facade,fy=Y0+F.y,H=F.h||3.0;const g=asleep&&!far?new Mute():new Geo(),gi=far?new Mute():g,gc=asleep?new Mute():new Geo();LEAVES=[];
     const nav=new Nav(X(bx0-1),Z(bz0-1),Math.ceil((bx1-bx0+2)/CELL),Math.ceil((bz1-bz0+2)/CELL),CELL);
     // everything starts closed; rooms open their floor (a nav cell is walkable only inside a room)
     nav.block(X(bx0-1),Z(bz0-1),X(bx1+1),Z(bz1+1),0);
@@ -181,7 +183,7 @@ export function buildInterior(scene,plan,o={}){
       for(let j=0;j<=m;j++){const z=Math.min(r.z1-.09,Math.max(r.z0+.09,r.z0+j*(r.z1-r.z0)/m));beam(r.x0,z-.09,r.x1,z+.09,.24);beam(r.x0,z-.12,r.x1,z+.12,.05);}}
     // what a hung lamp hangs on, in a hall higher than its own rod: brass (or a black cord), a knuckle every metre or so, a turned rose at the ceiling
     for(const q of F.rods||[]){const k=q.cord?'bronze':'brass',r=q.cord?.004:.011,turn=(prof)=>{const N=20;for(let i=0;i<prof.length-1;i++){const [r0,h0]=prof[i],[r1,h1]=prof[i+1],dr=r1-r0,dh=h1-h0,l=Math.hypot(dr,dh)||1;
-          for(let j=0;j<N;j++){const A=t=>[Math.cos(t),Math.sin(t)],[c0,s0]=A(j*Math.PI*2/N),[c1,s1]=A((j+1)*Math.PI*2/N),[cm,sm]=A((j+.5)*Math.PI*2/N),P=(R,c,s,h)=>[X(q.x)+R*c,fy+h,Z(q.z)+R*s];g.quad(k,P(r0,c0,s0,h0),P(r0,c1,s1,h0),P(r1,c1,s1,h1),P(r1,c0,s0,h1),[cm*dh/l,-dr/l,sm*dh/l],[[0,0],[1,0],[1,1],[0,1]]);}}};
+          for(let j=0;j<N;j++){const A=t=>[Math.cos(t),Math.sin(t)],[c0,s0]=A(j*Math.PI*2/N),[c1,s1]=A((j+1)*Math.PI*2/N),[cm,sm]=A((j+.5)*Math.PI*2/N),P=(R,c,s,h)=>[X(q.x)+R*c,fy+h,Z(q.z)+R*s];gi.quad(k,P(r0,c0,s0,h0),P(r0,c1,s1,h0),P(r1,c1,s1,h1),P(r1,c0,s0,h1),[cm*dh/l,-dr/l,sm*dh/l],[[0,0],[1,0],[1,1],[0,1]]);}}};
       const L=q.y1-q.y0,n=q.cord?0:Math.max(1,Math.round(L/1.1)),pr=[[r,q.y0]];for(let i=1;i<=n&&n>1;i++){const h=q.y0+L*i/(n+1);pr.push([r,h-.03],[r+.007,h-.026],[r+.014,h-.012],[r+.015,h],[r+.014,h+.012],[r+.007,h+.026],[r,h+.03]);}
       const R=q.cord?.05:.13;pr.push([r,q.y1-R*.62],[R*.2,q.y1-R*.56],[R*.42,q.y1-R*.44],[R*.72,q.y1-R*.26],[R*.92,q.y1-R*.16],[R,q.y1-R*.12],[R,q.y1]);turn(pr);}
     // where the storey below reaches out past this one: its flat roof, with a coping round the edge (it belongs to this floor, so it's there when he looks out from it)
@@ -192,11 +194,11 @@ export function buildInterior(scene,plan,o={}){
     for(const r of F.rooms){if(r.void)continue;const k='floor:'+(r.floor||'oak'),t=tileOf(k);
       // r.band: the room's floor inside a border of another floor (w metres wide, in metres from the walls), a brass strip let in between them
       if(r.band){const kb='floor:'+r.band.floor,tb=tileOf(kb),w=r.band.w||.45,q=r.band.in||0,A=[r.x0+q,r.z0+q,r.x1-q,r.z1-q],B=[A[0]+w,A[1]+w,A[2]-w,A[3]-w],
-          put=(kk,tt,a,b,c,d,y=0)=>{if(c-a>.001&&d-b>.001)g.box(kk,X(a),fy-.02,Z(b),X(c),fy+y,Z(d),{tile:tt,faces:'Y'});},
+          put=(kk,tt,a,b,c,d,y=0)=>{if(c-a>.001&&d-b>.001)gi.box(kk,X(a),fy-.02,Z(b),X(c),fy+y,Z(d),{tile:tt,faces:'Y'});},
           ring=(kk,tt,P,Q,y=0)=>{put(kk,tt,P[0],P[1],P[2],Q[1],y);put(kk,tt,P[0],Q[3],P[2],P[3],y);put(kk,tt,P[0],Q[1],Q[0],Q[3],y);put(kk,tt,Q[2],Q[1],P[2],Q[3],y);};
         if(q)ring(k,t,[r.x0,r.z0,r.x1,r.z1],A);ring(kb,tb,A,B);put(k,t,...B);const b=.018;ring('brass',1,[B[0]-b,B[1]-b,B[2]+b,B[3]+b],B,.0015);if(q)ring('brass',1,[A[0]-b,A[1]-b,A[2]+b,A[3]+b],A,.0015);}
-      else g.box(k,X(r.x0),fy-.02,Z(r.z0),X(r.x1),fy,Z(r.z1),{tile:t,faces:'Y'});
-      g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:'y'});
+      else gi.box(k,X(r.x0),fy-.02,Z(r.z0),X(r.x1),fy,Z(r.z1),{tile:t,faces:'Y'});
+      g.box('slab',X(r.x0),fy-.32,Z(r.z0),X(r.x1),fy-.02,Z(r.z1),{faces:far?'Yy':'y'});
       nav.block(X(r.x0),Z(r.z0),X(r.x1),Z(r.z1),1);   // the whole room; its walls (and glass, rails) block their own strips below
       // the ceiling, seen from below only; a grid of downlights (a trim ring, the lamp, a dark baffle) about every 1.8 m
       if(r.ceil!==false){const w=r.well,HC=r.ch||H;   // well [x0,z0,x1,z1]: a hole through to the floor above (a mall's court), with the floor's thickness round it
@@ -211,7 +213,7 @@ export function buildInterior(scene,plan,o={}){
           const ring=new THREE.TorusGeometry(.055,.008,6,20);gc.add('trim',ring,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+HC-.004,lz));
           const lamp=new THREE.CircleGeometry(.05,20);gc.add('light',lamp,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(lx,fy+HC-.006,lz));}}}
     // lines painted on the floor: [x0,z0,x1,z1,colour]
-    for(const [a,b,c,d,q] of F.paint||[]){const pc=hex(q);g.box('trim',X(a),fy,Z(b),X(c),fy+.004,Z(d),{faces:'Y',col:()=>pc});}
+    for(const [a,b,c,d,q] of F.paint||[]){const pc=hex(q);gi.box('trim',X(a),fy,Z(b),X(c),fy+.004,Z(d),{faces:'Y',col:()=>pc});}
     // ---- walls
     const wallCol=(r,def)=>hex((r&&r.wall)||def||'#ece7de');
     for(const W of byRoom(F.walls||[],F.rooms)){const [ax,az]=W.a,[bx,bz]=W.b,t=W.t||.14,L=Math.hypot(bx-ax,bz-az);if(L<.01)continue;
@@ -241,31 +243,31 @@ export function buildInterior(scene,plan,o={}){
         nav.block(X(Math.min(xa,xb)-Math.abs(nx)*pad),Z(Math.min(za,zb)-Math.abs(nz)*pad),X(Math.max(xa,xb)+Math.abs(nx)*pad),Z(Math.max(za,zb)+Math.abs(nz)*pad),val);};
       blk(0,L,0);for(const op of opens)if(op.kind!=='window'&&op.kind!=='elevator'){const w=op.w||.9;blk(op.at-w/2+.08,op.at+w/2-.08,1);}
       // trim along both faces (not on a half wall's top side, not across openings that reach the floor)
-      if(!W.half&&!W.bare){const runs=[];cur=0;for(const op of opens){if(op.kind==='window')continue;const w=op.w||.9,ex=op.kind==='door'?.07:op.kind==='elevator'?.11:0;runs.push([cur,op.at-w/2-ex]);cur=op.at+w/2+ex;}runs.push([cur,L]);
+      if(!far&&!W.half&&!W.bare){const runs=[];cur=0;for(const op of opens){if(op.kind==='window')continue;const w=op.w||.9,ex=op.kind==='door'?.07:op.kind==='elevator'?.11:0;runs.push([cur,op.at-w/2-ex]);cur=op.at+w/2+ex;}runs.push([cur,L]);
         for(const side of[1,-1]){const col=side>0?colL:colR,R=side>0?RL:RR;if(!R)continue;const N=[nx*side,0,nz*side];
           for(const [s0,s1] of runs)if(s1-s0>.02){g.sweep('trim',P(s0-.02,0,side),P(s1+.02,0,side),N,[0,1,0],BASE,{col:hex(R.trim||'#f6f3ec')});}
           if(R.dado){const cut=[];let c=0;for(const op of opens){if(op.kind==='window'&&(op.sill||.9)>=DADO)continue;const w=op.w||.9,ex=op.kind==='window'?.08:op.kind==='door'?.07:0;cut.push([c,op.at-w/2-ex]);c=op.at+w/2+ex;}cut.push([c,L]);
             for(const [s0,s1] of cut)if(s1-s0>.02)g.sweep('trim',P(s0-.01,DADO-.03,side),P(s1+.01,DADO-.03,side),N,[0,1,0],RAILP,{col:hex(R.rail||R.trim||'#f6f3ec')});}
           if(R.crown!==false)g.sweep('trim',P(-.08,H,side),P(L+.08,H,side),N,[0,1,0],CROWN,{col:hex(R.trim||'#f6f3ec')});}}
       // the room's own wall finish (r.finish): moulded panels, timber slats, tiling, pilasters
-      if(!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish&&(!R.finish.face||R.finish.face[0]*nx*side+R.finish.face[1]*nz*side>.9))finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
+      if(!far&&!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish&&(!R.finish.face||R.finish.face[0]*nx*side+R.finish.face[1]*nz*side>.9))finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
       // openings: jamb linings, architraves, doors, windows
-      for(const op of opens){const w=op.w||.9;
+      if(!far||!RL||!RR)for(const op of opens){const w=op.w||.9;
         if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR,RL&&RR&&RL.ceilCol&&RR.ceilCol?colL:null);}
         else if(op.kind==='door'||op.kind==='arch'){const top=Math.min(hgt,op.h||2.1);opening(g,P,ux,uz,nx,nz,t,op.at,w,top,RL,RR,op.kind==='door'?op:null);}
         if(op.kind==='window')(op.round?windowRound:windowIn)(g,P,ux,uz,nx,nz,t,op.at,w,op.sill||.9,op.h||2.2,RL,RR,op);
         if(op.kind==='elevator')elevator(g,P,ux,uz,nx,nz,t,op.at,w,Math.min(hgt,op.h||2.3));}}
     // ---- stairs (from this floor up to floor `to`)
-    for(const S of F.stairs||[])stair(g,plan.rail?{...S,wood:hex(plan.rail)}:S.paint?{...S,paint:hex(S.paint)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
+    for(const S of F.stairs||[])stair(gi,plan.rail?{...S,wood:hex(plan.rail)}:S.paint?{...S,paint:hex(S.paint)}:S,{fy,X,Z,nav,rise:(plan.floors[S.to].y-F.y)});
     // ---- door thresholds: a marble saddle wherever two rooms with different floors meet in a doorway
     for(const W of F.walls||[])if(!W.glass&&!W.rail)for(const op of W.open||[]){if(op.kind==='window'||op.kind==='elevator')continue;const [ax,az]=W.a,[bx,bz]=W.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,t=(W.t||.14),w=op.w||.9;
       const cx=ax+ux*op.at,cz=az+uz*op.at;const x0=cx-Math.abs(ux)*w/2-Math.abs(uz)*t/2,x1=cx+Math.abs(ux)*w/2+Math.abs(uz)*t/2,z0=cz-Math.abs(uz)*w/2-Math.abs(ux)*t/2,z1=cz+Math.abs(uz)*w/2+Math.abs(ux)*t/2;
-      g.box('floor:marble',X(x0),fy,Z(z0),X(x1),fy+.008,Z(z1),{tile:1.6,faces:'YxXzZ'});}
+      gi.box('floor:marble',X(x0),fy,Z(z0),X(x1),fy+.008,Z(z1),{tile:1.6,faces:'YxXzZ'});}
     // ---- meshes
     const grp=new THREE.Group();grp.name=`interior:${plan.name}:floor${fi}`;root.add(grp);
     for(const m of g.meshes(matFor)){m.userData.shell=true;grp.add(m);}
     // doors on hinges: open to 95 deg in their swing direction when anyone is within reach of the doorway, back to ajar after
-    const doors=(asleep?[]:LEAVES).map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);pv.userData.shell=true;grp.add(pv);
+    const doors=(asleep&&!far?[]:LEAVES).map(L=>{const pv=new THREE.Group();pv.position.set(...L.hinge);pv.rotation.y=L.closed+L.dir*L.ajar;for(const m of L.lg.meshes(matFor))pv.add(m);pv.userData.shell=true;grp.add(pv);
       return {pv,closed:L.closed,dir:L.dir,ajar:L.ajar,mid:L.mid,a:L.ajar};});LEAVES=[];
     const cg=new THREE.Group();cg.name='ceiling';grp.add(cg);for(const m of gc.meshes(matFor)){m.castShadow=false;m.userData.lid=true;cg.add(m);}
     // furniture group for this floor (the home's own builder fills it)
@@ -287,6 +289,10 @@ export function buildInterior(scene,plan,o={}){
   // ---- the home object
   let cur=0,vf=null,inside=true,ready=false;   // vf = the floor being LOOKED at when it isn't his own (the level switcher)
   const at=(p,f)=>({x:X(p[0]),z:Z(p[1]),floor:f??p[2]??0});
+  // take what the builder drew off every floor, and put on what it is to be now (its rooms, or while he is out only its outside)
+  const strip=()=>{const bin=c=>{c.removeFromParent();c.traverse(m=>{if(m.isMesh)m.geometry.dispose();});};for(const f of floors){for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);f.doors=[];}},
+    relay=()=>floors.forEach((f,fi)=>{const n=shell({...plan.floors[fi],rooms:f.rooms,walls:f.walls},fi);
+      for(const c of [...n.group.children])if(c.userData.shell){f.group.add(c);if(!asleep)register(c);}for(const c of [...n.ceil.children]){f.ceil.add(c);if(!asleep)register(c);}n.group.removeFromParent();f.doors=n.doors;});
   const home={name:plan.name,ox:OX,oz:OZ,y0:Y0,physical:!!o.physical,cutaway:true,area:o.area,floors,root,roof,
     get floor(){return cur;},get nav(){return floors[cur].nav;},get floorY(){return floors[cur].y;},
     // the level switcher (owner, 2026-12-19: "a level switcher like sims"): which floor is shown, apart from the one he stands on
@@ -308,10 +314,8 @@ export function buildInterior(scene,plan,o={}){
       return this.refresh();},
     // a big house's rooms (6-14 MB each) are only built as he goes in, and go again when he is in another one (o.lazy; 2026-12-25, for the lag)
     get asleep(){return asleep;},
-    wake(){if(!asleep)return;for(const h of [...awake])h.rest();awake.add(home);asleep=false;photos=scope(()=>floors.forEach((f,fi)=>{const n=shell({...plan.floors[fi],rooms:f.rooms,walls:f.walls},fi);
-      for(const c of [...n.group.children])if(c.userData.shell){f.group.add(c);register(c);}for(const c of [...n.ceil.children]){f.ceil.add(c);register(c);}n.group.removeFromParent();f.doors=n.doors;}));},
-    rest(){if(asleep||!o.lazy||inside)return;asleep=true;awake.delete(home);if(photos){photos();photos=null;}
-      const bin=c=>{c.removeFromParent();c.traverse(m=>{if(m.isMesh)m.geometry.dispose();});};for(const f of floors){for(const c of [...f.group.children])if(c.userData.shell)bin(c);for(const c of [...f.ceil.children])if(c.userData.lid)bin(c);f.doors=[];}},
+    wake(){if(!asleep)return;for(const h of [...awake])h.rest();awake.add(home);asleep=false;if(o.facade)strip();photos=scope(()=>relay());},
+    rest(){if(asleep||!o.lazy||inside)return;asleep=true;awake.delete(home);if(photos){photos();photos=null;}strip();if(o.facade)relay();},
     refresh(){if(inside&&asleep&&ready)home.wake();const top=vf??cur;floors.forEach((f,j)=>{f.group.visible=inside?j<=top:true;f.furniture.visible=inside;f.ceil.visible=inside&&j===top&&under;for(const l of f.lights)l.visible=inside&&(j===top||j===top-1);});roof.visible=!inside;return floors[cur];},
     // the camera has come down into the room with him: the ceiling and its lamps are there to see. From above they would only be in the way
     overhead(cam){const f=floors[vf??cur],p=cam.position,u=inside&&p.y<f.y+f.h-.12&&p.y>f.y&&p.x>X(bx0)&&p.x<X(bx1)&&p.z>Z(bz0)&&p.z<Z(bz1);if(u!==under){under=u;f.ceil.visible=u;}},
@@ -339,7 +343,7 @@ export function buildInterior(scene,plan,o={}){
   const sp=at(plan.spawn||[0,0,0]);home.spawn={x:sp.x,z:sp.z,floor:sp.floor};
   home.door=spot(plan.door);home.pc=spot(plan.pc,.9);home.bed=spot(plan.bed,plan.bedBox||2.2);
   home.exit=o.exit||null;
-  home.setFloor(home.spawn.floor||0);if(o.physical)home.inside(false);ready=true;
+  home.setFloor(home.spawn.floor||0);if(o.physical||o.lazy)home.inside(false);ready=true;
   return home;
 }
 
