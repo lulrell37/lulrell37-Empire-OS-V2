@@ -88,6 +88,13 @@ export function* raised(H,X){const o=upOf(yield* baseG(H),X);if(!o)return o;/* a
 function drawnUp(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),P=K.P.slice(),I=K.I.slice(),B=K.B.slice(),lo=top-.16;let any=0;for(let i=0;i<n;i++){const t=(P[i*3+1]-lo)/.16;if(t<=0||K.far[i]>.5)continue;const u=upAt(Y.up,P[i*3],P[i*3+2])*Math.min(1.1,t)*Math.min(1,t);if(u<5e-4)continue;any=1;P[i*3+1]+=u;const x=P[i*3]-(K.P[i*3]-foot(E,I,B,i,0)),y=P[i*3+1]-(K.P[i*3+1]-foot(E,I,B,i,1)),z=P[i*3+2]-(K.P[i*3+2]-foot(E,I,B,i,2)),v=walk(C,E,I[i*3],x,y,z),o=onFaces(C,E,v,x,y,z),q=[0,0,0],m=[0,0,0];
     for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let j=0;j<3;j++)for(let k=0;k<3;k++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1;for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*K.h[i]+K.off[i*3+k];}
   if(!any)return K;const D=[];for(const i of C.trunk){const y=S[i*3+1]-top;if(S[i*3+2]<0&&y>-.04&&y<upAt(Y.up,S[i*3],S[i*3+2])-.024)D.push(i);}return Object.assign(Object.create(K),{P,I,B,more:D});}
+// a shirt over such a seat: cloth has only its own length, so its back rides up and rests on the top of the seat, over the waistband, where it would otherwise be drawn out to the rim like a shelf
+function ridden(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),hi=top+.17,P=K.P.slice(),I=K.I.slice(),B=K.B.slice(),low=new Float32Array(UPN).fill(9),at=(x,z)=>Math.floor((Math.atan2(x,z)/Math.PI+1)/2*UPN)%UPN;
+  for(let i=0;i<n;i++)if(K.far[i]<.5&&C.arm[K.I[i*3]]<.3){const k=at(P[i*3],P[i*3+2]);low[k]=Math.min(low[k],P[i*3+1]);}
+  const rise=low.map((y,k)=>y<9?Math.max(0,top+.046-y)*Math.min(1,Y.up[k]/UPMAX):0),lift=(x,y,z)=>{const k=at(x,z),l=low[k];if(l>8)return 0;const u=upAt(rise,x,z);return u*sm(0,1,cl((hi-y)/(hi-l),0,1));};let any=0;
+  for(let i=0;i<n;i++){if(K.far[i]>.5||C.arm[K.I[i*3]]>=.3)continue;const u=lift(P[i*3],P[i*3+1],P[i*3+2]);if(u<5e-4)continue;any=1;const x=foot(E,I,B,i,0),y=foot(E,I,B,i,1)+u,z=foot(E,I,B,i,2),v=walk(C,E,I[i*3],x,y,z),o=onFaces(C,E,v,x,y,z),q=[0,0,0],m=[0,0,0];
+    for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let j=0;j<3;j++)for(let k=0;k<3;k++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1;for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*K.h[i]+K.off[i*3+k];}
+  if(!any)return K;/* what it no longer covers */const less=new Set();for(const i of C.trunk){const x=S[i*3],y=S[i*3+1],z=S[i*3+2],l=low[at(x,z)];if(l<9&&y<l+upAt(rise,x,z)+.022&&upAt(rise,x,z)>.004)less.add(i);}return Object.assign(Object.create(K),{P,I,B,less});}
 const foot=(E,I,B,i,k)=>E[I[i*3]*3+k]*B[i*3]+E[I[i*3+1]*3+k]*B[i*3+1]+E[I[i*3+2]*3+k]*B[i*3+2];
 
 // a top in several pieces: the big one and the small ones sewn on. A hem band that zigzags is laid straight (in P itself) and the big piece's raw edge tucked behind it
@@ -146,7 +153,7 @@ function* ringOf(T,S,n){const o=Array.from({length:n},()=>new Set());for(let i=0
 function rimOf(K){const o=[],{T}=K,c=new Map();for(let i=0;i<T.length;i+=3)for(let k=0;k<3;k++){const a=T[i+k],b=T[i+(k+1)%3];if(a===b)continue;const q=a<b?a*65536+b:b*65536+a;c.set(q,(c.get(q)||0)+1);}for(const [q,m] of c)if(m===1){const a=Math.floor(q/65536),b=q%65536;(o[a]??=[]).push(b);(o[b]??=[]).push(a);}return o;}
 // the garment on this body
 const LOOSE=[[/suit|jacket|kimono/,.42,1],[/sweater|crude|flapper|shift/,.28,.9],[/shirt|tee|polo|camisole|blouse|tunic|long_sleeve/,.14,.75]];
-export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);const {C,X,Z,W,skinN}=Y,[,loose,drops]=LOOSE.find(([q])=>q.test(K.id))||[0,0,.35],{n,I,B,h,far,wide,A}=K,E0=C.E,P=new Float32Array(n*3),D=new Float32Array(n*3);
+export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);else if(Y.up&&K.kind==='top')K=ridden(K,Y);const {C,X,Z,W,skinN}=Y,[,loose,drops]=LOOSE.find(([q])=>q.test(K.id))||[0,0,.35],{n,I,B,h,far,wide,A}=K,E0=C.E,P=new Float32Array(n*3),D=new Float32Array(n*3);
   for(let i=0;i<n;i++){for(let j=0;j<3;j++){const v=I[i*3+j]*3,w=B[i*3+j];for(let k=0;k<3;k++)D[i*3+k]+=W[v+k]*w;}const f=far[i];if(f){const d=[0,0,0];for(const [v,w] of wide[i])for(let k=0;k<3;k++)d[k]+=W[v*3+k]*w;for(let k=0;k<3;k++)D[i*3+k]+=(d[k]-D[i*3+k])*f;}}
   yield;// round the trunk the cloth lies on what spans it, as far off it as it was made to lie on the plain body
   const G=new Float32Array(n),X1=new Float32Array(n),Z1=new Float32Array(n);
@@ -180,7 +187,7 @@ export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);c
   // a long hem rests on the floor, never in it: the last hand's width is taken up evenly
   let fl=9,lw=9;for(let i=0;i<NB;i++)fl=Math.min(fl,X[i*3+1]);for(let i=0;i<n;i++)lw=Math.min(lw,P[i*3+1]);fl+=.014;if(lw<fl)for(let i=0;i<n;i++){const y=P[i*3+1],t=fl+.30;if(y<t)P[i*3+1]=fl+(y-lw)/(t-lw)*(t-fl);}
   if(K.sewn)for(const [i,t,...d] of K.sewn){for(let k=0;k<3;k++){let m=d[k];for(const [j,q] of t)m+=P[j*3+k]*q;P[i*3+k]=m;}at[i]=at[t[0][0]];gr[i]=Math.min(gr[i],.5);if(ov)ov[i]=ov[t[0][0]];}
-  P.at=at;P.gr=gr;P.ov=ov;P.more=K.more||null;return P;}
+  P.at=at;P.gr=gr;P.ov=ov;P.more=K.more||null;P.less=K.less||null;return P;}
 // a skirt falls from the widest place above it; it never tucks back in under the seat or the belly
 function hang(K,Y,P){const C=Y.C,{n}=K,m=32,rows=60,y1=C.hip+.10;let y0=9;for(let i=0;i<n;i++)y0=Math.min(y0,K.P[i*3+1]);const dy=(y1-y0)/rows;if(dy<=0)return;const G=new Float32Array((rows+1)*m),R=i=>Math.hypot(P[i*3],P[i*3+2])-Math.hypot(K.P[i*3],K.P[i*3+2]),pos=i=>[cl((y1-K.P[i*3+1])/dy,0,rows),(Math.atan2(K.P[i*3],K.P[i*3+2])/Math.PI+1)/2*m];
   for(let i=0;i<n;i++){if(K.P[i*3+1]>y1)continue;const [r,a]=pos(i),k=Math.round(r)*m+Math.round(a)%m;G[k]=Math.max(G[k],R(i));}
