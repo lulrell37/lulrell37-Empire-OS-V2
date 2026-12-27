@@ -48,3 +48,12 @@ The full record and his rules: PROGRESS.md in this folder.
 - Marks and names painted off jeans, skinny_jeans, classic_jeans, tennis_shoes, running_shoes (originals `out/texbak`).
 - His car: `undouble` in `real.py` now also drops the smaller of two sheets that weave through each other (the hood's grain); baking again.
 - Helpers working: vehicle animations, one-circle loading, hair, mod shop (`out/mods/NOTES.md`), Gotham fights (`out/goth/NOTES.md`).
+
+## Where the work stands (saved 2026-12-27, 11:50 PM)
+- **His car**: baked right (`out/vehicles/h_supercar_*.png`); catalog done; `bake-tiny.mjs vehicles h_supercar` and `gen-doors.mjs` in line (`out/carfin.log`). Then: new comparison picture to Drive, chart.
+- **Glow + smooth drag**: built (`src/touchBody.js`, `simStudio.js` pulling / light / touchOn); check in line: `test-touch.mjs` on `out/fam` (log `out/touch.log`, pictures `out/touch`). Not looked at yet.
+- **Blessed Visionary shirts**: on people and right; ink mixing fixed (thin lines were washing out on white), new pictures on several bodies + the fixed shoes in `out/mix`. Then cards (`sim-thumbs.mjs bv_…`).
+- **Shoes**: names read right on both feet (`src/wearWords.js`), shoes cut on the other sex keep their true shape (`shoe-true.mjs`, run again after any shoe file is remade; old files `out/shoebak`).
+- **Our own clothes**: the maker works. Still to write: every piece in `CLOTHES.md` into `tailor-list.mjs` (bases seen in `out/tlv`), read `r`/`m` (shine, metal) from wear.json in `human.js garment()`, add to WEAR in `simLook.js`, cards, then all 11 bodies.
+- **Underwear, sleep, slippers, sets**: underwear and bras are cut from the skin (`clothMaterial` / `CUT` in `human.js`), so new shapes go there (they fit every body); a "sets" tab puts a matching bra and bottom on in one tap. Adults only.
+- Helpers still working: vehicles/break-in, one circle + driving at speed (pieces must be ready sooner at top speed), hair, mod shop, Gotham fights.
