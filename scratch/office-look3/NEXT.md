@@ -12,6 +12,10 @@
 
    Clothes too (his words: "Lets do clothes too ans add face accessorie. galsses, peircings, earrings, etc. Braclets, wtches, belts, etc for all cattegories. Allow all clothes to show up in any catergory. clotehs for all categories"): every piece pickable in every category; new clothes for every category; glasses, piercings, earrings, bracelets, watches, belts.
 
+   The mod shop: "ad nything gta 6 allows that we dont have" (said right after I listed what our mod shop changes): look up what GTA 6 allows, add what is missing.
+
+   After those: a warehouse fight for Batman in Gotham like the film clip he sent ("can we have batily hm fight like this in gotahm"); what it needs is at the end of REQUESTS.md.
+
 **Built, still to be checked in the game**
 5. Real top speeds on every car.
 6. The Car app on the phone, $25 to have a car delivered (the top Car button is gone).

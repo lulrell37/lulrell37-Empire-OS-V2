@@ -1119,3 +1119,20 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
 - Already ours: population that lives by itself, pregnancy and birth, ownable cars, gangs / police / courts, height and body sliders, arcades, build tools, robots, school, university, restaurants, weather, pets.
 - Not built, told before: explicit content, teen pregnancy, serial killer / gore mods as they are.
 - Left out as fixes for Sims 4 itself: bug fixers, cheats, search bars, load-time mods.
+
+**2026-12-27 night, the mod shop:** he asked "what does the mod shop allow you to custmize?" and, after the list, "ad nything gta 6 allows that we dont have".
+- [ ] Everything GTA 6 lets you do to a car that our mod shop does not have yet, added to our mod shops (looked up first; our own designs, no real names).
+  What GTA 6 has (guides read 2026-12-27: meowdb, outputlag, keengamer, neonlightsmedia) that ours lacks, to add to `src/mods.js` / `modPlay.js` / `drive.js trim()`:
+  - [ ] Ready-made full builds, three steps each: street, muscle, luxury, donk, off-road, lowrider, retro
+  - [ ] Paint: glitter, colour flip, brushed metal, a second colour, any colour, put the factory paint back
+  - [ ] Stripes, liveries, wraps, decals (our own designs); take them off
+  - [ ] Licence plates: style and own words
+  - [ ] Underglow bought front / sides / back separately
+  - [ ] Body: hoods and hood pins, front and rear bumpers, splitter, canards, spoilers and wings, side skirts, mirrors, exhausts, lights, trim; roof rack / winch / tow hitch / snorkel / bash bar / side steps / antenna on trucks
+  - [ ] Performance: intake, supercharger, transmission (3), nitrous boost he can fire
+  - [ ] Wheels: rim style, rim size, tyre type (street, performance, slick, off-road, whitewall), brake caliper colour, ride height up as well as down
+  - [ ] Inside: seats, colour and material, stitching, trim, steering wheel, shifter, roll cage
+  Already ours: paint and 6 finishes, rim colour, underglow, tint, engine, turbo, brakes, lowering, armor, horn, repair.
+
+**2026-12-27 night, Batman's fight:** a film clip of one man against a warehouse crew (x.com/aji35mm/status/2137121676001194033, 87 s; stills in `out/batfight/`, not committed) and "can we have batily hm fight like this in gotahm".
+- [ ] A warehouse fight in Gotham with that weight. Seen in the clip: comes in through the floor / wall with smoke; about a dozen men, some with guns; throws into walls, floor and crates; a line that yanks a crate or a man; guns knocked away; one man as cover from another; crates break; he goes from man to man without stopping, blocks, takes hits; close low camera that shakes on the big ones. Our own moves and place, no gore. On `combatSim.js` / `gothamPlay.js` / `fightBody.js`. After clothes, his car and the mod shop.
