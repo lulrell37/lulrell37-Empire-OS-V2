@@ -1105,14 +1105,14 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
 (We already had: loans, credit score, card, weekly home bills with shut-off, illness, attraction, funerals and heirs, fame, own businesses.) Counted against src/ by searching for each. Tick when built, tested and looked at.
 - [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Bank and bills** (banking / bills / insurance / taxes mods): checking and savings with interest, credit score, card, loans and mortgage with a schedule, separate utilities by use with shut-offs, health / home / car insurance, tax day, unemployment and benefits
 - [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Odd jobs and work life**: a board of day jobs with their own tasks and pay, freelance work, layoffs, career counselling, more careers
-- [ ] **Health**: catching things, allergies, long-term conditions, prescriptions, dentist, eyes and glasses, therapy, surgery, a clinic to run (hospital exists)
+- [PARTLY 2026-12-27: check-ups, dentist, eyes and glasses, flu jab, therapy in `src/moreTown.js`; left: long-term conditions, surgery, a clinic to run] **Health**: catching things, allergies, long-term conditions, prescriptions, dentist, eyes and glasses, therapy, surgery, a clinic to run (hospital exists)
 - [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **How people feel**: first impressions, attraction and compatibility, grudges and feuds, memories that come back, moods that last and fade, fears, dreams and nightmares, diary, more traits, birthday sign
 - [RULES + PANEL DONE 2026-12-27, not seen in the game yet; `src/moreLife.js`, `src/moreUI.js`] **Life events**: invitations from friends and family (brunch, barbecue, spa day), people turning up for birthdays and funerals, grief, burglars, power cuts, random drama, accidents
 - [PARTLY 2026-12-27, `src/moreLife.js`] **Family**: foster, babysitter, daycare, allowance, curfew, discipline, chores for kids, custody and support after a split, retirement and pension, wills and funerals
 - [PARTLY 2026-12-27, `src/moreLife.js`] **School**: preschool, private school, after-school teams, dances, science fair, school trips, summer camp, university applications, essays and scholarships
 - [PARTLY 2026-12-27, `src/moreLife.js`] **Phone and fame**: photos and posts with followers, comments and sponsors, podcast, news app, book tours
-- [ ] **Getting about**: driving licence and test, passport, subway, flights with a ticket
-- [ ] **Food**: groceries needed to cook, thirst, more recipes and a cookbook, food trucks, drinks that do something (21 and over)
+- [PARTLY: driving test] **Getting about**: driving licence and test, passport, subway, flights with a ticket
+- [ALREADY OURS: groceries, recipes, leftovers; left: thirst, food trucks, drinks that do something] **Food**: groceries needed to cook, thirst, more recipes and a cookbook, food trucks, drinks that do something (21 and over)
 - [PARTLY 2026-12-27, `src/moreLife.js`] **Hobbies**: lessons and recitals, pottery, knitting, book club, flea market and thrift, collecting, crosswords
 - [PARTLY 2026-12-27, `src/moreLife.js`] **Town**: charity and volunteering, elections and mayor, protests, club memberships and entry fees, new holidays and New Year resolutions
 - [ ] **Supernatural** (on the Later list already): vampires, werewolves, witches and fairies, mermaids, ghosts and seances, zombies

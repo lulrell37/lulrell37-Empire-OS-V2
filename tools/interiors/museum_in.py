@@ -291,8 +291,8 @@ def b_capsule():
     for i in range(len(Z) - 1):
         for j in range(n):
             if .3 < Z[i][1] < 2.3 and not hatch((j + .5) / n * TAU, (Z[i][1] + Z[i + 1][1]) / 2): IF.append((i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n))
-    ins = C.mesh_obj('ins', IV, IF, M['pld'], True); C.uv_cyl(ins, 1.2)
-    P += [at(ins, (0, 0, z0)), cyl(M, 'gun', .66, .02, (0, 0, z0 + 2.16), 48, .002), cyl(M, 'gun', 1.40, .02, (0, 0, z0 + .33), 48, .002)]
+    ins = C.mesh_obj('ins', IV, IF, M['cv'], True); C.uv_cyl(ins, 1.2)
+    P += [at(ins, (0, 0, z0)), cyl(M, 'gun', .66, .02, (0, 0, z0 + 2.16), 48, .002), at(turned(M, 'gW2', [(.50, 0), (.60, 0), (.60, .02), (.50, .02)], (0, 0, 0), None, 40), (0, 0, z0 + 2.12)), at(turned(M, 'gW2', [(1.10, 0), (1.14, 0), (1.14, .02), (1.10, .02)], (0, 0, 0), None, 48), (0, 0, z0 + .36)), cyl(M, 'gun', 1.40, .02, (0, 0, z0 + .33), 48, .002)]
     for s in (-1, 1): P += [at(o, (s * .34, .05, z0 + .40)) for o in (softbox('ch', (.50, 1.15, .12), .045, .05, M['cv'], loc=(0, .05, .06)), at(softbox('hd', (.40, .34, .12), .045, .05, M['cv'], loc=(0, 0, 0)), (0, .72, .16), RX(28)), rb(M, 'red', (.045, 1.0, .012), (-.12, .05, .125), .002), rb(M, 'red', (.045, 1.0, .012), (.12, .05, .125), .002))]
     P += [at(o, (0, .52, z0 + 1.24), RX(-28)) for o in [rb(M, 'plw', (1.05, .05, .52), (0, 0, 0), .006)] + [rb(M, ('scr', 'gW2', 'su')[k % 3], (.13, .004, .075), (-.38 + k * .19, -.027, .15), 0) for k in range(5)] + [cyl(M, 'gun', .008, .018, (-.44 + i * .055, -.026, -.05 - j * .06), 8, .001, RX(90)) for i in range(17) for j in range(3)]]
     # the hatch itself, stood beside it, and the cradle

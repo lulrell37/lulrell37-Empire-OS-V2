@@ -3894,6 +3894,23 @@ export const FRONTS_GLB={
   },
   "tris": 82102
  },
+ "fs_pit": {
+  "url": "assets/models/fronts/fs_pit.glb",
+  "lod": "assets/models/fronts/fs_pit_lod.glb",
+  "size": [
+   4.3,
+   1.87,
+   1.38
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 30146
+ },
  "fs_rink": {
   "url": "assets/models/fronts/fs_rink.glb",
   "lod": "assets/models/fronts/fs_rink_lod.glb",
@@ -10650,6 +10667,91 @@ export const FRONTS_GLB={
   },
   "tris": 2934
  },
+ "ms_brick": {
+  "url": "assets/models/fronts/ms_brick.glb",
+  "lod": "assets/models/fronts/ms_brick_lod.glb",
+  "size": [
+   20.36,
+   8.089,
+   19.58
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 159965
+ },
+ "ms_deco": {
+  "url": "assets/models/fronts/ms_deco.glb",
+  "lod": "assets/models/fronts/ms_deco_lod.glb",
+  "size": [
+   20.92,
+   10.985,
+   19.58
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 161430
+ },
+ "ms_dock": {
+  "url": "assets/models/fronts/ms_dock.glb",
+  "lod": "assets/models/fronts/ms_dock_lod.glb",
+  "size": [
+   21.38,
+   8.835,
+   19.98
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 144769
+ },
+ "ms_goth": {
+  "url": "assets/models/fronts/ms_goth.glb",
+  "lod": "assets/models/fronts/ms_goth_lod.glb",
+  "size": [
+   21.48,
+   9.485,
+   20.14
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 149793
+ },
+ "ms_neon": {
+  "url": "assets/models/fronts/ms_neon.glb",
+  "lod": "assets/models/fronts/ms_neon_lod.glb",
+  "size": [
+   20.46,
+   8.11,
+   19.585
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 152538
+ },
  "mz_banner": {
   "url": "assets/models/fronts/mz_banner.glb",
   "lod": "assets/models/fronts/mz_banner_lod.glb",
@@ -11826,6 +11928,40 @@ export const FRONTS_GLB={
   },
   "tris": 33200
  },
+ "st_north_gate": {
+  "url": "assets/models/fronts/st_north_gate.glb",
+  "lod": "assets/models/fronts/st_north_gate_lod.glb",
+  "size": [
+   10.789,
+   16.099,
+   26.479
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 20288
+ },
+ "st_south": {
+  "url": "assets/models/fronts/st_south.glb",
+  "lod": "assets/models/fronts/st_south_lod.glb",
+  "size": [
+   10.79,
+   31.123,
+   33.479
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 22128
+ },
  "st_south_box": {
   "url": "assets/models/fronts/st_south_box.glb",
   "lod": "assets/models/fronts/st_south_box_lod.glb",
@@ -11859,6 +11995,57 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 24400
+ },
+ "st_tailgate": {
+  "url": "assets/models/fronts/st_tailgate.glb",
+  "lod": "assets/models/fronts/st_tailgate_lod.glb",
+  "size": [
+   3.421,
+   3.008,
+   3.421
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 2976
+ },
+ "st_tower": {
+  "url": "assets/models/fronts/st_tower.glb",
+  "lod": "assets/models/fronts/st_tower_lod.glb",
+  "size": [
+   7.6,
+   40.9,
+   2.68
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 4404
+ },
+ "st_wedge": {
+  "url": "assets/models/fronts/st_wedge.glb",
+  "lod": "assets/models/fronts/st_wedge_lod.glb",
+  "size": [
+   15.2,
+   16.099,
+   26.35
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 25104
  },
  "st_wedge_gate": {
   "url": "assets/models/fronts/st_wedge_gate.glb",
@@ -13663,90 +13850,5 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 2420
- },
- "ms_brick": {
-  "url": "assets/models/fronts/ms_brick.glb",
-  "lod": "assets/models/fronts/ms_brick_lod.glb",
-  "size": [
-   20.36,
-   8.089,
-   19.58
-  ],
-  "anchors": {
-   "origin": [
-    0,
-    0,
-    0
-   ]
-  },
-  "tris": 159965
- },
- "ms_neon": {
-  "url": "assets/models/fronts/ms_neon.glb",
-  "lod": "assets/models/fronts/ms_neon_lod.glb",
-  "size": [
-   20.46,
-   8.11,
-   19.585
-  ],
-  "anchors": {
-   "origin": [
-    0,
-    0,
-    0
-   ]
-  },
-  "tris": 152538
- },
- "ms_dock": {
-  "url": "assets/models/fronts/ms_dock.glb",
-  "lod": "assets/models/fronts/ms_dock_lod.glb",
-  "size": [
-   21.38,
-   8.835,
-   19.98
-  ],
-  "anchors": {
-   "origin": [
-    0,
-    0,
-    0
-   ]
-  },
-  "tris": 144769
- },
- "ms_deco": {
-  "url": "assets/models/fronts/ms_deco.glb",
-  "lod": "assets/models/fronts/ms_deco_lod.glb",
-  "size": [
-   20.92,
-   10.985,
-   19.58
-  ],
-  "anchors": {
-   "origin": [
-    0,
-    0,
-    0
-   ]
-  },
-  "tris": 161430
- },
- "ms_goth": {
-  "url": "assets/models/fronts/ms_goth.glb",
-  "lod": "assets/models/fronts/ms_goth_lod.glb",
-  "size": [
-   21.48,
-   9.485,
-   20.14
-  ],
-  "anchors": {
-   "origin": [
-    0,
-    0,
-    0
-   ]
-  },
-  "tris": 149793
  }
 };

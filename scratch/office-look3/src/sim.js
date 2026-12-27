@@ -732,7 +732,7 @@ export class Sim {
     this.stat(me, 'raised'); this.note(text); this.check(); this.save(); return { ok: true, text };
   }
   // ---- skills (0..10)
-  skill(who_, sk, by) { const p = this.person(who_); if (!p) return 0; const who = by > 0 && this.life.sims && (this.life.sims()[who_] || {}).who; p.skills[sk] = clamp((p.skills[sk] || 0) + by * (who ? skillRate(who, sk) : 1), 0, 10); return p.skills[sk]; }
+  skill(who_, sk, by) { const p = this.person(who_); if (!p) return 0; const who = by > 0 && this.life.sims && (this.life.sims()[who_] || {}).who; p.skills[sk] = clamp((p.skills[sk] || 0) + by * (who ? skillRate(who, sk) : 1) * (by > 0 && (sk === 'logic' || sk === 'science') && this.s.more && ((this.s.more.me[who_] || {}).t || {}).glasses ? 1.12 : 1), 0, 10); return p.skills[sk]; }
   skillLv(who, sk) { const p = this.person(who); return Math.floor((p && p.skills[sk]) || 0); }
   stat(who, k, by = 1) { const st = this.s.stats[who] || (this.s.stats[who] = {}); st[k] = (st[k] || 0) + by; return st[k]; }
 

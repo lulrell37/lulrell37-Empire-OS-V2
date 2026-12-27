@@ -1,5 +1,6 @@
 // What living costs (owner's Sims list, 2026-12-26: "sickness, old age and death, chores, bills, gardening"). Rules only: no three.js, no page (test-home-days.mjs).
 // Everything is in life.s.sim.hd, part of the one save. Money here is the game's, pocket and bank (sim.js).
+import {guard} from './moreTown.js';
 export const DAY=864e5,HR=36e5;
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 // ---- being ill. hours of life it lasts untreated, what it does to the needs (times faster), how it spreads, what helps
@@ -30,7 +31,7 @@ export class HomeDays{
   folk(home){return Object.values(this.sim.s.people).filter(p=>p.home===home&&!p.gone);}
   // ---- ill
   ill(id){const q=this.s.ill[id];return q?{...ILL[q.kind],kind:q.kind,left:Math.max(0,(q.until-this.now())/HR),part:cl((q.until-this.now())/(ILL[q.kind].hours*HR),0,1),tried:q.tried||{}}:null;}
-  fallIll(id,kind,why=''){if(!ILL[kind]||this.s.ill[id])return null;const imm=this.s.imm[id+':'+kind];if(imm&&this.now()<imm)return null;const h=ILL[kind].hours*(.8+this.rand()*.4);this.s.ill[id]={kind,t:this.now(),until:this.now()+h*HR,tried:{}};return this.sim.note(`${ILL[kind].icon} ${this.sim.name(id)} has ${ILL[kind].name.replace(/^A |^The /,m=>m.toLowerCase())}${why?' '+why:''}.`,id);}
+  fallIll(id,kind,why=''){if(!ILL[kind]||this.s.ill[id])return null;{const g=this.sim.more&&kind!=='food'?guard(this.sim.more,kind,id):1;if(g<1&&this.rand()>g)return null;}const imm=this.s.imm[id+':'+kind];if(imm&&this.now()<imm)return null;const h=ILL[kind].hours*(.8+this.rand()*.4);this.s.ill[id]={kind,t:this.now(),until:this.now()+h*HR,tried:{}};return this.sim.note(`${ILL[kind].icon} ${this.sim.name(id)} has ${ILL[kind].name.replace(/^A |^The /,m=>m.toLowerCase())}${why?' '+why:''}.`,id);}
   cures(id){const q=this.s.ill[id];if(!q)return [];return ILL[q.kind].help.map(k=>{const c=CURE[k],wait=(q.tried[k]||0)+c.gap*HR-this.now();return{k,label:c.label+(c.cost?` ($${c.cost})`:''),ok:!(q.tried[k]&&wait>0),wait:Math.max(0,wait/HR)};});}
   treat(id,k,payer=this.sim.me){const q=this.s.ill[id];if(!q)return{ok:false,text:`${this.sim.name(id)} is not ill.`};const c=CURE[k];if(!c||!ILL[q.kind].help.includes(k))return{ok:false,text:'That will not help with this.'};if(q.tried[k]&&this.now()<q.tried[k]+c.gap*HR)return{ok:false,text:`Too soon. Again in ${Math.ceil((q.tried[k]+c.gap*HR-this.now())/HR)} h.`};
     if(c.cost&&!this.sim.charge(payer,c.cost,k==='doctor'?'the doctor':'medicine'))return{ok:false,text:`That is $${c.cost} and there is not enough cash.`};q.tried[k]=this.now();q.until-=ILL[q.kind].hours*HR*c.cut;if(q.until<=this.now())return{ok:true,better:true,text:this.better(id)};this.sim.save();return{ok:true,text:`${this.sim.name(id)} feels a little better. About ${Math.ceil((q.until-this.now())/HR)} h to go.`};}
