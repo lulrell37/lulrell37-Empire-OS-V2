@@ -11,6 +11,21 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 
+
+## His new orders, 2026-12-27 late night (do these before the update goes out)
+- "lets also fix tops speeds… we added real cars so fid the real top speed for all of them add put them on the cars" → real top speeds are in `src/heroList.js` (m/s); drive.js / driveCore.js cap being lifted. Which real car is which: CARS.md only.
+- "my car is not a sedan" → his starter car (model id `sedan`, the mid-engine concept car) must not be called a sedan. It copies no real car, so its top speed needs his answer.
+- "but you can give me a sedan in addition to the car i have. BMW M3 G80 2026" / "make it the competition version" → a SECOND car in his garage, our own name, from a clean CC BY model (best found: sketchfab 0550ac4d by SLBofficial; needs 2026 headlights). Downloading needs a Sketchfab login.
+- "lets take car from the top menu and make it an app on people phone. but i cost a fee to hace it delived . something reasonable" → Car button off the top menu, a phone app for EVERY character, a delivery fee.
+**Where these stand (saved 2026-12-27, late):**
+- Top speeds: written on all 58 vehicles; `drive.js` topSpeed is the real speed, `grip()` keeps the old acceleration and turning; `driveCore.js` stepCar takes long strides in 2.5 m steps (no jumping through walls). `test-drive-side.mjs` passes. STILL TO RUN on a build: test-car-drive, test-bikes, test-crash-game, test-rides, test-drive-side-game (it still clicks the removed `#bCar`: change it to `drive.toggle()`), test-walls list has `bCar` too.
+- Car app: `src/carApp.js`, icon in `lifeui.js` APPS, `ui.onCar` in main.js; $25 (`DELIVERY`, drive.js) charged in `deliver()` only when a car is really brought. Top bar button gone. Not run in a browser yet, no pictures yet.
+- Starter car now says "Supercar" in place of "Sedan" (id stays `sedan` for saves). ASK HIM which real top speed it gets (it copies no real car; still 58 mph).
+- Dion's `suv` and the `coupe` (Order by phone) are not real cars either (58-76 mph, untouched): tell him.
+- M3 Competition: 155 mph as sold (180 with the M Driver's Package). Model still to get; then real_specs.py entry, bake, catalog, credits, CARS.md, own name, put in HIS garage as an extra car.
+- Clothes: leggings / shorts over the butt slider look right front, side, back; the striped fitted shirt sticks out like a shelf from 50% up: still to fix. Polo, other bodies' sheets, shoes, tank still to look at.
+- "actuall dont even worry about that" = no loading ahead of the circle.
+
 ## NEXT STEP / WHERE I AM (saved 2026-12-27, 3:55 PM ET / 20:55 UTC; the newest block, start here)
 Nothing of tonight's work is live yet. Live is still `a/444bf10508238871.js`. Branch `game/city-next`, not pushed to GitHub. He said: publish and push when everything passes.
 **Done:** each Create a Sim slider moves only its own part; Sim stands still in a regular pose; group renamed Butt (name only); clothes refitted on all bodies (583 combinations measured) and at the far ends of the chest and butt sliders.

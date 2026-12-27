@@ -17,8 +17,12 @@ export function footprint(x,z,yaw,c=CAR){const [fx,fz]=fwd(yaw),[rx,rz]=right(ya
   for(const a of [-.55,-.2,.2,.55])for(const s of [-1,1])at(h*a,s*w);return o;}
 export const blockedAt=(x,z,yaw,free,c=CAR)=>{let n=0;for(const [a,b] of footprint(x,z,yaw,c))if(!free(a,b))n++;return n;};
 export const fits=(x,z,yaw,free,c=CAR)=>footprint(x,z,yaw,c).every(([a,b])=>free(a,b));
+const STRIDE=2.5;   // metres: well under a car's own length
 // One step. inp = {throttle: -1..1 (gas / brake-then-reverse), steer: -1..1 (+1 = right), hand: hand brake}. Returns what happened this step.
-export function stepCar(car,inp,dt,free,c=CAR){dt=Math.min(dt,.1);const th=clamp(+inp.throttle||0,-1,1),st=clamp(+inp.steer||0,-1,1);
+export function stepCar(car,inp,dt,free,c=CAR){dt=Math.min(dt,.1);
+  // real top speeds (249 mph is 11 m in a tenth of a second): a long stride is taken in short ones, so nothing is ever jumped over
+  {const n=Math.ceil(Math.abs(car.v)*dt/STRIDE);if(n>1){let r;for(let i=0;i<n;i++){r=stepCar(car,inp,dt/n,free,c);if(r.hit)break;}return r;}}
+  const th=clamp(+inp.throttle||0,-1,1),st=clamp(+inp.steer||0,-1,1);
   if(th>0)car.v+=(car.v<0?c.brake:c.acc)*th*dt;
   else if(th<0)car.v+=(car.v>0?-c.brake:-c.acc*.7)*-th*dt;
   else{const d=(c.roll+Math.abs(car.v)*c.drag*.05)*dt;car.v=Math.abs(car.v)<=d?0:car.v-Math.sign(car.v)*d;}
@@ -26,7 +30,8 @@ export function stepCar(car,inp,dt,free,c=CAR){dt=Math.min(dt,.1);const th=clamp
   if(inp.hand){const d=11*dt;car.v=Math.abs(car.v)<=d?0:car.v-Math.sign(car.v)*d;}
   car.v=clamp(car.v,-c.maxR,c.maxF);
   // steering bites with speed (a parked car can't spin on the spot) and reverses when backing up, like a real one
-  const bite=clamp(car.v/5,-1,1)*(1-clamp(Math.abs(car.v)/c.maxF,0,1)*.45);
+  // (turnF: past that speed the wheel gives as much sideways pull as at turnF, no more, so a very fast car runs wide instead of snapping round)
+  const f=Math.abs(car.v)/(c.turnF||c.maxF),bite=clamp(car.v/5,-1,1)*(f<=1?1-f*.45:.55/f);
   const yaw=wrap(car.yaw-st*c.steer*(inp.hand?1.5:1)*bite*dt);
   const [fx,fz]=fwd(yaw),nx=car.x+fx*car.v*dt,nz=car.z+fz*car.v*dt;
   if(fits(nx,nz,yaw,free,c)){car.x=nx;car.z=nz;car.yaw=yaw;return {hit:false};}
