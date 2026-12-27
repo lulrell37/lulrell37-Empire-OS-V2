@@ -68,3 +68,9 @@ export function blend(A,B,rand=Math.random,own=.12){const o={},keys=new Set([...
     for(const q of both){const v=at(A,q)*(1-m)+at(B,q)*m+j;if(Math.abs(v)>1e-3)o[q]=v;}}return o;}
 // a parent (or a child) of ONE person: mostly theirs, the rest their own
 export const kinOf=(A,rand=Math.random)=>blend(A,Object.fromEntries(Object.entries(A).map(([k,v])=>[k,v*(rand()*.9)])),rand,.3);
+// The family page asks one thing: "this Sim is their …" (owner, 2026-12-27: "its difficult to understnd. i need simplicity"). What THEY are to this Sim (KIN) -> what this Sim is to them, said the way the person is.
+const SAID={parent:['Daughter','Son','Child'],sibling:['Sister','Brother','Sibling'],child:['Mother','Father','Parent'],grandchild:['Grandmother','Grandfather','Grandparent'],grandparent:['Granddaughter','Grandson','Grandchild'],cousin:['Cousin'],partner:['Partner'],friend:['Friend'],roommate:['Roommate']};
+export const BLOOD=['parent','sibling','child','grandchild','grandparent','cousin'];
+export const said=(k,w)=>{const q=SAID[k];return q?q[q.length<2?0:w&&w.pronouns==='she'?0:w&&w.pronouns==='he'?1:2]:'';};
+// a relative's shape for this Sim: off one person or two, on this Sim's own sex, at this Sim's own age and height; a switch is never passed on
+export function alike(own,sex,A,B){const o=B?blend(A,B):kinOf(A),r={};const keep=k=>/^[mf]:(age|height)$/.test(k)||k.startsWith('ass:');for(const k in o)if(!keep(k))r[k.replace(/^[mf]:/,sex+':')]=o[k];for(const k in own)if(keep(k))r[k]=own[k];return r;}
