@@ -20,4 +20,5 @@ const run=(c,his,cars,parked,s,drive=true)=>{for(let t=0;t<s;t+=1/60){const o=hi
 {const c=world(),o={x:500,z:0,yaw:0,v:0},a={id:6,x:0,z:0,yaw:0,v:5},b={id:7,x:0,z:5,yaw:0,v:0};for(let i=0;i<60;i++)c.step(1/60,c.his(o),[a,b],[]);ok(!a.dmg&&!b.dmg&&!c.count,'traffic left alone on its lanes never crashes by itself');}
 {const c=world(),o={x:0,z:0,yaw:0,v:16},a={id:8,x:0,z:9,yaw:0,v:0},b={id:9,x:0,z:13.9,yaw:0,v:0};run(c,c.his(o),[a,b],[],2);ok(a.dmg&&b.dmg,'a car knocked into the next one: a pile-up');}
 {const c=world(),o={x:0,z:0,yaw:0,v:16},a={id:10,x:.2,z:9,yaw:.1,v:0};run(c,c.his(o),[a],[],1);c.step(0,c.his(o),[a],[]);c.step(1/60,null,[],[]);ok(c.loose.size===0,'cars that are gone are forgotten');}
+{const c=world(),o={x:0,z:0,yaw:0,v:14};c.wall({...c.his(o),o,x:0,z:0,yaw:0,his:true},14,0,1);const e=c.events.find(e=>e.kind==='wall');ok(!!e&&Array.isArray(e.n)&&e.n.length===2&&e.n.every(isFinite),'every crash says which way it went, a wall too (it stopped the game, 2026-12-27) '+JSON.stringify(e&&e.n));}
 console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

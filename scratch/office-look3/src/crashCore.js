@@ -70,5 +70,5 @@ export class Crash{
     this.events.push({kind:'crash',x,z,v:vn,n,a:a.o,b:b.o,his:a.his?a.o:b.his?b.o:null,dv:vn*(a.his?b.m:a.m)/tot,side:a.his?a.side:b.side});}
   // into a wall, a building, a railing at v m/s, moving along (dx, dz)
   wall(b,v,dx,dz){if(v<=(b.his?TAP:MIN_HIT))return;const side=sideOf(b.yaw,dx,dz,1,1),o=b.o;o.dmg=hurtCar(o.dmg,side,lossAt(v)*(b.his?.6*(o.tough||1):1));o.limp=wear(o.dmg);this.count++;
-    this.events.push({kind:'wall',x:o.x+dx*b.hl,z:o.z+dz*b.hl,v,a:o,b:null,his:b.his?o:null,dv:v,side});}
+    this.events.push({kind:'wall',x:o.x+dx*b.hl,z:o.z+dz*b.hl,v,n:[dx,dz],a:o,b:null,his:b.his?o:null,dv:v,side});}
 }
