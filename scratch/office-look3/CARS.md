@@ -60,7 +60,7 @@ taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One
 | Stonecrest Hauler Box (`boxer`) | Mercedes-Benz Sprinter | 152f6280 | Savelliy 07 |
 | Regent Eldora Stretch (`stretch`) | 1980s Cadillac | e0bbaf92 | scorpion81 |
 | Stonecrest Homestead Trail (`crawler`) | Ford ranger raptor | fffd6f07 | haraldina |
-| his first car (`sedan`, shown as Supercar) | an original concept design; closest real look-alike McLaren 720S, its top speed (212 mph) used | CarConcept | Khronos sample |
+| his first car (`sedan`, shown as Supercar; body `h_supercar`) | McLaren 720S (212 mph) | ac20678e | AndrewDeltoro |
 
 ## Motorbikes, a scooter and a quad
 

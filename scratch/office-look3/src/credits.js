@@ -1,6 +1,7 @@
 // The makers of the openly licensed models our cars started from (CC BY 4.0: use and change allowed, the maker named). Shown in the phone's
 // Settings › Credits. Written from tools/vehicles/real_specs.py; a new car adds its line here (test-credits.mjs fails without it).
 export const CAR_CREDITS=[
+  ["His first car","AndrewDeltoro",'ac20678eb5fc451a98de7ae6b42e66c7'],
   ["Halden Kastell RS","stefrolland",'981462d1149b48628fc3d8d993a3f959'],
   ["Halden KR Evo","Lexyc16",'8fa21fe97a6042a2a09e0b09fd546b91'],
   ["Halden Neun T","Lexyc16",'de1ffd344c41481892511f7fd332c136'],

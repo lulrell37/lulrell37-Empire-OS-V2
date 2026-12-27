@@ -8,6 +8,10 @@
 
    Also: a dice beside First name and one beside Last name in Create a Sim (his words: "add a name randomizer to the name section. First and last name seperate").
 
+   Women's hair, then "and male hairstyle" too, "all races for both" (his words: "Lets uodat the hair in game. Reaserch for real girl hirstyles and mak ethenm accurate in game"): research real styles from photos first, then make the game's match.
+
+   Clothes too (his words: "Lets do clothes too ans add face accessorie. galsses, peircings, earrings, etc. Braclets, wtches, belts, etc for all cattegories. Allow all clothes to show up in any catergory. clotehs for all categories"): every piece pickable in every category; new clothes for every category; glasses, piercings, earrings, bracelets, watches, belts.
+
 **Built, still to be checked in the game**
 5. Real top speeds on every car.
 6. The Car app on the phone, $25 to have a car delivered (the top Car button is gone).
@@ -24,3 +28,5 @@
 
 Done and passed, not on his phone yet: other characters get only the basics, sliders move only their own part, Create a Sim stands still.
 The full record and his rules: PROGRESS.md in this folder.
+
+**How to report (his words, 2026-12-27):** "if you heed to fix it fix it dont come to until everything is workedo oyt already". Fix it to A+ first, then tell him.
