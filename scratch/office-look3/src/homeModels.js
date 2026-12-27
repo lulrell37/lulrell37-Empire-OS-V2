@@ -57,17 +57,19 @@ export class HomeInstances{
       const ms=parts.map(p=>{const leafy=this.thin&&kind==='far'&&/leaf|blade|petal|flower/.test(p.mat.name);const m=new THREE.InstancedMesh(leafy?fewer(p.geo,6):p.geo,p.mat,d.cap);m.count=0;m.castShadow=this.shadows&&!leafy;m.receiveShadow=true;
         m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed=this.area;
         m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(d.cap*3).fill(1),3);this.group.add(m);return m;});
-      d[kind]=ms;this.layout(true);}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
+      d[kind]=ms;this.layout();}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
   // camera moved: switch homes between near and far, load near models on demand
   update(cx,cz){this.cam=[cx,cz];let ch=false;
     for(const it of this.items){const dd=Math.hypot(it.x-cx,it.z-cz),nr=it.near?dd<this.nearM+HYST:dd<this.nearM,gone=dd>(it.cull||this.cull)+(it.gone?0:HYST),ty=!!HOME_GLB[it.id].tiny&&dd>TINY-(it.tiny?HYST:0);if(nr!==it.near||gone!==!!it.gone||ty!==!!it.tiny){it.near=nr;it.gone=gone;it.tiny=ty;ch=true;}
       if(nr){const d=this.byDesign[it.id];if(d&&!d.near&&!d.nearP)this.build(it.id,'near');}
       if(ty){const d=this.byDesign[it.id];if(d&&!d.tiny&&!d.tinyP)this.build(it.id,'tiny');}}
     if(ch||this.again){this.again=false;this.layout(false);}}
-  layout(){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id&&!i.gone);
+  layout(fresh=false){for(const [id,d] of Object.entries(this.byDesign)){const mine=this.items.filter(i=>i.id===id&&!i.gone);
       const nearOk=!!d.near&&batchReady(d.near);if(d.near&&!nearOk)this.again=true;const tinyOk=!!d.tiny&&batchReady(d.tiny);if(d.tiny&&!tinyOk)this.again=true;const near=nearOk?mine.filter(i=>i.near):[],tiny=tinyOk?mine.filter(i=>i.tiny&&!i.near):[],far=mine.filter(i=>!(nearOk&&i.near)&&!(tinyOk&&i.tiny&&!i.near));
       for(const [kind,list] of [['near',near],['far',far],['tiny',tiny]]){const ms=d[kind];if(!ms)continue;
-        for(const m of ms){const key=m.userData.paint;m.count=list.length;
+        for(const m of ms){const key=m.userData.paint;m.count=list.length;m.visible=list.length>0;
+          // the same homes in the same places and paint as last time: nothing is written or sent to the graphics chip again (2026-12-27, the lag)
+          {const W=m.userData.was||(m.userData.was=[]);let same=W.length===list.length*3;list.forEach((it,i)=>{const p=key&&it.pal[key]||null;if(W[i*3]!==it||W[i*3+1]!==it.m||W[i*3+2]!==p){same=false;W[i*3]=it;W[i*3+1]=it.m;W[i*3+2]=p;}});W.length=list.length*3;if(same&&!fresh)continue;}
           const L=m.userData.local,T=new THREE.Matrix4();list.forEach((it,i)=>{m.setMatrixAt(i,L?T.multiplyMatrices(it.m,L):it.m);m.setColorAt(i,key&&it.pal[key]?it.pal[key]:WHITE);});
           m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();m.visible=list.length>0;}}}
     if(this.onChange)this.onChange();}

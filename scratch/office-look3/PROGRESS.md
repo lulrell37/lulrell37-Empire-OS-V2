@@ -13,6 +13,9 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 ## Next step (NEWEST, 2026-12-27 13:20 UTC, after a machine restart)
 Release build `e3c9fe58ca9b55b9` is in dist/city, NOT published (the live one is `00af6c85e878fac3`). 
 **"i need 60fps" (his words, 2026-12-27): the target for the whole game, every place, walking and driving: 16.7 ms a frame.** This machine draws in software, so only the game's own work (step), draw calls, triangles and load time can be judged here; his device's real frame rate has to be read on his device.
+**"hunt for everything that can potentially lag the game, i dont want to lag at all", "any and everything except quality and performance" (2026-12-27):** cut wasted work only; the picture is never lowered for speed (no softer picture while moving,
+no fewer people, cars, trees or shadows). Found first: fronts.js `farOk` (this morning) keeps `dirty` on for good when a batch never says it is ready, so every building is gone over again every picture, and travel waits its full 30 s.
+`out/prof` = the same build with readable names (NOMIN=1), for `out/lagup.sh out/prof` + `out/q.sh "<script>" prof=1`.
 **HE ORDERED THE PUSH (2026-12-27 ~13:20 UTC): "we were pushing what we have so far", then "the checks were not done. lag test it too".** So: every check on THIS build, the lag test, fix what fails, and then publish without asking again
 (`server/scripts/publish-city.sh --no-build` from the worktree root, or a new build if something had to be fixed), confirm the new hash is live, tell him. A publish begun at 13:21 was stopped before anything was uploaded.
 Disk: the workspace holds about 50 GB in all; `out/pub` (published build for the lag test, shared with dist/city) must be deleted before publishing, which needs ~4.5 GB free.
