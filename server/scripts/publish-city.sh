@@ -25,14 +25,16 @@ DIR="$GAME/dist/city"
 # server never sees half a publish. The pieces of the publish before are removed after that.
 TMP=$(mktemp -d "${PUBLISH_TMP:-$GAME/dist}/publish.XXXXXX"); trap 'rm -rf "$TMP"' EXIT
 V=$(date -u +%Y%m%d%H%M%S)
-tar -czf - -C "$DIR" . | split -b 700M -d -a 2 - "$TMP/city-$V.part"
+gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Empire City (game build)" --notes "The built game the server serves at /city (the Empire OS app opens it). Replaced on each publish." --prerelease
+# one piece at a time: packed, measured, uploaded, removed (the workspace has little room to spare)
+export TAG TMP
+tar -czf - -C "$DIR" . | split -b 700M -d -a 2 --filter='set -e; cat > "$FILE"; n=$(basename "$FILE"); echo "$n $(stat -c %s "$FILE") $(sha256sum "$FILE" | cut -d" " -f1)" >> "$TMP/list"
+  ok=; for i in 1 2 3; do if gh release upload "$TAG" "$FILE" --clobber; then ok=1; break; fi; sleep 10; done; rm -f "$FILE"; [ -n "$ok" ]' - "$TMP/city-$V.part"
 UNPACKED=$(du -sb "$DIR" | cut -f1)
 node -e '
-const fs=require("fs"),c=require("crypto"),d=process.argv[1];
-(async()=>{const parts=[];for(const n of fs.readdirSync(d).filter(x=>x.startsWith("city-")).sort()){const h=c.createHash("sha256");for await(const b of fs.createReadStream(d+"/"+n))h.update(b);parts.push({name:n,size:fs.statSync(d+"/"+n).size,sha256:h.digest("hex")});}
-fs.writeFileSync(d+"/empire-city.json",JSON.stringify({version:process.argv[2],unpacked:+process.argv[3],parts}));})();' "$TMP" "$V" "$UNPACKED"
-gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Empire City (game build)" --notes "The built game the server serves at /city (the Empire OS app opens it). Replaced on each publish." --prerelease
-for f in "$TMP"/city-"$V".part*; do gh release upload "$TAG" "$f" --clobber || { sleep 10; gh release upload "$TAG" "$f" --clobber; }; done
+const fs=require("fs"),d=process.argv[1],parts=fs.readFileSync(d+"/list","utf8").trim().split("\n").map(l=>{const [name,size,sha256]=l.split(" ");return {name,size:+size,sha256};});
+fs.writeFileSync(d+"/empire-city.json",JSON.stringify({version:process.argv[2],unpacked:+process.argv[3],parts}));' "$TMP" "$V" "$UNPACKED"
 gh release upload "$TAG" "$TMP/empire-city.json" --clobber
-gh release view "$TAG" --json assets -q '.assets[].name' | grep '^city-' | grep -v "^city-$V" | while read -r old; do gh release delete-asset "$TAG" "$old" -y || true; done
-echo "uploaded $(du -ch "$TMP"/city-* | tail -1 | cut -f1) to release $TAG in $(ls "$TMP"/city-* | wc -l) pieces"
+# KEEP_OLD=1 leaves the pieces of the version before in the release: putting its empire-city.json back brings it back
+[ -n "${KEEP_OLD:-}" ] || gh release view "$TAG" --json assets -q '.assets[].name' | grep '^city-' | grep -v "^city-$V" | while read -r old; do gh release delete-asset "$TAG" "$old" -y || true; done
+echo "uploaded version $V to release $TAG in $(wc -l < "$TMP/list") pieces"

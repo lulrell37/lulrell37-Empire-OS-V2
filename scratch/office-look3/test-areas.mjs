@@ -18,7 +18,7 @@ const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});}
 const S0=PART&&TRIP.length&&TRIP[0]!=='suburbs'?TRIP[0]:'city';
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=12&still=1'+(S0==='city'?'':'&at='+S0)),'page loads (?q=low), no errors '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,eastside,university,trail,port,lakeside,fort,beach,gothcity,savage,marches,latveria','nineteen areas: '+IDS.join(', '));
+const IDS=await J('return Object.keys(g.AREAS)');console.log('  splitting the world into areas took',await E('window.__game.split.ms'),'ms;',await E('JSON.stringify(window.__game.split.stats)'));ok(IDS.join()==='city,midtown,suburbs,empirewood,chapel,gotham,airport,westgate,eastside,alder,press,stadium,courts,university,trail,port,lakeside,fort,beach,gothcity,savage,marches,latveria','every area: '+IDS.join(', '));
 // ---- 1 the start: only the city is drawn
 const shown=()=>J(`const v={};for(const gr of g.split.groups()){const a=gr.userData.area;v[a]=(v[a]||false)||gr.visible;}return {v,area:g.area,mode:g.P.mode}`);
 let s=await shown();ok(s.area===S0&&s.v[S0]&&['chapel','latveria','gotham','beach'].every(a=>a===S0||S0==='university'&&a==='chapel'||!s.v[a]),'starts in '+S0+', the far places not drawn '+JSON.stringify(s.v));
@@ -50,7 +50,7 @@ const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotha
 for(const id of TRIP){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
   ok(Math.hypot(p.x-SPOTS[id][0],p.z-SPOTS[id][1])<4,`${id}: he appears at its entrance (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), no walk`);
-  {const near=await J(`return [...g.DRAWN]`);ok(v.includes(id)&&v.every(a=>near.includes(a))&&v.length<=5,`${id}: it and only its neighbours are drawn (${v.join(',')})`);}
+  {const near=await J(`return [...g.DRAWN]`);ok(v.includes(id)&&v.every(a=>near.includes(a))&&v.length<=6,`${id}: it and only its neighbours are drawn (${v.join(',')})`);}
   for(const o of IDS)if(o!==id){const n=await zonesLoaded(o);if(n)console.log(`  note: ${o} zones still loaded in ${id}: ${n} (unload after the 3 s grace)`);}
   if(process.env.SHOTS){await E('window.__game.render(.016,true);1');await b.shot(`out/area-${id}.png`);
     await E('(()=>{const g=window.__game;g.cam.dist=150;g.cam.pitch=.32;g.step(.016);g.render(.016,true);return 1})()');await b.shot(`out/area-${id}-wide.png`);await E('(()=>{const g=window.__game;g.cam.dist=34;g.cam.pitch=.95;return 1})()');}}
