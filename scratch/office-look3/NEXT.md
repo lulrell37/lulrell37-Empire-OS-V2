@@ -28,3 +28,10 @@ Done and passed, not on his phone yet: other characters get only the basics, sli
 The full record and his rules: PROGRESS.md in this folder.
 
 **How to report (his words, 2026-12-27):** "if you heed to fix it fix it dont come to until everything is workedo oyt already". Fix it to A+ first, then tell him.
+
+## Saved 2026-12-27, late (in the middle of the clothes)
+- Shoes: they were fitted like cloth and the soles got crushed (toes came through). `HumanMesh.shoe()` + `stiff` in `human.js fitG` now keep them stiff and lift the person by the sole. Pictures to look at: `node out/shjobs.mjs` then `human-shot.mjs out/shj.json out/shn`.
+- Belts: a shirt is tucked under the belt (`hideG`, `tk`). `@tank`/`@bra` lie across the chest (`cups`, `bridge`). Close-ups of accessories: `ONLY= SEX= node out/xjobs2.mjs` then `out/xj3.json` to `out/xs3`.
+- Marks and names painted off jeans, skinny_jeans, classic_jeans, tennis_shoes, running_shoes (originals `out/texbak`).
+- His car: `undouble` in `real.py` now also drops the smaller of two sheets that weave through each other (the hood's grain); baking again.
+- Helpers working: vehicle animations, one-circle loading, hair, mod shop (`out/mods/NOTES.md`), Gotham fights (`out/goth/NOTES.md`).

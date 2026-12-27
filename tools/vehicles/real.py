@@ -215,7 +215,30 @@ def undouble(P, N, tol=.0022):
                 o = h[0] - n * 1e-6; left -= h[3] + 1e-6
             if not hit: on = False; break
         if on: keep[i] = False
-    print('undouble', int((~keep).sum()), 'of', len(P)); return P[keep], N[keep]
+    first = int((~keep).sum())
+    # two sheets that weave through each other (now one on top, now the other) still flicker: of two separate sheets that close, the smaller one goes wherever the bigger lies over or under it
+    _, vi = np.unique(np.round(V / 2e-5).astype(np.int64), axis=0, return_inverse=True); vi = vi.reshape(-1, 3); par = np.arange(vi.max() + 1)
+    def root(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for t in np.flatnonzero(keep):
+        a = root(vi[t, 0])
+        for k in (1, 2): par[root(vi[t, k])] = a
+    comp = np.array([root(a) for a in vi[:, 0]]); size = np.bincount(comp, ln * keep, len(par)); near = .0009
+    for i in np.argsort(size[comp], kind='stable'):
+        if not keep[i] or ln[i] < 1e-9: continue
+        n = Vector(map(float, G[i])); on = True
+        for q in (c[i], *(P[i] * .8 + c[i] * .2)):
+            o = Vector(map(float, q)) + n * near; left = near * 2; hit = False
+            for _ in range(5):
+                h = bvh.ray_cast(o, -n, left)
+                if h[0] is None: break
+                j = h[2]
+                if j != i and keep[j] and comp[j] != comp[i] and (size[comp[j]], comp[j]) > (size[comp[i]], comp[i]) and float(G[j] @ G[i]) > .8: hit = True; break
+                o = h[0] - n * 1e-6; left -= h[3] + 1e-6
+            if not hit: on = False; break
+        if on: keep[i] = False
+    print('undouble', first, '+', int((~keep).sum()) - first, 'of', len(P)); return P[keep], N[keep]
 
 
 def rounded(P, N, most=.02):
