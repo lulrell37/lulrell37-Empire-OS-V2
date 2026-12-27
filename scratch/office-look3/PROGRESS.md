@@ -18,7 +18,7 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 - **NEW ORDER (12-27 night): "fx the creat a sim from another sim, parent, sibling garndparent. its difficult to understnd. i need simplicity"** -> the family part of Create a Sim made simple.
 - Clothes at the slider ends: FIXED in `src/clothFit.js` (the middle of the body no longer slides back with a big butt, tops and jackets stand further off what is under them there, cloth stretched half as wide again is smoothed). Quick look: `out/ends.sh <tag>`. Still to do: the same in the game light (`fit-look.mjs` STEP=), then new line-ups to Drive.
 - Family page: `src/simStudio.js` + `alike`/`said` in `src/simWho.js`, test `test-family.mjs` (build `out/fam`, SHOTS=out/famshot).
-- J.A.R.V.I.S. rebuild chart (2026-12-23) shown to him again 12-27: agreed, NOT built, still parked until he says "build it".
+- J.A.R.V.I.S. rebuild chart (2026-12-23) shown to him again 12-27: agreed, NOT built, still parked until he says "build it". His idea 12-27: "he cant log in himself?" = J.A.R.V.I.S.'s own browser opens Replit and wakes this workspace; test that FIRST (needs his OK for the login) before any paid computer.
 - HIS WORDS (12-27): keep the "Thighs follow the butt" button, starts OFF. "Ass" is "Butt" (name only); never drop or add a slider.
 - Ask him, do not change: the Tall preset is 2.28 m and Petite 1.34 m in the body data; big arch crease at the front hem.
 
