@@ -3,6 +3,7 @@
 "Real cars only. change name and few things like gta does". One real car each, recognisable at a glance; our own name and badge; a FEW details changed (grille, lamps, trim, wheels). Real names stay in THIS file only, never in the game, a model file, a sign or a plate.
 
 
+
 Built with `tools/vehicles/real_specs.py` (which part is what, our name, colour, what is changed) + `real.py` (the converter: true size, our wheels, tyres, brakes, grille, badge, plates, seats; the maker's letters
 taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One: `blender.sh -b -t 4 --python tools/vehicles/real.py -- h_<id>`; many: `bash out/bk.sh <log> ids…`; then `node gen-vehicle-catalog.mjs`,
 `node bake-tiny.mjs vehicles r_<id>`, `bash try.sh vehicles r_`. Sources in `out/carsrc/` (never committed), openly licensed (CC BY), makers named in the phone's Credits (`src/credits.js`).
@@ -28,7 +29,7 @@ taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One
 | Kitsune Hachi Coupe (`hachi`) | Toyota AE86 Black Limited Kouki | 80854ba3 | Martin Trafas |
 | Halden Chancellor E (`senator`) | Mercedes E Class W212 | 119c5e10 | Peter_D |
 | Kitsune Civitas (`civitas`) | Honda civic | ff844e29 | Aldios |
-| Regent Magnate (`consul`) | Cadillac CTS (2003) | b2513829 | 3DDomino |
+| Regent Magnate (`consul`) | 1995 Jaguar XJ12 LWB (X305) | 4b8ca4f0 | Fishboe |
 | Stonecrest Pinnacle (`summit`) | Range Rover Sport (2018) | d0820434 | Weitstern |
 | Kitsune Vireo (`vireo`) | Suzuki Esteem 1998 (Saul Goodman version) | 72f36689 | Artem P |
 | Regent Eldora Brougham (`brougham`) | 1980s Cadillac | e0bbaf92 | scorpion81 |
@@ -44,7 +45,6 @@ taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One
 | Corsario Serrano GT (`serrano`) | Maserati Granturismo Mc Stradale | c4aa1cf6 | Marcos Gigena |
 | Volta Iona (`ion`) | Tesla Model Y 2021 | c0a86cac | 763468712 |
 | Stonecrest Homestead (`homestead`) | Ford ranger raptor | fffd6f07 | haraldina |
-| Stonecrest Homestead Trail (`crawler`) | Ford ranger raptor | fffd6f07 | haraldina |
 | Regent Bastion (`bastion`) | Land Rover Defender 110 | 5773ec04 | meeww |
 | Stonecrest Packrat (`nomad`) | Jeep Wrangler 3D Model | 531f1205 | Suyog modak |
 | Halden Basalt (`granite`) | Mercedes-Benz GLE-class (W166) | 1038fbd5 | Savelliy 07 |
@@ -59,6 +59,7 @@ taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One
 | Stonecrest Hauler Medic (`medic`) | Mercedes-Benz Sprinter | 152f6280 | Savelliy 07 |
 | Stonecrest Hauler Box (`boxer`) | Mercedes-Benz Sprinter | 152f6280 | Savelliy 07 |
 | Regent Eldora Stretch (`stretch`) | 1980s Cadillac | e0bbaf92 | scorpion81 |
+| Stonecrest Homestead Trail (`crawler`) | Ford ranger raptor | fffd6f07 | haraldina |
 
 ## Motorbikes, a scooter and a quad
 

@@ -248,7 +248,12 @@ def tr_loo():
 def tr_trailer():
     """a car hauler: planked deck, two axles, ramps, a tongue on its jack"""
     M = F.Lazy(); P = []
-    for q in (-1, 1): box(M, 'iron_', (.09, 5.6, .16), (q * 1.02, 0, .58), .01); box(M, 'iron_', (.32, 1.95, .05), (q * 1.24, .35, .93), .02)
+    for q in (-1, 1):
+        box(M, 'iron_', (.09, 5.6, .16), (q * 1.02, 0, .58), .01)
+        g = [(-.86, .5), (-.78, .72), (-.6, .82), (-.4, .845), (1.1, .845), (1.3, .82), (1.48, .72), (1.56, .5)]     # one folded guard over both wheels, on brackets off the frame
+        o = C.loft('grd', [[(q * x, y, z) for y, z in g] for x in (1.09, 1.39)], M['iron_'], closed=False, smooth=False); C.solidify(o, .012); P.append(o)
+        for y in (-.6, .35, 1.3): box(M, 'iron_', (.34, .05, .035), (q * 1.2, y, .8 if y != .35 else .825), .004); box(M, 'iron_', (.04, .05, .24), (q * 1.05, y, .71), .004)
+        [box(M, m_, (.05, .012, .035), (q * 1.36, y, .66), .004) for m_, y in (('orange_', -.875), ('redh', 1.575))]
     for k in range(9): box(M, 'iron_', (2.0, .06, .1), (0, -2.7 + k * .675, .58), .006)
     for k in range(11): box(M, 'plank', (.175, 5.5, .045), (-.92 + k * .184, 0, .68), .006, uv=1.2)
     for q in (-1, 1):

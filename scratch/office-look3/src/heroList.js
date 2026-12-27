@@ -38,7 +38,7 @@ export const HERO_CARS={
   h_granite:c('Basalt','Halden','Sloping-roof SUV',88000,37,'sober','#e6e6e4','motors'),
   h_aurel:c('Aurel','Halden','Executive fastback',74000,40,'sober','#20242b','motors'),
   h_k3s:c('KR S','Halden','Nineties sport coupe',36000,38,'bright','#123a78','motors'),
-  h_consul:c('Magnate','Regent','Sharp-edged saloon',14000,34,'sober','#8d9296','motors'),
+  h_consul:c('Magnate','Regent','Long, low nineties saloon',14000,34,'sober','#1f3a2c','motors'),
   h_metro:c('Midtowner','Brawn','Full-size saloon',9500,31,'sober','#1a2c4a','motors'),
   h_altis:c('Altessa','Kitsune','Everyday saloon',13500,30,'sober','#7c8288','motors'),
   h_pico:c('Pico','Kitsune','Nineties hot hatch',12000,33,'bright','#e9e8e3','motors'),
