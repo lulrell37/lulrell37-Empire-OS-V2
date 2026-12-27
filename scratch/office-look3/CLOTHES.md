@@ -1,0 +1,17 @@
+# The clothes list (owner, 2026-12-27: Sims 4 CC on Pinterest, "get eveything you can get male and female")
+Looks gone through: 72 women's, 35 men's pins (`out/bv/pins.json`). Our own versions only; no maker's files, real brands, characters or team logos. Tick when made, fitted on all 11 bodies and looked at in pictures.
+Every piece shows for everyone (his order: all clothes in every category).
+
+**Blessed Visionary (his real shirts):** [ ] Basic Tee white / black, BV chest, head on the back (pink, green) [ ] Dove Logo white [ ] Doves Fly white / black [ ] Mark 11:24 white / black
+**Made-up names on the blanked pieces:** [ ] three jeans [ ] two sneakers [ ] cap [ ] swim cap [ ] sport bra
+**Tops, women:** [ ] corset, plain and floral [ ] buckle bandeau [ ] mesh long sleeve [ ] lace long sleeve [ ] cut-out high-neck crop [ ] cropped cardigan [ ] open slouchy cardigan [ ] shrug [ ] graphic baby tee
+**Tops, men:** [ ] graphic tees [ ] striped tee [ ] boxy oversized tee [ ] basketball jersey [ ] zip cardigan [ ] waistcoat and shirt [ ] big knit sweater
+**Jackets and coats, both:** [ ] denim jacket [ ] leather blazer [ ] leather jacket [ ] long leather coat [ ] trench [ ] puffer [ ] varsity [ ] track jacket [ ] check overcoat [ ] shoulder coat [ ] shearling coat [ ] fitted short jacket [ ] cape
+**Bottoms, women:** [ ] ripped wide-leg jeans [ ] patch jeans [ ] flared trousers [ ] lace trousers [ ] wide cargo [ ] long denim skirt [ ] pleated-hem mini [ ] tiered ruffle mini [ ] micro skirt with belt [ ] printed leggings
+**Bottoms, men:** [ ] joggers [ ] cargo trousers [ ] baggy jeans [ ] ripped jeans [ ] pyjama trousers [ ] printed long shorts [ ] denim shorts [ ] basketball shorts [ ] boxers
+**One-piece, women:** [ ] slip dress [ ] draped gown [ ] sequin gown with train [ ] slit gown [ ] ruffle mini dress [ ] sweater dress with cut-out [ ] tube maxi [ ] leather mini dress [ ] catsuit, crossed back [ ] trouser suit, deep neck [ ] playsuit [ ] jumpsuit [ ] bodysuit [ ] pinafore over long sleeves
+**One-piece, men:** [ ] silk robe [ ] long military-style coat outfit [ ] tracksuit [ ] tuxedo jacket
+**Swim and under:** [ ] tie bikini [ ] lace set [ ] boxers
+**Legs:** [ ] sheer tights [ ] fishnets [ ] star tights [ ] thigh-highs
+**Shoes:** [ ] platform sandals [ ] strappy heels [ ] lace-up flat sandals [ ] pointed flats [ ] platform boots [ ] buckle boots [ ] two-tone oxfords [ ] chunky sneakers
+**Extras:** [ ] backwards cap [ ] lanyard [ ] nose plaster [ ] ear stretchers [ ] thigh strap (hair in the men's pins goes to the hair helper)
