@@ -143,7 +143,7 @@ export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);c
   // where the body has grown a lot the cloth's own faces are wide: layers of a suit stand a little further apart there
   const gr=new Float32Array(n);for(let i=0;i<n;i++)gr[i]=.6+1.5*sm(.02,.09,Math.hypot(D[i*3],D[i*3+1]*.3,D[i*3+2]))*sm(C.sho-.17,C.sho-.08,K.P[i*3+1])*(1-sm(.1,.4,C.arm[I[i*3]]));
   // the same for a top over trousers: where the seat has pushed it far out, it lies further off what is under it
-  const ov=new Float32Array(n);for(let i=0;i<n;i++)if(K.over[i])ov[i]=K.over[i]*(.0085+.022*sm(.05,.3,Math.hypot(D[i*3],D[i*3+2])));
+  const ov=new Float32Array(n);for(let i=0;i<n;i++)if(K.over[i])ov[i]=K.over[i]*(.0085+.012*sm(.05,.3,Math.hypot(D[i*3],D[i*3+2])));
   // and a suit's jacket over the suit's own trousers
   if(!K.over.some(v=>v)&&K.leg.some(v=>v)&&K.leg.some(v=>!v))for(let i=0;i<n;i++)if(!K.leg[i])ov[i]=.026*sm(.05,.3,Math.hypot(D[i*3],D[i*3+2]))*(1-sm(C.hip+.10,C.hip+.22,K.P[i*3+1]))*(1-sm(.1,.4,C.arm[I[i*3]]));
   yield;if(K.skirt)hang(K,Y,P);
@@ -171,5 +171,12 @@ function hang(K,Y,P){const C=Y.C,{n}=K,m=32,rows=60,y1=C.hip+.10;let y0=9;for(le
   for(let i=0;i<n;i++){if(K.P[i*3+1]>y1)continue;const [r,a]=pos(i),q=Math.min(rows-1,r|0),u=r-q,b=(a|0)%m,v=a-(a|0),e=(x,y)=>G[x*m+y%m],g=(e(q,b)*(1-v)+e(q,b+1)*v)*(1-u)+(e(q+1,b)*(1-v)+e(q+1,b+1)*v)*u,d=(g-R(i))*sm(0,.06,y1-K.P[i*3+1]);if(d<=0)continue;const l=Math.hypot(P[i*3],P[i*3+2])||1;P[i*3]+=P[i*3]/l*d;P[i*3+2]+=P[i*3+2]/l*d;}}
 // the finer points of the same garment (wearSmooth.js laySplit): a wide triangle can cut into a round place though its corners are clear of it
 export function* clearG(K,Y,F,sub,at0,whole,gr,ov){const {C,X,skinN}=Y,n=F.length/3,at=new Int32Array(n),g=new Float32Array(n);at.set(at0);for(let i=0;i<K.n;i++)g[i]=Math.max(.0032+.008*K.over[i],Math.min(.03,K.h[i])*(gr?gr[i]*.92:.7))+(ov?Math.max(0,ov[i]-.0085*K.over[i])*.85:0);let m=K.n;for(const L of sub)for(let i=0;i<L.open.length;i++,m++){const a=L.A[i*4],b=L.A[i*4+1];at[m]=at[a];g[m]=(g[a]+g[b])/2;}
-  for(let i=whole?0:K.n;i<n;i++){if(i%3000===0)yield;const x=F[i*3],y=F[i*3+1],z=F[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2];if(d<g[i]&&d>-.06)for(let k=0;k<3;k++)F[i*3+k]+=skinN[v*3+k]*(g[i]-d);}return F;}
+  for(let i=whole?0:K.n;i<n;i++){if(i%3000===0)yield;const x=F[i*3],y=F[i*3+1],z=F[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2];if(d<g[i]&&d>-.06)for(let k=0;k<3;k++)F[i*3+k]+=skinN[v*3+k]*(g[i]-d);}F.at=at;return F;}
+// trousers under a shirt: what lies well inside the shirt is never seen, so it is left out and can never come through it (F.at: the bit of skin under each point; the shirt's edge keeps a hand's breadth of trousers behind it)
+const BINS=48,binOf=(x,z)=>Math.min(BINS-1,Math.floor((Math.atan2(x,z)/Math.PI+1)/2*BINS));
+// where a shirt covers the body: the skin its points lie on, and how low its edge hangs all the way round
+export function hiddenBelow(at,F,Y){const {ring:R,arm}=Y.C;let o=new Uint8Array(NB);for(const v of at)o[v]=1;const go=(n,to)=>{for(let r=0;r<n;r++){const c=o.slice();for(let i=0;i<NB;i++)if(c[i]!==to)for(const j of R[i])if(c[j]===to){o[i]=to;break;}}};go(3,1);go(4,0);
+  const low=new Float32Array(BINS).fill(9),l2=low.slice();for(let i=0;i<at.length;i++){if(arm[at[i]]>.3)continue;const b=binOf(F[i*3],F[i*3+2]);low[b]=Math.min(low[b],F[i*3+1]);}
+  for(let b=0;b<BINS;b++){const q=[-2,-1,0,1,2].map(k=>low[(b+k+BINS)%BINS]).filter(y=>y<9);l2[b]=q.length?Math.max(...q)+.025:9;}return {o,low:l2};}
+export function without(F,S,T,at,D){const h=new Uint8Array(at.length),o=[];for(let i=0;i<at.length;i++)h[i]=D.o[at[i]]&&F[i*3+1]>D.low[binOf(F[i*3],F[i*3+2])]?1:0;for(let i=0;i<T.length;i+=3)if(!(h[S[T[i]]]&&h[S[T[i+1]]]&&h[S[T[i+2]]]))o.push(T[i],T[i+1],T[i+2]);return o;}
 export const clear=(...a)=>all(clearG(...a)),lay=(...a)=>all(layG(...a)),bind=(...a)=>all(bindG(...a)),bodyOf=(...a)=>all(bodyG(...a));

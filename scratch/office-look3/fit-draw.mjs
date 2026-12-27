@@ -2,7 +2,7 @@
 // SEX=f|m BODY=Heavy,Curvy ONLY=regex VIEWS=front,side,back H=420 node fit-draw.mjs <out dir>      pictures: <dir>/<sex>_<Body>_<garment>_<view>.png (fit-sheet.sh puts them together)
 // SHAPE='{"buttocks/*-size":2}' = that shape on top, named NAME.   NOPIC=1 = measures only.   ALLJOBS split: PART=0/4
 import fs from 'fs';import {execFileSync} from 'child_process';import {readBin,readWear,HumanMesh,NB} from './src/humanMesh.js';import {readShapes} from './src/shapeKit.js';import {WEAR} from './src/simLook.js';import {BUILDS,buildShape,keysOf} from './src/simSliders.js';
-import {bind,bodyOf,lay,clear} from './src/clothFit.js';import {splitWear,laySplit,normalsOf} from './src/wearSmooth.js';
+import {bind,bodyOf,lay,clear,hiddenBelow,without} from './src/clothFit.js';import {splitWear,laySplit,normalsOf} from './src/wearSmooth.js';
 const E=process.env,out=process.argv[2]||'out/fd',buf=f=>{const b=fs.readFileSync(f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};fs.mkdirSync(out,{recursive:true});
 const only=new RegExp(E.ONLY||'.'),bodies=(E.BODY||Object.keys(BUILDS).join(',')).split(','),views=(E.VIEWS||'front,side,back').split(','),[pa,pn]=(E.PART||'0/1').split('/').map(Number),YAW={front:0,side:Math.PI/2,back:Math.PI,q:.6,qb:Math.PI+.6};
 const texs=new Map(),list=JSON.parse(fs.readFileSync('assets/sim/wear.json'));
@@ -22,7 +22,8 @@ for(const [ji,j] of jobs.entries()){if(ji%pn!==pa)continue;const H=HM[j.s]||(HM[
   const pieces=[[j.id,j.w.slot]];const r=REST[j.w.slot];if(r&&r[j.s]!==j.id)pieces.push([r[j.s],j.w.slot==='top'?'bottom':'top']);
   const parts=[],D=new Set(),m={n:`${j.s}_${j.b.replace(/ /g,'')}_${j.id}`};const laid=[];
   for(const [id,slot] of pieces){const w=wearOf(id),t=Date.now(),K=bind(H,id,w,slot),t1=Date.now(),P=lay(K,Y,{under:slot==='bottom'&&pieces.length>1});if(id===j.id){m.bind=t1-t;m.lay=Date.now()-t1;}laid.push({id,slot,K,P,w});for(const v of K.D)D.add(v);if(P.more)for(const v of P.more)D.add(v);
-    let F=P,S=w.S,T=w.T,U=w.U;for(const L of w.sub){F=laySplit(F,normalsOf(F,S,T),L);S=L.S;T=L.T;U=L.U;}F=clear(K,Y,F,w.sub,P.at,false,P.gr,P.ov);const N=normalsOf(F,S,T),p=new Float32Array(S.length*3),nn=new Float32Array(S.length*3);for(let i=0;i<S.length;i++)for(let k=0;k<3;k++){p[i*3+k]=F[S[i]*3+k];nn[i*3+k]=N[S[i]*3+k];}parts.push({P:p,N:nn,T,uv:U,tx:tex(id),two:true,id});}
+    let F=P,S=w.S,T=w.T,U=w.U;for(const L of w.sub){F=laySplit(F,normalsOf(F,S,T),L);S=L.S;T=L.T;U=L.U;}F=clear(K,Y,F,w.sub,P.at,false,P.gr,P.ov);const N=normalsOf(F,S,T),p=new Float32Array(S.length*3),nn=new Float32Array(S.length*3);for(let i=0;i<S.length;i++)for(let k=0;k<3;k++){p[i*3+k]=F[S[i]*3+k];nn[i*3+k]=N[S[i]*3+k];}parts.push({P:p,N:nn,T,uv:U,tx:tex(id),two:true,id,slot,S,F,at:F.at});}
+  {const b=parts.find(q=>q.slot==='bottom'),t=parts.find(q=>q.slot==='top');if(b&&t){const n=b.T.length;b.T=without(b.F,b.S,b.T,b.at,hiddenBelow(t.at,t.F,Y));if(process.env.SAY)console.log(t.id,'trousers left out',n/3-b.T.length/3,'of',n/3);}}
   // measures on the piece itself
   {const {K,P,w}=laid[0],X=Y.X,sn=Y.skinN;let deep=0,poke=0,tear=1,tn=0;const {A}=K;for(let i=0;i<K.n;i++){const v=P.at[i],d=(P[i*3]-X[v*3])*sn[v*3]+(P[i*3+1]-X[v*3+1])*sn[v*3+1]+(P[i*3+2]-X[v*3+2])*sn[v*3+2];if(d<.001){poke++;deep=Math.max(deep,-d);}for(const q of A[i])if(q>i){const a=Math.hypot(P[i*3]-P[q*3],P[i*3+1]-P[q*3+1],P[i*3+2]-P[q*3+2]),b=Math.hypot(K.P[i*3]-K.P[q*3],K.P[i*3+1]-K.P[q*3+1],K.P[i*3+2]-K.P[q*3+2]);if(b>.004&&a/b>3){tn++;tear=Math.max(tear,a/b);}}}
     // triangles that turned over against how the piece was made: crumpled cloth
