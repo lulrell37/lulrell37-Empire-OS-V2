@@ -22,4 +22,10 @@ O.updateMatrixWorld=function(force){if(!pass)return plainWorld.call(this,force);
   const top=!zone&&ZONE.test(this.name);if(top)zone=1;
   for(let i=0;i<l;i++){const k=c[i];if(top)phase=i&3;if(k.matrixWorldAutoUpdate===true||force===true)if(k.updateMatrixWorld(force)!==false)moved=true;}   // bodies and cameras have a way of their own, which says nothing: never quiet
   if(top)zone=0;this._qn=moved?0:(this._qn||0)+1;return moved;};
+// Asking where one thing is (getWorldPosition and the like) went up through everything it stands in and called each of those moved, so the next picture the whole city under them was worked
+// out again: nothing was ever quiet, 5.7 ms of every picture (2026-12-27, the lag). What has not moved is not called moved any more; the answer is the same.
+O.updateWorldMatrix=function(up,down){const p=this.parent;if(up===true&&p!==null&&p.matrixWorldAutoUpdate===true)p.updateWorldMatrix(true,false);
+  if(this.matrixAutoUpdate&&!same(this))this.updateMatrix();
+  if(p===null)this.matrixWorld.copy(this.matrix);else this.matrixWorld.multiplyMatrices(p.matrixWorld,this.matrix);
+  if(down===true)for(const c of this.children)if(c.matrixWorldAutoUpdate===true)c.updateWorldMatrix(false,true);};
 export function standStill(scene){scene.updateMatrixWorld=function(force){if(force||!still.on)return plainWorld.call(this,force);still.done=still.kept=still.slept=still.quiet=0;tickN++;pass=true;try{O.updateMatrixWorld.call(this,false);}finally{pass=false;zone=0;}};}

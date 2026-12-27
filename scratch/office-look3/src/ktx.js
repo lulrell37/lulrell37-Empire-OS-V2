@@ -37,12 +37,15 @@ export function leanSource(s,again){s.again=again;}
 function dropBitmap(s){const im=s.data,w=im.width,h=im.height;let busy=false;s.data=new Photo(w,h,()=>{if(!busy){busy=true;s.again().then(q=>{s.data=q;s.up=0;lean.back++;}).catch(e=>{busy=false;console.warn('picture did not come back',e&&e.message);});}return false;});lean.dropped++;lean.mb+=w*h*4/1e6;im.close();}
 const isBitmap=typeof ImageBitmap!=='undefined'?x=>x instanceof ImageBitmap:()=>false;
 // now and then: whatever has been on the chip for a few seconds lets its copy go
-export function sweepPhotos(renderer,scene,now=performance.now()){const P=renderer.properties,seen=new Set();
-  scene.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M]){if(seen.has(m))continue;seen.add(m);for(const k in m){const t=m[k];if(!t||!t.isTexture)continue;const d=t.photo,s=t.source;if(d&&d.keep)continue;if(!d&&!(s&&s.again))continue;const q=P.get(t);
+// All 12,000 things on the map in one go was a hitch every 4 s and 16 MB to clean up after (2026-12-27, the lag): it is walked a millisecond at a time instead; the next round starts 4 s after the last ended
+let walk=null,walkSeen=null,walkRest=0;
+export function sweepPhotos(renderer,scene,now=performance.now(),ms=1){const P=renderer.properties;if(!walk){if(now<walkRest)return;walk=[scene];walkSeen=new Set();}const seen=walkSeen,t0=performance.now();
+  while(walk.length){if(performance.now()-t0>ms)return;const o=walk.pop();for(const c of o.children)walk.push(c);const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M]){if(seen.has(m))continue;seen.add(m);for(const k in m){const t=m[k];if(!t||!t.isTexture)continue;const d=t.photo,s=t.source;if(d&&d.keep)continue;if(!d&&!(s&&s.again))continue;const q=P.get(t);
       // one that is not on the chip is in a room or a place nobody is looking at: 12 s of that and it goes too (it comes when it is first drawn)
       const up=q.__webglTexture&&q.__version===t.version,wait=up?3000:12000;if(d&&d.up!==up||!d&&s.on!==up){if(d){d.up=up;d.at=now;}else{s.on=up;s.up=now;}continue;}
       if(d){if(!d.gone){if(!d.at)d.at=now;else if(now-d.at>wait){let n=0;for(const x of d.mipmaps){n+=x.data?x.data.byteLength:0;x.data=null;}d.gone=true;lean.dropped++;lean.mb+=n/1e6;}}}
-      else if(isBitmap(s.data)){if(!s.up)s.up=now;else if(now-s.up>wait)dropBitmap(s);}}}});}
+      else if(isBitmap(s.data)){if(!s.up)s.up=now;else if(now-s.up>wait)dropBitmap(s);}}}}
+  walk=walkSeen=null;walkRest=now+4000;}
 // ask for whatever this part of the map needs; true once it is all there
 export function photosReady(root){let ok=true;root.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M])for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image instanceof Photo&&!t.image.complete)ok=false;}});owed=false;return ok;}
 if(typeof window!=='undefined'){window.__lean=lean;const w=console.warn;console.warn=function(m,...a){if(typeof m==='string'&&m.endsWith('but image is incomplete'))return;return w.call(console,m,...a);};}   // three says so on every frame meanwhile

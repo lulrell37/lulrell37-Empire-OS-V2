@@ -1,3 +1,4 @@
+import './fast.js';
 import {Mirrors} from './mirrors.js';
 import './matcopy.js';
 import {tempo} from './human.js';
@@ -182,7 +183,7 @@ let area=null;let photo=null;   // photo mode (photoMode.js)
 
 const gatePts=[];
 const SHOW_R=+(q.get('show')||(mobile?260:420));   // a place this near is drawn too
-setInterval(()=>sweepPhotos(renderer,scene),4000);
+setInterval(()=>sweepPhotos(renderer,scene),60);
 setInterval(()=>{if(!window.__noNear)nearTick(camera,scene,creator&&creator.open&&creator.h?[creator.h]:[]);},250);
 function setArea(a,now=true){if(!a||a===area)return;if(gplay&&area==='gothcity')gplay.away();const was=area;area=a;crowd.area=cars.area=a;if(residents)residents.area=a;sky.setGloom(a==='gothcity'||a==='gotham');if(a==='gothcity')world.gotham.bind(fronts);stream.setArea(a);
   showAreas(now||was==null);}

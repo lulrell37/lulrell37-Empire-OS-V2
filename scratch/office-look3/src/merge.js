@@ -21,6 +21,10 @@ function even(g){const own={};let same=true;
     else{const src=a.data.array,st=a.data.stride,of=a.offset;for(let i=0;i<a.count;i++)for(let c=0;c<n;c++)out[i*n+c]=src[i*st+of+c];}   // packed side by side: pulled apart, same numbers
     own[k]=new THREE.BufferAttribute(out,n,uv?false:a.normalized);}
   if(same&&g.index&&attrs(g).length===Object.keys(g.attributes).length)return g;const o=new THREE.BufferGeometry();o.index=g.index||new THREE.BufferAttribute(Uint32Array.from({length:verts(g)},(_,i)=>i),1);for(const k in own)o.setAttribute(k,own[k]);return o;}
+// the ball round a shape, straight from its numbers (three's own way made some 60 MB of garbage in a few seconds of walking; 2026-12-27)
+function ballOf(g){const p=g.attributes.position,a=p.array;if(p.isInterleavedBufferAttribute||p.normalized||p.itemSize!==3||!a.length)return g.computeBoundingSphere();const n=p.count*3;let x0=1/0,y0=1/0,z0=1/0,x1=-1/0,y1=-1/0,z1=-1/0;
+  for(let i=0;i<n;i+=3){const x=a[i],y=a[i+1],z=a[i+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}const X=(x0+x1)/2,Y=(y0+y1)/2,Z=(z0+z1)/2;let r=0;
+  for(let i=0;i<n;i+=3){const x=a[i]-X,y=a[i+1]-Y,z=a[i+2]-Z,d=x*x+y*y+z*z;if(d>r)r=d;}g.boundingSphere=new THREE.Sphere(new THREE.Vector3(X,Y,Z),Math.sqrt(r));}
 const verts=(g)=>g.attributes.position.count,idx=(g)=>g.index?g.index.count:verts(g);
 
 // ---- one draw for many different shapes. three's own BatchedMesh (r160) can't draw the same shape twice or colour a copy, so this is a
@@ -62,23 +66,26 @@ const LOW_Y=-12;   // below the lowest ground (the river beds)
 export class Many extends THREE.Mesh{
   constructor(maxN,maxV,maxI,mat){super(new THREE.BufferGeometry(),mat);this.isBatchedMesh=true;this.frustumCulled=false;this.maxN=maxN;this.maxV=maxV;this.maxI=maxI;this.n=this.v=this.i=0;
     const w=Math.max(4,Math.ceil(Math.sqrt(maxN*4)/4)*4);this.data=new Float32Array(w*w*4);this._matricesTexture=new THREE.DataTexture(this.data,w,w,THREE.RGBAFormat,THREE.FloatType);
-    this._multiDrawStarts=new Int32Array(maxN);this._multiDrawCounts=new Int32Array(maxN);this._multiDrawCount=0;this.on=new Uint8Array(maxN);this.of=new Int32Array(maxN);this.ball=new Float32Array(maxN*4);this.shapes=[];}
+    this._multiDrawStarts=new Int32Array(maxN);this._multiDrawCounts=new Int32Array(maxN);this._multiDrawCount=0;this.on=new Uint8Array(maxN);this.of=new Int32Array(maxN);this.ball=new Float32Array(maxN*4);this.shapes=[];this.pm=new Float64Array(16);this.asked=false;this.nr=-1;}
   addShape(g){if(!this.n&&!this.shapes.length){for(const k of Object.keys(g.attributes)){const a=g.attributes[k];this.geometry.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(this.maxV*a.itemSize),a.itemSize,a.normalized));}
       this.geometry.setIndex(new THREE.BufferAttribute(this.maxV>65535?new Uint32Array(this.maxI):new Uint16Array(this.maxI),1));this.bytes=this.geometry.index.array.BYTES_PER_ELEMENT;}
     const nv=verts(g),ni=idx(g);if(this.v+nv>this.maxV||this.i+ni>this.maxI)throw new Error('no room');
     if(this.lean)throw new Error('lean');for(const k of Object.keys(g.attributes)){const t=this.geometry.attributes[k];t.array.set(g.attributes[k].array,this.v*t.itemSize);t.needsUpdate=true;}
     const t=this.geometry.index,a=g.index.array;for(let i=0;i<ni;i++)t.array[this.i+i]=a[i]+this.v;t.needsUpdate=true;
-    if(!g.boundingSphere)g.computeBoundingSphere();this.shapes.push({v:this.v,i:this.i,nv,ni,ball:g.boundingSphere.clone()});this.v+=nv;this.i+=ni;return this.shapes.length-1;}
+    if(!g.boundingSphere)ballOf(g);this.shapes.push({v:this.v,i:this.i,nv,ni,ball:g.boundingSphere.clone()});this.v+=nv;this.i+=ni;return this.shapes.length-1;}
   // the graphics card has every shape now: our own copy of them goes (the kits still hold theirs; Batch.make builds it again if needed)
   slim(){this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);const L=[...Object.values(this.geometry.attributes),this.geometry.index];for(const a of L)a.onUpload(function(){this.array=new this.array.constructor(0);});this.lean=true;}
   addCopy(shape){const q=this.n++;if(q>=this.maxN)throw new Error('no room');this.setShape(q,shape);for(let c=0;c<4;c++)this.data[q*16+c*5]=1;this.setTint(q,1,1,1);return q;}
-  setShape(q,s){this.of[q]=s;this._multiDrawStarts[q]=this.shapes[s].i*this.bytes;}
-  setAt(q,m){const e=m.elements,d=this.data,o=q*16;for(let c=0;c<4;c++)for(let r=0;r<3;r++)d[o+c*4+r]=e[c*4+r];this._matricesTexture.needsUpdate=true;
+  setShape(q,s){this.asked=false;this.of[q]=s;this._multiDrawStarts[q]=this.shapes[s].i*this.bytes;}
+  show(q,v){this.on[q]=v;this.asked=false;}
+  setAt(q,m){this.asked=false;const e=m.elements,d=this.data,o=q*16;for(let c=0;c<4;c++)for(let r=0;r<3;r++)d[o+c*4+r]=e[c*4+r];this._matricesTexture.needsUpdate=true;
     _s.copy(this.shapes[this.of[q]].ball).applyMatrix4(m);const b=this.ball;b[q*4]=_s.center.x;b[q*4+1]=_s.center.y;b[q*4+2]=_s.center.z;b[q*4+3]=_s.radius;}
   setRoll(q,roll,steer){this.data[q*16+15]=Math.round((roll+7)*1000)+(Math.max(-.6,Math.min(.6,steer))+.7)/1.5;this._matricesTexture.needsUpdate=true;}
   setTint(q,r,g,b){const d=this.data,o=q*16;d[o+3]=r;d[o+7]=g;d[o+11]=b;this._matricesTexture.needsUpdate=true;}
   // what this camera (or the sun's) can see
-  cull(cam){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
+  // The same view and the same pieces as last time it was asked: the answer still stands (it was worked out twice for every picture, and again for every picture he stood still; 2026-12-27, the lag)
+  cull(cam){_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);{const e=_pm.elements,w=this.pm;let same=this.asked&&this.nr===Many.rooms.length;for(let i=0;i<16;i++)if(w[i]!==e[i]){w[i]=e[i];same=false;}if(same)return;this.asked=true;this.nr=Many.rooms.length;}
+    _f.setFromProjectionMatrix(_pm);const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
     for(let q=0;q<this.n;q++){let c=0;if(this.on[q]){const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=-b[q*4+3],D=(x-cx)**2+(y-cy)**2+(z-cz)**2;c=r*r<D*K?0:this.shapes[this.of[q]].ni;
       if(c&&K&&r>-3)for(const I of R)if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}
       if(c)for(let i=0;i<6;i++){const p=P[i],n=p.normal;if(n.x*x+n.y*y+n.z*z+p.constant<r){c=0;break;}}}
@@ -88,7 +95,7 @@ export class Many extends THREE.Mesh{
   // of what the sun can reach: the copies whose shadow can't be in the picture are left out. A copy's shadow lies somewhere along its ball
   // pushed down the light to below the lowest ground; if all of that is past one edge of the view, or too small to make a dot, it's skipped
   // (owner, 2026-12-19: "look for more ways to cut the lag": shadows were 3.7 of a downtown picture's 5.1 million triangles)
-  unseen(cam,sun){_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,e=sun.matrixWorld.elements,lx=-e[8],ly=-e[9],lz=-e[10],R=Many.rooms,C=cam.matrixWorld.elements,cx=C[12],cy=C[13],cz=C[14];let last=0;
+  unseen(cam,sun){this.asked=false;_f.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const b=this.ball,P=_f.planes,e=sun.matrixWorld.elements,lx=-e[8],ly=-e[9],lz=-e[10],R=Many.rooms,C=cam.matrixWorld.elements,cx=C[12],cy=C[13],cz=C[14];let last=0;
     for(let q=0;q<this._multiDrawCount;q++){if(!this._multiDrawCounts[q])continue;const x=b[q*4],y=b[q*4+1],z=b[q*4+2],r=b[q*4+3],T=ly<-.02?Math.min(260,Math.max(0,(y+r-LOW_Y)/-ly)):260;let out=false;
       for(let i=0;i<6&&!out;i++){const p=P[i],n=p.normal,d=n.x*x+n.y*y+n.z*z+p.constant,m=(n.x*lx+n.y*ly+n.z*lz)*T;if(d+Math.max(0,m)<-r)out=!(Many.skip&1);}
       if(!out&&!(Many.skip&2)&&r<3)for(const I of R)if(cy<I.y0&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){out=true;break;}
@@ -133,19 +140,19 @@ class Batch{
     b.matrixAutoUpdate=false;b.userData.areaShared=true;b.visible=false;this.scene.add(b);
     for(const s of this.src)this.put(s);this.sent=b.v*28+b.i*b.bytes;b.slim();}
   // the slow part of make(), its shapes put in one form and measured, done beforehand a few milliseconds a picture: what it draws now stays up until then (2026-12-27, the hitches)
-  *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g))continue;const e=even(g);if(!e.boundingSphere)e.computeBoundingSphere();EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
+  *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g))continue;const e=even(g);if(!e.boundingSphere)ballOf(e);EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
   end(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
   fits(s){const g=s.geometry,b=this.mesh,nw=!this.geo.has(g);return b.n-this.free.length+need(s)<=b.maxN&&!nw;}
   put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(EVEN.get(g)||even(g));EVEN.delete(g);this.geo.set(g,id);}
     const u=s.userData.mg={b:this,id,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
   // places for n copies of this piece; false = the batch is full
-  room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.on[q]=0;u.slots.push(q);}return true;}
-  take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.on[q]=0;this.free.push(q);}s.userData.mg=null;s.layers.mask=1;}}
+  room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.show(q,0);u.slots.push(q);}return true;}
+  take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.show(q,0);this.free.push(q);}s.userData.mg=null;s.layers.mask=1;}}
   sync(cam,again){let b=this.mesh;if(!b&&!this.gone)return;let any=false;
-    if(this.gone){if(![...this.src].some(s=>(!s.isInstancedMesh||s.count>0)&&shown(s)))return;this.make();b=this.mesh;}   // back in an area it was dropped from
+    if(this.gone){let some=false;for(const s of this.src)if((!s.isInstancedMesh||s.count>0)&&shown(s)){some=true;break;}if(!some)return;this.make();b=this.mesh;}   // back in an area it was dropped from
     for(const s of this.src){const u=s.userData.mg;if(u&&s.isInstancedMesh&&s.count>u.slots.length&&shown(s)&&!this.room(u,s.count)){if(again)throw new Error('full');this.make();return this.sync(cam,true);}}
     for(const s of this.src){const u=s.userData.mg;if(!u)continue;const one=!s.isInstancedMesh,n=(one||s.count>0)&&shown(s)?(one?1:Math.min(s.count,u.slots.length)):0;
-      if(n!==u.on){for(let k=Math.min(n,u.on);k<Math.max(n,u.on);k++)b.on[u.slots[k]]=k<n?1:0;if(n>u.on){u.mv=u.cv=u.rv=-1;u.r=undefined;}u.on=n;}
+      if(n!==u.on){for(let k=Math.min(n,u.on);k<Math.max(n,u.on);k++)b.show(u.slots[k],k<n?1:0);if(n>u.on){u.mv=u.cv=u.rv=-1;u.r=undefined;}u.on=n;}
       if(!n)continue;any=true;
       if(one){const e=s.matrixWorld.elements,w=u.w||(u.w=new Float32Array(16));let same=u.mv===1;if(same)for(let i=0;i<15;i++)if(Math.abs(w[i]-e[i])>1e-5){same=false;break;}   // a piece of furniture: redone only when it moves
         if(!same){w.set(e);u.mv=1;b.setAt(u.slots[0],s.matrixWorld);}
