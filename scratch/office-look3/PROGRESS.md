@@ -13,11 +13,11 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 ## HIS NEW ORDERS (2026-12-27 night), before the update goes out; do all six, then the checks, then publish
 
 **WHERE I AM (saved 2026-12-27 night, "save these incase we get cut off"):**
-- Order 5, sliders: IN PROGRESS. `slider-zones.mjs` (new) keeps every shape to its own part when `node pack-shapes.mjs` packs `assets/sim/shapes.bin` (the file before is `out/shapes_before.bin`). The ass sliders no longer
-  fatten the thighs (the `~leg` shapes and the "Thighs follow the ass" switch are gone); lower belly is a shape of our own; waist height and belly width in `src/shapeKit.js` no longer move the arms.
-  Check: `node test-slider-zones.mjs` (both bodies, both ends of every slider; it was at 81 faults and falling). Then: `test-shape-kit.mjs` (its "biggest ass: thighs fill out" line must be turned
-  round: thighs stay put; 3 old failures on the very largest bodies), `test-sim-look.mjs`, the face sliders, pictures, grade.
-- Order 6, clothes: NOT STARTED. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
+- **HIS RULE (2026-12-27, angry, he had to say it twice): change ONLY what he told you to change.** Nothing "to look like a real body", no shorter slider ends, no renamed sliders, no removed switches, no softened
+  edges. If something else looks wrong, tell him and ask. His extras had to be put back the same night.
+- Order 5, sliders: each moves only its own part (`slider-zones.mjs`, used by `pack-shapes.mjs`; check `node test-slider-zones.mjs`). Ends, names and shapes are as they were. "Thighs follow the ass" is still there, now off
+  until he turns it on. Known, to ask him about: pushed very far, some sliders end in a hard edge (knees, neck, waist); "Lower belly" one way does almost nothing, because what it used to move was the backside.
+- Order 6, clothes: NOTHING CHANGED YET; `fit-look.mjs` + `fit-sheet.sh` take the pictures of every piece on every build. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
   covered, waistband height at the back, floating / loose gaps, torn or stretched cloth), fix, pictures, grade until A+.
 - Orders 1-4 (other characters get only the basics but keep their own contacts and relationships; no insides on the street; full-detail distance halved; facing-first loading): NOT STARTED.
 - Then: all checks, build, publish (he said push when everything passes).
