@@ -11,7 +11,10 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-27 13:20 UTC, after a machine restart)
-Release build `e3c9fe58ca9b55b9` is in dist/city, NOT published (the live one is `00af6c85e878fac3`). No yes to publish it is written down anywhere: ask him.
+Release build `e3c9fe58ca9b55b9` is in dist/city, NOT published (the live one is `00af6c85e878fac3`). 
+**HE ORDERED THE PUSH (2026-12-27 ~13:20 UTC): "we were pushing what we have so far", then "the checks were not done. lag test it too".** So: every check on THIS build, the lag test, fix what fails, and then publish without asking again
+(`server/scripts/publish-city.sh --no-build` from the worktree root, or a new build if something had to be fixed), confirm the new hash is live, tell him. A publish begun at 13:21 was stopped before anything was uploaded.
+Disk: the workspace holds about 50 GB in all; `out/pub` (published build for the lag test, shared with dist/city) must be deleted before publishing, which needs ~4.5 GB free.
 It has: real cars and bikes, stealing, mod shops, Backbone Ridge, Linwood Courts, Alder Heights, Press Row, the museum, the stadium, karaoke, festivals, pets, everyday life, photo mode. Quick look at the five new places passes (`out/smoke.mjs`; Press Row failed only on the first trip after start, run it again).
 1. Lag, published against new: the published build is unpacked in `out/pub`; `bash out/lagq.sh pub out/pub <places>` then `bash out/lagq.sh new dist/city <places>`; results in `out/lagtour-*.json`.
 2. The Ice House (baths, Press Row): building and furniture still to bake (`out/bsp.sh <log> ids`, `tools/city/icehouse.py`), then catalogs, `BATHS_OPEN` in pressPlan.js, test, pictures.
