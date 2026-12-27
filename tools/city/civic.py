@@ -70,7 +70,8 @@ class Stones:
     def __init__(self):
         self.by = {}
 
-    def add(self, m, size, loc, bev, mat, uv=0.45):
+    def add(self, m, size, loc, bev, mat=None, uv=0.45):
+        mat = mat or Matrix()
         v, f, u = self.by.setdefault(m, ([], [], []))
         self.k = getattr(self, 'k', 0) + 1               # no two blocks share a face exactly: where they do, both come out black
         j = (self.k * 7919 % 17) / 17 * .0011

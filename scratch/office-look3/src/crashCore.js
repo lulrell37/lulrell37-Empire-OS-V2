@@ -66,9 +66,9 @@ export class Crash{
     const push=depth+.01,fa=a.o.parked||(a.his&&!a.his.driving)?.5:.35;if(!this.shift(a,-n[0]*push*fa,-n[1]*push*fa)){if(!this.shift(b,n[0]*push,n[1]*push))return;}else if(!this.shift(b,n[0]*push*(1-fa),n[1]*push*(1-fa)))this.shift(a,-n[0]*push*(1-fa),-n[1]*push*(1-fa));
     for(const p of[a,b])if(!p.his&&!p.o.parked)p.o.hitStop=Math.max(p.o.hitStop||0,vn>MIN_HIT?8+(p.o.id%5||0):1.5);
     if(vn<=MIN_HIT)return;const loss=lossAt(vn),tap=vn<TAP,tot=a.m+b.m;this.count++;
-    for(const [p,q,s] of[[a,b,1],[b,a,-1]]){const side=sideOf(p.yaw,n[0]*s,n[1]*s,1,1);if(p.his&&tap)continue;p.o.dmg=hurtCar(p.o.dmg,side,loss*clamp(2*q.m/tot,.25,1.6)*(p.his?.6:1),p.his?1:1.7);p.o.limp=wear(p.o.dmg);p.side=side;}
+    for(const [p,q,s] of[[a,b,1],[b,a,-1]]){const side=sideOf(p.yaw,n[0]*s,n[1]*s,1,1);if(p.his&&tap)continue;p.o.dmg=hurtCar(p.o.dmg,side,loss*clamp(2*q.m/tot,.25,1.6)*(p.his?.6*(p.o.tough||1):1),p.his?1:1.7);p.o.limp=wear(p.o.dmg);p.side=side;}
     this.events.push({kind:'crash',x,z,v:vn,n,a:a.o,b:b.o,his:a.his?a.o:b.his?b.o:null,dv:vn*(a.his?b.m:a.m)/tot,side:a.his?a.side:b.side});}
   // into a wall, a building, a railing at v m/s, moving along (dx, dz)
-  wall(b,v,dx,dz){if(v<=(b.his?TAP:MIN_HIT))return;const side=sideOf(b.yaw,dx,dz,1,1),o=b.o;o.dmg=hurtCar(o.dmg,side,lossAt(v)*(b.his?.6:1));o.limp=wear(o.dmg);this.count++;
+  wall(b,v,dx,dz){if(v<=(b.his?TAP:MIN_HIT))return;const side=sideOf(b.yaw,dx,dz,1,1),o=b.o;o.dmg=hurtCar(o.dmg,side,lossAt(v)*(b.his?.6*(o.tough||1):1));o.limp=wear(o.dmg);this.count++;
     this.events.push({kind:'wall',x:o.x+dx*b.hl,z:o.z+dz*b.hl,v,a:o,b:null,his:b.his?o:null,dv:v,side});}
 }

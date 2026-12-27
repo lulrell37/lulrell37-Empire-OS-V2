@@ -123,6 +123,7 @@ export const PINS = [
   { name: 'Westgate Mall', x: -1030, z: -20, state: 'built', icon: '🛍️' },
   { name: 'The Velvet Crown', x: -78.5, z: -75, state: 'built', icon: '👑' }, { name: 'Afterglow', x: -84, z: 24, state: 'built', icon: '🌇' }, { name: 'Lyman Records', x: 75, z: 21, state: 'built', icon: '💿' },
   { name: 'Westgate Motors', x: -949.5, z: -21, state: 'built', icon: '🚗' }, { name: 'Empire Motorcars', x: 133, z: -273.5, state: 'built', icon: '🏎️' },
+  { name: 'Kingsway Customs', x: 304.8, z: 196, state: 'built', icon: '🔧' }, { name: 'Neon District Auto Lab', x: 187, z: -361.8, state: 'built', icon: '🔧' }, { name: 'Dockside Motorworks', x: 1036.4, z: 225, state: 'built', icon: '🔧' }, { name: 'Ocean Drive Auto', x: 230.2, z: 1487.2, state: 'built', icon: '🔧' }, { name: 'Nightshade Garage', x: 1849.7, z: 461.2, state: 'built', icon: '🔧' },
   { name: 'Eastside Avenue', x: 360, z: -252, state: 'built', icon: '🏪' },
   { name: 'Greater Hope Baptist', x: 337.4, z: -335.6, state: 'built', icon: '⛪' },
   { name: 'Eastside Rec & court', x: 458, z: -163, state: 'built', icon: '🏀' },

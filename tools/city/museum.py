@@ -142,6 +142,20 @@ def museum():
     return done(M, P, 'the city museum', dir=(.42, -1, .2), zoom=1.0)
 
 
+def taper(M, m, pts, rs, n=16, k=5):
+    """a tube through the points whose thickness changes along it"""
+    V = [Vector(p) for p in pts]; path = []
+    for i in range(len(V) - 1):
+        a, b, c, d = V[max(0, i - 1)], V[i], V[i + 1], V[min(len(V) - 1, i + 2)]
+        for j in range(k + (i == len(V) - 2)):
+            t = j / k; path.append((.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3), rs[i] + (rs[i + 1] - rs[i]) * (t * t * (3 - 2 * t))))
+    R = []
+    for i, (p, r) in enumerate(path):
+        t = (path[min(i + 1, len(path) - 1)][0] - path[max(0, i - 1)][0]).normalized(); u = Vector((1, 0, 0)); w = t.cross(u).normalized()
+        R.append([tuple(p + (u * math.cos(q) + w * math.sin(q)) * r) for q in [e / n * TAU for e in range(n)]])
+    return C.loft('tp', R, M[m], closed=True, cap_start=True, cap_end=True, smooth=True, uv=.6)
+
+
 def heron():
     """a bronze river heron, one foot drawn up, its breast rubbed bright by every child who passes"""
     M, P = new(); box(M, 'stone', (1.1, 1.7, .12), (0, 0, .06), .02, 2); Q = lambda pts, rs, m='bronze', n=16: P.append(C.loft('hb', [[(x + r * math.cos(a), y + r * .9 * math.sin(a) * cy, z + r * math.sin(a) * cz) for a in [i / n * TAU for i in range(n)]] for (x, y, z), r, cy, cz in ((p, q[0], q[1], q[2]) for p, q in zip(pts, rs))], M[m], closed=True, cap_start=True, cap_end=True, smooth=True, uv=.6))
@@ -149,7 +163,7 @@ def heron():
     body = [(0, .95, 1.52, .02), (0, .78, 1.55, .10), (0, .5, 1.66, .19), (0, .2, 1.8, .255), (0, -.08, 1.93, .27), (0, -.3, 2.03, .23), (0, -.44, 2.1, .16), (0, -.5, 2.16, .1)]
     ringd = lambda c, r, d, sx=1: [(c[0] + r * sx * math.cos(a), c[1] + r * math.sin(a) * d[1], c[2] + r * math.sin(a) * d[2]) for a in [i / 18 * TAU for i in range(18)]]
     P.append(C.loft('body', [ringd((x, y, z), r, (0, .35, .94), .82) for x, y, z, r in body], M['bronze'], closed=True, cap_start=True, cap_end=True, smooth=True, uv=.6))
-    neck = [(0, -.44, 2.12), (0, -.66, 2.2), (0, -.74, 2.42), (0, -.6, 2.62), (0, -.44, 2.8), (0, -.42, 3.02), (0, -.54, 3.18)]; P.append(C.tube('nk', neck, radius=[.13, .105, .085, .072, .064, .06, .066], mat=M['bronze'], res=6, bevel_res=5) if False else C.tube('nk', neck, radius=.074, mat=M['bronze'], res=6, bevel_res=5)); P.append(at(turned(M, 'bronze', [(0, -.2), (.09, -.13), (.13, 0), (.1, .14), (.05, .24)], segs=18), (0, -.5, 2.17), RX(35)))
+    neck = [(0, -.34, 2.03), (0, -.6, 2.17), (0, -.74, 2.42), (0, -.6, 2.62), (0, -.44, 2.8), (0, -.42, 3.02), (0, -.54, 3.18)]; [P.append(taper(M, 'bronze', neck, [.2, .15, .105, .086, .074, .066, .07]))]; P.append(at(turned(M, 'bronze', [(0, -.2), (.09, -.13), (.13, 0), (.1, .14), (.05, .24)], segs=18), (0, -.5, 2.17), RX(35)))
     P.append(at(turned(M, 'bronze', [(0, -.13), (.055, -.1), (.082, -.02), (.075, .07), (.04, .15), (.026, .2), (.016, .36), (0, .56)], segs=16), (0, -.56, 3.2), RX(97))); P.append(C.tube('cr', [(0, -.5, 3.27), (0, -.3, 3.3), (0, -.08, 3.2)], radius=.012, mat=M['bronze'], res=5, bevel_res=2)); [P.append(at(turned(M, 'ink', [(0, -.012), (.014, 0), (0, .012)], segs=10), (s * .066, -.62, 3.235))) for s in (-1, 1)]
     for s in (-1, 1):                                    # a folded wing of long feathers
         for k in range(11):

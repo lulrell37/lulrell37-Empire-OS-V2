@@ -69,7 +69,7 @@ export class CarControls{
     // the lever clicks back by itself after the turn, like a real one
     if(this.ind){const dy=c.yaw-(this.y0??c.yaw);let w=((dy+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;this.turned+=-w*this.ind;if(this.turned>.9&&Math.abs(w)<dt*.12){this.ind=0;this.turned=0;}}this.y0=c.yaw;
     if((this.doors||this.hood)&&Math.abs(c.v)>1.6){this.doors=this.hood=0;}
-    if(this.horn){this.ht-=dt;if(this.ht<=0){this.ht=.6;honk(0,{long:true,pitch:.92});this.honked=1;}}
+    if(this.horn){this.ht-=dt;if(this.ht<=0){this.ht=.6;honk(0,{long:true,pitch:this.d.hornPitch?this.d.hornPitch():.92});this.honked=1;}}
     this.flash=Math.max(0,(this.flash||0)-dt);
     const n=Math.abs(c.v)/20,g=Math.min(4,Math.floor(n*4.2)),in_=n*4.2-g,want=this.engine?.16+(Math.abs(c.v)>.4?.22+in_*.42:0)+(this.gas||0)*.2:0;this.rpm+=(want-this.rpm)*Math.min(1,dt*(want>this.rpm?6:4));engineSound('run',this.rpm,this.gas||0,this.engine);
     const m=D.meshes[this.who];if(m&&m.userData.kit)this.lamps(m.userData.kit,D.h.night?D.h.night():0,(this.haz||this.ind<0)&&blink||this.flash>0,(this.haz||this.ind>0)&&blink||this.flash>0);
