@@ -17,7 +17,7 @@ export function karaokePlan(){const H=4.0,low={ch:3.0},main={lamp:26,lampColor:0
     r('kit','The kitchen',-8,-7,-2.4,-2.5,'publictile','#d9ddd6',{...low,lamp:14}),r('wc1','Gents',-2.4,-7,.3,-2.5,'publictile','#2c3a44',{...low,lamp:9}),r('wc2','Ladies',.3,-7,3,-2.5,'publictile','#5b2c40',{...low,lamp:9}),r('store','The paper store',3,-7,8,-4.1,'station','#55534e',{...low,lamp:9})],
   F=new Hall(R),{put,blk,use,art,pot}=kit(F),op=[['D',.6,7,1.9],['a',3,-1.4,1.5],['d',-2.95,-2.5,.95],['d',-1.05,-2.5,.95],['d',1.65,-2.5,.95],['d',3.8,-4.1,.95],...ROOMS.map(q=>['d',4.6,q.z0+3.0,.95]),['w',-3.6,7,2.6,.9,3.1],['w',-6.6,7,2.0,.9,3.1],['w',3.8,7,.9,.9,2.7]];
   // the stage in the middle of the west wall, the moon behind it, a screen either end, the singer's own at the edge
-  F.set(-8,3.9,'e').p('nsMoon',0,.215);put('nsStage',-6.72,3.9,E);blk(-7.75,3.9,.5,4.6);put('nsMic',KARA.mic[0],KARA.mic[1]+.32,E,KARA.lift);put('nsPrompt',KARA.prompt[0]+.3,3.9,-E);blk(-4.42,3.9,.5,.9);use('nsstage','The stage',-6.2,3.9,-4.9,2.6,2.2,3.4,1.2);
+  F.set(-8,3.9,'e').p('nsMoon',0,.215);put('nsStage',-6.6,3.9,E);blk(-7.75,3.9,.5,4.6);put('nsMic',KARA.mic[0],KARA.mic[1]+.32,E,KARA.lift);put('nsPrompt',KARA.prompt[0]+.3,3.9,-E);blk(-4.42,3.9,.5,.9);use('nsstage','The stage',-6.2,3.9,-4.9,2.6,2.2,3.4,1.2);
   F.set(-8,.5,'e').p('nsTv',0,.066,0,2.155);F.set(3,3.05,'w').p('nsTv',0,.066,0,1.985);
   for(const z of [2.2,3.9,5.6])F.hang('nsCan',-3.7,z,.67,-E);
   // the host's desk by the stage steps, the time cards of who is on tonight, the neon over the way in

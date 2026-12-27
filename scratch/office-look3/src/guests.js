@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import {bake} from './crowdFar.js';import {person,join,part} from './clubFolk.js';
 const CLIPS=()=>[{k:'dance',n:28,pose:{moving:false,emote:'dance'}},{k:'cheer',n:16,pose:{moving:false,act:'cheer',actN:1},pre:1},{k:'talk',n:14,pose:{moving:false,talk:true},max:7},{k:'drink',n:14,pose:{moving:false,act:'drink',actN:2},pre:8},
-  {k:'sit',n:6,pose:{moving:false,sit:true},pre:90,max:4},{k:'sittalk',n:14,pose:{moving:false,sit:true,sitAct:'sittalk',actN:3},max:7},{k:'drinksit',n:14,pose:{moving:false,sit:true,sitAct:'drinksit',actN:4}}];
-const MIX={dance:['dance','dance','dance','cheer'],stand:['talk','drink','talk'],sit:['sittalk','drinksit','sit','sittalk'],watch:['sit','drinksit','sit']};
+  {k:'look',n:16,pose:{moving:false,act:'lookaround',actN:5},max:7},{k:'sit',n:6,pose:{moving:false,sit:true},pre:90,max:4},{k:'sittalk',n:14,pose:{moving:false,sit:true,sitAct:'sittalk',actN:3},max:7},{k:'drinksit',n:14,pose:{moving:false,sit:true,sitAct:'drinksit',actN:4}}];
+const MIX={look:['look','look','look','talk'],chat:['talk','look'],dance:['dance','dance','dance','cheer'],stand:['talk','drink','talk'],sit:['sittalk','drinksit','sit','sittalk'],watch:['sit','drinksit','sit']};
 export const W=['deandre','wm_dick','wm_bruce'];export const G=['dina','elisa','resident1','resident2','resident4','wm_kate','wm_helena'];
 const TOP=['#0f0f13','#8d1230','#b9b4ac','#16324d','#5b1f6b','#c99a3a','#0c3b34','#e8e2d6','#3a0f1c','#23252c','#a8421c','#6c7078'],LOW=['#101116','#1a1c24','#23242a','#2b2430','#0d1420'];
 const rnd=s=>()=>{s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0;return ((s^s>>>13)>>>0)/4294967296;};

@@ -164,7 +164,7 @@ export const CAREERS = {
   army: { name: 'Fort Empire', where: 'Fort Empire', start: 6, end: 18, skill: 'fitness', real: 'Fort Empire', levels: [['Private', 115], ['Corporal', 180], ['Sergeant', 280], ['Captain', 450]] },
   ware: { name: 'Warehouse 7', where: 'the port', start: 13, end: 22, skill: 'fitness', real: 'Warehouse 7', levels: [['Picker', 100], ['Forklift driver', 155], ['Shift lead', 235], ['Warehouse manager', 370]] },
 };
-export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street'];
+export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street', 'painting'];
 // ---- property for sale (Empire City dollars). Owned houses can be moved into; homes 'tarell' and 'dion' already exist.
 export const START_MONEY = 20000;   // what a household he makes starts with
 export const PROPERTY = {
