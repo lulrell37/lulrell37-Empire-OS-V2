@@ -172,7 +172,9 @@ def tree(seed, kind, trunk, girth, limbs, spread, reach, depth, count, size, squ
 
 TREES = {  # a tall open gum and a broad fig: the two that line the streets
     'street_gum': lambda: tree(23, 'gum', 2.3, .17, 6, .62, 1.50, 3, 2900, .62, 1.0, (1.02, 1.06, .62, .35), .92, (.36, .31, .26)),
-    'street_fig': lambda: tree(11, 'fig', 1.9, .24, 7, 1.05, 1.60, 3, 3200, .58, .72, (.80, 1.0, .60, .45), 1.25, (.33, .30, .27))}
+    'street_fig': lambda: tree(11, 'fig', 1.9, .24, 7, 1.05, 1.60, 3, 3200, .58, .72, (.80, 1.0, .60, .45), 1.25, (.33, .30, .27)),
+    # the flowering pear of narrow pavements: limbs going steeply up, an upright egg of small glossy leaves, half as wide as it is tall (Eastside, 2026-12-27)
+    'street_pear': lambda: tree(41, 'pear', 1.75, .115, 12, .36, 1.42, 3, 3400, .54, 1.7, (.72, 1.0, .46, .42), .95, (.30, .275, .25))}
 
 
 def noise(w, h, fx, fy, rng, octaves=4):

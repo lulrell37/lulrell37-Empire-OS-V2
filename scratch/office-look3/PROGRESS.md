@@ -47,6 +47,12 @@ measurements (length, width, height, wheelbase, wheel size), and must be recogni
 Keep a list: our name | the real car it comes from | what was changed | area(s) it spawns in | grade beside the real photos.
 
 
+## 2026-12-27: Eastside's one pass is DONE (grade A+; build 8a607bcdefb2f466, not published)
+New brick / painted / formstone walls, shop backs with meters, pipes and coolers, clean alley concrete, crates and bags, whole trees up close (the
+`nt_street_*` tree files were missing from dist/city), houses appear whole (`farOk`, 6 s limit), homes lit at night room by room (`weather.js` 'home',
+`WASH`), alley lamps light the ground (`eastsideLights`). Violet dusk is his Miami look: leave it. test-eastside-plan / eastside / fronts / areas pass.
+Next: the cars, REAL CARS ONLY (order: cars, areas by income, extras, places, people, later).
+
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
 - **PUBLISHING 2026-12-27 ~00:42 UTC, his words: "just give me the game ill test it".** Code `a/00af6c85e878fac3.js`; he did not wait for the full browser checks, so they were NOT all run on it (83 of 84 plain checks pass, the page loads with no errors). Check it is live: `curl -s <server>/city/ | grep 00af6c85e878fac3`.
   His own finds come first. Then `node suite.mjs $(cat out/release.txt)` (what changed since the build before), Eastside to an A+, then the cars. `node suite.mjs` keeps each result in `out/suite/` and carries on after a cut-off (`report`, `again`).

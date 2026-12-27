@@ -2,7 +2,7 @@
 // roof). Added to a model's own photo material, worked out from where each point stands in the world, so no two walls match and nothing
 // repeats: broad patches of darker and warmer stone, damp and moss rising from the ground, soot-dark rain streaks under ledges, lichen on
 // roofs. One shader for every weathered material of a kind; costs no pictures.
-const KIND=n=>/^(cd_wall|cd_coping|lat_rubble|lat_dressed)/.test(n)?'stone':/^lat_(lime|ochre|rose|sage)$/.test(n)?'plaster':/^(lat_tile|lat_slate|lat_copper_roof|cd_copper)$/.test(n)?'roof':/^lat_rock$/.test(n)?'rock':n==='hill_curtain'?'drape':n==='lat_window'?'pane':/^lat_stained/.test(n)?'leaded':null;
+const KIND=n=>/^(cd_wall|cd_coping|lat_rubble|lat_dressed)/.test(n)?'stone':/^lat_(lime|ochre|rose|sage)$/.test(n)?'plaster':/^(lat_tile|lat_slate|lat_copper_roof|cd_copper)$/.test(n)?'roof':/^lat_rock$/.test(n)?'rock':n==='hill_curtain'?'drape':/^es_curtain_(a|b|lace|blind)$/.test(n)?'home':n==='lat_window'?'pane':/^lat_stained/.test(n)?'leaded':null;
 const HEAD=`
 varying vec3 wzP;varying vec3 wzN;
 float wzH(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -41,8 +41,12 @@ export function weather(m){const k=KIND(m.name.split('.')[0]);if(!k||m.userData.
       #endif
       wzP=(modelMatrix*w).xyz;wzN=normalize(mat3(modelMatrix)*n);}`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+HEAD).replace('#include <color_fragment>',`#include <color_fragment>
-      {vec3 q=mod(wzP,1024.),c=diffuseColor.rgb;float h=wzP.y,side=1.-smoothstep(.45,.8,abs(wzN.y)),u=abs(wzN.x)>abs(wzN.z)?q.z:q.x;${k==='drape'?DRAPE:k==='pane'?'c=vec3(.012,.014,.016)+.02*wzF(vec2(u,h)*1.3);':k==='leaded'?LEAD:BODY[k]}diffuseColor.rgb=c;}`);
+      {vec3 q=mod(wzP,1024.),c=diffuseColor.rgb;float h=wzP.y,side=1.-smoothstep(.45,.8,abs(wzN.y)),u=abs(wzN.x)>abs(wzN.z)?q.z:q.x;${k==='home'?'':k==='drape'?DRAPE:k==='pane'?'c=vec3(.012,.014,.016)+.02*wzF(vec2(u,h)*1.3);':k==='leaded'?LEAD:BODY[k]}diffuseColor.rgb=c;}`);
     if(k==='pane'||k==='leaded')s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+PANE);
+    // somebody is home behind some of these curtains and not behind others, one floor at a time; no two rooms the same lamp, brighter low in the window where the lamp stands
+    if(k==='home')s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      {float u=abs(wzN.x)>abs(wzN.z)?wzP.z:wzP.x,fl=floor((wzP.y-.7)/3.05),f=fract((wzP.y-.7)/3.05),n=wzN2(vec2(u*.31+fl*17.3,fl*5.1+floor((wzP.x+wzP.z)*.012)*3.7)),t=wzH(vec2(floor(u*.22+fl*3.),fl+9.));
+      totalEmissiveRadiance*=smoothstep(.47,.53,n)*mix(1.15,.55,f)*mix(vec3(1.,.80,.52),t>.8?vec3(.62,.78,1.15):vec3(1.08,.92,.72),t);}`);
     if(k==='leaded')s.fragmentShader=s.fragmentShader.replace('void main() {','vec3 wzJ=vec3(0.);\nvoid main() {').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance=(emissive.r+emissive.g+emissive.b)*wzJ*2.2;');};
   if(k==='pane'||k==='leaded'){m.roughness=.07;m.envMapIntensity=1.5;}
   m.customProgramCacheKey=()=>(key?key.call(m):'')+'|wz-'+k;m.needsUpdate=true;}

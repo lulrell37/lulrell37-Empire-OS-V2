@@ -38,12 +38,14 @@ for(int k=0;k<2;k++){float C=k==0?.62:2.7;vec2 q=g/C+float(k)*17.3,i=floor(q),f=
 {vec2 q=fract(g/1.5)-.5;float a=gH(sl+41.)*3.14,on=step(.875,gH(sl+19.));float dl=dot(q,vec2(cos(a),sin(a)))+.10*(gN(g*4.)-.5)+.03*(gN(g*17.)-.5)+.25*(gH(sl+7.)-.5);diffuseColor.rgb*=1.-.55*on*(1.-smoothstep(.0016,.0016+px*.7+.003,abs(dl)))*(1.-smoothstep(.02,.08,px));}
 // old spills: long dark runs toward the kerb and pale worn patches where people walk
 diffuseColor.rgb*=1.+.10*(gN(g*vec2(.33,.41)+90.)-.5);}`;
+// Eastside's pavements are plain poured concrete, grey going to buff, not the brown stone they came out as (2026-12-27, held beside photos of the real streets)
+const ESG=`{vec2 e=smoothstep(vec2(286.,-370.),vec2(292.,-364.),g)*(1.-smoothstep(vec2(592.,-130.),vec2(598.,-124.),g));float k=e.x*e.y;float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.03,1.0,.94)*pow(l,.90)*.96,k);}`;
 export function ground(m,{turn=false,amt=.26,worn=false}={}){const old=m.onBeforeCompile,key=m.customProgramCacheKey?m.customProgramCacheKey():'';
   m.onBeforeCompile=(s,r)=>{old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
 #ifdef USE_MAP
 {vec2 g=vWP.xz;float n1=gN(g*.047),n2=gN(g*.19+7.3),n3=gN(g*.013+3.1);
 vec4 c0=texture2D(map,vMapUv);${turn?'vec4 c1=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.83+vec2(.37,.61));c0=mix(c0,c1,smoothstep(.42,.58,gN(g*.085+11.7)));':''}
-diffuseColor*=c0;diffuseColor.rgb*=1.+${amt.toFixed(3)}*(n1*.9+n2*.5+n3*.8-1.1);${worn?WORN:''}}
+diffuseColor*=c0;diffuseColor.rgb*=1.+${amt.toFixed(3)}*(n1*.9+n2*.5+n3*.8-1.1);${worn?WORN+ESG:''}}
 #endif`).replace('#include <map_pars_fragment>','#include <map_pars_fragment>\nfloat gH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1.,0.)),f.x),mix(gH(i+vec2(0.,1.)),gH(i+vec2(1.,1.)),f.x),f.y);}');};
   m.customProgramCacheKey=()=>key+'gnd'+(turn?1:0)+amt+(worn?'w':'');return m;}
 // the city's worn asphalt (8 m to a repeat) and poured pavement (6 m), for every place that lays its own ground

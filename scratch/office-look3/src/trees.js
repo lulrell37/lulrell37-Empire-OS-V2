@@ -14,7 +14,7 @@ export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=[
 // the downloaded shrubs are a sheet of loose sprigs side by side, not a bush (found 2026-12-22): our own full ones (tools/city/trees.py) are drawn for them
 const BUSH={shrub_01:'bush_bloom',shrub_02:'bush_box',shrub_04:'bush_lav'},TREE={tree_small_02:'street_gum',jacaranda_tree:'street_gum',island_tree_02:'street_fig'},DRAW=n=>{const b=BUSH[n]||TREE[n];return b&&have(b)?b:n;};
 // whole trees for the ones he can walk up to (tools/city/near_trees.py); the card, baked from the same model, takes over at NEAR_R
-const NEAR_GLB=n=>'assets/models/fronts/nt_'+DRAW(n)+'.glb',WHOLE=new Set(['street_gum','street_fig','tree_small_02','jacaranda_tree','island_tree_02','palm_coconut','palm_coconut_b','palm_royal']);
+const NEAR_GLB=n=>'assets/models/fronts/nt_'+DRAW(n)+'.glb',WHOLE=new Set(['street_pear','street_gum','street_fig','tree_small_02','jacaranda_tree','island_tree_02','palm_coconut','palm_coconut_b','palm_royal']);
 // palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
 export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
 const placed=new Map();   // name -> [x,y,z,height,rot, ...]
@@ -24,7 +24,9 @@ export const TRUNKS=[];
 export function plantFixed(area,name,x,z,h,y=0){if(!have(name))return false;let by=fixed.get(area);if(!by)fixed.set(area,by=new Map());let a=by.get(name);if(!a)by.set(name,a=[]);a.push(x,y,z,h,hash(x,z,3)*Math.PI*2);TRUNKS.push(x,z,Math.min(.55,.12+h*.022));return true;}
 // nothing grows on a road, and nobody stops dead at a flower bed: call before buildTrees (owner, 2026-12-26: "why am i hotting barriers on open space on the road").
 // on(x,z) = tarmac here. Returns how many were pulled out.
-export function clearRoads(on){let n=0;const bad=(x,z,h)=>{if(on(x,z))return true;const m=h>4?1.7:.45,q=m*.707;return on(x+m,z)||on(x-m,z)||on(x,z+m)||on(x,z-m)||on(x+q,z+q)||on(x-q,z+q)||on(x+q,z-q)||on(x-q,z-q);};
+// a street tree in its own pit beside the kerb: it stays in the pit, and its high narrow crown may reach over the steps and the parked cars, as they do
+const PIT=new Set();export function plantPit(name,x,z,h){if(!plant(name,x,z,h))return false;PIT.add(x+','+z);return true;}
+export function clearRoads(on){let n=0;const bad=(x,z,h)=>{if(on(x,z))return true;const m=PIT.has(x+','+z)?.3:h>4?1.7:.45,q=m*.707;return on(x+m,z)||on(x-m,z)||on(x,z+m)||on(x,z-m)||on(x+q,z+q)||on(x-q,z+q)||on(x+q,z-q)||on(x-q,z-q);};
   for(const by of fixed.values())for(const [k,a] of by){const o=[];for(let i=0;i<a.length;i+=5)if(bad(a[i],a[i+2],a[i+3]))n++;else o.push(a[i],a[i+1],a[i+2],a[i+3],a[i+4]);if(o.length!==a.length)by.set(k,o);}
   const T=[];for(let i=0;i<TRUNKS.length;i+=3)if(!bad(TRUNKS[i],TRUNKS[i+1],(TRUNKS[i+2]-.12)/.022))T.push(TRUNKS[i],TRUNKS[i+1],TRUNKS[i+2]);TRUNKS.length=0;for(const v of T)TRUNKS.push(v);return n;}
 export const SOLID_R=.165;   // a trunk thinner than this is a shrub or flowers (about 2 m tall or less): it gives way
@@ -40,7 +42,7 @@ export function plantOne(list,x,z,h,y=0){const ok=list.filter(have);if(!ok.lengt
 // A tree is a card that turns to the camera, so its crown sweeps a full circle: every planted tree's crown radius is checked against
 // every building outline (and its canopies). One that doesn't fit is swapped for a slimmer palm, then made smaller, and taken out
 // only when even a small one would touch. lots: [{x0,z0,x1,z1, obb?:{cx,cz,w,d,yaw}, pad?}].
-export const SPREAD={street_gum:1.212,street_fig:1.117,palm_coconut:1.055,palm_coconut_b:.823,palm_royal:.666,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102,oak_live:1.33,cypress_italian:.181,pine_stone:.90,spruce_alpine:.605,spruce_alpine_b:.513};   // crown width / height (assets/city/impostor/*.json)
+export const SPREAD={street_pear:.68,street_gum:1.212,street_fig:1.117,palm_coconut:1.055,palm_coconut_b:.823,palm_royal:.666,tree_small_02:1.284,jacaranda_tree:1.343,island_tree_02:1.898,fir_tree_01:1.102,oak_live:1.33,cypress_italian:.181,pine_stone:.90,spruce_alpine:.605,spruce_alpine_b:.513};   // crown width / height (assets/city/impostor/*.json)
 const spread=n=>SPREAD[DRAW(n)]||SPREAD[n]||1;
 const MIN_H={palm_royal:6.5,palm_coconut:6,palm_coconut_b:6};
 export function lotGap(l,x,z){const p=l.pad||0;if(l.obb){const o=l.obb,c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.cx,dz=z-o.cz,a=Math.abs(dx*c-dz*s)-o.w/2-p,b=Math.abs(dx*s+dz*c)-o.d/2-p;
@@ -50,7 +52,7 @@ export const crown=(name,h)=>SHRUBS.includes(name)?h/2:h*spread(name)/2;
 export function gapTo(lots,x,z,max=14){let g=max;for(const l of lots){if(x<l.x0-max-2||x>l.x1+max+2||z<l.z0-max-2||z>l.z1+max+2)continue;g=Math.min(g,lotGap(l,x,z));}return g;}
 // free(x,z): ground a tree may be moved onto (not a road); it moves at most 4 m, then is fitted
 export function fitTrees(lots,free=()=>false){const out={checked:0,moved:0,swapped:0,smaller:0,removed:0},next=[];
-  for(const [name,a] of placed){const keep=[];for(let i=0;i<a.length;i+=5){let [x,y,z,h,rot]=a.slice(i,i+5),nm=name;out.checked++;let g=gapTo(lots,x,z)-.25;
+  for(const [name,a] of placed){const keep=[];for(let i=0;i<a.length;i+=5){let [x,y,z,h,rot]=a.slice(i,i+5),nm=name;out.checked++;if(PIT.has(x+','+z)&&gapTo(lots,x,z)>1.3){keep.push(x,y,z,h,rot);continue;}let g=gapTo(lots,x,z)-.25;
       const bedded=y>.45&&y<.7&&Math.abs(x)<200&&z>-200&&z<77;   // a tree in a raised bed stays in it and grows smaller: moved, it hung in the air over the pavement
       if(!bedded&&crown(nm,h)>g){const need=crown(nm,h);let b=null;
         for(let d=.8;d<=4&&!(b&&b[2]>=need);d+=.8)for(let k=0;k<12;k++){const px=x+Math.cos(k*Math.PI/6)*d,pz=z+Math.sin(k*Math.PI/6)*d;if(!free(px,pz))continue;const q=gapTo(lots,px,pz)-.25;if(q>(b?b[2]:g)+.15)b=[px,pz,q];}
@@ -117,10 +119,11 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
 #ifdef USE_MAP
       diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,vUv1),vBlend);
       ${meta.palm?'{float gm=max(diffuseColor.g,1e-4),lf=smoothstep(.06,.24,(diffuseColor.g-max(diffuseColor.r*.92,diffuseColor.b))/gm);diffuseColor.rgb=mix(diffuseColor.rgb,pow(diffuseColor.rgb,vec3(.86))*vec3(2.0,1.82,1.7),lf);}':''}   // a palm's fronds were photographed less than half as bright as the street trees: black from above
-      {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52),gr);}   // the same olive as the whole trees
+      {float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10)),gr=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))*9.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52),gr);}
+      {float hy=vLeaf.y/26.,cl=ln(vLeaf*.42+3.)*.6+ln(vLeaf*1.1)*.4;diffuseColor.rgb*=mix(.62,1.08,smoothstep(.18,.92,hy+(cl-.5)*.45));}   // light from above: the crown's underside and the hollows between its clumps are darker, as in the whole trees   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
-  m.customProgramCacheKey=()=>'impostor2'+(isDepth?'d':meta.palm?'p':'');}
+  m.customProgramCacheKey=()=>'impostor3'+(isDepth?'d':meta.palm?'p':'');}
 
 // height reference: a tree planted at h is h tall (meta.height); a shrub at h is h wide (they're spread, not height)
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
@@ -129,7 +132,7 @@ const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
 async function picture(p){const d=hasKtx(p)?await loadKtx(p):null;if(!d)return new THREE.TextureLoader(manager).loadAsync(p);const t=new THREE.Texture(photo(d));wear(t,d);t.needsUpdate=true;return t;}
 const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on screen yet)}
 // how a card is brightened to match its whole tree in the same light. One boost for all turned grey palm trunks tan and street trees mustard.
-const CARD=n=>/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];
+const CARD=n=>n==='street_pear'?[[.70,.80,.86],.5]:/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];
 const mats=new Map();
 const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.palm=/^palm_/.test(name);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
       const map=await picture(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;

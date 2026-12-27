@@ -316,7 +316,8 @@ def row(desc, bk='bk_red', wd=4.3, D=11.0, n=2, base=0.72, bays=2, dl=1, lint='a
             ring = lambda zz, k=e: [(bx - 1.1 - k, -D / 2, zz), (bx - 0.76 - k * .6, -D / 2 - pr - k, zz), (bx + 0.76 + k * .6, -D / 2 - pr - k, zz), (bx + 1.1 + k, -D / 2, zz)]
             P.append(C.loft('br', [ring(z - t / 2), ring(z + t / 2)], M[corn[1]], cap_start=True, cap_end=True, smooth=False))
         a = [(bx - 1.3, -D / 2, z1 + 0.16), (bx - 0.88, -D / 2 - pr - 0.2, z1 + 0.16), (bx + 0.88, -D / 2 - pr - 0.2, z1 + 0.16), (bx + 1.3, -D / 2, z1 + 0.16)]; P.append(C.loft('bt', [a, [(bx + (x - bx) * 0.8, -D / 2 - 0.02 if i in (0, 3) else -D / 2 - 0.12, z1 + 0.6) for i, (x, y, z) in enumerate(a)]], M['shingle'], cap_end=True, smooth=False, uv=1.0))
-        skin(v, 'concr', 0, 0.01, []); box(M, 'bk_back', (1.6, 0.5, base), (bx, -D / 2 - 0.25, base / 2), 0.0, uv=1.8)
+        foot = lambda zz, k: [(bx - 1.1 + k, -D / 2, zz), (bx - 0.76 + k * .6, -D / 2 - pr + k, zz), (bx + 0.76 - k * .6, -D / 2 - pr + k, zz), (bx + 1.1 - k, -D / 2, zz)]   # it stands on a base of its own shape: brick, on a stone plinth, a stone course under the sill
+        for m_, za, zb, k in ((bk, 0, base - .1, .05), ('marble', 0, .24, .0), ('marble', base - .12, base - .02, -.02)): P.append(C.loft('bf', [foot(za, k), foot(zb, k)], M[m_], cap_end=True, smooth=False, uv=1.8 if m_ == bk else 1.0))
     if not form: lintel(w, (dx, dw, dz[0], dz[1]), lint if lint != 'plain' else 'arch', cols, corn[1] if lint == 'hood' else 'marble')
     if vacant: boards(w, (dx, dw, *dz), 'ply', None if vacant != 'club' else 'mu_red'); w.b('sg_w', (0.3, 0.006, 0.4), (dx, 0.06, dz[0] + 1.5), 0.0); [w.b('ink', (0.22, 0.003, 0.012), (dx, 0.055, dz[0] + 1.62 - 0.05 * k), 0) for k in range(5)]
     else: door(w, dx, dw, *dz, dm, 'sashw' if corn[1] == 'corn_w' else corn[1], num=num, storm=storm, grate=grate)

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {Site,round,rect} from './sitekit.js';
 import {hash} from './trees.js';
 import {cv,CT,col} from './util.js';
-import {PITS} from './realStreet.js';import {ES,KERB_Y,lotCars,lots,alleys,poles,spot,COURT,FLATS,SCHOOL,REC,CHURCH,METRO,vacant} from './eastsidePlan.js';
+import {PITS} from './realStreet.js';import {plantPit} from './trees.js';import {ES,KERB_Y,lotCars,lots,alleys,poles,spot,COURT,FLATS,SCHOOL,REC,CHURCH,METRO,vacant} from './eastsidePlan.js';
 const PI=Math.PI,h=hash,Y=KERB_Y;
 export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white,yel}=S.C,y=Y+.012;
   // ---- the alleys: old concrete with a drain down the middle, tar patches, the yards' ends worn into it
@@ -12,6 +12,9 @@ export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white
   // behind the shops: the same broken old concrete as the alley, darker where the bins stand, oil and tar, not the pavement's big slabs
   for(const l of lots()){if(l.gap||l.house)continue;const a=l.z+l.sd*l.d/2,b=a+l.sd*ES.yard,z0=Math.min(a,b),z1=Math.max(a,b),x0=l.x-l.w/2,x1=l.x+l.w/2;S.flat('stone',rect(x0,z0,x1,z1),y+.0015,2.9,['#85827b','#79766f','#8c877c'][l.n%3]);
     for(let i=0;i<3;i++){const cx=x0+1+h(l.x,i,95)*(l.w-2),cz=z0+1+h(l.z,i,96)*(z1-z0-2),w=.5+h(i,l.x,97)*.9;S.flat('patch',round(cx-w,cz-w*.6,cx+w,cz+w*.6,.2,3),y+.006,3,'#ffffff');}S.flat('stone',rect(x0,z0,x0+.05,z1),y+.007,1,'#4a4844');}
+  // between the yards' ends and the alley: the alley's own concrete, not a strip of pavement
+  {const A=alleys(),seen=new Set();for(const l of lots()){const e=l.z+l.sd*(l.d/2+ES.yard);let n=null;for(const q of A)if(l.x>q[0]&&l.x<q[2]){const edge=l.sd<0?q[3]:q[1],gap=(edge-e)*l.sd;if(gap>-.3&&gap<4&&(!n||gap<n.gap))n={q,edge,gap};}if(!n)continue;
+    const b=l.z+l.sd*(10.9/2+ES.yard-.6),k=n.q[0]+','+n.edge;if(seen.has(k))continue;seen.add(k);S.flat('stone',rect(n.q[0],Math.min(b,n.edge),n.q[2],Math.max(b,n.edge)),y+.0008,3.1,'#85827a');}}
   // ---- lawns: the church's, the flats', the school's, the edge of the district where it meets the woods
   const lawn=(x0,z0,x1,z1,r=.6)=>S.pad(x0,z0,x1,z1,r,{top:'soil',y:Y+.1});
   lawn(CHURCH.x+2.95,CHURCH.z+10.4,CHURCH.x+8.4,CHURCH.z+13.8);lawn(CHURCH.x+7,CHURCH.z-9,CHURCH.x+9.6,CHURCH.z+9);
@@ -27,12 +30,12 @@ export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white
   const lot=(...p)=>S.flat('court',rect(...p),y,5,'#c4c2bc');lot(331.7,-163.2,395.3,-143.2);lot(367.3,-178.8,395.3,-163.2);lot(396.4,-180.6,414.4,-143);lot(497,-165.4,557.6,-158.2);
   S.bays(396.6,414.2,-150,-143.4,7);S.bays(396.6,414.2,-172,-166.4,7);S.bays(497.4,557.4,-163.6,-158.4,23);
   // a young street tree in a pit every few houses: a granite edge, bark, weeds, a trunk; the odd pit has lost its tree
-  for(const [x,z] of PITS){const q=h(x,z,31);S.flat('stone',round(x-.8,z-.8,x+.8,z+.8,.05),y+.004,1.4,'#8b877f');S.flat('soil',rect(x-.62,z-.62,x+.62,z+.62),y+.01,1.2,'#8f7a60');if(q<.12)continue;S.plant(['tree_small_02','street_gum','tree_small_02','oak_live'][Math.floor(h(x,z,33)*4)],x,z,5.1+h(x,z,34)*1.7,.03);}
+  for(const [x,z] of PITS){const q=h(x,z,31);S.flat('stone',round(x-.8,z-.8,x+.8,z+.8,.05),y+.004,1.4,'#8b877f');S.flat('soil',rect(x-.62,z-.62,x+.62,z+.62),y+.01,1.2,'#8f7a60');if(q<.12)continue;plantPit('street_pear',x,z,5.6+h(x,z,34)*2);}
   const T=(k,x,z,H,s=.05)=>S.plant(k,x,z,H,s);
-  T('tree_small_02',CHURCH.x+8.3,CHURCH.z+4,6.6);T('oak_live',CHURCH.x+8.3,CHURCH.z-5,7.2);
-  for(let x=500;x<552;x+=8.6)for(const z of [-153,-140])if(h(x,z,3)<.78)T(['oak_live','tree_small_02','street_gum'][Math.floor(h(x,z,4)*3)],x+(h(x,z,5)-.5)*3,z+(h(x,z,6)-.5)*4,7+h(x,z,7)*3);
-  for(let x=336;x<394;x+=8)T(h(x,1,8)<.5?'oak_live':'street_fig',x,-135,7.4+h(x,2,8)*2.4);
-  for(let x=329;x<560;x+=7.4)if(!(x>395&&x<409)&&!(x>479&&x<493))T(['oak_live','street_gum','tree_small_02'][Math.floor(h(x,3,8)*3)],x,-356+(h(x,4,8)-.5)*8,7.5+h(x,5,8)*4);
+  T('tree_small_02',CHURCH.x+8.3,CHURCH.z+4,6.6);T('street_gum',CHURCH.x+8.3,CHURCH.z-5,7.2);
+  for(let x=500;x<552;x+=8.6)for(const z of [-153,-140])if(h(x,z,3)<.78)T(['street_fig','tree_small_02','street_gum'][Math.floor(h(x,z,4)*3)],x+(h(x,z,5)-.5)*3,z+(h(x,z,6)-.5)*4,7+h(x,z,7)*3);
+  for(let x=336;x<394;x+=8)T(h(x,1,8)<.5?'street_gum':'street_fig',x,-135,7.4+h(x,2,8)*2.4);
+  for(let x=329;x<560;x+=7.4)if(!(x>395&&x<409)&&!(x>479&&x<493))T(['street_fig','street_gum','tree_small_02'][Math.floor(h(x,3,8)*3)],x,-356+(h(x,4,8)-.5)*8,7.5+h(x,5,8)*4);
   for(const [x,z] of FLATS)for(const s of [-1,1])for(let i=-2;i<=2;i++)T(i%2?'shrub_02':'shrub_04',x+s*7.2+i*2,z-7.7,.75+h(x+i,s,3)*.3,-.05);
   for(const s of [-1,1])for(let i=-2;i<=2;i++)T(i%2?'shrub_01':'shrub_02',SCHOOL.x+s*10.2+i*2.3,SCHOOL.z-9.5,.8+h(i,s,3)*.3,-.05);
   // ---- the ball court behind its fence: painted blue in red, lines, the city's own markings
@@ -58,7 +61,16 @@ export function buildEastside(scene){const S=new Site(scene,'eastside',Y),{white
   // the plaza by the metro
   S.flat('brickway',rect(496.3,-241.8,509.2,-229.4),y,2.2,'#ffffff');for(const [x,z] of [[498,-231.4],[503,-231.4],[508,-231.4]]){S.pad(x-.9,z-.9,x+.9,z+.9,.3,{top:'soil',y:Y+.4});T('street_fig',x,z,6.2+h(x,z,3),-.3);}
   {const b=S.b('patch');if(!b.empty){}}
-  S.finish(lotCars());wires(scene);tags(scene);signs(scene);numbers(scene);return S;}
+  S.finish(lotCars());wires(scene);backs(scene);tags(scene);signs(scene);numbers(scene);return S;}
+// ---- what hangs on the back of a shop: meters and their pipes, the kitchen's exhaust and the grease it has let down the wall, a cooler on a bracket, a bracket lamp, conduit
+function backs(scene){const B=[],C=[],box=(l,a,b,yy,w,h2,d,c)=>{const [x,z]=spot(l,a,-l.d/2-b);B.push([x,yy,z,w,h2,d,l.yaw,c]);},pipe=(l,a,b,y0,y1,r,c)=>{const [x,z]=spot(l,a,-l.d/2-b);C.push([x,(y0+y1)/2,z,r*2,y1-y0,r*2,l.yaw,c]);},G='#7f8385',D='#4c5052',R='#6d5a4c';
+  for(const l of lots()){if(l.gap||l.house)continue;const q=i=>h(l.x,l.z,i),top=Y+3.7,m=-l.w/2+.9+q(121)*.5;
+    for(let i=0;i<2;i++){box(l,m+i*.42,.09,Y+1.35,.26,.44,.16,G);pipe(l,m+i*.42,.07,Y+1.57,top,.022,G);pipe(l,m+i*.42,.07,Y,Y+1.13,.022,D);}box(l,m+.21,.05,Y+1.95,.62,.34,.1,D);
+    const v=m+1.55;box(l,v,.17,Y+2.75,.62,.62,.34,G);box(l,v,.36,Y+2.75,.5,.5,.05,'#2c2f31');pipe(l,v+.2,.2,Y+3.06,top+.5,.13,G);box(l,v,.012,Y+1.55,.44,1.8,.012,'#3b342e');
+    const a=v+1.25;box(l,a,.42,Y+2.5,.86,.62,.36,'#a9aca9');box(l,a,.605,Y+2.5,.5,.46,.02,'#33383a');for(const s of [-.36,.36]){box(l,a+s,.3,Y+2.17,.04,.04,.6,D);}pipe(l,a+.5,.05,Y+.3,Y+2.4,.018,R);
+    box(l,0,.03,Y+3.3,l.w-1.2,.05,.05,D);box(l,l.w/2-.7,.12,Y+2.9,.2,.12,.24,D);}
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),U=new THREE.Vector3(0,1,0),k=new THREE.Color();
+  for(const [L,g,n] of [[B,new THREE.BoxGeometry(1,1,1),'boxes'],[C,new THREE.CylinderGeometry(.5,.5,1,8),'pipes']]){const o=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({roughness:.62,metalness:.35}),L.length);L.forEach(([x,yy,z,w,h2,d,yaw,c],i)=>{o.setMatrixAt(i,M.compose(new THREE.Vector3(x,yy,z),Q.setFromAxisAngle(U,yaw),new THREE.Vector3(w,h2,d)));o.setColorAt(i,k.set(c));});o.castShadow=o.receiveShadow=true;o.name='eastside-back-'+n;o.userData.areaFixed='eastside';o.frustumCulled=false;scene.add(o);}}
 // ---- the wires: pole to pole down each alley on three levels, and a drop to the mast on the back of every house
 function wires(scene){const P=[],I=[],R=.011,seg=(a,b,sag,n,r)=>{let pr=-1;const ux=b[0]-a[0],uz=b[2]-a[2],l=Math.hypot(ux,uz)||1,nx=-uz/l*r,nz=ux/l*r;for(let i=0;i<=n;i++){const t=i/n,x=a[0]+ux*t,z=a[2]+uz*t,y=a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),k=P.length/3;P.push(x,y+r,z, x+nx,y-r*.6,z+nz, x-nx,y-r*.6,z-nz);if(pr>=0)for(let q=0;q<3;q++){const e=(q+1)%3;I.push(pr+q,k+q,pr+e,pr+e,k+q,k+e);}pr=k;}};
   const runs=poles();for(const run of runs)for(let i=1;i<run.length;i++){const a=run[i-1],b=run[i],L=b.x-a.x;for(const [o,y] of [[-1.05,9.42],[-.5,9.42],[.5,9.42],[1.05,9.42],[-1.05,8.32],[1.05,8.32]])seg([a.x,y,a.z+o],[b.x,y,b.z+o],L*.018+h(a.x,o*9,3)*.12,9,R);seg([a.x,6.3,a.z+.1],[b.x,6.3,b.z+.1],L*.022,9,.03);seg([a.x,5.9,a.z+.12],[b.x,5.9,b.z+.12],L*.03,9,.02);}
@@ -78,6 +90,7 @@ function tags(scene){const C=4,N=TAGS.length,W=256,H=128,[k,g]=cv(C*W,C*H);g.cle
     if(/board/.test(l.id)){const [x,z]=spot(l,-l.door*.72,D+.035);if(!l.key)put(x,Y+1.75,z,l.yaw,1.7,pick(l.x,l.z,76));}
     // the end walls onto a side street or an empty lot
     const nb=L.filter(o=>o.row===l.row&&!o.gap);for(const e of [0,1])if(l===nb[e?nb.length-1:0])for(let i=0;i<4;i++){const b=(i-1.5)/4*(l.d-2)+(h(l.x,i,77)-.5)*1.2;if(h(l.x+i,l.z,78)<.8)put(l.x+(e?1:-1)*(l.w/2+.055),Y+1.15+h(l.z,i,79)*.7,l.z+b,(e?1:-1)*PI/2,1.3+h(i,l.x,80)*(i===1?2.6:1.2),(pick(l.x,l.z,81)+i*5+e)%N);}}
+  for(const l of L)if(!l.gap&&!l.house)for(let i=0;i<2;i++)if(h(l.x,l.z,83+i)<.75){const [x,z]=spot(l,(i?.12:-.3)*l.w+(h(l.z,i,85)-.5),-l.d/2-.03);put(x,Y+1.2+i*.25,z,l.yaw+PI,1.5+h(l.x,i,86)*1.1,(pick(l.x,l.z,87)+i*3)%N);}   // the shops' backs
   for(const [x,z] of [[REC.x-6,REC.z+5.68],[REC.x+7,REC.z+5.68],...FLATS.map(([x,z])=>[x+8,z+5.7])])put(x,Y+1.4,z,0,2.6,pick(x,z,82));
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));G.setIndex(I);G.computeVertexNormals();
   const m=new THREE.Mesh(G,new THREE.MeshStandardMaterial({map:CT(k),transparent:true,opacity:.93,depthWrite:false,roughness:.75,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.name='eastside-tags';m.receiveShadow=true;m.userData.areaFixed='eastside';scene.add(m);}

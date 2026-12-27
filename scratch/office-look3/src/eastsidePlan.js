@@ -63,9 +63,11 @@ export const BACKS=[[1,1,1],[.82,.74,.68],[.72,.8,.78],[.6,.6,.62],[1.35,1.75,1.
 // which one: never the same as next door's; a house at the end of a row, seen from the side street, is one of the painted or paler ones
 export function backOf(l){const h=hash,n=l.n||0,k=q=>Math.floor(h(q*7.3+l.x-l.x%60,l.z,91)*BACKS.length),L=lots().filter(o=>o.row===l.row&&!o.gap),e=l.x===L[0].x||l.x===L[L.length-1].x;
   if(e)return [2,4,5,7,8,3][Math.floor(h(l.x,l.z,94)*6)];const v=k(n);return v===k(n-1)?(v+2+n%3)%BACKS.length:v;}
+// what the lamps of the alleys and the shops' back doors light on the ground
+export const eastsideLights=()=>[...poles().flat().map(p=>({x:p.x+1.7,y:.15,z:p.z,r:9,k:8})),...lots().filter(l=>!l.gap&&!l.house).map(l=>{const [x,z]=spot(l,0,-l.d/2-1.1);return {x,y:.15,z,r:4.6,k:6};})];
 export function eastsideItems(){const o=[],put=(id,x,z,yaw=0,obb,y=KERB_Y,m={})=>o.push({id,x,y,z,yaw,...(obb?{obb}:{}),...m,area:'eastside'});const h=hash;
   for(const l of lots()){if(l.gap)continue;const D=l.d/2;put(l.id,l.x,l.z,l.yaw,[[0,0,l.w/2,D],...(l.back?[[0,D+.98,l.w/2,1]]:[])],KERB_Y,{tint:BACKS[backOf(l)],...(SHELL[l.key]?{shell:l.key}:{})});
-    if(!l.house){const [x,z]=spot(l,l.w/2-1.9,-D-1.4);if(h(l.x,l.z,3)<.8)put('es_dumpster',x,z,l.yaw+PI,[[0,0,1.1,.85]]);continue;}
+    if(!l.house){const [x,z]=spot(l,l.w/2-1.9,-D-1.4);if(h(l.x,l.z,3)<.8)put('es_dumpster',x,z,l.yaw+PI,[[0,0,1.1,.85]]);const at=(id,a,b,r,c)=>{const [x,z]=spot(l,a,-D-b);put(id,x,z,l.yaw+PI+r,[[0,0,...c]]);},q=i=>h(l.x+i,l.z,17);if(q(1)<.6)at('gt_crates',-l.w/2+.95,.95,(q(2)-.5)*.3,[.72,.45]);else at('gt_bags',-l.w/2+.95,.95,0,[.7,.42]);if(l.w>7)at('gt_bags',-l.w/2+2.9,.95,PI,[.7,.42]);continue;}
     const t=Math.floor(h(l.x,l.z,11)*5),[x,z]=spot(l,0,-D);if(!/board/.test(l.id))put('es_yard_'+'abcde'[t],x,z,l.yaw,[[0,-ES.yard/2,l.w/2,ES.yard/2]],KERB_Y,{sx:l.w/4.3});
     else put('es_yard_d',x,z,l.yaw,[[0,-ES.yard/2,l.w/2,ES.yard/2]],KERB_Y,{sx:l.w/4.3});
     if(!l.back&&!l.key&&h(l.x,l.z,13)<.13){const [a,b]=spot(l,-l.door*.9,D+.75);put('es_stoop',a,b,l.yaw,[[0,.2,1,.7]]);}

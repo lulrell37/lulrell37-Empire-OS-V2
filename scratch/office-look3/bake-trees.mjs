@@ -6,7 +6,7 @@
 // sv_*: the Savage Land's own trees (tools/city/savage.py), read from assets/models/fronts.
 // Run `node fetch-city-assets.mjs` first. pack-city.mjs packs the results.
 import fs from 'fs';import os from 'os';import path from 'path';import * as esbuild from 'esbuild';import {launch,serveDir} from './lib.mjs';
-export const TREES=['tree_small_02','jacaranda_tree','island_tree_02','fir_tree_01','shrub_01','shrub_02','shrub_04','palm_coconut','palm_coconut_b','palm_royal','oak_live','cypress_italian','pine_stone','spruce_alpine','spruce_alpine_b','bush_box','bush_bloom','bush_lav','street_gum','street_fig'];   // the last eight: tools/city/trees.py
+export const TREES=['street_pear','tree_small_02','jacaranda_tree','island_tree_02','fir_tree_01','shrub_01','shrub_02','shrub_04','palm_coconut','palm_coconut_b','palm_royal','oak_live','cypress_italian','pine_stone','spruce_alpine','spruce_alpine_b','bush_box','bush_bloom','bush_lav','street_gum','street_fig'];   // the last eight: tools/city/trees.py
 // the palms are our own Blender models (tools/city/palms.py writes them into assets/city/ph first), not Poly Haven downloads
 // pine_tree_01 dropped 2026-12-13: its 948 MB mesh runs this 8 GB machine out of memory and took the whole container down; fir_tree_01 covers conifers.
 export const FRAMES=16,CELL=512,COLS=4;
