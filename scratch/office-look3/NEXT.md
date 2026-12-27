@@ -6,6 +6,8 @@
 3. Getting in and out of vehicles and breaking in are shown, no teleporting (a helper is on it).
 4. One 44 m circle round his character: full detail inside, simpler version outside. No insides loaded on the street, no loading screens (a helper is on it).
 
+   Also: a dice beside First name and one beside Last name in Create a Sim (his words: "add a name randomizer to the name section. First and last name seperate").
+
 **Built, still to be checked in the game**
 5. Real top speeds on every car.
 6. The Car app on the phone, $25 to have a car delivered (the top Car button is gone).

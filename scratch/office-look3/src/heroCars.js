@@ -42,5 +42,7 @@ export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}
   root.updateMatrixWorld(true);return root;}
 const protos={};
 export function heroProto(id,load){if(!protos[id])protos[id]=load(HERO_GLB[id].url).then(g=>fitHero(g.scene||g,id)).catch(e=>{delete protos[id];throw e;});return protos[id];}
+// his first car keeps its id in every save (sedan); this is what it looks like (owner, 2026-12-27; CARS.md)
+export const bodyOf=id=>id==='sedan'&&HERO_GLB.h_supercar?'h_supercar':id;
 export const heroLod=id=>HERO_GLB[id]&&HERO_GLB[id].lod;
 export const heroSize=id=>HERO_GLB[id]&&HERO_GLB[id].size;

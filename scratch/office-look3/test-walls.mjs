@@ -14,7 +14,7 @@ if(b.errors.length)console.log(String(b.errors.slice(0,3)).slice(0,900));
 const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`));
 const adv=(n,dt=.1)=>E(`(()=>{for(let i=0;i<${n};i++)window.__game.step(${dt});window.__game.placeCam(.1,true);})()`);
 await E('window.__game.pause(true);1');
-const btns=`['bTime','bHome','bTower','bPlaces','bHelp','bBuild','bCar','zIn','zOut','rL','rR','rC','bWalls','levels','lvUp','lvDn','bJarvis'].filter(i=>{const e=document.getElementById(i);return !e||e.hidden||getComputedStyle(e).display==='none'})`;
+const btns=`['bTime','bHome','bTower','bPlaces','bHelp','bBuild','zIn','zOut','rL','rR','rC','bWalls','levels','lvUp','lvDn','bJarvis'].filter(i=>{const e=document.getElementById(i);return !e||e.hidden||getComputedStyle(e).display==='none'})`;
 const go=async id=>{await E(`document.getElementById('help').style.display='none';window.__game.travel('${id}');1`);for(let i=0;i<60;i++){await adv(4);await new Promise(r=>setTimeout(r,250));if(i>3&&!(await E('window.__game.busy'))&&await E(`document.getElementById('areaLoad').style.display!=='flex'`))break;}await adv(4);};
 const SHOT=process.env.SHOTS;const shot=async n=>{if(!SHOT)return;await E('window.__game.render&&window.__game.render();1');await b.shot(SHOT+'/'+n+'.png');};
 // node test-walls.mjs [1-5]: one part per browser (each visits only a place or two, so the 8 GB machine copes); no number = all of them

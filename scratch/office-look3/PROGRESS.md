@@ -17,6 +17,7 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 - "my car is not a sedan" → his starter car (model id `sedan`, the mid-engine concept car) must not be called a sedan. It copies no real car, so its top speed needs his answer.
 - "but you can give me a sedan in addition to the car i have. BMW M3 G80 2026" / "make it the competition version" → a SECOND car in his garage, our own name, from a clean CC BY model (best found: sketchfab 0550ac4d by SLBofficial; needs 2026 headlights). Downloading needs a Sketchfab login.
 - "yea thats not the same car. remake mine to look like McLaren" (after he saw his car beside a 720S) → his first car (`sedan`) is remade from a real 720S model, our own name and badge, few details changed like the other real cars; 212 mph stays.
+- "alo add a name randomizer to the name section. First and last name seperate" → a dice beside First name and one beside Last name (Create a Sim, Who).
 - "lets take car from the top menu and make it an app on people phone. but i cost a fee to hace it delived . something reasonable" → Car button off the top menu, a phone app for EVERY character, a delivery fee.
 **Where these stand (saved 2026-12-27, late):**
 - Full copy of the working tree, both helpers' unfinished work included: local branch `wip/snapshot-2026-12-27` (not tested; only to recover from: `git show wip/snapshot-2026-12-27:scratch/office-look3/src/<file>`).
