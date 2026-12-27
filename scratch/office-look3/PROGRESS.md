@@ -17,6 +17,11 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   edges. If something else looks wrong, tell him and ask. His extras had to be put back the same night.
 - Order 5, sliders: each moves only its own part (`slider-zones.mjs`, used by `pack-shapes.mjs`; check `node test-slider-zones.mjs`). Ends, names and shapes are as they were. "Thighs follow the ass" is still there, now off
   until he turns it on. Known, to ask him about: pushed very far, some sliders end in a hard edge (knees, neck, waist); "Lower belly" one way does almost nothing, because what it used to move was the backside.
+- **New, 2026-12-27 night:** "while your in there make the sim stand still in creat a sim in a regular pose" (and go on with the clothes, only the clothes).
+- **New order 7, 2026-12-27 night (after the clothes):** "and lets work on animations also. i dont want to teleport in or out of vehicals. i need to see the actual braeking in. etc anything else you see that doesnt have an
+  naimation that should". So: walk to the door, open, get in, close, and the same out, for every kind of vehicle (cars, trucks, bikes, boats, trains, helicopter…); breaking into a car is SEEN; then go through the whole
+  game for anything that pops or teleports and give it an animation. Tell him the list.
+- Create a Sim standing still: done in code (`plain` stance, `src/stance.js`, `poseNow` in `src/rigged.js` / `src/simStudio.js`; a stance he picks shows for 6 s). Check: `LOOK3_DIR=$PWD/out/prof node test-studio-still.mjs`.
 - Order 6, clothes: NOTHING CHANGED YET; `fit-look.mjs` + `fit-sheet.sh` take the pictures of every piece on every build. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
   covered, waistband height at the back, floating / loose gaps, torn or stretched cloth), fix, pictures, grade until A+.
 - Orders 1-4 (other characters get only the basics but keep their own contacts and relationships; no insides on the street; full-detail distance halved; facing-first loading): NOT STARTED.

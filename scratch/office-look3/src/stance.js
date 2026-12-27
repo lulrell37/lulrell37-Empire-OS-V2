@@ -9,7 +9,8 @@ const FINGERS=['index','middle','ring','pinky','thumb'],SIDES=[['l',1],['r',-1]]
 // ---- the ways to stand. out = how far the hip goes over the standing leg (parts of half the hips), tip = hips' tip (degrees), gap = free foot's distance, fwd = how far in front, toe = turned out,
 // arch / chest / neck = side-on curve (degrees, + = forward), knee = free knee turned in, sh = shoulders tipped against the hips, turn = hips turned, arms = [side of the standing leg, free side]
 const st=(label,o)=>({label,out:.5,tip:6,gap:1.15,fwd:.12,toe:[8,24],arch:0,chest:0,neck:0,knee:0,sh:.6,turn:4,arms:['hang','hang'],clav:0,loose:1,...o});
-export const STANCES={easy:st('Easy',{}),hip:st('Hip out',{out:.95,tip:11,gap:1.25,fwd:.17,toe:[6,30],arch:5,chest:-4,knee:8,sh:.75,turn:9}),poised:st('Poised',{out:.72,tip:6,gap:1.12,fwd:.10,toe:[6,22],arch:4,chest:-5,neck:-1,sh:.8,turn:6}),handhip:st('Hand on hip',{out:.95,tip:11,gap:1.4,fwd:.15,toe:[8,34],arch:5,chest:-4,knee:5,sh:.8,turn:8,arms:['hip','hang']}),
+// plain: standing straight and still, both sides alike (Create-A-Sim; owner, 2026-12-27: "make the sim stand still in creat a sim in a regular pose")
+export const STANCES={plain:st('Standing straight',{out:0,tip:0,gap:1,fwd:-.012,toe:[7,7],turn:0,sh:0}),easy:st('Easy',{}),hip:st('Hip out',{out:.95,tip:11,gap:1.25,fwd:.17,toe:[6,30],arch:5,chest:-4,knee:8,sh:.75,turn:9}),poised:st('Poised',{out:.72,tip:6,gap:1.12,fwd:.10,toe:[6,22],arch:4,chest:-5,neck:-1,sh:.8,turn:6}),handhip:st('Hand on hip',{out:.95,tip:11,gap:1.4,fwd:.15,toe:[8,34],arch:5,chest:-4,knee:5,sh:.8,turn:8,arms:['hip','hang']}),
   both:st('Both hands on hips',{out:.12,tip:1.5,gap:1.5,fwd:.03,toe:[14,18],chest:-3,arms:['hip','hip'],turn:2}),crossed:st('Arms crossed',{out:.3,tip:4,gap:1.35,fwd:.07,toe:[12,24],chest:1,arms:['over','under']}),
   pockets:st('Hands in pockets',{out:.32,tip:4,gap:1.35,fwd:.08,toe:[12,26],arch:-2,chest:3,neck:2,arms:['pocket','pocket']}),one:st('One hand in pocket',{out:.45,tip:5.5,gap:1.3,fwd:.09,toe:[10,28],arms:['hang','pocket']}),
   front:st('Hands together',{out:.15,tip:2,gap:1.0,fwd:.03,toe:[9,13],arms:['frontB','frontA']}),behind:st('Hands behind back',{out:.1,tip:1.2,gap:1.35,fwd:.0,toe:[13,14],chest:-4,neck:-1,arms:['backA','backB'],turn:0}),
@@ -47,9 +48,9 @@ export class Stance{
   at(k,y,z){y=typeof y==='function'?y():y;return k==='side'?this.look(this.g.side,y,(z+.27)/.03):this.look(this.g[k],y,Math.abs(z)/.03)-.5;}
 
   // the numbers for one stance on one side
-  plan(name,s){const o=STANCES[name]||STANCES.easy,hw=this.hw,th=this.thick,f=this.sex==='f',calm=1-.45*Math.min(1,th);const F={};const stand=s*hw*(.80+.12*th),free=-s*hw*(o.gap*(f?.84:1)+.30*th);
+  plan(name,s){const o=STANCES[name]||STANCES.easy,hw=this.hw,th=this.thick,f=this.sex==='f',calm=1-.45*Math.min(1,th);const F={};const stand=s*hw*(.80+.12*th),free=name==='plain'?-stand:-s*hw*(o.gap*(f?.84:1)+.30*th);
     const a={x:stand,z:-.012,toe:s*o.toe[0]*D},b={x:free,z:o.fwd,toe:-s*o.toe[1]*D};F.l=s>0?a:b;F.r=s>0?b:a;const arms=s>0?{l:o.arms[0],r:o.arms[1]}:{l:o.arms[1],r:o.arms[0]};
-    return{F,sx:s*hw*o.out*calm*(f?1:.8),roll:s*o.tip*D*calm*(f?1:.72),turn:-s*o.turn*D*(f?1:.7),pitch:(o.arch*.75+(f?2:0))*D,arch:o.arch*D,chest:o.chest*D,neck:o.neck*D,sh:o.sh,knee:o.knee*D,free:-s,s,arms,clav:o.clav*D,loose:o.loose,head:s*(f?3.2:1.8)*D,name};}
+    return{F,sx:s*hw*o.out*calm*(f?1:.8),roll:s*o.tip*D*calm*(f?1:.72),turn:-s*o.turn*D*(f?1:.7),pitch:(o.arch*.75+(f?2:0))*D,arch:o.arch*D,chest:o.chest*D,neck:o.neck*D,sh:o.sh,knee:o.knee*D,free:-s,s,arms,clav:o.clav*D,loose:o.loose,head:name==='plain'?0:s*(f?3.2:1.8)*D,name};}
   // t: where a change of stance has got to (0..1): the foot that will carry goes first, then the hips, then the other foot follows
   now(){const A=this.a,B=this.b,t=this.k;if(!B||t>=1)return A;const h=win(t,.18,.78),o={F:{},arms:null};for(const k of ['sx','roll','turn','pitch','arch','chest','neck','sh','knee','clav','free','s','head'])o[k]=mix(A[k],B[k],h);
     for(const [e,g] of SIDES){const first=B.s===g,u=first?win(t,0,.36):win(t,.62,1),p=A.F[e],q=B.F[e],far=Math.hypot(p.x-q.x,p.z-q.z)+Math.abs(p.toe-q.toe)*.12,lin=first?t/.36:(t-.62)/.38;o.F[e]={x:mix(p.x,q.x,u),z:mix(p.z,q.z,u),toe:mix(p.toe,q.toe,u),up:lin>0&&lin<1?Math.sin(lin*Math.PI)*Math.min(.035,far*.35):0};}return o;}
@@ -101,7 +102,7 @@ export class Stance{
     Q[lo]=turnTo(X1,Z,l,half);Q[ha]=turnTo(HI,Z,h,t);FINGERS.forEach((q,i)=>{for(let k=1;k<4;k++){const nm=`${q}_0${k}_${e}`,pa=k>1?Q[`${q}_0${k-1}_${e}`]:Q[ha];Q[nm]=pa.clone().multiply(q==='thumb'?rot(Y,g*(k===1?(kind==='hip'||/over/.test(kind)?.0:.42):.05)).multiply(rot(Z,-g*th*(k>1?.8:.5))):rot(HA,-g*(curl[i]*(k===1?.75:k===2?1.05:.6)+n(3+i)*.02)));}});return Q;}
 
   // one frame. w = how much of standing shows, a = how much of the arms (talking hands keep the clip's), who = their pick
-  apply(w,a,dt,o={}){if(w<=.002)return;this.measure();const h=this.h;this.t+=dt;const name=o.stance||'easy';
+  apply(w,a,dt,o={}){if(w<=.002)return;this.measure();const h=this.h;if(!o.freeze)this.t+=dt;const name=o.stance||'easy';if(o.freeze&&this.name!==name)this.a=null;
     if(this.name!==name||this.va!==this.V){const same=this.va===this.V&&this.a;this.name=name;this.va=this.V;const A=this.plan(name,this.side);if(same){this.a=this.b&&this.k>.5?this.b:this.a;this.b=A;this.k=0;}else{this.a=A;this.b=null;this.k=1;}}
     if(this.b){this.k+=dt/1.5;if(this.k>=1){this.a=this.b;this.b=null;this.k=1;}}
     else if(!o.still&&(this.next-=dt)<0){this.next=9+this.r()*15;this.side*=-1;this.b=this.plan(name,this.side);this.k=0;}

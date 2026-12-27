@@ -130,7 +130,7 @@ export class RiggedBody{
     m.relax.sit(seated);m.relax.lift((1-seated)*(1-Math.min(1,w('Swim_Fwd_Loop')+w('Swim_Idle_Loop'))));m.root.position.set(0,lift,SIT_FWD*seated);if(st)this._stand(m,dt,Math.min(1,idle/Math.max(.001,1-gw)),Math.min(1,talk/Math.max(.001,1-gw)));if(own){if(!m.gait)m.gait=new Gait(own,(this.spec&&this.spec.id)||this.id);m.gait.step(gw,dt,this.pace,gaitOf(this.spec&&this.spec.who,this.outfit,this.spec&&this.spec.child));}if(this.gest)this._gesture(m,this.gest);this._attend(m,dt,seated);}
   // standing about: their own way of standing (stance.js), worked out on their own body; talking, the hands go back to the talking clip
   _stand(m,dt,idle,talk){const w=Math.min(1,idle+talk),sp=this.spec||{},h=m.human||m.stand,cl=h.look.clothes||{};if(w<.002)return;if(!m.stance)m.stance=new Stance(h,sp.id||this.id);
-    m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{stance:m.stand?STAND[this.id][0]:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit),still:this.stillStand});}
+    m.stance.apply(w,Math.min(1,idle+talk*.3),dt,{freeze:!!this.poseNow,stance:this.poseNow||(m.stand?STAND[this.id][0]:stanceOf(sp.who,sp.id||this.id,h.look.sex,!!(cl.bottom||cl.full),this.outfit)),still:this.stillStand||!!this.poseNow});}
   // seated and spoken to: the head comes up from the desk to the person in front (the sitting clips look down at the work)
   _attend(m,dt,seated){const want=this.faceOpts&&this.faceOpts.near?seated:0;this.att=(this.att||0)+(want-(this.att||0))*(1-Math.exp(-dt*4));if(this.att<.01)return;
     if(!m.hb){m.hb=[m.root.getObjectByName('neck_01'),m.root.getObjectByName('Head')];}
