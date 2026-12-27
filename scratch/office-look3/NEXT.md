@@ -1,0 +1,24 @@
+# Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
+
+**Being worked on**
+1. His first car remade to look like a McLaren 720S (his words: "yea thats not the same car. remake mine to look like McLaren"). Our own name and badge. Source: `out/carsrc/ac20678e.glb` (CC BY, AndrewDeltoro). Top speed stays 212 mph.
+2. Clothes: fit every body, every slider, every combination. Left: the striped fitted shirt sticks out like a shelf at big butt sizes, the polo, and looking at the rest of the bodies and shoes. Nothing under an A+.
+3. Getting in and out of vehicles and breaking in are shown, no teleporting (a helper is on it).
+4. One 44 m circle round his character: full detail inside, simpler version outside. No insides loaded on the street, no loading screens (a helper is on it).
+
+**Built, still to be checked in the game**
+5. Real top speeds on every car.
+6. The Car app on the phone, $25 to have a car delivered (the top Car button is gone).
+7. "Make a Sim from another Sim" made simple: look at its pictures.
+
+**Waiting on him**
+8. BMW M3 Competition sedan as a second car in his garage: needs the model file in Drive › Claude code.
+9. Do the 31 older made-up street cars stay or go?
+10. Car radio and street sounds stay off until he has heard samples and says yes.
+
+**Then**
+11. Run every check again, and the lag test (60 fps, picture quality never lowered).
+12. Publish the update when it all passes (he said yes to that), check it is live, copy it to GitHub, tell him to close and reopen the app.
+
+Done and passed, not on his phone yet: other characters get only the basics, sliders move only their own part, Create a Sim stands still.
+The full record and his rules: PROGRESS.md in this folder.
