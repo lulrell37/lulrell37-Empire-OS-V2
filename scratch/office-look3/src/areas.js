@@ -30,6 +30,8 @@ export const AREAS={
   eastside:  {name:'Eastside',      sub:'Rowhouses · corner stores · Greater Hope · the ball court', box:[290,-366,594,-128],entry:{x:492.6,z:-243.8,yaw:-Math.PI/2},color:'#e2a37a'},
   // between downtown and the chapel's hill (2026-12-22, universityPlan.js): he comes in at the main gate, looking up the quad
   // public housing round its lawns, south of Eastside (2026-12-27, courtsPlan.js): he comes in on Linwood Drive's walk by the sign, the community centre ahead of him
+  // the main street and the porch houses south of the boulevard (2026-12-27, alderPlan.js): he comes in at the square, the shops running south ahead of him
+  alder:     {name:'Alder Heights',sub:'Alder Avenue · the Alder Theatre · the library',        box:[256,100,444,330],entry:{x:361.2,z:110,yaw:0},color:'#8fb573'},
   courts:    {name:'Linwood Courts',sub:'The courts · the community center · Linwood Plaza', box:[282,-114,580,42],entry:{x:458.4,z:-46.2,yaw:Math.PI},color:'#d9a066'},
   university:{name:'Empire University', sub:'The quad · Founders Hall · the library · the residence halls', box:[-525,-262,-325,-58],entry:{x:-425,z:-119.4,yaw:Math.PI},color:'#c98b6b'},
   // east of the Beltway on Empire Bay (2026-12-23, portPlan.js): he comes in on Dock Street by the Dockworkers' Hall

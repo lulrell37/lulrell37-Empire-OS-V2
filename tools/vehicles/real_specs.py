@@ -73,7 +73,7 @@ CARS = {
                    wheel=dict(rim='multi', rimr=.73), badge=[('rear', .95, .036)], plate_r=.8),
     'civitas': dict(src='ff844e29', nose=1, name='Civitas', maker='Kitsune', desc='family saloon', L=4.63, paint='#2c4c6e', family='compact',
                     map={3: [(lambda x, u, h: ((abs(u - .19) < .1) | (abs(u - .78) < .1)) & (h < .68) & (x > .5), 'tyre'), 'plast'],
-                         **M(rim=[7], paint=[2], chrome=[10, 1], X=[11, 15, 5], disc=[6], lens=[0], lensr=[18], tail=[17, 9], lamp_a=[4], gloss=[12], head=[14, 16], clear=[8], under=[13])},
+                         **M(rim=[7], paint=[2], X=[11, 15, 5], disc=[6], lens=[0], lensr=[18], tail=[17, 9], lamp_a=[4], gloss=[12], head=[14, 16], clear=[8], under=[13]), 10: [(F, 'gloss'), 'chrome'], 1: [(F, 'gloss'), 'chrome']},
                     wheel=dict(rim='turbine', rimr=.72), badge=[('front', .74, .034), ('rear', .95, .034)], plate_r=.86, cabin=4),
     'consul': dict(src='4b8ca4f0', nose=-1, name='Magnate', maker='Regent', desc='long, low nineties saloon', L=5.12, paint='#1f3a2c', family='luxury',
                    map={**M(under=[0], chrome=[1], paint=[3], X=[4], plast=[5], clear=[6], rim=[7], tyre=[8]), 2: [(lambda x, u, h: (u < .1) & (h > .5), 'lens'), (lambda x, u, h: (u < .1) & (h < .4), 'lens'), (lambda x, u, h: u < .5, 'lamp_a'), 'lensr']},
@@ -188,7 +188,7 @@ OURS = {
     'k3s': dict(grille=[G(.27, .475, .635, 'h', 5, 1, 'gloss', 'chrome')]),
     'mako': dict(wipe=[(r_, -.18, .18, .66, .73)], grille=[G(.58, .3, .465, 'h', 3, .97, 'gloss', 'chrome')]),
     'hachi': dict(wipe=[(r_, -.06, .06, .84, .9)]),
-    'senator': dict(wipe=[(r_, -.08, .08, .885, 1.02), (f_, -.14, .14, .52, .75), (f_, -.05, .05, .79, .84)], grille=[G(.44, .49, .765, 'v', 13, .62)]),
+    'senator': dict(wipe=[(r_, -.08, .08, .885, 1.02), (f_, -.14, .14, .52, .75), (f_, -.05, .05, .79, .84)], grille=[G(.47, .47, .775, 'v', 15, .7)]),
     'civitas': dict(plate_r=.77, wipe=[(f_, -.3, .3, .5, .72)], grille=[G(.3, .55, .7, 'h', 3, .9)]),
     'consul': dict(wipe=[(r_, -.48, -.33, .68, .74), (r_, .33, .48, .68, .74)], grille=[G(.385, .525, .69, 'h', 4, .97)]),
     'summit': dict(badge=[('front', 1.06, .04), ('rear', 1.1, .04)]),
@@ -442,8 +442,7 @@ def _bumpers(M, sk, C, H, s):                                         # the sour
 CARS['k3evo']['pods'] = CARS['k3evo'].get('pods', []) + [(-.01, .175, -2.3, -1.9, .5, .72, 'X')]        # the twin grilles behind ours
 CARS['marauder']['pods'] = CARS['marauder'].get('pods', []) + [(.45, .66, 2.3, 2.358, .834, .857, 'X')]  # letters on the tail
 CARS['tempesta']['pods'] = CARS['tempesta'].get('pods', []) + [(.22, .52, -2.42, -2.3, .31, .345, 'X:plast')]  # its name in the nose slats
-CARS['senator']['pods'] = CARS['senator'].get('pods', []) + [(-.01, .26, -2.6, -1.9, .5, .76, 'X')]       # the real maker's star, behind our grille
-CARS['civitas']['pods'] = CARS['civitas'].get('pods', []) + [(-.01, .29, -2.5, -1.9, .555, .7, 'X'), (-.01, .5, -2.5, -1.9, .54, .72, 'X:chrome')]
+CARS['senator']['pods'] = CARS['senator'].get('pods', []) + [(-.01, .62, -2.6, -1.9, .4, .82, 'X:chrome'), (-.01, .1, -2.6, -1.9, .5, .76, 'X')]       # the real maker's star and frame, behind our grille
 CARS['mainstay']['pods'] = CARS['mainstay'].get('pods', []) + [(-.01, .226, 2.22, 2.37, .43, .705, 'X'), (-.01, 1.03, 2.09, 2.48, .25, .522, 'X:chrome'), (-.01, 1.03, -2.48, -2.09, .25, .5645, 'X:chrome')]
 CARS['mainstay'].update(more=lambda *a: _plateback(*a) + _bumpers(*a), grille=[g for g in CARS['mainstay']['grille'] if g.get('face') != 'rear'])
 _hs = CARS['homestead']; _up = .30

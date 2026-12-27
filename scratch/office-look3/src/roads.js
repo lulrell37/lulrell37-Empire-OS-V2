@@ -58,6 +58,8 @@ node('X0',199,0);   // the Estate Road ends at the city's edge: Empire Hills mov
 for(const [k,z] of [['L',-313],['A',-252],['C',-191]])[318,402,486,570].forEach((x,i)=>node('E'+k+i,x,z,{signal:k==='A'}));
 // Linwood Courts (2026-12-27, courtsPlan.js): Marsh Street on down from Eastside, Linwood Drive across it
 node('HM',486,-36,{signal:true});node('HS',486,44);node('HW',290,-36);node('HE',560,-36,{bulb:9});
+// Alder Heights (2026-12-27, alderPlan.js): its main street south from Harbor Boulevard, two streets of houses across it
+node('AHN',350,98);node('AHJ',350,206,{signal:true});node('AHR',350,286);node('AJW',268,206,{bulb:9});node('AJE',432,206,{bulb:9});node('ARW',268,286,{bulb:9});node('ARE',432,286,{bulb:9});
 node('ELW',293,-313);node('EAW',293,-252);node('EN',486,-363);
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
@@ -97,6 +99,9 @@ export const ROADS=[
   ['Delia Street','ave2',['EL1','EA1','EC1']],
   ['Marsh Street','ave2',['EN','EL2','EA2','EC2','HM','HS']],
   ['Linwood Drive','res',['HW','HM','HE']],
+  ['Alder Avenue','ave2',['AHN','AHJ','AHR']],
+  ['Juniper Street','res',['AJW','AHJ','AJE']],
+  ['Rowan Street','res',['ARW','AHR','ARE']],
   ['Ropewalk Street','ave2',['EL3','EA3','EC3']],
   ['Empire Hills Drive','estate',HP(['HG',[311,-26],[309,-78],[317,-124],[340,-153],'HJ',[408,-172],[436,-192],[446,-226],'HK',[412,-281],[382,-289],[350,-301],[327,-327],[325,-358],[340,-381],[366,-389.2],[398,-389.2],'HT'])],
   ['Summit Lane','estate',HP(['HJ',[371,-204],[382,-238],[410,-256],'HK'])],

@@ -238,7 +238,7 @@ def line_(seed):
 def bins():
     """where the big bins stand: three brick sides, steel gates one of them open, two of them, an old sofa put out beside"""
     M, P = new(); W, D, H = 5.6, 2.9, 1.9; box(M, 'slab', (W + .6, D + 1.4, .1), (0, -.5, .05), .01)
-    for sz, lo in (((W, .24, H), (0, D / 2, H / 2)), ((.24, D, H), (-W / 2, 0, H / 2)), ((.24, D, H), (W / 2, 0, H / 2))): box(M, 'base', sz, lo, .004, uv=1.8); box(M, 'slab', (sz[0] + .08, sz[1] + .08, .08), (lo[0], lo[1], H + .04), .012)
+    for sz, lo in (((W, .24, H), (0, D / 2, H / 2)), ((.24, D - .17, H), (-W / 2 + .0, -.085 - .16, H / 2)), ((.24, D - .17, H), (W / 2, -.085 - .16, H / 2))): box(M, 'base', sz, lo, .004, uv=1.8); box(M, 'slab', (sz[0] + .08, sz[1] + .08, .08), (lo[0], lo[1], H + .04), .012)
     for s, a in ((-1, 78), (1, -8)):
         T = Matrix.Translation((s * (W / 2 - .1), -D / 2, 0)) @ RZ(-s * a * (1 if s < 0 else -1)); d = -s; [ST.add('gate', (.05, .05, 1.7), (0, 0, 0), .004, T @ Matrix.Translation((d * q, 0, .98))) for q in (.05, 1.3, 2.55)]; [ST.add('gate', (2.55, .05, .05), (0, 0, 0), .004, T @ Matrix.Translation((d * 1.3, 0, z))) for z in (.16, 1.0, 1.8)]; ST.add('gate', (2.5, .012, 1.6), (0, 0, 0), 0, T @ Matrix.Translation((d * 1.3, .02, .98)))
     for x, m in ((-1.35, 'cs_a'), (1.3, 'cs_b')):

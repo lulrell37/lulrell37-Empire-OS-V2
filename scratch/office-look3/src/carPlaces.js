@@ -17,6 +17,7 @@ export const MIX={
   empirewood:{exotic:5,rich:5,lux:5,suv:1.5,sport:2.2,open:1.2,family:.12,old:0,school:.25,truck:.1,tuner:.15,work:.25,taxi:.1,van:.1,bike:.5},
   lakeside:{offroad:1.6,rich:3,lux:3,suv:2,sport:1.2,exotic:1,open:1,family:.6,old:.05,school:.2,truck:.8,tuner:.2,work:.4,taxi:.15},
   suburbs:{offroad:.3,family:1.6,suv:1.6,van:2.4,truck:1.5,lux:.4,sport:.35,exotic:.03,old:.3,school:.25,tuner:.3,work:.6,taxi:.25,open:.4},
+  alder:{offroad:.8,old:1.6,school:1.5,family:3.6,tuner:.7,truck:1.0,suv:2.6,lux:.35,rich:.5,sport:.3,exotic:0,work:.7,taxi:.6,open:.4},
   courts:{offroad:.5,old:4.4,school:3.2,family:1.6,tuner:1.4,truck:.9,suv:.6,lux:.05,rich:.1,sport:.2,exotic:0,work:.9,taxi:.6,open:.1},
   eastside:{offroad:.9,old:4,school:4,family:.8,tuner:1.6,truck:.9,suv:.6,lux:.12,rich:.2,sport:.3,exotic:0,work:.8,taxi:.6,open:.15},
   westgate:{family:1.5,suv:1.4,van:1.6,truck:1,old:.6,school:.3,lux:.5,exotic:.1,tuner:.8},
