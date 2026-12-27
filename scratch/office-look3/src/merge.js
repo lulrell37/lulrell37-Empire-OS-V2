@@ -150,8 +150,9 @@ class Batch{
   take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.show(q,0);this.free.push(q);}s.userData.mg=null;s.layers.mask=1;}}
   sync(cam,again){let b=this.mesh;if(!b&&!this.gone)return;let any=false;
     if(this.gone){let some=false;for(const s of this.src)if((!s.isInstancedMesh||s.count>0)&&shown(s)){some=true;break;}if(!some)return;this.make();b=this.mesh;}   // back in an area it was dropped from
-    for(const s of this.src){const u=s.userData.mg;if(u&&s.isInstancedMesh&&s.count>u.slots.length&&shown(s)&&!this.room(u,s.count)){if(again)throw new Error('full');this.make();return this.sync(cam,true);}}
-    for(const s of this.src){const u=s.userData.mg;if(!u)continue;const one=!s.isInstancedMesh,n=(one||s.count>0)&&shown(s)?(one?1:Math.min(s.count,u.slots.length)):0;
+    // once over its pieces, the cheap questions first (it went over all 4,300 of them twice a picture; 2026-12-27, the lag)
+    for(const s of this.src){const u=s.userData.mg;if(!u)continue;const one=!s.isInstancedMesh,q=one?1:s.count;if(q===0&&u.on===0)continue;const n=q>0&&s.visible&&shown(s)?q:0;
+      if(n>u.slots.length&&!this.room(u,n)){if(again)throw new Error('full');this.make();return this.sync(cam,true);}
       if(n!==u.on){for(let k=Math.min(n,u.on);k<Math.max(n,u.on);k++)b.show(u.slots[k],k<n?1:0);if(n>u.on){u.mv=u.cv=u.rv=-1;u.r=undefined;}u.on=n;}
       if(!n)continue;any=true;
       if(one){const e=s.matrixWorld.elements,w=u.w||(u.w=new Float32Array(16));let same=u.mv===1;if(same)for(let i=0;i<15;i++)if(Math.abs(w[i]-e[i])>1e-5){same=false;break;}   // a piece of furniture: redone only when it moves
