@@ -11,6 +11,8 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
+- **THE TESTS FOR THAT PUBLISH (2026-12-27 00:30 UTC, picked up after a cut-off).** The published build is still the one from 2026-12-26 17:12 UTC; the ordered publish has NOT gone out yet. `node suite.mjs` runs all 215 checks and keeps each result in
+  `out/suite/` (a cut-off loses nothing: run `node suite.mjs browser` again and it carries on; `node suite.mjs report` = the state; `again` = only the failed). When clean: `server/scripts/publish-city.sh` from `.wt/game`, check the live page names the new code, then Eastside to an A+.
 - **BEFORE THE PUBLISH HE ORDERED (2026-12-26 night: "push the game when the tests are done").** Fixed on the way: taxis and phone rides (`rides.js`, `traffic.js` `send({ride})`: they start on his
   street facing him with a clear road, a stuck one hands over to a closer one (`another`), and a passenger is no longer "run over" by his own cab, `rides.on` in `healthStep` and the traffic blockers); the
   police wanted board (`pwanted` was taken for a Port key `pw…`); the controller's ○ uses the phone's own Back. Weapon buttons are gone from the screen (Tab = wheel). Known and going out as is: Eastside B+,
