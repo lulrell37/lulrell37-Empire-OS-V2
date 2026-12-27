@@ -15,6 +15,8 @@ export const HOUSES=[B('pr_loft_b',1,-108.6,12,7.5,2.5),B('pr_garage',1,-157,7.5
 export const MUSEUM={x:-226,z:-397,yaw:PI/2,hw:20,hd:12.5,step:22.4},MZ_PLAZA=[-206,-414,-192.6,-378];
 const MZ_OBB=[[0,-.4,20.6,13],[0,17.1,8.6,4.7]];   // the building, and its porch and steps (its own metres)
 export const inMuseum=(x,z,m=0)=>{const c=Math.cos(MUSEUM.yaw),s=Math.sin(MUSEUM.yaw),dx=x-MUSEUM.x,dz=z-MUSEUM.z,a=dx*c-dz*s,b=dx*s+dz*c;return MZ_OBB.some(q=>Math.abs(a-q[0])<q[2]+m&&Math.abs(b-q[1])<q[3]+m)||(x>MZ_PLAZA[0]-m&&x<MZ_PLAZA[2]+m&&z>MZ_PLAZA[1]-m&&z<MZ_PLAZA[3]+m);};
+// the Ice House, the baths (tools/city/icehouse.py; inside: spaIn.js), across the lane's turning circle from the museum: its front looks west at the herons
+export const BATHS={x:-144,z:-407,yaw:-PI/2,hw:15,hd:12};export const inBaths=(x,z,m=0)=>Math.abs(x-BATHS.x)<BATHS.hd+m&&Math.abs(z-BATHS.z)<BATHS.hw+m;
 export const HERONS=[[-201.6,-409.2],[-201.6,-384.8]],MZ_LAMPS=[[-193.6,-411.6],[-193.6,-379.4],[-204.6,-418],[-204.6,-374.6]];
 export const YARDS=[{x:-227.8,z:-322,yaw:0},{x:-133,z:-319,yaw:0},{x:-252,z:-279,yaw:PI/2},{x:-264,z:-279,yaw:PI/2}],TRUCKS=[{x:-247,z:-266,yaw:PI},{x:-266,z:-266,yaw:PI}];
 export const RINGS={x:-133,z:-332},STACKS=[[-277,-316],[-180.6,-279.6]],LOTN=[-164,-386,-128,-346],LOTS=[-201,-284,-169,-248];
@@ -30,6 +32,7 @@ export function pressItems(){const o=[],put=(id,x,z,yaw=0,obb,m={},y=KERB_Y)=>o.
   for(const [x,z,y] of [[-140.6,-327,PI/2],[-125.6,-326,-PI/2],[-133,-337.4,0],[-229,-333.6,0],[-257,-289,0]])put('pz_bench',x,z,y,[[0,0,1,.45]]);for(const [x,z] of [[-139,-313.4],[-239,-313.2],[-166.8,-288.6],[-242.6,-286.6]])put('pz_bin',x,z,0,[[0,0,.35,.35]]);
   for(const [x,z,y] of [[-121.2,-330,PI/2],[-191,-336.6,0],[-126,-263.6,PI],[-205,-263.2,PI]])put('es_dumpster',x,z,y,[[0,0,1.1,1.1]]);for(const [x,z] of [[-148.6,-331.4],[-215,-336.6],[-124.4,-277.4]])put('gt_crates',x,z,0,[[0,0,.72,.45]]);
   put('mz_museum',MUSEUM.x,MUSEUM.z,MUSEUM.yaw,MZ_OBB);for(const [x,z] of HERONS)put('mz_heron',x,z,PI/2,[[0,0,.85,.85]]);for(const s of [-1,1])put('mz_banner',-196.4,-397+s*8.4,PI/2,[[0,0,.3,.3]]);
+  put('pr_icehouse',BATHS.x,BATHS.z,BATHS.yaw,[[0,0,BATHS.hw,BATHS.hd],[-9.6,13.1,2.3,.6],[11,13.1,2.3,.6]]);
   for(const [x,z,y] of [[-197.4,-412.2,0],[-197.4,-379,PI]])put('pz_bench',x,z,y,[[0,0,1,.45]]);put('pz_bin',-194.4,-407,0,[[0,0,.35,.35]]);
   for(const [x,z] of lampSpots())put('gt_lamp',x,z,0,[[0,0,.2,.2]]);
   return o;}

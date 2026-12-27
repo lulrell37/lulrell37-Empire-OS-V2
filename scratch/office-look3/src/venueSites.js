@@ -56,6 +56,8 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
   // the city museum at the north end of Bindery Lane (pressPlan.js MUSEUM is the building; the inside museumIn.js): he goes in from the foot of its steps
   {id:'museum',own:true,name:'Empire City Museum',title:'Empire City Museum',area:'press',x:-226,y:.15,z:-397,yaw:Math.PI/2,clear:[],door:[0,21.5],go:[0,23.2],size:[12,4.2],blocks:[],lot:[0,3,42,38],lights:[]},
+  // The Ice House, the baths at the lane's turning circle (pressPlan.js BATHS is the building; the inside spaIn.js)
+  {id:'spa',own:true,name:'The Ice House',title:'The Ice House',area:'press',x:-144,y:.15,z:-407,yaw:-Math.PI/2,clear:[],door:[1.6,12.4],go:[1.6,14.4],size:[3,3.4],blocks:[],lot:[0,0,30,24],lights:[]},
   // The Night Shift, the karaoke bar in the paper company's loft on Press Row (pressPlan.js pr_loft_c is the building; the inside karaokeIn.js)
   {id:'karaoke',own:true,name:'The Night Shift',title:'The Night Shift',area:'press',x:-219,y:.15,z:-278.7,yaw:Math.PI,clear:[],door:[-6.24,8.3],go:[-6.24,11.4],size:[3,4.2],blocks:[],lot:[0,0,26,16],lights:[]},
   // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js

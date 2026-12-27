@@ -47,8 +47,8 @@ export class PhotoMode{
     return e;}
   open(){if(this.on)return true;const {camera:k,P}=this.h,e=this.ui();if(this.h.can){const w=this.h.can();if(w){this.h.say(w);return false;}}
     const dx=k.position.x-P.x,dz=k.position.z-P.z,y=this.h.ground(),d=Math.hypot(dx,dz)||1,r=cl(d,2.6,6),x=P.x+dx/d*r,z=P.z+dz/d*r;this.fov0=k.fov;this.up0=k.up.clone();this.c={x,y:y+1.75,z,yaw:Math.atan2(dx,dz),pitch:-Math.atan2(.55,r),fov:46,roll:0};
-    this.on=true;this.free=false;this.tab='';this.pose=0;this.keys={};this.h.sharp(true);document.body.classList.add('photo');e.style.display='block';this.sync();this.frame();this.thumb();return true;}
-  close(){if(!this.on)return;this.on=false;const k=this.h.camera;k.fov=this.fov0;k.up.copy(this.up0);k.updateProjectionMatrix();this.h.canvas.style.filter='';this.h.pose(null);this.h.sharp(false);document.body.classList.remove('photo');this.el.style.display='none';}
+    this.on=true;this.free=false;this.tab='';this.pose=0;this.keys={};this.h.sharp(true);this.h.names&&this.h.names(false);document.body.classList.add('photo');e.style.display='block';this.sync();this.frame();this.thumb();return true;}
+  close(){if(!this.on)return;this.on=false;const k=this.h.camera;k.fov=this.fov0;k.up.copy(this.up0);k.updateProjectionMatrix();this.h.canvas.style.filter='';this.h.pose(null);this.h.sharp(false);this.h.names&&this.h.names(true);document.body.classList.remove('photo');this.el.style.display='none';}
   // the world is held still unless he lets it run; a new pose gets the moment it needs to be struck
   get still(){return this.on&&!this.free&&!(this.strike>0);}
   // ---- the camera, every frame
