@@ -4,6 +4,7 @@
 let ctx=null,master=null,playing=0;
 function audio(){if(ctx)return ctx;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination);}catch(e){ctx=null;}return ctx;}
 if(typeof window!=='undefined')for(const ev of ['pointerdown','keydown','touchstart'])window.addEventListener(ev,()=>{const c=audio();if(c&&c.state==='suspended')c.resume();},{passive:true});
+export const ctxOf=()=>ctx;   // petSound.js speaks through the same one
 export function honk(dist,{long=false,pitch=1}={}){const c=ctx;if(!c||c.state!=='running'||playing>=3||dist>90)return false;
   const t=c.currentTime,dur=long?.75:.22+Math.random()*.15,vol=Math.min(.6,6/(dist+6))*(.7+Math.random()*.3);
   const g=c.createGain(),f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=900;f.Q.value=.9;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.015);

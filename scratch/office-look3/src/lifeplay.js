@@ -6,7 +6,7 @@ import * as Things from './things.js';
 import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
 import {repairCost} from './crashCore.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
-import {HomeDays} from './homeDays.js';import {calendarOn} from './seasons.js';
+import {HomeDays} from './homeDays.js';import {Pets} from './pets.js';import {Occasions} from './occasions.js';import {Standing} from './standing.js';import {calendarOn} from './seasons.js';
 import {PROPERTY, CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
 import {makeFigure} from './people.js';
 import {deco} from './kit.js';
@@ -46,6 +46,9 @@ export class LifePlay {
     this.life.addJoiner((other) => { if (other && other.sim && typeof other.sim === 'object') { this.life.s.sim = ensureSim(mergeSim(other.sim, this.life.s.sim), Date.now()); this.sim.s = this.life.s.sim; } });
     const homeWorth = { tarell: 820000, dion: 610000, mansion: 1900000 };   // what the house he starts in is worth, for its bills
     this.sim.days = new HomeDays(this.sim, { season: () => ({ spring: 0, summer: 1, fall: 2, autumn: 2, winter: 3 })[calendarOn().season] ?? 3, month: () => new Date().getMonth(), persona: (id) => id in PERSONA_GENDER, price: (h) => { const q = this.sim.s.households[h], k = q ? q.place : h; return PROPERTY[k] ? PROPERTY[k].price : q ? 0 : homeWorth[h] || 260000; }, homeName: (h) => (PROPERTY[h] ? PROPERTY[h].name : 'home') });
+    this.sim.pets = new Pets(this.sim);   // dogs and cats (pets.js); petWorld.js draws them
+    this.sim.occ = new Occasions(this.sim, { rel: (id) => this.life.rel(id), adult: (id) => { const c = this.life.contacts()[id], p = this.sim.person(id); return c && c.age != null ? c.age >= 18 : !p || !['baby', 'toddler', 'child', 'teen'].includes(p.stage); } });   // parties (partyWorld.js draws them)
+    this.sim.stand = new Standing(this.sim);   // fame and his own businesses
     this.life.illDrain = (id, need) => this.sim.days.drain(id)[need] || 1;
     this.life.nameOf = (id) => { const p = this.sim.person(id); return p ? p.name : null; };   // a household member's name while played
     this.ui = new SimUI({ sim: this.sim, life: this.life, toast: this.toast, playAs: (id) => this.playAs && this.playAs(id), where: () => this.where(), fade: (t, ms, fn) => this.fade(t, ms, fn),

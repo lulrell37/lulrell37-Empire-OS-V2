@@ -327,6 +327,10 @@ export function mergeSim(a, b) {
   const newer = (Number(b.lastTick) || 0) >= (Number(a.lastTick) || 0) ? b : a, older = newer === a ? b : a;
   const out = { ...newer, people: { ...(older.people || {}), ...(newer.people || {}) }, bonds: { ...(older.bonds || {}), ...(newer.bonds || {}) } };
   const seen = new Set(); out.log = [...(older.log || []), ...(newer.log || [])].filter((e) => { const k = e.t + '|' + e.text; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => x.t - y.t).slice(-200);
+  // a dog adopted on the phone is not lost when the computer's save is the newer one
+  if (older.pets && older.pets.all) { const n = newer.pets || { all: {}, seq: 0, gone: [] }, gone = [...(n.gone || []), ...(older.pets.gone || [])].filter((g, i, L) => !g.id || L.findIndex((q) => q.id === g.id) === i), all = { ...older.pets.all, ...n.all }; for (const g of gone) if (g.id) delete all[g.id]; out.pets = { ...n, all, gone }; }
+  // nor a business opened on the phone; one sold on either is sold on both
+  if (older.stand && older.stand.biz) { const n = newer.stand || { fame: {}, biz: [], seq: 0, match: {} }, sold = [...new Set([...(n.sold || []), ...(older.stand.sold || [])])].slice(-60), biz = [...(n.biz || []), ...older.stand.biz].filter((b, i, L) => !sold.includes(b.id) && L.findIndex((q) => q.id === b.id) === i); out.stand = { ...n, biz, sold, fame: { ...older.stand.fame, ...n.fame } }; }
   return out;
 }
 
@@ -558,6 +562,9 @@ export class Sim {
     }
     for (const kid of Object.values(this.s.people)) if (kid.kid) kid.kid.fed = clamp((kid.kid.fed || 0) - dt / 36e5 * 4, 0, 100);
     if (this.days) out.push(...this.days.tick());
+    if (this.pets) out.push(...this.pets.tick());
+    if (this.occ) out.push(...this.occ.tick());
+    if (this.stand) out.push(...this.stand.tick());
     if (out.length) this.check();
     return out.filter(Boolean);
   }
@@ -850,7 +857,7 @@ export class Sim {
   stopCrime(i, who = this.me) {
     const h = this.heroOf(who), c = h.patrol && h.patrol.crimes.find((x) => x.id === i); if (!c || c.done) return { ok: false, text: 'Nothing there.' };
     const win = this.rand() < clamp(0.55 + this.skillLv(who, 'fitness') * 0.05 + h.rep / 400, 0.1, 0.97);
-    c.done = true; this.skill(who, 'fitness', win ? 0.5 : 0.25); this.life.fill({ energy: -15, fun: 20 });
+    c.done = true; if (win && this.stand) this.stand.deed('saved', 1, who); this.skill(who, 'fitness', win ? 0.5 : 0.25); this.life.fill({ energy: -15, fun: 20 });
     const mult = this.has(who, 'hero') ? 2 : 1;
     if (win) { h.stops++; h.rep = clamp(h.rep + 6 * mult, 0, 100); const st = this.s.street[who]; if (st) st.heat = Math.max(0, st.heat - 10); }
     const text = win ? `🦇 ${c.title}: stopped. Batman nods. Hero rep ${Math.round(h.rep)}.` : `🦇 ${c.title}: they got away. Batman: "Again tomorrow."`;

@@ -196,13 +196,19 @@ def solid(name, P, N, mat, weld=2e-5):
     return ob
 
 
-def thin(ob, want):
+def vnormals(me, F, nv):
+    N = np.empty(len(F) * 3, np.float32); me.corner_normals.foreach_get('vector', N); N = N.reshape(-1, 3); A = np.stack([np.bincount(F, N[:, j], nv) for j in range(3)], 1)
+    return (A / np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-9)).astype(np.float32)
+
+
+def thin(ob, want, shade=False):
+    # shade: the thinning also counts how the light falls (a street car's doors came out creased when only the shape was kept)
     n = C.tri_count(ob)
     if n <= want * 1.05: return ob
     me = ob.data; P = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', P)
     F = np.empty(n * 3, np.int32); me.loops.foreach_get('vertex_index', F)
     f = os.path.join(tempfile.gettempdir(), f'thin{os.getpid()}')
-    with open(f, 'wb') as o: o.write(np.array([len(P) // 3, n], np.uint32).tobytes() + P.tobytes() + F.astype(np.uint32).tobytes())
+    with open(f, 'wb') as o: o.write(np.array([len(P) // 3, n], np.uint32).tobytes() + P.tobytes() + F.astype(np.uint32).tobytes() + (vnormals(me, F, len(P) // 3).tobytes() if shade else b''))
     subprocess.run(['node', os.path.join(S.ROOT, 'simplify.mjs'), f, f + 'o', str(int(want))] + (['prune'] if want < 9000 else []), check=True)
     d = open(f + 'o', 'rb').read(); os.remove(f); os.remove(f + 'o')
     G = np.frombuffer(d, np.uint32, offset=8).reshape(-1, 3).astype(np.int64)
@@ -482,8 +488,8 @@ def build(cid, s, street=False):
     L = s['L']
     tris = {k: len(v[0]) for k, v in B.items()}
     obs = {k: solid(k, P, N, M[k]) for k, (P, N) in B.items()}
-    want = shares({k: C.tri_count(o) for k, o in obs.items()}, s.get('tris', 140000) if not street else s.get('stris', 30000))
-    obs = {k: thin(o, want[k]) for k, o in obs.items()}
+    want = shares({k: C.tri_count(o) for k, o in obs.items()}, s.get('tris', 140000) if not street else s.get('stris', 38000))
+    obs = {k: thin(o, want[k], street and k in ('paint', 'paint2', 'paint3', 'gloss')) for k, o in obs.items()}
     print('PARTS', cid, {k: (tris[k], C.tri_count(o)) for k, o in obs.items()}, 'wheels', [[round(float(v), 3) for v in w] for w in W[:2]])
     sk = Skin([obs[k] for k in ('paint', 'gloss', 'plast', 'mesh', 'chrome', 'paint2', 'paint3') if k in obs], L)
     P = list(obs.values())
