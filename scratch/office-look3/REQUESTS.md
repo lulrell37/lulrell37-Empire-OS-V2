@@ -1136,3 +1136,12 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
 
 **2026-12-27 night, how they fight in Gotham:** a film clip (x.com/aji35mm/status/2137121676001194033; stills in `out/batfight/`, not committed) and "can we have batily hm fight like this in gotahm". Then, about my plan: **"no. i dont want you to recreat the scene. I said have them fight like that"**. So NO warehouse, no scene, no copied story: only the way of fighting, in the Gotham fights there already are.
 - [ ] Batman goes from man to man without stopping: heavy punches, elbows, knees, blocks, arm locks, throws into walls and the ground, both bodies really touching. The men come at him together and react: stagger, are slammed, stay down. Weight and speed in every hit. He himself plays as he does now. Own moves, no gore. `combatSim.js` / `gothamPlay.js` / `fightBody.js`. After clothes, his car and the mod shop.
+  Then: **"and look up how the rest of the batfamily fight and put it on each one too"**: every one of the family fights in their own way, looked up first.
+  Looked up 2026-12-27 (told him; * = my call where sources were thin):
+  - [ ] Batman: the bruiser; close in, elbows, knees, heavy fists, arm locks, throws, slams, straight on to the next man
+  - [ ] Nightwing: the acrobat; two sticks, fast strings, flips, spinning kicks, never still
+  - [ ] Batgirl (Cassandra): reads the body and slips a swing by an inch; one or two exact hits and he is down*
+  - [ ] Robin (Damian): fast, aggressive, leaps and spins after Nightwing's manner; legs, and jumps to reach heads*; keeps his sticks
+  - [ ] Selina: whip to trip and disarm, then claws and kicks, then out of reach again
+  - [ ] Batwoman: army and boxing; tight guard, straight combinations, takedowns
+  - [ ] Huntress: crossbow from a distance, never a gun; staff and hard strikes up close
