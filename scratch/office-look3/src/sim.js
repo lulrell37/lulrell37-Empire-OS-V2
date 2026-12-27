@@ -329,6 +329,7 @@ export function mergeSim(a, b) {
   const seen = new Set(); out.log = [...(older.log || []), ...(newer.log || [])].filter((e) => { const k = e.t + '|' + e.text; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => x.t - y.t).slice(-200);
   // a dog adopted on the phone is not lost when the computer's save is the newer one
   if (older.pets && older.pets.all) { const n = newer.pets || { all: {}, seq: 0, gone: [] }, gone = [...(n.gone || []), ...(older.pets.gone || [])].filter((g, i, L) => !g.id || L.findIndex((q) => q.id === g.id) === i), all = { ...older.pets.all, ...n.all }; for (const g of gone) if (g.id) delete all[g.id]; out.pets = { ...n, all, gone }; }
+  if (older.wild || newer.wild) out.wild = [...new Set([...(older.wild || []), ...(newer.wild || [])])];   // the wild animals he has spotted
   // nor a business opened on the phone; one sold on either is sold on both
   if (older.stand && older.stand.biz) { const n = newer.stand || { fame: {}, biz: [], seq: 0, match: {} }, sold = [...new Set([...(n.sold || []), ...(older.stand.sold || [])])].slice(-60), biz = [...(n.biz || []), ...older.stand.biz].filter((b, i, L) => !sold.includes(b.id) && L.findIndex((q) => q.id === b.id) === i); out.stand = { ...n, biz, sold, fame: { ...older.stand.fame, ...n.fame } }; }
   return out;

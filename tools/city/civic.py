@@ -72,7 +72,9 @@ class Stones:
 
     def add(self, m, size, loc, bev, mat, uv=0.45):
         v, f, u = self.by.setdefault(m, ([], [], []))
-        h = [q / 2 for q in size]
+        self.k = getattr(self, 'k', 0) + 1               # no two blocks share a face exactly: where they do, both come out black
+        j = (self.k * 7919 % 17) / 17 * .0011
+        h = [q / 2 - min(j, q * .04) for q in size]
         c = min(bev, *[q * 0.45 for q in h])
         n0 = len(v)
         ids, co = {}, []

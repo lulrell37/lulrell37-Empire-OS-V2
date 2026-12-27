@@ -8,7 +8,7 @@ import {BREEDS,TRICKS} from './pets.js';
 import {petSound} from './petSound.js';
 const TAU=Math.PI*2,turn=(a,b)=>((b-a+Math.PI)%TAU+TAU)%TAU-Math.PI,R=(a,b)=>a+Math.random()*(b-a);
 // a breed with no model of its own yet borrows the nearest one
-const NEAR={cane:['dog_cane','dog_boxer'],black:['cat_black','cat_tabby'],tux:['cat_tux','cat_tabby'],longhair:['cat_longhair','cat_tabby']};
+const NEAR={cane:['dog_cane','dog_boxer'],black:['cat_tux','cat_tabby'],tux:['cat_black','cat_tabby']};
 export const modelFor=b=>{const K=BREEDS[b];if(!K)return null;return [`${K.kind}_${b}`,...(NEAR[b]||[]),K.kind==='cat'?'cat_tabby':'dog_lab'].find(k=>CREATURE_GLB[k])||null;};
 export const petScale=(b,S,years=4)=>{const K=BREEDS[b],grown=Math.min(1,.42+years*.58);return K.size/S.hip*grown;};
 export class PetBody{
@@ -16,9 +16,11 @@ export class PetBody{
   constructor(W,d){this.W=W;this.d=d;this.id=d.id;this.x=this.z=0;this.y=0;this.yaw=R(0,TAU);this.floor=0;this.mode='free';this.wait=R(1,4);this.v=0;this.happy=0;this.f={kind:d.kind,x:0,z:0,yaw:0,vx:0,vz:0,hp:1,R:.3,scale:1,hold:{sit:0,down:0,paw:0},wag:0,spin:0};this.pose={sit:0,down:0,paw:0};this.placed=null;}
   get kind(){return this.d.kind;}get breed(){return BREEDS[this.d.breed]||BREEDS.lab;}get dog(){return this.d.kind==='dog';}
   load(){if(this.p||this.no)return;const k=modelFor(this.d.breed),M=k&&CREATURE_GLB[k];if(!M){this.no=true;return;}
-    this.p=Promise.all([this.W.h.loadGLB(M.url),this.W.h.loadGLB(M.lod)]).then(([a,b])=>{this.body=new DinoBody(this.kind,a,b,M.S,(x,z)=>this.W.ground(this,x,z),this.W.h.scene);const g=this.body.fig;g.name='pet-'+this.id;g.userData.area=undefined;g.userData.areaShared=true;this.S=M.S;this.tint();}).catch(e=>{console.warn('pet',k,e&&e.message);this.p=null;this.no=true;});}
+    this.p=Promise.all([this.W.h.loadGLB(M.url),this.W.h.loadGLB(M.lod)]).then(([a,b])=>{this.body=new DinoBody(this.kind,a,b,M.S,(x,z)=>this.W.ground(this,x,z),this.W.h.scene);const g=this.body.fig;g.name='pet-'+this.id;g.userData.area=undefined;g.userData.areaShared=true;this.S=M.S;this.tint();this.flat();}).catch(e=>{console.warn('pet',k,e&&e.message);this.p=null;this.no=true;});}
   // the same breed in another coat: the photo of the coat stays, its colour moves
   tint(){const i=this.breed.coats.indexOf(this.d.coat);if(i<=0)return;const a=new THREE.Color(this.breed.coats[0]),b=new THREE.Color(this.d.coat);for(const m of [...this.body.near,...this.body.far]){m.material=[].concat(m.material).map(q=>{if(/eye|claw|whisk/.test(q.name||''))return q;const c=q.clone();c.onBeforeCompile=q.onBeforeCompile;c.color.setRGB(Math.min(3,b.r/Math.max(.03,a.r)),Math.min(3,b.g/Math.max(.03,a.g)),Math.min(3,b.b/Math.max(.03,a.b)));return c;});if(m.material.length===1)m.material=m.material[0];}}
+  // what it sits or lies on presses it flat: no skin goes under the floor
+  flat(){for(const m of [...this.body.near,...this.body.far])for(const q of [].concat(m.material)){if(q.userData.flat)continue;q.userData.flat=true;const was=q.onBeforeCompile,key=q.customProgramCacheKey;q.onBeforeCompile=function(s,r){if(was)was.call(this,s,r);s.vertexShader=s.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\ntransformed.y=max(transformed.y,.003);');};q.customProgramCacheKey=function(){return (key?key.call(this):'')+'flat';};q.needsUpdate=true;}}
   // where it is drawn: its own home when he is in it, or beside him when it came along
   get out(){return this.W.walking===this.id;}
   get here(){const P=this.W.h.P;return this.out?(P.mode==='city'||P.mode==='home'):P.mode==='home'&&P.home===this.d.home;}

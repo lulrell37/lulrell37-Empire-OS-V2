@@ -196,11 +196,11 @@ OURS = {
     'brougham': dict(wipe=[(f_, -.08, .08, .915, 1.02), (r_, -.08, .08, .79, .9)], grille=[G(.47, .5, .825, 'v', 21)]),
     'homestead66': dict(wipe=[(f_, -.62, .62, .82, 1.0)], grille=[G(.55, .67, .815, 'h', 3)]),
     'marauder': dict(wipe=[('side', -1.06, -.87, .56, .73), (f_, .05, .5, .49, .67), (f_, -.22, .22, .73, .8), (r_, -.68, -.38, .81, .89), (r_, -.14, .14, .67, .76), (r_, -.97, -.85, .76, .92), (r_, .85, .97, .76, .92)], grille=[G(.475, .5, .665, 'h', 3)]),
-    'vento': dict(wipe=[(r_, -.16, .16, .73, .82), (r_, -.14, .14, .45, .59), (f_, -.05, .05, .51, .58)]),
+    'vento': dict(plate_out=.013, wipe=[(r_, -.16, .16, .73, .82), (r_, -.14, .14, .45, .59), (f_, -.05, .05, .51, .58)]),
     'ronin': dict(wipe=[(r_, -.3, .3, .6, .73)], grille=[G(.38, .515, .665, 'h', 3)]),
     'zenith': dict(wipe=[('side', .72, 1.14, .46, .625), (f_, -.13, .13, .69, .73), (r_, -.16, .16, .5, .69)], grille=[G(.17, .505, .665, 'h', 4, .9, 'gloss', face='rear')]),
     'serrano': dict(wipe=[(r_, -.18, .18, .885, .96)], grille=[G(.5, .285, .545, 'h', 5, .8)]),
-    'ion': dict(wipe=[(r_, -.07, .07, .99, 1.12)]),
+    'ion': dict(shade=True, wipe=[(r_, -.07, .07, .99, 1.12)]),
     'homestead': dict(grille=[G(.5, .83, 1.055, 'h', 3, 1, 'gloss', 'chrome')]),
     'nomad': dict(grille=[G(.355, .8, 1.125, 'h', 5, 1, 'gloss', 'chrome')]),
     'granite': dict(wipe=[(f_, -.14, .14, .69, .97)], grille=[G(.48, .685, .955, 'h', 5, .8)]),
@@ -445,6 +445,8 @@ CARS['tempesta']['pods'] = CARS['tempesta'].get('pods', []) + [(.22, .52, -2.42,
 CARS['senator']['pods'] = CARS['senator'].get('pods', []) + [(-.01, .62, -2.6, -1.9, .4, .82, 'X:chrome'), (-.01, .1, -2.6, -1.9, .5, .76, 'X')]       # the real maker's star and frame, behind our grille
 CARS['mainstay']['pods'] = CARS['mainstay'].get('pods', []) + [(-.01, .226, 2.22, 2.37, .43, .705, 'X'), (-.01, 1.03, 2.09, 2.48, .25, .522, 'X:chrome'), (-.01, 1.03, -2.48, -2.09, .25, .5645, 'X:chrome')]
 CARS['mainstay'].update(more=lambda *a: _plateback(*a) + _bumpers(*a), grille=[g for g in CARS['mainstay']['grille'] if g.get('face') != 'rear'])
+for _k in ('mirage', 'eldora', 'skyliner'): CARS[_k]['open'] = True                                    # top down: the street copy keeps its seats
+CARS['homestead']['shade'] = True
 _hs = CARS['homestead']; _up = .30
 CARS['crawler'] = dict(_hs, name='Homestead Trail', desc='lifted trail truck', paint='#c4531a', lift=_up, tall=1.24, more=_crawl, tris=130000, stris=42000, plate_r=_hs['plate_r'] + _up,
                        badge=[(f, z + _up, r) for f, z, r in _hs['badge']], grille=[dict(g, z0=g['z0'] + _up, z1=g['z1'] + _up) for g in _hs.get('grille', [])],

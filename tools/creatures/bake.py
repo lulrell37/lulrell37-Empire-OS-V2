@@ -28,6 +28,9 @@ def weigh(ob, R):
         for s in range(0, len(P), 4000):
             q = np.linalg.norm(P[s:s + 4000, None] - S[None, :, :3], axis=2) / S[None, :, 3]; i = q.argmin(1); T[s:s + 4000] += W[i] / (q[np.arange(len(i)), i] + .12)[:, None] ** 9
     T /= T.sum(1)[:, None]
+    if R.get('soft'):                                          # each point's share evened out with its neighbours' on the skin, or it tears where a limb folds
+        E = np.empty(len(ob.data.edges) * 2, int); ob.data.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); E = np.vstack([E, E[:, ::-1]]); dg = np.maximum(np.bincount(E[:, 0], minlength=len(P)), 1)[:, None]
+        for _ in range(R['soft']): A = np.zeros_like(T); np.add.at(A, E[:, 0], T[E[:, 1]]); T = .4 * T + .6 * A / dg
     if R.get('mend'): T = R['mend'](P, T, ix)
     o = np.sort(T, 1)[:, -4][:, None]; T[(T < o) | (T < .012)] = 0; T /= T.sum(1)[:, None]
     for i, n in enumerate(names):

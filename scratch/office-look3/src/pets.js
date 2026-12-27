@@ -2,7 +2,7 @@
 const DAY=864e5,HR=36e5,cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
 // size: height at the shoulder in metres, for the model
 export const BREEDS={lab:{kind:'dog',name:'Labrador',size:.55,coats:['#d8b67a','#2b2623','#7a4a2c'],trait:'friendly'},boxer:{kind:'dog',name:'Boxer',size:.58,coats:['#8a5630'],trait:'clown'},doberman:{kind:'dog',name:'Doberman',size:.68,coats:['#17120f'],trait:'loyal'},cane:{kind:'dog',name:'Cane Corso',size:.67,coats:['#4a4b50'],trait:'calm'},
- tabby:{kind:'cat',name:'Tabby',size:.25,coats:['#8a7155','#b5703a'],trait:'curious'},black:{kind:'cat',name:'Black shorthair',size:.25,coats:['#141214'],trait:'calm'},tux:{kind:'cat',name:'Tuxedo cat',size:.25,coats:['#17171a'],trait:'clown'},longhair:{kind:'cat',name:'Longhair',size:.27,coats:['#d9cbb6','#7a7c80'],trait:'aloof'}};
+ ginger:{kind:'cat',name:'Ginger and white',size:.25,coats:['#b5703a'],trait:'friendly'},tabby:{kind:'cat',name:'Grey tabby',size:.25,coats:['#8a7f70'],trait:'curious'},black:{kind:'cat',name:'Black shorthair',size:.25,coats:['#141214'],trait:'calm'},tux:{kind:'cat',name:'Tuxedo cat',size:.25,coats:['#17171a'],trait:'clown'}};
 export const TRICKS={sit:{label:'Sit',hard:1},shake:{label:'Shake',hard:1.4,after:'sit'},down:{label:'Lie down',hard:1.3,after:'sit'},stay:{label:'Stay',hard:1.8,after:'sit'},fetch:{label:'Fetch',hard:1.6},heel:{label:'Heel',hard:2,after:'stay'},roll:{label:'Roll over',hard:2.2,after:'down'},speak:{label:'Speak',hard:1.5}};
 const DECAY={food:3.4,water:5,toilet:6.5,play:3.6,clean:.55};   // points an hour
 const LEARN={clever:1.5,loyal:1.25,friendly:1.1,gentle:1.1,calm:1,clown:.85,wild:.65,curious:.6,aloof:.35};

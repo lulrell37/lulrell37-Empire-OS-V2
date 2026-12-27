@@ -444,14 +444,14 @@ def grille(M, sk, w, z0, z1, bars='h', n=5, low=1., frame='chrome', bar=None, r=
     return P
 
 
-def plate(M, sk, face, h, w=.31, ht=.155):
+def plate(M, sk, face, h, w=.31, ht=.155, out=0):
     """Upright on the panel behind it: leaning as the panel does (a little), clear of its highest point so no edge sinks in."""
     sg = 1 if face == 'front' else -1
     Q = [(z, q[0].y * sg) for x in np.linspace(-.46, .46, 7) * w for z in np.linspace(-.46, .46, 5) * ht for q in [sk.hit(face, x, h + z)] if q]
     if not Q: return []
     Q = np.array(Q); m = np.median(Q[:, 1]); Q = Q[np.abs(Q[:, 1] - m) < .09]
     lean = float(np.clip(np.median([(b[1] - a[1]) / (b[0] - a[0]) for a in Q for b in Q if b[0] - a[0] > .03] or [0]), -.05, .3))      # facing up a little, never down at the road
-    y = float(np.percentile(Q[:, 1] - lean * Q[:, 0], 4)) - .009
+    y = float(np.percentile(Q[:, 1] - lean * Q[:, 0], 4)) - .009 - out
     o = C.join([C.rbox('plate', (w, .008, ht), (0, 0, 0), M['plate'], bev=.003), C.rbox('pframe', (w + .015, .006, ht + .015), (0, .003 * sg, 0), M['gloss'], bev=.004)], 'plate')
     o.location = (0, y * sg, h); o.rotation_euler = (-math.atan(lean) * sg, 0, 0)
     return [o]
@@ -465,7 +465,8 @@ def build(cid, s, street=False):
     M['leather2'] = M['dark']
     M['plast'] = C.pbr('rubber_trim', color=(0.018, 0.018, 0.02), rough=0.6, rough_tex=False, normal_tex=False)
     if s['family'] not in ('sports', 'muscle', 'hatch', 'coupe'): M['caliper'] = M['rimd']            # red brakes are for the quick ones
-    if street: M['clear'] = M['glass']
+    shut = street and not s.get('open')                # a street car with its top down keeps its seats and its clear screen
+    if shut: M['clear'] = M['glass']
     T, W = place(soup(os.path.join(SRC, s['src'] + '.glb')), s)
     B = bucket(T, s, W)
     if s.get('warp'):
@@ -480,8 +481,8 @@ def build(cid, s, street=False):
         for w in W: w[1] += (d if w[1] > y0 else 0) - d / 2
         s = dict(s, L=s['L'] + d)
     own = False
-    if not street and s.get('cabin') and 'clear' in B: own = own_cabin(B, s['L'], s['cabin'] == 2)
-    if street:
+    if not shut and s.get('cabin') and 'clear' in B: own = own_cabin(B, s['L'], s['cabin'] == 2)
+    if shut:
         for k in INSIDE: B.pop(k, None)
     wipe(B, s['L'], s.get('wipe', []))
     lamps(B, s['L'])
@@ -489,7 +490,7 @@ def build(cid, s, street=False):
     tris = {k: len(v[0]) for k, v in B.items()}
     obs = {k: solid(k, P, N, M[k]) for k, (P, N) in B.items()}
     want = shares({k: C.tri_count(o) for k, o in obs.items()}, s.get('tris', 140000) if not street else s.get('stris', 38000))
-    obs = {k: thin(o, want[k], street and k in ('paint', 'paint2', 'paint3', 'gloss')) for k, o in obs.items()}
+    obs = {k: thin(o, want[k], (street or s.get('shade')) and k in ('paint', 'paint2', 'paint3', 'gloss')) for k, o in obs.items()}
     print('PARTS', cid, {k: (tris[k], C.tri_count(o)) for k, o in obs.items()}, 'wheels', [[round(float(v), 3) for v in w] for w in W[:2]])
     sk = Skin([obs[k] for k in ('paint', 'gloss', 'plast', 'mesh', 'chrome', 'paint2', 'paint3') if k in obs], L)
     P = list(obs.values())
@@ -505,7 +506,7 @@ def build(cid, s, street=False):
             P.append(C.poly_tube('axle', [(0, y, r), (sx * (x1 - w * .7), y, r)], .035, M['under'], closed=False))
     ride = s.get('ride', .16) + s.get('lift', 0) * 1.1
     P.append(C.rbox('floor', (W[0][4] * 1.96, L * .8, .03), (0, 0, ride + .06), M['under'], bev=.01, uv=0))
-    if not street and s.get('cabin') and 'clear' in B and not own:
+    if not shut and s.get('cabin') and 'clear' in B and not own:
         g = B['clear'][0].reshape(-1, 3)
         u = g[:, 1] / L + .5
         g = g[(g[:, 2] > np.percentile(g[:, 2], 20)) & (u > .2) & (u < .92)]
@@ -513,7 +514,7 @@ def build(cid, s, street=False):
         P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L), OLD.get(cid.split("_", 1)[-1], 0), s.get('kind') == 'pickup' and s['cabin'] == 2)
     for g_ in s.get('grille', []): P += grille(M, sk, **g_)
     if s.get('plate_f'): P += plate(M, sk, 'front', s['plate_f'])
-    if s.get('plate_r'): P += plate(M, sk, 'rear', s['plate_r'])
+    if s.get('plate_r'): P += plate(M, sk, 'rear', s['plate_r'], out=s.get('plate_out', 0))
     class B_:
         pt = staticmethod(sk.pt); nrm = staticmethod(sk.nrm)
     car = type('Car', (), {})(); car.M, car.B, car.s = M, B_, s
