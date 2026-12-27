@@ -53,7 +53,7 @@ export class Wrecks{
   update(all,cam,night=0,blink=false){const want=all.filter(c=>(c.dmg||c.opens)&&c.near).sort((a,b)=>!a.opens!==!b.opens?(a.opens?-1:1):cam?Math.hypot(a.x-cam[0],a.z-cam[1])-Math.hypot(b.x-cam[0],b.z-cam[1]):0).slice(0,MAX),keep=new Set(want);
     for(const c of [...this.by.keys()])if(!keep.has(c)||this.by.get(c).type!==c.type)this.drop(c);
     for(const c of want){let W=this.by.get(c);if(!W){const parts=this.h.parts(c.type);if(!parts)continue;W=this.make(c,parts);}
-      c.wreckOn=W.ready;W.g.visible=W.ready&&c.vis!==false;if(!W.g.visible)continue;{const o1=!!(c.down||c.empty);if(gone(W)!==o1){W.off=o1;for(const o of W.g.children)if(o.userData.rider)o.visible=!o1;}}W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
+      c.wreckOn=W.ready;W.g.visible=W.ready&&(c.vis!==false||!!c.opens);if(!W.g.visible)continue;{const o1=!!(c.down||c.empty);if(gone(W)!==o1){W.off=o1;for(const o of W.g.children)if(o.userData.rider)o.visible=!o1;}}W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
       const hd=c.dmg?c.dmg.d:[0,0];for(const L of W.lamps)L.m.emissiveIntensity=L.tail?(hd[1]>.55?0:14*(c.brake||(c.hazard&&blink)?1:.06+night*.3)):(hd[0]>.45?0:6*(.02+night*.9));}}
   // ---- sparks, glass, smoke
   burst(x,y,z,v){const N=160;if(!this.bits){const geo=new THREE.BufferGeometry(),P=new THREE.BufferAttribute(new Float32Array(N*3).fill(-999),3),C=new THREE.BufferAttribute(new Float32Array(N*3),3);geo.setAttribute('position',P);geo.setAttribute('color',C);

@@ -123,9 +123,12 @@ export class Drive{
   fig(){const r=this.h.riding&&this.h.riding();return r&&r.h.player()||null;}
   rideOf(who=this.owner||this.who){const R=ownRide(this,who),b=this.bikeNow(who);if(R&&b)R.b=b;return R;}
   seen(){const {P}=this.h,f=this.fig();return !!(f&&f.userData.rigged&&P.mode==='city'&&!(P.downT>0)&&!P.fly&&!P.climb);}
-  board(c){const B=this.brd;if(B.busy)return true;const m=this.meshes[this.who];if(!this.seen()||!m||!m.userData.ready)return this.getIn(c);if(m.userData.open&&!m.userData.of)m.userData.open();
+  board(c){const B=this.brd;if(B.busy)return true;if(!this.seen())return this.getIn(c);const m=this.meshFor(this.who),{P}=this.h;
+    if(!m.userData.ready){if(!this.soon){if(m.userData.load)m.userData.load();this.soon={c,t:performance.now(),x:P.x,z:P.z};}return true;}this.soon=null;   // its model is still on the way: he gets in as soon as there is a door to open
+    if(m.userData.open&&!m.userData.of)m.userData.open();
     const R=this.rideOf(this.who),go=s=>{const q=this.parked();if(!q||Math.hypot(q.x-c.x,q.z-c.z)>1)return;const H=B.tall(this.fig());if(!B.move(R,s,R.b?onKeys(R,R.b,s,H):inKeys(R,s,{H}),{then:()=>this.getIn(this.parked()||c,false,true)}))this.getIn(c);};
     R.gy=this.h.groundY;return B.toDoor(R,this.near(R),go)||this.getIn(c);}
+  soonIn(){const s=this.soon,{P}=this.h,m=this.meshes[this.who];if(this.driving||P.mode!=='city'||Math.hypot(P.x-s.x,P.z-s.z)>1.2)this.soon=null;else if(m&&m.userData.ready)this.board(s.c);else if(performance.now()-s.t>9000){this.soon=null;this.getIn(s.c);}}
   // a bike is mounted from where he stands; a car by the driver's door unless there is no room at it
   near(R){if(!R.b)return 1;const p=R.local(new THREE.Vector3(this.h.P.x,0,this.h.P.z));return p.x>=0?1:-1;}
   // the model of a car about to become his (theftPlay.js), fetched while he is still busy with the door
@@ -204,6 +207,7 @@ export class Drive{
       // the damage the tight parking spots did to his car is put right, once (2026-12-23)
       {const s=this.h.life.s;s.side=s.side&&typeof s.side==='object'?s.side:{};if(!s.side.carFix23&&this.raw(this.who)){s.side.carFix23=1;this.setDamage(null);this.h.life.touch();}}const c=this.parked();if(!this.driving&&c&&P.mode==='city'&&Math.hypot(P.x-c.x,P.z-c.z)<1.5){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;}}
     // something else moved him (travel, the Places menu, a switch of player, going indoors): the car stays parked where it was
+    if(this.soon)this.soonIn();
     if(this.crossing)return;   // on the road into the next area (cross, below): he stays in the car through the loading screen
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
     if(this.driving&&this.h.modding&&this.h.modding()){this.ctl.step(dt);this.place(dt);return;}   // in a mod shop: it has the car (modPlay.js)
