@@ -12,6 +12,7 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 ## Next step (NEWEST, 2026-12-27 13:20 UTC, after a machine restart)
 Release build `e3c9fe58ca9b55b9` is in dist/city, NOT published (the live one is `00af6c85e878fac3`). 
+**"i need 60fps" (his words, 2026-12-27): the target for the whole game, every place, walking and driving: 16.7 ms a frame.** This machine draws in software, so only the game's own work (step), draw calls, triangles and load time can be judged here; his device's real frame rate has to be read on his device.
 **HE ORDERED THE PUSH (2026-12-27 ~13:20 UTC): "we were pushing what we have so far", then "the checks were not done. lag test it too".** So: every check on THIS build, the lag test, fix what fails, and then publish without asking again
 (`server/scripts/publish-city.sh --no-build` from the worktree root, or a new build if something had to be fixed), confirm the new hash is live, tell him. A publish begun at 13:21 was stopped before anything was uploaded.
 Disk: the workspace holds about 50 GB in all; `out/pub` (published build for the lag test, shared with dist/city) must be deleted before publishing, which needs ~4.5 GB free.
