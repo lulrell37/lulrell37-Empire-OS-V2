@@ -14,14 +14,17 @@ export function* baseG(H){if(H._cloth)return H._cloth;const S=H.A.rest,{wi,ww}=H
   const j=n=>H.mean(S,H.B[H.name[n]].h),hip=j('upperleg01.L')[1],sho=j('upperarm01.L')[1],ank=j('foot.L')[1];let crotch=1e9;for(let i=0;i<NB;i++)if(Math.abs(S[i*3])<.004&&S[i*3+1]>hip-.25&&S[i*3+1]<hip+.05)crotch=Math.min(crotch,S[i*3+1]);
   const C={H,S,T,ring:ring.map(s=>Int32Array.from(s)),at,arm,still,hip,sho,ank,crotch,waist:hip+(sho-hip)*.37,binds:new Map()};
   // how much a point keeps its height: trunk and legs do, arms, feet and the slope of the shoulders do not
-  C.lev=new Float32Array(NB);for(let i=0;i<NB;i++){const y=S[i*3+1];C.lev[i]=(1-sm(.05,.4,arm[i]))*(1-sm(sho-.13,sho-.05,y))*sm(ank,ank+.05,y);}
+  C.lev=new Float32Array(NB);for(let i=0;i<NB;i++){const y=S[i*3+1];C.lev[i]=(1-sm(.05,.4,arm[i]))*(1-sm(sho-.13+.09*(1-sm(.07,.12,Math.abs(S[i*3]))),sho-.05+.11*(1-sm(.07,.12,Math.abs(S[i*3]))),y))*sm(ank,ank+.05,y);}
+  // where cloth spans the deepest hollows: between the two sides of the backside and of the chest, and under it
+  C.span=[];C.trunk=[];for(let i=0;i<NB;i++){const x=Math.abs(S[i*3]),y=S[i*3+1],z=S[i*3+2];if(arm[i]>.3||still[i]>.05||y<crotch-.05||y>sho)continue;C.trunk.push(i);if(y<hip+.17&&z<-.01&&x<.12||y>sho-.30&&z>.01&&x<.15)C.span.push(i);}
   const F=yield* formG(C,S);C.E=F.E;C.N=F.N;return H._cloth=C;}
 
 // the outer form: skin with its hollows bridged
 function* formG(C,X){const {H,ring,still}=C,N=H.normals(X,0),E=new Float32Array(NB*3),Q=new Float32Array(NB*3);E.set(X.subarray(0,NB*3));const mv=new Float32Array(NB);for(let i=0;i<NB;i++)mv[i]=.75*(1-sm(.1,.6,still[i]));
-  for(let r=0;r<56;r++){if(r%4===3)yield;for(let i=0;i<NB;i++){const m=mv[i],i3=i*3;if(!m){Q[i3]=E[i3];Q[i3+1]=E[i3+1];Q[i3+2]=E[i3+2];continue;}const a=ring[i];let x=0,y=0,z=0;for(const j of a){x+=E[j*3];y+=E[j*3+1];z+=E[j*3+2];}const n=a.length||1;
+  const go=[];for(let i=0;i<NB;i++)if(mv[i])go.push(i);
+  for(let r=0;r<200;r++){if(r%5===4)yield;const l=r<44?go:r<84?C.trunk:C.span;for(const i of l){const m=mv[i],i3=i*3;if(!m){Q[i3]=E[i3];Q[i3+1]=E[i3+1];Q[i3+2]=E[i3+2];continue;}const a=ring[i];let x=0,y=0,z=0;for(const j of a){x+=E[j*3];y+=E[j*3+1];z+=E[j*3+2];}const n=a.length||1;
       x=E[i3]+(x/n-E[i3])*m-X[i3];y=E[i3+1]+(y/n-E[i3+1])*m-X[i3+1];z=E[i3+2]+(z/n-E[i3+2])*m-X[i3+2];const d=x*N[i3]+y*N[i3+1]+z*N[i3+2],h=cl(d,0,.06),t=sm(0,.005,h);
-      Q[i3]=X[i3]+N[i3]*h+(x-N[i3]*d)*t;Q[i3+1]=X[i3+1]+N[i3+1]*h+(y-N[i3+1]*d)*t;Q[i3+2]=X[i3+2]+N[i3+2]*h+(z-N[i3+2]*d)*t;}E.set(Q);}
+      Q[i3]=X[i3]+N[i3]*h+(x-N[i3]*d)*t;Q[i3+1]=X[i3+1]+N[i3+1]*h+(y-N[i3+1]*d)*t;Q[i3+2]=X[i3+2]+N[i3+2]*h+(z-N[i3+2]*d)*t;}for(const i of l){E[i*3]=Q[i*3];E[i*3+1]=Q[i*3+1];E[i*3+2]=Q[i*3+2];}}
   yield;const M=H.normals(E,0).slice(0,NB*3);evenN(C,M,5);return{E,N:M,skinN:N};}
 function evenN(C,M,rounds){const Q=new Float32Array(NB*3);for(let r=0;r<rounds;r++){for(let i=0;i<NB;i++){let x=M[i*3],y=M[i*3+1],z=M[i*3+2];for(const j of C.ring[i]){x+=M[j*3]*.5;y+=M[j*3+1]*.5;z+=M[j*3+2]*.5;}const l=Math.hypot(x,y,z)||1;Q[i*3]=x/l;Q[i*3+1]=y/l;Q[i*3+2]=z/l;}M.set(Q);}}
 
@@ -60,12 +63,15 @@ export function* bindG(H,id,w,kind){const C=yield* baseG(H),K=id+kind;if(C.binds
   if(kind==='bottom'){const m=24,hi=new Float32Array(m).fill(-9),ang=i=>{const a=(Math.atan2(P[i*3],P[i*3+2])/Math.PI+1)/2*m;return a;};for(let i=0;i<n;i++){const a=Math.floor(ang(i))%m;hi[a]=Math.max(hi[a],P[i*3+1]);}for(let k=0;k<m;k++)if(hi[k]<0)hi[k]=Math.max(hi[(k+1)%m],hi[(k+m-1)%m]);for(let r=0;r<2;r++){const q=hi.slice();for(let k=0;k<m;k++)hi[k]=(q[(k+m-1)%m]+2*q[k]+q[(k+1)%m])/4;}
     const lo=C.crotch+.02;for(let i=0;i<n;i++){const a=ang(i),k=Math.floor(a)%m,u=a-Math.floor(a),e=Math.abs(a-Math.floor(a)-.5),t=hi[k]*(1-Math.abs(u-.5))+hi[(k+(u>.5?1:m-1))%m]*Math.abs(u-.5);void e;const q=cl((P[i*3+1]-lo)/(t-lo),0,1.1),want=top+.012*Math.cos((a/m*2-1)*Math.PI)*-1;P[i*3+1]+=(want-t)*q*q;}
     for(let i=0;i<n;i++){if(i%150===149)yield;if(far[i]<.5){const s=sm(top-.20,top-.14,P[i*3+1]);h[i]=h[i]+(Math.min(h[i],.006)-h[i])*s;for(let k=0;k<3;k++)off[i*3+k]*=1-s;put(i,1);put(i);}}}
+  // a top that ends just at the waistband comes down over it, or it would show a strip of skin
+  if(kind==='top'){let y0=9;for(let i=0;i<n;i++)if(C.arm[I[i*3]]<.4)y0=Math.min(y0,P[i*3+1]);const d=y0-(top-.055);if(d>0&&d<.085){for(let i=0;i<n;i++){const q=1-sm(y0,y0+.26,P[i*3+1]);if(q>0&&C.arm[I[i*3]]<.4&&far[i]<.5){P[i*3+1]-=d*q;put(i,1);put(i);}}}}
+  const over=new Float32Array(n);
   // a top lies over what is worn below it
-  if(kind==='top')for(let i=0;i<n;i++){const s=(1-sm(top-.005,top+.05,P[i*3+1]))*(1-far[i])*(1-sm(.2,.5,C.arm[I[i*3]]));if(s)h[i]+=Math.max(0,.0155-h[i])*s;}
+  if(kind==='top')for(let i=0;i<n;i++){const s=(1-sm(top-.005,top+.05,P[i*3+1]))*(1-far[i])*(1-sm(.2,.5,C.arm[I[i*3]]));if(s){h[i]+=Math.max(0,.0155-h[i])*s;over[i]=s;}}
   // loose cloth (a skirt, a wide sleeve) has no skin of its own: it goes with a wide average of the body near it
   const some=[];for(let i=0;i<NB;i+=9)if(C.still[i]<.5)some.push(i);const wide=[];for(let i=0;i<n;i++){if(i%60===59)yield;if(!far[i]){wide.push(null);continue;}const x=P[i*3],y=P[i*3+1],z=P[i*3+2],l=[];let m=9;for(const v of some){const d=Math.hypot(S[v*3]-x,S[v*3+1]-y,S[v*3+2]-z);m=Math.min(m,d);l.push([v,d]);}const o=l.map(([v,d])=>[v,Math.exp(-(d-m)/(m*.3+.012))]).sort((a,b)=>b[1]-a[1]).slice(0,20),s=o.reduce((a,b)=>a+b[1],0);wide.push(o.map(([v,q])=>[v,q/s]));}
   // a skirt: cloth that closes in front of the space between the legs
-  let gap=0;for(let i=0;i<n;i++)if(P[i*3+1]<C.crotch-.05&&Math.abs(P[i*3])<.025&&far[i]>0)gap++;const skirt=gap>3;
+  let gap=0;for(let i=0;i<n;i++)if(P[i*3]>=0&&P[i*3+1]<C.crotch-.09)for(const j of A[i])if(P[j*3]<0&&P[j*3+1]<C.crotch-.09)gap++;const skirt=gap>3;
   yield;// what it covers: every bit of the form with cloth over it, drawn in from the edges so skin still shows under a hem
   const on=new Uint8Array(NB),q=[0,0,0],s=(a,b,d,u,v)=>{for(let k=0;k<3;k++)q[k]=P[a*3+k]*(1-u-v)+P[b*3+k]*u+P[d*3+k]*v;const st=[I[a*3],I[b*3],I[d*3]][u>.5?1:v>.5?2:0],t=walk(C,E,st,...q);if((E[t*3]-q[0])**2+(E[t*3+1]-q[1])**2+(E[t*3+2]-q[2])**2<.0036)on[t]=1;};
   for(let i=0;i<w.T.length;i+=3){if(i%900===0)yield;const a=w.S[w.T[i]],b=w.S[w.T[i+1]],d=w.S[w.T[i+2]];if(a===b||b===d||a===d)continue;const m=Math.max(Math.hypot(P[a*3]-P[b*3],P[a*3+1]-P[b*3+1],P[a*3+2]-P[b*3+2]),Math.hypot(P[a*3]-P[d*3],P[a*3+1]-P[d*3+1],P[a*3+2]-P[d*3+2]),Math.hypot(P[d*3]-P[b*3],P[d*3+1]-P[b*3+1],P[d*3+2]-P[b*3+2])),k=Math.min(14,Math.ceil(m/.005));for(let u=0;u<=k;u++)for(let v=0;v<=k-u;v++)s(a,b,d,u/k,v/k);}
@@ -74,7 +80,7 @@ export function* bindG(H,id,w,kind){const C=yield* baseG(H),K=id+kind;if(C.binds
   const D=[];for(let i=0;i<NB;i++)if(cov[i])D.push(i);
   // it bends as the skin under it does; loose cloth as its maker had it
   const WI=new Uint16Array(n*6),WK=new Float32Array(n*6);for(let i=0;i<n;i++)for(let k=0;k<3;k++){WI[i*6+k]=I[i*3+k];WK[i*6+k]=B[i*3+k]*(1-far[i]);WI[i*6+3+k]=w.I[i*3+k];WK[i*6+3+k]=Math.max(0,w.W[i*3+k])*far[i];}
-  const K0={id,kind,n,P,A,I,B,h,off,far,wide,skirt,D:Uint16Array.from(D),WI,WK};C.binds.set(K,K0);return K0;}
+  const K0={id,kind,n,over,P,A,I,B,h,off,far,wide,skirt,D:Uint16Array.from(D),WI,WK};C.binds.set(K,K0);return K0;}
 function* ringOf(T,S,n){const o=Array.from({length:n},()=>new Set());for(let i=0;i<T.length;i+=3){if(i%6000===0)yield;const t=[S[T[i]],S[T[i+1]],S[T[i+2]]];for(let k=0;k<3;k++)if(t[k]!==t[(k+1)%3])o[t[k]].add(t[(k+1)%3]),o[t[(k+1)%3]].add(t[k]);}return o.map(v=>Int32Array.from(v));}
 
 // the garment on this body
@@ -84,7 +90,7 @@ export function* layG(K,Y,o={}){const {C,X,Z,N,skinN}=Y,{n,I,B,h,off,far,wide,A}
   yield;if(K.skirt)hang(K,Y,P);
   // never through the skin: whatever still is comes out, and its neighbours with it, so nothing dents
   const at=new Int32Array(n);for(let i=0;i<n;i++){let b=0;for(let k=1;k<3;k++)if(B[i*3+k]>B[i*3+b])b=k;at[i]=I[i*3+b];}const U=new Float32Array(n*3),V=new Float32Array(n*3);
-  for(let r=0;r<4;r++){yield;let any=0;U.fill(0);for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2],g=o.gap??.0045;if(d<g&&d>-.12){any=1;for(let k=0;k<3;k++)U[i*3+k]=skinN[v*3+k]*(g-d);}}if(!any)break;
+  for(let r=0;r<4;r++){yield;let any=0;U.fill(0);for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2],g=.0045+.0085*K.over[i];if(d<g&&d>-.12){any=1;for(let k=0;k<3;k++)U[i*3+k]=skinN[v*3+k]*(g-d);}}if(!any)break;
     V.set(U);if(r<3)for(let q=0;q<3;q++){const W=V.slice();for(let i=0;i<n;i++){const a=A[i];if(!a.length)continue;for(let k=0;k<3;k++){let m=0;for(const j of a)m+=W[j*3+k];m/=a.length;const u=U[i*3+k];V[i*3+k]=Math.abs(u)>Math.abs(m)?u:m*.9;}}}for(let i=0;i<n*3;i++)P[i]+=V[i];}
   K.at=at;return P;}
 // a skirt falls from the widest place above it; it never tucks back in under the seat or the belly
@@ -92,4 +98,7 @@ function hang(K,Y,P){const C=Y.C,{n}=K,m=32,rows=60,y1=C.hip+.10;let y0=9;for(le
   for(let i=0;i<n;i++){if(K.P[i*3+1]>y1)continue;const [r,a]=pos(i),k=Math.round(r)*m+Math.round(a)%m;G[k]=Math.max(G[k],R(i));}
   for(let r=0;r<=rows;r++){if(r)for(let a=0;a<m;a++)G[r*m+a]=Math.max(G[r*m+a],G[(r-1)*m+a]*.997);const row=G.slice(r*m,r*m+m);for(let a=0;a<m;a++)G[r*m+a]=(row[(a+m-1)%m]+2*row[a]+row[(a+1)%m])/4;}
   for(let i=0;i<n;i++){if(K.P[i*3+1]>y1)continue;const [r,a]=pos(i),q=Math.min(rows-1,r|0),u=r-q,b=(a|0)%m,v=a-(a|0),e=(x,y)=>G[x*m+y%m],g=(e(q,b)*(1-v)+e(q,b+1)*v)*(1-u)+(e(q+1,b)*(1-v)+e(q+1,b+1)*v)*u,d=(g-R(i))*sm(0,.06,y1-K.P[i*3+1]);if(d<=0)continue;const l=Math.hypot(P[i*3],P[i*3+2])||1;P[i*3]+=P[i*3]/l*d;P[i*3+2]+=P[i*3+2]/l*d;}}
-export const lay=(...a)=>all(layG(...a)),bind=(...a)=>all(bindG(...a)),bodyOf=(...a)=>all(bodyG(...a));
+// the finer points of the same garment (wearSmooth.js laySplit): a wide triangle can cut into a round place though its corners are clear of it
+export function* clearG(K,Y,F,sub){const {C,X,skinN}=Y,n=F.length/3,at=new Int32Array(n),g=new Float32Array(n);at.set(K.at);for(let i=0;i<K.n;i++)g[i]=.0032+.008*K.over[i];let m=K.n;for(const L of sub)for(let i=0;i<L.open.length;i++,m++){const a=L.A[i*4],b=L.A[i*4+1];at[m]=at[a];g[m]=(g[a]+g[b])/2;}
+  for(let i=K.n;i<n;i++){if(i%3000===0)yield;const x=F[i*3],y=F[i*3+1],z=F[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2];if(d<g[i]&&d>-.06)for(let k=0;k<3;k++)F[i*3+k]+=skinN[v*3+k]*(g[i]-d);}K.atFine=at;return F;}
+export const clear=(...a)=>all(clearG(...a)),lay=(...a)=>all(layG(...a)),bind=(...a)=>all(bindG(...a)),bodyOf=(...a)=>all(bodyG(...a));
