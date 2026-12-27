@@ -1,7 +1,10 @@
 // node pack-wear.mjs : hair, clothes and shoes for the new people (human.js), off the free (CC0) MakeHuman wardrobe. Every point of a garment is written as "this far off these
 // three points of the body", so it fits every shape he makes, at any size. -> assets/sim/wear/<id>.bin + .png/.jpg, and assets/sim/wear.json (the list)
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
-const ROOT='/home/runner/workspace/.config/blender/4.2/extensions/.user/user_default/mpfb/data',OUT='assets/sim/wear';fs.mkdirSync(OUT,{recursive:true});
+import {PICKS} from './wear-picks.mjs';
+// `more`: only the second lot (wear-picks.mjs), added to what is there
+const MORE=process.argv[2]==='more',X='/home/runner/workspace/.tools/mh-packs/x',only=process.argv.slice(3);
+const ROOT=MORE?X:'/home/runner/workspace/.config/blender/4.2/extensions/.user/user_default/mpfb/data',OUT='assets/sim/wear';fs.mkdirSync(OUT,{recursive:true});
 // costumes, joke pieces, other people's characters: left out. Not CC0: left out.
 const SKIP=/shoes06|green_tomato|spider|armor|cyborg|warrior|anime|hero|viking|skinsuit|bodysuit|strawberry|junglebook|mycenaean|monk|pirate|floppy|water_boots|gogo/;
 const SPLIT={male_casualsuit01:['work_shirt','dark_jeans'],male_casualsuit02:['long_sleeve',null],male_casualsuit03:['striped_shirt','jeans'],male_casualsuit04:['tee',null],male_casualsuit05:['field_jacket',null],male_casualsuit06:['pocket_tee',null],
@@ -10,10 +13,10 @@ const PLAIN={long_sleeve:1,tee:1,fitted_tee:1,crop_top:1,shoes05:1},TOPLINE=3.2;
 const BASE=fs.readFileSync('/home/runner/workspace/.config/blender/4.2/extensions/user_default/mpfb/data/3dobjs/base.obj','latin1').split('\n').filter(l=>l.startsWith('v ')).map(l=>l.trim().split(/\s+/).slice(1).map(Number));
 const pic=(s,o,n)=>fs.existsSync(o)||execFileSync('magick',[s+'[0]','-resize',`${n}x${n}>`,'-strip',...(o.endsWith('jpg')?['-quality','90']:o.endsWith('webp')?['-quality','88','-define','webp:alpha-quality=96','-define','webp:method=5']:[]),o]);
 const list=[];
-for(const kind of ['hair','clothes'])for(const d of fs.readdirSync(path.join(ROOT,kind))){const dir=path.join(ROOT,kind,d);if(SKIP.test(d)||!fs.statSync(dir).isDirectory())continue;const f=fs.readdirSync(dir).find(q=>q.endsWith('.mhclo'));if(!f)continue;
+for(const kind of MORE?['clothes']:['hair','clothes'])for(const d of fs.readdirSync(path.join(ROOT,kind))){const dir=path.join(ROOT,kind,d);if(MORE&&(!PICKS[d]||only.length&&!only.includes(PICKS[d])))continue;if(!MORE&&SKIP.test(d)||!fs.statSync(dir).isDirectory())continue;const f=fs.readdirSync(dir).find(q=>q.endsWith('.mhclo'));if(!f)continue;
   const T=fs.readFileSync(path.join(dir,f),'latin1').split(/\r?\n/),lic=(T.find(l=>/^#\s*licen[cs]e/i.test(l))||''),auth=(T.find(l=>/^#\s*author/i.test(l))||'').replace(/^#\s*author:?\s*/i,'');
   // MakeHuman's own clothes say "AGPL3 (see external licence)" on the file; the project released all of its bundled assets as CC0. Anything else must say CC0 itself.
-  const CORE=/^(short0\d|long01|ponytail01|bob0\d|braid01|afro01)$/;if(!/CC-?0/i.test(lic)&&!/explicitly released as CC0/i.test(T.slice(0,8).join(' '))&&!/makehuman\.org/.test(lic)&&!(CORE.test(d)&&!lic)){console.log('left out (licence)',d,lic);continue;}
+  const CORE=/^(short0\d|long01|ponytail01|bob0\d|braid01|afro01)$/;if(!(MORE&&/CC[ _-]*BY|CCBY/i.test(lic))&&!/CC-?0/i.test(lic)&&!/explicitly released as CC0/i.test(T.slice(0,8).join(' '))&&!/makehuman\.org/.test(lic)&&!(CORE.test(d)&&!lic)){console.log('left out (licence)',d,lic);continue;}
   const get=k=>{const l=T.find(q=>new RegExp('^'+k+'\\s').test(q));return l?l.trim().split(/\s+/).slice(1):null;};const at=T.findIndex(l=>/^verts\s/.test(l));if(at<0)continue;
   const I=[],W=[],O=[];let i=at+1;for(;i<T.length;i++){const q=T[i].trim().split(/\s+/).map(Number);if(!T[i].trim())continue;if(q.some(Number.isNaN)){if(I.length)break;continue;}if(q.length<6){I.push(q[0],q[0],q[0]);W.push(1,0,0);O.push(0,0,0);}else{I.push(q[0],q[1],q[2]);W.push(q[3],q[4],q[5]);O.push(q[6]||0,q[7]||0,q[8]||0);}}
   const del=[];const da=T.findIndex(l=>/^delete_verts/.test(l));if(da>=0){const s=T.slice(da+1).join(' ').split(/\s+/);for(let j=0;j<s.length;j++){if(s[j]===''||s[j]==='-')continue;const n=+s[j];if(Number.isNaN(n))break;if(s[j+1]==='-'){for(let k=n;k<=+s[j+2];k++)del.push(k);j+=2;}else del.push(n);}}
@@ -21,7 +24,7 @@ for(const kind of ['hair','clothes'])for(const d of fs.readdirSync(path.join(ROO
   if(nv!==I.length/3){console.log('points do not match',d,nv,I.length/3);continue;}
   const mf=get('material');let tex=null,nrm=null;if(mf){const p=path.join(dir,mf.join(' '));if(fs.existsSync(p)){const M=fs.readFileSync(p,'latin1');const t=k=>{const m=M.match(new RegExp('^'+k+'\\s+(.+)$','m'));if(!m)return null;const g=m[1].trim(),c=[path.join(dir,g),path.join(dir,path.basename(g))].find(fs.existsSync);if(c)return c;const l=fs.readdirSync(dir).find(z=>z.toLowerCase()===path.basename(g).toLowerCase());return l?path.join(dir,l):null;};tex=t('diffuseTexture');nrm=t('normalmapTexture')||t('normalMapTexture');}}
   if(!tex){console.log('no picture',d);continue;}
-  const name=d.replace(/^(toigo|cortu|mindfront|elvs|joepal|culturalibre|scailman|namuhekam|skalldyrssuppe|aethelraed|rehmanpolanski|sonntag78|littleright|o4saken|faydaen)_/,''),sc=k=>{const s=get(k);return s?s.slice(0,3).map(Number):null;};
+  const name=MORE?PICKS[d]:d.replace(/^(toigo|cortu|mindfront|elvs|joepal|culturalibre|scailman|namuhekam|skalldyrssuppe|aethelraed|rehmanpolanski|sonntag78|littleright|o4saken|faydaen)_/,''),sc=k=>{const s=get(k);return s?s.slice(0,3).map(Number):null;};
   const vs=obj.filter(l=>l.startsWith('v ')).map(l=>l.split(/\s+/).slice(1,4).map(Number));
   // a whole outfit comes apart into its pieces (a shirt here, jeans there), so he can mix them
   const cut=SPLIT[name],jobs=[];if(cut){const up=vs.map((_,i)=>i),root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;};for(const f of q)for(const [v] of f)up[root(v)]=root(f[0][0]);const box=new Map();vs.forEach((v,i)=>{const r=root(i),e=box.get(r)||[1e9,-1e9];e[0]=Math.min(e[0],v[1]);e[1]=Math.max(e[1],v[1]);box.set(r,e);});
@@ -43,5 +46,6 @@ for(const kind of ['hair','clothes'])for(const d of fs.readdirSync(path.join(ROO
     if(PLAIN[nm]){if(!fs.existsSync(jpg)){const a0=ao?['(',path.join(dir,ao)+'[0]','-resize','1024x1024!','-colorspace','Gray','-level','0%,100%,1.2',')']:['(','-size','1024x1024','xc:white',')'];execFileSync('magick',[...a0,'(','-size','1024x1024','xc:gray86','+noise','Gaussian','-colorspace','Gray','-blur','0x.6',')','-compose','Multiply','-composite','-quality','92',jpg]);}}
     else if(fs.existsSync(jpg));else if(fs.existsSync(png)&&!SPLIT[name])solid=false;else{solid=execFileSync('magick',[tex+'[0]','-format','%[opaque]','info:']).toString().trim().toLowerCase()==='true';pic(tex,solid?jpg:png,2048);}
     if(nrm)pic(nrm,`${OUT}/${nm}_n.jpg`,1024);list.push({id:nm,kind,ext:solid?'jpg':'webp',verts:src.length,tris:tri.length/3,n:!!nrm,by:auth});}}
+if(MORE){const L=JSON.parse(fs.readFileSync('assets/sim/wear.json')),M=new Map(L.map(l=>[l.id,l]));for(const l of list)M.set(l.id,l);fs.writeFileSync('assets/sim/wear.json',JSON.stringify([...M.values()]));console.log(list.map(l=>`${l.id}:${l.verts}:${l.ext}${l.n?':n':''}`).join(' '),list.length,'added,',M.size,'in all');process.exit();}
 const keep=new Set(list.flatMap(l=>[l.id+'.bin',l.id+'.'+l.ext,l.id+'_n.jpg']));for(const f of fs.readdirSync(OUT))if(!keep.has(f))fs.unlinkSync(path.join(OUT,f));      // OUT holds only what this makes
 fs.writeFileSync('assets/sim/wear.json',JSON.stringify(list));console.log(list.length,'pieces');console.log(list.map(l=>`${l.id}:${l.verts}`).join(' '));

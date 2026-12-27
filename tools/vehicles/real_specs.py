@@ -101,9 +101,10 @@ CARS = {
                      accent=(.012, .012, .013), wheel=dict(rim='deep', rimr=.66, dish=.05), badge=[('front', .72, .036)], plate_r=.45, cabin=4),
     # his own first car (owner, 2026-12-27: "remake mine to look like ..."; which one: CARS.md). Never sold and never in the traffic
     'supercar': dict(src='ac20678e', name='Supercar', maker='Halcyon', desc='mid-engined twin-turbo supercar', L=4.54, paint='#1c2233', family='sports', show_only=True, tris=170000,
-                 map={**M(paint=[2], gloss=[0], plast=[5], clear=[1], chrome=[6, 14], mesh=[12], head=[4], tail=[8], lensr=[9], lamp_a=[13], tyre=[18, 27, 40, 49, 19, 28, 41, 50], rim=[17, 26, 35, 44], disc=[22, 31, 36, 45],
-                          X=[7, 10, 15, 16, 11, 20, 21, 23, 24, 25, 29, 30, 32, 33, 34, 37, 38, 39, 42, 43, 46, 47, 48, 51, 52]), 3: [(F, 'lens'), 'lensr']},
-                 wheel=dict(rim='twin', rimc='dark', rimr=.79), badge=[('front', .56, .026)], plate_r=.45, cabin=2),
+                 map={**M(paint=[2], gloss=[0], plast=[5], clear=[1], chrome=[14], mesh=[12], head=[4], tail=[8], lensr=[9], lamp_a=[13], tyre=[18, 27, 40, 49, 19, 28, 41, 50], rim=[17, 26, 35, 44], disc=[22, 31, 36, 45],
+                          X=[7, 10, 15, 16, 11, 20, 21, 23, 24, 25, 29, 30, 32, 33, 34, 37, 38, 39, 42, 43, 46, 47, 48, 51, 52]), 3: [(F, 'lens'), 'lensr'],
+                      6: [(lambda x, u, h: ((x < .2) & (u > .9) & (h > .74) & (h < .79)) | ((x < .1) & (u < .1)) | (x > .94) | ((x < .23) & (u > .9) & (h < .66)), 'X'), 'chrome']},
+                 wheel=dict(rim='ten', rimc='dark', rimr=.79, flush=1), badge=[('front', .56, .026)], plate_r=.585, round=['paint', 'gloss'], cabin=2),
     'vento': dict(src='ff0eb224', name='Ventara', maker='Corsario', desc='ten-cylinder mid-engined coupe', L=4.35, paint='#e9e8e3', family='sports',
                      map=M(paint=[0], disc=[29], gloss=[3, 1, 10, 26], rim=[28], chrome=[12, 22, 2], tyre=[27], caliper=[30], clear=[5, 7], lensr=[8], plast=[6, 4], dark=[25, 21], lens=[9, 14], X=[20, 15], tail=[16, 17], mesh=[24, 19, 18], under=[23], head=[11, 13]),
                      wheel=dict(rim='twin', rimc='dark', rimr=.76), badge=[('front', .545, .048)], plate_r=.52, cabin=2),

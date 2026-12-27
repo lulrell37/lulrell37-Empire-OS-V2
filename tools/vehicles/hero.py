@@ -378,6 +378,13 @@ def wheel(M, s, x, y, r, w):
     for k in range(N):       # shoulder blocks: the cut edges of a tread
         a = TAU * k / N
         for sg in (-1, 1):
+            if s.get('flush'):       # the cuts lie on the tyre's rounded shoulder, so none stands out past its edge
+                for z0, z1, r0, r1 in ((h * .55, h - .045, r, r), (h - .045, h - .022, r, r - .008), (h - .022, h - .008, r - .008, r - .023)):
+                    d = math.hypot(z1 - z0, r1 - r0)
+                    b = C.rbox('blk', (.0012, r * TAU / N * .22, d), (0, 0, 0), M['under'], bev=0, uv=0)
+                    b.data.transform(Matrix.Translation(((r0 + r1) / 2 + .0004, 0, sg * (z0 + z1) / 2)) @ Matrix.Rotation(math.atan2(r1 - r0, z1 - z0) * sg, 4, 'Y'))
+                    P.append(turn(b, Matrix.Rotation(a, 4, 'Z')))
+                continue
             b = C.rbox('blk', (.0015 if s.get('kind') != 'offroad' else .012, r * TAU / N * (.22 if s.get('kind') != 'offroad' else .6), h * .42), (r + (.0 if s.get('kind') != 'offroad' else .006), 0, sg * h * .74), M['under'] if s.get('kind') != 'offroad' else M['tyre'], bev=0, uv=0)
             P.append(turn(b, Matrix.Rotation(a, 4, 'Z')))
     if s.get('whitewall'):
@@ -404,7 +411,7 @@ def wheel(M, s, x, y, r, w):
         for k in range(5):
             P.append(spoke_loft(M, M['rim'], [(rr * .22, .03, dish - .014, .02, TAU * k / 5), (rr * .6, .045, dish - .013, .02, TAU * k / 5 + .1), (rr - .022, .075, dish - .002, .02, TAU * k / 5 + .22)]))
     else:
-        n, wd, tw, dbl = {'five': (5, .034, 0, 0), 'twin': (5, .017, 0, .17), 'multi': (10, .013, 0, .1), 'turbine': (15, .013, .42, 0), 'mesh': (12, .009, .3, 0), 'six': (6, .036, 0, 0),
+        n, wd, tw, dbl = {'five': (5, .034, 0, 0), 'twin': (5, .017, 0, .17), 'multi': (10, .013, 0, .1), 'ten': (10, .015, .1, 0), 'turbine': (15, .013, .42, 0), 'mesh': (12, .009, .3, 0), 'six': (6, .036, 0, 0),
                           'deep': (5, .042, 0, 0), 'star': (7, .024, .1, .0)}[st]
         for k in range(n):
             a = TAU * k / n

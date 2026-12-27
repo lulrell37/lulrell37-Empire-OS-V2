@@ -79,9 +79,9 @@ export function* bodyG(H,X){const C=yield* baseG(H);const {S,lev,ring}=C,F=yield
 // a seat that stands far out takes the place where a waistband sits out with it, and trousers would end on top of it: there they come up at the back until they meet the back again. How far up, by angle.
 const UPN=24,topOf=C=>C.hip+(C.sho-C.hip)*.235;
 function upOf(C,X){const {S}=C,top=topOf(C),a=new Float64Array(UPN),b=new Float64Array(UPN),c=new Float64Array(UPN),d=new Float64Array(UPN);for(const i of C.trunk){const y=S[i*3+1]-top,x=S[i*3],z=S[i*3+2];if(y<-.03||y>.20||z>0)continue;const k=Math.floor((Math.atan2(x,z)/Math.PI+1)/2*UPN)%UPN,e=S[i*3+2]-X[i*3+2];if(y<.015){a[k]+=e;b[k]++;}else if(y>.10){c[k]+=e;d[k]++;}}
-  let o=new Float32Array(UPN),any=0;for(let k=0;k<UPN;k++)if(b[k]&&d[k]){o[k]=UPMAX*sm(.02,.12,a[k]/b[k]-c[k]/d[k]);if(o[k])any=1;}if(!any)return null;for(let r=0;r<3;r++){const q=o.slice();for(let k=0;k<UPN;k++)o[k]=Math.max(r<1?q[k]:0,(q[(k+UPN-1)%UPN]+2*q[k]+q[(k+1)%UPN])/4);}return o;}
+  let o=new Float32Array(UPN),any=0;for(let k=0;k<UPN;k++)if(b[k]&&d[k]){const e=a[k]/b[k]-c[k]/d[k];o[k]=UPMAX*sm(.02,.12,e)+UPMORE*sm(.14,.34,e);if(o[k])any=1;}if(!any)return null;for(let r=0;r<3;r++){const q=o.slice();for(let k=0;k<UPN;k++)o[k]=Math.max(r<1?q[k]:0,(q[(k+UPN-1)%UPN]+2*q[k]+q[(k+1)%UPN])/4);}/* the middle of the back lies between the two sides, not down in the cleft */for(let r=0;r<3;r++){const q=o.slice();for(const k of [0,1,2,UPN-3,UPN-2,UPN-1])o[k]=Math.max(q[k],.92*Math.max(q[(k+UPN-1)%UPN],q[(k+1)%UPN]));}return o;}
 export const upAt=(U,x,z)=>{const a=(Math.atan2(x,z)/Math.PI+1)/2*UPN-.5,k=(Math.floor(a)+UPN)%UPN,u=a-Math.floor(a);return U[k]*(1-u)+U[(k+1)%UPN]*u;};
-const UPMAX=.075;
+const UPMAX=.075,UPMORE=.055;
 // the same for what is cut out of the skin itself (leggings, fitted shorts): how far up the back the cut goes
 export function* raised(H,X){const o=upOf(yield* baseG(H),X);if(!o)return o;/* a little further round to the hips, where a hair-thin cut has no waistband to hide the skin */for(let r=0;r<2;r++){const q=o.slice();for(let k=0;k<UPN;k++)o[k]=Math.max(q[k],.8*Math.max(q[(k+UPN-1)%UPN],q[(k+1)%UPN]));}return o;}
 // the same trousers with their upper back drawn up that far
@@ -89,9 +89,9 @@ function drawnUp(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),P=K.P.slice(),I=K
     for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let j=0;j<3;j++)for(let k=0;k<3;k++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1;for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*K.h[i]+K.off[i*3+k];}
   if(!any)return K;const D=[];for(const i of C.trunk){const y=S[i*3+1]-top;if(S[i*3+2]<0&&y>-.04&&y<upAt(Y.up,S[i*3],S[i*3+2])-.024)D.push(i);}return Object.assign(Object.create(K),{P,I,B,more:D});}
 // a shirt over such a seat: cloth has only its own length, so its back rides up and rests on the top of the seat, over the waistband, where it would otherwise be drawn out to the rim like a shelf
-function ridden(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),hi=top+.17,P=K.P.slice(),I=K.I.slice(),B=K.B.slice(),low=new Float32Array(UPN).fill(9),at=(x,z)=>Math.floor((Math.atan2(x,z)/Math.PI+1)/2*UPN)%UPN;
+function ridden(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),hi=top+.22,P=K.P.slice(),I=K.I.slice(),B=K.B.slice(),low=new Float32Array(UPN).fill(9),at=(x,z)=>Math.floor((Math.atan2(x,z)/Math.PI+1)/2*UPN)%UPN;
   for(let i=0;i<n;i++)if(K.far[i]<.5&&C.arm[K.I[i*3]]<.3){const k=at(P[i*3],P[i*3+2]);low[k]=Math.min(low[k],P[i*3+1]);}
-  const rise=low.map((y,k)=>y<9?Math.max(0,top+.046-y)*Math.min(1,Y.up[k]/UPMAX):0),lift=(x,y,z)=>{const k=at(x,z),l=low[k];if(l>8)return 0;const u=upAt(rise,x,z);return u*sm(0,1,cl((hi-y)/(hi-l),0,1));};let any=0;
+  const rise=low.map((y,k)=>y<9?Math.max(0,top+.046+Math.max(0,Y.up[k]-UPMAX)*.9-y)*Math.min(1,Y.up[k]/UPMAX*1.4):0),lift=(x,y,z)=>{const k=at(x,z),l=low[k];if(l>8)return 0;const u=upAt(rise,x,z);return u*sm(0,1,cl((hi-y)/(hi-l),0,1));};let any=0;
   for(let i=0;i<n;i++){if(K.far[i]>.5||C.arm[K.I[i*3]]>=.3)continue;const u=lift(P[i*3],P[i*3+1],P[i*3+2]);if(u<5e-4)continue;any=1;const x=foot(E,I,B,i,0),y=foot(E,I,B,i,1)+u,z=foot(E,I,B,i,2),v=walk(C,E,I[i*3],x,y,z),o=onFaces(C,E,v,x,y,z),q=[0,0,0],m=[0,0,0];
     for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let j=0;j<3;j++)for(let k=0;k<3;k++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1;for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*K.h[i]+K.off[i*3+k];}
   if(!any)return K;/* what it no longer covers */const less=new Set();for(const i of C.trunk){const x=S[i*3],y=S[i*3+1],z=S[i*3+2],l=low[at(x,z)];if(l<9&&y<l+upAt(rise,x,z)+.022&&upAt(rise,x,z)>.004)less.add(i);}return Object.assign(Object.create(K),{P,I,B,less});}
@@ -100,7 +100,7 @@ const foot=(E,I,B,i,k)=>E[I[i*3]*3+k]*B[i*3]+E[I[i*3+1]*3+k]*B[i*3+1]+E[I[i*3+2]
 // a top in several pieces: the big one and the small ones sewn on. A hem band that zigzags is laid straight (in P itself) and the big piece's raw edge tucked behind it
 function* loosePieces(w,n,P){const own=Int32Array.from({length:n},(_,i)=>i),f=i=>{while(own[i]!==i)i=own[i]=own[own[i]];return i;};for(let i=0;i<w.T.length;i+=3)for(let k=1;k<3;k++)own[f(w.S[w.T[i]])]=f(w.S[w.T[i+k]]);const c=new Map();for(let i=0;i<n;i++){const o=f(i);if(!c.has(o))c.set(o,[]);c.get(o).push(i);}const L=[...c.values()].filter(q=>q.length>2).sort((a,b)=>b.length-a.length);if(L.length<2)return null;yield;
   const big=L[0],small=L.slice(1).flat(),y=i=>P[i*3+1],an=i=>Math.atan2(P[i*3],P[i*3+2]),gap=(a,b)=>{const g=Math.abs(a-b);return g>Math.PI?2*Math.PI-g:g;};let lo=9;for(const i of small)lo=Math.min(lo,y(i));
-  for(const b of L.slice(1)){if(b.length<100||Math.max(...b.map(y))>lo+.09)continue;const a=b.map(an),R=i=>Math.hypot(P[i*3],P[i*3+2]),r0=b.map(R),y0=b.map(y);yield;
+  for(const b of L.slice(1)){if(b.length<100||Math.max(...b.map(y))>lo+.09)continue;{const X=b.map(i=>P[i*3]);if(Math.max(...X)-Math.min(...X)<.15)continue;/* a zip or a pocket, not a band round him */}const a=b.map(an),R=i=>Math.hypot(P[i*3],P[i*3+2]),r0=b.map(R),y0=b.map(y);yield;
     const mn=a.map(t=>{let m=9;a.forEach((q,k)=>{if(gap(q,t)<.1)m=Math.min(m,y0[k]);});return m;}),mx=a.map(t=>{let m=-9;a.forEach((q,k)=>{if(gap(q,t)<.1)m=Math.max(m,y0[k]);});return m;});yield;
     let s=0,cs=0;mn.forEach((m,k)=>{s+=m;cs+=m*Math.cos(a[k]);});const base=s/b.length,cc=mn.reduce((q,m,k)=>q+(m-base)*Math.cos(a[k]),0)/b.length*2,low=t=>base+cc*Math.cos(t);void cs;
     // the edge of the big piece: up behind the band

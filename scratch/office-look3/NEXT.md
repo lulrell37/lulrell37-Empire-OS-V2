@@ -1,20 +1,14 @@
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
 
-**Being worked on**
-1. His first car remade to look like a McLaren 720S (his words: "yea thats not the same car. remake mine to look like McLaren"). Our own name and badge. Source: `out/carsrc/ac20678e.glb` (CC BY, AndrewDeltoro). Top speed stays 212 mph.
-2. Clothes: fit every body, every slider, every combination. Left: the striped fitted shirt sticks out like a shelf at big butt sizes, the polo, and looking at the rest of the bodies and shoes. Nothing under an A+.
-3. Getting in and out of vehicles and breaking in are shown, no teleporting (a helper is on it).
-4. One 44 m circle round his character: full detail inside, simpler version outside. No insides loaded on the street, no loading screens (a helper is on it).
-
-   Also: a dice beside First name and one beside Last name in Create a Sim (his words: "add a name randomizer to the name section. First and last name seperate").
-
-   Women's hair, then "and male hairstyle" too, "all races for both" (his words: "Lets uodat the hair in game. Reaserch for real girl hirstyles and mak ethenm accurate in game"): research real styles from photos first, then make the game's match.
-
-   Clothes too (his words: "Lets do clothes too ans add face accessorie. galsses, peircings, earrings, etc. Braclets, wtches, belts, etc for all cattegories. Allow all clothes to show up in any catergory. clotehs for all categories"): every piece pickable in every category; new clothes for every category; glasses, piercings, earrings, bracelets, watches, belts.
-
-   The mod shop: "ad nything gta 6 allows that we dont have" (said right after I listed what our mod shop changes): look up what GTA 6 allows, add what is missing.
-
-   After those: the men and Batman in Gotham FIGHT like the film clip he sent (only the way of fighting, no warehouse, no scene: "i dont want you to recreat the scene. I said have them fight like that"); the end of REQUESTS.md.
+**Being worked on** (saved 2026-12-27, 11 PM UTC)
+1. **Clothes and accessories** (his words: "Lets do clothes too ans add face accessorie. galsses, peircings, earrings, etc. Braclets, wtches, belts, etc for all cattegories. Allow all clothes to show up in any catergory"; and every piece fits every body: "Dont come back until that is an A+").
+   - Done: 93 new real pieces in (`wear-picks.mjs`, `pack-wear.mjs more`), pickable in every category; drawn on 11 women's and 11 men's bodies, no body poking through; hoodie fixed; cap, swim cap and sport bra have no words or marks on them. 53 accessories built (`src/wearExtra.js`).
+   - Left: look at the accessory pictures (`out/xs`, `out/xs2`; the arms of the glasses pass above the ears); a belt tucks the shirt in (`TUCKS`, not wired in `human.js`); plain leather patches on the jeans (`classic_jeans` has a duck and a name on it; the tan patch on `jeans` / `skinny_jeans` looks like bare skin at big sizes); biggest butt size: `classic_jeans` waistband tears, shirts flare; `winter_coat` looks like a robe, name it so; new shoes and hats to look at; clothes cards (`sim-thumbs.mjs`) for new pieces and slots; credits; `test-sim-look.mjs`.
+2. **His first car as a McLaren 720S look-alike** ("remake mine to look like McLaren"; own name and badge; 212 mph): baked and right but for a small grainy patch on the hood beside the vent. Then catalog, tiny version, doors, pictures to Drive.
+3. **Mod shop: everything GTA 6 has that ours lacks** ("ad nything gta 6 allows that we dont have"): the list is in REQUESTS.md. Not started.
+4. **Gotham fights** (only the way they fight, no warehouse, no scene: "I said have them fight like that"; "look up how the rest of the batfamily fight and put it on each one too"): each one's style is looked up and listed at the end of REQUESTS.md. Not started.
+5. Helpers at work: hair, women and men, all races; getting in and out of vehicles and breaking in, no teleporting; the one 44 m circle, nothing inside loaded on the street, no loading screens.
+6. A dice beside First name and one beside Last name in Create a Sim: built, to be checked in the game.
 
 **Built, still to be checked in the game**
 5. Real top speeds on every car.

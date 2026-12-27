@@ -7856,6 +7856,39 @@
       ]
     ]
   },
+  "h_supercar": {
+    "file": "h_supercar.glb",
+    "lod": "h_supercar_lod.glb",
+    "size": [
+      2.151,
+      1.25,
+      4.547
+    ],
+    "triangles": 263199,
+    "lodTriangles": 57901,
+    "bytes": 5905176,
+    "lodBytes": 1551348,
+    "description": "Halcyon Supercar: mid-engined twin-turbo supercar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1c2233",
+    "family": "hero",
+    "name": "Supercar",
+    "maker": "Halcyon",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.1995
+      ],
+      [
+        0,
+        0.36,
+        -1.4558
+      ]
+    ]
+  },
   "h_tempesta": {
     "file": "h_tempesta.glb",
     "lod": "h_tempesta_lod.glb",

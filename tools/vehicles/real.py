@@ -196,6 +196,46 @@ def solid(name, P, N, mat, weld=2e-5):
     return ob
 
 
+def undouble(P, N, tol=.0022):
+    """A panel modelled twice, one skin a hair under the other, flickers: the under one goes (only where the upper one covers all of it)."""
+    from mathutils.bvhtree import BVHTree
+    V = P.reshape(-1, 3); bvh = BVHTree.FromPolygons([tuple(map(float, v)) for v in V], [(i, i + 1, i + 2) for i in range(0, len(V), 3)])
+    G = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); ln = np.linalg.norm(G, axis=1); S = N.sum(1); flip = (G * S).sum(1) < 0; G[flip] *= -1; G /= (ln[:, None] + 1e-14)
+    c = P.mean(1); keep = np.ones(len(P), bool)
+    for i in range(len(P)):
+        if ln[i] < 1e-9: continue
+        n = Vector(map(float, G[i])); on = True
+        for q in (c[i], *(P[i] * .8 + c[i] * .2)):
+            o = Vector(map(float, q)) + n * tol; left = tol * 1.04; hit = False
+            for _ in range(4):
+                h = bvh.ray_cast(o, -n, left)
+                if h[0] is None: break
+                j = h[2]; up = tol - (tol * 1.04 - left) - h[3]          # how far above this face the other one lies
+                if j != i and keep[j] and float(G[j] @ G[i]) > .8 and (up > 4e-5 or j < i): hit = True; break
+                o = h[0] - n * 1e-6; left -= h[3] + 1e-6
+            if not hit: on = False; break
+        if on: keep[i] = False
+    print('undouble', int((~keep).sum()), 'of', len(P)); return P[keep], N[keep]
+
+
+def rounded(P, N, most=.02):
+    """Each triangle into four, its edges bowed the way the shading says the panel curves; a shared edge bows once, so nothing opens."""
+    N = N / (np.linalg.norm(N, axis=2, keepdims=True) + 1e-12)
+    mid, nor = [], []
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        a, b, m, n = P[:, i], P[:, j], N[:, i], N[:, j]; e = b - a
+        off = ((e * n).sum(1, keepdims=True) * n - (e * m).sum(1, keepdims=True) * m) / 8
+        off[(m * n).sum(1) < .55] = 0                                 # a drawn crease stays a crease
+        z = np.linalg.norm(off, axis=1, keepdims=True); off *= np.minimum(1, most / (z + 1e-12))
+        mid.append(((a + b) / 2, off)); q = m + n; nor.append(q / (np.linalg.norm(q, axis=1, keepdims=True) + 1e-12))
+    base, off = np.concatenate([m[0] for m in mid]), np.concatenate([m[1] for m in mid])
+    _, inv, cnt = np.unique(np.round(base / 1e-4).astype(np.int64), axis=0, return_inverse=True, return_counts=True); inv = inv.reshape(-1)
+    avg = np.stack([np.bincount(inv, off[:, k]) / cnt for k in range(3)], 1)
+    M = (base + avg[inv]).reshape(3, -1, 3); Q = nor
+    F = lambda A, m: np.concatenate([np.stack(t, 1) for t in ((A[:, 0], m[0], m[2]), (m[0], A[:, 1], m[1]), (m[2], m[1], A[:, 2]), (m[0], m[1], m[2]))])
+    return F(P, M), F(N, Q)
+
+
 def vnormals(me, F, nv):
     N = np.empty(len(F) * 3, np.float32); me.corner_normals.foreach_get('vector', N); N = N.reshape(-1, 3); A = np.stack([np.bincount(F, N[:, j], nv) for j in range(3)], 1)
     return (A / np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-9)).astype(np.float32)
@@ -485,6 +525,8 @@ def build(cid, s, street=False):
     if shut:
         for k in INSIDE: B.pop(k, None)
     wipe(B, s['L'], s.get('wipe', []))
+    for k in s.get('round', []):                                      # a light source body, its flat faces rounded out by its own shading
+        if k in B: B[k] = rounded(*undouble(*B[k]))
     lamps(B, s['L'])
     L = s['L']
     tris = {k: len(v[0]) for k, v in B.items()}

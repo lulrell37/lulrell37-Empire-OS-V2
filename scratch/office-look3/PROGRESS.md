@@ -130,7 +130,10 @@ showing where it shouldn't (e.g. pants not going all the way up in the back), cl
 6. Clothes fit every body type; "Dont come back until that is an A+ for all clothes and all body types". From pictures.
 Smoothness test with where the time goes (smoothTest.js, main.js, lifeui.js) is written, not tried in the game, not committed. Checks stopped: trail-game (wash rack, sports car in the bog), fronts (count of food trucks is old), traffic (memory), mods-game (needs live.mjs open) still to settle; still, areas, homes, smoke not run.
 
-## Next step (NEWEST, 2026-12-27 evening): finish the checks, publish the update
+## Next step (NEWEST, 2026-12-27, 11 PM UTC): read NEXT.md, it is the true list
+Clothes and accessories first, then his car's hood, the mod shop, the Gotham fights; then all checks, the lag test, publish.
+
+## Next step (2026-12-27 evening): finish the checks, publish the update
 **LIVE now: `a/444bf10508238871.js`** (version 20261227163536; he plays on it). **Waiting to go out: `a/42b8a8a766b48b99.js`** in dist/city, commit d7b4559c, NOT live. If any game code changes: `node js-build.mjs dist/city` first (it needs the existing folder).
 **His orders:** "ok keep going and fix those four", then "ok keep going and push it when everything passes". So when every check below passes, publish without asking again; a check that fails for real is fixed first.
 1. **Checks:** `bash out/relq3.sh` writes to `out/relq3.log` (last line ALL RUN; one browser at a time, nothing beside it). Passed so far on the new build: port-in, crash-game, road-clear, river-clear, homes. To come: wall-game, ride, trail-game, traffic, minimap, fronts, dion-game, mods-game, alder-plan, still, areas, homes again, then a quick look (`out/smoke.sh`) at press, stadium, university, westgate, alder. If the session ended, the run may have ended with it: read the log and run what is missing (`node suite.mjs test-<name>.mjs`).

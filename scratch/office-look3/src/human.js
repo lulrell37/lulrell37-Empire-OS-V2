@@ -1,6 +1,6 @@
 // The new people in the game (owner, 2026-12-26: "I need real characters… GTa 6 level realism", "1 male and female base… every new character starts from there"). humanMesh.js works out
 // the body for any shape; here it gets the game's skeleton, its skin, eyes, hair and clothes, and the soft parts that follow through (women only, adults only).
-import {cullBody} from './bodyCull.js';
+import {EXTRA,extraMats,buildExtraG,extraTint,TUCKS} from './wearExtra.js';import {cullBody} from './bodyCull.js';
 import {simTex,readable} from './simTex.js';import {live,gone} from './nearPics.js';
 import * as THREE from 'three';
 import {fetchBuf,url} from './stream.js';
@@ -227,7 +227,7 @@ export class Human{
     for(const [p,m] of [[lv.body,this.body],[lv.head,this.head]]){const a=m.geometry.attributes.position.array,b=m.geometry.attributes.normal.array;for(let i=0;i<p.P.length;i++){const v=p.P[i]*3;a[i*3]=P[v];a[i*3+1]=P[v+1];a[i*3+2]=P[v+2];b[i*3]=N[v];b[i*3+1]=N[v+1];b[i*3+2]=N[v+2];}m.geometry.attributes.position.needsUpdate=m.geometry.attributes.normal.needsUpdate=true;m.geometry.computeBoundingSphere();}
     // bones where this body's joints are
     const inv=new THREE.Matrix4(),q=new THREE.Quaternion(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();H.order.forEach((n,i)=>{const b=this.B[n],s=H.sk[n],p=po.JP[s.p]||[0,0,0],pq=H.sk[s.p]?H.sk[s.p].w.q:[0,0,0,1];v.set(...po.JP[n].map((x,k)=>x-p[k])).applyQuaternion(q.fromArray(pq).invert());b.position.copy(v);b.quaternion.fromArray(s.r);b.scale.set(1,1,1);const T=(this.skel.tInverses||(this.skel.tInverses=[]))[i]||(this.skel.tInverses[i]=new THREE.Matrix4()),u=po.un[n];T.copy(inv.compose(v.set(...po.JP[n]),q.fromArray(s.w.q),one)).invert();this.skel.boneInverses[i].copy(T).multiply(inv.set(...u,0,0,0,1));});this._VT=null;this.root.updateMatrixWorld(true);
-    yield;for(const n in this.ex){yield* this.placeExtraG(n);yield;}for(const k in this.worn)yield* this.fitG(this.worn[k]);if(this.mine)yield* layOwnG(this,this.mine);if(this.st){clearTimeout(this._gt);this._gt=setTimeout(()=>this.st&&this.strands(),140);}this.height=(()=>{let t=0;for(let i=1;i<V.length;i+=3)t=Math.max(t,V[i]);return t;})();this.hip=po.hip;this.softPlaces();return this;}
+    yield;for(const n in this.ex){yield* this.placeExtraG(n);yield;}for(const k in this.worn)if(!this.worn[k].x)yield* this.fitG(this.worn[k]);for(const k in this.worn)if(this.worn[k].x)yield* this.fitG(this.worn[k]);if(this.mine)yield* layOwnG(this,this.mine);if(this.st){clearTimeout(this._gt);this._gt=setTimeout(()=>this.st&&this.strands(),140);}this.height=(()=>{let t=0;for(let i=1;i<V.length;i+=3)t=Math.max(t,V[i]);return t;})();this.hip=po.hip;this.softPlaces();return this;}
   // how tall this shape would stand, without building it
   tallAt(shape){const H=this.H,X=H.shape(shape,this.stands()),V=H.skin(X,H.pose(X).m,NB);let t=0;for(let i=1;i<V.length;i+=3)t=Math.max(t,V[i]);return t;}
   // the same skin with the arms straight out, as the clips' skeleton stands (what clothes cut elsewhere are measured against), and a point of that taken back to the sculpted pose with the skin at v
@@ -253,8 +253,11 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
     if(this.look.hair&&this.look.hair.id&&this.look.hair.id!=='own'&&!/^(none|afro)$/.test(this.look.hair.id)&&!isShort(this.look.hair.id)&&!isStrand(this.look.hair.id))want.hair={id:this.look.hair.id,color:this.look.hair.color,hair:true};for(const k in c)if(c[k]&&c[k].id)want[k]=c[k];
     const dressed=this.mine&&this.mine.outfit;if(!want.under&&!dressed)want.under={id:'@briefs',color:'#17171a'};if(this.H.sex==='f'&&!want.bra&&!dressed)want.bra={id:'@bra',color:want.under.color};
     for(const k in this.worn)if(!want[k]||want[k].id!==this.worn[k].id){this.drop(this.worn[k]);delete this.worn[k];}
-    const slowly=this.gentle;await Promise.all(Object.entries(want).map(async([k,o])=>{let w=this.worn[k];if(!w){if(slowly)await pace();w=o.id[0]==='@'?this.layer(k,o):await this.garment(k,o);if(!w)return;this.worn[k]=w;if(slowly){await pace();await slow(this.fitG(w));await pace();}else this.fit(w);}w.o=o;this.tint(w,o);}));if(slowly){await pace();await slow(this.hideG());}else this.hide();}
-  drop(w){this.arm.remove(w.m);this.own=this.own.filter(q=>q!==w.m);w.m.geometry.dispose();w.m.material.dispose();}
+    const xs=Object.entries(want).filter(([,o])=>EXTRA[o.id]);for(const [k] of xs)delete want[k];const slowly=this.gentle;await Promise.all(Object.entries(want).map(async([k,o])=>{let w=this.worn[k];if(!w){if(slowly)await pace();w=o.id[0]==='@'?this.layer(k,o):await this.garment(k,o);if(!w)return;this.worn[k]=w;if(slowly){await pace();await slow(this.fitG(w));await pace();}else this.fit(w);}w.o=o;this.tint(w,o);}));if(this.L)for(const [k,o] of xs){let w=this.worn[k];if(!w)w=this.worn[k]=this.extra(k,o);if(slowly){await pace();await slow(this.fitG(w));}else this.fit(w);w.o=o;extraTint(o.id,w.m.material,o.color);}if(slowly){await pace();await slow(this.hideG());}else this.hide();}
+  drop(w){this.arm.remove(w.m);this.own=this.own.filter(q=>q!==w.m);w.m.geometry.dispose();for(const m of [w.m.material].flat())m.dispose();}
+  // glasses, jewellery, a watch, a belt (wearExtra.js): made on this very body, again whenever its shape or its clothes change
+  extra(k,o){const m=this.add(new THREE.BufferGeometry(),extraMats(o.id),'extra_'+o.id);m.receiveShadow=EXTRA[o.id].slot==='belt';return{id:o.id,m,x:true};}
+  *fitX(w){const d=yield* buildExtraG(this,w.id),g=new THREE.BufferGeometry();if(d){g.setAttribute('position',new THREE.BufferAttribute(d.P,3));g.setAttribute('normal',new THREE.BufferAttribute(d.N,3));g.setAttribute('skinIndex',new THREE.BufferAttribute(d.I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(d.W,4));g.setIndex(new THREE.BufferAttribute(d.T,1));for(const x of d.X)g.addGroup(...x);g.computeBoundingSphere();}w.m.geometry.dispose();w.m.geometry=g;w.m.visible=!!d;}
   layer(k,o){const lv=this.H.level(this.L),p=lv.body,g=new THREE.BufferGeometry(),s=this.body.geometry;for(const a of ['uv','aRest','skinIndex','skinWeight',...(this.so?['aSoft']:[])])g.setAttribute(a,s.attributes[a]);g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p.P.length*3),3));g.setAttribute('normal',s.attributes.normal);const kind=o.id.slice(1),M=this.marks(),rest=s.attributes.aRest.array;
     // only the part of the body it can cover (nothing cut for the trunk is ever drawn on an arm)
     let limb=null;if(/bra|tank|briefs/.test(kind)){const arm=this.H.order.map(n=>/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n));limb=new Float32Array(p.P.length);for(let i=0;i<limb.length;i++)for(let q=0;q<4;q++)if(arm[p.I[i*4+q]])limb[i]+=p.W[i*4+q];}
@@ -275,7 +278,7 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
   // this body as its clothes see it (clothFit.js), worked out once a shape
   *formG(){const X=this.X;if(!this._form||this._form.X!==X){this._form=new Map();this._form.X=X;}return yield* shared(this._form,'y',()=>bodyG(this.H,X));}
   fit(w){return all(this.fitG(w));}
-  *fitG(w){const g=w.m.geometry,a=g.attributes.position.array;if(w.layer){const p=this.body.geometry.attributes.position.array,n=this.body.geometry.attributes.normal.array;for(let i=0;i<a.length;i++)a[i]=p[i]+n[i]*w.off;if(w.cut){const u=yield* raised(this.H,this.X),r=g.attributes.aRest.array,b=g.attributes.aUp;for(let i=0;i<b.count;i++)b.array[i]=u&&r[i*3+2]<.06?upAt(u,r[i*3],r[i*3+2]):0;b.needsUpdate=true;}}
+  *fitG(w){if(w.x)return yield* this.fitX(w);const g=w.m.geometry,a=g.attributes.position.array;if(w.layer){const p=this.body.geometry.attributes.position.array,n=this.body.geometry.attributes.normal.array;for(let i=0;i<a.length;i++)a[i]=p[i]+n[i]*w.off;if(w.cut){const u=yield* raised(this.H,this.X),r=g.attributes.aRest.array,b=g.attributes.aUp;for(let i=0;i<b.count;i++)b.array[i]=u&&r[i*3+2]<.06?upAt(u,r[i*3],r[i*3+2]):0;b.needsUpdate=true;}}
     else{const K=w.K,P0=K?yield* layG(K,yield* this.formG()):this.H.wear(w.w,this.X);yield;const P=this.H.carry(P0,this.po.m,K?K.WI:w.WI,K?K.WK:w.WK,K?6:3),S=w.w.S;yield;
       let F=P,sS=S,sT=w.w.T;for(const L of w.sub||[]){yield;F=laySplit(F,normalsOf(F,sS,sT),L);sS=L.S;sT=L.T;}yield;
       // nothing of him comes through: a point under the skin, or too close to it, is lifted off it
@@ -330,7 +333,7 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
     this._so={key,of:k2,L};return L;}
   lowest(){let y=Infinity;for(const [b,p] of this.soles()){const e=b.matrixWorld.elements;y=Math.min(y,e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13]);}return y;}
   tick(dt){this.shoulders();if(!this.soft)return;this.soft.update(dt);SOFT_KEYS.forEach((k,i)=>{const v=this.soft.get(k);if(v)this.so.value[i].copy(v);});}
-  dispose(){this.dead=true;gone(this);for(const m of this.own){m.geometry.dispose();m.material.dispose();}this.own=[];}
+  dispose(){this.dead=true;gone(this);for(const m of this.own){m.geometry.dispose();for(const q of [m.material].flat())q.dispose();}this.own=[];}
 }
 // people sculpted by hand (A.R.A., A.T.L.A.S.): their own points and their own skin, on the same body as everybody
 export const PEOPLE={ara:{sex:'f'},atlas:{sex:'f'}};
