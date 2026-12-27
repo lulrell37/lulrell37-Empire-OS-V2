@@ -80,8 +80,10 @@ export function* bodyG(H,X){const C=yield* baseG(H);const {S,lev,ring}=C,F=yield
 const UPN=24,topOf=C=>C.hip+(C.sho-C.hip)*.235;
 function upOf(C,X){const {S}=C,top=topOf(C),a=new Float64Array(UPN),b=new Float64Array(UPN),c=new Float64Array(UPN),d=new Float64Array(UPN);for(const i of C.trunk){const y=S[i*3+1]-top,x=S[i*3],z=S[i*3+2];if(y<-.03||y>.20||z>0)continue;const k=Math.floor((Math.atan2(x,z)/Math.PI+1)/2*UPN)%UPN,e=S[i*3+2]-X[i*3+2];if(y<.015){a[k]+=e;b[k]++;}else if(y>.10){c[k]+=e;d[k]++;}}
   let o=new Float32Array(UPN),any=0;for(let k=0;k<UPN;k++)if(b[k]&&d[k]){o[k]=UPMAX*sm(.02,.12,a[k]/b[k]-c[k]/d[k]);if(o[k])any=1;}if(!any)return null;for(let r=0;r<3;r++){const q=o.slice();for(let k=0;k<UPN;k++)o[k]=Math.max(r<1?q[k]:0,(q[(k+UPN-1)%UPN]+2*q[k]+q[(k+1)%UPN])/4);}return o;}
-const upAt=(U,x,z)=>{const a=(Math.atan2(x,z)/Math.PI+1)/2*UPN-.5,k=(Math.floor(a)+UPN)%UPN,u=a-Math.floor(a);return U[k]*(1-u)+U[(k+1)%UPN]*u;};
+export const upAt=(U,x,z)=>{const a=(Math.atan2(x,z)/Math.PI+1)/2*UPN-.5,k=(Math.floor(a)+UPN)%UPN,u=a-Math.floor(a);return U[k]*(1-u)+U[(k+1)%UPN]*u;};
 const UPMAX=.075;
+// the same for what is cut out of the skin itself (leggings, fitted shorts): how far up the back the cut goes
+export function* raised(H,X){const o=upOf(yield* baseG(H),X);if(!o)return o;/* a little further round to the hips, where a hair-thin cut has no waistband to hide the skin */for(let r=0;r<2;r++){const q=o.slice();for(let k=0;k<UPN;k++)o[k]=Math.max(q[k],.8*Math.max(q[(k+UPN-1)%UPN],q[(k+1)%UPN]));}return o;}
 // the same trousers with their upper back drawn up that far
 function drawnUp(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),P=K.P.slice(),I=K.I.slice(),B=K.B.slice(),lo=top-.16;let any=0;for(let i=0;i<n;i++){const t=(P[i*3+1]-lo)/.16;if(t<=0||K.far[i]>.5)continue;const u=upAt(Y.up,P[i*3],P[i*3+2])*Math.min(1.1,t)*Math.min(1,t);if(u<5e-4)continue;any=1;P[i*3+1]+=u;const x=P[i*3]-(K.P[i*3]-foot(E,I,B,i,0)),y=P[i*3+1]-(K.P[i*3+1]-foot(E,I,B,i,1)),z=P[i*3+2]-(K.P[i*3+2]-foot(E,I,B,i,2)),v=walk(C,E,I[i*3],x,y,z),o=onFaces(C,E,v,x,y,z),q=[0,0,0],m=[0,0,0];
     for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let j=0;j<3;j++)for(let k=0;k<3;k++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1;for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*K.h[i]+K.off[i*3+k];}

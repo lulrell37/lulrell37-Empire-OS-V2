@@ -7,7 +7,7 @@ import {fetchBuf,url} from './stream.js';
 import {readShapes} from './shapeKit.js';
 import {HumanMesh,readBin,readWear,NB,all} from './humanMesh.js';
 import {SoftBody} from './softBody.js';
-import {hiddenBelow,without,overEdge,bindG,bodyG,layG,clearG,once as shared} from './clothFit.js';
+import {raised,upAt,hiddenBelow,without,overEdge,bindG,bodyG,layG,clearG,once as shared} from './clothFit.js';
 import {splitWear,laySplit,normalsOf,spread,spreadBones} from './wearSmooth.js';
 import {ownParts,layOwn,layOwnG} from './ownWear.js';
 import {STYLES,isStrand,hairMesh,strandMaterial} from './strands.js';import {hairFor} from './hairFor.js';
@@ -106,16 +106,16 @@ diffuseColor.rgb=mix(ir,wh,smoothstep(.365,.42,r));diffuseColor.rgb*=mix(1.,.52,
 const CUT={briefs:0,bra:1,tank:2,leggings:3,shorts:4,socks:5};
 function clothMaterial(kind,o,M,soft){const U={uKind:{value:CUT[kind]},uCol:{value:new THREE.Color(o.color||'#1b1b1e')},uHip:{value:M.hip},uCr:{value:M.crotch},uWa:{value:M.waist},uCh:{value:M.chest},uSh:{value:M.shoulder},uKn:{value:M.knee},uAn:{value:M.ankle},uF:{value:M.f}};
   const m=new THREE.MeshPhysicalMaterial({roughness:.82,metalness:0,side:THREE.FrontSide,sheen:.35,sheenRoughness:.6,sheenColor:new THREE.Color(o.color||'#1b1b1e').lerp(new THREE.Color('#fff'),.25)});m.name='cloth-'+kind;m.userData.U=U;
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);softly(s,soft);s.vertexShader='attribute vec3 aRest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aRest;');
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);softly(s,soft);const up=kind==='leggings'||kind==='shorts';s.vertexShader='attribute vec3 aRest;varying vec3 vR;varying float vUp;'+(up?'attribute float aUp;':'')+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aRest;vUp='+(up?'aUp':'0.')+';');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vR;uniform vec3 uCol;uniform float uKind,uHip,uCr,uWa,uCh,uSh,uKn,uAn,uF;
+varying vec3 vR;varying float vUp;uniform vec3 uCol;uniform float uKind,uHip,uCr,uWa,uCh,uSh,uKn,uAn,uF;
 float cutd(){float x=abs(vR.x),y=vR.y,z=vR.z,arm=x-.27;float d;
  if(uKind<.5)d=max(y-(uHip+.055),mix(uCr-.10,uCr-.012+max(0.,x-.03)*mix(1.05,.55,step(0.,-z)),uF)-y);
  else if(uKind<1.5){float xn=min(x,.104),neck=uCh+.035+xn*xn*3.-max(0.,x-.104)*1.7;float strap=abs(x-.083)-.021;d=max(uCh-.105-y,min(y-neck-.03,max(strap,y-uSh-.2)));d=max(d,min(x-(.135+max(0.,uCh+.05-y)*.9),strap));}
  else if(uKind<2.5){float hole=min(y-(uCh+.055+x*x*5.),.060-x),armh=x-(.122+max(0.,uCh+.075-y)*.55+max(0.,uCh-.02-y)*3.);d=max(uHip-.02-y,max(hole,armh));}
- else if(uKind<3.5)d=max(y-(uWa+.01),uAn+.03-y);else if(uKind<4.5)d=max(y-(uWa+.0),uCr-.17-y);else d=y-(uAn+.07);
+ else if(uKind<3.5)d=max(y-(uWa+.01+vUp),uAn+.03-y);else if(uKind<4.5)d=max(y-(uWa+vUp),uCr-.17-y);else d=y-(uAn+.07);
  if(uKind>.5&&uKind<2.5)d=max(d,x-.30);else if(uKind<4.5)d=max(d,step(.36,x)*step(uCr-.35,y)*1.);return d;}`).replace('#include <map_fragment>',`float cd=cutd();if(cd>0.)discard;float hem=smoothstep(-.012,-.0105,cd);vec2 wv=vec2(vR.x+vR.z,vR.y)*2600.;float kn=.5+.5*sin(wv.x)*sin(wv.y);diffuseColor.rgb=uCol*(.82+.26*kn)*mix(1.,.74,hem*step(-.0115,cd)*(1.-smoothstep(-.0105,-.0085,cd)))*mix(1.,1.12,smoothstep(-.010,-.004,cd));`);
-    };m.customProgramCacheKey=()=>'skincloth5'+(soft?'s':'');return m;}
+    };m.customProgramCacheKey=()=>'skincloth6'+(kind==='leggings'||kind==='shorts'?'u':'')+(soft?'s':'');return m;}
 
 // ---- what cloth does on a body (2026-12-26): folds that drag from the armpits, gather where a top meets the waist and stack above the hem of a trouser leg, hollows a little darker,
 // and no cloth brighter than cloth is (white cotton gives back about two thirds of the light: any more and it glowed in the sun)
@@ -258,8 +258,8 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
   layer(k,o){const lv=this.H.level(this.L),p=lv.body,g=new THREE.BufferGeometry(),s=this.body.geometry;for(const a of ['uv','aRest','skinIndex','skinWeight',...(this.so?['aSoft']:[])])g.setAttribute(a,s.attributes[a]);g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p.P.length*3),3));g.setAttribute('normal',s.attributes.normal);const kind=o.id.slice(1),M=this.marks(),rest=s.attributes.aRest.array;
     // only the part of the body it can cover (nothing cut for the trunk is ever drawn on an arm)
     let limb=null;if(/bra|tank|briefs/.test(kind)){const arm=this.H.order.map(n=>/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n));limb=new Float32Array(p.P.length);for(let i=0;i<limb.length;i++)for(let q=0;q<4;q++)if(arm[p.I[i*4+q]])limb[i]+=p.W[i*4+q];}
-    const y0={briefs:M.crotch-.16,bra:M.chest-.16,tank:M.hip-.08,leggings:-1,shorts:M.crotch-.24,socks:-1}[kind],y1={briefs:M.hip+.12,bra:M.shoulder+.12,tank:M.shoulder+.12,leggings:M.waist+.06,shorts:M.waist+.06,socks:M.ankle+.12}[kind],T=p.T,o2=[];for(let i=0;i<T.length;i+=3){const y=rest[T[i]*3+1];if(y>y0&&y<y1&&!(limb&&limb[T[i]]>.55&&limb[T[i+1]]>.55&&limb[T[i+2]]>.55))o2.push(T[i],T[i+1],T[i+2]);}g.setIndex(o2);
-    const m=this.add(g,clothMaterial(kind,o,M,this.so),'clothes_'+kind);return{id:o.id,m,layer:true,off:{briefs:.0016,bra:.0018,tank:.0032,leggings:.0014,shorts:.003,socks:.0014}[kind]};}
+    const y0={briefs:M.crotch-.16,bra:M.chest-.16,tank:M.hip-.08,leggings:-1,shorts:M.crotch-.24,socks:-1}[kind],y1={briefs:M.hip+.12,bra:M.shoulder+.12,tank:M.shoulder+.12,leggings:M.waist+.15,shorts:M.waist+.15,socks:M.ankle+.12}[kind],T=p.T,o2=[];for(let i=0;i<T.length;i+=3){const y=rest[T[i]*3+1];if(y>y0&&y<y1&&!(limb&&limb[T[i]]>.55&&limb[T[i+1]]>.55&&limb[T[i+2]]>.55))o2.push(T[i],T[i+1],T[i+2]);}g.setIndex(o2);
+    const cut=kind==='leggings'||kind==='shorts';if(cut)g.setAttribute('aUp',new THREE.BufferAttribute(new Float32Array(p.P.length),1));const m=this.add(g,clothMaterial(kind,o,M,this.so),'clothes_'+kind);return{id:o.id,m,layer:true,cut,off:{briefs:.0016,bra:.0018,tank:.0032,leggings:.0014,shorts:.003,socks:.0014}[kind]};}
   async garment(k,o){const L=(await wearList()).find(q=>q.id===o.id);if(!L)return null;const [w,t,n]=await Promise.all([garment(o.id),tex(`wear/${o.id}.${L.ext||'png'}`,true),L.n?tex(`wear/${o.id}_n.jpg`):null]);const easy=this.gentle;if(easy)await pace();const g=new THREE.BufferGeometry();
     // close up, a coarse piece is cut finer once or twice
     const sub=[];if(this.L&&!o.hair&&!w.scale.box){let q=w,nP=w.I.length/3;w._sub=w._sub||(()=>{const l=[];while(q.T.length/3<(l.length?5200:14000)&&l.length<2){q=splitWear(q.S,q.U,q.T,nP);nP=q.nP;l.push(q);}return l;})();sub.push(...w._sub);}const fin=sub.length?sub[sub.length-1]:w,c=fin.S.length,c0=w.S.length;g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(c*3),3));g.setAttribute('uv',new THREE.BufferAttribute(fin.U,2));g.setIndex(new THREE.BufferAttribute(fin.T,1));if(easy)await pace();const fits=!o.hair&&!w.scale.box,K=fits?easy?await slow(bindG(this.H,o.id,w,k)):all(bindG(this.H,o.id,w,k)):null,mix=K?Array.from({length:K.n},(_,i)=>[0,1,2,3,4,5].map(q=>[K.WI[i*6+q],K.WK[i*6+q]])):this.H.wearMix(w);const b=easy?await slow(this.H.bones4G(mix)):this.H.bones4(mix);if(easy)await pace();if(easy&&!o.hair&&!w.scale.box)await slow(this.nearestG(o.id,w));let I=new Uint16Array(c0*4),W=new Float32Array(c0*4);for(let i=0;i<c0;i++)for(let q=0;q<4;q++){I[i*4+q]=b.I[w.S[i]*4+q];W[i*4+q]=b.W[w.S[i]*4+q];}for(const L of sub){const e=spreadBones(I,W,L.pair);I=e.I;W=e.W;}g.setAttribute('skinIndex',new THREE.BufferAttribute(I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(W,4));
@@ -275,7 +275,7 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
   // this body as its clothes see it (clothFit.js), worked out once a shape
   *formG(){const X=this.X;if(!this._form||this._form.X!==X){this._form=new Map();this._form.X=X;}return yield* shared(this._form,'y',()=>bodyG(this.H,X));}
   fit(w){return all(this.fitG(w));}
-  *fitG(w){const g=w.m.geometry,a=g.attributes.position.array;if(w.layer){const p=this.body.geometry.attributes.position.array,n=this.body.geometry.attributes.normal.array;for(let i=0;i<a.length;i++)a[i]=p[i]+n[i]*w.off;}
+  *fitG(w){const g=w.m.geometry,a=g.attributes.position.array;if(w.layer){const p=this.body.geometry.attributes.position.array,n=this.body.geometry.attributes.normal.array;for(let i=0;i<a.length;i++)a[i]=p[i]+n[i]*w.off;if(w.cut){const u=yield* raised(this.H,this.X),r=g.attributes.aRest.array,b=g.attributes.aUp;for(let i=0;i<b.count;i++)b.array[i]=u&&r[i*3+2]<.06?upAt(u,r[i*3],r[i*3+2]):0;b.needsUpdate=true;}}
     else{const K=w.K,P0=K?yield* layG(K,yield* this.formG()):this.H.wear(w.w,this.X);yield;const P=this.H.carry(P0,this.po.m,K?K.WI:w.WI,K?K.WK:w.WK,K?6:3),S=w.w.S;yield;
       let F=P,sS=S,sT=w.w.T;for(const L of w.sub||[]){yield;F=laySplit(F,normalsOf(F,sS,sT),L);sS=L.S;sT=L.T;}yield;
       // nothing of him comes through: a point under the skin, or too close to it, is lifted off it
