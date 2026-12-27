@@ -11,6 +11,18 @@ may have done its merges in a worktree of its own (`.claude/worktrees/…`); bri
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 
+## NEXT STEP / WHERE I AM (saved 2026-12-27, 3:55 PM ET / 20:55 UTC; the newest block, start here)
+Nothing of tonight's work is live yet. Live is still `a/444bf10508238871.js`. Branch `game/city-next`, not pushed to GitHub. He said: publish and push when everything passes.
+**Done:** each Create a Sim slider moves only its own part; Sim stands still in a regular pose; group renamed Butt (name only); clothes refitted on all bodies (583 combinations measured) and at the far ends of the chest and butt sliders.
+**In line to run (through `./one.sh`):** `test-family.mjs` (simple "make a Sim from another Sim": first 6 checks PASS, then it goes on; log `out/fam.log`, pictures `out/famshot`) and `out/redo.sh` (chest and butt slider pictures in the game's light, log `out/redo.log`).
+**Next, in this order:**
+1. Family page: look at the pictures, fix, all PASS, grade.
+2. `out/steps_chest.jpg` / `out/steps_butt.jpg`: look, fix, then replace "Chest slider / Butt slider - smallest to biggest" in Drive > Claude code. Then armpit slits on Very heavy, walking pose, speed while dragging; rerun test-sim-look, test-slider-zones, test-studio-still (`LOOK3_DIR=$PWD/out/prof`). `test-shape-kit` has 5 known fails (thigh pull, m big, m both, f both inside out, waist up): sort out or tell him.
+3. Helper A (animations: getting in and out of vehicles, breaking in; `src/boarding.js`, `test-boarding.mjs`) and helper B (other characters get only the basics, no insides on the street, half the full-detail distance, facing-first loading; `test-switch.mjs`, `test-insides.mjs`). Uncommitted src files that are not clothes / Sim files are THEIRS. When they finish: look at pictures myself, grade, tell him.
+4. Settle test-trail-game, test-fronts (count outdated), test-traffic (alone), test-mods-game; smoothness test in the game; ALL checks on a new full build (`node build.mjs`, needs the new `assets/sim/shapes.bin`).
+5. Publish: `KEEP_OLD=1 bash server/scripts/publish-city.sh --no-build` from the repo root, confirm the hash is live, push to main, tell him to close and reopen.
+**Waiting on him:** Tall 2.28 m / Petite 1.34 m heights (change or leave?); a spare computer for J.A.R.V.I.S. (parked plan, Drive note); car radio and street sound stay off until he has heard samples.
+
 ## Clothes, where it stands (2026-12-27, late)
 - `src/clothFit.js` does the fit; all 583 (piece x body) measured with `fit-draw.mjs`, skin through nearly 0. Seat keeps its shape under jackets/tees (`back` in `layG`), hems hang straight in front, long hems rest on the floor, shorts whole on big bodies. CREASES STAY AS THEY ARE (his words).
 - He asked why the "after" bodies look smaller: body data is the same; old clothes puffed out. True before/after: `OLD=<earlier human.js>` in `fit-look.mjs`. Size line-up pictures (`out/lad2.py`) are in his Drive.
