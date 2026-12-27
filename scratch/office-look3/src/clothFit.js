@@ -88,10 +88,25 @@ function drawnUp(K,Y){const {C}=K,{S,E,N}=C,{n}=K,top=topOf(C),P=K.P.slice(),I=K
   if(!any)return K;const D=[];for(const i of C.trunk){const y=S[i*3+1]-top;if(S[i*3+2]<0&&y>-.04&&y<upAt(Y.up,S[i*3],S[i*3+2])-.024)D.push(i);}return Object.assign(Object.create(K),{P,I,B,more:D});}
 const foot=(E,I,B,i,k)=>E[I[i*3]*3+k]*B[i*3]+E[I[i*3+1]*3+k]*B[i*3+1]+E[I[i*3+2]*3+k]*B[i*3+2];
 
+// a top in several pieces: the big one and the small ones sewn on. A hem band that zigzags is laid straight (in P itself) and the big piece's raw edge tucked behind it
+function* loosePieces(w,n,P){const own=Int32Array.from({length:n},(_,i)=>i),f=i=>{while(own[i]!==i)i=own[i]=own[own[i]];return i;};for(let i=0;i<w.T.length;i+=3)for(let k=1;k<3;k++)own[f(w.S[w.T[i]])]=f(w.S[w.T[i+k]]);const c=new Map();for(let i=0;i<n;i++){const o=f(i);if(!c.has(o))c.set(o,[]);c.get(o).push(i);}const L=[...c.values()].filter(q=>q.length>2).sort((a,b)=>b.length-a.length);if(L.length<2)return null;yield;
+  const big=L[0],small=L.slice(1).flat(),y=i=>P[i*3+1],an=i=>Math.atan2(P[i*3],P[i*3+2]),gap=(a,b)=>{const g=Math.abs(a-b);return g>Math.PI?2*Math.PI-g:g;};let lo=9;for(const i of small)lo=Math.min(lo,y(i));
+  for(const b of L.slice(1)){if(b.length<100||Math.max(...b.map(y))>lo+.09)continue;const a=b.map(an),R=i=>Math.hypot(P[i*3],P[i*3+2]),r0=b.map(R),y0=b.map(y);yield;
+    const mn=a.map(t=>{let m=9;a.forEach((q,k)=>{if(gap(q,t)<.1)m=Math.min(m,y0[k]);});return m;}),mx=a.map(t=>{let m=-9;a.forEach((q,k)=>{if(gap(q,t)<.1)m=Math.max(m,y0[k]);});return m;});yield;
+    let s=0,cs=0;mn.forEach((m,k)=>{s+=m;cs+=m*Math.cos(a[k]);});const base=s/b.length,cc=mn.reduce((q,m,k)=>q+(m-base)*Math.cos(a[k]),0)/b.length*2,low=t=>base+cc*Math.cos(t);void cs;
+    // the edge of the big piece: up behind the band
+    const near=big.filter(i=>y(i)<base+.16&&Math.abs(P[i*3])<.27),na=near.map(an),ny=near.map(y),dy=near.map((i,k)=>{let m=0,q=0;for(let u=0;u<36;u++){const t=u/36*2*Math.PI-Math.PI,g=gap(t,na[k]);if(g>.5)continue;let l=9;for(let e=0;e<near.length;e++)if(gap(na[e],t)<.1&&ny[e]<l)l=ny[e];if(l>8)continue;const v=Math.exp(-g*g/.006);m+=v;q+=v*(low(t)+.011-l);}return m?q/m:0;});
+    near.forEach((i,k)=>{P[i*3+1]=Math.max(low(na[k])+.011,ny[k]+dy[k]*(1-sm(base+.03,base+.16,ny[k])));});yield;
+    // the band: straight, one height, as far out as the shirt is there
+    const rm=a.map(t=>{let m=0,q=0;near.forEach((i,k)=>{if(y(i)>base+.05)return;const g=gap(na[k],t);if(g>.4)return;const v=Math.exp(-g*g/.008);m+=v;q+=v*R(i);});return m?q/m:0;}),rb=a.map(t=>{let m=0,q=0;a.forEach((u,k)=>{const g=gap(u,t);if(g>.4)return;const v=Math.exp(-g*g/.002);m+=v;q+=v*r0[k];});return q/m;});
+    b.forEach((i,k)=>{const t=cl((y0[k]-mn[k])/Math.max(.01,mx[k]-mn[k]),0,1);P[i*3+1]=low(a[k])+t*.026;const r=(rm[k]||rb[k])+.0055+cl(r0[k]-rb[k],-.002,.003);P[i*3]=Math.sin(a[k])*r;P[i*3+2]=Math.cos(a[k])*r;});}
+  return {big,small,Q:P.slice()};}
+
 // a garment on the plain body: where each point sits on the form, how far off it, and what skin it covers. Once a garment, a sex.
 export function* bindG(H,id,w,kind){const C=yield* baseG(H);return yield* once(C.binds,id+kind,()=>makeBind(H,C,id,w,kind));}
 function* makeBind(H,C,id,w,kind){const {S,E,N,ring}=C,P=H.wear(w,S),n=P.length/3,c=.03,G=new Map(),kk=(a,b,d)=>a*4194304+b*2048+d,f=v=>Math.floor(v/c)+512;for(let i=0;i<NB;i++){const k=kk(f(E[i*3]),f(E[i*3+1]),f(E[i*3+2]));let a=G.get(k);if(!a)G.set(k,a=[]);a.push(i);}yield;
   const nearest=(x,y,z,far=.36)=>{let m=1e9,o=-1;const a=f(x),b=f(y),d=f(z);for(let r=0;r<=Math.ceil(far/c);r++){if(o>=0&&(r-1)*c>Math.sqrt(m))break;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){if(Math.max(Math.abs(i),Math.abs(j),Math.abs(k))!==r)continue;const l=G.get(kk(a+i,b+j,d+k));if(l)for(const v of l){const q=(E[v*3]-x)**2+(E[v*3+1]-y)**2+(E[v*3+2]-z)**2;if(q<m){m=q;o=v;}}}}return o;};
+  const sew=kind==='top'?yield* loosePieces(w,n,P):null;
   const A=yield* ringOf(w.T,w.S,n),I=new Int32Array(n*3),B=new Float32Array(n*3),h=new Float32Array(n),off=new Float32Array(n*3),far=new Float32Array(n);
   const put=(i,keep)=>{const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=nearest(x,y,z);const o=onFaces(C,E,v<0?0:v,x,y,z);let q=[0,0,0],m=[0,0,0];for(let k=0;k<3;k++){I[i*3+k]=o[1+k];B[i*3+k]=o[4+k];}for(let k=0;k<3;k++)for(let j=0;j<3;j++){q[k]+=E[I[i*3+j]*3+k]*B[i*3+j];m[k]+=N[I[i*3+j]*3+k]*B[i*3+j];}const l=Math.hypot(...m)||1,r=[x-q[0],y-q[1],z-q[2]];const d=(r[0]*m[0]+r[1]*m[1]+r[2]*m[2])/l;if(keep===undefined){h[i]=d;for(let k=0;k<3;k++)off[i*3+k]=r[k]-m[k]/l*d;far[i]=sm(.045,.10,Math.hypot(...r));}else for(let k=0;k<3;k++)P[i*3+k]=q[k]+m[k]/l*h[i]+off[i*3+k];};
   for(let i=0;i<n;i++){if(i%150===149)yield;put(i);}
@@ -123,7 +138,9 @@ function* makeBind(H,C,id,w,kind){const {S,E,N,ring}=C,P=H.wear(w,S),n=P.length/
   const bits=[],leg=new Uint8Array(n),seen=new Uint8Array(n);for(let i=0;i<n;i++){if(seen[i])continue;const g=[i];seen[i]=1;for(let q=0;q<g.length;q++)for(const j of A[g[q]])if(!seen[j]){seen[j]=1;g.push(j);}const a=[9,9,9],b=[-9,-9,-9];for(const v of g)for(let k=0;k<3;k++){a[k]=Math.min(a[k],P[v*3+k]);b[k]=Math.max(b[k],P[v*3+k]);}if(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])<.06)bits.push(g);if(kind==='bottom'||!skirt&&a[1]<C.crotch-.25)for(const v of g)leg[v]=1;}
   // it bends as the skin under it does; loose cloth as its maker had it
   const WI=new Uint16Array(n*6),WK=new Float32Array(n*6);for(let i=0;i<n;i++)for(let k=0;k<3;k++){WI[i*6+k]=I[i*3+k];WK[i*6+k]=B[i*3+k]*(1-far[i]);WI[i*6+3+k]=w.I[i*3+k];WK[i*6+3+k]=Math.max(0,w.W[i*3+k])*far[i];}
-  const K0={T:Uint32Array.from(w.T,v=>w.S[v]),leg,C,id,kind,n,over,bits,P,A,I,B,h,off,far,wide,skirt,D:Uint16Array.from(D),WI,WK};return K0;}
+  // small loose pieces of a top (a hem band, a collar, a button) are sewn to the big one: they go where it goes
+  let sewn=null;if(sew){const {big,small,Q}=sew;sewn=[];for(const [c,i] of small.entries()){if(c%50===49)yield;const l=big.map(j=>[j,Math.hypot(Q[i*3]-Q[j*3],Q[i*3+1]-Q[j*3+1],Q[i*3+2]-Q[j*3+2])]).sort((a,b)=>a[1]-b[1]).slice(0,4);if(l[0][1]>.03)continue;const t=l.map(([j,d])=>[j,1/(d+.004)]),q=t.reduce((a,b)=>a+b[1],0),m=[0,0,0];for(const e of t){e[1]/=q;for(let k=0;k<3;k++)m[k]+=Q[e[0]*3+k]*e[1];}sewn.push([i,t,Q[i*3]-m[0],Q[i*3+1]-m[1],Q[i*3+2]-m[2]]);}}
+  const K0={T:Uint32Array.from(w.T,v=>w.S[v]),leg,C,id,kind,n,over,bits,P,A,I,B,h,off,far,wide,skirt,D:Uint16Array.from(D),WI,WK,sewn};return K0;}
 function* ringOf(T,S,n){const o=Array.from({length:n},()=>new Set());for(let i=0;i<T.length;i+=3){if(i%6000===0)yield;const t=[S[T[i]],S[T[i+1]],S[T[i+2]]];for(let k=0;k<3;k++)if(t[k]!==t[(k+1)%3])o[t[k]].add(t[(k+1)%3]),o[t[(k+1)%3]].add(t[k]);}return o.map(v=>Int32Array.from(v));}
 
 // along a cut edge a point's neighbours are the two on that edge, so a hem keeps its line
@@ -163,6 +180,7 @@ export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);c
   for(const g of K.bits){let b=-1,m=0;for(const i of g){const d=(P[i*3]-T0[i*3])**2+(P[i*3+1]-T0[i*3+1])**2+(P[i*3+2]-T0[i*3+2])**2;if(d>m){m=d;b=i;}}if(b<0)continue;const d=[0,1,2].map(k=>P[b*3+k]-T0[b*3+k]);for(const i of g)for(let k=0;k<3;k++)P[i*3+k]=T0[i*3+k]+d[k];}
   // a long hem rests on the floor, never in it: the last hand's width is taken up evenly
   let fl=9,lw=9;for(let i=0;i<NB;i++)fl=Math.min(fl,X[i*3+1]);for(let i=0;i<n;i++)lw=Math.min(lw,P[i*3+1]);fl+=.014;if(lw<fl)for(let i=0;i<n;i++){const y=P[i*3+1],t=fl+.30;if(y<t)P[i*3+1]=fl+(y-lw)/(t-lw)*(t-fl);}
+  if(K.sewn)for(const [i,t,...d] of K.sewn){for(let k=0;k<3;k++){let m=d[k];for(const [j,q] of t)m+=P[j*3+k]*q;P[i*3+k]=m;}at[i]=at[t[0][0]];gr[i]=Math.min(gr[i],.5);if(ov)ov[i]=ov[t[0][0]];}
   P.at=at;P.gr=gr;P.ov=ov;P.more=K.more||null;return P;}
 // a skirt falls from the widest place above it; it never tucks back in under the seat or the belly
 function hang(K,Y,P){const C=Y.C,{n}=K,m=32,rows=60,y1=C.hip+.10;let y0=9;for(let i=0;i<n;i++)y0=Math.min(y0,K.P[i*3+1]);const dy=(y1-y0)/rows;if(dy<=0)return;const G=new Float32Array((rows+1)*m),R=i=>Math.hypot(P[i*3],P[i*3+2])-Math.hypot(K.P[i*3],K.P[i*3+2]),pos=i=>[cl((y1-K.P[i*3+1])/dy,0,rows),(Math.atan2(K.P[i*3],K.P[i*3+2])/Math.PI+1)/2*m];
@@ -179,4 +197,10 @@ export function hiddenBelow(at,F,Y){const {ring:R,arm}=Y.C;let o=new Uint8Array(
   const low=new Float32Array(BINS).fill(9),l2=low.slice();for(let i=0;i<at.length;i++){if(arm[at[i]]>.3)continue;const b=binOf(F[i*3],F[i*3+2]);low[b]=Math.min(low[b],F[i*3+1]);}
   for(let b=0;b<BINS;b++){const q=[-2,-1,0,1,2].map(k=>low[(b+k+BINS)%BINS]).filter(y=>y<9);l2[b]=q.length?Math.max(...q)+.025:9;}return {o,low:l2};}
 export function without(F,S,T,at,D){const h=new Uint8Array(at.length),o=[];for(let i=0;i<at.length;i++)h[i]=D.o[at[i]]&&F[i*3+1]>D.low[binOf(F[i*3],F[i*3+2])]?1:0;for(let i=0;i<T.length;i+=3)if(!(h[S[T[i]]]&&h[S[T[i+1]]]&&h[S[T[i+2]]]))o.push(T[i],T[i+1],T[i+2]);return o;}
+// a shirt's edge clears what is worn under it: where a waistband or a skirt stands further out than the hem, the hem is eased out over it, evenly round. Gives the moved points, or null if it clears already
+export function overEdge(TF,tat,BF,D,Y){const {arm}=Y.C,M=96,HB=16,DY=.01,ang=(x,z)=>(Math.atan2(x,z)/Math.PI+1)/2*M,rb=new Float32Array(M*HB),need=new Float32Array(M),lowOf=(x,z)=>D.low[binOf(x,z)]-.025;
+  for(let i=0;i<BF.length;i+=3){const x=BF[i],z=BF[i+2],h=Math.floor((BF[i+1]-lowOf(x,z)+.05)/DY);if(h<0||h>=HB)continue;const k=Math.floor(ang(x,z))%M,r=Math.hypot(x,z);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const v=h+b;if(v<0||v>=HB)continue;const q=((k+a+M)%M)*HB+v;if(r>rb[q])rb[q]=r;}}
+  let any=0;const near=i=>arm[tat[i/3]]<=.3;for(let i=0;i<TF.length;i+=3){if(!near(i))continue;const x=TF[i],z=TF[i+2],y=TF[i+1]-lowOf(x,z);if(y>.045||y<-.05)continue;const h=Math.floor((y+.05)/DY),k=Math.floor(ang(x,z))%M,d=rb[k*HB+h]+.004-Math.hypot(x,z);if(d>0&&d<.03){any=1;if(d>need[k])need[k]=d;}}
+  if(!any)return null;let q=need;for(let r=0;r<3;r++){const n=q.slice();for(let k=0;k<M;k++)n[k]=Math.max(need[k],(q[(k+1)%M]+q[k]*2+q[(k+M-1)%M])/4);q=n;}
+  const o=Float32Array.from(TF);for(let i=0;i<TF.length;i+=3){if(!near(i))continue;const x=TF[i],z=TF[i+2],y=TF[i+1]-lowOf(x,z),f=1-sm(.045,.10,y);if(f<=0)continue;const u=ang(x,z)-.5,k=Math.floor(u),t=u-k,p=(q[(k+M)%M]*(1-t)+q[(k+1)%M]*t)*f,l=Math.hypot(x,z)||1;o[i]+=x/l*p;o[i+2]+=z/l*p;}return o;}
 export const clear=(...a)=>all(clearG(...a)),lay=(...a)=>all(layG(...a)),bind=(...a)=>all(bindG(...a)),bodyOf=(...a)=>all(bodyG(...a));

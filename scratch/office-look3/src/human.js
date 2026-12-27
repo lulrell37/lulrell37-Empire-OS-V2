@@ -7,7 +7,7 @@ import {fetchBuf,url} from './stream.js';
 import {readShapes} from './shapeKit.js';
 import {HumanMesh,readBin,readWear,NB,all} from './humanMesh.js';
 import {SoftBody} from './softBody.js';
-import {hiddenBelow,without,bindG,bodyG,layG,clearG,once as shared} from './clothFit.js';
+import {hiddenBelow,without,overEdge,bindG,bodyG,layG,clearG,once as shared} from './clothFit.js';
 import {splitWear,laySplit,normalsOf,spread,spreadBones} from './wearSmooth.js';
 import {ownParts,layOwn,layOwnG} from './ownWear.js';
 import {STYLES,isStrand,hairMesh,strandMaterial} from './strands.js';import {hairFor} from './hairFor.js';
@@ -288,7 +288,8 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
   hide(){return all(this.hideG());}
   *hideG(){this.arm.position.y=this.worn.shoes&&this.worn.shoes.id==='sneakers'?.0195:this.mine&&this.mine.outfit?this.mine.sole:0;const D=new Set(this.covered||this.mine&&this.mine.covered||[]);if(!this.covered)for(const k in this.worn)if(this.worn[k].w&&k!=='hair'){const w=this.worn[k];if(!w.K){for(const v of w.w.D)D.add(v);continue;}const at=(yield* this.formG()).from,on=w.K.on||(w.K.on=(()=>{const o=new Uint8Array(NB);for(const v of w.K.D)o[v]=1;return o;})());const up=w.more&&new Set(w.more);for(let i=0;i<NB;i++)if(on[at[i]]||up&&up.has(at[i]))D.add(i);}const lv=this.H.level(this.L),Q=this.H.A.quads;for(const [p,m] of [[lv.body,this.body],[lv.head,this.head]]){if(!D.size){m.geometry.setIndex(new THREE.BufferAttribute(p.T,1));continue;}const o=[];for(let f=0;f<p.F.length;f++){if(f%3000===0)yield;const q=p.F[f]*4;if(D.has(Q[q])&&D.has(Q[q+1])&&D.has(Q[q+2])&&D.has(Q[q+3]))continue;for(let k=0;k<6;k++)o.push(p.T[f*6+k]);}m.geometry.setIndex(o);}
     // trousers under a shirt are left out where the shirt is over them
-    {const b=this.worn.bottom,t=this.worn.top;if(b&&b.K&&b.fat){const g=b.m.geometry;if(t&&t.fat){yield;const Y=yield* this.formG(),[at,S,T,F]=b.fat;g.setIndex(without(F,S,T,at,hiddenBelow(t.fat[0],t.fat[3],Y)));b.cut=true;}else if(b.cut){g.setIndex(new THREE.BufferAttribute(b.fat[2],1));b.cut=false;}}}
+    {const b=this.worn.bottom,t=this.worn.top;if(b&&b.K&&b.fat){const g=b.m.geometry;if(t&&t.fat){yield;const Y=yield* this.formG(),[at,S,T,F]=b.fat;const D=hiddenBelow(t.fat[0],t.fat[3],Y);g.setIndex(without(F,S,T,at,D));b.cut=true;yield;
+        const O=overEdge(t.fat[3],t.fat[0],F,D,Y),q=t.m.geometry.attributes.position,s=t.fat[1],W=O||t.eased&&t.fat[3];if(W){for(let i=0;i<s.length;i++)for(let k=0;k<3;k++)q.array[i*3+k]=W[s[i]*3+k];q.needsUpdate=true;}t.eased=!!O;}else if(b.cut){g.setIndex(new THREE.BufferAttribute(b.fat[2],1));b.cut=false;}}}
     // underwear, socks and tights too: only where no garment is over them
     for(const k in this.worn){const w=this.worn[k];if(!w.layer)continue;const g=w.m.geometry,T=w.T||(w.T=Array.from(g.index.array));yield;if(!D.size){g.setIndex(T);continue;}const f=this.under(D),p=lv.body.P,o=[];for(let i=0;i<T.length;i+=3)if(!(f[p[T[i]]]&&f[p[T[i+1]]]&&f[p[T[i+2]]]))o.push(T[i],T[i+1],T[i+2]);g.setIndex(o);}
     for(const k in this.worn)if(this.worn[k].layer)this.worn[k].m.visible=!(k==='bra'||k==='under')||!D.size||!Object.keys(this.worn).some(q=>this.worn[q].w&&q!=='hair'&&q!=='shoes'&&(k==='bra'?/top|full|dress/:/bottom|full|dress/).test(q));}
