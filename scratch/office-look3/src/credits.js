@@ -1,7 +1,7 @@
 // The makers of the openly licensed models our cars started from (CC BY 4.0: use and change allowed, the maker named). Shown in the phone's
 // Settings › Credits. Written from tools/vehicles/real_specs.py; a new car adds its line here (test-credits.mjs fails without it).
 export const CAR_CREDITS=[
-  ["His first car","AndrewDeltoro",'ac20678eb5fc451a98de7ae6b42e66c7'],
+  ["Halcyon Supercar","AndrewDeltoro",'ac20678eb5fc451a98de7ae6b42e66c7'],
   ["Halden Kastell RS","stefrolland",'981462d1149b48628fc3d8d993a3f959'],
   ["Halden KR Evo","Lexyc16",'8fa21fe97a6042a2a09e0b09fd546b91'],
   ["Halden Neun T","Lexyc16",'de1ffd344c41481892511f7fd332c136'],
@@ -72,7 +72,22 @@ export const CAR_CREDITS=[
   ["The rabbit","Innovation Studio",'48caf8a64509421b9d8845e8b95bdac1'],
   ["The pigeon (public domain)","State Darwin Museum",'cc36e7c5445a4270b301f7ef938e671a'],
 ];
+// The makers of the clothes, off the MakeHuman community packs (CC BY 4.0 or public domain): who made which, by its name here.
+export const WEAR_CREDITS=[
+ ["MRT","Ankle boots, Flats, Bow flats, Flower flats, Tucked T-shirt, Bodice top, Lace-hem dress, Full-skirt dress, Camisole, Cut-out mini dress, Tiered maxi dress, Double-breasted suit, Skirt suit, Long-jacket suit, Ribbed sweater, Leopard flats, Halter dress, Halter midi dress, Evening gown, Harem pants, Keyhole dress, Keyhole tank, Navy suit, Charcoal suit, Strap flats, Shift dress, Heeled booties, Strapless ruffle dress, White dinner jacket, Bow-tie suit, Halter top, Dress pants, Long gloves, Gloves, Short gloves, Frill socks, Leg warmers, Long full skirt, Ball cap, Ruffle skirt"],
+ ["punkduck","Bandeau bikini top, High bikini bottom, Bikini top, Bikini bottom, Cocktail dress, Mini skirt, Mesh slip-ons, Evening gown with train, Heeled ankle boots, Knee boots, Cut-off shorts, Low-rise jeans, Halter romper, High-neck crop top, Denim skirt, Lace-up blouse, Classic jeans, High-collar dress, Off-shoulder top, Polka-dot skirt, Puff-sleeve top, Riding boots, Running shoes, Crop tank, Tie-front shirt, Cami, Sports bra, Visor, Swim cap, Tennis shoes, Tube dress, Bandeau, V-neck cami, Winter boots, Bathrobe"],
+ ["Mindfront","Long robe, Long cardigan, Lace sheath dress, Summer dress, Wedding dress, Pencil dress, Bodycon dress, Long-sleeve gown, Check sheath dress, One-piece swimsuit, Wide-brim hat, Beanie, Cable turtleneck, Cable sweater, Nordic sweater, Board shorts, Swim trunks, Stacked jeans, Work pants, Patrol cap, Earflap hat, Biker boots, Monk straps, Oxfords, Scoop tank"],
+ ["Elvaerwyn","Loose T-shirt, High-waist pants, Halter blouse, Wide-leg pants, Midi skirt, Hoodie, Bootcut jeans, Straight jeans, Flat cap, Slides, Shirt and tie, Button-down, Swim shorts, Sleeveless T-shirt, Slacks, Belted shorts, Column midi dress, Slouchy beanie, Top hat"],
+ ["culturalibre","Tall leather boots, Bowler hat, High-tops"],
+ ["Joel Palmius","Loose T-shirt, Knee socks, Crew socks"],
+ ["AEthelraed_Unraed","Pocket dress, Cloche"],
+ ["Namuhekam","Polo"],
+ ["OddoJ","Tube top"],
+ ["MTKnife","Pleated skirt"],
+ ["sonicteam998","A-line skirt"]
+];
 const by=()=>{const m=new Map();for(const c of CAR_CREDITS){if(!m.has(c[1]))m.set(c[1],[]);m.get(c[1]).push(c);}return m;};
 export const creditsHtml=()=>'<div class="note">Our cars, pets and wild animals are built over 3D models shared by these makers. Each was changed: the cars their name, badge, plate, wheels, lamps and trim; the animals their coat, feet and wings, and how they move. The birds and the rabbit began as scans from the Carnegie Museum of Natural History.</div>'+
   [...by()].map(([who,L])=>`<div class="row" style="display:block"><b>${who}</b><div class="note" style="margin:2px 0 0">${L.map(([n,,id])=>`<a href="https://sketchfab.com/3d-models/${id}" target="_blank" rel="noopener" style="color:inherit">${n}</a>`).join(' · ')}</div></div>`).join('')+
+  '<div class="note">The clothes are fitted to our own people from these makers\' work, most of it recoloured or reshaped:</div>'+WEAR_CREDITS.map(([who,L])=>`<div class="row" style="display:block"><b>${who}</b><div class="note" style="margin:2px 0 0">${L}</div></div>`).join('')+
   '<div class="note">Used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">Creative Commons Attribution 4.0</a>. The makers do not endorse this game.</div>';

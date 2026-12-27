@@ -18,7 +18,8 @@ const once=new Map(),get=(k,f)=>{if(!once.has(k)){const p=f();once.set(k,p);p.ca
 export const shapes=()=>get('shapes',async()=>readShapes(await fetchBuf(D+'shapes.bin')));
 export const mesh=sex=>get('mesh'+sex,async()=>{const [b,k,r]=await Promise.all([fetchBuf(D+`human_${sex}.bin`),shapes(),fetchBuf(D+'regions.bin')]);const B=readBin(b);k.waistLine(B.A.rest);const kit=Object.assign(Object.create(Object.getPrototypeOf(k)),k,{mid:null}),h=new HumanMesh(B,kit);h.sex=sex;h.reg=new Uint8Array(r);return h;});
 export const wearList=()=>get('wear',async()=>JSON.parse(new TextDecoder().decode(await fetchBuf(D+'wear.json'))));
-const garment=id=>get('g:'+id,async()=>readWear(await fetchBuf(D+`wear/${id}.bin`)));
+const FOOT_IN={flats:'ballet_flats',mesh_slip_on_shoes:'ballet_flats'};/* two shoes whose file does not say what of the foot is inside them */
+const garment=id=>get('g:'+id,async()=>{const w=readWear(await fetchBuf(D+`wear/${id}.bin`));if(FOOT_IN[id])w.D=(await garment(FOOT_IN[id])).D;return w;});
 const tex=(f,srgb)=>get('t:'+f,()=>simTex(D+f,srgb));
 // a picture's own average colour, where it isn't empty
 // the usual colour of a piece, taken only where this piece uses its picture (a shirt and trousers can share one)
