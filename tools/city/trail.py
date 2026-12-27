@@ -218,9 +218,10 @@ def tr_table():
 
 def tr_seat():
     M = F.Lazy(); P = log(M, (-.95, 0, .42), (.95, 0, .42), .17, 'logw', 6)
-    for v in P[0].data.vertices:                                      # its top sawn flat
-        w = P[0].matrix_basis @ v.co
-        if w.z > .47: w.z = .47; v.co = P[0].matrix_basis.inverted() @ w
+    for o in P:                                                       # its top sawn flat, the cut ends with it
+        for v in o.data.vertices:
+            w = o.matrix_basis @ v.co
+            if w.z > .47: w.z = .47; v.co = o.matrix_basis.inverted() @ w
     for q in (-1, 1): P += log(M, (q * .6, -.3, .14), (q * .6, .3, .14), .14, 'trbark', q + 9)
     return fin(M, P, 'a log to sit on', dir=(-.5, -1, .5))
 

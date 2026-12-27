@@ -260,10 +260,11 @@ OLD = {'eldora': 2, 'skyliner': 2, 'seraph': 2, 'sixtythree': 2, 'homestead66': 
        'raijin': 1, 'pico': 1, 'k3s': 1, 'vireo': 1, 'mirage': 1, 'nomad': 1, 'bastion': 1, 'metro': 1}      # 2 = before headrests, 1 = dials and no screen
 
 
-def seats(M, g, two, roof, old=0):
+def seats(M, g, two, roof, old=0, cab=False):
     """Our own cabin for a source that has none, all under the glass (g = the glass's box): floor, a dashboard with its hood, dials or a screen, vents and glovebox, a spoked wheel on its
     column, console and shifter, door panels with armrests, bolstered seats with headrests, a mirror."""
     (x0, y0, z0), (x1, y1, z1) = g
+    if cab: y0 -= .34                                              # an upright windscreen: the dash is right under it
     w = x1 * .8; dx = w * .47; yf = y0 + .73; zt = z0 + .055; tr = M['chrome'] if old == 2 and 'chrome' in M else M['gloss']
     at = lambda o, *q: H.turn(o, Matrix.Translation(q)); rx = lambda a: Matrix.Rotation(a, 4, 'X')
     P = [C.rbox('cfloor', (w * 1.9, (y1 - y0) * .8, .04), (0, (y0 + y1) / 2, z0 - .42), M['dark'], bev=.01, uv=0),
@@ -293,18 +294,19 @@ def seats(M, g, two, roof, old=0):
     for x in (-.215, .215, -w * .86, w * .86):
         P.append(C.rbox('vent', (.1, .012, .06), (x, yf + .001, z0 - .03), M['gloss'], bev=.005, uv=0)); P += [C.rbox('slat', (.088, .012, .003), (x, yf + .006, z0 - .048 + k * .012), tr, bev=0, uv=0) for k in range(4)]
     # the wheel: rim, three spokes, hub, column, a stalk each side
-    W = Matrix.Translation((dx, y0 + .93, z0 - .04)) @ rx(1.16)
+    W = Matrix.Translation((dx, y0 + .93, z0 - .04)) @ rx(-1.16)      # its face to the driver, its column down into the dash
     P.append(H.turn(C.poly_tube('swheel', [(.182 * math.cos(H.TAU * i / 36), .182 * math.sin(H.TAU * i / 36), 0) for i in range(36)], .0145 if old != 2 else .011, M['dark'], sides=10), W))
     P.append(H.turn(C.softbox('hub', (.13, .1, .05), radius=.022, step=.02, mat=M['dark'], uv=0), W))
-    for a in (0, math.pi, -math.pi / 2): P.append(H.turn(C.rbox('spk', (.13, .034 if old != 2 else .018, .012), (.115, 0, 0), tr, bev=.004, uv=0), W @ Matrix.Rotation(a, 4, 'Z')))
+    for a in (0, math.pi, math.pi / 2): P.append(H.turn(C.rbox('spk', (.13, .034 if old != 2 else .018, .012), (.115, 0, 0), tr, bev=.004, uv=0), W @ Matrix.Rotation(a, 4, 'Z')))
     P.append(H.turn(C.rbox('col', (.07, .07, .3), (0, 0, -.17), M['dark'], bev=.02, uv=0), W))
     for q in (-1, 1): P.append(H.turn(C.rbox('stalk', (.12, .014, .014), (q * .1, .01, -.06), M['dark'], bev=.005, uv=0), W))
     # console: a tunnel, the shifter in its gaiter, a brake lever, cup holders
-    P += [C.softbox('tunnel', (.23, 1.1, .3), radius=.045, step=.08, mat=M['dark'], loc=(0, y0 + 1.2, z0 - .32), uv=0), C.softbox('armr', (.19, .32, .07), radius=.03, step=.04, mat=M['leather'], loc=(0, y0 + 1.5, z0 - .15), uv=0),
+    if cab: P += [H.turn(C.rbox('colsh', (.2, .012, .012), (0, 0, 0), tr, bev=.004, uv=0), Matrix.Translation((dx - .16, yf + .1, z0 - .02)) @ Matrix.Rotation(.35, 4, 'Y')), C.softbox('knob', (.03, .03, .03), radius=.014, step=.008, mat=M['dark'], loc=(dx - .25, yf + .1, z0 + .015), uv=0)]      # an old pickup shifts on the column: no console on its floor
+    else: P += [C.softbox('tunnel', (.23, 1.1, .3), radius=.045, step=.08, mat=M['dark'], loc=(0, y0 + 1.2, z0 - .32), uv=0), C.softbox('armr', (.19, .32, .07), radius=.03, step=.04, mat=M['leather'], loc=(0, y0 + 1.5, z0 - .15), uv=0),
           C.rbox('gate', (.12, .16, .012), (0, y0 + 1.0, z0 - .168), tr, bev=.004, uv=0), C.rbox('shaft', (.013, .013, .12), (0, y0 + .99, z0 - .11), tr, bev=.003, uv=0), C.softbox('knob', (.045, .045, .055), radius=.02, step=.01, mat=M['dark'], loc=(0, y0 + .99, z0 - .045), uv=0),
           H.turn(C.rbox('hbrk', (.026, .22, .026), (0, 0, 0), M['dark'], bev=.008, uv=0), Matrix.Translation((.05, y0 + 1.24, z0 - .14)) @ rx(-.2))]
     room = lambda y: min(q[0].z for q in (roof.hit('top', sx * dx, y + dy) for sx in (-1, 1) for dy in (.1, .28, .42)) if q) - .09 - (z0 - .26) if any(roof.hit('top', dx, y + dy) for dy in (.1, .28, .42)) else .7
-    y = y0 + 1.42
+    y = y1 - .46 if cab else y0 + 1.42      # a pickup's cab ends at its back window: nothing of ours stands in the bed
     while room(y) < .6 and y > y0 + 1.05: y -= .04
     rows = [y] + ([] if two or room(y + .82) < .42 else [y + .82])
     for n, y in enumerate(rows):
@@ -317,9 +319,12 @@ def seats(M, g, two, roof, old=0):
             P += [H.turn(C.rbox('pipe', (.34, .012, .012), (0, -.066, hb * k), M['dark'], bev=.003, uv=0), B) for k in (.28, .46, .64)]
             if head: P += [H.turn(C.softbox('hrest', (.25, .09, .14), radius=.04, step=.035, mat=M['leather'], loc=(0, -.01, hb + .1)), B)] + [H.turn(C.rbox('hpost', (.01, .01, .08), (q * .06, 0, hb + .01), tr, bev=.002, uv=0), B) for q in (-1, 1)]
     # door panels, armrests, handles
+    cl = min(1.1, y1 - .12 - y0 - .7) if cab else 1.1; al = min(.5, cl * .5)
+    q = [h[0].x for h in (roof.hit('side', y0 + .72 + cl * k, z0 - d) for k in (0, .5, 1) for d in (.06, .22, .38)) if h and h[0].x > .4]
+    xc = min([x1 * .86] + [v - .075 for v in q])                   # inside the door's own skin, however far the glass leans out
     for sx in (-1, 1):
-        P += [C.softbox('card', (.035, 1.1, .34), radius=.015, step=.09, mat=M['leather'] if old == 2 else M['dark'], loc=(sx * x1 * .86, y0 + 1.25, z0 - .22), uv=0), C.softbox('arm', (.07, .5, .055), radius=.024, step=.05, mat=M['leather'], loc=(sx * x1 * .82, y0 + 1.3, z0 - .18), uv=0),
-              C.rbox('pull', (.014, .1, .018), (sx * x1 * .83, y0 + 1.02, z0 - .11), tr, bev=.004, uv=0)]
+        P += [C.softbox('card', (.035, cl, .34), radius=.015, step=.09, mat=M['leather'] if old == 2 else M['dark'], loc=(sx * xc, y0 + .7 + cl / 2, z0 - .22), uv=0), C.softbox('arm', (.07, al, .055), radius=.024, step=.05, mat=M['leather'], loc=(sx * (xc - .035), y0 + .75 + cl / 2, z0 - .18), uv=0),
+              C.rbox('pull', (.014, .1, .018), (sx * (xc - .025), y0 + 1.02, z0 - .11), tr, bev=.004, uv=0)]
     # the mirror hangs where the roof starts
     for k in range(40):
         q = roof.hit('top', 0, y0 + .5 + k * .03)
@@ -498,7 +503,8 @@ def build(cid, s, street=False):
         g = B['clear'][0].reshape(-1, 3)
         u = g[:, 1] / L + .5
         g = g[(g[:, 2] > np.percentile(g[:, 2], 20)) & (u > .2) & (u < .92)]
-        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L), OLD.get(cid.split("_", 1)[-1], 0))
+        print('GLASS', [round(float(v), 2) for v in (*g.min(0), *g.max(0))])
+        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L), OLD.get(cid.split("_", 1)[-1], 0), s.get('kind') == 'pickup' and s['cabin'] == 2)
     for g_ in s.get('grille', []): P += grille(M, sk, **g_)
     if s.get('plate_f'): P += plate(M, sk, 'front', s['plate_f'])
     if s.get('plate_r'): P += plate(M, sk, 'rear', s['plate_r'])
