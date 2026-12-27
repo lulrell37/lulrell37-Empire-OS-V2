@@ -88,6 +88,10 @@ class FinishPass extends OutputPass{
     this.fsQuad.material=this.material;}
 }
 
+// one dot that isn't a number (road paint in Alder Heights, 2026-12-27) was spread by the glow over the whole screen, which went
+// black: no material can write one any more. max(0,x) gives 0 for it, and the lid is what a half-float picture can hold.
+{const C=THREE.ShaderChunk,k='gl_FragColor = vec4( outgoingLight, diffuseColor.a );';if(!C.opaque_fragment.includes(k))throw new Error('post: opaque_fragment changed');
+  if(!C.opaque_fragment.includes('6e4'))C.opaque_fragment=C.opaque_fragment.replace(k,'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<1e9))outgoingLight=vec3(0.);\noutgoingLight=min(max(vec3(0.),outgoingLight),vec3(6e4));\n'+k);}
 export class Post{
   constructor(renderer,scene,camera,{mobile=false,q=new URLSearchParams()}={}){
     this.r=renderer;this.scene=scene;this.camera=camera;this.failed=false;

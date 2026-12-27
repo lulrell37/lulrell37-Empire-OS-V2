@@ -17,7 +17,7 @@ function trace(P){const out=[];const n=P.length;const at=i=>P[Math.max(0,Math.mi
   out.push(P[n-1].slice());return out;}
 const plan=WATER.river.map((p,i)=>[p[0],p[1],(WATER.riverW[Math.min(i,WATER.riverW.length-1)])/2]);
 const west=[...plan.filter(p=>p[0]<-300),[-262,70,11.5],[-228,82,9],[-REACH,MID,8],[-REACH+30,MID,8]];
-const east=[[REACH-30,MID,8],[REACH,MID,8],[230,89,9],[268,99,11.4],...plan.filter(p=>p[0]>300)];
+const east=[[REACH-30,MID,8],[REACH,MID,8],...plan.filter(p=>p[0]>205)];
 const cut=(L,f)=>L.filter(f);
 export const RIVER_W=cut(trace(west),p=>p[0]<=-REACH+.5),RIVER_E=cut(trace(east),p=>p[0]>=REACH-.5&&p[0]<RIVER_END);   // it ends in the bay (bayPlan.js), 2.4 m lower
 RIVER_W[RIVER_W.length-1]=[-REACH+4,MID,8];RIVER_E[0]=[REACH-4,MID,8];   // 4 m under the straight water, so no seam shows

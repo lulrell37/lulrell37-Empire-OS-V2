@@ -1,0 +1,8 @@
+// node test-river-clear.mjs : the river runs through no neighbourhood: none of its water on a street, a building or a lot anywhere (2026-12-27: it crossed Alder's main street).
+import fs from 'fs';import {riverDist,RIVER_E,RIVER_W} from './src/river.js';import {WAYS} from './src/highways.js';import {buildNet} from './src/roads.js';import {SHOPS,HOUSES} from './src/alderPlan.js';
+let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const src=fs.readFileSync('src/areas.js','utf8'),B=[...src.matchAll(/^\s+([a-z]+):\s*\{name[^\n]*?box:\[([^\]]*)\]/gm)].map(m=>[m[1],...m[2].split(',').map(Number)]).filter(b=>isFinite(b[4]));ok(B.length>12,B.length+' areas read');
+for(const id of ['alder','courts','eastside','midtown','press','westgate']){const b=B.find(b=>b[0]===id);let n=0;for(let x=b[1];x<=b[3];x+=3)for(let z=b[2];z<=b[4];z+=3)if(riverDist(x,z)<3)n++;ok(!n,`${id}: no river in it (${n})`);}
+let turn=0;for(const L of [RIVER_W,RIVER_E])for(let i=2;i<L.length;i++){const a=Math.atan2(L[i-1][0]-L[i-2][0],L[i-1][1]-L[i-2][1]),b=Math.atan2(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]),d=Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a))),l=Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]);if(l>1)turn=Math.max(turn,d*L[i][2]/l);}ok(turn<1.05,'no bend tighter than the river is wide '+turn.toFixed(2));
+const net=buildNet(),bad=[];for(const e of net.edges){const P=e.line?(s=>e.line.at?e.line.at(s):null):null;if(!P)continue;for(let s=0;s<e.line.len;s+=3){const p=P(s);const x=p.x??p[0],z=p.z??p[1];if(Math.abs(x)>200&&riverDist(x,z)<2)bad.push([e.id,x|0,z|0]);}}ok(!bad.length,'no town street in the water '+JSON.stringify(bad.slice(0,4)));
+console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

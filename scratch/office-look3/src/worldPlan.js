@@ -19,8 +19,10 @@ export const WATER = {
   // the river: from the north-west mountains, round the foot of Empire Hills, bending through town between downtown and the
   // suburbs (the two bridges stay), then wide and slow past the port into Empire Bay
   river: [[-1750, -2050], [-1650, -1650], [-1560, -1350], [-1620, -1050], [-1520, -700], [-1300, -430], [-1000, -330], [-720, -170], [-500, -30],
-    [-330, 40], [-150, 96], [0, 86], [160, 60], [320, 118], [470, 236], [600, 270], [760, 360], [900, 520], [1020, 620]],
-  riverW: [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 32, 34, 38, 44, 52, 60, 70, 80],
+    [-330, 40], [-150, 96], [0, 86], [160, 84],
+    // south between the suburbs and Alder Heights, round under it, and on to the port (2026-12-27: it ran through Alder's main street)
+    [212, 98], [230, 146], [228, 230], [231, 306], [270, 378], [384, 406], [520, 388], [640, 370], [760, 360], [900, 520], [1020, 620]],
+  riverW: [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 32, 34, 34, 17, 18, 21, 27, 35, 43, 50, 58, 70, 80],
   bay: blob(1260, 780, 460, 470, 3, .14, 18),                    // Empire Bay: the port on its west shore, Gotham across it
   lake: blob(-640, 590, 200, 115, 7, .2, 14),                    // Lake Serene, with the Lakeside homes round it
   // the coast: land is north of it, the ocean south
