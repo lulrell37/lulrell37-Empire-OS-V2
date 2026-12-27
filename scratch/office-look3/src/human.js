@@ -111,11 +111,11 @@ function clothMaterial(kind,o,M,soft){const U={uKind:{value:CUT[kind]},uCol:{val
 varying vec3 vR;uniform vec3 uCol;uniform float uKind,uHip,uCr,uWa,uCh,uSh,uKn,uAn,uF;
 float cutd(){float x=abs(vR.x),y=vR.y,z=vR.z,arm=x-.27;float d;
  if(uKind<.5)d=max(y-(uHip+.055),mix(uCr-.10,uCr-.012+max(0.,x-.03)*mix(1.05,.55,step(0.,-z)),uF)-y);
- else if(uKind<1.5){float neck=uCh+.035+x*x*3.;float strap=abs(x-.083)-.021;d=max(uCh-.105-y,min(y-neck-.03,max(strap,y-uSh-.2)));d=max(d,min(x-(.135+max(0.,uCh+.05-y)*.9),strap));}
+ else if(uKind<1.5){float xn=min(x,.104),neck=uCh+.035+xn*xn*3.-max(0.,x-.104)*1.7;float strap=abs(x-.083)-.021;d=max(uCh-.105-y,min(y-neck-.03,max(strap,y-uSh-.2)));d=max(d,min(x-(.135+max(0.,uCh+.05-y)*.9),strap));}
  else if(uKind<2.5){float hole=min(y-(uCh+.055+x*x*5.),.060-x),armh=x-(.122+max(0.,uCh+.075-y)*.55+max(0.,uCh-.02-y)*3.);d=max(uHip-.02-y,max(hole,armh));}
  else if(uKind<3.5)d=max(y-(uWa+.01),uAn+.03-y);else if(uKind<4.5)d=max(y-(uWa+.0),uCr-.17-y);else d=y-(uAn+.07);
  if(uKind>.5&&uKind<2.5)d=max(d,x-.30);else if(uKind<4.5)d=max(d,step(.36,x)*step(uCr-.35,y)*1.);return d;}`).replace('#include <map_fragment>',`float cd=cutd();if(cd>0.)discard;float hem=smoothstep(-.012,-.0105,cd);vec2 wv=vec2(vR.x+vR.z,vR.y)*2600.;float kn=.5+.5*sin(wv.x)*sin(wv.y);diffuseColor.rgb=uCol*(.82+.26*kn)*mix(1.,.74,hem*step(-.0115,cd)*(1.-smoothstep(-.0105,-.0085,cd)))*mix(1.,1.12,smoothstep(-.010,-.004,cd));`);
-    };m.customProgramCacheKey=()=>'skincloth4'+(soft?'s':'');return m;}
+    };m.customProgramCacheKey=()=>'skincloth5'+(soft?'s':'');return m;}
 
 // ---- what cloth does on a body (2026-12-26): folds that drag from the armpits, gather where a top meets the waist and stack above the hem of a trouser leg, hollows a little darker,
 // and no cloth brighter than cloth is (white cotton gives back about two thirds of the light: any more and it glowed in the sun)

@@ -10,6 +10,13 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+
+## Clothes, where it stands (2026-12-27, late)
+- `src/clothFit.js` does the fit; all 583 (piece x body) measured with `fit-draw.mjs`, skin through nearly 0. Seat keeps its shape under jackets/tees (`back` in `layG`), hems hang straight in front, long hems rest on the floor, shorts whole on big bodies. CREASES STAY AS THEY ARE (his words).
+- He asked why the "after" bodies look smaller: body data is the same; old clothes puffed out. True before/after: `OLD=<earlier human.js>` in `fit-look.mjs`. Size line-up pictures (`out/lad2.py`) are in his Drive.
+- Left: bra edge (shader, `skincloth5`) to look at in the game's light; walking pose; speed while dragging sliders; rerun test-sim-look, test-shape-kit, test-slider-zones, test-studio-still; then grade.
+- Ask him, do not change: the Tall preset is 2.28 m and Petite 1.34 m in the body data; big arch crease at the front hem.
+
 ## CLOTHES, where it stands (2026-12-27 evening)
 `src/clothFit.js` does the fit (plan below, built), wired into `src/human.js` (formG / fitG / hideG). Fast look with no browser: `SEX=f BODY='Slim-thick' ONLY=suit ./look.sh` -> `out/z.jpg` (it draws NO creases: those are the FOLD
 shader in human.js; **keep the creases, he said so**). Game look: `./one.sh env ... node fit-look.mjs <dir>`. Pose in Create-A-Sim: done, ALL PASS. Still to do: game pictures, men, all 11 bodies, slider ends, speed, A+, close-up before/after to Drive.
