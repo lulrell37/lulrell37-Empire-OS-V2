@@ -55,7 +55,7 @@ export function crownPlan(){const H=6.4,low={ch:3.3},PL='#3a1424',NV='#171a2c',f
   // the walls and the ceiling (2026-12-26): tufted velvet, brass lamps, crystal, smoked-mirror columns, heavy curtains at the way in
   F.set(-12.65,-7,'s').p('nlTuft',0,.05,0,1.0);F.set(6.35,-7,'s').p('nlTuft',0,.05,0,1.0);F.set(-13.75,8.5,'n').p('nlTuft',0,.05,0,1.0);F.set(7.95,8.5,'n').p('nlTuft',0,.05,0,1.0);for(const z of [-1.1,2.7])F.set(11,z,'w').p('nlTuft',0,.05,0,1.5);
   for(const [x,z,d] of SCON)F.set(x,z,d).p('nlSconce',0,.03,0,2.0);for(const [x,z,d] of SCONV)F.set(x,z,d).p('nlSconce',0,.03,0,1.9);
-  for(const [x,z] of [[-13.4,-2.4],[-13.4,2.4],[-2.75,8.0],[2.75,8.0]]){put('nlColumn',x,z);blk(x,z,.76,.76);}F.set(0,8.5,'n').p('nlDrapes',0,.04);for(const [x,z] of CHAN)F.hang('nlChand',x,z,2.75);
+  for(const [x,z] of [[-13.4,-2.4],[-13.4,2.4],[-2.75,8.0],[2.75,8.0]]){put('nlColumn',x,z);blk(x,z,.76,.76);}F.set(0,8.5,'n').p('nlDrapes',0,.09);for(const [x,z] of CHAN)F.hang('nlChand',x,z,2.75);
   F.set(15,-1,'s').p('nlTuftr',0,.05,0,1.35);F.set(19,3.4,'w').p('nlTuftr',0,.05,0,1.35);F.set(16.4,8.5,'n').p('nlTuftr',0,.05,0,1.35);
   // the Crown Room: a round stage of its own, three booths, bottle service
   put('nlPodium',15,3.4);blk(15,3.4,2.5,2.5);use('nlpodium','The small stage',15,3.4,13.2,3.4,2.4,2.4,1);F.set(15,-1,'s').p('nlBooth',0,1.24);blk(15,.28,3.25,2.42);F.set(19,3.4,'w').p('nlBooth',0,1.24);blk(17.72,3.4,2.42,3.25);F.set(16.4,8.5,'n').p('nlBooth',0,1.24);blk(16.4,7.22,3.25,2.42);
