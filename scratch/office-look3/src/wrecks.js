@@ -50,11 +50,11 @@ export class Wrecks{
     this.by.set(c,W);const put=()=>{if(this.by.get(c)===W){this.g.add(g);W.ready=true;}};const w=this.h.warm&&this.h.warm(g.children.slice());if(w)Promise.resolve(w).then(put,put);else put();return W;}
   drop(c){const W=this.by.get(c);if(!W)return;W.g.removeFromParent();for(const m of W.mats)m.dispose();this.by.delete(c);c.wreckOn=false;}
   // each picture, before the traffic is drawn: which dented cars draw themselves (c.wreckOn), and where
-  update(all,cam,night=0,blink=false){const want=all.filter(c=>c.dmg&&c.near).sort((a,b)=>cam?Math.hypot(a.x-cam[0],a.z-cam[1])-Math.hypot(b.x-cam[0],b.z-cam[1]):0).slice(0,MAX),keep=new Set(want);
+  update(all,cam,night=0,blink=false){const want=all.filter(c=>(c.dmg||c.opens)&&c.near).sort((a,b)=>!a.opens!==!b.opens?(a.opens?-1:1):cam?Math.hypot(a.x-cam[0],a.z-cam[1])-Math.hypot(b.x-cam[0],b.z-cam[1]):0).slice(0,MAX),keep=new Set(want);
     for(const c of [...this.by.keys()])if(!keep.has(c)||this.by.get(c).type!==c.type)this.drop(c);
     for(const c of want){let W=this.by.get(c);if(!W){const parts=this.h.parts(c.type);if(!parts)continue;W=this.make(c,parts);}
-      c.wreckOn=W.ready;W.g.visible=W.ready&&c.vis!==false;if(!W.g.visible)continue;if(gone(W)!==!!c.down){W.off=!!c.down;for(const o of W.g.children)if(o.userData.rider)o.visible=!c.down;}W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
-      for(const L of W.lamps)L.m.emissiveIntensity=L.tail?(c.dmg.d[1]>.55?0:14*(c.brake||(c.hazard&&blink)?1:.06+night*.3)):(c.dmg.d[0]>.45?0:6*(.02+night*.9));}}
+      c.wreckOn=W.ready;W.g.visible=W.ready&&c.vis!==false;if(!W.g.visible)continue;{const o1=!!(c.down||c.empty);if(gone(W)!==o1){W.off=o1;for(const o of W.g.children)if(o.userData.rider)o.visible=!o1;}}W.g.matrix.copy(c.m);W.g.matrixWorldNeedsUpdate=true;setDent(W.U,c.m,c.dmg,c.roll||0,c.steer||0);
+      const hd=c.dmg?c.dmg.d:[0,0];for(const L of W.lamps)L.m.emissiveIntensity=L.tail?(hd[1]>.55?0:14*(c.brake||(c.hazard&&blink)?1:.06+night*.3)):(hd[0]>.45?0:6*(.02+night*.9));}}
   // ---- sparks, glass, smoke
   burst(x,y,z,v){const N=160;if(!this.bits){const geo=new THREE.BufferGeometry(),P=new THREE.BufferAttribute(new Float32Array(N*3).fill(-999),3),C=new THREE.BufferAttribute(new Float32Array(N*3),3);geo.setAttribute('position',P);geo.setAttribute('color',C);
       const m=new THREE.Points(geo,new THREE.PointsMaterial({size:.055,vertexColors:true,transparent:true,depthWrite:false}));m.frustumCulled=false;m.userData.noMerge=true;this.g.add(m);this.bits={m,P,C,next:0,live:new Map(),N};}

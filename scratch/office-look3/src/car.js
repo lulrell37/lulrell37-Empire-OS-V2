@@ -65,6 +65,6 @@ export class PlayerCar {
   near(px, pz, r = 4) { const s = this.spot(); return !!s && isFinite(s.x) && this.g.visible && Math.hypot(s.x - px, s.z - pz) < r; }
   update() {}
   enter() { const d = this.D; if (!d) return this.toast('The car is not ready yet.'); return d.enterParked(); }
-  park() { const d = this.D; return !!(d && d.getOut()); }
+  park() { const d = this.D; return !!(d && d.leave()); }
   leave() { const d = this.D; return !!(d && d.getOut({ keepP: true, quiet: true })); }
 }

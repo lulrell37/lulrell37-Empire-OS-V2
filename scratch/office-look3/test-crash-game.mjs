@@ -8,7 +8,7 @@ const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS
 try{
 ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=14'),'page loads '+b.errors.slice(0,2).join(' | '));
 await E('window.__game.pause(true);1');
-let r=await J(`await steps(20,.1);d.toggle();const P=g.P;d.coming=null;const c=d.parked();P.x=c.x+2;P.z=c.z;P.path=null;d.toggle();return {drv:d.driving}`);ok(r.drv,'he is at the wheel');
+let r=await J(`await steps(20,.1);d.toggle();const P=g.P;d.coming=null;const c=d.parked();P.x=c.x+2;P.z=c.z;P.path=null;d.toggle();for(let i=0;i<200&&!d.driving;i++)await steps(1,.05);return {drv:d.driving}`);ok(r.drv,'he is at the wheel');
 r=await J(`for(let i=0;i<60&&!d.meshes.tarell.userData.ready;i++){await steps(1);await wait(150);}
   return {drv:d.driving,ready:d.meshes.tarell.userData.ready,dent:!!d.meshes.tarell.userData.dent,hp:d.damage()}`);ok(r.drv&&r.ready&&r.dent&&!r.hp,'he is in his car, undamaged '+JSON.stringify(r));
 // behind a parked car on a straight street, then into its tail

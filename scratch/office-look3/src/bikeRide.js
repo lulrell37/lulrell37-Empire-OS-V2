@@ -3,9 +3,8 @@
 // into a bend as far as the bend needs, he puts a foot down at a stop, and a hard hit throws him off and leaves it lying on its side.
 import * as THREE from 'three';
 import {gripHand,legOn,footFlat,bodyTurn,hipsOf,openHands} from './contact.js';
-import {BIKES} from './heroList.js';
+import {bikeOf} from './heroList.js';export {bikeOf};
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),G=9.81;
-export const bikeOf=id=>BIKES[String(id||'').replace(/^[rhp]_/,'')]||null;
 export const FALL_V=5.5;   // m/s into something that puts him off it
 // how far over it goes for this speed and this turn (radians, + = to its right); a quad stays flat
 export function bankFor(v,yawRate,kind){if(kind==='quad')return 0;return Math.max(-.78,Math.min(.78,-Math.atan(v*yawRate/G)));}
@@ -17,11 +16,12 @@ export class BikeRide{
   // the spec drive.js steps it with: a slim machine that goes and turns quicker than a car
   static spec(s,b){const q=b.kind==='quad';return {...s,hitLen:q?1.8:2,hitWid:q?1.05:.62,acc:s.acc*(b.kind==='scooter'?.75:1.45),steer:s.steer*1.15};}
   // drive.js place(): the roll of a bike that is being ridden, stood on its stand, or lying where it fell
-  roll(b,c,mine,dt){if(b.kind==='quad')return c.fallen?0:0;if(!mine)return c.fallen?1.36*c.fallen:-.16;
+  roll(b,c,mine,dt){if(b.kind==='quad')return c.fallen?0:0;if(!mine){if(!this.on)this.bank=-.16;return c.fallen?1.36*c.fallen:-.16;}
     const w=this.yaw==null||!dt?0:(((c.yaw-this.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)/dt;this.yaw=c.yaw;const want=bankFor(c.v,Math.abs(w)>6?0:w,b.kind);this.bank+=(want-this.bank)*(1-Math.exp(-dt*7));return this.bank;}
-  off(){if(!this.on)return;this.on=false;this.yaw=null;this.bank=0;const f=this.h.player();if(f){openHands(f);f.rotation.set(0,this.h.P.yaw,0,'XYZ');}}
+  off(){if(!this.on)return;this.on=false;this.yaw=null;const f=this.h.player();if(f){openHands(f);f.rotation.set(0,this.h.P.yaw,0,'XYZ');}}
   // each frame, once his body is posed and the bike stands where it is
-  after(dt){const D=this.h.drive(),c=D.driving&&D.car,who=c&&(D.owner||D.who),b=c&&bikeOf(D.modelOf(who)),m=c&&D.meshes[who];if(!b||!m)return this.off();this.on=true;const f=this.h.player();if(!f)return;
+  after(dt){this.pose(dt);const D=this.h.drive();if(D.after)D.after();}
+  pose(dt){const D=this.h.drive(),c=D.driving&&D.car,who=c&&(D.owner||D.who),b=c&&bikeOf(D.modelOf(who)),m=c&&D.meshes[who];if(!b||!m)return this.off();this.on=true;const f=this.h.player();if(!f)return;
     m.updateMatrixWorld(true);const M=m.matrixWorld,at=(x,y,z)=>V(x,y,z).applyMatrix4(M),dir=(x,y,z)=>V(x,y,z).transformDirection(M);f.visible=!D.hoodCam;f.rotation.copy(m.rotation);f.updateMatrixWorld(true);
     bodyTurn(f,LEAN[b.kind]||0,0,-(LEAN[b.kind]||0)*.75);
     const [sy,sz]=b.seat,h=hipsOf(f);if(!h)return;f.position.add(at(0,sy+.1,sz).sub(h));f.updateMatrixWorld(true);

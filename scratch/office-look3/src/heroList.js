@@ -68,6 +68,7 @@ export const BIKE_CARS={
 };
 Object.assign(HERO_CARS,BIKE_CARS);
 export const BIKES=Object.fromEntries(Object.entries(BIKE_CARS).map(([id,d])=>[id.slice(2),d.bike]));
+export const bikeOf=id=>BIKES[String(id||'').replace(/^[rhp]_/,'')]||null;
 // what works for a living: never sold, only taken (theftPlay.js)
 export const WORK_CARS={r_cab:c('Midtowner Cab','Brawn','City cab',9000,30,'sober','#f0b429',null),r_patrol:c('Midtowner Patrol','Brawn','Patrol car',21000,38,'sober','#0c0d10',null),r_medic:c('Hauler Medic','Stonecrest','Ambulance',52000,29,'sober','#f4f4f2',null),
   r_boxer:c('Hauler Box','Stonecrest','Box truck',34000,25,'sober','#e9e9e6',null),r_stretch:c('Eldora Stretch','Regent','Stretch limousine',46000,27,'sober','#0c0d10',null)};

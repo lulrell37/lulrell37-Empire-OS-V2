@@ -43,8 +43,8 @@ export class Patrol{
     // over: back to the car and away
     if(!n)for(const u of this.units){if(!u.c)continue;u.c.siren=false;if(!u.men||!u.men.some(o=>this.cops.includes(o)&&!this.out(o.p))){u.c.goal=null;u.c.siren=false;u.c.there=false;u.c.f=.95;u.done=true;}}
     this.units=this.units.filter(u=>!u.done);
-    alive.forEach((o,i)=>{const p=o.p;o.x=p.x;o.z=p.z;
-      if(!n){o.act='back';const c=o.u.c,near=c&&Math.hypot(c.x-p.x,c.z-p.z)<2.6,far=Math.hypot(p.x-me.x,p.z-me.z)>75;if(near||far||!h.cars.sim.cars.includes(c)&&far)return this.gone(o);if(c&&h.cars.sim.cars.includes(c))this.walk(o,c.x,c.z,1.9,T);else if(!p.path)this.walk(o,p.x+30,p.z+10,1.4,T);return;}
+    alive.forEach((o,i)=>{const p=o.p;o.x=p.x;o.z=p.z;if(p.boards)return;
+      if(!n){o.act='back';const c=o.u.c,near=c&&Math.hypot(c.x-p.x,c.z-p.z)<2.6,far=Math.hypot(p.x-me.x,p.z-me.z)>75;if(near&&!far&&h.boards&&c.v<.5&&h.boards(p,c,o.side,true,()=>this.gone(o)))return;if(near||far||!h.cars.sim.cars.includes(c)&&far)return this.gone(o);if(c&&h.cars.sim.cars.includes(c))this.walk(o,c.x,c.z,1.9,T);else if(!p.path)this.walk(o,p.x+30,p.z+10,1.4,T);return;}
       const clear=this.sees(p.x,p.z,me.x,me.z),q=officer(o,L,{...me,handsUp:this.handsUp},i,T,clear);o.act=q.act;
       if(q.go)this.walk(o,q.go[0],q.go[1],q.act==='look'?1.7:3.9,T);else p.path=null;if(q.face&&!p.path)p.yaw=Math.atan2(q.face[0]-p.x,q.face[1]-p.z);
       if(q.act==='shout'&&(o.said=(o.said||0)-T)<=0){o.said=5;h.say(p,this.handsUp?'Stay right there!':['Police! Hands where I can see them!','Stop right there!','Do not move!'][Math.floor(Math.random()*3)]);policeSound.shout();}
@@ -53,7 +53,7 @@ export class Patrol{
   walk(o,x,z,speed,T){const p=o.p;p.speed=speed;o.way=(o.way||0)-T;if(o.way>0&&p.path&&p.path.length)return;o.way=.8;const n=this.h.nav.at(x,z)?[x,z]:this.h.nav.nearest(x,z,12);if(!n)return;const w=this.h.nav.path(p.x,p.z,n[0],n[1]);if(w&&w.length)p.path=w;}
   getOut(u,side){const h=this.h,c=u.c,r=1.7,x=c.x+Math.cos(c.yaw)*r*side,z=c.z-Math.sin(c.yaw)*r*side,n=h.nav.at(x,z)?[x,z]:h.nav.nearest(x,z,8)||[x,z],i=this.uid++;
     const p={i,x:n[0],z:n[1],sx:n[0],sz:n[1],yaw:c.yaw,speed:3.9,path:null,wait:1e9,stay:true,kind:{job:'police officer',stay:true,lines:LINES},name:NAMES[i%NAMES.length],phase:0,talking:0,police:true,hp:100,shirt:'#1a2233',skin:'#b57a52',far:h.crowd.far&&h.crowd.far.copBody};
-    h.crowd.list.unshift(p);const tac=this.law.stars>=4;if(tac){p.tac=true;p.hp=170;p.kind.job='tactical officer';p.shirt='#14171b';}const o={p,u,tac,aimT:1.4+side*.4,act:'run'};this.cops.push(o);policeSound.door();return o;}
+    h.crowd.list.unshift(p);const tac=this.law.stars>=4;if(tac){p.tac=true;p.hp=170;p.kind.job='tactical officer';p.shirt='#14171b';}const o={p,u,tac,side,aimT:1.4+side*.4,act:'run'};this.cops.push(o);if(h.boards)h.boards(p,c,side,false);policeSound.door();return o;}
   gone(o){this.cops=this.cops.filter(q=>q!==o);const L=this.h.crowd.list,i=L.indexOf(o.p);if(i>=0)L.splice(i,1);const b=this.h.bodies();if(b)b.drop(o.p);this.bare(o);const g=this.guns.get(o);if(g){this.g.remove(g);this.guns.delete(o);}}
   clear(){for(const o of [...this.cops])this.gone(o);for(const u of this.units)if(u.c){u.c.goal=null;u.c.siren=false;u.c.there=false;}this.units.length=0;}
   // someone who isn't police pulls a gun on him (stickup.js); disarm = put away or dropped

@@ -15,7 +15,7 @@ import {rollCar} from './wheels.js';
 import {wear,okDmg,fresh} from './crashCore.js';
 import {dentMat,dentUniforms,setDent} from './wrecks.js';
 import {CarControls,VIEWS,lampKit,hingesOf} from './carControls.js';
-import {clean,tune,COAT,DROP,HORN} from './mods.js';import {outward} from './areas.js';import {bikeOf,BikeRide} from './bikeRide.js';import {flex,planeOf} from './crawler.js';
+import {clean,tune,COAT,DROP,HORN} from './mods.js';import {outward} from './areas.js';import {bikeOf,BikeRide} from './bikeRide.js';import {flex,planeOf} from './crawler.js';import {Boarding,ownRide,inKeys,outKeys,onKeys,offKeys} from './boarding.js';
 
 // his car's four wheels: the model's own wheel groups. Rolling parts (tyre, rim, disc) turn inside a steering group; the caliper only steers
 function carWheels(m){const out=[];m.updateMatrixWorld(true);const toM=m.matrixWorld.clone().invert();
@@ -75,7 +75,8 @@ export function trim(g,paint,mods){const u=g.userData,M=u.model;if(!M)return;con
 export class Drive{
   // h: {scene, world, groundY, areaAt, area(), P, cam, life, toast, walkTo, onExit(exit), exits, busy(), mobile}
   constructor(h){this.h=h;WARM=h.warm||null;this.driving=false;this.car=null;this.path=null;this.keys={};this.pad={throttle:0,steer:0};this.stuck=0;this.honked=0;
-    this.meshes={};this.view=0;this.ctl=new CarControls(this);
+    this.meshes={};this.view=0;this.ctl=new CarControls(this);this.going=null;
+    this.brd=new Boarding({P:h.P,player:()=>this.fig(),ground:(x,z)=>h.groundY(x,z),free:()=>this.free(),scene:h.scene,area:()=>h.area(),toast:h.toast,walkTo:(x,z,f)=>h.walkTo(x,z,f)});
     if(typeof document!=='undefined')this.ui();
     if(typeof addEventListener==='function'){
       addEventListener('keydown',e=>{if(!this.driving||/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))return;if(!(e.ctrlKey||e.metaKey||e.altKey)&&this.ctl.key(e,true)){e.preventDefault();return;}this.keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();});
@@ -104,7 +105,7 @@ export class Drive{
   // its bodywork for a crash and for what it fits through: a dealership car's own size
   box(who=this.owner||this.who){const s=heroSize(this.modelOf(who));return s?{hl:s[2]/2-.04,hw:Math.min(s[0]/2,1.04),cut:CAR_BOX.cut}:CAR_BOX;}
   meshFor(id){const paint=this.paintOf(id),model=this.modelOf(id);let m=this.meshes[id];if(m&&m.userData.of!==model){m.removeFromParent();m=null;}
-    if(!m){m=carMesh(paint,model);m.visible=false;this.h.scene.add(m);this.meshes[id]=m;}m.userData.paint=paint;if(m.userData.ready)trim(m,paint,this.modsOf(id));return m;}
+    if(!m){const q=this.spare;if(q&&q.userData.of===model){m=q;this.spare=null;m.userData.paint=paint;}else m=carMesh(paint,model);m.visible=false;this.h.scene.add(m);this.meshes[id]=m;}m.userData.paint=paint;if(m.userData.ready)trim(m,paint,this.modsOf(id));return m;}
   // a parked car of his left in a driving lane (an old save, the first home spot) is moved in to the kerb nearby (owner, 2026-12-22).
   // Only while he's away from it, so it never jumps while he walks up to it.
   tidy(){if(this.driving||!this.h.inLane||!this.h.kerb)return false;const c=this.parked(),{P}=this.h;if(!c||c.garage||c.area!==this.h.area()||!this.h.inLane(c.x,c.z))return false;
@@ -117,17 +118,35 @@ export class Drive{
     const c=this.parked();if(!c){toast('No car yet. Life › Homes & Car.');return false;}
     const where=c.area==='city'?'Empire City':c.area==='suburbs'?'The Suburbs':c.area;
     if(P.mode!=='city'||Math.hypot(c.x-P.x,c.z-P.z)>60){toast(`Your car is parked in ${where}. Go there first.`,3200);return false;}
-    return this.getIn(c);}
+    return this.board(c);}
+  // ---- in and out on his own feet (boarding.js); getIn / getOut below are what it comes to, and all there is where nobody can see him (no body yet, tests)
+  fig(){const r=this.h.riding&&this.h.riding();return r&&r.h.player()||null;}
+  rideOf(who=this.owner||this.who){const R=ownRide(this,who),b=this.bikeNow(who);if(R&&b)R.b=b;return R;}
+  seen(){const {P}=this.h,f=this.fig();return !!(f&&f.userData.rigged&&P.mode==='city'&&!(P.downT>0)&&!P.fly&&!P.climb);}
+  board(c){const B=this.brd;if(B.busy)return true;const m=this.meshes[this.who];if(!this.seen()||!m||!m.userData.ready)return this.getIn(c);if(m.userData.open&&!m.userData.of)m.userData.open();
+    const R=this.rideOf(this.who),go=s=>{const q=this.parked();if(!q||Math.hypot(q.x-c.x,q.z-c.z)>1)return;const H=B.tall(this.fig());if(!B.move(R,s,R.b?onKeys(R,R.b,s,H):inKeys(R,s,{H}),{then:()=>this.getIn(this.parked()||c,false,true)}))this.getIn(c);};
+    R.gy=this.h.groundY;return B.toDoor(R,this.near(R),go)||this.getIn(c);}
+  // a bike is mounted from where he stands; a car by the driver's door unless there is no room at it
+  near(R){if(!R.b)return 1;const p=R.local(new THREE.Vector3(this.h.P.x,0,this.h.P.z));return p.x>=0?1:-1;}
+  // the model of a car about to become his (theftPlay.js), fetched while he is still busy with the door
+  fetch(model,paint){if(this.spare&&this.spare.userData.of===model)return this.spare;const m=this.spare=carMesh(paint,heroSize(model)?model:null);m.visible=false;this.h.scene.add(m);m.userData.load();return m;}
+  // out: it brakes, pulls in out of the lane, and he gets out of it
+  leave(){if(!this.driving)return false;const m=this.meshes[this.owner||this.who];if(this.crossing||!this.seen()||!m||!m.userData.ready)return this.getOut();if(!this.going)this.going={t:0};return true;}
+  leaving(dt){const g=this.going,c=this.car;g.t+=dt;if(g.glide){const G=g.glide;G.t+=dt;const u=Math.min(1,G.t/G.T),e=u*u*(3-2*u),a=2*e*e*e-3*e*e+1,b=e*e*e-2*e*e+e,p=-2*e*e*e+3*e*e,q=e*e*e-e*e,x=c.x,z=c.z,[fx,fz]=fwd(G.y0),[tx,tz]=fwd(G.y1),k=G.d;
+      c.x=a*G.x0+b*k*fx+p*G.x1+q*k*tx;c.z=a*G.z0+b*k*fz+p*G.z1+q*k*tz;const dx=c.x-x,dz=c.z-z,l=Math.hypot(dx,dz);c.v=dt?l/dt*Math.sign(k):0;if(l>.004){const w=Math.atan2(dx*Math.sign(k),dz*Math.sign(k));c.yaw+=wrap(w-c.yaw)*(1-Math.exp(-dt*9));}if(u>.8)c.yaw+=wrap(G.y1-c.yaw)*(1-Math.exp(-dt*12));if(u<1)return true;c.x=G.x1;c.z=G.z1;c.yaw=G.y1;c.v=0;g.done=true;}
+    if(!g.done&&Math.abs(c.v)>.4&&g.t<3.5)return false;c.v=0;
+    if(!g.done&&!g.glide&&this.h.inLane&&this.h.kerb&&this.h.inLane(c.x,c.z)){const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);if(k){const y1=Math.abs(wrap(k.yaw-c.yaw))>1.7?k.yaw+Math.PI:k.yaw,[fx,fz]=fwd(c.yaw),d=Math.hypot(k.x-c.x,k.z-c.z),on=(k.x-c.x)*fx+(k.z-c.z)*fz;if(d>.3){g.glide={x0:c.x,z0:c.z,y0:c.yaw,x1:k.x,z1:k.z,y1,d:Math.max(d,1)*(on<-.5?-1.1:1.1),t:0,T:Math.max(1.3,d/4)};return true;}}}
+    this.going=null;const B=this.brd,R=this.rideOf(),pulled=!!g.done;R.gy=this.h.groundY;const s=B.side(R,1);if(!s){this.getOut();return true;}const H=.95;this.getOut({keepP:true,stay:true,pulled});B.move(R,s,R.b?offKeys(R,R.b,s,H):outKeys(R,s,{H}));return true;}
   // anywhere there is ground (owner, 2026-12-24: "No barriers at all"); never inside a walk-in building (Wayne Manor's hall, the chapel, the keep)
   free(){const {world}=this.h,inside=this.h.inside||(()=>false);return (x,z)=>(world.nav.free?world.nav.free(x,z):world.nav.at(x,z))&&!inside(x,z);}
   // ---- the 🚗 button (owner, 2026-12-24: "when i press car i should not automatically get in where i am. it needs to get delivered to the nearest road"):
   // his car is brought to the kerb of the nearest road, wherever it was (his garage and the other side of the world too), and he stays where he is: he walks over
   // and gets in. Standing right beside it, the button (or E / ✕) opens the door. Driving, it gets him out.
   beside(r=3.2){const {P}=this.h,c=P.mode==='city'&&!this.driving&&!this.coming?this.parked():null;return c&&!c.garage&&Math.hypot(c.x-P.x,c.z-P.z)<r?c:null;}
-  toggle(){const {P,toast}=this.h;if(this.driving)return this.getOut();
+  toggle(){const {P,toast}=this.h;if(this.driving)return this.leave();if(this.brd.busy)return true;
     if(this.h.busy())return false;if(this.coming){toast('Your car is on its way.',1800);return true;}
     if(P.mode==='home'&&this.inGarage()&&this.h.garageOut&&this.h.garageOut())return true;   // in the garage with it: out through the door
-    const near=this.beside();if(near)return this.getIn(near);
+    const near=this.beside();if(near)return this.board(near);
     return this.deliver();}
   // the kerb nearest to him (indoors: to the door he would come out of), never a driving lane
   deliver(){const {toast}=this.h,o=this.h.outside?this.h.outside():this.h.P;if(!o){toast('No road here for your car to come to.');return false;}
@@ -143,15 +162,15 @@ export class Drive{
   // where it is on the way in: eased to a stop, out of the lane and into the space over the last 14 m
   arriving(dt){const a=this.coming;if(!a)return null;a.t+=dt;const u=Math.min(1,a.t/a.T),l=a.L*(1-u)*(1-u*.0)*(1-u),k=Math.min(1,l/14),s=k*k*(3-2*k),turn=6*k*(1-k)*(a.side/14);if(u>=1){this.coming=null;return null;}
     return {x:a.sp.x-a.fx*l+a.rx*a.side*s,z:a.sp.z-a.fz*l+a.rz*a.side*s,yaw:a.sp.yaw-Math.atan(-turn)};}
-  getIn(c,pulled){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.path=null;this.stuck=0;
-    P.path=null;P.onArrive=null;P.act=this.seated();P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);cam.yaw=this.car.yaw+Math.PI;this.seat();
+  getIn(c,pulled,soft=false){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.going=null;this.path=null;this.stuck=0;
+    P.path=null;P.onArrive=null;P.act=this.seated();P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);const pit=cam.pitch;if(!soft)cam.yaw=this.car.yaw+Math.PI;this.seat();if(soft)cam.pitch=pit;
     this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+(this.bikeNow()?'W A S D to ride. Click the bike for everything else.':'W A S D to drive, or click where to go. Click the car for everything else.'),2600);return true;}
   seated(){return this.bikeNow()?{drive:true,sit:true}:{hide:true,drive:true};}   // on a bike he is there to be seen (bikeRide.js)
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
-  getOut({keepP=false,quiet=false}={}){const {P,toast}=this.h;if(!this.driving)return false;const c=this.car,on=this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
+  getOut({keepP=false,quiet=false,stay=false,pulled=false}={}){const {P,toast}=this.h;if(!this.driving)return false;this.going=null;const c=this.car,on=this.ctl.leave();this.unseat();this.driving=false;this.path=null;this.car=null;this.keys={};this.pad={throttle:0,steer:0};
     if(P.act&&P.act.drive)P.act=null;
     // stopped in a driving lane: it pulls in to the kerb close by, so traffic isn't left going round it (owner, 2026-12-22)
-    let pulled=false;if(this.h.inLane&&this.h.kerb&&this.h.inLane(c.x,c.z)){const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);
+    if(!stay&&this.h.inLane&&this.h.kerb&&this.h.inLane(c.x,c.z)){const f=this.free(),k=this.h.kerb(c.x,c.z,(x,z,y)=>fits(x,z,y,f),12);
       if(k){c.x=k.x;c.z=k.z;c.yaw=k.yaw;pulled=true;}}
     if(!keepP){const [x,z]=exitSpot(c,this.free());P.x=x;P.z=z;P.yaw=c.yaw;}
     this.put(this.owner||this.who,{x:c.x,z:c.z,yaw:c.yaw,area:this.areaFor(c),...(on?{on}:{})});this.show(false);
@@ -179,7 +198,7 @@ export class Drive{
     if(!manual&&this.path){const a=pursue(this.car,this.path);if(a.done){this.path=null;this.h.toast('Arrived.',1200);}return {...a,auto:true};}
     return {throttle:Math.max(-1,Math.min(1,th)),steer:Math.max(-1,Math.min(1,st))};}
   openable(){const m=this.meshes[this.owner||this.who];if(m&&m.userData.open)m.userData.open();}
-  update(dt){const {P,cam}=this.h;this.liftTrunk(dt);
+  update(dt){const {P,cam}=this.h;this.liftTrunk(dt);this.brd.update(dt);
     // the game was saved while he sat in the car: he loads in standing beside it, not inside it
     if(!this.started){this.started=true;
       // the damage the tight parking spots did to his car is put right, once (2026-12-23)
@@ -188,7 +207,8 @@ export class Drive{
     if(this.crossing)return;   // on the road into the next area (cross, below): he stays in the car through the loading screen
     if(this.driving&&(P.mode!=='city'||Math.hypot(P.x-this.car.x,P.z-this.car.z)>3||!(P.act&&P.act.drive)))this.getOut({keepP:true,quiet:true});
     if(this.driving&&this.h.modding&&this.h.modding()){this.ctl.step(dt);this.place(dt);return;}   // in a mod shop: it has the car (modPlay.js)
-    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));const md=this.modsOf(this.owner||this.who);if(!this.spec||this.spec.maxF!==top*wr||this.spec.fit!==md){const t=tune(md);this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)*Math.max(1,top/34)*t.acc,brake:CAR.brake*t.brake,steer:CAR.steer*t.steer,fit:md};}const bk=this.bikeNow();if(bk&&!this.spec.bike)this.spec={...BikeRide.spec(this.spec,bk),bike:true};else if(!bk&&this.spec.bike)this.spec=null;const v0=this.car.v,r=stepCar(this.car,inp,dt,this.free(),this.spec);if(this.h.mire)this.h.mire(this,v0,inp,dt,r);
+    if(this.driving&&this.going&&this.leaving(dt)){if(this.car){P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;P.path=null;this.ctl.step(dt);this.ride(dt);}this.place(dt);return;}
+    if(this.driving){const inp=this.ctl.pedals(this.input(),!!this.keys[' ']);if(this.going)inp.throttle=Math.abs(this.car.v)>.3?-Math.sign(this.car.v):0;this.yieldTo(inp);const top=this.topSpeed(this.owner||this.who);const wr=wear(this.damage(this.owner||this.who));const md=this.modsOf(this.owner||this.who);if(!this.spec||this.spec.maxF!==top*wr||this.spec.fit!==md){const t=tune(md);this.spec={...CAR,maxF:top*wr,acc:CAR.acc*(.4+.6*wr)*Math.max(1,top/34)*t.acc,brake:CAR.brake*t.brake,steer:CAR.steer*t.steer,fit:md};}const bk=this.bikeNow();if(bk&&!this.spec.bike)this.spec={...BikeRide.spec(this.spec,bk),bike:true};else if(!bk&&this.spec.bike)this.spec=null;this.turn=(this.turn||0)+((inp.steer||0)-(this.turn||0))*(1-Math.exp(-dt*7));const v0=this.car.v,r=stepCar(this.car,inp,dt,this.free(),this.spec);if(this.h.mire)this.h.mire(this,v0,inp,dt,r);
       if(r.hit&&this.h.onWall)this.h.onWall(this.car,r);else if(r.hit&&r.hard&&performance.now()-this.honked>1500){this.honked=performance.now();this.h.toast('Bump! Watch the road.',1200);}
       if(this.path&&Math.abs(this.car.v)<.3&&inp.throttle){this.stuck+=dt;if(this.stuck>2.5){this.path=null;this.stuck=0;this.h.toast("The car can't get through there. Steer it out.");}}else this.stuck=0;
       P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;P.path=null;
@@ -215,6 +235,9 @@ export class Drive{
     if(!this.held&&(cam.loose||cam.fly)&&this.h.camHome){this.h.camHome();cam.dist=Math.min(cam.dist,20);}
     if(!this.held){const k=2.4+v*.12;cam.yaw+=wrap(this.car.yaw+Math.PI-cam.yaw)*(1-Math.exp(-dt*k));cam.pitch+=(V.pitch-cam.pitch)*(1-Math.exp(-dt*2.6));cam.dist+=(this.far-cam.dist)*(1-Math.exp(-dt*3));}
     this.camSaw=[cam.yaw,cam.pitch,cam.dist,cam.hand||0];}
+  // the bodies, last (bikeRide.js after): whoever is getting in or out, and him at the wheel where the glass lets you see him
+  after(){const B=this.brd;B.after();if(this.driving&&this.car&&!B.cur&&!this.bikeNow()&&!this.hoodCam&&!(this.h.modding&&this.h.modding())){const w=this.owner||this.who,m=this.meshes[w],of=m&&m.userData.of,f=this.fig();if(f&&f.userData.rigged&&m.userData.ready&&(!of||/^h_/.test(of))){if(!this.dr||this.dr.m!==m||this.dr.id!==this.modelOf(w))this.dr=this.rideOf(w);this.sat=f;B.driver(this.dr,this.turn||0);return;}}
+    if(this.sat){const f=this.sat;this.sat=null;if(!B.cur){f.userData.placed=0;f.rotation.set(0,this.h.P.yaw,0,'XYZ');}}}
   // the meshes: the car he's in, and each car parked in the area he's in (outdoors only)
   place(dt=0){const {P,groundY}=this.h,a=this.h.area();
     for(const m of Object.values(this.meshes))m.visible=false;
@@ -224,7 +247,7 @@ export class Drive{
       const in_=!mine&&id===this.who?this.arriving(dt):null;if(!mine&&!this.driving&&id===this.who)this.ctl.idle(dt,c,m,P.mode==='city'&&c&&!c.garage?Math.hypot(c.x-P.x,c.z-P.z):1e9);const vis=!!c&&P.mode==='city'&&isFinite(c.x)&&(mine||Math.hypot(c.x-P.x,c.z-P.z)<400);m.visible=vis;if(!vis)continue;if(!m.userData.ready)m.userData.load();
       const q=in_||c;{const [fx,fz]=fwd(q.yaw),A=1.5,B=.85,f=groundY(q.x+fx*A,q.z+fz*A),b=groundY(q.x-fx*A,q.z-fz*A),l=groundY(q.x+fz*B,q.z-fx*B),r=groundY(q.x-fz*B,q.z+fx*B),k=mine&&dt?1-Math.exp(-dt*14):1,L=v=>Math.max(-.9,Math.min(.9,v)),y=Math.max((f+b)/2,(l+r)/2);
         // it stands on its four wheels: nose up a hill, leaning on a bank
-        const t=m.userData.tilt=m.userData.tilt||{y,p:0,r:0},j=Math.abs(t.y-y)>2.5?1:k;t.y+=(y-t.y)*(mine?Math.max(j,.6):1);t.p+=(L(-Math.atan2(f-b,2*A))-t.p)*j;t.r+=(L(Math.atan2(l-r,2*B))-t.r)*j;m.position.set(q.x,t.y+.02,q.z);const bk=bikeOf(m.userData.of),ro=bk&&this.h.riding?this.h.riding().roll(bk,q,mine,dt):0;if(bk){t.r=0;m.position.y+=Math.abs(Math.sin(ro))*(Math.abs(ro)>1?.24:.05);}m.rotation.set(t.p,q.yaw,t.r+ro,'YXZ');
+        const t=m.userData.tilt=m.userData.tilt||{y,p:0,r:0},j=Math.abs(t.y-y)>2.5?1:k;t.y+=(y-t.y)*(mine?Math.max(j,.6):1);t.p+=(L(-Math.atan2(f-b,2*A))-t.p)*j;t.r+=(L(Math.atan2(l-r,2*B))-t.r)*j;m.position.set(q.x,t.y+.02,q.z);const bk=bikeOf(m.userData.of),r0=bk&&this.h.riding?this.h.riding().roll(bk,q,mine,dt):0,wr=m.userData.ro,ro=m.userData.ro=mine||wr==null||!dt||Math.abs(r0-wr)>.5?r0:wr+(r0-wr)*(1-Math.exp(-dt*6));if(bk){t.r=0;m.position.y+=Math.abs(Math.sin(ro))*(Math.abs(ro)>1?.24:.05);}m.rotation.set(t.p,q.yaw,t.r+ro,'YXZ');
         if(m.userData.of==='h_crawler'){const X=.8,Z=1.6,g=(x,z)=>groundY(q.x+fz*x+fx*z,q.z-fx*x+fz*z),N=planeOf([g(X,Z),g(-X,Z),g(X,-Z),g(-X,-Z)],X,Z),kk=mine&&dt?1-Math.exp(-dt*9):1,u=m.userData.body=m.userData.body||{...N};if(Math.abs(u.y-N.y)>2.5)Object.assign(u,N);u.y+=(N.y-u.y)*kk;u.pitch+=(N.pitch-u.pitch)*kk;u.roll+=(N.roll-u.roll)*kk;m.position.y=u.y+.02;m.rotation.set(u.pitch,q.yaw,u.roll,'YXZ');flex(m,groundY,dt);}}if(mine)turnWheels(m,c,dt);
       if(m.userData.dent){setMud(m,this.mudOf(id));m.updateMatrixWorld();setDent(m.userData.dent,m.matrixWorld,this.damage(id));}}}
   // mud on each of the cars, kept in the save (trailPlay.js puts it on; the wash rack at the trail takes it off)
