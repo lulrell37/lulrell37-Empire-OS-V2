@@ -279,7 +279,7 @@ unboneM(b,w){const L=this._ub||(this._ub=new Float64Array(12)),un=this.po.un,O=t
     else{const K=w.K,P0=K?yield* layG(K,yield* this.formG()):this.H.wear(w.w,this.X);yield;const P=this.H.carry(P0,this.po.m,K?K.WI:w.WI,K?K.WK:w.WK,K?6:3),S=w.w.S;yield;
       let F=P,sS=S,sT=w.w.T;for(const L of w.sub||[]){yield;F=laySplit(F,normalsOf(F,sS,sT),L);sS=L.S;sT=L.T;}yield;
       // nothing of him comes through: a point under the skin, or too close to it, is lifted off it
-      if(K)yield* clearG(K,{C:K.C,X:this.V,skinN:this.N0||(this.N0=this.H.normals(this.V,0))},F,w.sub||[],P0.at,true);const N=normalsOf(F,sS,sT),o=new Float32Array(sS.length*3);
+      if(K)yield* clearG(K,{C:K.C,X:this.V,skinN:this.N0||(this.N0=this.H.normals(this.V,0))},F,w.sub||[],P0.at,true,P0.gr);const N=normalsOf(F,sS,sT),o=new Float32Array(sS.length*3);
       // one smooth surface: the light is worked out on the joined points, not where the picture is split
       for(let i=0;i<sS.length;i++)for(let k=0;k<3;k++){a[i*3+k]=F[sS[i]*3+k];o[i*3+k]=N[sS[i]*3+k];}g.setAttribute('normal',new THREE.BufferAttribute(o,3));}
     g.attributes.position.needsUpdate=true;g.computeBoundingSphere();}
