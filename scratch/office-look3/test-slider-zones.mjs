@@ -1,6 +1,6 @@
 // node test-slider-zones.mjs : every body slider moves only the part it is named for (owner, 2026-12-27). Measured on both bodies at BOTH ends of every slider: the middle of every other part may be
 // carried along whole (a longer thigh carries the shin) but never changes its own shape, and nothing that is not joined on past it moves at all. V=1 lists everything.
-import fs from 'fs';import {readShapes} from './src/shapeKit.js';import {readBin} from './src/humanMesh.js';import {BODY,forSex,keysOf} from './src/simSliders.js';
+import fs from 'fs';import {readShapes} from './src/shapeKit.js';import {readBin} from './src/humanMesh.js';import {BODY,FACE,forSex,keysOf} from './src/simSliders.js';
 const ab=f=>{const b=fs.readFileSync(f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);},n=13380;let bad=0,seen=0;
 // parts by where they are on the body itself (heights over the hip joint and shoulder), well inside their edges
 const part=(p,b,w)=>{const y0=p.y;const a=/^(upperarm|lowerarm|wrist|metacarpal|finger)/.test(b)&&w>.8;if(a){if(/^(wrist|metacarpal|finger)/.test(b))return 'hand';if(/^lowerarm/.test(b))return w>.95?'forearm':null;return p.x>.125&&w>.95?'upperarm':null;}if(y0>.785&&y0<.83&&p.x>.07&&p.x<.1)return 'shoulder';if(/^(finger|metacarpal|wrist)|arm/.test(b)||w<0)return null;
@@ -21,5 +21,12 @@ await Promise.all(['f','m'].map(async sex=>{const B=readBin(ab(`assets/sim/human
     const [lo,hi]=K.range(K0[0]);const W={},L=[];for(const w of [Math.max(lo,-6),Math.min(hi,6)]){if(!w)continue;seen++;const out=new Float32Array(R.length);for(const k of K0)W[k]=w;K.apply(R,W,out);const N=[];for(const k of ALL){const I=g[k],m=[0,0,0];for(const i of I)for(let c=0;c<3;c++)m[c]+=(out[i*3+c]-R[i*3+c])/I.length;let d=0,a=0;for(const i of I){const e=[0,1,2].map(c=>out[i*3+c]-R[i*3+c]);d=Math.max(d,Math.hypot(...e.map((v,c)=>v-m[c])));a=Math.max(a,Math.hypot(...e));}
         d*=1000;a*=1000;if(!own.has(k)&&(along.has(k)?d>4:a>2))N.push(`${k} ${along.has(k)?'reshaped '+d.toFixed(0):a.toFixed(0)} mm`);else if(own.has(k)&&a>3)N.own=1;}
       if(N.length||!N.own){bad++;L.push((w>0?'+':'')+w+': '+(N.own?'':'does nothing to its own part; ')+N.join(', '));}}
-    if(L.length)console.log(`FAIL ${sex} ${P.name} › ${name}: ${L.join(' | ')}`);else if(process.env.V)console.log(`PASS ${sex} ${P.name} › ${name}`);}}));
+    if(L.length)console.log(`FAIL ${sex} ${P.name} › ${name}: ${L.join(' | ')}`);else if(process.env.V)console.log(`PASS ${sex} ${P.name} › ${name}`);}  // the face: the middle of every other part stays where it was (head shape and heritage are the whole head's)
+  {const at=(re,w=.9)=>{const o=[];for(let i=0;i<n;i++){let a=0,t=0;for(let q=0;q<8;q++){const v=B.A.ww[i*8+q];t+=v;if(re.test(nm[B.A.wi[i*8+q]]))a+=v;}if(a/t>w&&R[i*3+1]>.84*H)o.push(i);}return o;},yy=i=>R[i*3+1]/H,xx=i=>Math.abs(R[i*3])/H,F={eyes:at(/^(orbicularis|oculi)/),nose:at(/^levator06/),mouth:at(/^oris/),jaw:at(/^jaw/).filter(i=>yy(i)<(sex==='m'?.883:.877)),neck:at(/^neck/).filter(i=>yy(i)<.86),ears:[],forehead:[]};
+    for(let i=0;i<n;i++){if(xx(i)>.052&&yy(i)>.9)F.ears.push(i);if(yy(i)>.963&&R[i*3+2]/H>.05&&xx(i)<.03)F.forehead.push(i);}
+    for(const k in F)if(F[k].length<4){bad++;console.log('FAIL no points for',sex,k,F[k].length);}
+    const OK={forehead:'forehead eyes',eyes:'eyes',nose:'nose',cheeks:'',mouth:'mouth',jaw:'jaw mouth',ears:'ears'};
+    for(const P of forSex(FACE,sex)){if(!(P.id in OK))continue;for(const [q,name] of P.S){const K0=keysOf(q,sex),[lo,hi]=K.range(K0[0]);for(const w of [Math.max(lo,-3),Math.min(hi,3)]){if(!w)continue;seen++;const W={},out=new Float32Array(R.length);for(const k of K0)W[k]=w;K.apply(R,W,out);const N=[];for(const [k,I] of Object.entries(F)){if(OK[P.id].includes(k)&&k)continue;let a=0;for(const i of I)a=Math.max(a,Math.hypot(...[0,1,2].map(c=>out[i*3+c]-R[i*3+c]))*1000);if(a>2)N.push(k+' '+a.toFixed(0)+' mm');}
+      if(N.length){bad++;console.log(`FAIL ${sex} face: ${P.name} › ${name} ${w>0?'+':''}${w}: ${N.join(', ')}`);}}}}}
+}));
 console.log(bad?bad+' FAILED':`ALL PASS (${seen} slider ends, both bodies)`);process.exit(bad?1:0);

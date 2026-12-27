@@ -6,7 +6,7 @@ const G={arm:/^(upperarm|lowerarm|wrist|metacarpal|finger)/,upper:/^upperarm/,fo
 export function fields(P,wi,ww,names){const n=13380;let lo=9,hi=-9;for(let i=0;i<n;i++){lo=Math.min(lo,P[i][1]);hi=Math.max(hi,P[i][1]);}const H=hi-lo,o=[];const g=Object.entries(G).map(([k,r])=>[k,names.map(q=>r.test(q)?1:0)]);
   for(let i=0;i<n;i++){const p={x:Math.abs(P[i][0])/H,y:(P[i][1]-lo)/H,z:P[i][2]/H};for(const [k,on] of g){let w=0;for(let q=0;q<8;q++)w+=ww[i*8+q]*on[wi[i*8+q]];p[k]=w/(p._t||(p._t=[...ww.subarray(i*8,i*8+8)].reduce((a,b)=>a+b,0)||1));}o.push(p);}return o;}
 const trunk=p=>1-s(.35,.9,p.arm),front=p=>s(-.005,.02,p.z),back=p=>1-s(-.002,.026,p.z);
-const HIPS=p=>band(.435,.475,.565,.605)(p)*(1-p.hand),ASS=p=>band(.44,.462,.572,.61)(p)*back(p),THIGH=p=>band(.285,.315,.452-.012*back(p),.478-.016*back(p))(p)*(1-p.hand),BREAST=p=>(1-s(.15,.6,p.arm))*front(p)*band(.615,.655,.80,.83)(p),CHESTRING=p=>(1-s(.15,.7,p.arm))*band(.665,.70,.80,.825)(p);
+const HIPS=p=>band(.435,.475,.565,.605)(p)*(1-p.hand),ASS=p=>band(.44,.462,.572,.61)(p)*back(p),THIGH=p=>band(.285,.315,.452-.012*back(p),.478-.016*back(p))(p)*(1-p.hand),BREAST=p=>(1-s(.15,.6,p.arm))*front(p)*band(.615,.655,.765,.795)(p),CHESTRING=p=>(1-s(.15,.7,p.arm))*band(.665,.70,.80,.825)(p);
 const LEGS=p=>1-s(.45,.475,p.y),noNeck=p=>1-s(.05,.4,p.neck)*s(.80,.83,p.y);
 // [which shapes, how much of each point may move, what the rest does]: 'keep' = what is past the part is only carried along (a longer thigh carries the shin)
 export const ZONES=[
@@ -16,7 +16,7 @@ export const ZONES=[
   [/^stomach\/belly-width/,p=>band(.545,.585,.62,.665)(p)*trunk(p)],
   [/^neck\/(measure-neck-circ|neck-scale-horiz|neck-scale-depth|neck-back-scale-depth|neck-trans-z)/,p=>band(.808,.84,.872,.895)(p)*(1-s(.05,.085,p.x))*(1-s(.3,.8,p.jaw))],
   [/^neck\/neck-double/,p=>s(.835,.85,p.y)],
-  [/^neck\/neck-scale-vert/,p=>Math.max(s(.815,.845,p.y)*(1-s(.055,.09,p.x)),s(.86,.87,p.y))],
+  [/^neck\/neck-scale-vert/,p=>Math.max(s(.825,.85,p.y)*(1-s(.045,.075,p.x)),s(.86,.87,p.y))],
   [/^torso\/(torso-scale-vert|measure-napetowaist)/,p=>Math.max(s(.2,.8,p.arm),s(.548,.585,p.y))],
   [/^torso\/measure-shoulder-dist/,p=>Math.max(s(.1,.7,p.arm),s(.70,.765,p.y)*s(.02,.075,p.x))*noNeck(p)],
   [/^arms\/.-upperarm-shoulder-muscle/,p=>s(.70,.73,p.y)],
@@ -32,15 +32,15 @@ export const ZONES=[
   [/^stomach\/stomach-pregnant/,p=>front(p)*band(.485,.525,.655,.69)(p)*trunk(p)],
   [/^torso\/measure-waisttohip-dist/,p=>Math.max(s(.2,.8,p.arm),s(.545,.58,p.y))],
   [/^hip\/hip-scale-(horiz|depth)|^torso\/measure-hips-circ/,HIPS],
-  [/^hip\/hip-scale-vert/,p=>band(.45,.485,.565,.605)(p)*(1-p.hand)*(1-back(p)*(1-s(.082,.108,p.x)))],
+  [/^hip\/hip-scale-vert/,p=>band(.45,.485,.565,.605)(p)*(1-p.hand)*(1-back(p)*(1-s(.088,.11,p.x)))],
   [/^pelvis\/pelvis-tone/,p=>front(p)*band(.465,.49,.57,.60)(p)*(1-p.hand)],
-  [/^buttocks\/.-(hip|dip)/,p=>band(.45,.475,.58,.62)(p)*s(.08,.1,p.x)*(1-p.hand)],
+  [/^buttocks\/.-(hip|dip)/,p=>band(.45,.475,.58,.62)(p)*s(.086,.106,p.x)*(1-p.hand)],
   [/^buttocks\//,ASS],
   [/^thigh\/|^legs\/.-upperleg-(muscle|fat)/,THIGH],
-  [/^legs\/measure-knee-circ/,p=>band(.25,.27,.299,.312)(p)],
-  [/^legs\/(measure-calf-circ|.-lowerleg-(muscle|fat))/,p=>band(.063,.085,.232,.26)(p)],
+  [/^legs\/measure-knee-circ/,p=>band(.252,.27,.288,.302)(p)],
+  [/^legs\/(measure-calf-circ|.-lowerleg-(muscle|fat))/,p=>band(.07,.09,.232,.26)(p)],
   [/^legs\/.-leg-valgus|^legs\/(measure-)?upperlegs?-height/,p=>LEGS(p)],
-  [/^arms\/(measure-upperarm-circ|.-upperarm-(muscle|fat))/,p=>s(.25,.7,p.upper)],
+  [/^arms\/(measure-upperarm-circ|.-upperarm-(muscle|fat))/,p=>s(.5,.9,p.upper)*s(.095,.115,p.x)],
   [/^arms\/.-lowerarm-(muscle|fat)/,p=>s(.35,.75,p.fore)],
   [/^hands\/.-hand-/,p=>s(.25,.7,p.hand)],
   [/^feet\/.-foot/,p=>1-s(.045,.075,p.y)],
