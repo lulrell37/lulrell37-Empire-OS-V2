@@ -40,7 +40,7 @@ def wreath(M, P, x, y, z, R=.2, seed=1):
 def g_cocoa(M, P, x0, x1, y0, y1, z):
     for k in range(9): x, y = x0 + .15 + (k % 5) * .15, y0 + .1 + (k // 5) * .15; P.append(turned(M, 'mug', [(0, 0), (.036, 0), (.04, .09), (.034, .09), (.032, .02)], (x, y, z), segs=14)); P.append(turned(M, 'cocoa', [(0, .078), (.034, .078)], (x, y, z), segs=12)); P.append(C.tube('hd', [(x + .038, y, z + .075), (x + .068, y, z + .06), (x + .066, y, z + .03), (x + .038, y, z + .02)], radius=.006, mat=M['mug'], res=2, bevel_res=1)); [box(M, 'marsh', (.016, .016, .014), (x + a, y + b, z + .084), .004) for a, b in ((.012, 0), (-.01, .012), (-.004, -.014))]
     for x, c in ((x1 - .75, 'steam'), (x1 - .3, 'steam')): P.append(turned(M, c, [(0, 0), (.17, 0), (.18, .04), (.18, .34), (.12, .42), (.03, .44), (.03, .48), (0, .49)], (x, (y0 + y1) / 2, z), segs=28)); P.append(pipe(M, 'brass_', [(x, (y0 + y1) / 2 - .17, z + .09), (x, (y0 + y1) / 2 - .25, z + .09), (x, (y0 + y1) / 2 - .25, z + .05)], .012, True))
-    P.append(turned(M, 'clear', [(.09, 0), (.095, .2), (.07, .22)], (x0 + 1.05, y0 + .16, z), segs=18)); r = Rn(3); [box(M, 'marsh', (.03, .03, .03), (x0 + 1.05 + r.uniform(-.055, .055), y0 + .16 + r.uniform(-.055, .055), z + .02 + r.uniform(0, .14)), .008) for _ in range(40)]
+    P.append(turned(M, 'clear', [(.09, 0), (.095, .2), (.07, .22)], (x0 + 1.05, y0 + .16, z), segs=18)); box(M, 'pine', (.46, .32, .03), (x0 + 1.45, y0 + .22, z + .015), .006); [P.append(turned(M, 'skew', [(.016, .012), (.026, .026), (.043, .026), (.05, .012), (.043, 0), (.026, 0), (.016, .012)], (x0 + 1.3 + (k % 4) * .1, y0 + .12 + (k // 4) * .1, z + .03 + (k // 8) * .026), segs=14)) for k in range(12)]; [P.append(turned(M, 'mug', [(0, 0), (.036, 0), (.04, .09), (.034, .09)], (x0 + .12 + (k % 4) * .1, y1 - .1, z + (k // 4) * .092), segs=12)) for k in range(12)]; r = Rn(3); [box(M, 'marsh', (.03, .03, .03), (x0 + 1.05 + r.uniform(-.055, .055), y0 + .16 + r.uniform(-.055, .055), z + .02 + r.uniform(0, .14)), .008) for _ in range(40)]
 
 
 def g_toys(M, P, x0, x1, y0, y1, z):
@@ -70,7 +70,7 @@ def g_wool(M, P, x0, x1, y0, y1, z):
     iron(M, P, [(x0, y1 - .06, 1.785), (x1, y1 - .06, 1.785)], .012, 'pined')
 
 
-def hut(goods, title, seed, trim='b_red', back='pined'):
+def hut(goods, title, seed, price='$5'):
     """a wooden market hut: pine boards, a shingled roof run out over the counter, its flap swung up and hung with pine and bulbs"""
     M, P = new(); W, D, E_, R_ = 3.0, 2.15, 1.98, 2.62; r = Rn(seed); n = 24
     for k in range(n):
@@ -94,9 +94,9 @@ def hut(goods, title, seed, trim='b_red', back='pined'):
     goods(M, P, -W / 2 + .12, W / 2 - .12, -D / 2 - .34, -D / 2 + .1, .968)
     zf = lambda x: R_ + .05 - abs(x) * (R_ - E_) / (W / 2); y = -D / 2 - .63
     for s in (-1, 1): swag(M, P, (0, y, zf(0) - .04), (s * 1.66, y, zf(1.66) - .04), .05, seed=seed + s, r=.06); lights(M, P, (0, y - .06, zf(0) - .1), (s * 1.66, y - .06, zf(1.66) - .1), .03, .16)
-    wreath(M, P, 0, y - .05, R_ - .2, .15, seed); box(M, 'pined', (1.9, .04, .3), (0, -D / 2 - .06, E_ + .17), .012, uv=.9); P.append(letters(title, .15 if len(title) < 14 else .125, M['icing'], (0, -D / 2 - .083, E_ + .17), font=F.SCRIPT if hasattr(F, 'SCRIPT') else F.SANS, depth=.008, bevel=.002))
+    wreath(M, P, 0, y - .05, R_ - .2, .15, seed); box(M, 'pined', (2.5, .035, .4), (0, -D / 2 - .035, .5), .012, uv=.9); [box(M, 'b_gold', (2.42, .01, .012), (0, -D / 2 - .056, .5 + q), .002) for q in (-.165, .165)]; P.append(letters(title, .24 if len(title) < 11 else .2, M['icing'], (0, -D / 2 - .055, .5), depth=.008, bevel=.002)); [swag(M, P, (-1.5 + k * 1.0, -D / 2 - .4, .93), (-.5 + k * 1.0, -D / 2 - .4, .93), .1, r=.04, n=40, seed=seed + 7 + k) for k in range(3)]; [(ball(M, P, 'b_red', -1.0 + k, -D / 2 - .42, .9, .05), [ST.add('ribbon', (.03, .01, .16), (0, 0, 0), .003, Matrix.Translation((-1.0 + k + e * .03, -D / 2 - .42, .8)) @ RY(-e * 14)) for e in (-1, 1)]) for k in range(3)]
     for x in (-.7, .7): iron(M, P, [(x, -D / 2 + .3, E_ + .1), (x, -D / 2 + .3, E_ - .12)], .006); P.append(turned(M, 'porchl', [(0, 0), (.05, -.03), (.065, -.09), (.04, -.15), (0, -.16)], (x, -D / 2 + .3, E_ - .12), segs=16))
-    aboard(M, P, W / 2 + .45, -D / 2 - .5, -14, (('TODAY', .11), (title.split()[-1], .085), ('$4', .15)))
+    aboard(M, P, W / 2 + .45, -D / 2 - .5, -14, (('TODAY', .11), (title.split()[-1], .085), (price, .15)))
     return done(M, P, 'a wooden market hut', dir=(.45, -1, .3))
 
 
@@ -328,7 +328,7 @@ def arch(text, a, b, tc='cv_w'):
     [P.append(turned(M, 'bulb', [(0, .045), (.03, .02), (.03, -.02), (0, -.045)], (x, -.09, z + .0), segs=10)) for L in (up, lo) for x, z in L]; return done(M, P, 'the way in: ' + text, dir=(.3, -1, .12))
 
 
-BUILD = dict(fs_hut_cocoa=lambda: hut(g_cocoa, 'HOT COCOA', 1), fs_hut_toys=lambda: hut(g_toys, 'GLASS & TOYS', 2), fs_hut_bake=lambda: hut(g_bake, 'THE BAKEHOUSE', 3), fs_hut_wool=lambda: hut(g_wool, 'HILL WOOL', 4),
+BUILD = dict(fs_hut_cocoa=lambda: hut(g_cocoa, 'HOT COCOA', 1), fs_hut_toys=lambda: hut(g_toys, 'GLASS & TOYS', 2, '$18'), fs_hut_bake=lambda: hut(g_bake, 'THE BAKEHOUSE', 3, '$4'), fs_hut_wool=lambda: hut(g_wool, 'HILL WOOL', 4, '$30'),
     fs_tent_fire=lambda: tent(f_skewers, 'FIRE & SMOKE', 'cv_r', 'cv_w', 1), fs_tent_farm=lambda: tent(f_produce, 'FARM STAND', 'cv_g', 'cv_w', 2), fs_tent_pies=lambda: tent(f_pies, 'PIES', 'cv_o', 'cv_w', 3), fs_tent_blue=lambda: tent(f_skewers, 'HARBOR GRILL', 'cv_b', 'cv_w', 5), fs_tent_gold=lambda: tent(f_pies, 'SWEET THINGS', 'cv_y', 'cv_r', 6),
     fs_stage=stage, fs_tree=tree, fs_rink=rink, fs_string=string_, fs_lantern=lambda: string_(True), fs_patch=patch, fs_corn=cornwall, fs_crabs=crabtable, fs_pit=grillpit,
     fs_arch_winter=lambda: arch('WINTER MARKET', 'cv_r', 'cv_g', 'icing'), fs_arch_lantern=lambda: arch('LANTERN NIGHT', 'cv_y', 'cv_r', 'b_gold'), fs_arch_blossom=lambda: arch('BLOSSOM WEEK', 'ribbon', 'cv_w', 'ribbon'), fs_arch_crab=lambda: arch('CRAB FEAST', 'cv_b', 'cv_y', 'cv_b'), fs_arch_block=lambda: arch('BLOCK PARTY', 'cv_o', 'cv_b', 'cv_y'), fs_arch_taste=lambda: arch('TASTE OF THE CITY', 'cv_r', 'cv_y', 'cv_r'), fs_arch_harvest=lambda: arch('HARVEST FAIR', 'cv_g', 'cv_o', 'cv_w'))

@@ -55,6 +55,8 @@ export const GESTURES = {
   kissBack: { secs: 3.2, close: 0.4, f: (t) => ({ R: A.waist, L: A.shoulder, lean: 0.16, headPitch: -0.12, headRoll: -0.3, sway: 0.04 * S(t * 1.6) }) },
   slowDance: { secs: 5, close: 0.42, f: (t) => ({ R: A.shoulder, L: A.waist, sway: 0.3 * S(t * 1.4), bob: 0.02 * S(t * 2.8), headRoll: 0.18 }) },
   dance: { secs: 5, f: (t) => ({ clip: 'dance', R: { u: [0.4, 0.3 * S(t * 6), 0.6], l: [0, 1, 0.3] }, L: { u: [0.4, -0.3 * S(t * 6), 0.6], l: [0, 1, 0.3] }, bob: 0.07 * Math.abs(S(t * 6)), sway: 0.25 * S(t * 3) }) },
+  // at a microphone: one hand on it, the other keeping time, weight going side to side
+  sing: { secs: 60, f: (t) => ({ clip: 'talk', R: mix(HANG, A.chin, 0.92), L: mix(HANG, A.open, 0.45 + 0.4 * S(t * 1.1)), headPitch: -0.12 + 0.08 * S(t * 2.1), headRoll: 0.08 * S(t * 1.05), sway: 0.12 * S(t * 2.1), bob: 0.02 * Math.abs(S(t * 4.2)) }) },
   cheer: { secs: 2.4, f: (t) => ({ R: A.up, L: A.up, bob: 0.1 * Math.abs(S(t * 8)), headPitch: -0.2 }) },
   propose: { secs: 4.5, close: 0.9, f: (t) => ({ kneel: 1, clip: 'kneel', R: A.ring, L: mix(HANG, A.ring, 0.4), headPitch: -0.25 }) },
   surprised: { secs: 4.5, close: 0.9, f: (t) => ({ R: A.face, L: A.face, lean: -0.1, headPitch: -0.1, bob: t > 2.4 ? 0.06 * Math.abs(S(t * 8)) : 0 }) },

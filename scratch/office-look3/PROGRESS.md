@@ -3,12 +3,24 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
-**The newest "Next step" is the first one below (2026-12-26, number 4).**
+**The newest "Next step" is the first one below (2026-12-27, finish the bakes).**
 
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
+
+## Next step (NEWEST, 2026-12-27): FINISH THE BAKES, THEN WIRE, THEN THE NEXT EXTRA
+**None of this is in dist/city yet** (the build there is still 8a607bcdefb2f466; the published one is 00af6c85e878fac3). Code is committed, models never are.
+1. **Baking, one at a time through the lock** (logs in `out/`): dealership cars `h_*` (real-8), street cars `r_*` (street-1), Alder houses `mh_*` (main-7), cats and dogs (`pet-*`), festival pieces `fs_*` (fest-1/2/3, then r_mirage and h_homestead again in real-28), karaoke `ns_*` (kara-1). Look at every picture as it lands.
+   A crash loses only the running one: the log says which are done (`full:` lines); start the same script again with the missing ids.
+2. **Linwood Courts, Alder Heights, Press Row**: plans, streets and buildings in code (`courts*.js`, `alder*.js`, `press*.js`; tests `test-courts-plan`, `test-alder-plan`, `test-press-plan` all pass). To see in the game, day and night, and grade.
+3. **Pets** (`test-pets.mjs`; three cats to bake), **wild animals** (`wildlife.js`), **parties and fame** (`occasions.js`, `standing.js`): in code, not seen in the browser.
+4. **Festivals** (`festPlan.js`, `festival.js`; seven of them, `?fest=`): code passes 3187 checks. Port crab feast and Eastside block party still have PLACEHOLDER sites, the Suburbs harvest site is unchecked; free squares are in `out/open.log`, pictures in `out/look77.jpg`. `o.keep` items need an `h.keep` hook.
+5. **Karaoke, The Night Shift** (behind the NIGHT SHIFT shopfront of `pr_loft_c`): room `karaokeIn.js`, eight songs of our own `karaokeSongs.js`, band and voice `karaokeSound.js`, the play `karaokeAct.js` (regulars take turns, words on every screen, he holds the notes or just sings, duet with whoever follows him, the Ink Room by the hour, bar, tips, fame). `node test-karaoke.mjs` passes; `node test-karaoke-game.mjs` waits for the build.
+6. **When the queue is empty:** patch old names in the catalogs (list in CARS.md), `gen-vehicle-catalog.mjs`, `gen-fronts-catalog.mjs`, `try.sh` for h_ r_ p_ tr_ hc_ mh_ pr_ fs_, interior ns_, creatures dog_ cat_ wild_; then every car, area, pet, festival and karaoke test, pictures, grades, Drive.
+7. **Then the extras left:** stadium, museum, camping, spa, photo mode, vampires, music and city sound, barber, tattoos, small stores; to finish: gym, piano, painting, pool, store robberies, weapons, police, gangs. Then places, people, later.
+Looked up for the festivals: https://quartiere-nuernberg.de/en/the-christkindlesmarket/quaint-quirky/booth-construction , https://www.oneplan.io/articles/?p=403 , https://www.fao.org/4/Y4851E/y4851e0a.htm . For karaoke: https://singa.com/blog/karaoke-room-floor-plans , https://singa.com/blog/karaoke-room-design-tips , https://business.karafun.com/resources-start-karaoke-business/1221-karaoke-room-design-decoration-ideas-and-tips.html , https://hospitalitydesign.com/news/beatbox-karaoke-new-york/185368 .
 
 ## HIS ORDER BEFORE BED, 2026-12-27: THE SCHEDULE BELOW, IN THAT EXACT ORDER, DO NOT STOP
 "do everything in that exact order. we dont have all day to spend on east side, one pass better be an a+ then keep going. im going to sleep son let make good progress. keep going dont stop"
@@ -67,7 +79,7 @@ New brick / painted / formstone walls, shop backs with meters, pipes and coolers
 `WASH`), alley lamps light the ground (`eastsideLights`). Violet dusk is his Miami look: leave it. test-eastside-plan / eastside / fronts / areas pass.
 Next: the cars, REAL CARS ONLY (order: cars, areas by income, extras, places, people, later).
 
-## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
+## Next step (before that, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
 - **PUBLISHING 2026-12-27 ~00:42 UTC, his words: "just give me the game ill test it".** Code `a/00af6c85e878fac3.js`; he did not wait for the full browser checks, so they were NOT all run on it (83 of 84 plain checks pass, the page loads with no errors). Check it is live: `curl -s <server>/city/ | grep 00af6c85e878fac3`.
   His own finds come first. Then `node suite.mjs $(cat out/release.txt)` (what changed since the build before), Eastside to an A+, then the cars. `node suite.mjs` keeps each result in `out/suite/` and carries on after a cut-off (`report`, `again`).
 - **BEFORE THE PUBLISH HE ORDERED (2026-12-26 night: "push the game when the tests are done").** Fixed on the way: taxis and phone rides (`rides.js`, `traffic.js` `send({ride})`: they start on his

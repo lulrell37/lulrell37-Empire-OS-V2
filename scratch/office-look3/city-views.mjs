@@ -3,10 +3,10 @@
 // pixels, so bloom / AO / sharpening don't leave seams. VIEWS=a,b picks views; N=1 for a quick look. One browser, memory guard (lib.mjs).
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {execFileSync} from 'child_process';
 const N=+(process.env.N||3),PAD=40,W=640,H=360,iw=W-2*PAD,ih=H-2*PAD,FW=1920*N/3|0,FH=1080*N/3|0;
-const V=JSON.parse(fs.readFileSync(new URL('./city-views.json',import.meta.url)));
+const V=JSON.parse(fs.readFileSync(process.env.VFILE||new URL('./city-views.json',import.meta.url)));
 const only=process.env.VIEWS?process.env.VIEWS.split(','):Object.keys(V);fs.mkdirSync('out/views',{recursive:true});
 const T=process.env.T||11;
-const b=await launch({w:W,h:H});await b.open(pageUrl()+`?q=low&capture=1&stream=1&t=${T}&still=1&shadows=1&post=1&hitex=color&aniso=16`);
+const b=await launch({w:W,h:H});await b.open(pageUrl()+`?q=low&capture=1&stream=1&t=${T}&still=1${process.env.LITE?"":"&shadows=1&post=1&hitex=color&aniso=16"}`);
 const J=js=>b.ev(`(async()=>{const g=window.__game,wait=ms=>new Promise(r=>setTimeout(r,ms));${js}})()`);
 await J(`for(const el of document.querySelectorAll('body *'))if(el.tagName!=='CANVAS'&&!el.querySelector('canvas'))el.style.visibility='hidden';return 1`);
 for(const n of only){const v=V[n],[p,l]=[v.from,v.to];

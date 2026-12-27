@@ -36,6 +36,6 @@ export class Guests{
 }
 // where people sit on each piece of furniture, in its own metres (its front is +z): [x, z, height of the seat's floor, yaw]
 const nest=[8,52,90,128,172].map(d=>{const a=d*Math.PI/180;return [1.02*Math.cos(a),-1.02*Math.sin(a),.32,Math.atan2(-Math.cos(a),Math.sin(a))];});
-export const SEATS={agNest:nest,agLong:[-1.6,-.8,.05,.85,1.65].map(x=>[x,-.36,0,0]),agStool:[[0,0,.30,0]],nlChair:[[0,.02,0,0]],nlStool:[[0,0,.30,0]],nlBooth:[[-.95,-.1,0,.9],[0,-.62,0,0],[.95,-.1,0,-.9]]};
+export const SEATS={nsU:[[-.9,-.44,0,0],[0,-.44,0,0],[.9,-.44,0,0],[-1.16,.06,0,1.57],[1.16,.06,0,-1.57]],pwBooth:[[-.5,-.1,0,.5],[.5,-.1,0,-.5]],agNest:nest,agLong:[-1.6,-.8,.05,.85,1.65].map(x=>[x,-.36,0,0]),agStool:[[0,0,.30,0]],nlChair:[[0,.02,0,0]],nlStool:[[0,0,.30,0]],nlBooth:[[-.95,-.1,0,.9],[0,-.62,0,0],[.95,-.1,0,-.9]]};
 // some of the seats of a room, taken: fill = how full; not = seats kept free for him
 export function seated(items,X,Z,y,{fill=.7,seed=3,act='sit',keep=()=>false}={}){const R=rnd(seed),out=[];for(const t of items){const S=SEATS[t.key];if(!S)continue;const c=Math.cos(t.yaw),s=Math.sin(t.yaw);for(const [a,b,h,w] of S){if(R()>fill)continue;const x=t.x+a*c+b*s,z=t.z-a*s+b*c;if(keep(x,z,t))continue;out.push({x:X(x),y:y+h,z:Z(z),yaw:t.yaw+w,do:act});}}return out;}

@@ -3588,6 +3588,57 @@ export const FRONTS_GLB={
   },
   "tris": 90756
  },
+ "fs_hut_cocoa": {
+  "url": "assets/models/fronts/fs_hut_cocoa.glb",
+  "lod": "assets/models/fronts/fs_hut_cocoa_lod.glb",
+  "size": [
+   4.043,
+   2.744,
+   3.073
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 56522
+ },
+ "fs_stage": {
+  "url": "assets/models/fronts/fs_stage.glb",
+  "lod": "assets/models/fronts/fs_stage_lod.glb",
+  "size": [
+   9.419,
+   5.67,
+   7.039
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 17202
+ },
+ "fs_tent_fire": {
+  "url": "assets/models/fronts/fs_tent_fire.glb",
+  "lod": "assets/models/fronts/fs_tent_fire_lod.glb",
+  "size": [
+   3.24,
+   3.13,
+   3.124
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 10396
+ },
  "ft_apc": {
   "url": "assets/models/fronts/ft_apc.glb",
   "lod": "assets/models/fronts/ft_apc_lod.glb",
@@ -8677,8 +8728,8 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/mh_double_a.glb",
   "lod": "assets/models/fronts/mh_double_a_lod.glb",
   "size": [
-   13.95,
-   11.013,
+   13.949,
+   10.974,
    15.126
   ],
   "anchors": {
@@ -8688,15 +8739,15 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 92568
+  "tris": 93690
  },
  "mh_double_b": {
   "url": "assets/models/fronts/mh_double_b.glb",
   "lod": "assets/models/fronts/mh_double_b_lod.glb",
   "size": [
-   13.95,
-   11.01,
-   15.126
+   13.949,
+   10.974,
+   15.125
   ],
   "anchors": {
    "origin": [
@@ -8705,15 +8756,15 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 91256
+  "tris": 92570
  },
  "mh_double_c": {
   "url": "assets/models/fronts/mh_double_c.glb",
   "lod": "assets/models/fronts/mh_double_c_lod.glb",
   "size": [
-   13.95,
-   11.011,
-   19.005
+   13.949,
+   10.983,
+   19.003
   ],
   "anchors": {
    "origin": [
@@ -8722,7 +8773,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 83816
+  "tris": 84564
  },
  "mh_hardware": {
   "url": "assets/models/fronts/mh_hardware.glb",
@@ -8814,8 +8865,8 @@ export const FRONTS_GLB={
   "lod": "assets/models/fronts/mh_square_a_lod.glb",
   "size": [
    10.762,
-   10.6,
-   15.41
+   10.56,
+   15.409
   ],
   "anchors": {
    "origin": [
@@ -8824,7 +8875,7 @@ export const FRONTS_GLB={
     0
    ]
   },
-  "tris": 66630
+  "tris": 68302
  },
  "mh_square_b": {
   "url": "assets/models/fronts/mh_square_b.glb",
@@ -8847,7 +8898,7 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/mh_tworow.glb",
   "lod": "assets/models/fronts/mh_tworow_lod.glb",
   "size": [
-   19.16,
+   19.159,
    9.515,
    14.242
   ],
@@ -10373,6 +10424,23 @@ export const FRONTS_GLB={
   },
   "tris": 44476
  },
+ "pr_foodhall": {
+  "url": "assets/models/fronts/pr_foodhall.glb",
+  "lod": "assets/models/fronts/pr_foodhall_lod.glb",
+  "size": [
+   34.279,
+   9.7,
+   20.993
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 89872
+ },
  "pr_garage": {
   "url": "assets/models/fronts/pr_garage.glb",
   "lod": "assets/models/fronts/pr_garage_lod.glb",
@@ -10458,6 +10526,57 @@ export const FRONTS_GLB={
   },
   "tris": 48764
  },
+ "pr_rings": {
+  "url": "assets/models/fronts/pr_rings.glb",
+  "lod": "assets/models/fronts/pr_rings_lod.glb",
+  "size": [
+   5.2,
+   3.727,
+   5.2
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 3520
+ },
+ "pr_sign": {
+  "url": "assets/models/fronts/pr_sign.glb",
+  "lod": "assets/models/fronts/pr_sign_lod.glb",
+  "size": [
+   5.8,
+   1.121,
+   1.5
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 5920
+ },
+ "pr_stack": {
+  "url": "assets/models/fronts/pr_stack.glb",
+  "lod": "assets/models/fronts/pr_stack_lod.glb",
+  "size": [
+   1.798,
+   5.184,
+   1.798
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 396
+ },
  "pr_studios": {
   "url": "assets/models/fronts/pr_studios.glb",
   "lod": "assets/models/fronts/pr_studios_lod.glb",
@@ -10474,6 +10593,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 11206
+ },
+ "pr_yard": {
+  "url": "assets/models/fronts/pr_yard.glb",
+  "lod": "assets/models/fronts/pr_yard_lod.glb",
+  "size": [
+   8.76,
+   3.518,
+   5.272
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 9560
  },
  "precinct": {
   "url": "assets/models/fronts/precinct.glb",

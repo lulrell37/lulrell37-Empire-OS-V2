@@ -140,6 +140,8 @@ Object.assign(USES, {
   clfire: { name: 'The fire', menu: '🔥 Warm up by the fire', verb: 'Warming up by the fire', fx: { fun: 8, energy: 6 }, moodlet: 'relaxed', mins: 12, play: { act: 'lookaround' }, secs: 4 }, clsit: { name: 'The bench', menu: '👟 Sit and change shoes', verb: 'Changing shoes', fx: { energy: 4 }, mins: 5, play: { act: 'use' }, secs: 3 },
   clview: { name: 'The terrace', menu: '⛳ Look out over the course', verb: 'Looking out over the course', fx: { fun: 10, energy: 3 }, moodlet: 'relaxed', mins: 8, play: { act: 'lookaround' }, secs: 4 },
   // Dion's club and his label (nightIn.js), answered by nightAct.js
+  // The Night Shift, the karaoke bar (karaokeIn.js), answered by karaokeAct.js
+  nsstage: { name: 'The stage', verb: 'Stepping up', venue: true }, nskj: { name: 'The song book', verb: 'Asking the host', venue: true }, nscards: { name: 'Tonight’s cards', verb: 'Reading the cards', venue: true }, nsbar: { name: 'The bar', verb: 'Ordering a drink', venue: true }, nsseat: { name: 'A seat', verb: 'Sitting down', venue: true }, nsroom: { name: 'A private room', verb: 'Going in', venue: true },
   // Afterglow, the nightclub (glowIn.js), answered by glowAct.js
   agdesk: { name: 'The way in', verb: 'Giving a name', venue: true }, agcoat: { name: 'Coat check', verb: 'Checking the coat', venue: true }, agmirror: { name: 'The mirror room', verb: 'Taking a picture', venue: true }, agdance: { name: 'The dance floor', verb: 'Dancing', venue: true },
   agdj: { name: 'DJ Solstice', verb: 'Asking for a song', venue: true }, agbooth: { name: 'A round booth', verb: 'Sitting down', venue: true }, agbottle: { name: 'Bottle service', verb: 'Ordering a bottle', venue: true }, agbar: { name: 'The long bar', verb: 'Ordering a drink', venue: true },

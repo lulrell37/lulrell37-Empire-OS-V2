@@ -54,6 +54,8 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   {id:'works',own:true,name:'Empire Works',title:'Empire Works',area:'port',x:944,y:.15,z:200,yaw:0,clear:[],door:[0,20.2],go:[0,22.8],size:[3.4,3.2],blocks:[],lot:[0,0,58,40],lights:[]},
   {id:'ware7',own:true,name:'Warehouse 7',title:'Warehouse 7',area:'port',x:1020,y:.15,z:180,yaw:0,clear:[],door:[17.4,21.2],go:[17.4,23.8],size:[2.4,2.8],blocks:[],lot:[0,0,58,42],lights:[]},
   {id:'hallB',own:true,name:'Oakhurst Hall',title:'Oakhurst Residence Hall',area:'university',x:-361,y:0,z:-222,yaw:0,clear:[],door:[0,7.3],go:[0,10.6],size:[2.6,2.9],blocks:[],lot:[0,0,42,20],lights:[]},
+  // The Night Shift, the karaoke bar in the paper company's loft on Press Row (pressPlan.js pr_loft_c is the building; the inside karaokeIn.js)
+  {id:'karaoke',own:true,name:'The Night Shift',title:'The Night Shift',area:'press',x:-219,y:.15,z:-278.7,yaw:Math.PI,clear:[],door:[-6.24,8.3],go:[-6.24,11.4],size:[3,4.2],blocks:[],lot:[0,0,26,16],lights:[]},
   // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js
   {id:'club',own:true,name:'Country Club',title:'Empire Hills Country Club',live:true,shell:['club_house'],area:'empirewood',x:-1061,y:5.05,z:-577,yaw:Math.PI,clear:[],door:[0,11.2],go:[0,13.4],size:[2.6,3.2],blocks:[],lot:[0,0,42,24],lights:[]},
   // the Boathouse on Lake Serene (lakePlan.js BOATHOUSE; tools/city/lakeside.py); its other door is the launching dock
