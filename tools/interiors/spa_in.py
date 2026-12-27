@@ -16,6 +16,7 @@ D.MAKE.update({
     'c1': TL('c1', (.62, .50, .36)), 'c2': TL('c2', (.70, .58, .43)), 'c3': TL('c3', (.55, .42, .29)), 'c4': TL('c4', (.76, .66, .52)),
     'wat': lambda: flat('sp_water', (.045, .30, .29), .035, alpha=.72, coat=1.0), 'wac': lambda: flat('sp_watercold', (.03, .15, .30), .03, alpha=.80, coat=1.0), 'foa': lambda: flat('sp_foam', (.80, .90, .90), .5, alpha=.6), 'gQ': GL('sp_pool', (.35, .95, .85), (.10, .85, .70), 1.5), 'gI': GL('sp_ice', (.45, .75, 1.0), (.12, .45, 1.0), 1.7), 'gA': GL('sp_amber', (1.0, .72, .36), (1.0, .50, .14), 1.5), 'gS': GL('sp_salt', (1.0, .55, .28), (1.0, .36, .12), .85), 'ember': GL('sp_ember', (1.0, .38, .08), (1.0, .22, .02), 2.4),
     'tow': fab('sptowel', (.80, .77, .71), .96, 1.0), 'tow2': fab('sptowelsand', (.55, .44, .32), .96, 1.0), 'lin': fab('splinen', (.66, .60, .50), .95, .8), 'olv2': fab('spolive', (.15, .17, .09), .95, .8), 'rst2': fab('sprust', (.32, .12, .055), .95, .8), 'mata': lambda: flat('sp_mat_a', (.10, .19, .17), .9), 'matb': lambda: flat('sp_mat_b', (.34, .14, .075), .9),
+    'saltp': lambda: pbr('sp_saltrose', asset='Marble012', tint=(.80, .50, .40), mix=.62, rough=.42, normal=.8, size=512, emit=(1.0, .46, .28), emit_strength=.22), 'salta': lambda: pbr('sp_saltamber', asset='Marble012', tint=(.70, .29, .13), mix=.66, rough=.42, normal=.8, size=512, emit=(1.0, .34, .10), emit_strength=.38), 'saltg': lambda: pbr('sp_saltpale', asset='Marble012', tint=(.88, .70, .60), mix=.55, rough=.40, normal=.8, size=512, emit=(1.0, .60, .42), emit_strength=.55),
     'saltb': lambda: pbr('sp_saltblock', asset='Marble012', tint=(.62, .27, .17), mix=.85, rough=.45, normal=.5, size=512), 'mud': lambda: pbr('sp_mud', asset='Concrete034', tint=(.10, .072, .052), mix=.9, rough=.35, normal=1.0, size=512), 'clay': lambda: pbr('sp_clay', asset='Concrete034', tint=(.42, .19, .11), mix=.85, rough=.8, normal=.5, size=512), 'plas': lambda: flat('sp_lime', (.60, .53, .44), .85), 'pet': lambda: flat('sp_petal', (.74, .20, .26), .7), 'lea': lambda: flat('sp_leaf', (.055, .15, .05), .6)})
 
 
@@ -273,14 +274,20 @@ def b_mats():
 
 
 def b_salt():
-    """a wall of salt blocks lit from behind, three metres by two and a half; back at y = 0"""
+    """a wall of rough salt blocks lit from behind, three metres by two and a half; back at y = 0. Real ones are uneven blocks from pale rose to deep amber,
+    some let far more light through than others, with the light leaking round every one"""
     M, P = Lz(), []; q = random.Random(3); P += [rb(M, 'gS', (3.0, .02, 2.4), (0, -.02, 1.32), 0), rb(M, 'ald', (3.12, .16, .12), (0, -.08, .06), .006), rb(M, 'ald', (3.12, .16, .08), (0, -.08, 2.56), .006)] + [rb(M, 'ald', (.06, .16, 2.5), (s * 1.53, -.08, 1.30), .006) for s in (-1, 1)]
-    for j in range(20):
-        x = -1.5 - (.12 if j % 2 else 0)
+    z = .125
+    while z < 2.48:
+        h = min(q.choice((.10, .13, .155)), 2.515 - z); x = -1.5 - q.uniform(0, .16)
         while x < 1.49:
-            a, b = max(x, -1.5), min(x + .24, 1.5); 
-            if b - a > .03: P.append(rb(M, 'saltb', (b - a - .009, .07 + q.uniform(0, .03), .111), ((a + b) / 2, -.09, .18 + j * .12), .014))
-            x += .24
+            w = q.uniform(.15, .31); a, b = max(x, -1.5), min(x + w, 1.5)
+            if b - a > .05:
+                o = rb(M, q.choice(('saltp', 'saltp', 'saltb', 'saltb', 'salta', 'saltg')), (b - a - .010, .075 + q.uniform(0, .05), h - .010), ((a + b) / 2, -.09, z + h / 2), .020)
+                for v in o.data.vertices: v.co += v.co.normalized() * q.uniform(-.006, .004)
+                P.append(o)
+            x += w
+        z += h
     return P, 'a wall of salt', {}
 
 

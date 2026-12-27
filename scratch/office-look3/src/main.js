@@ -36,7 +36,7 @@ import {FACELESS,STAGES,lookSpec} from './sim.js';
 import * as DEG from './degrees.js';
 import {VEH_GLB} from './vehicleCatalog.js';
 import {SimBody} from './simBody.js';
-import {Drive} from './drive.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
+import {Drive} from './drive.js';import {SoundHere} from './soundHere.js';import {Side} from './side.js';import {reachNear} from './pick.js';import {deco as figDeco} from './kit.js';   // his car + the side activities with Batman / S.T.E.P.H.A.N.I.E. (owner, 2026-12-13)
 import {TalkHold,crowdKeeper,residentKeeper,walkerKeeper,actorKeeper,personaKeeper} from './talkhold.js';
 import {maskUrl} from './icons.js';
 import {Post} from './post.js';import {Smooth} from './smooth.js';import {SmoothTest} from './smoothTest.js';
@@ -1945,7 +1945,8 @@ function buildStep(dt){t+=dt;clock.t=t;gamepad.update(dt);streamT-=dt;if(streamT
 let clockWas='';
 function looseEye(){cam.tx=cam.px;cam.tz=cam.pz;const far=view()==='city'?clamp((Math.hypot(cam.px-P.x,cam.pz-P.z)-60)/160,0,1):0,own=view()!=='city'?floorY():cam.out?groundY(cam.px,cam.pz):P.y;cam.ty=(cam.out||!far?own:lerp(own,Math.max(0,groundY(cam.px,cam.pz)),far))+1+cam.ph;
   const at=areaAt(cam.px,cam.pz),Q=at==='savage'?wild:at==='marches'?quest:null;if(Q&&Q.land&&Q.land.built&&view()==='city'&&!Q.on)Q.land.update(1/60,cam.px,cam.pz,sky.s?sky.s.night:0);}   // near him at his height, far off at the height of the land there
-function step(dt){minePlayed.fig=player;if(hb&&hb.on)return buildStep(dt);if(pause.on||photo&&photo.still)return void gamepad.update(dt);if(arms)dt=arms.slow(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}hl.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);
+let sounds=null;
+function step(dt){minePlayed.fig=player;if(hb&&hb.on)return buildStep(dt);if(pause.on||photo&&photo.still)return void gamepad.update(dt);if(arms)dt=arms.slow(dt);t+=dt;clock.t=t;gamepad.update(dt);keepPartner(dt);if(cake)cake.c.update(dt);if(P.mode==='home'&&home.update)home.update(dt,[[P.x,P.z],...(play?play.members.filter(m=>m.inside&&m.home===P.home&&m.fig.visible).map(m=>[m.x,m.z]):[]),...(P.home==='nb'?neighbors.at():[])]);if(!busy){neighbors.update(dt);venues.update(dt);apts.update(dt);}hl.tick(dt);tvs.update(dt,camera,P);hhBar.update(dt);if(sounds)sounds.tick(dt);
   // streaming (stream.js): what's near him or the camera loads, four times a second
   // his area follows wherever he is (every way of moving him lands here); crossing into another area only ever happens behind goArea's screen
   {const a=areaOfPos(P,area);if(a!==area)setArea(a,busy);split.tick();}HERE.y=P.mode==='city'&&player?player.position.y:0;
@@ -2096,6 +2097,7 @@ function onScreen(x,y){if(chatFrac&&x>innerWidth*(1-chatFrac))return true;
 function onHisCar(px,py){const c=drive.car;if(!c)return false;const s=Math.sin(c.yaw),q=Math.cos(c.yaw),y=groundY(c.x,c.z);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const f of[-2.1,2.1])for(const r of[-.95,.95])for(const h of[.1,1.35]){const p=screenOf(c.x+s*f+q*r,y+h,c.z+q*f-s*r);x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}
   const mx=Math.max(4,(44-(x1-x0))/2),my=Math.max(4,(44-(y1-y0))/2);return px>x0-mx&&px<x1+mx&&py>y0-my&&py<y1+my;}
+sounds=new SoundHere({P,area:()=>area,sky,cars:()=>cars.sim.cars,folk:()=>crowd.list,drive:()=>drive,riding:()=>!!(riding&&riding.on)||!!(rides&&rides.on),cam:camera,net:NET,month:()=>new Date().getMonth(),quiet:()=>!!(festW&&festW.on),floorY:()=>floorY(),toast:status,talking:()=>dlgOpen});if(sounds.radio)drive.ctl.radio=sounds.radio;
 {const tap0=handleTap;handleTap=(px,py)=>{if(onScreen(px,py))return;if(drive.driving&&!busy){closeDialogue(false);if(onHisCar(px,py)){pie.onClose=null;pie.show({x:px,y:py,title:'Your car',items:drive.ctl.menu()},it=>drive.ctl.pick(it.key));return;}drive.onTap(planeHit(px,py,floorY()+.05));return;}tap0(px,py);};}
 // Batman's and S.T.E.P.H.A.N.I.E.'s dialogues carry the activity; its pick is handled by side.js
 function heardIt(d,f){const t=f&&f.social&&f.social.t,id=t&&(t.char||t.sim||t.id);if(!id||!play||!play.sim)return d;let w=null;try{w=word.line(String(id));}catch(e){console.warn('word failed',e);}return w?{...d,text:w.text}:d;}

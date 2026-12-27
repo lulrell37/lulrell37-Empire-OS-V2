@@ -1,6 +1,7 @@
 // His car's radio (radioSongs.js writes the music; this plays it): drums, sub, bass, keys, organ, guitars and leads made in code, through one desk (a little room, a compressor, the kick
 // ducking the wide sound in the house tunes). Pressing T, or Radio on the car's own menu, goes round the stations; a station he left has moved on when he comes back. Heard in the car; from
 // outside, by the car, only the low end gets through. Costs nothing when it is off.
+export const RADIO_OPEN=false;   // until he has heard the samples and says yes (2026-12-27)
 import {ctxOf} from './horns.js';import {STATIONS,onAir,notesAt} from './radioSongs.js';
 const hz=m=>440*2**((m-69)/12);
 export class Band{

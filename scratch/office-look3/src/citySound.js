@@ -1,6 +1,7 @@
 // What the world sounds like where he stands: the hum of the traffic, wind in the trees, birds by day and crickets by night, the sea, voices where there are people, rain on the street or on
 // the roof over him, thunder after the flash, far-off sirens and trains, and his own feet on whatever he walks on. All made here from noise and tones (horns.js has the audio), nothing recorded.
 // hear() is plain sums, so it can be checked without ears: test-city-sound.mjs. The rest turns six loops up and down and now and then plays one small thing.
+export const SOUND_OPEN=false;   // until he has heard the samples and says yes (2026-12-27)
 import {ctxOf} from './horns.js';
 // what each part of the world is made of, 0 to 1: town = streets round about, tree = leaves and birds, sea = open water, folk = people about, bugs = summer nights
 export const PLACES={city:[1,.25,0,1],midtown:[.85,.3,0,.7],press:[.6,.3,0,.7],eastside:[.6,.35,0,.6],courts:[.5,.45,0,.5],alder:[.5,.5,0,.6],suburbs:[.22,.9,0,.25],empirewood:[.08,1,0,.05],chapel:[.12,1,0,.05],university:[.3,.8,0,.6],airport:[.7,.1,0,.4],

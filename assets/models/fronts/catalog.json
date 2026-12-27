@@ -13566,6 +13566,27 @@
       ]
     }
   },
+  "pr_icehouse": {
+    "file": "pr_icehouse.glb",
+    "lod": "pr_icehouse_lod.glb",
+    "size": [
+      30.678,
+      18.95,
+      26.698
+    ],
+    "triangles": 106666,
+    "lodTriangles": 23465,
+    "bytes": 4838244,
+    "lodBytes": 1696680,
+    "description": "an old ice works turned baths",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "pr_loft_a": {
     "file": "pr_loft_a.glb",
     "lod": "pr_loft_a_lod.glb",

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {setCar,carLocked} from './locks.js';
 import {honk,engineSound,carClick} from './horns.js';
-const KEYS={e:'engine',l:'lights',z:'left',x:'haz',c:'right',h:'horn',n:'cruise',j:'doors',g:'hood',k:'lock',v:'view',r:'rev'};
+const KEYS={e:'engine',l:'lights',z:'left',x:'haz',c:'right',h:'horn',n:'cruise',j:'doors',g:'hood',k:'lock',v:'view',r:'rev',t:'radio'};
 export const VIEWS=[{name:'Chase view',pitch:.19,dist:8.8},{name:'Close view',pitch:.145,dist:6.4},{name:'Hood view',pitch:.02,dist:8.8,hood:true}];
 const CSS=`#drivePad{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:none;justify-content:center;align-items:flex-end;gap:10px;z-index:31;pointer-events:none;-webkit-user-select:none;user-select:none}
 #drivePad .mid{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;pointer-events:none}
@@ -32,15 +32,15 @@ export class CarControls{
   menu(){const n=(key,label,hint)=>({key,label,hint}),g=(k,l)=>({key:'gear:'+k,label:l,hint:this.gear===k?'now':''});
     return [n('engine',this.engine?'Stop the engine':'Start the engine'),
       {key:'m:lights',label:'Lights',items:[n('beam:0','Off',this.lights===0?'now':''),n('beam:1','Low beams',this.lights===1?'now':''),n('beam:2','High beams',this.lights===2?'now':''),n('left',this.ind<0?'Left signal off':'Left signal'),n('right',this.ind>0?'Right signal off':'Right signal'),n('haz',this.haz?'Hazards off':'Hazards')]},
-      n('honk','Horn'),
+      n('honk','Horn'),...(this.radio?[this.radio.menu()]:[]),
       {key:'m:gear',label:'Gear',hint:({P:'Park',R:'Reverse',N:'Neutral',D:'Drive'})[this.gear],items:[g('P','Park'),g('R','Reverse'),g('N','Neutral'),g('D','Drive')]},
       n('hand',this.park?'Hand brake off':'Hand brake on'),n('cruise',this.cruise!=null?'Cruise off':'Hold this speed'),
       {key:'m:open',label:'Doors',items:[n('doors',this.doors?'Close the doors':'Open the doors'),n('hood',this.hood?'Close the hood':'Open the hood'),n('lock',this.locked?'Unlock':'Lock')]},
       n('view','Change view'),n('out','Get out')];}
-  pick(k){if(!this.d.driving)return;if(k==='out')return this.d.toggle();if(k==='honk'){this.do('horn');setTimeout(()=>this.hornOff(),700);return;}
+  pick(k){if(!this.d.driving)return;if(k.startsWith('radio:'))return this.radio&&this.radio.pick(k.slice(6));if(k==='out')return this.d.toggle();if(k==='honk'){this.do('horn');setTimeout(()=>this.hornOff(),700);return;}
     if(k.startsWith('gear:'))return this.shift(k.slice(5));if(k.startsWith('beam:')){this.lights=(+k.slice(5)+2)%3;return this.do('lights');}this.do(k);}
   key(e,down){const k=KEYS[e.key.toLowerCase()];if(!k)return false;if(k==='horn'){down?(e.repeat||this.do('horn')):this.hornOff();return true;}if(down&&!e.repeat)k==='rev'?this.shift(this.gear==='R'?'D':'R'):this.do(k);return true;}
-  do(k){const c=this.d.car;if(!c)return;if(k==='engine')return this.start(!this.engine);
+  do(k){const c=this.d.car;if(!c)return;if(k==='engine')return this.start(!this.engine);if(k==='radio')return this.radio&&this.radio.next();
     if(k==='hand'){this.park=!this.park;carClick(.8);if(this.park)this.cruise=null;return this.say(this.park?'Hand brake on.':'Hand brake off.');}
     if(k==='lights'){this.lights=(this.lights+1)%3;carClick(1.4);return this.say(['Lights off.','Low beams.','High beams.'][this.lights]);}
     if(k==='left'||k==='right'){const s=k==='left'?-1:1;this.ind=this.ind===s?0:s;this.turned=0;this.bt=0;return;}
