@@ -28,7 +28,7 @@ export class BeachPlay{
   get on(){return !!this.mode;}
   sea(x,z){return oceanY(x,z,oceanTime(),liveWave());}
   rec(){const p=this.h.person();return p?p.beach||(p.beach={}):this._r||(this._r={});}
-  dirty(){this.h.fronts.dirty=true;}
+  dirty(){this.h.fronts.touch(this.mine||(this.mine=Object.values(this.it)));}
   put(it,x,y,z,yaw=0){if(!it)return;it.x=x;it.y=y;it.z=z;it.yaw=yaw;it.q=null;it.hidden=false;this.dirty();}
   hide(...k){for(const n of k)if(this.it[n]&&!this.it[n].hidden){this.it[n].hidden=true;this.dirty();}}
   hold(it,p,d,up=UP){if(!it)return;const Z=d.clone().normalize(),X=up.clone().cross(Z).normalize(),Y=Z.clone().cross(X);it.x=p.x;it.y=p.y;it.z=p.z;it.q=(it.q||new THREE.Quaternion()).setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));it.hidden=false;this.dirty();}

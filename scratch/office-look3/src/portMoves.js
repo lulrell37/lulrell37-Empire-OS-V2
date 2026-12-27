@@ -52,7 +52,7 @@ export class PortMoves{
   // the crane's falls: four thin wires from trolley to spreader, drawn as one instanced set
   wires(THREE,scene){const g=new THREE.CylinderGeometry(1,1,1,5).translate(0,-.5,0),m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:'#2b2d30',roughness:.6,metalness:.5}),12);m.name='port-falls';m.frustumCulled=false;m.userData.areaFixed='port';m.castShadow=true;scene.add(m);this.ropes=m;this.M=new THREE.Matrix4();this.rope();return m;}
   rope(){const m=this.ropes;if(!m)return;let i=0;for(let c=0;c<3;c++){const s=this.it['spr'+c],y1=(c===2?TOPS.yrail:TOPS.rail)-.3,y0=s.y+.95;for(const dx of [-1.5,1.5])for(const dz of [-.8,.8])m.setMatrixAt(i++,this.M.makeScale(.022,y1-y0,.022).setPosition(s.x+dx,y1,s.z+dz));}m.instanceMatrix.needsUpdate=true;}
-  set(k,o){const i=this.it[k];if(i)Object.assign(i,o);}
+  set(k,o){const i=this.it[k];if(!i)return;let same=true;for(const n in o)if(i[n]!==o[n])same=false;if(!same){Object.assign(i,o);this.f.touch([i]);}}
   step(dt,him){const near=(x,z,yaw,f,w)=>{if(!him)return false;const s=Math.sin(yaw),c=Math.cos(yaw),dx=him.x-x,dz=him.z-z,a=dx*s+dz*c,b=dx*c-dz*s;return a>-1&&a<f&&Math.abs(b)<w;};
     const L=[loopAt(0,this.t),loopAt(1,this.t+HALF*.5)];this.hold=L.some(o=>o.moving&&near(o.pin[0],o.pin[1],o.yaw,13,2.6));if(!this.hold)this.t+=dt;
     const T=trainAt(this.tt);this.trainHold=!!him&&!!T.moving&&Math.abs(him.z-PT.main)<2.6&&(T.moving>0?him.x>T.x+88&&him.x<T.x+116:him.x<T.x-6&&him.x>T.x-34);if(!this.trainHold)this.tt+=dt;this.train=T;
@@ -60,5 +60,5 @@ export class PortMoves{
     for(let c=0;c<3;c++){const h=hooks[c]||{z:c===2?352:386,y:c===2?TOPS.yard:TOPS.crane};this.set('tro'+c,{x:c===2?YX:PT.crane[c],y:c===2?TOPS.yrail:TOPS.rail,z:h.z});this.set('spr'+c,{x:c===2?YX:PT.crane[c],y:h.y,z:h.z});}
     // the crossing: lamps wink at once, the arms come down, and go up when the last wagon is over
     this.warn=T.across;const want=T.across?0:1;this.arm=(this.arm??1)+Math.max(-dt/5,Math.min(dt/5,want-(this.arm??1)));this.wink=((this.wink||0)+dt)%1;for(const i of [0,1]){this.set('arm'+i,{roll:-1.45*E(this.arm)});for(const k of [0,1])this.set('lamp'+i+k,{hidden:!T.across||(this.wink<.5)===!!k});}
-    TRAIN.off.forEach((d,i)=>this.set('car'+i,{x:T.x+d,hidden:T.gone||T.x+d<TRAIN.gone}));this.rope();this.f.dirty=true;}
+    TRAIN.off.forEach((d,i)=>this.set('car'+i,{x:T.x+d,hidden:T.gone||T.x+d<TRAIN.gone}));this.rope();}
 }

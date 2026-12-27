@@ -136,8 +136,12 @@ export class FrontsKit{
     if(this.redo.size){const L=[...this.redo];this.redo.clear();for(const id of L)this.one(id);}
     if(this.moved&&!this.line){this.moved=false;this.line=Object.keys(this.items);this.at=0;}
     if(this.line){const t0=performance.now();while(this.at<this.line.length){this.one(this.line[this.at++]);if(performance.now()-t0>1.5)break;}if(this.at>=this.line.length)this.line=null;}}
+  // these pieces moved, came or went: only their own kinds are gone over again. (`dirty` = everything: a plane taking off used to have all 8,500 pieces in the country looked at on every picture; 2026-12-27)
+  touch(L){for(const it of L)if(it)this.redo.add(it.id);}
+  // whose ground a piece stands on: asked once, it stays where it was put
+  whose(it){const k=it._own;if(k&&k.x===it.x&&k.z===it.z)return k.a;const a=this.areaOf(it.x,it.z);it._own={x:it.x,z:it.z,a};return a;}
   one(id){const cam=this.cam,list=this.items[id],d=this.models[id],R=GROUND[id]||NEAR;{
-      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||isDrawn(it.area):it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));const dc=it=>cam?Math.hypot(it.x-cam[0],it.z-cam[1]):0,hasImp=!!FRONTS_GLB[id].imp,IM=hasImp?third(id):0,isImp=it=>hasImp&&dc(it)>IM;if(vis.some(it=>!isImp(it)))this.build(id,'far');if(vis.some(isImp))this.build(id,'imp');
+      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||isDrawn(it.area):it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||isDrawn(this.whose(it)));const dc=it=>cam?Math.hypot(it.x-cam[0],it.z-cam[1]):0,hasImp=!!FRONTS_GLB[id].imp,IM=hasImp?third(id):0,isImp=it=>hasImp&&dc(it)>IM;if(vis.some(it=>!isImp(it)))this.build(id,'far');if(vis.some(isImp))this.build(id,'imp');
       const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
       const fm=FAR_MAX[id],inFar=it=>!fm||!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<fm;
       const ok=this.isOk(id,d,'near'),io=this.isOk(id,d,'imp'),fo=this.isOk(id,d,'far');/* a house comes up whole: each piece used to show as its own shader was done, windows in the air with no walls (2026-12-27) */const rest=(ok?vis.filter(it=>!isNear(it)):vis).filter(inFar),sets={near:ok?near:[],far:!fo?[]:hasImp?rest.filter(it=>!isImp(it)||!io):rest,imp:hasImp?rest.filter(it=>isImp(it)||!fo):[]};

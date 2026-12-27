@@ -114,5 +114,5 @@ export class AirTraffic{
   step(dt,him){const L=[];for(let i=0;i<FLIGHTS;i++)L.push(flightAt(i,this.t));
     const flying=L.some(p=>['takeoff','climb','approach','rollout'].includes(p.phase));let hold=false;
     if(him&&!flying)for(const p of L){if(p.gone||p.phase==='parked'||p.phase==='line')continue;const s=Math.sin(p.yaw),c=Math.cos(p.yaw),dx=him.x-p.x,dz=him.z-p.z,a=dx*s+dz*c,b=dx*c-dz*s;if(Math.abs(b)<9&&(p.phase==='push'?a<-12&&a>-40:a>12&&a<44))hold=true;}
-    this.hold=hold;if(!hold)this.t+=dt;this.pos=L;L.forEach((p,i)=>{const it=this.items[i];if(!it)return;const same=it.x===p.x&&it.z===p.z&&it.y===p.y&&!!it.hidden===!!p.gone;Object.assign(it,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,roll:p.roll,hidden:!!p.gone});if(!same)this.f.dirty=true;});}
+    this.hold=hold;if(!hold)this.t+=dt;this.pos=L;L.forEach((p,i)=>{const it=this.items[i];if(!it)return;const same=it.x===p.x&&it.z===p.z&&it.y===p.y&&!!it.hidden===!!p.gone;Object.assign(it,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,roll:p.roll,hidden:!!p.gone});if(!same)this.f.touch([it]);});}
 }

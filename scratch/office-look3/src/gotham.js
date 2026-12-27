@@ -91,8 +91,8 @@ export class Gotham{
     for(const p of this.puffs){p.t+=dt*(.75+h(p.k,3,83)*.5);if(p.t>4.5||!p.e){p.t=p.t>4.5?0:p.t;const L=this.fire.filter(f=>(f[0]-x)**2+(f[2]-z)**2<75*75);p.e=L.length?L[Math.floor(h(p.k,Math.floor(t*3),84)*L.length)%L.length]:null;p.s.visible=!!p.e;if(!p.e)continue;}const [a,b,c,s]=p.e,k=p.t/4.5,r=(.6+k*3.6)*s;p.s.position.set(a+Math.sin(p.k+t*.5)*.25*k+k*k*1.4,b+k*4.6*s*.8+r*.2,c+k*.7);p.s.scale.set(r,r,1);p.s.material.opacity=.62*Math.min(1,k*7)*(1-k)**1.3;}
     // drops on standing water
     let n=0;if(rain>.05){const M=new THREE.Matrix4();for(const [a,b,c] of this.w.spots){if((a-x)**2+(c-z)**2>28*28)continue;for(let q=0;q<4&&n<70;q++){const u=t*1.7+h(a,q,85)*9,k=u%1,i=Math.floor(u),s=.05+k*.34;M.makeScale(s,1,s).setPosition(a+(h(i,q,86)-.5)*.9,b+.004,c+(h(i,q,87)-.5)*.9);this.rings.setMatrixAt(n++,M);}}this.rings.instanceMatrix.needsUpdate=true;}this.rings.count=n;
-    if(this.f){const e=elAt(t);this.train.forEach((c,i)=>{if(!c)return;const g=!!e.gone;c.z=e.z-i*16.6+16.6;if(g!==!!c.hidden||e.v)this.f.dirty=true;c.hidden=g;});this.el=e;
-      if(this.tug){const a=t*.021,r=1;this.tug.x=1752+Math.cos(a)*22*r;this.tug.z=610+Math.sin(a)*150;this.tug.yaw=Math.atan2(-Math.sin(a)*22,Math.cos(a)*150);this.tug.y=WATER_Y+Math.sin(t*.9)*.05;this.tug.roll=Math.sin(t*.7)*.018;if(Math.floor(t*20)!==this._tg){this._tg=Math.floor(t*20);this.f.dirty=true;}}}
+    if(this.f){const e=elAt(t);this.train.forEach((c,i)=>{if(!c)return;const g=!!e.gone;c.z=e.z-i*16.6+16.6;if(g!==!!c.hidden||e.v)this.f.touch([c]);c.hidden=g;});this.el=e;
+      if(this.tug){const a=t*.021,r=1;this.tug.x=1752+Math.cos(a)*22*r;this.tug.z=610+Math.sin(a)*150;this.tug.yaw=Math.atan2(-Math.sin(a)*22,Math.cos(a)*150);this.tug.y=WATER_Y+Math.sin(t*.9)*.05;this.tug.roll=Math.sin(t*.7)*.018;if(Math.floor(t*20)!==this._tg){this._tg=Math.floor(t*20);this.f.touch([this.tug]);}}}
     const B=this.beam.material.uniforms.k;B.value+=(this.sig-B.value)*Math.min(1,dt*1.5);this.beam.visible=this.sign.visible=B.value>.01;this.sign.material.opacity=B.value*(.62+.05*Math.sin(t*2.1));}
 }
 export function gothamLamps(){return [];}
