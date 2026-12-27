@@ -153,6 +153,7 @@ function* makeBind(H,C,id,w,kind){const {S,E,N,ring}=C,P=H.wear(w,S),n=P.length/
       const r0=[...rim].filter(i=>inBig.has(i)&&P[i*3+1]>C.crotch+.08).map(i=>near(i,bd,.03)).filter(Boolean);if(r0.length){const ri=r0.map(q=>q[0]),mid=j=>{const v=near(j,ri,.09);return v?P[j*3+1]-v[1].reduce((a,[i,q])=>a+P[i*3+1]*q,0):1;},edge=[],free=[],low=new Uint8Array(n);for(const j of bd){const y=mid(j);if(y<.014){edge.push([j,near(j,ri,.09)[1]]);low[j]=1;}else if(rim.has(j))free.push(j);}band={rim:r0,edge,free,low};
         // pockets and loops lie on the trousers: they go where those go
         const s0=[],both=[...big,...bd];for(const g of L.slice(1)){if(g===bd||g.length<20)continue;for(const i of g){const q=near(i,both,.03);if(q){q.lift=1;s0.push(q);}}}if(s0.length)sewn=s0;}}}
+  if(w.V){const see=new Set(w.V);for(let i=D.length;i--;)if(see.has(D[i]))D.splice(i,1);}   // skin seen through a rip or a mesh stays
   const K0={T:Uint32Array.from(w.T,v=>w.S[v]),band,leg,C,id,kind,n,over,bits,P,A,I,B,h,off,far,wide,skirt,D:Uint16Array.from(D),WI,WK,sewn};return K0;}
 function* ringOf(T,S,n){const o=Array.from({length:n},()=>new Set());for(let i=0;i<T.length;i+=3){if(i%6000===0)yield;const t=[S[T[i]],S[T[i+1]],S[T[i+2]]];for(let k=0;k<3;k++)if(t[k]!==t[(k+1)%3])o[t[k]].add(t[(k+1)%3]),o[t[(k+1)%3]].add(t[k]);}return o.map(v=>Int32Array.from(v));}
 
