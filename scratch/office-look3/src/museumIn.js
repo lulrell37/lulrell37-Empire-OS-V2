@@ -6,8 +6,8 @@ class Hall extends ClubFloor{constructor(R){super(R);this.over=[];}hang(k,x,z,d,
 // the paintings: which, the wall it hangs on, the height of its canvas's middle is always 1.5 m; w = its canvas
 export const PAINTINGS=[['mzArt1',-19.5,9.2,'e',1.20],['mzArt5',-19.5,5.5,'e',1.24],['mzArt3',-19.5,1.8,'e',1.07],['mzArt2',-14.3,12,'n',1.20],['mzArt4',-17.3,-1,'s',.96],['mzArt6',-9.3,-1,'s',.96],['mzArt7',-7,1.4,'w',1.0],['mzArt8',-7,9.7,'w',1.07]];
 export const SKY={x0:-7,z0:-12,x1:7,z1:-3.5,ch:5.6};
-export function museumPlan(){const H=7.6,G={ch:5.6,lights:false},spot=(x,z,k=9,r=4.4,c=0xffe6c4,y=5.2)=>[x,y,z,k,r,c];
-  const R=[r('hall','The great hall',-7,-3.5,7,12,'travertine','#e6ddca',{lamp:34,lampColor:0xffe9cc,lights:false,coffer:'#efe8d8',band:{floor:'blackmarble',w:.35,in:.6},finish:{style:'frames',fill:'#e6ddca',rail:'#f1ebdd',step:1.9},spots:[spot(0,1.4,26,7,0xffe2b8,7),spot(-2.4,5.4,22,6,0xffe2b8,7),spot(2.4,-1.2,16,6,0xffd9a6,7),spot(-5.2,9.2,12,5,0xffe6c4,6.6),spot(4.8,9,10,5,0xffe6c4,6.6)]}),
+export function museumPlan(){const H=7.6,G={ch:5.6,lights:false},spot=(x,z,k=9,r=6.4,c=0xffe6c4,y=5.2)=>[x,y,z,k,r,c];
+  const R=[r('hall','The great hall',-7,-3.5,7,12,'travertine','#e6ddca',{lamp:34,lampColor:0xffe9cc,lights:false,coffer:'#efe8d8',band:{floor:'blackmarble',w:.35,in:.6},finish:{style:'frames',fill:'#e6ddca',rail:'#f1ebdd',step:1.9},spots:[spot(0,1.4,26,10,0xffe2b8,7),spot(-2.4,5.4,22,9.5,0xffe2b8,7),spot(2.4,-1.2,16,9.5,0xffd9a6,7),spot(-5.2,9.2,14,9,0xffe6c4,6.6),spot(4.8,9,13,9,0xffe6c4,6.6)]}),
     r('paint','Painters of the Bay',-19.5,-1,-7,12,'herring','#39463f',{...G,lamp:26,lampColor:0xffe3bd,trim:'#d9cdb2',crown:'#d9cdb2',band:{floor:'walnut',w:.35,in:.5},spots:[spot(-18.1,9.2),spot(-18.1,5.5),spot(-18.1,1.8),spot(-14.3,10.6),spot(-17.3,.4,7),spot(-9.3,.4,7),spot(-8.4,1.4,7),spot(-8.4,9.7,7),spot(-13.2,5.5,8,5)]}),
     r('iron','The Ironclads',7,-1,19.5,12,'oak','#22303b',{...G,lamp:22,lampColor:0xffe3bd,trim:'#8f8878',crown:'#8f8878',spots:[spot(13.2,6.6,16,5),spot(9.4,1.6,9),spot(17.6,1.4,11),spot(17.8,8.4,9),spot(9.2,10,8),spot(13.2,1.6,7,5)]}),
     r('sculpt','Sculpture',-19.5,-12,-7,-1,'marble','#dcd7cb',{...G,lamp:26,lampColor:0xfff0dc,spots:[spot(-16.4,-4.4,13),spot(-16.2,-9.2,13),spot(-10.4,-9.4,12),spot(-12.6,-5.6,8,5)]}),
@@ -21,6 +21,8 @@ export function museumPlan(){const H=7.6,G={ch:5.6,lights:false},spot=(x,z,k=9,r
   put('mzDesk',-5.0,9.6,E);blk(-4.95,9.6,1.5,3.0);use('mzdesk','The ticket desk',-4.9,9.6,-3.2,9.6,1.4,2.8,1.4);
   for(const s of [-1,1])F.hang('mzHang',s*5.2,-1.4,3.6);for(const [x,z,y] of [[5.9,1.2,E],[-5.9,1.2,E]]){put('mzBench',x,z,y);blk(x,z,.7,1.9);use('mzsit','A bench',x,z,x-Math.sign(x)*1.1,z,.7,1.8,.8);}
   put('mzCards',5.6,10.6);blk(5.6,10.6,.6,.6);pot(-5.9,3.4);pot(5.9,3.4);pot(2.3,11.2);
+  // picture lights on tracks round the galleries, turned to what is on the walls
+  for(const [x,z,y] of [[-17.5,8.8,-E],[-17.5,3.2,-E],[-13.2,10,0],[-15.4,1,PI],[-11,1,PI],[-9,2.8,E],[-9,8.6,E], [9,9,-E],[9,2.6,-E],[17.5,9,E],[17.5,2.6,E],[13.2,7.4,0],[13.2,5.4,PI], [-16.6,-6.2,PI],[-11,-6.4,PI],[-15,-3.4,0],[-17.6,-7,-E]])F.hang('mzTrack',x,z,2.0,y);
   // ---- the paintings, and two benches in the middle to look at them from
   PAINTINGS.forEach(([k,x,z,f,h],i)=>{F.set(x,z,f).p(k,.12,.14,0,1.5-(h/2+.13));const a=f==='e'?1:f==='w'?-1:0,b=f==='n'?-1:f==='s'?1:0;F.uses.push({use:'mzart',label:'Painting '+(i+1),x:x+a*.2,z:z+b*.2,go:[x+a*1.9,z+b*1.9],box:[x+(a?Math.min(0,a*.4):-1.3),.6,z+(b?Math.min(0,b*.4):-1.3),x+(a?Math.max(0,a*.4):1.3),2.6,z+(b?Math.max(0,b*.4):1.3)]});});
   for(const z of [3.7,7.9]){put('mzBench',-13.2,z,E);blk(-13.2,z,.7,1.9);}use('mzsketch','A bench to draw from',-13.2,3.7,-14.4,3.7,.7,1.8,.8);use('mzsit','A bench',-13.2,7.9,-14.4,7.9,.7,1.8,.8);

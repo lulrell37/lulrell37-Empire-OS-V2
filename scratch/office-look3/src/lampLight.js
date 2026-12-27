@@ -25,12 +25,13 @@ clAO=1.;clIn=1.;if(clK.x>0.){highp vec3 clW=(vec4(geometryPosition,1.)*viewMatri
 ivec2 clC=ivec2(floor((clW.xz-clK.yz)/(clK.w>0.?clK.w:${CELL}.)));bool clRoom=false;if(clC.x>=0&&clC.y>=0&&clC.x<${N}&&clC.y<${N}){IncidentLight clL;clL.visible=true;
 for(int j=0;j<2;j++){vec4 ids=texelFetch(clT,ivec2(clC.x*2+j,clC.y+${LR}),0);
 for(int i=0;i<4;i++){int id=int(ids[i]);if(id==0){j=2;break;}ivec2 at=ivec2((id*4)%${W},(id*4)/${W});
-highp vec4 clP=texelFetch(clT,at,0);highp vec3 d=clP.xyz-clW;float q=dot(d,d),R=clP.w*clP.w;if(q<R){float w=1.-q/R,k=1.;highp vec4 clI=texelFetch(clT,at+ivec2(1,0),0);
+highp vec4 clP=texelFetch(clT,at,0);highp vec3 d=clP.xyz-clW;float q=dot(d,d),R=clP.w*clP.w;if(q<R||clK.w>0.){float w=max(0.,1.-q/R),k=1.;highp vec4 clI=texelFetch(clT,at+ivec2(1,0),0);
 if(clK.w>0.){   // indoors: a downlight shines down in a cone, and only in its own room (walls and floors stop it)
-highp vec4 B=texelFetch(clT,at+ivec2(2,0),0);if(clW.x<B.x||clW.z<B.y||clW.x>B.z||clW.z>B.w||clW.y<clI.w-.06||clW.y>clP.y+.12)continue;
+highp vec4 B=texelFetch(clT,at+ivec2(2,0),0);if(clW.x<B.x||clW.z<B.y||clW.x>B.z||clW.z>B.w||clW.y<clI.w-.06||clW.y>clP.y+3.)continue;
 if(!clRoom){clRoom=true;clIn=.40;   // the corners of the room get less of the soft light: the second nearest of wall, wall, floor or ceiling tells how deep in a corner this is
-vec3 e=vec3(min(clW.x-B.x,B.z-clW.x),min(clW.z-B.y,B.w-clW.z),min(clW.y-clI.w,clP.y+.04-clW.y))-vec3(.07,.07,0.);float m=max(min(e.x,e.y),min(max(e.x,e.y),e.z));clAO=mix(.46,1.,smoothstep(-.02,.85,m));}
-float c=d.y/sqrt(q);k=.10+.90*smoothstep(.52,.90,c);}
+vec3 e=vec3(min(clW.x-B.x,B.z-clW.x),min(clW.z-B.y,B.w-clW.z),min(clW.y-clI.w,clW.y>clP.y+.04?.85:clP.y+.04-clW.y))-vec3(.07,.07,0.);float m=max(min(e.x,e.y),min(max(e.x,e.y),e.z));clAO=mix(.46,1.,smoothstep(-.02,.85,m));}
+if(q>=R||clW.y>clP.y+.12)continue;   // the room is known from any lamp of it, near or not: where a lamp's reach ended the wall used to change shade along a hard circle (tall rooms, 2026-12-27)
+float c=d.y/sqrt(q);k=smoothstep(-.12,.2,d.y)*.10+.90*smoothstep(.52,.90,c);}
 clL.direction=normalize((viewMatrix*vec4(d,0.)).xyz);clL.color=clI.rgb*(k*clK.x*w*w/(q+(clK.w>0.?.35:1.1)));
 vec3 clS=reflectedLight.directSpecular;RE_Direct(clL,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 if(clK.w<=0.){vec3 s=reflectedLight.directSpecular-clS;reflectedLight.directSpecular=clS+s/(1.+1.8*max(s.r,max(s.g,s.b)));}   // a street lamp in a window pane is a small soft light, not a burnt-out sun

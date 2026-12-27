@@ -200,7 +200,7 @@ def gate():
 
 def bell():
     """the bell of the last ironclad built upriver: rung once for every win"""
-    M, P = new(); P.append(turned(M, 'st_trim', [(0, 0), (2.0, 0), (2.0, .3), (1.6, .3), (1.6, .6), (1.2, .6), (1.2, .95), (0, .95)], segs=8))
+    M, P = new(); P.append(at(turned(M, 'st_trim', [(0, 0), (2.0, 0), (2.0, .3), (1.6, .3), (1.6, .6), (1.2, .6), (1.2, .95), (0, .95)], segs=8), (0, 0, 0), RZ(22.5)))   # a flat side to the front: its corner stood through the plaque
     for s in (-1, 1): box(M, 'st_brick', (.55, .8, 2.6), (s * 1.05, 0, 2.2), .01, uv=1.8); box(M, 'st_trim', (.7, .95, .18), (s * 1.05, 0, 3.55), .02, 2)
     box(M, 'st_navy', (2.9, .3, .34), (0, 0, 3.8), .03, 2); P.append(turned(M, 'st_bronze', [(0, 1.42), (.16, 1.42), (.22, 1.34), (.36, 1.22), (.42, .9), (.47, .5), (.6, .18), (.72, 0), (.66, 0), (.5, .3), (.38, .9), (0, 1.2)], (0, 0, 2.12), segs=40)); [P.append(turned(M, 'st_bronze', [(r_ - .02, z), (r_ + .02, z + .02), (r_ - .02, z + .04)], (0, 0, 2.12), segs=40)) for r_, z in ((.66, .1), (.49, .46), (.44, .86))]
     P.append(turned(M, 'ironk', [(0, 0), (.11, .03), (.12, .14), (.05, .22), (.03, .9), (0, .9)], (0, 0, 2.0), segs=14)); iron(M, P, [(0, 0, 2.0), (.05, -.1, 1.7), (.1, -.35, 1.35)], .02, 'st_white', True); P.append(letters('IRONCLAD', .17, M['st_brass'], (0, -.61, 2.72), depth=.01, bevel=.001)); box(M, 'st_brass', (1.5, .03, .42), (0, -1.12, .78), .008); P.append(letters('RUNG ONCE FOR EVERY WIN', .085, M['st_black'], (0, -1.14, .78), depth=.004, bevel=0))

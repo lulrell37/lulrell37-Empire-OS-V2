@@ -61,7 +61,7 @@ function carMesh(paint,model){const g=new THREE.Group();g.userData.paint=paint;g
 
 // what a mod shop has put on it (mods.js), and its colour: set on the dressed car as it stands, so another colour is there at once
 let GLOWTEX=null;function glowTex(){if(GLOWTEX)return GLOWTEX;const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d'),d=x.createImageData(128,256);
-  for(let j=0;j<256;j++)for(let i=0;i<128;i++){const u=Math.abs(i/127*2-1),v=Math.abs(j/255*2-1),a=Math.max(0,u-.56)/.44,b=Math.max(0,v-.74)/.26,e=Math.max(0,1-Math.hypot(a,b)),k=e*e*(.55+.45*Math.min(1,Math.max(u/.56,v/.74))),q=(j*128+i)*4;d.data[q]=d.data[q+1]=d.data[q+2]=255*k;d.data[q+3]=255;}
+  for(let j=0;j<256;j++)for(let i=0;i<128;i++){const u=Math.abs(i/127*2-1),v=Math.abs(j/255*2-1),a=Math.max(0,u-.56)/.44,b=Math.max(0,v-.74)/.26,e=Math.max(0,1-Math.hypot(a,b)),k=Math.pow(e,2.7)*(.55+.45*Math.min(1,Math.max(u/.56,v/.74))),q=(j*128+i)*4;d.data[q]=d.data[q+1]=d.data[q+2]=255*k;d.data[q+3]=255;}
   x.putImageData(d,0,0);return GLOWTEX=new THREE.CanvasTexture(c);}
 export function trim(g,paint,mods){const u=g.userData,M=u.model;if(!M)return;const q=clean(mods),c=new THREE.Color(paint),k=paint+JSON.stringify(q);if(u.trimmed===k&&u.trimOf===M)return;u.trimmed=k;u.trimOf=M;const seen=new Set();
   M.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material)){if(!m||seen.has(m))continue;seen.add(m);const n=m.name||'',b=m.userData.stock||(m.userData.stock={color:m.color&&m.color.clone(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat,clearcoatRoughness:m.clearcoatRoughness,opacity:m.opacity,map:m.map});
@@ -70,7 +70,7 @@ export function trim(g,paint,mods){const u=g.userData,M=u.model;if(!M)return;con
   for(const e of u.muck||[])if(/rim|^wheel/i.test(e[0].name||'')){if(!e.stock)e.stock=e.slice(1);const [col,r,mt]=e.stock;if(q.rims&&!/dark/.test(e[0].name)){e[1]=new THREE.Color(q.rims);e[2]=.3;e[3]=.7;}else{e[1]=col;e[2]=r;e[3]=mt;}}u.mudWas=undefined;
   const drop=u.of&&u.of!=='h_crawler'&&!bikeOf(u.of)?DROP[q.ride||0]:0;M.position.y=-drop;for(const w of M.children)if(/^Wheel(Front|Rear)[LR]$/.test(w.name||'')){w.userData.y0=w.userData.y0??w.position.y;w.position.y=w.userData.y0+drop;}
   if(u.under){u.under.removeFromParent();u.under.geometry.dispose();u.under.material.dispose();u.under=null;}
-  if(q.glow){const s=heroSize(u.of)||[CAR.wid,1.4,CAR.len],p=new THREE.Mesh(new THREE.PlaneGeometry(s[0]*1.9,s[2]*1.36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(q.glow).multiplyScalar(1.5),map:glowTex(),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));p.position.y=.035;p.renderOrder=2;p.name='underglow';g.add(p);u.under=p;}}
+  if(q.glow){const s=heroSize(u.of)||[CAR.wid,1.4,CAR.len],p=new THREE.Mesh(new THREE.PlaneGeometry(s[0]*1.9,s[2]*1.36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(q.glow).multiplyScalar(1.05),map:glowTex(),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));p.position.y=.035;p.renderOrder=2;p.name='underglow';g.add(p);u.under=p;}}
 
 export class Drive{
   // h: {scene, world, groundY, areaAt, area(), P, cam, life, toast, walkTo, onExit(exit), exits, busy(), mobile}

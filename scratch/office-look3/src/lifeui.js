@@ -97,6 +97,7 @@ export const GAP_H = { partner: 3, dating: 4, crush: 6, family: 8, 'best friend'
 const FIRST_ASK_MS = 10 * 60e3;   // at most one "anyone want to text him?" ask every 10 minutes
 const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t))) % 24;
 APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
+APPS.push(['camera', 'Camera', '📷', '#343a40']);   // photoMode.js; main.js draws it: onCamera
 APPS.push(['rides', 'Glide', '🚙', '#111827']);   // rides.js; main.js draws it: onRides
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
@@ -346,6 +347,7 @@ export class LifeUI {
   // Map: every area and place; the game draws it and travels (main.js onMap, areas.js)
   app_map(scr) { if (this.onMap) this.onMap(scr); }
   app_robots(scr) { if (this.onRobots) this.onRobots(scr); }
+  app_camera(scr) { if (this.onCamera) this.onCamera(scr); }
   app_rides(scr) { if (this.onRides) this.onRides(scr); }
 
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,
