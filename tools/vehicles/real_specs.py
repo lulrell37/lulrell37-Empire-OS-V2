@@ -147,7 +147,7 @@ CARS = {
                            lensr=[13], clear=[20], leather=[42], lens=[25], chrome=[59, 0], lamp_a=[28], X=[24]),
                        19: [(lambda x, u, h: ((u < .08) | (u > .92)) & (x < .24) & (h > .5), 'X'), 'chrome']},
                   wheel=dict(rim='multi', rimr=.77), badge=[('front', .68, .04), ('rear', .92, .036)], plate_r=.72),
-    'seraph': dict(src='505241c8', name='Seraph 300', maker='Halden', desc='fifties gullwing coupe', L=4.52, paint='#b9bcc0', family='classic',
+    'seraph': dict(src='505241c8', name='Empyrean 300', maker='Halden', desc='fifties gullwing coupe', L=4.52, paint='#b9bcc0', family='classic',
                    map={**M(paint=[11], rim=[12], under=[9, 0], tyre=[13], clear=[5], lensr=[7], lens=[1], lamp_a=[4, 6], chrome=[8], X=[2, 3]),
                         10: [(lambda x, u, h: (u < .08) & (x < .13) & (h > .4), 'X'), 'chrome']},
                    wheel=dict(rim='steel', rimr=.66), badge=[('front', .52, .06)], plate_r=.45, cabin=2),

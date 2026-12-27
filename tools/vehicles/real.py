@@ -256,26 +256,98 @@ def on(ob, p, n, off=.002):
     return H.turn(ob, Matrix.Translation(p + n * off) @ Vector((0, -1, 0)).rotation_difference(n).to_matrix().to_4x4())
 
 
-def seats(M, g, two, roof):
-    """Our own plain cabin for a source that has none: floor, dash, wheel, seats, all under the glass (g = the glass's box)."""
+OLD = {'eldora': 2, 'skyliner': 2, 'seraph': 2, 'sixtythree': 2, 'homestead66': 2, 'marauder': 2, 'ronin': 1, 'neun': 1, 'k3evo': 1, 'rosso': 1, 'montclair': 1, 'mainstay': 1, 'hachi': 1, 'brougham': 1,
+       'raijin': 1, 'pico': 1, 'k3s': 1, 'vireo': 1, 'mirage': 1, 'nomad': 1, 'bastion': 1, 'metro': 1}      # 2 = before headrests, 1 = dials and no screen
+
+
+def seats(M, g, two, roof, old=0):
+    """Our own cabin for a source that has none, all under the glass (g = the glass's box): floor, a dashboard with its hood, dials or a screen, vents and glovebox, a spoked wheel on its
+    column, console and shifter, door panels with armrests, bolstered seats with headrests, a mirror."""
     (x0, y0, z0), (x1, y1, z1) = g
-    w, top = x1 * .8, z1
+    w = x1 * .8; dx = w * .47; yf = y0 + .73; zt = z0 + .055; tr = M['chrome'] if old == 2 and 'chrome' in M else M['gloss']
+    at = lambda o, *q: H.turn(o, Matrix.Translation(q)); rx = lambda a: Matrix.Rotation(a, 4, 'X')
     P = [C.rbox('cfloor', (w * 1.9, (y1 - y0) * .8, .04), (0, (y0 + y1) / 2, z0 - .42), M['dark'], bev=.01, uv=0),
-         C.softbox('dash', (w * 1.86, .42, .26), radius=.07, step=.06, mat=M['dark'], loc=(0, y0 + .52, z0 - .06), uv=0),
-         C.rbox('scr', (.3, .012, .12), (0, y0 + .74, z0 + .03), M['screen'], bev=.004),
-         C.softbox('tunnel', (.24, 1.1, .3), radius=.05, step=.08, mat=M['dark'], loc=(0, y0 + 1.2, z0 - .3), uv=0)]
-    ring = H.turn(C.poly_tube('swheel', [(.18 * math.cos(H.TAU * i / 28), .18 * math.sin(H.TAU * i / 28), 0) for i in range(28)], .015, M['dark'], sides=8), Matrix.Rotation(1.1, 4, 'X'))
-    P.append(H.turn(ring, Matrix.Translation((w * .47, y0 + .88, z0 - .02))))
-    room = lambda y: min(q[0].z for q in (roof.hit('top', sx * w * .47, y + dy) for sx in (-1, 1) for dy in (.1, .28, .42)) if q) - .09 - (z0 - .26) if any(roof.hit('top', w * .47, y + dy) for dy in (.1, .28, .42)) else .7
+         C.softbox('dash', (w * 1.86, .42, .2), radius=.06, step=.06, mat=M['dark'], loc=(0, y0 + .52, z0 - .045), uv=0),
+         C.softbox('dash2', (w * 1.84, .3, .2), radius=.05, step=.06, mat=M['leather'] if old == 2 else M['dark'], loc=(0, y0 + .5, z0 - .2), uv=0),
+         C.rbox('dtrim', (w * 1.76, .012, .035), (0, yf, z0 - .1), M['wood'] if old == 1 else tr, bev=.004, uv=0),
+         C.softbox('hood', (.37, .19, .075), radius=.034, step=.025, mat=M['dark'], loc=(dx, yf - .055, zt + .004), uv=0),
+         C.rbox('binn', (.35, .012, .115), (dx, yf + .004, z0 - .02), M['gloss'], bev=.005, uv=0),
+         C.rbox('glove', (.36, .012, .13), (-dx, yf - .04, z0 - .2), M['dark'], bev=.008, uv=0), C.rbox('glovel', (.05, .014, .016), (-dx, yf - .034, z0 - .155), tr, bev=.003, uv=0)]
+    if old:
+        for k, (x, r) in enumerate(((-.085, .046), (.085, .046), (0, .028))):
+            c = Matrix.Translation((dx + x, yf + .011, z0 - .018 - (.02 if k == 2 else 0)))
+            P.append(H.turn(C.poly_tube('bez', [(r * math.cos(H.TAU * i / 20), 0, r * math.sin(H.TAU * i / 20)) for i in range(20)], .0035, tr, sides=6), c))
+            for i in range(9):
+                a = -.9 + i * 4.94 / 8; P.append(H.turn(C.rbox('tick', (.0028, .002, r * .24), (0, 0, r * .74), M['white'], bev=0, uv=0), c @ Matrix.Rotation(a - 1.57, 4, 'Y')))
+            P.append(H.turn(C.rbox('ndl', (.003, .003, r * .8), (0, .002, r * .36), M['lensr'], bev=0, uv=0), c @ Matrix.Rotation(-1.9 + k * .5, 4, 'Y')))
+        P += [C.rbox('radio', (.19, .014, .05), (0, yf + .002, z0 - .15), M['gloss'], bev=.003, uv=0)] + [H.turn(C.poly_tube('knob', [(.006 * math.cos(H.TAU * i / 10), 0, .006 * math.sin(H.TAU * i / 10)) for i in range(10)], .005, tr, sides=6), Matrix.Translation((q * .08, yf + .014, z0 - .15))) for q in (-1, 1)]
+    else:
+        P.append(C.rbox('scrb', (.29, .016, .135), (0, yf + .006, z0 - .045), M['gloss'], bev=.005, uv=0))
+        for q in (-1, 1):                                             # two drawn dials, a map with its roads, three tiles: lit lines on black glass, not a blue slab
+            c = Matrix.Translation((dx + q * .088, yf + .012, z0 - .02))
+            P.append(H.turn(C.poly_tube('arc', [(.036 * math.cos(a), 0, .036 * math.sin(a)) for a in [-.6 + i * 4.34 / 22 for i in range(23)]], .0016, M['screen'], closed=False, sides=5), c)); P.append(H.turn(C.rbox('ndl', (.002, .002, .03), (0, 0, .014), M['white'], bev=0, uv=0), c @ Matrix.Rotation(q * .8, 4, 'Y')))
+        P += [C.rbox('num', (.04, .002, .016), (dx, yf + .012, z0 - .008), M['white'], bev=0, uv=0), C.rbox('num', (.05, .002, .004), (dx, yf + .012, z0 - .03), M['screen'], bev=0, uv=0)]
+        P += [H.turn(C.rbox('road', (l, .002, .0032), (0, 0, 0), M[m], bev=0, uv=0), Matrix.Translation((x, yf + .0155, z0 - .045 + z)) @ Matrix.Rotation(t, 4, 'Y')) for x, z, l, t, m in ((-.055, .0, .15, .5, 'screen'), (-.06, .012, .11, -.9, 'screen'), (-.03, -.02, .1, .1, 'screen'), (-.085, -.012, .07, 1.3, 'screen'), (-.05, .002, .012, .7, 'lensr'))]
+        P += [C.rbox('tile', (.07, .002, .026), (.09, yf + .0155, z0 - .045 + k * .034), M['screen'] if k == 1 else M['dark'], bev=0, uv=0) for k in (-1, 0, 1)] + [C.rbox('txt', (.04, .002, .004), (.085, yf + .0165, z0 - .045 + k * .034), M['white'], bev=0, uv=0) for k in (-1, 0, 1)]
+        P += [C.rbox('btn', (.034, .01, .02), (-.09 + k * .045, yf + .004, z0 - .145), M['gloss'], bev=.003, uv=0) for k in range(5)]
+    for x in (-.215, .215, -w * .86, w * .86):
+        P.append(C.rbox('vent', (.1, .012, .06), (x, yf + .001, z0 - .03), M['gloss'], bev=.005, uv=0)); P += [C.rbox('slat', (.088, .012, .003), (x, yf + .006, z0 - .048 + k * .012), tr, bev=0, uv=0) for k in range(4)]
+    # the wheel: rim, three spokes, hub, column, a stalk each side
+    W = Matrix.Translation((dx, y0 + .93, z0 - .04)) @ rx(1.16)
+    P.append(H.turn(C.poly_tube('swheel', [(.182 * math.cos(H.TAU * i / 36), .182 * math.sin(H.TAU * i / 36), 0) for i in range(36)], .0145 if old != 2 else .011, M['dark'], sides=10), W))
+    P.append(H.turn(C.softbox('hub', (.13, .1, .05), radius=.022, step=.02, mat=M['dark'], uv=0), W))
+    for a in (0, math.pi, -math.pi / 2): P.append(H.turn(C.rbox('spk', (.13, .034 if old != 2 else .018, .012), (.115, 0, 0), tr, bev=.004, uv=0), W @ Matrix.Rotation(a, 4, 'Z')))
+    P.append(H.turn(C.rbox('col', (.07, .07, .3), (0, 0, -.17), M['dark'], bev=.02, uv=0), W))
+    for q in (-1, 1): P.append(H.turn(C.rbox('stalk', (.12, .014, .014), (q * .1, .01, -.06), M['dark'], bev=.005, uv=0), W))
+    # console: a tunnel, the shifter in its gaiter, a brake lever, cup holders
+    P += [C.softbox('tunnel', (.23, 1.1, .3), radius=.045, step=.08, mat=M['dark'], loc=(0, y0 + 1.2, z0 - .32), uv=0), C.softbox('armr', (.19, .32, .07), radius=.03, step=.04, mat=M['leather'], loc=(0, y0 + 1.5, z0 - .15), uv=0),
+          C.rbox('gate', (.12, .16, .012), (0, y0 + 1.0, z0 - .168), tr, bev=.004, uv=0), C.rbox('shaft', (.013, .013, .12), (0, y0 + .99, z0 - .11), tr, bev=.003, uv=0), C.softbox('knob', (.045, .045, .055), radius=.02, step=.01, mat=M['dark'], loc=(0, y0 + .99, z0 - .045), uv=0),
+          H.turn(C.rbox('hbrk', (.026, .22, .026), (0, 0, 0), M['dark'], bev=.008, uv=0), Matrix.Translation((.05, y0 + 1.24, z0 - .14)) @ rx(-.2))]
+    room = lambda y: min(q[0].z for q in (roof.hit('top', sx * dx, y + dy) for sx in (-1, 1) for dy in (.1, .28, .42)) if q) - .09 - (z0 - .26) if any(roof.hit('top', dx, y + dy) for dy in (.1, .28, .42)) else .7
     y = y0 + 1.42
     while room(y) < .6 and y > y0 + 1.05: y -= .04
     rows = [y] + ([] if two or room(y + .82) < .42 else [y + .82])
-    for y in rows:
+    for n, y in enumerate(rows):
         for sx in (-1, 1):
-            hb = min(.72, room(y))
-            P += [C.softbox('cush', (.5, .5, .16), radius=.06, step=.05, mat=M['leather'], loc=(sx * w * .47, y, z0 - .28)),
-                  H.turn(C.softbox('back', (.48, .14, hb), radius=.06, step=.05, mat=M['leather'], loc=(0, 0, hb / 2)), Matrix.Translation((sx * w * .47, y + .24, z0 - .26)) @ Matrix.Rotation(-.26, 4, 'X'))]
+            r = min(.8, room(y)); head = old != 2 and r > .6; hb = min(.6, r - .17) if head else min(.62, r); X = sx * dx
+            B = Matrix.Translation((X, y + .24, z0 - .26)) @ rx(-.26)
+            P += [C.softbox('cush', (.42, .5, .15), radius=.055, step=.05, mat=M['leather'], loc=(X, y, z0 - .285)), H.turn(C.softbox('back', (.4, .12, hb), radius=.05, step=.05, mat=M['leather'], loc=(0, 0, hb / 2)), B)]
+            for q in (-1, 1):
+                P += [C.softbox('bol', (.085, .46, .18), radius=.04, step=.05, mat=M['leather'], loc=(X + q * .225, y, z0 - .265)), H.turn(C.softbox('bolb', (.085, .16, hb * .74), radius=.04, step=.05, mat=M['leather'], loc=(q * .215, -.025, hb * .42)), B)]
+            P += [H.turn(C.rbox('pipe', (.34, .012, .012), (0, -.066, hb * k), M['dark'], bev=.003, uv=0), B) for k in (.28, .46, .64)]
+            if head: P += [H.turn(C.softbox('hrest', (.25, .09, .14), radius=.04, step=.035, mat=M['leather'], loc=(0, -.01, hb + .1)), B)] + [H.turn(C.rbox('hpost', (.01, .01, .08), (q * .06, 0, hb + .01), tr, bev=.002, uv=0), B) for q in (-1, 1)]
+    # door panels, armrests, handles
+    for sx in (-1, 1):
+        P += [C.softbox('card', (.035, 1.1, .34), radius=.015, step=.09, mat=M['leather'] if old == 2 else M['dark'], loc=(sx * x1 * .86, y0 + 1.25, z0 - .22), uv=0), C.softbox('arm', (.07, .5, .055), radius=.024, step=.05, mat=M['leather'], loc=(sx * x1 * .82, y0 + 1.3, z0 - .18), uv=0),
+              C.rbox('pull', (.014, .1, .018), (sx * x1 * .83, y0 + 1.02, z0 - .11), tr, bev=.004, uv=0)]
+    # the mirror hangs where the roof starts
+    for k in range(40):
+        q = roof.hit('top', 0, y0 + .5 + k * .03)
+        if q and q[0].z > z1 - .06:
+            P += [C.softbox('mir', (.23, .03, .06), radius=.012, step=.03, mat=M['dark'], loc=(0, y0 + .53 + k * .03, q[0].z - .13), uv=0), C.rbox('mirg', (.21, .003, .048), (0, y0 + .547 + k * .03, q[0].z - .13), tr, bev=.001, uv=0), C.rbox('mirp', (.014, .014, .1), (0, y0 + .52 + k * .03, q[0].z - .08), M['dark'], bev=.003, uv=0)]; break
     return P
+
+
+def own_cabin(B, L, two):
+    """What the source has inside its glass. A whole cabin (8,000 triangles and more) stays, its shiny black turned to plain trim; odd bits of one go, so ours stands alone. True = it has its own."""
+    g = B['clear'][0].reshape(-1, 3); u = g[:, 1] / L + .5
+    g = g[(g[:, 2] > np.percentile(g[:, 2], 20)) & (u > .2) & (u < .92)]; lo, hi = g.min(0), g.max(0)
+    back = min(hi[1] - .5, lo[1] + 2.05) if two else hi[1] - .5
+    ins = {}
+    for k in ('dark', 'leather', 'leather2', 'wood', 'screen', 'under', 'plast', 'gloss', 'chrome', 'lensr'):
+        if k not in B: continue
+        P = B[k][0]; a, b = P.min(1), P.max(1)
+        ins[k] = (np.maximum(-a[:, 0], b[:, 0]) < hi[0] * .74) & (a[:, 1] > lo[1] + .5) & (b[:, 1] < back) & (a[:, 2] > lo[2] - .34) & (b[:, 2] < hi[2] - .13)
+    n = {k: int(m.sum()) for k, m in ins.items()}; full = sum(n.values()) > 8000
+    print('CABIN', 'its own' if full else 'ours', n)
+    for k, m in ins.items():
+        P, N = B[k]
+        if full and k in ('gloss', 'plast', 'under'):
+            q = B.get('dark'); B['dark'] = (P[m], N[m]) if q is None else (np.concatenate([q[0], P[m]]), np.concatenate([q[1], N[m]]))
+        if not full or k in ('gloss', 'plast', 'under'):
+            B[k] = (P[~m], N[~m])
+            if not (~m).any(): del B[k]
+    return full
 
 
 def wipe(B, L, boxes):
@@ -396,6 +468,8 @@ def build(cid, s, street=False):
         for P, _ in B.values(): P[..., 1] += np.where(P[..., 1] > y0, d, 0) - d / 2
         for w in W: w[1] += (d if w[1] > y0 else 0) - d / 2
         s = dict(s, L=s['L'] + d)
+    own = False
+    if not street and s.get('cabin') and 'clear' in B: own = own_cabin(B, s['L'], s['cabin'] == 2)
     if street:
         for k in INSIDE: B.pop(k, None)
     wipe(B, s['L'], s.get('wipe', []))
@@ -420,11 +494,11 @@ def build(cid, s, street=False):
             P.append(C.poly_tube('axle', [(0, y, r), (sx * (x1 - w * .7), y, r)], .035, M['under'], closed=False))
     ride = s.get('ride', .16) + s.get('lift', 0) * 1.1
     P.append(C.rbox('floor', (W[0][4] * 1.96, L * .8, .03), (0, 0, ride + .06), M['under'], bev=.01, uv=0))
-    if not street and s.get('cabin') and 'clear' in B:
+    if not street and s.get('cabin') and 'clear' in B and not own:
         g = B['clear'][0].reshape(-1, 3)
         u = g[:, 1] / L + .5
         g = g[(g[:, 2] > np.percentile(g[:, 2], 20)) & (u > .2) & (u < .92)]
-        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L))
+        P += seats(M, (g.min(0), g.max(0)), s['cabin'] == 2, Skin([obs[k] for k in obs if k not in INSIDE and k not in ('under', 'mesh')], L), OLD.get(cid.split("_", 1)[-1], 0))
     for g_ in s.get('grille', []): P += grille(M, sk, **g_)
     if s.get('plate_f'): P += plate(M, sk, 'front', s['plate_f'])
     if s.get('plate_r'): P += plate(M, sk, 'rear', s['plate_r'])

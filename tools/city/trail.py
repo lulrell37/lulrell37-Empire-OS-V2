@@ -24,6 +24,11 @@ F.Lazy.MAKE.update({
     'pglass': lambda: C.pbr('tr_glass', color=(.05, .07, .07), rough=.05, metal=0, alpha=.45, coat=1.0, rough_tex=False, normal_tex=False),
     'warmb': lambda: glow('tr_bulb', (1, .8, .55), (1, .62, .28), 5.0), 'paper_': lambda: flat('tr_paper', (.78, .72, .55), .85), 'tarp': lambda: C.pbr('tr_tarp', asset='Fabric026', tint=(.10, .17, .13), mix=.8, rough=.85, normal=.9),
 })
+def hose(M, pts, r=.012, m='redh'):
+    """a hose hangs in a curve"""
+    return C.tube('hose', pts, radius=r, mat=M[m], res=10, bevel_res=3, smooth_path=True)
+
+
 LG = lambda M, a, b, r, m='logw': [C.tube('lg', [a, b], radius=r, mat=M[m], res=6, bevel_res=4, smooth_path=False)]
 
 
@@ -133,14 +138,19 @@ def tr_air():
     M = F.Lazy(); P = []; box(M, 'slab', (1.9, 1.1, .1), (0, 0, .05), .015)
     box(M, 'orange_', (.62, .5, 1.25), (-.38, 0, .73), .03)
     for k in range(6): box(M, 'iron_', (.42, .01, .022), (-.38, -.253, .35 + k * .05), .002)
-    P.append(at(C.lathe('tank', [(0, -.5), (.12, -.49), (.2, -.42), (.215, -.3), (.215, .3), (.2, .42), (.12, .49), (0, .5)], segs=30, mat=M['galv']), (.42, .12, .7)))
+    P.append(at(C.lathe('tank', [(.215 * math.cos(a), -.32 - .15 * math.sin(a)) for a in [math.pi / 2 * (1 - i / 8) for i in range(9)]] + [(.215, 0)] + [(.215 * math.cos(a), .32 + .15 * math.sin(a)) for a in [math.pi / 2 * i / 8 for i in range(9)]], segs=36, mat=M['galv']), (.42, .12, .74)))
+    for q in (0, 1, 2): a = .5 + q * TAU / 3; P.append(pipe(M, 'iron_', [(.42 + .19 * math.cos(a), .12 + .19 * math.sin(a), .5), (.42 + .22 * math.cos(a), .12 + .22 * math.sin(a), .1)], .016))
+    for z in (.46, 1.02): P.append(at(C.lathe('band', [(.217, -.02), (.222, -.015), (.222, .015), (.217, .02)], segs=36, mat=M['iron_'], cap=False), (.42, .12, z)))
+    P += [pipe(M, 'iron_', [(.42, .12, 1.2), (.42, .12, 1.27), (-.06, .12, 1.27), (-.12, .12, 1.2)], .014)]
     for x in (-.52, -.24): P += [at(C.lathe('ga', [(0, .02), (.06, .02), (.07, .012), (.07, -.02), (0, -.02)], segs=22, mat=M['white_']), (x, -.262, 1.12), RX(90)), at(C.rbox('nd', (.006, .004, .05), (0, 0, 0), M['redh'], bev=0), (x + .012, -.285, 1.135), RY(35))]
     for q in (-1, 1): P += [pipe(M, 'postw', [(q * .84, .3, .05), (q * .84, .3, 2.35)], .05)]
     box(M, 'board', (1.86, .06, .72), (0, .28, 2.0), .015, uv=1); P += [letters('FREE AIR', .24, M['cream_'], (0, .245, 2.12), depth=.012), letters('ROCKS 15   ·   MUD 18   ·   ROAD 35', .085, M['orange_'], (0, .245, 1.8), depth=.008, spacing=1.1)]
     for k, x in enumerate((.42, -.38)):
         z = 1.52 if k == 0 else 1.55
         P += [at(C.lathe('rl', [(.06, -.07), (.2, -.07), (.2, -.055), (.07, -.05), (.07, .05), (.2, .055), (.2, .07), (.06, .07)], segs=28, mat=M['iron_'], cap=False), (x, .1 if k else 0, z), RX(90))]
-        P += [at(C.lathe('hs', [(.085 + j * .026, y) for j in range(1) for y in (-.045, .045)] + [(.165, .045), (.165, -.045)], segs=28, mat=M['redh'], cap=False), (x, .1 if k else 0, z), RX(90)), pipe(M, 'redh', [(x + .16, 0, z), (x + .2, -.08, z - .5), (x + .22, -.16, z - .95), (x + .12, -.26, z - 1.1), (x + .02, -.3, z - .8)], .011)]
+        P += [at(C.lathe('hs', [(.085 + j * .026, y) for j in range(1) for y in (-.045, .045)] + [(.165, .045), (.165, -.045)], segs=28, mat=M['redh'], cap=False), (x, .1 if k else 0, z), RX(90)), hose(M, [(x + .165, 0, z), (x + .175, -.06, z - .35), (x + .19, -.2, z - .8), (x + .14, -.32, z - 1.12), (x + .05, -.33, z - 1.05), (x, -.31, z - .8)] if not k else [(x + .1, -.03, z - .16), (x + .12, -.16, 1.395), (x + .14, -.275, 1.34), (x + .16, -.3, 1.0), (x + .1, -.31, .62), (x, -.31, .56), (x - .06, -.3, .7), (x - .03, -.285, .86)], .011)]
+        for w in (-.085, .085): P.append(at(C.lathe('hub', [(0, -.006), (.075, -.006), (.075, .006), (0, .006)], segs=24, mat=M['galv']), (x, (.1 if k else 0) + w, z), RX(90)))
+        P += [pipe(M, 'iron_', [(x, -.1, z), (x, .3, z)], .02), pipe(M, 'iron_', [(x, .27, z), (x, .27, 1.75)], .022)]
     return fin(M, P, 'free air', dir=(-.5, -1, .3))
 
 
@@ -152,8 +162,8 @@ def tr_wash():
     for k in range(5): box(M, 'postw', (.13, .13, 2.7), (-2.5 + k * 1.25, 2.68, 1.35), .012, uv=.8)
     for k in range(44): P.append(at(C.lathe('rib', [(.032, 0), (.032, 2.2)], segs=8, mat=M['galv'], cap=False), (-2.58 + k * .12, 2.59, .25)))
     box(M, 'galv', (5.2, .02, 2.2), (0, 2.6, 1.35), .002, uv=1.5); box(M, 'postw', (5.4, .16, .12), (0, 2.66, 2.62), .012)
-    P += [pipe(M, 'iron_', [(1.9, 2.5, .1), (1.9, 2.5, 3.1), (1.6, 1.9, 3.3), (.5, .2, 3.32)], .032), pipe(M, 'redh', [(.5, .2, 3.3), (.7, .25, 2.4), (1.4, 1.3, 1.5), (2.2, 2.3, 1.25), (2.35, 2.45, 1.5)], .015), pipe(M, 'iron_', [(2.35, 2.45, 1.5), (2.3, 2.4, .9)], .014)]
-    box(M, 'orange_', (.5, .28, .72), (-1.9, 2.42, 1.35), .02); P.append(letters('RINSE', .12, M['white_'], (-1.9, 2.275, 1.5), depth=.004)); P.append(letters('LEAVE THE MUD HERE', .2, M['black_'], (0, 2.55, 2.2), depth=.006, spacing=1.1))
+    P += [pipe(M, 'iron_', [(1.9, 2.5, .1), (1.9, 2.5, 3.1), (1.6, 1.9, 3.3), (.5, .2, 3.32)], .032), hose(M, [(.5, .2, 3.3), (.55, .25, 2.75), (.9, .75, 1.7), (1.6, 1.7, .95), (2.15, 2.3, 1.0), (2.35, 2.45, 1.5)], .015), pipe(M, 'iron_', [(2.35, 2.45, 1.5), (2.3, 2.4, .9)], .014)]
+    box(M, 'orange_', (.5, .28, .72), (-1.9, 2.42, 1.35), .02); P.append(letters('RINSE', .12, M['white_'], (-1.9, 2.275, 1.5), depth=.004)); box(M, 'board', (3.1, .05, .46), (.1, 2.52, 2.16), .012, uv=1); P.append(letters('LEAVE THE MUD HERE', .2, M['cream_'], (.1, 2.49, 2.16), depth=.012, spacing=1.08))
     P += [pipe(M, 'postw', [(-1.2, 2.45, .15), (-1.05, 2.5, 1.5)], .014)]; box(M, 'white_', (.3, .07, .09), (-1.21, 2.45, .16), .01)
     return fin(M, P, 'the wash rack', dir=(-.5, -1, .4))
 

@@ -40,7 +40,7 @@ export const CAR_CREDITS=[
   ["Stonecrest Packrat","Suyog modak",'531f120594d946be8cd9d87b5095f856'],
   ["Halden Basalt","Savelliy 07",'1038fbd56eef423cbfd9370008d7dd8f'],
   ["Halden Aurel","daelus",'8a045bc6d5744992828026d7ff78c735'],
-  ["Halden Seraph 300","Lexyc16",'505241c829c540a4921533000736904e'],
+  ["Halden Empyrean 300","Lexyc16",'505241c829c540a4921533000736904e'],
   ["Brawn Eldora 63","Dmitry Borisov",'a0330ed5d12c4379b2835ee12800b964'],
   ["Kitsune Parcelo","memoov",'554a6a4d30d342f2aca8735aaa69f954'],
   ["Stonecrest Hauler","Savelliy 07",'152f62800be34652af0545487129ca2e'],

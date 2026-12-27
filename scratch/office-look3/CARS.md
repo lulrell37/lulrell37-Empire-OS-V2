@@ -49,7 +49,7 @@ taken off). `h_<id>` = the showroom and his own cars, `r_<id>` = the street. One
 | Stonecrest Packrat (`nomad`) | Jeep Wrangler 3D Model | 531f1205 | Suyog modak |
 | Halden Basalt (`granite`) | Mercedes-Benz GLE-class (W166) | 1038fbd5 | Savelliy 07 |
 | Halden Aurel (`aurel`) | Audi A7 Sportback 2018 55 TFSI | 8a045bc6 | daelus |
-| Halden Seraph 300 (`seraph`) | Mercedes-Benz 300 SL Gullwing | 505241c8 | Lexyc16 |
+| Halden Empyrean 300 (`seraph`) | Mercedes-Benz 300 SL Gullwing | 505241c8 | Lexyc16 |
 | Brawn Eldora 63 (`sixtythree`) | Chevrolet Impala 1963 - Home Work 7 (anatomy) | a0330ed5 | Dmitry Borisov |
 | Kitsune Parcelo (`courier`) | FedEx van | 554a6a4d | memoov |
 | Stonecrest Hauler (`hauler`) | Mercedes-Benz Sprinter | 152f6280 | Savelliy 07 |
