@@ -14,7 +14,7 @@
 
    The mod shop: "ad nything gta 6 allows that we dont have" (said right after I listed what our mod shop changes): look up what GTA 6 allows, add what is missing.
 
-   After those: a warehouse fight for Batman in Gotham like the film clip he sent ("can we have batily hm fight like this in gotahm"); what it needs is at the end of REQUESTS.md.
+   After those: the men and Batman in Gotham FIGHT like the film clip he sent (only the way of fighting, no warehouse, no scene: "i dont want you to recreat the scene. I said have them fight like that"); the end of REQUESTS.md.
 
 **Built, still to be checked in the game**
 5. Real top speeds on every car.
