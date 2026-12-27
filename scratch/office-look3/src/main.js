@@ -1204,7 +1204,7 @@ function goArea(t,{msg}={}){if(busy)return false;busy=true;closeDialogue();endSo
     setArea(to);placeCamera(0,true);stream.near(P.x,P.z);stream.near(camera.position.x,camera.position.z);
     const bar=areaEl.querySelector('.ab i');let k=0;tick=setInterval(()=>{k+=(.95-k)*.035;bar.style.width=(k*100|0)+'%';},120);
     await Promise.race([Promise.all([(window.__areaWait||stream.ready)(),(t.mode||'city')==='city'?fronts.settled(P.x,P.z):0]),new Promise(r=>setTimeout(r,q.has('capture')?15000:30000))]);
-    await warmShaders();const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
+    await warmShaders();await allDrawn();const wait=Math.max(0,(q.has('capture')?0:1100)-(performance.now()-t0));await new Promise(r=>setTimeout(r,wait));
     clearInterval(tick);bar.style.width='100%';areaEl.style.opacity=0;setTimeout(()=>{areaEl.style.display='none';},q.has('capture')?0:450);
     hint();status(msg||('Welcome to '+(t.label||A.name)+'.'),2600);res(true);}
     catch(e){console.warn('travel failed',e&&e.message);areaEl.style.opacity=0;areaEl.style.display='none';res(false);}
@@ -2030,6 +2030,11 @@ function warmShaders(maxMs=3500){if(!renderer.compileAsync||q.has('capture')||q.
   try{const prev=renderer.getRenderTarget(),rt=post.on&&post.composer?post.composer.renderTarget2:null;let p;
     if(rt)renderer.setRenderTarget(rt);try{p=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}
     return Promise.race([p,new Promise(r=>setTimeout(r,maxMs))]).catch(()=>{});}catch(e){console.warn('shader warm-up',e&&e.message);return Promise.resolve();}}
+// Everything that will be drawn here is put together, its shaders built, and drawn a time or two while the loading screen is still up. It used to lift with some 200 batches still to make: the first
+// seconds in a new place were the worst of all (2026-12-27, the lag). 9 s at most; ?capture = the picture tools wait for themselves
+async function allDrawn(ms=9000){if(q.has('capture'))return;const t0=performance.now(),el=()=>performance.now()-t0,rest=n=>new Promise(r=>setTimeout(r,n));let clean=0;
+  try{while(el()<ms&&clean<2){merge.scan();while(merge.todo.size&&el()<ms){merge.build(false,30);warmTick();await rest(0);}let w=warmQ.length;for(const b of merge.by.values())if(b.warming&&!b.gone)w++;if(w){clean=0;warmTick();await rest(15);}else{clean++;await rest(40);}}
+    for(let i=0;i<4&&el()<ms+1500;i++)await Promise.race([new Promise(r=>requestAnimationFrame(r)),rest(250)]);}catch(e){console.warn('all drawn',e&&e.message);}}
 // Everyone on the office floor was drawn, eyelashes and all, while he was down in the street: 70 m up behind the glass, close to half of
 // every picture's separate drawings (measured 2026-12-23: 157 of 378). From the street, or anywhere over 60 m from them, they go on
 // with their day undrawn and unposed; the moment he is up there or near, they are drawn as before.
@@ -2130,4 +2135,4 @@ window.__game={get photo(){return photo;},get modP(){return modP;},get festW(){r
   project:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera),r=canvas.getBoundingClientRect();return{x:(v.x+1)/2*r.width+r.left,y:(1-v.y)/2*r.height+r.top,z:v.z};}};
 Object.assign(window.__game,{THREE,gamepad,bone:n=>{const B=player&&bonesOf(player),o=B&&B[n];return o?o.getWorldPosition(new THREE.Vector3()).toArray():null;},setMode,drive,side,enterHome,leaveHome,garageOut:()=>garageOut(),garageMenu:()=>garageMenu(),GARAGE,climb,interactables0,act:(k,it)=>act(k,it),hitThing,cakeDo,cake:()=>cake,interactables});
 requestAnimationFrame(t0=>{lastFrame=t0;frame(t0);});
-await warmShaders(5000);setTimeout(()=>{inPlay=true;$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);
+await warmShaders(5000);await allDrawn();setTimeout(()=>{inPlay=true;$('load').style.display='none';try{if(!localStorage.getItem('look3-help')&&!q.has('capture')){$('help').style.display='block';localStorage.setItem('look3-help','1');}}catch(e){}window.__ready=true;},400);
