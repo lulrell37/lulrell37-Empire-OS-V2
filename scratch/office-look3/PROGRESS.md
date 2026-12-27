@@ -53,6 +53,14 @@ Code written: by area (`carPlaces.js`), stealing (`theft.js`, `theftPlay.js`), w
 Left: finish the bakes, then `r_*` and street bikes, `node gen-vehicle-catalog.mjs`, `bash try.sh vehicles h_` (then `r_`, `p_`, and fronts `tr_`), browser tests (`test-trail-game`, `test-ride`, `test-theft-game`, `test-areas`, `test-car-places`, `test-dealer`), look, grade.
 Watch for real makers' stickers cut into the source models: zoom in on every side panel.
 
+## NEXT AFTER THE CARS: AREAS BY INCOME, studied and placed 2026-12-27 (one at a time, finished before the next; no house interiors)
+Free land, measured (`node out/land.mjs`): (A) x 280..800, z -110..50, between Eastside and Harbor Boulevard; (B) x -540..50, z -450..-215, north of downtown up to Midtown; (C) x 215..560, z 90..540, south of Harbor Boulevard, east of the suburbs (mind the river).
+1. **A, low income: public housing courts + a strip mall.** Real ones: U-shaped rows of two-storey brick homes round a lawn court with shade trees, each court open to a parking area, small front and back yards, shared laundry and play space, a superblock with no through streets
+   (Altgeld Gardens https://www.tclf.org/altgeld-gardens-philip-murray-homes-historic-district ; Lathrop Homes https://sah-archipedia.org/node/12862 ; https://www.laconservancy.org/history-garden-apartments).
+2. **B, arts and lofts (young, upper-middle).** The ring next to a downtown is old factories, garages and warehouses changing use (https://en.wikipedia.org/wiki/Zone_of_transition).
+3. **C, middle income: a streetcar-era main street.** Grid, narrow lots, two-storey shops flush to the sidewalk with recessed doors and flats above, parking behind (https://www.startribune.com/twin-cities-work-live-buildings-have-roots-in-the-streetcar-era/573066212 ; https://ggwash.org/view/68057/buildings-of-the-week-the-shopfront-house).
+Look up photos of each before drawing it.
+
 ## 2026-12-27: Eastside's one pass is DONE (grade A+; build 8a607bcdefb2f466, not published)
 New brick / painted / formstone walls, shop backs with meters, pipes and coolers, clean alley concrete, crates and bags, whole trees up close (the
 `nt_street_*` tree files were missing from dist/city), houses appear whole (`farOk`, 6 s limit), homes lit at night room by room (`weather.js` 'home',

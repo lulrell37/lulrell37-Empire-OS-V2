@@ -1,6 +1,6 @@
 """The showroom cars' shapes (hero.py). Metres; u = 0 nose .. 1 tail; on the nose and tail (s, t): s across 0..1, t up 0 sill .. 1 bonnet.
 Makers and names are ours: Corsario (Italian-style exotics), Brawn (American muscle), Regent (limousines and grand cars), Halden (German-style
-saloons), Kitsune (Japanese-style sports), Volta (electric), Ridgeline (trucks and off-roaders)."""
+saloons), Kitsune (Japanese-style sports), Volta (electric), Stonecrest (trucks and off-roaders)."""
 
 CARS = {
     # a mid-engined wedge: cab far forward, short nose, engine cover behind
@@ -15,7 +15,7 @@ CARS = {
         lines=[('side', [(.335, .985), (.345, .5), (.36, .1), (.56, .1), (.6, .5), (.61, .98)]), ('top', [(-.62, .26), (-.6, .05), (.6, .05), (.62, .26)]), ('top', [(-.62, .64), (-.6, .93), (.6, .93), (.62, .64), (-.62, .64)])],
         handles=[(.575, .84)], sill=.03, split=.05, carbon=1, pipes=[(.3, .26, .05)], wing_up=(.17, .22), rim='twin', rimc='dark', rimr=.77, dish=.02, hide=(.02, .02, .022), plate=.26, fbadge=.94, rbadge=.9, namet=.9, mirror=1.55, fuel=(.72, .9), reg='TMPST4'),
     # a big American fastback of the late sixties
-    'marauder': dict(maker='Brawn', name='Marauder 427', desc='late-sixties muscle fastback', old=1, chrome=1, paint='#0d2f63', L=4.88, W=.955, ride=.2, wr=.345, tw=.235, twr=.27, fw=.98, rw=1.16, bh=.68, gap=.06,
+    'marauder': dict(maker='Brawn', name='Ravager 427', desc='late-sixties muscle fastback', old=1, chrome=1, paint='#0d2f63', L=4.88, W=.955, ride=.2, wr=.345, tw=.235, twr=.27, fw=.98, rw=1.16, bh=.68, gap=.06,
         top=[(0, .78), (.05, .835), (.18, .885), (.34, .905), (.5, .885), (.66, .925), (.8, .955), (.94, .94), (1, .90)], nose=[(0, .16), (.3, .06), (.6, .02), (.85, .0), (1, .02)], tail=[(0, .2), (.35, .07), (.6, .03), (.9, .0), (1, .02)],
         wid=[(0, .93), (.14, .97), (.4, .955), (.6, .965), (.76, 1.0), (1, .93)], flank=[(0, .09), (.25, .02), (.5, .02), (.72, .0), (.8, .014), (1, .06)], wing=.02, hip=1.7, flare=.018, flw=.07, sweep=.07, sweepr=.05, crown=.025, bulge=.03,
         cab=dict(y0=1.66, y1=4.55, r0=2.32, r1=3.2, h=1.32, wb=.83, wr=0.6, tap=.08, seat=1.05, tub1=3.75, rows=[1.85], bow=.13, rearwin=[(-.8, .3), (.8, .3), (.76, .88), (-.76, .88)], side=[[(.075, .17), (.56, .17), (.575, .9), (.105, .89)], [(.585, .18), (.80, .30), (.74, .86), (.6, .9)]]),
@@ -35,7 +35,7 @@ CARS = {
         mould=[('side', [(.04, .62), (.3, .64), (.62, .6), (.97, .64)], .011, 'chrome'), ('side', [(.62, .28), (.97, .3)], .014, 'chrome')], fins=1,
         handles=[(.585, .8)], bumper=.2, guards=(-.5, .5), pipes=[(.6, .06, .035)], rim='steel', rimr=.6, dish=.05, hide=(.75, .73, .68), plate=.76, fbadge=.8, rbadge=.95, namet=.9, namex=.3, reg='ELDORA', fuel=(.8, .72)),
     # a long formal saloon
-    'sovereign': dict(maker='Regent', name='Sovereign', desc='ultra-luxury saloon', lux=1, chrome=1, paint='#16181d', L=5.62, W=1.0, ride=.19, wr=.395, tw=.275, fw=.92, rw=1.28, bh=.76, gap=.045,
+    'sovereign': dict(maker='Regent', name='Regalia', desc='ultra-luxury saloon', lux=1, chrome=1, paint='#16181d', L=5.62, W=1.0, ride=.19, wr=.395, tw=.275, fw=.92, rw=1.28, bh=.76, gap=.045,
         top=[(0, .98), (.04, 1.03), (.16, 1.08), (.3, 1.09), (.5, 1.07), (.7, 1.08), (.9, 1.03), (1, .95)], nose=[(0, .07), (.3, .01), (.7, .0), (.92, .01), (1, .03)], tail=[(0, .1), (.3, .02), (.6, .0), (.85, .04), (1, .1)],
         wid=[(0, .93), (.12, .985), (.5, .985), (.8, 1.0), (1, .92)], flank=[(0, .06), (.14, .02), (.4, .0), (.7, .0), (.84, .004), (1, .05)], wing=.02, hip=.5, flare=.012, sweep=.13, sweepr=.13, crown=.035, crease=(.84,),
         cab=dict(y0=1.6, y1=5.0, r0=2.3, r1=4.15, h=1.63, wb=.9, wr=.68, tap=.1, seat=1.12, tub1=4.55, rows=[2.35], bow=.12, side=[[(.06, .19), (.41, .19), (.415, .9), (.08, .9)], [(.435, .19), (.74, .19), (.76, .9), (.44, .9)], [(.77, .22), (.85, .27), (.875, .82), (.785, .88)]]),
@@ -45,7 +45,7 @@ CARS = {
         lines=[('side', [(.335, .985), (.345, .1), (.51, .1), (.52, .985)]), ('side', [(.52, .1), (.665, .1), (.735, .6), (.735, .985)]), ('top', [(-.86, .3), (-.84, .03), (.84, .03), (.86, .3)]), ('top', [(-.78, .9), (-.8, .985), (.8, .985), (.78, .9), (-.78, .9)])],
         mould=[('side', [(.27, .13), (.73, .13)], .009, 'chrome')], handles=[(.49, .78), (.715, .78)], pipes=[(.6, .08, .045)], rim='multi', rimc='chrome', rimr=.72, dish=.02, hide=(.72, .62, .48), plate=.4, fplate=.27, fbadge=.98, rbadge=.8, namet=.9, namex=0, reg='SVRGN 1'),
     # a square-cut off-roader
-    'bastion': dict(maker='Ridgeline', name='Bastion', desc='square-cut luxury off-roader', kind='offroad', paint='#2f3a2e', L=4.72, W=.97, ride=.34, wr=.42, tw=.29, fw=.86, rw=.86, bh=.86, gap=.05, round=.035,
+    'bastion': dict(maker='Stonecrest', name='Bastion', desc='square-cut luxury off-roader', kind='offroad', paint='#2f3a2e', L=4.72, W=.97, ride=.34, wr=.42, tw=.29, fw=.86, rw=.86, bh=.86, gap=.05, round=.035,
         top=[(0, 1.12), (.03, 1.15), (.2, 1.18), (.3, 1.19), (.5, 1.17), (.98, 1.17), (1, 1.16)], nose=[(0, .03), (.4, .0), (1, .01)], tail=[(0, .02), (.4, .0), (1, .01)], bot=[(0, .44), (.1, .36), (.9, .36), (1, .46)],
         wid=[(0, .94), (.06, .975), (.5, .98), (.95, .98), (1, .965)], flank=[(0, .04), (.1, .01), (.5, .0), (.84, .0), (.9, .012), (1, .02)], wing=.012, hip=.0, flare=.0, sweep=.025, sweepr=.015, crown=.012, fall=.004, crease=(.84, .9), cladding=.075,
         cab=dict(y0=1.5, y1=4.7, r0=1.88, r1=4.6, h=1.95, wb=.925, wr=.82, tap=.01, r=.04, crown=.015, drop=.004, dropf=.01, seat=.95, tub1=4.45, rows=[1.85], bow=.035, bowr=.01, rack=1, wsoft=.08, side=[[(.09, .2), (.36, .2), (.36, .88), (.14, .88)], [(.39, .2), (.66, .2), (.66, .88), (.39, .88)], [(.7, .2), (.94, .2), (.94, .88), (.7, .88)]], rearwin=[(-.82, .22), (.82, .22), (.82, .84), (-.82, .84)]),
@@ -54,7 +54,7 @@ CARS = {
         lines=[('side', [(.335, .985), (.335, .08), (.525, .08), (.545, .985)]), ('side', [(.55, .08), (.64, .1), (.725, .55), (.735, .985)]), ('top', [(-.88, .305), (-.9, .02), (.9, .02), (.88, .305)]), ('rear', [(-.88, .98), (-.88, .3), (.88, .3), (.88, .98)])],
         mould=[('side', [(.3, .5), (.73, .5)], .014, 'gloss')], handles=[(.505, .82), (.7, .82)], rim='six', rimc='dark', rimr=.6, dish=.035, spare=1, hide=(.3, .13, .06), plate=.2, fplate=.42, fbadge=.71, rbadge=.35, namet=.4, namex=.55, reg='BASTN', sill=.09),
     # a full-size pickup
-    'homestead': dict(maker='Ridgeline', name='Homestead', desc='full-size crew-cab pickup', kind='offroad', chrome=1, paint='#7c1416', L=5.9, W=1.01, ride=.38, wr=.42, tw=.29, fw=.98, rw=1.2, bh=.92, gap=.07, round=.05,
+    'homestead': dict(maker='Stonecrest', name='Homestead', desc='full-size crew-cab pickup', kind='offroad', chrome=1, paint='#7c1416', L=5.9, W=1.01, ride=.38, wr=.42, tw=.29, fw=.98, rw=1.2, bh=.92, gap=.07, round=.05,
         top=[(0, 1.2), (.03, 1.25), (.15, 1.29), (.27, 1.3), (.5, 1.27), (.62, 1.31), (.98, 1.31), (1, 1.3)], nose=[(0, .1), (.25, .0), (.6, .02), (.9, .0), (1, .04)], tail=[(0, .1), (.2, .0), (.32, .04), (1, .02)], bot=[(0, .5), (.1, .4), (.9, .42), (1, .5)],
         wid=[(0, .95), (.08, .985), (.5, .97), (.9, .985), (1, .975)], flank=[(0, .06), (.12, .015), (.45, .02), (.75, .0), (.86, .012), (1, .04)], wing=.02, hip=.0, flare=.028, flw=.06, sweep=.1, sweepr=.02, crown=.02, bulge=.03, crease=(.75, .86),
         cab=dict(y0=1.55, y1=3.72, r0=2.2, r1=3.6, h=1.93, wb=.92, wr=.74, tap=.02, seat=1.1, tub1=3.55, rows=[1.85], bow=.09, bowr=.03, side=[[(.16, .22), (.53, .22), (.53, .87), (.32, .87)], [(.57, .22), (.92, .22), (.92, .87), (.57, .87)]]), bed=(.655, .975), bedz=.78,
@@ -97,7 +97,7 @@ CARS['vandal'] = like('marauder', drop=('old', 'chrome', 'bumper', 'guards', 'li
     accent=(.02, .02, .022), scoop=[(0, .2, .5, .7, .05)], split=.05, sill=.035, pipes=[(.6, .1, .055), (.74, .1, .055)], rim='five', rimc='dark', rimr=.78, dish=.04, plate=.4, rbadge=.95, fbadge=.62, namet=.6, mirror=2.2, reg='VNDL SC')
 # saloons: a fast one and an everyday one on the same bones
 _four = [('side', [(.112, .5), (.092, .56), (.05, .6)]), ('side', [(.9, .5), (.925, .56), (.965, .58)]), ('side', [(.33, .985), (.34, .1), (.5, .1), (.51, .985)]), ('side', [(.515, .1), (.65, .1), (.71, .55), (.715, .985)]), ('top', [(-.86, .3), (-.86, .03), (.86, .03), (.86, .3)]), ('top', [(-.78, .87), (-.8, .985), (.8, .985), (.78, .87), (-.78, .87)])]
-CARS['kaiser'] = like('sovereign', drop=('chrome', 'mould', 'fplate'), maker='Halden', name='Kaiser RS', desc='twin-turbo sport saloon', paint='#8d9296', L=4.92, W=.96, ride=.14, wr=.36, tw=.265, twr=.285, fw=.88, rw=1.06, bh=.7,
+CARS['kaiser'] = like('sovereign', drop=('chrome', 'mould', 'fplate'), maker='Halden', name='Kastell RS', desc='twin-turbo sport saloon', paint='#8d9296', L=4.92, W=.96, ride=.14, wr=.36, tw=.265, twr=.285, fw=.88, rw=1.06, bh=.7,
     round=.03, crease=(.66, .84), top=[(0, .70), (.03, .745), (.14, .83), (.27, .895), (.5, .90), (.7, .925), (.88, .965), (.97, .985), (1, .97)], nose=[(0, .07), (.2, .0), (.45, .012), (.8, .03), (1, .055)], tail=[(0, .14), (.3, .045), (.5, .05), (.62, .02), (.9, .0), (1, .0)], flank=[(0, .08), (.16, .015), (.4, .032), (.68, .0), (.82, .014), (1, .06)], wing=.035, hip=1.1, flare=.032, sweep=.15, sweepr=.07,
     cab=dict(y0=1.33, y1=4.5, r0=2.12, r1=3.62, h=1.43, wb=0.885, wr=0.63, tap=.07, seat=.95, tub1=4.05, rows=[1.95], bow=0.2, side=[[(.075, .17), (.43, .17), (.435, .9), (.105, .89)], [(.455, .17), (.745, .17), (.775, .9), (.46, .9)], [(.765, .17), (.855, .24), (.875, .82), (.795, .89)]]),
     head=[[(.47, .66), (.6, .62), (.96, .7), (.96, .92), (.5, .86)]], drl='low', tails=[[(.34, .66), (.95, .64), (.95, .86), (.4, .84)]],
@@ -107,13 +107,13 @@ CARS['civitas'] = like('kaiser', drop=('split', 'lip'), maker='Kitsune', name='C
     cab=dict(y0=1.2, y1=4.4, r0=2.02, r1=3.5, h=1.46, wb=0.85), holes=[('front', [(-.7, .1), (.7, .1), (.6, .34), (-.6, .34)], .1, 'well'), ('front', _q(-.5, .5, .62, .8), .07, 'well')], grille=[('front', [(-.7, .1), (.7, .1), (.6, .34), (-.6, .34)], 'hex'), ('front', _q(-.5, .5, .62, .8), 'bars', 'gloss', .01)],
     pipes=[(.62, .06, .035)], rim='five', rimc='steel', rimr=.68, hide=(.16, .16, .17), reg='CVT 482', mirror=1.8)
 # electric: a smooth nose with no grille, a light bar, covered wheels
-CARS['ion'] = like('kaiser', drop=('split', 'lip', 'pipes'), maker='Volta', name='Ion', desc='electric fastback', paint='#dfe3e6', L=4.94, W=.965, ride=.15, bh=.72, flare=.02,
+CARS['ion'] = like('kaiser', drop=('split', 'lip', 'pipes'), maker='Volta', name='Iona', desc='electric fastback', paint='#dfe3e6', L=4.94, W=.965, ride=.15, bh=.72, flare=.02,
     top=[(0, .70), (.04, .76), (.14, .845), (.26, .905), (.5, .915), (.75, .945), (.92, .97), (1, .94)], nose=[(0, .06), (.28, .0), (.6, .008), (.84, .035), (1, .09)],
     cab=dict(y0=1.12, y1=4.78, r0=2.02, r1=3.5, h=1.44, arc=.95, side=[[(.075, .17), (.45, .17), (.455, .9), (.105, .89)], [(.475, .17), (.83, .19), (.89, .88), (.48, .9)]]),
     head=[[(.55, .8), (.94, .82), (.94, .88), (.55, .85)]], tails=[[(.0, .8), (.94, .8), (.94, .85), (.0, .85)]], holes=[('front', [(-.72, .08), (.72, .08), (.64, .26), (-.64, .26)], .1, 'well')], grille=[('front', [(-.72, .08), (.72, .08), (.64, .26), (-.64, .26)], 'hex')],
     rim='aero', rimc='dark', rimr=.78, hide=(.8, .8, .78), fbadge=.62, reg='ION 0', mirror=1.75)
 # a big family SUV
-CARS['summit'] = like('homestead', drop=('bed', 'bedz', 'kind', 'mould'), name='Summit', desc='seven-seat luxury SUV', paint='#101113', L=5.3, W=1.0, ride=.27, wr=.41, tw=.285, fw=.96, rw=1.12, bh=.92, gap=.05,
+CARS['summit'] = like('homestead', drop=('bed', 'bedz', 'kind', 'mould'), name='Pinnacle', desc='seven-seat luxury SUV', paint='#101113', L=5.3, W=1.0, ride=.27, wr=.41, tw=.285, fw=.96, rw=1.12, bh=.92, gap=.05,
     top=[(0, 1.08), (.03, 1.13), (.15, 1.18), (.28, 1.2), (.5, 1.18), (.96, 1.2), (1, 1.18)], bot=[(0, .36), (.1, .29), (.9, .29), (1, .38)], tail=[(0, .08), (.25, .0), (.7, .0), (1, .03)],
     cab=dict(y0=1.5, y1=5.24, r0=2.2, r1=4.98, h=1.88, wb=.92, wr=.74, tap=.05, rows=[1.95, 2.85], tub1=4.95, rack=1, side=[[(.13, .22), (.37, .22), (.37, .87), (.22, .87)], [(.4, .22), (.65, .22), (.65, .87), (.4, .87)], [(.69, .22), (.93, .24), (.92, .86), (.69, .87)]], rearwin=_q(-.82, .82, .26, .84)),
     head=[_q(.6, .95, .7, .86)], tails=[_q(.84, .96, .5, .92)], lines=[('side', [(.32, .985), (.325, .08), (.5, .08), (.51, .985)]), ('side', [(.515, .08), (.65, .08), (.7, .5), (.71, .985)]), ('top', [(-.88, .275), (-.88, .03), (.88, .03), (.88, .275)]), ('rear', [(-.83, .98), (-.83, .3), (.83, .3), (.83, .98)])],
@@ -124,7 +124,7 @@ CARS['pepper'] = like('civitas', name='Pepper R', desc='hot hatch', paint='#c81a
     cab=dict(y0=0.98, y1=4.1, r0=1.72, r1=3.72, h=1.45, tap=.08, rows=[1.75], tub1=3.72, seat=.9, rearwin=_q(-.78, .78, .3, .84), side=[[(.075, .17), (.5, .17), (.505, .9), (.105, .89)], [(.53, .17), (.84, .22), (.88, .87), (.535, .9)]]),
     lines=[('side', [(.31, .985), (.32, .1), (.585, .1), (.6, .985)]), ('top', [(-.86, .28), (-.86, .03), (.86, .03), (.86, .28)]), ('rear', [(-.8, .98), (-.8, .36), (.8, .36), (.8, .98)])], handles=[(.56, .82)], split=.04, pipes=[(.12, .1, .045)], rim='five', rimc='dark', rimr=.76, namet=.6, rbadge=.8, plate=.5, reg='PPR R', mirror=1.6, hide=(.03, .03, .035))
 # a square eighties coupe
-CARS['hachi'] = like('marauder', drop=('chrome', 'stripes', 'scoop', 'accent', 'guards'), maker='Kitsune', name='Hachi 86', desc='eighties rear-drive coupe', paint='#eceae2', L=4.2, W=.83, ride=.15, wr=.3, tw=.2, twr=.2, fw=.82, rw=.96, bh=.62, gap=.04,
+CARS['hachi'] = like('marauder', drop=('chrome', 'stripes', 'scoop', 'accent', 'guards'), maker='Kitsune', name='Hachi Coupe', desc='eighties rear-drive coupe', paint='#eceae2', L=4.2, W=.83, ride=.15, wr=.3, tw=.2, twr=.2, fw=.82, rw=.96, bh=.62, gap=.04,
     top=[(0, .7), (.05, .76), (.2, .83), (.34, .86), (.6, .87), (.9, .89), (1, .86)], nose=[(0, .06), (.4, .0), (.8, .04), (1, .1)], tail=[(0, .06), (.4, .0), (1, .03)], wid=[(0, .95), (.1, .985), (.5, .98), (.9, .985), (1, .96)], flank=[(0, .06), (.2, .01), (.5, .0), (.7, .0), (.78, .018), (1, .05)], wing=.0, hip=0, flare=.02, sweep=.05, sweepr=.03, bulge=0,
     cab=dict(y0=1.32, y1=3.85, r0=1.9, r1=2.98, h=1.32, wb=.76, wr=.56, tap=.06, seat=.85, rows=[1.6], tub1=3.2, bow=.08, side=[[(.075, .17), (.55, .17), (.555, .9), (.105, .89)], [(.575, .17), (.80, .17), (.83, .9), (.58, .9)]]),
     lamp='led', drl='high', proj=2, head=[_q(.52, .92, .62, .84)], tail_kind='led', tails=[_q(.48, .92, .56, .8)], holes=[('front', _q(-.46, .46, .62, .82), .06, 'well'), ('front', _q(-.6, .6, .12, .32), .08, 'well')], grille=[('front', _q(-.46, .46, .62, .82), 'bars', 'gloss', .008), ('front', _q(-.6, .6, .12, .32), 'hex')], vents=[],
