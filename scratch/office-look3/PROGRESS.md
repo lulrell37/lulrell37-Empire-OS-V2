@@ -23,7 +23,15 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   game for anything that pops or teleports and give it an animation. Tell him the list.
 - Create a Sim standing still: done in code (`plain` stance, `src/stance.js`, `poseNow` in `src/rigged.js` / `src/simStudio.js`; a stance he picks shows for 6 s). Check: `LOOK3_DIR=$PWD/out/prof node test-studio-still.mjs`.
 - **Two helpers at work since 2026-12-27 night (his OK):** A = animations (order 7), B = character switching + loading (orders 1, 2, 3, 4). Clothes = the main session. Every browser, build or bake goes through `./one.sh` (one at a time, memory checked). "do not crash the machine".
-- Order 6, clothes: NOTHING CHANGED YET; `fit-look.mjs` + `fit-sheet.sh` take the pictures of every piece on every build. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
+- **"periodicaly save your progress so the next one knows where to start" (his words): update this block and commit after every finished piece.**
+- **Order 6, clothes: STARTED (2026-12-27, 8 PM).** Pictures looked at (`node fit-look.mjs`, `./fit-sheet.sh`). Faults seen, on the average body too, not only the big ones:
+  - tops' hems flare like a skirt over the hips and ripple; a strip of belly shows between top and trousers; trousers' waist hangs low and wavy at the back; an arch-shaped fold drawn in the middle of
+    every top's hem comes from `FOLD` in `src/human.js` (not the mesh); suits: shirt collar and cuffs come through the jacket in rags; coats bulge over the backside; kimono hem torn.
+  - why: `drapeG`/`fitG` (`src/human.js`) push every cloth point by its own nearest bit of skin.
+  - **Plan (new file `src/clothFit.js`, no three.js, so it is checked in node with no browser):** one smooth outer shape ("envelope": skin with the hollows bridged) for the plain body and for his body; slide it so
+    heights stay level (hems and waistbands stay straight); bind each garment ONCE to the plain envelope (triangle + distance off it), then lay it on his envelope with the same distance; skirts and loose parts follow
+    a wide average; skin hidden under clothes is worked out from the same sliding. Then measures + pictures in node for 57 pieces x 11 builds x both sexes, slider ends, then a browser look, then A+.
+- Create a Sim pose: level feet, nothing moves; the last lean (head 2.5 cm off the middle) fixed in `src/stance.js`, its check was running.
   covered, waistband height at the back, floating / loose gaps, torn or stretched cloth), fix, pictures, grade until A+.
 - Orders 1-4 (other characters get only the basics but keep their own contacts and relationships; no insides on the street; full-detail distance halved; facing-first loading): NOT STARTED.
 - Then: all checks, build, publish (he said push when everything passes).
