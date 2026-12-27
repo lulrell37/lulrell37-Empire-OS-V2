@@ -1145,3 +1145,8 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
   - [ ] Selina: whip to trip and disarm, then claws and kicks, then out of reach again
   - [ ] Batwoman: army and boxing; tight guard, straight combinations, takedowns
   - [ ] Huntress: crossbow from a distance, never a gun; staff and hard strikes up close
+
+## Clothes, the whole thing (owner, 2026-12-27 night)
+- [ ] "put blessed visionary cl;othes in the game" : his real shirts from his shop, on men and women, every body type.
+- [ ] "we are going to do th whole clothing thing npw then. what i want you to do is look at sims 4 cc on Pinterest abd get eveything you can get male and female" : go through the looks, men and women, and make our own versions of all of them (told him: the CC files themselves are other makers' work and are not used; the styles are).
+- [ ] "can we =make fake names on them instaed of just having blank clothes if it says the vrand name?" : every piece that had a brand name or logo gets a made-up one in the same spot (jeans, skinny_jeans, classic_jeans, tennis_shoes, running_shoes, ball_cap, swim_cap, sport_bra were blanked: put names on; originals in out/texbak). Names checked against real companies. Blessed Visionary keeps its real name.

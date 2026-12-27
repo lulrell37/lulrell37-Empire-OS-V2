@@ -1,5 +1,16 @@
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
 
+## START HERE (saved 2026-12-27, late night)
+**He is in the middle of the CLOTHES.** His newest orders (also in REQUESTS.md):
+1. "put blessed visionary cl;othes in the game": his four real shirts (Doves Fly, Mark 11:24, Dove Logo, Basic Tee). Shop photos are in `out/bv/shirts` (from `<server>/blessed/api/products`). Real name stays on these.
+2. "the whole clothing thing": go through Sims 4 CC on Pinterest, men and women, and make our OWN versions of all the looks (he was told the CC files themselves are other makers' and are not used). 72 women's and 35 men's pins with captions: `out/bv/pins.json`, pictures `out/bv/pins/f000.jpg` / `m000.jpg`. Next: list the looks, mark what we have, make the rest.
+3. "fake names on them instead of just having blank clothes": made-up brand names where real or maker names were blanked: jeans, skinny_jeans, classic_jeans, tennis_shoes, running_shoes, ball_cap, swim_cap, sport_bra (originals `out/texbak`). Check no real company uses the name.
+Still open on clothes: shoe pictures (`out/shn`), accessory close-ups (`out/xs3`), glasses arms just lowered onto the ear (not seen yet), men's `straight_jeans` / `bootcut_jeans` / `belted_shorts` on Very heavy (cloth crosses itself, `u=sm(1.06,1.85,...)` in clothFit.js), thumbs (`sim-thumbs.mjs`), then every body type again.
+**His car**: being baked again without doubled paint (`out/sup.log`), then look, catalog, tiny, doors, Drive comparison.
+**Five helpers at work** (their files are uncommitted: leave them): vehicles/break-ins, one-circle loading, hair, mod shop, Gotham fights.
+**Nothing from tonight is on his phone.** He was asked, not answered: send this part first, mod shop and Gotham as a second update?
+
+
 **Being worked on** (saved 2026-12-27, 11 PM UTC)
 1. **Clothes and accessories** (his words: "Lets do clothes too ans add face accessorie. galsses, peircings, earrings, etc. Braclets, wtches, belts, etc for all cattegories. Allow all clothes to show up in any catergory"; and every piece fits every body: "Dont come back until that is an A+").
    - Done: 93 new real pieces in (`wear-picks.mjs`, `pack-wear.mjs more`), pickable in every category; drawn on 11 women's and 11 men's bodies, no body poking through; hoodie fixed; cap, swim cap and sport bra have no words or marks on them. 53 accessories built (`src/wearExtra.js`).
