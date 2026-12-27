@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {Site,round,rect} from './sitekit.js';
 import {hash as h} from './trees.js';
-import {PR,KERB_Y as Y,HOUSES,YARDS,LOTN,LOTS,lotCars,MUSEUM,MZ_PLAZA,inMuseum,BATHS,inBaths} from './pressPlan.js';
+import {PR,KERB_Y as Y,HOUSES,YARDS,LOTN,LOTS,lotCars,MUSEUM,MZ_PLAZA,inMuseum,BATHS,BATHS_OPEN,inBaths} from './pressPlan.js';
 const PI=Math.PI;
 export function buildPress(scene){const S=new Site(scene,'press',Y),{white,yel}=S.C,y=Y+.012,[X0,Z0,X1,Z1]=PR.box,T=PR.ST,L=PR.LANE,l=PR.line,e=PR.edge,box=(k,x0,z0,x1,z1,c,up=0,t=2.2)=>S.flat(k,rect(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1)),y+up,t,c);
   const pad=(...a)=>S.pad(...a,1,{top:'soil',y:Y});// (cut back round the two turning circles, Press Street's west end and Bindery Lane's north end)
@@ -18,7 +18,7 @@ export function buildPress(scene){const S=new Site(scene,'press',Y),{white,yel}=
     for(const s of [-1,1]){const z0=m.z+s*9.4,z1=m.z+s*20;S.flat('soil',rect(m.x+13.5,Math.min(z0,z1),m.x+16.1,Math.max(z0,z1)),y+.006,1.4,'#4d4132');for(let z=Math.min(z0,z1)+.5;z<Math.max(z0,z1);z+=.72){S.plant('shrub_04',m.x+14.3,z,.75+h(z,s,51)*.2,.02);S.plant('shrub_02',m.x+15.5,z+.3,.4+h(z,s,52)*.15,.02);}
       S.plant("street_fig",m.x+27.4,m.z+s*14.2,7.4+h(15,s,53)*1.4,.06);S.flat('soil',rect(m.x+26.6,m.z+s*14.2-.8,m.x+28.2,m.z+s*14.2+.8),y+.006,1.4,'#5b4d3c');}}
   // the Ice House: brick from the circle to its door, flags round it, grasses against the brick, two trees either side of the way in
-  {const b=BATHS,fx=b.x-b.hd;box('brickway',-164.6,b.z-8,fx,b.z+8,BR,.001);box('stone',fx-3.4,b.z-b.hw-1.4,fx,b.z+b.hw+1.4,'#a39c8d',.0016,2.6);box('stone',fx,b.z-b.hw-1.6,b.x+b.hd+1.6,b.z+b.hw+1.6,'#a39c8d',.0005,2.6);
+  if(BATHS_OPEN){const b=BATHS,fx=b.x-b.hd;box('brickway',-164.6,b.z-8,fx,b.z+8,BR,.001);box('stone',fx-3.4,b.z-b.hw-1.4,fx,b.z+b.hw+1.4,'#a39c8d',.0016,2.6);box('stone',fx,b.z-b.hw-1.6,b.x+b.hd+1.6,b.z+b.hw+1.6,'#a39c8d',.0005,2.6);
     for(const s of [-1,1]){const z=b.z+s*11.6;S.flat('soil',rect(fx-6.2,z-3,fx-3.6,z+3),y+.006,1.4,'#4d4132');S.plant('street_gum',fx-4.9,z+s*1.4,7.6+h(z,s,55)*1.4,.06);for(let i=0;i<9;i++)S.plant(i%3?'shrub_02':'shrub_04',fx-5.9+(i%3)*.95,z-2.6+Math.floor(i/3)*2.1,.4+h(i,s,56)*.35,.03);}}
   // the lots
   for(const [[x0,z0,x1,z1],k] of [[LOTN,0],[LOTS,1]]){S.flat('court',rect(x0,z0,x1,z1),y+.002,6,'#a9a8a2');for(let i=0;i<10;i++){const px=x0+2+h(i,k,31)*(x1-x0-4),pz=z0+2+h(i,k+2,31)*(z1-z0-4),w=.5+h(i,k+3,31)*1.8;S.flat('patch',round(px-w,pz-w*.45,px+w,pz+w*.45,.2,3),y+.005,3,'#ffffff');}}

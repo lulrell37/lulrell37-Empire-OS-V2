@@ -11796,9 +11796,9 @@ export const FRONTS_GLB={
   "url": "assets/models/fronts/st_bell.glb",
   "lod": "assets/models/fronts/st_bell_lod.glb",
   "size": [
-   4,
+   3.696,
    3.97,
-   4
+   3.696
   ],
   "anchors": {
    "origin": [
@@ -11860,6 +11860,23 @@ export const FRONTS_GLB={
   },
   "tris": 4148
  },
+ "st_end_n": {
+  "url": "assets/models/fronts/st_end_n.glb",
+  "lod": "assets/models/fronts/st_end_n_lod.glb",
+  "size": [
+   5.609,
+   21.6,
+   26.609
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 14204
+ },
  "st_end_s": {
   "url": "assets/models/fronts/st_end_s.glb",
   "lod": "assets/models/fronts/st_end_s_lod.glb",
@@ -11876,6 +11893,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 23336
+ },
+ "st_end_w": {
+  "url": "assets/models/fronts/st_end_w.glb",
+  "lod": "assets/models/fronts/st_end_w_lod.glb",
+  "size": [
+   5.159,
+   33.5,
+   15.11
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 19300
  },
  "st_gate": {
   "url": "assets/models/fronts/st_gate.glb",
@@ -12063,6 +12097,23 @@ export const FRONTS_GLB={
    ]
   },
   "tris": 28424
+ },
+ "st_wedge_shop": {
+  "url": "assets/models/fronts/st_wedge_shop.glb",
+  "lod": "assets/models/fronts/st_wedge_shop_lod.glb",
+  "size": [
+   15.2,
+   16.099,
+   26.427
+  ],
+  "anchors": {
+   "origin": [
+    0,
+    0,
+    0
+   ]
+  },
+  "tris": 44964
  },
  "stacker": {
   "url": "assets/models/fronts/stacker.glb",

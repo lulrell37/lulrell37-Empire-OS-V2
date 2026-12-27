@@ -2,7 +2,7 @@
 // where each stands: the model's origin, its yaw (0 = facing south), the tap box of the entrance, where he stands to go in, and the plain
 // rectangles nobody can walk through ([x, z, half-width, half-depth], in the building's own coordinates)
 const spin=(x,z,yaw,lx,lz)=>[x+lx*Math.cos(yaw)+lz*Math.sin(yaw),z-lx*Math.sin(yaw)+lz*Math.cos(yaw)];
-import {modLots,onShop} from './modPlan.js';import {BOATHOUSE} from './lakePlan.js';import {EB} from './beachPlan.js';
+import {modLots,onShop} from './modPlan.js';import {BOATHOUSE} from './lakePlan.js';import {EB} from './beachPlan.js';import {BATHS_OPEN} from './pressPlan.js';
 export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:'Empire City Police, 1st Precinct',area:'city',x:-134.16,y:.15,z:-129.7,yaw:-.4,clear:[[-2.4,9,2.4,18]],door:[0,9.4],go:[0,12.0],size:[3.4,3.2],
   blocks:[[0,0,13.1,8.6],[14.8,4.1,1.9,3.7],[0,9.75,3,1.25],[-8,9.1,4.8,.62],[8,9.1,4.8,.62]],lot:[1.6,1.6,33.4,21.5]},
   // Empire General, set back from General Avenue behind its drop-off; the ambulance bay is on its east side (2026-12-22)
@@ -57,7 +57,7 @@ export const VENUES=[{id:'police',model:'precinct',name:'Police precinct',title:
   // the city museum at the north end of Bindery Lane (pressPlan.js MUSEUM is the building; the inside museumIn.js): he goes in from the foot of its steps
   {id:'museum',own:true,name:'Empire City Museum',title:'Empire City Museum',area:'press',x:-226,y:.15,z:-397,yaw:Math.PI/2,clear:[],door:[0,21.5],go:[0,23.2],size:[12,4.2],blocks:[],lot:[0,3,42,38],lights:[]},
   // The Ice House, the baths at the lane's turning circle (pressPlan.js BATHS is the building; the inside spaIn.js)
-  {id:'spa',own:true,name:'The Ice House',title:'The Ice House',area:'press',x:-144,y:.15,z:-407,yaw:-Math.PI/2,clear:[],door:[1.6,12.4],go:[1.6,14.4],size:[3,3.4],blocks:[],lot:[0,0,30,24],lights:[]},
+  ...BATHS_OPEN?[{id:'spa',own:true,name:'The Ice House',title:'The Ice House',area:'press',x:-144,y:.15,z:-407,yaw:-Math.PI/2,clear:[],door:[1.6,12.4],go:[1.6,14.4],size:[3,3.4],blocks:[],lot:[0,0,30,24],lights:[]}]:[],
   // The Night Shift, the karaoke bar in the paper company's loft on Press Row (pressPlan.js pr_loft_c is the building; the inside karaokeIn.js)
   {id:'karaoke',own:true,name:'The Night Shift',title:'The Night Shift',area:'press',x:-219,y:.15,z:-278.7,yaw:Math.PI,clear:[],door:[-6.24,8.3],go:[-6.24,11.4],size:[3,4.2],blocks:[],lot:[0,0,26,16],lights:[]},
   // the country club on Empire Hills: the house and its porch are hillsLayout.js's pieces (tools/city/club.py), the inside clubIn.js

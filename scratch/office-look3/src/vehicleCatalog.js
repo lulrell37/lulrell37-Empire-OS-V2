@@ -273,968 +273,6 @@ export const VEH_GLB={
    [0.3694,-1.7509,0.3689,0.8315,0.123]
   ]
  },
- "f_compact_00": {
-  "url": "assets/models/vehicles/f_compact_00.glb",
-  "lod": "assets/models/vehicles/f_compact_00_lod.glb",
-  "size": [1.947,1.445,4.478],
-  "tint": null,
-  "family": "compact",
-  "tris": 36996,
-  "lodTris": 8136,
-  "axles": [
-   [0.3205,1.3735,0.32,0.7375,0.1155],
-   [0.3205,-1.341,0.32,0.7375,0.1155]
-  ]
- },
- "f_compact_01": {
-  "url": "assets/models/vehicles/f_compact_01.glb",
-  "lod": "assets/models/vehicles/f_compact_01_lod.glb",
-  "size": [1.984,1.462,4.464],
-  "tint": null,
-  "family": "compact",
-  "tris": 38130,
-  "lodTris": 8384,
-  "axles": [
-   [0.3334,1.3692,0.3329,0.7564,0.1178],
-   [0.3334,-1.3368,0.3329,0.7564,0.1178]
-  ]
- },
- "f_compact_02": {
-  "url": "assets/models/vehicles/f_compact_02.glb",
-  "lod": "assets/models/vehicles/f_compact_02_lod.glb",
-  "size": [1.994,1.412,4.484],
-  "tint": null,
-  "family": "compact",
-  "tris": 37000,
-  "lodTris": 8136,
-  "axles": [
-   [0.3254,1.3804,0.3249,0.7652,0.1214],
-   [0.3254,-1.3213,0.3249,0.7652,0.1214]
-  ]
- },
- "f_compact_03": {
-  "url": "assets/models/vehicles/f_compact_03.glb",
-  "lod": "assets/models/vehicles/f_compact_03_lod.glb",
-  "size": [1.922,1.423,4.455],
-  "tint": null,
-  "family": "compact",
-  "tris": 38150,
-  "lodTris": 8390,
-  "axles": [
-   [0.3178,1.3662,0.3173,0.7275,0.1155],
-   [0.3178,-1.334,0.3174,0.7275,0.1155]
-  ]
- },
- "f_compact_04": {
-  "url": "assets/models/vehicles/f_compact_04.glb",
-  "lod": "assets/models/vehicles/f_compact_04_lod.glb",
-  "size": [1.888,1.447,4.353],
-  "tint": null,
-  "family": "compact",
-  "tris": 39884,
-  "lodTris": 8771,
-  "axles": [
-   [0.3097,1.3408,0.3092,0.7095,0.1201],
-   [0.3097,-1.2781,0.3092,0.7095,0.1201]
-  ]
- },
- "f_compact_05": {
-  "url": "assets/models/vehicles/f_compact_05.glb",
-  "lod": "assets/models/vehicles/f_compact_05_lod.glb",
-  "size": [1.883,1.458,4.356],
-  "tint": null,
-  "family": "compact",
-  "tris": 36958,
-  "lodTris": 8128,
-  "axles": [
-   [0.3333,1.3357,0.3328,0.7117,0.1155],
-   [0.3333,-1.3044,0.3328,0.7117,0.1155]
-  ]
- },
- "f_compact_06": {
-  "url": "assets/models/vehicles/f_compact_06.glb",
-  "lod": "assets/models/vehicles/f_compact_06_lod.glb",
-  "size": [1.932,1.446,4.434],
-  "tint": null,
-  "family": "compact",
-  "tris": 41766,
-  "lodTris": 9185,
-  "axles": [
-   [0.3228,1.3598,0.3223,0.729,0.1155],
-   [0.3228,-1.3278,0.3223,0.729,0.1155]
-  ]
- },
- "f_compact_07": {
-  "url": "assets/models/vehicles/f_compact_07.glb",
-  "lod": "assets/models/vehicles/f_compact_07_lod.glb",
-  "size": [1.944,1.444,4.609],
-  "tint": null,
-  "family": "compact",
-  "tris": 38946,
-  "lodTris": 8565,
-  "axles": [
-   [0.3058,1.3929,0.3053,0.735,0.119],
-   [0.3058,-1.3857,0.3053,0.735,0.119]
-  ]
- },
- "f_compact_08": {
-  "url": "assets/models/vehicles/f_compact_08.glb",
-  "lod": "assets/models/vehicles/f_compact_08_lod.glb",
-  "size": [1.975,1.484,4.294],
-  "tint": null,
-  "family": "compact",
-  "tris": 37734,
-  "lodTris": 8299,
-  "axles": [
-   [0.3309,1.3164,0.3304,0.7505,0.1193],
-   [0.3309,-1.2857,0.3304,0.7505,0.1193]
-  ]
- },
- "f_compact_09": {
-  "url": "assets/models/vehicles/f_compact_09.glb",
-  "lod": "assets/models/vehicles/f_compact_09_lod.glb",
-  "size": [2.012,1.461,4.569],
-  "tint": null,
-  "family": "compact",
-  "tris": 38904,
-  "lodTris": 8554,
-  "axles": [
-   [0.331,1.4017,0.3305,0.7643,0.1171],
-   [0.331,-1.3683,0.3305,0.7643,0.1171]
-  ]
- },
- "f_compact_10": {
-  "url": "assets/models/vehicles/f_compact_10.glb",
-  "lod": "assets/models/vehicles/f_compact_10_lod.glb",
-  "size": [1.895,1.48,4.625],
-  "tint": null,
-  "family": "compact",
-  "tris": 42046,
-  "lodTris": 9247,
-  "axles": [
-   [0.3147,1.4192,0.3142,0.7137,0.1155],
-   [0.3147,-1.3852,0.3142,0.7137,0.1155]
-  ]
- },
- "f_compact_11": {
-  "url": "assets/models/vehicles/f_compact_11.glb",
-  "lod": "assets/models/vehicles/f_compact_11_lod.glb",
-  "size": [1.915,1.443,4.564],
-  "tint": null,
-  "family": "compact",
-  "tris": 39858,
-  "lodTris": 8766,
-  "axles": [
-   [0.3272,1.4,0.3266,0.7231,0.1207],
-   [0.3272,-1.3667,0.3266,0.7231,0.1207]
-  ]
- },
- "f_convertible_00": {
-  "url": "assets/models/vehicles/f_convertible_00.glb",
-  "lod": "assets/models/vehicles/f_convertible_00_lod.glb",
-  "size": [2.026,1.31,4.644],
-  "tint": null,
-  "family": "convertible",
-  "tris": 65410,
-  "lodTris": 14388,
-  "axles": [
-   [0.3505,1.4119,0.35,0.77,0.1429],
-   [0.3505,-1.3942,0.35,0.77,0.1429]
-  ]
- },
- "f_convertible_01": {
-  "url": "assets/models/vehicles/f_convertible_01.glb",
-  "lod": "assets/models/vehicles/f_convertible_01_lod.glb",
-  "size": [2.03,1.299,4.796],
-  "tint": null,
-  "family": "convertible",
-  "tris": 63710,
-  "lodTris": 14012,
-  "axles": [
-   [0.3434,1.4722,0.3429,0.7872,0.1335],
-   [0.3434,-1.4365,0.3429,0.7872,0.1335]
-  ]
- },
- "f_convertible_02": {
-  "url": "assets/models/vehicles/f_convertible_02.glb",
-  "lod": "assets/models/vehicles/f_convertible_02_lod.glb",
-  "size": [1.976,1.31,4.714],
-  "tint": null,
-  "family": "convertible",
-  "tris": 65596,
-  "lodTris": 14428,
-  "axles": [
-   [0.3599,1.4466,0.3595,0.7537,0.1367],
-   [0.3599,-1.4117,0.3594,0.7537,0.1367]
-  ]
- },
- "f_convertible_03": {
-  "url": "assets/models/vehicles/f_convertible_03.glb",
-  "lod": "assets/models/vehicles/f_convertible_03_lod.glb",
-  "size": [2.017,1.336,4.728],
-  "tint": null,
-  "family": "convertible",
-  "tris": 63696,
-  "lodTris": 14011,
-  "axles": [
-   [0.346,1.4509,0.3455,0.7789,0.135],
-   [0.346,-1.4159,0.3455,0.7789,0.135]
-  ]
- },
- "f_convertible_04": {
-  "url": "assets/models/vehicles/f_convertible_04.glb",
-  "lod": "assets/models/vehicles/f_convertible_04_lod.glb",
-  "size": [1.972,1.301,4.656],
-  "tint": null,
-  "family": "convertible",
-  "tris": 62546,
-  "lodTris": 13758,
-  "axles": [
-   [0.3464,1.4288,0.3459,0.7543,0.1357],
-   [0.3464,-1.3945,0.3459,0.7543,0.1357]
-  ]
- },
- "f_convertible_05": {
-  "url": "assets/models/vehicles/f_convertible_05.glb",
-  "lod": "assets/models/vehicles/f_convertible_05_lod.glb",
-  "size": [1.99,1.32,4.467],
-  "tint": null,
-  "family": "convertible",
-  "tris": 62558,
-  "lodTris": 13759,
-  "axles": [
-   [0.341,1.3701,0.3405,0.7637,0.1359],
-   [0.341,-1.3377,0.3405,0.7637,0.1359]
-  ]
- },
- "f_convertible_06": {
-  "url": "assets/models/vehicles/f_convertible_06.glb",
-  "lod": "assets/models/vehicles/f_convertible_06_lod.glb",
-  "size": [2.042,1.294,4.629],
-  "tint": null,
-  "family": "convertible",
-  "tris": 63758,
-  "lodTris": 14022,
-  "axles": [
-   [0.3475,1.4202,0.347,0.7857,0.1395],
-   [0.3475,-1.3862,0.347,0.7857,0.1395]
-  ]
- },
- "f_convertible_07": {
-  "url": "assets/models/vehicles/f_convertible_07.glb",
-  "lod": "assets/models/vehicles/f_convertible_07_lod.glb",
-  "size": [1.988,1.287,4.784],
-  "tint": null,
-  "family": "convertible",
-  "tris": 64676,
-  "lodTris": 14226,
-  "axles": [
-   [0.3447,1.4588,0.3443,0.7568,0.1402],
-   [0.3447,-1.435,0.3443,0.7568,0.1402]
-  ]
- },
- "f_coupe_00": {
-  "url": "assets/models/vehicles/f_coupe_00.glb",
-  "lod": "assets/models/vehicles/f_coupe_00_lod.glb",
-  "size": [2.033,1.355,4.742],
-  "tint": null,
-  "family": "coupe",
-  "tris": 38030,
-  "lodTris": 8365,
-  "axles": [
-   [0.3505,1.444,0.35,0.77,0.1382],
-   [0.3505,-1.423,0.35,0.77,0.1382]
-  ]
- },
- "f_coupe_01": {
-  "url": "assets/models/vehicles/f_coupe_01.glb",
-  "lod": "assets/models/vehicles/f_coupe_01_lod.glb",
-  "size": [2.059,1.368,4.772],
-  "tint": null,
-  "family": "coupe",
-  "tris": 37266,
-  "lodTris": 8196,
-  "axles": [
-   [0.3459,1.4645,0.3454,0.7849,0.136],
-   [0.3459,-1.4291,0.3454,0.7849,0.136]
-  ]
- },
- "f_coupe_02": {
-  "url": "assets/models/vehicles/f_coupe_02.glb",
-  "lod": "assets/models/vehicles/f_coupe_02_lod.glb",
-  "size": [2.063,1.349,4.603],
-  "tint": null,
-  "family": "coupe",
-  "tris": 38238,
-  "lodTris": 8408,
-  "axles": [
-   [0.342,1.4123,0.3415,0.7888,0.1347],
-   [0.342,-1.3786,0.3415,0.7888,0.1347]
-  ]
- },
- "f_coupe_03": {
-  "url": "assets/models/vehicles/f_coupe_03.glb",
-  "lod": "assets/models/vehicles/f_coupe_03_lod.glb",
-  "size": [2.009,1.353,4.865],
-  "tint": null,
-  "family": "coupe",
-  "tris": 36160,
-  "lodTris": 7953,
-  "axles": [
-   [0.3634,1.4934,0.363,0.7593,0.139],
-   [0.3634,-1.457,0.363,0.7593,0.139]
-  ]
- },
- "f_coupe_04": {
-  "url": "assets/models/vehicles/f_coupe_04.glb",
-  "lod": "assets/models/vehicles/f_coupe_04_lod.glb",
-  "size": [2.005,1.394,4.876],
-  "tint": null,
-  "family": "coupe",
-  "tris": 39272,
-  "lodTris": 8638,
-  "axles": [
-   [0.3604,1.497,0.3599,0.7534,0.133],
-   [0.3604,-1.4605,0.3599,0.7534,0.133]
-  ]
- },
- "f_coupe_05": {
-  "url": "assets/models/vehicles/f_coupe_05.glb",
-  "lod": "assets/models/vehicles/f_coupe_05_lod.glb",
-  "size": [2.066,1.373,4.578],
-  "tint": null,
-  "family": "coupe",
-  "tris": 38360,
-  "lodTris": 8437,
-  "axles": [
-   [0.359,1.3964,0.3586,0.7867,0.1356],
-   [0.359,-1.3731,0.3585,0.7867,0.1356]
-  ]
- },
- "f_coupe_06": {
-  "url": "assets/models/vehicles/f_coupe_06.glb",
-  "lod": "assets/models/vehicles/f_coupe_06_lod.glb",
-  "size": [1.994,1.354,4.577],
-  "tint": null,
-  "family": "coupe",
-  "tris": 37284,
-  "lodTris": 8199,
-  "axles": [
-   [0.3562,1.4042,0.3557,0.7519,0.135],
-   [0.3562,-1.3708,0.3557,0.7519,0.135]
-  ]
- },
- "f_coupe_07": {
-  "url": "assets/models/vehicles/f_coupe_07.glb",
-  "lod": "assets/models/vehicles/f_coupe_07_lod.glb",
-  "size": [2.002,1.349,4.853],
-  "tint": null,
-  "family": "coupe",
-  "tris": 37848,
-  "lodTris": 8324,
-  "axles": [
-   [0.3526,1.4898,0.3521,0.7578,0.1334],
-   [0.3526,-1.4535,0.3521,0.7578,0.1334]
-  ]
- },
- "f_coupe_08": {
-  "url": "assets/models/vehicles/f_coupe_08.glb",
-  "lod": "assets/models/vehicles/f_coupe_08_lod.glb",
-  "size": [1.997,1.33,4.884],
-  "tint": null,
-  "family": "coupe",
-  "tris": 39564,
-  "lodTris": 8702,
-  "axles": [
-   [0.3401,1.5028,0.3396,0.7586,0.1367],
-   [0.3401,-1.4481,0.3396,0.7586,0.1367]
-  ]
- },
- "f_coupe_09": {
-  "url": "assets/models/vehicles/f_coupe_09.glb",
-  "lod": "assets/models/vehicles/f_coupe_09_lod.glb",
-  "size": [2.03,1.381,4.795],
-  "tint": null,
-  "family": "coupe",
-  "tris": 40932,
-  "lodTris": 9002,
-  "axles": [
-   [0.3612,1.4719,0.3607,0.7663,0.1356],
-   [0.3612,-1.4362,0.3607,0.7663,0.1356]
-  ]
- },
- "f_crossover_00": {
-  "url": "assets/models/vehicles/f_crossover_00.glb",
-  "lod": "assets/models/vehicles/f_crossover_00_lod.glb",
-  "size": [2.027,1.665,4.685],
-  "tint": null,
-  "family": "crossover",
-  "tris": 36928,
-  "lodTris": 8121,
-  "axles": [
-   [0.3605,1.4778,0.36,0.7775,0.1278],
-   [0.3605,-1.4201,0.36,0.7775,0.1278]
-  ]
- },
- "f_crossover_01": {
-  "url": "assets/models/vehicles/f_crossover_01.glb",
-  "lod": "assets/models/vehicles/f_crossover_01_lod.glb",
-  "size": [2.005,1.673,4.784],
-  "tint": null,
-  "family": "crossover",
-  "tris": 36956,
-  "lodTris": 8129,
-  "axles": [
-   [0.3566,1.522,0.3562,0.7609,0.1259],
-   [0.3566,-1.4522,0.3561,0.7609,0.1259]
-  ]
- },
- "f_crossover_02": {
-  "url": "assets/models/vehicles/f_crossover_02.glb",
-  "lod": "assets/models/vehicles/f_crossover_02_lod.glb",
-  "size": [2.063,1.686,4.793],
-  "tint": null,
-  "family": "crossover",
-  "tris": 39042,
-  "lodTris": 8588,
-  "axles": [
-   [0.3693,1.5137,0.3689,0.7821,0.1284],
-   [0.3693,-1.4632,0.3689,0.7821,0.1284]
-  ]
- },
- "f_crossover_03": {
-  "url": "assets/models/vehicles/f_crossover_03.glb",
-  "lod": "assets/models/vehicles/f_crossover_03_lod.glb",
-  "size": [2.067,1.624,4.764],
-  "tint": null,
-  "family": "crossover",
-  "tris": 38942,
-  "lodTris": 8565,
-  "axles": [
-   [0.3524,1.5166,0.3519,0.7934,0.1269],
-   [0.3524,-1.4415,0.3519,0.7934,0.1269]
-  ]
- },
- "f_crossover_04": {
-  "url": "assets/models/vehicles/f_crossover_04.glb",
-  "lod": "assets/models/vehicles/f_crossover_04_lod.glb",
-  "size": [2.018,1.675,4.898],
-  "tint": null,
-  "family": "crossover",
-  "tris": 41964,
-  "lodTris": 9231,
-  "axles": [
-   [0.3623,1.5573,0.3618,0.7642,0.1267],
-   [0.3623,-1.4933,0.3618,0.7642,0.1267]
-  ]
- },
- "f_crossover_05": {
-  "url": "assets/models/vehicles/f_crossover_05.glb",
-  "lod": "assets/models/vehicles/f_crossover_05_lod.glb",
-  "size": [2.074,1.655,4.72],
-  "tint": null,
-  "family": "crossover",
-  "tris": 37140,
-  "lodTris": 8169,
-  "axles": [
-   [0.3587,1.4749,0.3582,0.7846,0.1267],
-   [0.3587,-1.4617,0.3582,0.7846,0.1267]
-  ]
- },
- "f_crossover_06": {
-  "url": "assets/models/vehicles/f_crossover_06.glb",
-  "lod": "assets/models/vehicles/f_crossover_06_lod.glb",
-  "size": [2.02,1.701,4.865],
-  "tint": null,
-  "family": "crossover",
-  "tris": 39110,
-  "lodTris": 8602,
-  "axles": [
-   [0.3537,1.5373,0.3532,0.76,0.1281],
-   [0.3537,-1.4855,0.3532,0.76,0.1281]
-  ]
- },
- "f_crossover_07": {
-  "url": "assets/models/vehicles/f_crossover_07.glb",
-  "lod": "assets/models/vehicles/f_crossover_07_lod.glb",
-  "size": [2.041,1.653,4.832],
-  "tint": null,
-  "family": "crossover",
-  "tris": 36990,
-  "lodTris": 8135,
-  "axles": [
-   [0.3592,1.5208,0.3587,0.78,0.1269],
-   [0.3592,-1.4702,0.3587,0.78,0.1269]
-  ]
- },
- "f_crossover_08": {
-  "url": "assets/models/vehicles/f_crossover_08.glb",
-  "lod": "assets/models/vehicles/f_crossover_08_lod.glb",
-  "size": [2.052,1.642,4.79],
-  "tint": null,
-  "family": "crossover",
-  "tris": 41988,
-  "lodTris": 9235,
-  "axles": [
-   [0.3547,1.5115,0.3542,0.7763,0.1291],
-   [0.3547,-1.4564,0.3542,0.7763,0.1291]
-  ]
- },
- "f_crossover_09": {
-  "url": "assets/models/vehicles/f_crossover_09.glb",
-  "lod": "assets/models/vehicles/f_crossover_09_lod.glb",
-  "size": [2.074,1.684,4.446],
-  "tint": null,
-  "family": "crossover",
-  "tris": 39036,
-  "lodTris": 8586,
-  "axles": [
-   [0.3588,1.3929,0.3583,0.7949,0.1262],
-   [0.3588,-1.3572,0.3583,0.7949,0.1262]
-  ]
- },
- "f_crossover_10": {
-  "url": "assets/models/vehicles/f_crossover_10.glb",
-  "lod": "assets/models/vehicles/f_crossover_10_lod.glb",
-  "size": [2.079,1.649,4.394],
-  "tint": null,
-  "family": "crossover",
-  "tris": 36944,
-  "lodTris": 8126,
-  "axles": [
-   [0.3673,1.392,0.3668,0.7883,0.1267],
-   [0.3673,-1.355,0.3668,0.7883,0.1267]
-  ]
- },
- "f_crossover_11": {
-  "url": "assets/models/vehicles/f_crossover_11.glb",
-  "lod": "assets/models/vehicles/f_crossover_11_lod.glb",
-  "size": [2.062,1.63,4.465],
-  "tint": null,
-  "family": "crossover",
-  "tris": 40018,
-  "lodTris": 8802,
-  "axles": [
-   [0.3744,1.4067,0.3739,0.7875,0.127],
-   [0.3744,-1.3648,0.3739,0.7875,0.127]
-  ]
- },
- "f_cruiser_00": {
-  "url": "assets/models/vehicles/f_cruiser_00.glb",
-  "lod": "assets/models/vehicles/f_cruiser_00_lod.glb",
-  "size": [2.144,1.445,5.52],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 54044,
-  "lodTris": 11886,
-  "axles": [
-   [0.3605,1.728,0.36,0.83,0.1272],
-   [0.3605,-1.458,0.36,0.83,0.1272]
-  ]
- },
- "f_cruiser_01": {
-  "url": "assets/models/vehicles/f_cruiser_01.glb",
-  "lod": "assets/models/vehicles/f_cruiser_01_lod.glb",
-  "size": [2.17,1.416,5.698],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 54266,
-  "lodTris": 11935,
-  "axles": [
-   [0.3605,1.7849,0.36,0.8478,0.123],
-   [0.3605,-1.506,0.36,0.8478,0.123]
-  ]
- },
- "f_cruiser_02": {
-  "url": "assets/models/vehicles/f_cruiser_02.glb",
-  "lod": "assets/models/vehicles/f_cruiser_02_lod.glb",
-  "size": [2.139,1.429,5.566],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 53586,
-  "lodTris": 11786,
-  "axles": [
-   [0.3605,1.7428,0.36,0.8296,0.1266],
-   [0.3605,-1.4705,0.36,0.8296,0.1266]
-  ]
- },
- "f_cruiser_03": {
-  "url": "assets/models/vehicles/f_cruiser_03.glb",
-  "lod": "assets/models/vehicles/f_cruiser_03_lod.glb",
-  "size": [2.178,1.467,5.339],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 53716,
-  "lodTris": 11814,
-  "axles": [
-   [0.3605,1.6699,0.36,0.844,0.1256],
-   [0.3605,-1.409,0.36,0.844,0.1256]
-  ]
- },
- "f_cruiser_04": {
-  "url": "assets/models/vehicles/f_cruiser_04.glb",
-  "lod": "assets/models/vehicles/f_cruiser_04_lod.glb",
-  "size": [2.178,1.444,5.765],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 53550,
-  "lodTris": 11779,
-  "axles": [
-   [0.3605,1.8063,0.36,0.8475,0.123],
-   [0.3605,-1.524,0.36,0.8475,0.123]
-  ]
- },
- "f_cruiser_05": {
-  "url": "assets/models/vehicles/f_cruiser_05.glb",
-  "lod": "assets/models/vehicles/f_cruiser_05_lod.glb",
-  "size": [2.158,1.439,5.649],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 53774,
-  "lodTris": 11827,
-  "axles": [
-   [0.3605,1.7694,0.36,0.8147,0.123],
-   [0.3605,-1.4929,0.36,0.8147,0.123]
-  ]
- },
- "f_cruiser_06": {
-  "url": "assets/models/vehicles/f_cruiser_06.glb",
-  "lod": "assets/models/vehicles/f_cruiser_06_lod.glb",
-  "size": [2.128,1.448,5.688],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 54262,
-  "lodTris": 11933,
-  "axles": [
-   [0.3605,1.7817,0.36,0.8235,0.1266],
-   [0.3605,-1.5034,0.36,0.8235,0.1266]
-  ]
- },
- "f_cruiser_07": {
-  "url": "assets/models/vehicles/f_cruiser_07.glb",
-  "lod": "assets/models/vehicles/f_cruiser_07_lod.glb",
-  "size": [2.216,1.427,5.751],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 54222,
-  "lodTris": 11927,
-  "axles": [
-   [0.3605,1.8019,0.36,0.8458,0.1231],
-   [0.3605,-1.5203,0.36,0.8458,0.1231]
-  ]
- },
- "f_cruiser_08": {
-  "url": "assets/models/vehicles/f_cruiser_08.glb",
-  "lod": "assets/models/vehicles/f_cruiser_08_lod.glb",
-  "size": [2.179,1.471,5.466],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 53588,
-  "lodTris": 11785,
-  "axles": [
-   [0.3605,1.7107,0.36,0.8338,0.1238],
-   [0.3605,-1.4434,0.36,0.8338,0.1238]
-  ]
- },
- "f_cruiser_09": {
-  "url": "assets/models/vehicles/f_cruiser_09.glb",
-  "lod": "assets/models/vehicles/f_cruiser_09_lod.glb",
-  "size": [2.167,1.47,5.677],
-  "tint": null,
-  "family": "cruiser",
-  "tris": 54222,
-  "lodTris": 11927,
-  "axles": [
-   [0.3605,1.7783,0.36,0.8431,0.123],
-   [0.3605,-1.5005,0.36,0.8431,0.123]
-  ]
- },
- "f_fullsize_00": {
-  "url": "assets/models/vehicles/f_fullsize_00.glb",
-  "lod": "assets/models/vehicles/f_fullsize_00_lod.glb",
-  "size": [2.085,1.485,5.179],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 37936,
-  "lodTris": 8343,
-  "axles": [
-   [0.3555,1.5902,0.355,0.7925,0.1347],
-   [0.3555,-1.4999,0.355,0.7925,0.1347]
-  ]
- },
- "f_fullsize_01": {
-  "url": "assets/models/vehicles/f_fullsize_01.glb",
-  "lod": "assets/models/vehicles/f_fullsize_01_lod.glb",
-  "size": [2.111,1.458,5.317],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 36780,
-  "lodTris": 8089,
-  "axles": [
-   [0.3525,1.6336,0.352,0.8108,0.1305],
-   [0.3525,-1.5398,0.352,0.8108,0.1305]
-  ]
- },
- "f_fullsize_02": {
-  "url": "assets/models/vehicles/f_fullsize_02.glb",
-  "lod": "assets/models/vehicles/f_fullsize_02_lod.glb",
-  "size": [2.071,1.469,5.016],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 36958,
-  "lodTris": 8128,
-  "axles": [
-   [0.3609,1.5403,0.3603,0.7865,0.1305],
-   [0.3609,-1.4525,0.3603,0.7865,0.1305]
-  ]
- },
- "f_fullsize_03": {
-  "url": "assets/models/vehicles/f_fullsize_03.glb",
-  "lod": "assets/models/vehicles/f_fullsize_03_lod.glb",
-  "size": [2.042,1.455,5.337],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 41970,
-  "lodTris": 9231,
-  "axles": [
-   [0.3634,1.6399,0.3629,0.7764,0.1305],
-   [0.3634,-1.5457,0.3629,0.7764,0.1305]
-  ]
- },
- "f_fullsize_04": {
-  "url": "assets/models/vehicles/f_fullsize_04.glb",
-  "lod": "assets/models/vehicles/f_fullsize_04_lod.glb",
-  "size": [2.104,1.47,5.141],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 37744,
-  "lodTris": 8299,
-  "axles": [
-   [0.3564,1.566,0.3558,0.8018,0.1321],
-   [0.3564,-1.492,0.3558,0.8018,0.1321]
-  ]
- },
- "f_fullsize_05": {
-  "url": "assets/models/vehicles/f_fullsize_05.glb",
-  "lod": "assets/models/vehicles/f_fullsize_05_lod.glb",
-  "size": [2.111,1.498,5.224],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 38132,
-  "lodTris": 8386,
-  "axles": [
-   [0.3593,1.5919,0.3588,0.8043,0.1305],
-   [0.3593,-1.5162,0.3588,0.8043,0.1305]
-  ]
- },
- "f_fullsize_06": {
-  "url": "assets/models/vehicles/f_fullsize_06.glb",
-  "lod": "assets/models/vehicles/f_fullsize_06_lod.glb",
-  "size": [2.125,1.512,5.204],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 41734,
-  "lodTris": 9179,
-  "axles": [
-   [0.3648,1.5985,0.3643,0.8116,0.1305],
-   [0.3648,-1.507,0.3643,0.8116,0.1305]
-  ]
- },
- "f_fullsize_07": {
-  "url": "assets/models/vehicles/f_fullsize_07.glb",
-  "lod": "assets/models/vehicles/f_fullsize_07_lod.glb",
-  "size": [2.092,1.464,5.145],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 36806,
-  "lodTris": 8093,
-  "axles": [
-   [0.3428,1.5722,0.3423,0.7987,0.1349],
-   [0.3428,-1.4918,0.3423,0.7987,0.1349]
-  ]
- },
- "f_fullsize_08": {
-  "url": "assets/models/vehicles/f_fullsize_08.glb",
-  "lod": "assets/models/vehicles/f_fullsize_08_lod.glb",
-  "size": [2.048,1.489,5.332],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 41780,
-  "lodTris": 9190,
-  "axles": [
-   [0.3523,1.6381,0.3518,0.7744,0.1349],
-   [0.3523,-1.544,0.3517,0.7744,0.1349]
-  ]
- },
- "f_fullsize_09": {
-  "url": "assets/models/vehicles/f_fullsize_09.glb",
-  "lod": "assets/models/vehicles/f_fullsize_09_lod.glb",
-  "size": [2.045,1.467,5.193],
-  "tint": null,
-  "family": "fullsize",
-  "tris": 36950,
-  "lodTris": 8126,
-  "axles": [
-   [0.3675,1.5951,0.367,0.7741,0.1328],
-   [0.3675,-1.5038,0.367,0.7741,0.1328]
-  ]
- },
- "f_hatch_00": {
-  "url": "assets/models/vehicles/f_hatch_00.glb",
-  "lod": "assets/models/vehicles/f_hatch_00_lod.glb",
-  "size": [1.954,1.485,4.254],
-  "tint": null,
-  "family": "hatch",
-  "tris": 37082,
-  "lodTris": 8154,
-  "axles": [
-   [0.3205,1.3932,0.32,0.74,0.1149],
-   [0.3205,-1.3369,0.32,0.74,0.1149]
-  ]
- },
- "f_hatch_01": {
-  "url": "assets/models/vehicles/f_hatch_01.glb",
-  "lod": "assets/models/vehicles/f_hatch_01_lod.glb",
-  "size": [1.917,1.488,4.196],
-  "tint": null,
-  "family": "hatch",
-  "tris": 38160,
-  "lodTris": 8393,
-  "axles": [
-   [0.3243,1.3736,0.3237,0.7344,0.1131],
-   [0.3243,-1.3206,0.3237,0.7344,0.1131]
-  ]
- },
- "f_hatch_02": {
-  "url": "assets/models/vehicles/f_hatch_02.glb",
-  "lod": "assets/models/vehicles/f_hatch_02_lod.glb",
-  "size": [1.961,1.502,4.326],
-  "tint": null,
-  "family": "hatch",
-  "tris": 37612,
-  "lodTris": 8272,
-  "axles": [
-   [0.3102,1.419,0.3097,0.7453,0.116],
-   [0.3102,-1.3488,0.3097,0.7453,0.116]
-  ]
- },
- "f_hatch_03": {
-  "url": "assets/models/vehicles/f_hatch_03.glb",
-  "lod": "assets/models/vehicles/f_hatch_03_lod.glb",
-  "size": [2.011,1.457,4.269],
-  "tint": null,
-  "family": "hatch",
-  "tris": 37942,
-  "lodTris": 8344,
-  "axles": [
-   [0.3339,1.3943,0.3334,0.7682,0.1134],
-   [0.3339,-1.3587,0.3334,0.7682,0.1134]
-  ]
- },
- "f_hatch_04": {
-  "url": "assets/models/vehicles/f_hatch_04.glb",
-  "lod": "assets/models/vehicles/f_hatch_04_lod.glb",
-  "size": [2.003,1.455,4.247],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36502,
-  "lodTris": 8027,
-  "axles": [
-   [0.3182,1.3912,0.3177,0.7662,0.1165],
-   [0.3182,-1.3326,0.3177,0.7662,0.1165]
-  ]
- },
- "f_hatch_05": {
-  "url": "assets/models/vehicles/f_hatch_05.glb",
-  "lod": "assets/models/vehicles/f_hatch_05_lod.glb",
-  "size": [1.927,1.44,4.091],
-  "tint": null,
-  "family": "hatch",
-  "tris": 37242,
-  "lodTris": 8190,
-  "axles": [
-   [0.3091,1.3396,0.3086,0.7283,0.1145],
-   [0.3091,-1.2826,0.3086,0.7283,0.1145]
-  ]
- },
- "f_hatch_06": {
-  "url": "assets/models/vehicles/f_hatch_06.glb",
-  "lod": "assets/models/vehicles/f_hatch_06_lod.glb",
-  "size": [1.984,1.53,4.146],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36580,
-  "lodTris": 8045,
-  "axles": [
-   [0.3278,1.3585,0.3273,0.7672,0.1149],
-   [0.3278,-1.2978,0.3273,0.7672,0.1149]
-  ]
- },
- "f_hatch_07": {
-  "url": "assets/models/vehicles/f_hatch_07.glb",
-  "lod": "assets/models/vehicles/f_hatch_07_lod.glb",
-  "size": [1.943,1.48,4.02],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36106,
-  "lodTris": 7940,
-  "axles": [
-   [0.3307,1.313,0.3302,0.74,0.1174],
-   [0.3307,-1.276,0.3302,0.74,0.1174]
-  ]
- },
- "f_hatch_08": {
-  "url": "assets/models/vehicles/f_hatch_08.glb",
-  "lod": "assets/models/vehicles/f_hatch_08_lod.glb",
-  "size": [1.952,1.444,4.168],
-  "tint": null,
-  "family": "hatch",
-  "tris": 37036,
-  "lodTris": 8146,
-  "axles": [
-   [0.3101,1.3666,0.3096,0.7403,0.1168],
-   [0.3101,-1.2992,0.3096,0.7403,0.1168]
-  ]
- },
- "f_hatch_09": {
-  "url": "assets/models/vehicles/f_hatch_09.glb",
-  "lod": "assets/models/vehicles/f_hatch_09_lod.glb",
-  "size": [1.976,1.516,4.411],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36578,
-  "lodTris": 8045,
-  "axles": [
-   [0.3065,1.4289,0.306,0.7519,0.1168],
-   [0.3065,-1.4071,0.306,0.7519,0.1168]
-  ]
- },
- "f_hatch_10": {
-  "url": "assets/models/vehicles/f_hatch_10.glb",
-  "lod": "assets/models/vehicles/f_hatch_10_lod.glb",
-  "size": [1.952,1.521,4.3],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36334,
-  "lodTris": 7992,
-  "axles": [
-   [0.3076,1.4045,0.3071,0.739,0.1155],
-   [0.3076,-1.3686,0.3071,0.739,0.1155]
-  ]
- },
- "f_hatch_11": {
-  "url": "assets/models/vehicles/f_hatch_11.glb",
-  "lod": "assets/models/vehicles/f_hatch_11_lod.glb",
-  "size": [1.917,1.522,4.221],
-  "tint": null,
-  "family": "hatch",
-  "tris": 36468,
-  "lodTris": 8020,
-  "axles": [
-   [0.3267,1.3821,0.3262,0.721,0.1165],
-   [0.3267,-1.3268,0.3262,0.721,0.1165]
-  ]
- },
  "f_limo_00": {
   "url": "assets/models/vehicles/f_limo_00.glb",
   "lod": "assets/models/vehicles/f_limo_00_lod.glb",
@@ -1313,1046 +351,6 @@ export const VEH_GLB={
    [0.3605,-2.8118,0.36,0.8125,0.1305]
   ]
  },
- "f_lowrider_00": {
-  "url": "assets/models/vehicles/f_lowrider_00.glb",
-  "lod": "assets/models/vehicles/f_lowrider_00_lod.glb",
-  "size": [2.116,1.305,5.378],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39416,
-  "lodTris": 8668,
-  "axles": [
-   [0.3405,1.706,0.34,0.835,0.1089],
-   [0.3405,-1.504,0.34,0.835,0.1089]
-  ]
- },
- "f_lowrider_01": {
-  "url": "assets/models/vehicles/f_lowrider_01.glb",
-  "lod": "assets/models/vehicles/f_lowrider_01_lod.glb",
-  "size": [2.1,1.289,5.185],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 40040,
-  "lodTris": 8804,
-  "axles": [
-   [0.3405,1.6443,0.34,0.8337,0.1127],
-   [0.3405,-1.45,0.34,0.8337,0.1127]
-  ]
- },
- "f_lowrider_02": {
-  "url": "assets/models/vehicles/f_lowrider_02.glb",
-  "lod": "assets/models/vehicles/f_lowrider_02_lod.glb",
-  "size": [2.132,1.327,5.469],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39872,
-  "lodTris": 8768,
-  "axles": [
-   [0.3405,1.735,0.34,0.8387,0.1107],
-   [0.3405,-1.5294,0.34,0.8387,0.1107]
-  ]
- },
- "f_lowrider_03": {
-  "url": "assets/models/vehicles/f_lowrider_03.glb",
-  "lod": "assets/models/vehicles/f_lowrider_03_lod.glb",
-  "size": [2.09,1.281,5.216],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39560,
-  "lodTris": 8700,
-  "axles": [
-   [0.3405,1.6541,0.34,0.8293,0.1112],
-   [0.3405,-1.4585,0.34,0.8293,0.1112]
-  ]
- },
- "f_lowrider_04": {
-  "url": "assets/models/vehicles/f_lowrider_04.glb",
-  "lod": "assets/models/vehicles/f_lowrider_04_lod.glb",
-  "size": [2.102,1.291,5.214],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39880,
-  "lodTris": 8770,
-  "axles": [
-   [0.3405,1.6536,0.34,0.8329,0.1091],
-   [0.3405,-1.4581,0.34,0.8329,0.1091]
-  ]
- },
- "f_lowrider_05": {
-  "url": "assets/models/vehicles/f_lowrider_05.glb",
-  "lod": "assets/models/vehicles/f_lowrider_05_lod.glb",
-  "size": [2.135,1.327,5.308],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39374,
-  "lodTris": 8658,
-  "axles": [
-   [0.3405,1.6835,0.34,0.8407,0.1109],
-   [0.3405,-1.4844,0.34,0.8407,0.1109]
-  ]
- },
- "f_lowrider_06": {
-  "url": "assets/models/vehicles/f_lowrider_06.glb",
-  "lod": "assets/models/vehicles/f_lowrider_06_lod.glb",
-  "size": [2.101,1.29,5.457],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 39912,
-  "lodTris": 8776,
-  "axles": [
-   [0.3405,1.7314,0.34,0.83,0.1083],
-   [0.3405,-1.5262,0.34,0.83,0.1083]
-  ]
- },
- "f_lowrider_07": {
-  "url": "assets/models/vehicles/f_lowrider_07.glb",
-  "lod": "assets/models/vehicles/f_lowrider_07_lod.glb",
-  "size": [2.121,1.281,5.559],
-  "tint": null,
-  "family": "lowrider",
-  "tris": 40082,
-  "lodTris": 8815,
-  "axles": [
-   [0.3405,1.7638,0.34,0.8367,0.1098],
-   [0.3405,-1.5545,0.34,0.8367,0.1098]
-  ]
- },
- "f_luxury_00": {
-  "url": "assets/models/vehicles/f_luxury_00.glb",
-  "lod": "assets/models/vehicles/f_luxury_00_lod.glb",
-  "size": [2.104,1.475,5.278],
-  "tint": null,
-  "family": "luxury",
-  "tris": 41400,
-  "lodTris": 9105,
-  "axles": [
-   [0.3705,1.674,0.37,0.7975,0.1402],
-   [0.3705,-1.581,0.37,0.7975,0.1402]
-  ]
- },
- "f_luxury_01": {
-  "url": "assets/models/vehicles/f_luxury_01.glb",
-  "lod": "assets/models/vehicles/f_luxury_01_lod.glb",
-  "size": [2.101,1.481,5.294],
-  "tint": null,
-  "family": "luxury",
-  "tris": 38520,
-  "lodTris": 8470,
-  "axles": [
-   [0.3773,1.6792,0.3768,0.7962,0.1385],
-   [0.3773,-1.5858,0.3768,0.7962,0.1385]
-  ]
- },
- "f_luxury_02": {
-  "url": "assets/models/vehicles/f_luxury_02.glb",
-  "lod": "assets/models/vehicles/f_luxury_02_lod.glb",
-  "size": [2.091,1.471,5.267],
-  "tint": null,
-  "family": "luxury",
-  "tris": 37556,
-  "lodTris": 8258,
-  "axles": [
-   [0.3648,1.6705,0.3642,0.7917,0.1367],
-   [0.3648,-1.5777,0.3643,0.7917,0.1367]
-  ]
- },
- "f_luxury_03": {
-  "url": "assets/models/vehicles/f_luxury_03.glb",
-  "lod": "assets/models/vehicles/f_luxury_03_lod.glb",
-  "size": [2.131,1.456,5.317],
-  "tint": null,
-  "family": "luxury",
-  "tris": 36608,
-  "lodTris": 8051,
-  "axles": [
-   [0.3693,1.6864,0.3688,0.8104,0.1355],
-   [0.3693,-1.5927,0.3688,0.8104,0.1355]
-  ]
- },
- "f_luxury_04": {
-  "url": "assets/models/vehicles/f_luxury_04.glb",
-  "lod": "assets/models/vehicles/f_luxury_04_lod.glb",
-  "size": [2.095,1.459,5.293],
-  "tint": null,
-  "family": "luxury",
-  "tris": 41576,
-  "lodTris": 9144,
-  "axles": [
-   [0.3688,1.6788,0.3683,0.7915,0.1356],
-   [0.3688,-1.5856,0.3683,0.7915,0.1356]
-  ]
- },
- "f_luxury_05": {
-  "url": "assets/models/vehicles/f_luxury_05.glb",
-  "lod": "assets/models/vehicles/f_luxury_05_lod.glb",
-  "size": [2.12,1.474,5.171],
-  "tint": null,
-  "family": "luxury",
-  "tris": 36756,
-  "lodTris": 8084,
-  "axles": [
-   [0.3744,1.6397,0.3739,0.8079,0.1397],
-   [0.3744,-1.5489,0.3739,0.8079,0.1397]
-  ]
- },
- "f_luxury_06": {
-  "url": "assets/models/vehicles/f_luxury_06.glb",
-  "lod": "assets/models/vehicles/f_luxury_06_lod.glb",
-  "size": [2.091,1.472,5.257],
-  "tint": null,
-  "family": "luxury",
-  "tris": 36796,
-  "lodTris": 8092,
-  "axles": [
-   [0.3652,1.6624,0.3647,0.7894,0.1359],
-   [0.3652,-1.576,0.3647,0.7894,0.1359]
-  ]
- },
- "f_luxury_07": {
-  "url": "assets/models/vehicles/f_luxury_07.glb",
-  "lod": "assets/models/vehicles/f_luxury_07_lod.glb",
-  "size": [2.087,1.462,5.401],
-  "tint": null,
-  "family": "luxury",
-  "tris": 37570,
-  "lodTris": 8263,
-  "axles": [
-   [0.3644,1.7133,0.3639,0.7835,0.1363],
-   [0.3644,-1.6179,0.3639,0.7835,0.1363]
-  ]
- },
- "f_luxury_08": {
-  "url": "assets/models/vehicles/f_luxury_08.glb",
-  "lod": "assets/models/vehicles/f_luxury_08_lod.glb",
-  "size": [2.108,1.46,5.42],
-  "tint": null,
-  "family": "luxury",
-  "tris": 39554,
-  "lodTris": 8699,
-  "axles": [
-   [0.3657,1.7195,0.3652,0.8038,0.1372],
-   [0.3657,-1.6237,0.3652,0.8038,0.1372]
-  ]
- },
- "f_luxury_09": {
-  "url": "assets/models/vehicles/f_luxury_09.glb",
-  "lod": "assets/models/vehicles/f_luxury_09_lod.glb",
-  "size": [2.103,1.449,5.212],
-  "tint": null,
-  "family": "luxury",
-  "tris": 39448,
-  "lodTris": 8676,
-  "axles": [
-   [0.3786,1.6528,0.3781,0.799,0.1407],
-   [0.3786,-1.5611,0.3781,0.799,0.1407]
-  ]
- },
- "f_midsize_00": {
-  "url": "assets/models/vehicles/f_midsize_00.glb",
-  "lod": "assets/models/vehicles/f_midsize_00_lod.glb",
-  "size": [2.027,1.455,4.891],
-  "tint": null,
-  "family": "midsize",
-  "tris": 36964,
-  "lodTris": 8129,
-  "axles": [
-   [0.3405,1.4425,0.34,0.7725,0.1255],
-   [0.3405,-1.419,0.34,0.7725,0.1255]
-  ]
- },
- "f_midsize_01": {
-  "url": "assets/models/vehicles/f_midsize_01.glb",
-  "lod": "assets/models/vehicles/f_midsize_01_lod.glb",
-  "size": [2.02,1.472,4.923],
-  "tint": null,
-  "family": "midsize",
-  "tris": 38902,
-  "lodTris": 8556,
-  "axles": [
-   [0.3481,1.4632,0.3476,0.7662,0.1255],
-   [0.3481,-1.4223,0.3476,0.7662,0.1255]
-  ]
- },
- "f_midsize_02": {
-  "url": "assets/models/vehicles/f_midsize_02.glb",
-  "lod": "assets/models/vehicles/f_midsize_02_lod.glb",
-  "size": [2.026,1.471,4.798],
-  "tint": null,
-  "family": "midsize",
-  "tris": 40088,
-  "lodTris": 8817,
-  "axles": [
-   [0.3399,1.4252,0.3394,0.771,0.1255],
-   [0.3399,-1.3894,0.3394,0.771,0.1255]
-  ]
- },
- "f_midsize_03": {
-  "url": "assets/models/vehicles/f_midsize_03.glb",
-  "lod": "assets/models/vehicles/f_midsize_03_lod.glb",
-  "size": [2.044,1.472,5.033],
-  "tint": null,
-  "family": "midsize",
-  "tris": 37188,
-  "lodTris": 8178,
-  "axles": [
-   [0.3333,1.4926,0.3328,0.753,0.1255],
-   [0.3333,-1.4581,0.3328,0.753,0.1255]
-  ]
- },
- "f_midsize_04": {
-  "url": "assets/models/vehicles/f_midsize_04.glb",
-  "lod": "assets/models/vehicles/f_midsize_04_lod.glb",
-  "size": [2.032,1.466,4.686],
-  "tint": null,
-  "family": "midsize",
-  "tris": 37930,
-  "lodTris": 8343,
-  "axles": [
-   [0.3541,1.3913,0.3536,0.7745,0.1255],
-   [0.3541,-1.3568,0.3536,0.7745,0.1255]
-  ]
- },
- "f_midsize_05": {
-  "url": "assets/models/vehicles/f_midsize_05.glb",
-  "lod": "assets/models/vehicles/f_midsize_05_lod.glb",
-  "size": [2.028,1.443,4.973],
-  "tint": null,
-  "family": "midsize",
-  "tris": 41970,
-  "lodTris": 9231,
-  "axles": [
-   [0.3485,1.4775,0.348,0.7649,0.1255],
-   [0.3485,-1.44,0.3481,0.7649,0.1255]
-  ]
- },
- "f_midsize_06": {
-  "url": "assets/models/vehicles/f_midsize_06.glb",
-  "lod": "assets/models/vehicles/f_midsize_06_lod.glb",
-  "size": [2.03,1.451,4.784],
-  "tint": null,
-  "family": "midsize",
-  "tris": 37184,
-  "lodTris": 8178,
-  "axles": [
-   [0.342,1.4207,0.3415,0.7666,0.1264],
-   [0.342,-1.3851,0.3415,0.7666,0.1264]
-  ]
- },
- "f_midsize_07": {
-  "url": "assets/models/vehicles/f_midsize_07.glb",
-  "lod": "assets/models/vehicles/f_midsize_07_lod.glb",
-  "size": [2.047,1.468,4.748],
-  "tint": null,
-  "family": "midsize",
-  "tris": 39820,
-  "lodTris": 8758,
-  "axles": [
-   [0.3553,1.41,0.3547,0.776,0.1255],
-   [0.3553,-1.3747,0.3547,0.776,0.1255]
-  ]
- },
- "f_midsize_08": {
-  "url": "assets/models/vehicles/f_midsize_08.glb",
-  "lod": "assets/models/vehicles/f_midsize_08_lod.glb",
-  "size": [2.05,1.471,4.936],
-  "tint": null,
-  "family": "midsize",
-  "tris": 38952,
-  "lodTris": 8567,
-  "axles": [
-   [0.3261,1.4673,0.3256,0.778,0.1269],
-   [0.3261,-1.4261,0.3256,0.778,0.1269]
-  ]
- },
- "f_midsize_09": {
-  "url": "assets/models/vehicles/f_midsize_09.glb",
-  "lod": "assets/models/vehicles/f_midsize_09_lod.glb",
-  "size": [2.009,1.468,4.969],
-  "tint": null,
-  "family": "midsize",
-  "tris": 40080,
-  "lodTris": 8816,
-  "axles": [
-   [0.3312,1.4795,0.3307,0.759,0.1287],
-   [0.3312,-1.4259,0.3307,0.759,0.1287]
-  ]
- },
- "f_midsize_10": {
-  "url": "assets/models/vehicles/f_midsize_10.glb",
-  "lod": "assets/models/vehicles/f_midsize_10_lod.glb",
-  "size": [2.033,1.476,4.683],
-  "tint": null,
-  "family": "midsize",
-  "tris": 39866,
-  "lodTris": 8767,
-  "axles": [
-   [0.3357,1.3905,0.3353,0.7697,0.1286],
-   [0.3357,-1.3559,0.3353,0.7697,0.1286]
-  ]
- },
- "f_midsize_11": {
-  "url": "assets/models/vehicles/f_midsize_11.glb",
-  "lod": "assets/models/vehicles/f_midsize_11_lod.glb",
-  "size": [2.071,1.456,4.788],
-  "tint": null,
-  "family": "midsize",
-  "tris": 37156,
-  "lodTris": 8172,
-  "axles": [
-   [0.3544,1.4047,0.3539,0.7908,0.1292],
-   [0.3544,-1.3911,0.3539,0.7908,0.1292]
-  ]
- },
- "f_midsize_12": {
-  "url": "assets/models/vehicles/f_midsize_12.glb",
-  "lod": "assets/models/vehicles/f_midsize_12_lod.glb",
-  "size": [2.008,1.418,4.942],
-  "tint": null,
-  "family": "midsize",
-  "tris": 37222,
-  "lodTris": 8187,
-  "axles": [
-   [0.3312,1.4701,0.3307,0.7604,0.1255],
-   [0.3312,-1.4232,0.3307,0.7604,0.1255]
-  ]
- },
- "f_midsize_13": {
-  "url": "assets/models/vehicles/f_midsize_13.glb",
-  "lod": "assets/models/vehicles/f_midsize_13_lod.glb",
-  "size": [2.067,1.451,4.869],
-  "tint": null,
-  "family": "midsize",
-  "tris": 40030,
-  "lodTris": 8804,
-  "axles": [
-   [0.3479,1.448,0.3474,0.7826,0.1269],
-   [0.3479,-1.4023,0.3474,0.7826,0.1269]
-  ]
- },
- "f_minivan_00": {
-  "url": "assets/models/vehicles/f_minivan_00.glb",
-  "lod": "assets/models/vehicles/f_minivan_00_lod.glb",
-  "size": [2.141,1.785,5.142],
-  "tint": null,
-  "family": "minivan",
-  "tris": 38110,
-  "lodTris": 8380,
-  "axles": [
-   [0.3505,1.6838,0.35,0.8175,0.1257],
-   [0.3505,-1.5292,0.35,0.8175,0.1257]
-  ]
- },
- "f_minivan_01": {
-  "url": "assets/models/vehicles/f_minivan_01.glb",
-  "lod": "assets/models/vehicles/f_minivan_01_lod.glb",
-  "size": [2.15,1.816,5.143],
-  "tint": null,
-  "family": "minivan",
-  "tris": 40234,
-  "lodTris": 8847,
-  "axles": [
-   [0.3491,1.6844,0.3486,0.8277,0.1256],
-   [0.3491,-1.5289,0.3486,0.8277,0.1256]
-  ]
- },
- "f_minivan_02": {
-  "url": "assets/models/vehicles/f_minivan_02.glb",
-  "lod": "assets/models/vehicles/f_minivan_02_lod.glb",
-  "size": [2.149,1.776,4.975],
-  "tint": null,
-  "family": "minivan",
-  "tris": 37928,
-  "lodTris": 8343,
-  "axles": [
-   [0.3424,1.6291,0.3419,0.8146,0.1261],
-   [0.3424,-1.4793,0.3419,0.8146,0.1261]
-  ]
- },
- "f_minivan_03": {
-  "url": "assets/models/vehicles/f_minivan_03.glb",
-  "lod": "assets/models/vehicles/f_minivan_03_lod.glb",
-  "size": [2.158,1.82,4.973],
-  "tint": null,
-  "family": "minivan",
-  "tris": 42702,
-  "lodTris": 9391,
-  "axles": [
-   [0.3539,1.6284,0.3534,0.8311,0.1256],
-   [0.3539,-1.4779,0.3534,0.8311,0.1256]
-  ]
- },
- "f_minivan_04": {
-  "url": "assets/models/vehicles/f_minivan_04.glb",
-  "lod": "assets/models/vehicles/f_minivan_04_lod.glb",
-  "size": [2.171,1.747,5.116],
-  "tint": null,
-  "family": "minivan",
-  "tris": 38306,
-  "lodTris": 8426,
-  "axles": [
-   [0.3476,1.6753,0.3471,0.8258,0.1261],
-   [0.3476,-1.5215,0.3471,0.8258,0.1261]
-  ]
- },
- "f_minivan_05": {
-  "url": "assets/models/vehicles/f_minivan_05.glb",
-  "lod": "assets/models/vehicles/f_minivan_05_lod.glb",
-  "size": [2.139,1.803,5.166],
-  "tint": null,
-  "family": "minivan",
-  "tris": 40808,
-  "lodTris": 8974,
-  "axles": [
-   [0.3533,1.692,0.3528,0.8182,0.1257],
-   [0.3533,-1.5372,0.3528,0.8182,0.1257]
-  ]
- },
- "f_minivan_06": {
-  "url": "assets/models/vehicles/f_minivan_06.glb",
-  "lod": "assets/models/vehicles/f_minivan_06_lod.glb",
-  "size": [2.111,1.776,4.971],
-  "tint": null,
-  "family": "minivan",
-  "tris": 42860,
-  "lodTris": 9427,
-  "axles": [
-   [0.3527,1.6275,0.3522,0.8074,0.1256],
-   [0.3527,-1.4786,0.3522,0.8074,0.1256]
-  ]
- },
- "f_minivan_07": {
-  "url": "assets/models/vehicles/f_minivan_07.glb",
-  "lod": "assets/models/vehicles/f_minivan_07_lod.glb",
-  "size": [2.106,1.805,5.148],
-  "tint": null,
-  "family": "minivan",
-  "tris": 43072,
-  "lodTris": 9472,
-  "axles": [
-   [0.3558,1.6861,0.3553,0.8047,0.1256],
-   [0.3558,-1.5309,0.3553,0.8047,0.1256]
-  ]
- },
- "f_muscle_00": {
-  "url": "assets/models/vehicles/f_muscle_00.glb",
-  "lod": "assets/models/vehicles/f_muscle_00_lod.glb",
-  "size": [2.092,1.387,4.878],
-  "tint": null,
-  "family": "muscle",
-  "tris": 42912,
-  "lodTris": 9438,
-  "axles": [
-   [0.3605,1.5945,0.36,0.785,0.1498],
-   [0.3605,-1.461,0.36,0.785,0.1498]
-  ]
- },
- "f_muscle_01": {
-  "url": "assets/models/vehicles/f_muscle_01.glb",
-  "lod": "assets/models/vehicles/f_muscle_01_lod.glb",
-  "size": [2.122,1.393,4.846],
-  "tint": null,
-  "family": "muscle",
-  "tris": 44464,
-  "lodTris": 9779,
-  "axles": [
-   [0.3626,1.5839,0.3621,0.7975,0.1537],
-   [0.3626,-1.4513,0.3621,0.7975,0.1537]
-  ]
- },
- "f_muscle_02": {
-  "url": "assets/models/vehicles/f_muscle_02.glb",
-  "lod": "assets/models/vehicles/f_muscle_02_lod.glb",
-  "size": [2.117,1.387,4.951],
-  "tint": null,
-  "family": "muscle",
-  "tris": 47868,
-  "lodTris": 10528,
-  "axles": [
-   [0.3609,1.6187,0.3604,0.7975,0.1526],
-   [0.3609,-1.483,0.3604,0.7975,0.1526]
-  ]
- },
- "f_muscle_03": {
-  "url": "assets/models/vehicles/f_muscle_03.glb",
-  "lod": "assets/models/vehicles/f_muscle_03_lod.glb",
-  "size": [2.07,1.405,4.901],
-  "tint": null,
-  "family": "muscle",
-  "tris": 47336,
-  "lodTris": 10411,
-  "axles": [
-   [0.3555,1.6022,0.355,0.7692,0.1535],
-   [0.3555,-1.468,0.355,0.7692,0.1535]
-  ]
- },
- "f_muscle_04": {
-  "url": "assets/models/vehicles/f_muscle_04.glb",
-  "lod": "assets/models/vehicles/f_muscle_04_lod.glb",
-  "size": [2.073,1.366,4.882],
-  "tint": null,
-  "family": "muscle",
-  "tris": 45204,
-  "lodTris": 9942,
-  "axles": [
-   [0.3556,1.5959,0.3551,0.7855,0.1511],
-   [0.3556,-1.4623,0.3551,0.7855,0.1511]
-  ]
- },
- "f_muscle_05": {
-  "url": "assets/models/vehicles/f_muscle_05.glb",
-  "lod": "assets/models/vehicles/f_muscle_05_lod.glb",
-  "size": [2.074,1.4,4.94],
-  "tint": null,
-  "family": "muscle",
-  "tris": 49248,
-  "lodTris": 10831,
-  "axles": [
-   [0.3603,1.6151,0.3598,0.7739,0.152],
-   [0.3603,-1.4798,0.3598,0.7739,0.152]
-  ]
- },
- "f_muscle_06": {
-  "url": "assets/models/vehicles/f_muscle_06.glb",
-  "lod": "assets/models/vehicles/f_muscle_06_lod.glb",
-  "size": [2.112,1.394,4.952],
-  "tint": null,
-  "family": "muscle",
-  "tris": 44404,
-  "lodTris": 9765,
-  "axles": [
-   [0.3594,1.6188,0.3589,0.7956,0.1522],
-   [0.3594,-1.4831,0.3589,0.7956,0.1522]
-  ]
- },
- "f_muscle_07": {
-  "url": "assets/models/vehicles/f_muscle_07.glb",
-  "lod": "assets/models/vehicles/f_muscle_07_lod.glb",
-  "size": [2.127,1.412,4.807],
-  "tint": null,
-  "family": "muscle",
-  "tris": 49218,
-  "lodTris": 10825,
-  "axles": [
-   [0.362,1.5711,0.3614,0.7972,0.153],
-   [0.362,-1.4397,0.3614,0.7972,0.153]
-  ]
- },
- "f_muscle_08": {
-  "url": "assets/models/vehicles/f_muscle_08.glb",
-  "lod": "assets/models/vehicles/f_muscle_08_lod.glb",
-  "size": [2.041,1.374,4.979],
-  "tint": null,
-  "family": "muscle",
-  "tris": 43096,
-  "lodTris": 9477,
-  "axles": [
-   [0.3594,1.6278,0.3589,0.7698,0.1504],
-   [0.3594,-1.4913,0.3589,0.7698,0.1504]
-  ]
- },
- "f_muscle_09": {
-  "url": "assets/models/vehicles/f_muscle_09.glb",
-  "lod": "assets/models/vehicles/f_muscle_09_lod.glb",
-  "size": [2.089,1.396,4.82],
-  "tint": null,
-  "family": "muscle",
-  "tris": 46576,
-  "lodTris": 10244,
-  "axles": [
-   [0.3601,1.5753,0.3596,0.7911,0.1484],
-   [0.3601,-1.4436,0.3596,0.7911,0.1484]
-  ]
- },
- "f_pickup_00": {
-  "url": "assets/models/vehicles/f_pickup_00.glb",
-  "lod": "assets/models/vehicles/f_pickup_00_lod.glb",
-  "size": [2.196,1.825,5.628],
-  "tint": null,
-  "family": "pickup",
-  "tris": 39040,
-  "lodTris": 8586,
-  "axles": [
-   [0.3905,1.842,0.39,0.8075,0.1455],
-   [0.3905,-1.63,0.39,0.8075,0.1455]
-  ]
- },
- "f_pickup_01": {
-  "url": "assets/models/vehicles/f_pickup_01.glb",
-  "lod": "assets/models/vehicles/f_pickup_01_lod.glb",
-  "size": [2.229,1.816,5.714],
-  "tint": null,
-  "family": "pickup",
-  "tris": 37552,
-  "lodTris": 8259,
-  "axles": [
-   [0.3742,1.8702,0.3737,0.825,0.1455],
-   [0.3742,-1.6548,0.3737,0.825,0.1455]
-  ]
- },
- "f_pickup_02": {
-  "url": "assets/models/vehicles/f_pickup_02.glb",
-  "lod": "assets/models/vehicles/f_pickup_02_lod.glb",
-  "size": [2.212,1.777,5.428],
-  "tint": null,
-  "family": "pickup",
-  "tris": 40136,
-  "lodTris": 8827,
-  "axles": [
-   [0.3915,1.7687,0.391,0.8163,0.1455],
-   [0.3915,-1.574,0.3911,0.8163,0.1455]
-  ]
- },
- "f_pickup_03": {
-  "url": "assets/models/vehicles/f_pickup_03.glb",
-  "lod": "assets/models/vehicles/f_pickup_03_lod.glb",
-  "size": [2.226,1.833,5.521],
-  "tint": null,
-  "family": "pickup",
-  "tris": 42124,
-  "lodTris": 9264,
-  "axles": [
-   [0.4045,1.8067,0.404,0.8228,0.1455],
-   [0.4045,-1.5989,0.404,0.8228,0.1455]
-  ]
- },
- "f_pickup_04": {
-  "url": "assets/models/vehicles/f_pickup_04.glb",
-  "lod": "assets/models/vehicles/f_pickup_04_lod.glb",
-  "size": [2.207,1.794,5.527],
-  "tint": null,
-  "family": "pickup",
-  "tris": 37886,
-  "lodTris": 8332,
-  "axles": [
-   [0.4019,1.8086,0.4014,0.8131,0.1455],
-   [0.4019,-1.6007,0.4014,0.8131,0.1455]
-  ]
- },
- "f_pickup_05": {
-  "url": "assets/models/vehicles/f_pickup_05.glb",
-  "lod": "assets/models/vehicles/f_pickup_05_lod.glb",
-  "size": [2.235,1.803,5.918],
-  "tint": null,
-  "family": "pickup",
-  "tris": 38418,
-  "lodTris": 8449,
-  "axles": [
-   [0.4052,1.9377,0.4047,0.8274,0.1455],
-   [0.4052,-1.7141,0.4047,0.8274,0.1455]
-  ]
- },
- "f_pickup_06": {
-  "url": "assets/models/vehicles/f_pickup_06.glb",
-  "lod": "assets/models/vehicles/f_pickup_06_lod.glb",
-  "size": [2.188,1.857,5.941],
-  "tint": null,
-  "family": "pickup",
-  "tris": 37510,
-  "lodTris": 8250,
-  "axles": [
-   [0.3903,1.9451,0.3898,0.8036,0.1455],
-   [0.3903,-1.7206,0.3898,0.8036,0.1455]
-  ]
- },
- "f_pickup_07": {
-  "url": "assets/models/vehicles/f_pickup_07.glb",
-  "lod": "assets/models/vehicles/f_pickup_07_lod.glb",
-  "size": [2.167,1.815,5.447],
-  "tint": null,
-  "family": "pickup",
-  "tris": 40526,
-  "lodTris": 8913,
-  "axles": [
-   [0.3846,1.7822,0.3841,0.7926,0.1455],
-   [0.3846,-1.5775,0.3841,0.7926,0.1455]
-  ]
- },
- "f_pickup_08": {
-  "url": "assets/models/vehicles/f_pickup_08.glb",
-  "lod": "assets/models/vehicles/f_pickup_08_lod.glb",
-  "size": [2.18,1.821,5.631],
-  "tint": null,
-  "family": "pickup",
-  "tris": 38244,
-  "lodTris": 8411,
-  "axles": [
-   [0.3952,1.843,0.3947,0.7999,0.1455],
-   [0.3952,-1.6309,0.3947,0.7999,0.1455]
-  ]
- },
- "f_pickup_09": {
-  "url": "assets/models/vehicles/f_pickup_09.glb",
-  "lod": "assets/models/vehicles/f_pickup_09_lod.glb",
-  "size": [2.187,1.866,5.404],
-  "tint": null,
-  "family": "pickup",
-  "tris": 42714,
-  "lodTris": 9394,
-  "axles": [
-   [0.4031,1.7517,0.4026,0.8029,0.1455],
-   [0.4031,-1.5691,0.4026,0.8029,0.1455]
-  ]
- },
- "f_pickup_10": {
-  "url": "assets/models/vehicles/f_pickup_10.glb",
-  "lod": "assets/models/vehicles/f_pickup_10_lod.glb",
-  "size": [2.188,1.783,5.789],
-  "tint": null,
-  "family": "pickup",
-  "tris": 38898,
-  "lodTris": 8555,
-  "axles": [
-   [0.3754,1.8951,0.3748,0.8042,0.1455],
-   [0.3754,-1.6766,0.3748,0.8042,0.1455]
-  ]
- },
- "f_pickup_11": {
-  "url": "assets/models/vehicles/f_pickup_11.glb",
-  "lod": "assets/models/vehicles/f_pickup_11_lod.glb",
-  "size": [2.216,1.819,5.753],
-  "tint": null,
-  "family": "pickup",
-  "tris": 39850,
-  "lodTris": 8764,
-  "axles": [
-   [0.3721,1.8833,0.3716,0.8177,0.1455],
-   [0.3721,-1.6663,0.3716,0.8177,0.1455]
-  ]
- },
- "f_police_00": {
-  "url": "assets/models/vehicles/f_police_00.glb",
-  "lod": "assets/models/vehicles/f_police_00_lod.glb",
-  "size": [2.084,1.619,5.202],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48334,
-  "lodTris": 10629,
-  "axles": [
-   [0.3505,1.4977,0.35,0.7925,0.1347],
-   [0.3505,-1.5324,0.35,0.7925,0.1347]
-  ]
- },
- "f_police_01": {
-  "url": "assets/models/vehicles/f_police_01.glb",
-  "lod": "assets/models/vehicles/f_police_01_lod.glb",
-  "size": [2.083,1.603,5.344],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48732,
-  "lodTris": 10718,
-  "axles": [
-   [0.3505,1.5428,0.35,0.7925,0.1347],
-   [0.3505,-1.5732,0.35,0.7925,0.1347]
-  ]
- },
- "f_police_02": {
-  "url": "assets/models/vehicles/f_police_02.glb",
-  "lod": "assets/models/vehicles/f_police_02_lod.glb",
-  "size": [2.081,1.589,5.093],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48526,
-  "lodTris": 10672,
-  "axles": [
-   [0.3505,1.463,0.35,0.7925,0.1348],
-   [0.3505,-1.5011,0.35,0.7925,0.1348]
-  ]
- },
- "f_police_03": {
-  "url": "assets/models/vehicles/f_police_03.glb",
-  "lod": "assets/models/vehicles/f_police_03_lod.glb",
-  "size": [2.082,1.6,5.23],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48518,
-  "lodTris": 10671,
-  "axles": [
-   [0.3505,1.5066,0.35,0.7925,0.1347],
-   [0.3505,-1.5406,0.35,0.7925,0.1347]
-  ]
- },
- "f_police_04": {
-  "url": "assets/models/vehicles/f_police_04.glb",
-  "lod": "assets/models/vehicles/f_police_04_lod.glb",
-  "size": [2.084,1.616,5.143],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48526,
-  "lodTris": 10673,
-  "axles": [
-   [0.3505,1.479,0.35,0.7925,0.1347],
-   [0.3505,-1.5155,0.35,0.7925,0.1347]
-  ]
- },
- "f_police_05": {
-  "url": "assets/models/vehicles/f_police_05.glb",
-  "lod": "assets/models/vehicles/f_police_05_lod.glb",
-  "size": [2.083,1.607,5.033],
-  "tint": "#14181f",
-  "family": "police",
-  "tris": 48526,
-  "lodTris": 10672,
-  "axles": [
-   [0.3505,1.4438,0.35,0.7925,0.1347],
-   [0.3505,-1.4837,0.35,0.7925,0.1347]
-  ]
- },
- "f_sports_00": {
-  "url": "assets/models/vehicles/f_sports_00.glb",
-  "lod": "assets/models/vehicles/f_sports_00_lod.glb",
-  "size": [2.088,1.225,4.542],
-  "tint": null,
-  "family": "sports",
-  "tris": 41790,
-  "lodTris": 9191,
-  "axles": [
-   [0.3355,1.3368,0.335,0.795,0.1511],
-   [0.3355,-1.3632,0.335,0.795,0.1511]
-  ]
- },
- "f_sports_01": {
-  "url": "assets/models/vehicles/f_sports_01.glb",
-  "lod": "assets/models/vehicles/f_sports_01_lod.glb",
-  "size": [2.02,1.214,4.338],
-  "tint": null,
-  "family": "sports",
-  "tris": 41078,
-  "lodTris": 9033,
-  "axles": [
-   [0.3367,1.2749,0.3362,0.7778,0.1491],
-   [0.3367,-1.302,0.3362,0.7778,0.1491]
-  ]
- },
- "f_sports_02": {
-  "url": "assets/models/vehicles/f_sports_02.glb",
-  "lod": "assets/models/vehicles/f_sports_02_lod.glb",
-  "size": [2.112,1.243,4.719],
-  "tint": null,
-  "family": "sports",
-  "tris": 39874,
-  "lodTris": 8768,
-  "axles": [
-   [0.3318,1.4013,0.3313,0.7965,0.1485],
-   [0.3318,-1.4132,0.3313,0.7965,0.1485]
-  ]
- },
- "f_sports_03": {
-  "url": "assets/models/vehicles/f_sports_03.glb",
-  "lod": "assets/models/vehicles/f_sports_03_lod.glb",
-  "size": [2.108,1.215,4.336],
-  "tint": null,
-  "family": "sports",
-  "tris": 36106,
-  "lodTris": 7941,
-  "axles": [
-   [0.339,1.2863,0.3385,0.8053,0.1511],
-   [0.339,-1.2983,0.3385,0.8053,0.1511]
-  ]
- },
- "f_sports_04": {
-  "url": "assets/models/vehicles/f_sports_04.glb",
-  "lod": "assets/models/vehicles/f_sports_04_lod.glb",
-  "size": [2.05,1.232,4.517],
-  "tint": null,
-  "family": "sports",
-  "tris": 41810,
-  "lodTris": 9195,
-  "axles": [
-   [0.3272,1.3405,0.3267,0.7793,0.1494],
-   [0.3272,-1.3526,0.3267,0.7793,0.1494]
-  ]
- },
- "f_sports_05": {
-  "url": "assets/models/vehicles/f_sports_05.glb",
-  "lod": "assets/models/vehicles/f_sports_05_lod.glb",
-  "size": [2.074,1.216,4.638],
-  "tint": null,
-  "family": "sports",
-  "tris": 37602,
-  "lodTris": 8270,
-  "axles": [
-   [0.3416,1.3411,0.3411,0.7889,0.1506],
-   [0.3416,-1.3982,0.3411,0.7889,0.1506]
-  ]
- },
- "f_sports_06": {
-  "url": "assets/models/vehicles/f_sports_06.glb",
-  "lod": "assets/models/vehicles/f_sports_06_lod.glb",
-  "size": [2.08,1.256,4.282],
-  "tint": null,
-  "family": "sports",
-  "tris": 39612,
-  "lodTris": 8711,
-  "axles": [
-   [0.3422,1.2669,0.3417,0.7771,0.1519],
-   [0.3422,-1.2832,0.3417,0.7771,0.1519]
-  ]
- },
- "f_sports_07": {
-  "url": "assets/models/vehicles/f_sports_07.glb",
-  "lod": "assets/models/vehicles/f_sports_07_lod.glb",
-  "size": [2.113,1.23,4.286],
-  "tint": null,
-  "family": "sports",
-  "tris": 41474,
-  "lodTris": 9120,
-  "axles": [
-   [0.3293,1.2699,0.3288,0.8086,0.1509],
-   [0.3293,-1.2839,0.3288,0.8086,0.1509]
-  ]
- },
- "f_sports_08": {
-  "url": "assets/models/vehicles/f_sports_08.glb",
-  "lod": "assets/models/vehicles/f_sports_08_lod.glb",
-  "size": [2.099,1.214,4.541],
-  "tint": null,
-  "family": "sports",
-  "tris": 40058,
-  "lodTris": 8810,
-  "axles": [
-   [0.3328,1.3478,0.3323,0.7958,0.1502],
-   [0.3328,-1.3598,0.3323,0.7958,0.1502]
-  ]
- },
- "f_sports_09": {
-  "url": "assets/models/vehicles/f_sports_09.glb",
-  "lod": "assets/models/vehicles/f_sports_09_lod.glb",
-  "size": [2.086,1.195,4.576],
-  "tint": null,
-  "family": "sports",
-  "tris": 37642,
-  "lodTris": 8278,
-  "axles": [
-   [0.3428,1.3584,0.3423,0.8,0.1493],
-   [0.3428,-1.3704,0.3423,0.8,0.1493]
-  ]
- },
- "f_sports_10": {
-  "url": "assets/models/vehicles/f_sports_10.glb",
-  "lod": "assets/models/vehicles/f_sports_10_lod.glb",
-  "size": [2.103,1.252,4.456],
-  "tint": null,
-  "family": "sports",
-  "tris": 36578,
-  "lodTris": 8044,
-  "axles": [
-   [0.3375,1.3223,0.337,0.7906,0.1535],
-   [0.3375,-1.3343,0.337,0.7906,0.1535]
-  ]
- },
- "f_sports_11": {
-  "url": "assets/models/vehicles/f_sports_11.glb",
-  "lod": "assets/models/vehicles/f_sports_11_lod.glb",
-  "size": [2.072,1.216,4.77],
-  "tint": null,
-  "family": "sports",
-  "tris": 37510,
-  "lodTris": 8249,
-  "axles": [
-   [0.3271,1.4165,0.3266,0.7931,0.1492],
-   [0.3271,-1.4285,0.3266,0.7931,0.1492]
-  ]
- },
  "f_stepvan_00": {
   "url": "assets/models/vehicles/f_stepvan_00.glb",
   "lod": "assets/models/vehicles/f_stepvan_00_lod.glb",
@@ -2418,407 +416,576 @@ export const VEH_GLB={
    [0.4108,-1.6505,0.4103,0.94,0.201]
   ]
  },
- "f_suv_00": {
-  "url": "assets/models/vehicles/f_suv_00.glb",
-  "lod": "assets/models/vehicles/f_suv_00_lod.glb",
-  "size": [2.102,1.805,4.988],
-  "tint": null,
-  "family": "suv",
-  "tris": 37960,
-  "lodTris": 8349,
-  "axles": [
-   [0.3805,1.5799,0.38,0.795,0.139],
-   [0.3805,-1.5386,0.38,0.795,0.139]
-  ]
- },
- "f_suv_01": {
-  "url": "assets/models/vehicles/f_suv_01.glb",
-  "lod": "assets/models/vehicles/f_suv_01_lod.glb",
-  "size": [2.098,1.756,4.967],
-  "tint": null,
-  "family": "suv",
-  "tris": 37230,
-  "lodTris": 8188,
-  "axles": [
-   [0.3615,1.5572,0.361,0.7855,0.1387],
-   [0.3615,-1.5218,0.361,0.7855,0.1387]
-  ]
- },
- "f_suv_02": {
-  "url": "assets/models/vehicles/f_suv_02.glb",
-  "lod": "assets/models/vehicles/f_suv_02_lod.glb",
-  "size": [2.109,1.838,5.015],
-  "tint": null,
-  "family": "suv",
-  "tris": 36860,
-  "lodTris": 8106,
-  "axles": [
-   [0.3657,1.5945,0.3652,0.8003,0.1389],
-   [0.3657,-1.5308,0.3652,0.8003,0.1389]
-  ]
- },
- "f_suv_03": {
-  "url": "assets/models/vehicles/f_suv_03.glb",
-  "lod": "assets/models/vehicles/f_suv_03_lod.glb",
-  "size": [2.097,1.806,5.217],
-  "tint": null,
-  "family": "suv",
-  "tris": 40112,
-  "lodTris": 8822,
-  "axles": [
-   [0.3611,1.6621,0.3606,0.7972,0.1392],
-   [0.3611,-1.5802,0.3606,0.7972,0.1392]
-  ]
- },
- "f_suv_04": {
-  "url": "assets/models/vehicles/f_suv_04.glb",
-  "lod": "assets/models/vehicles/f_suv_04_lod.glb",
-  "size": [2.088,1.778,4.756],
-  "tint": null,
-  "family": "suv",
-  "tris": 37190,
-  "lodTris": 8179,
-  "axles": [
-   [0.3702,1.5137,0.3697,0.7789,0.1392],
-   [0.3702,-1.4408,0.3697,0.7789,0.1392]
-  ]
- },
- "f_suv_05": {
-  "url": "assets/models/vehicles/f_suv_05.glb",
-  "lod": "assets/models/vehicles/f_suv_05_lod.glb",
-  "size": [2.115,1.797,5.088],
-  "tint": null,
-  "family": "suv",
-  "tris": 38958,
-  "lodTris": 8569,
-  "axles": [
-   [0.3819,1.6196,0.3814,0.8074,0.1394],
-   [0.3819,-1.5451,0.3814,0.8074,0.1394]
-  ]
- },
- "f_suv_06": {
-  "url": "assets/models/vehicles/f_suv_06.glb",
-  "lod": "assets/models/vehicles/f_suv_06_lod.glb",
-  "size": [2.072,1.846,5.256],
-  "tint": null,
-  "family": "suv",
-  "tris": 38922,
-  "lodTris": 8561,
-  "axles": [
-   [0.3963,1.6722,0.3958,0.7814,0.1388],
-   [0.3963,-1.6036,0.3958,0.7814,0.1388]
-  ]
- },
- "f_suv_07": {
-  "url": "assets/models/vehicles/f_suv_07.glb",
-  "lod": "assets/models/vehicles/f_suv_07_lod.glb",
-  "size": [2.097,1.78,5.254],
-  "tint": null,
-  "family": "suv",
-  "tris": 37048,
-  "lodTris": 8147,
-  "axles": [
-   [0.3867,1.6591,0.3862,0.7936,0.1392],
-   [0.3867,-1.5965,0.3861,0.7936,0.1392]
-  ]
- },
- "f_suv_08": {
-  "url": "assets/models/vehicles/f_suv_08.glb",
-  "lod": "assets/models/vehicles/f_suv_08_lod.glb",
-  "size": [2.109,1.764,4.897],
-  "tint": null,
-  "family": "suv",
-  "tris": 41970,
-  "lodTris": 9231,
-  "axles": [
-   [0.3767,1.5321,0.3762,0.8041,0.1388],
-   [0.3767,-1.5015,0.3762,0.8041,0.1388]
-  ]
- },
- "f_suv_09": {
-  "url": "assets/models/vehicles/f_suv_09.glb",
-  "lod": "assets/models/vehicles/f_suv_09_lod.glb",
-  "size": [2.15,1.752,4.872],
-  "tint": null,
-  "family": "suv",
-  "tris": 39870,
-  "lodTris": 8769,
-  "axles": [
-   [0.3885,1.5449,0.388,0.8134,0.1391],
-   [0.3885,-1.5044,0.388,0.8134,0.1391]
-  ]
- },
- "f_suv_10": {
-  "url": "assets/models/vehicles/f_suv_10.glb",
-  "lod": "assets/models/vehicles/f_suv_10_lod.glb",
-  "size": [2.078,1.864,4.974],
-  "tint": null,
-  "family": "suv",
-  "tris": 41830,
-  "lodTris": 9201,
-  "axles": [
-   [0.3656,1.5812,0.3651,0.7852,0.1389],
-   [0.3656,-1.5195,0.3651,0.7852,0.1389]
-  ]
- },
- "f_suv_11": {
-  "url": "assets/models/vehicles/f_suv_11.glb",
-  "lod": "assets/models/vehicles/f_suv_11_lod.glb",
-  "size": [2.091,1.778,5.284],
-  "tint": null,
-  "family": "suv",
-  "tris": 41822,
-  "lodTris": 9199,
-  "axles": [
-   [0.3991,1.6836,0.3986,0.7936,0.1393],
-   [0.3991,-1.6004,0.3986,0.7936,0.1393]
-  ]
- },
- "f_taxi_00": {
-  "url": "assets/models/vehicles/f_taxi_00.glb",
-  "lod": "assets/models/vehicles/f_taxi_00_lod.glb",
-  "size": [2.03,1.69,4.891],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44446,
-  "lodTris": 9776,
-  "axles": [
-   [0.3405,1.4425,0.34,0.7725,0.1255],
-   [0.3405,-1.419,0.34,0.7725,0.1255]
-  ]
- },
- "f_taxi_01": {
-  "url": "assets/models/vehicles/f_taxi_01.glb",
-  "lod": "assets/models/vehicles/f_taxi_01_lod.glb",
-  "size": [2.032,1.702,4.989],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44468,
-  "lodTris": 9781,
-  "axles": [
-   [0.3405,1.4746,0.34,0.7725,0.1255],
-   [0.3405,-1.4398,0.34,0.7725,0.1255]
-  ]
- },
- "f_taxi_02": {
-  "url": "assets/models/vehicles/f_taxi_02.glb",
-  "lod": "assets/models/vehicles/f_taxi_02_lod.glb",
-  "size": [2.026,1.665,4.928],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44452,
-  "lodTris": 9776,
-  "axles": [
-   [0.3405,1.4586,0.34,0.7725,0.1255],
-   [0.3405,-1.4282,0.34,0.7725,0.1255]
-  ]
- },
- "f_taxi_03": {
-  "url": "assets/models/vehicles/f_taxi_03.glb",
-  "lod": "assets/models/vehicles/f_taxi_03_lod.glb",
-  "size": [2.027,1.669,4.68],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44610,
-  "lodTris": 9811,
-  "axles": [
-   [0.3405,1.3882,0.34,0.7725,0.1255],
-   [0.3405,-1.3556,0.34,0.7725,0.1255]
-  ]
- },
- "f_taxi_04": {
-  "url": "assets/models/vehicles/f_taxi_04.glb",
-  "lod": "assets/models/vehicles/f_taxi_04_lod.glb",
-  "size": [2.033,1.713,5.036],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44482,
-  "lodTris": 9784,
-  "axles": [
-   [0.3405,1.4976,0.34,0.7725,0.1255],
-   [0.3405,-1.4534,0.34,0.7725,0.1255]
-  ]
- },
- "f_taxi_05": {
-  "url": "assets/models/vehicles/f_taxi_05.glb",
-  "lod": "assets/models/vehicles/f_taxi_05_lod.glb",
-  "size": [2.034,1.719,4.832],
-  "tint": "#f2b705",
-  "family": "taxi",
-  "tris": 44634,
-  "lodTris": 9816,
-  "axles": [
-   [0.3405,1.4353,0.34,0.7725,0.1255],
-   [0.3405,-1.3993,0.34,0.7725,0.1255]
-  ]
- },
- "f_wagon_00": {
-  "url": "assets/models/vehicles/f_wagon_00.glb",
-  "lod": "assets/models/vehicles/f_wagon_00_lod.glb",
-  "size": [2.015,1.495,4.987],
-  "tint": null,
-  "family": "wagon",
-  "tris": 38092,
-  "lodTris": 8377,
-  "axles": [
-   [0.3405,1.527,0.34,0.7675,0.127],
-   [0.3405,-1.462,0.34,0.7675,0.127]
-  ]
- },
- "f_wagon_01": {
-  "url": "assets/models/vehicles/f_wagon_01.glb",
-  "lod": "assets/models/vehicles/f_wagon_01_lod.glb",
-  "size": [1.967,1.5,4.814],
-  "tint": null,
-  "family": "wagon",
-  "tris": 37362,
-  "lodTris": 8216,
-  "axles": [
-   [0.3306,1.4835,0.33,0.7479,0.1257],
-   [0.3306,-1.4178,0.33,0.7479,0.1257]
-  ]
- },
- "f_wagon_02": {
-  "url": "assets/models/vehicles/f_wagon_02.glb",
-  "lod": "assets/models/vehicles/f_wagon_02_lod.glb",
-  "size": [2.013,1.467,4.872],
-  "tint": null,
-  "family": "wagon",
-  "tris": 37056,
-  "lodTris": 8151,
-  "axles": [
-   [0.3291,1.5028,0.3286,0.7587,0.1296],
-   [0.3291,-1.4286,0.3286,0.7587,0.1296]
-  ]
- },
- "f_wagon_03": {
-  "url": "assets/models/vehicles/f_wagon_03.glb",
-  "lod": "assets/models/vehicles/f_wagon_03_lod.glb",
-  "size": [2.021,1.519,4.998],
-  "tint": null,
-  "family": "wagon",
-  "tris": 38086,
-  "lodTris": 8376,
-  "axles": [
-   [0.3423,1.5396,0.3418,0.7723,0.1257],
-   [0.3423,-1.476,0.3418,0.7723,0.1257]
-  ]
- },
- "f_wagon_04": {
-  "url": "assets/models/vehicles/f_wagon_04.glb",
-  "lod": "assets/models/vehicles/f_wagon_04_lod.glb",
-  "size": [2.009,1.499,5.017],
-  "tint": null,
-  "family": "wagon",
-  "tris": 38280,
-  "lodTris": 8419,
-  "axles": [
-   [0.3369,1.5457,0.3364,0.7689,0.1264],
-   [0.3369,-1.4814,0.3364,0.7689,0.1264]
-  ]
- },
- "f_wagon_05": {
-  "url": "assets/models/vehicles/f_wagon_05.glb",
-  "lod": "assets/models/vehicles/f_wagon_05_lod.glb",
-  "size": [2.066,1.475,4.953],
-  "tint": null,
-  "family": "wagon",
-  "tris": 39028,
-  "lodTris": 8583,
-  "axles": [
-   [0.3511,1.5257,0.3506,0.787,0.1304],
-   [0.3511,-1.4618,0.3506,0.787,0.1304]
-  ]
- },
- "f_wagon_06": {
-  "url": "assets/models/vehicles/f_wagon_06.glb",
-  "lod": "assets/models/vehicles/f_wagon_06_lod.glb",
-  "size": [2.03,1.521,5.013],
-  "tint": null,
-  "family": "wagon",
-  "tris": 39026,
-  "lodTris": 8583,
-  "axles": [
-   [0.3485,1.5445,0.3479,0.7653,0.1288],
-   [0.3485,-1.4796,0.348,0.7653,0.1288]
-  ]
- },
- "f_wagon_07": {
-  "url": "assets/models/vehicles/f_wagon_07.glb",
-  "lod": "assets/models/vehicles/f_wagon_07_lod.glb",
-  "size": [2.048,1.471,4.76],
-  "tint": null,
-  "family": "wagon",
-  "tris": 39032,
-  "lodTris": 8584,
-  "axles": [
-   [0.3271,1.4616,0.3266,0.7776,0.1294],
-   [0.3271,-1.422,0.3266,0.7776,0.1294]
-  ]
- },
  "pickup": {
-  "url": "assets/models/vehicles/pickup.glb",
-  "lod": "assets/models/vehicles/pickup_lod.glb",
-  "size": [2.162,1.795,5.638],
-  "tint": null,
-  "family": null,
-  "tris": 39752,
-  "lodTris": 8741,
+  "url": "assets/models/vehicles/r_homestead.glb",
+  "lod": "assets/models/vehicles/r_homestead_lod.glb",
+  "size": [2.255,1.802,5.358],
+  "tint": "#1d4f8c",
+  "family": "pickup",
+  "tris": 76747,
+  "lodTris": 16860,
   "axles": [
-   [0.3905,1.8549,0.39,0.7875,0.1455],
-   [0.3905,-1.6171,0.39,0.7875,0.1455]
+   [0.416,1.733,0.4164,0.8369,0.1903],
+   [0.416,-1.4774,0.4164,0.8369,0.1903]
   ]
  },
  "police": {
-  "url": "assets/models/vehicles/police.glb",
-  "lod": "assets/models/vehicles/police_lod.glb",
-  "size": [2.062,1.609,4.86],
-  "tint": "#14181f",
-  "family": null,
-  "tris": 45592,
-  "lodTris": 10023,
+  "url": "assets/models/vehicles/r_patrol.glb",
+  "lod": "assets/models/vehicles/r_patrol_lod.glb",
+  "size": [2.042,1.616,5.222],
+  "tint": "#101216",
+  "family": "police",
+  "tris": 72022,
+  "lodTris": 15844,
   "axles": [
-   [0.3405,1.4458,0.34,0.7825,0.1255],
-   [0.3405,-1.398,0.34,0.7825,0.1255]
+   [0.3368,1.3634,0.336,0.8228,0.1209],
+   [0.3368,-1.452,0.336,0.8228,0.1209]
+  ]
+ },
+ "r_bastion": {
+  "url": "assets/models/vehicles/r_bastion.glb",
+  "lod": "assets/models/vehicles/r_bastion_lod.glb",
+  "size": [2.298,2.344,4.619],
+  "tint": "#3d4a38",
+  "family": "suv",
+  "tris": 79929,
+  "lodTris": 17562,
+  "axles": [
+   [0.4,1.7356,0.4003,0.8082,0.1474],
+   [0.4,-1.0991,0.4003,0.8082,0.1474]
+  ]
+ },
+ "r_brougham": {
+  "url": "assets/models/vehicles/r_brougham.glb",
+  "lod": "assets/models/vehicles/r_brougham_lod.glb",
+  "size": [2.02,1.452,5.62],
+  "tint": "#4e1218",
+  "family": "lowrider",
+  "tris": 83191,
+  "lodTris": 17750,
+  "axles": [
+   [0.3528,1.8168,0.352,0.7879,0.13],
+   [0.3528,-1.3263,0.352,0.8056,0.13]
+  ]
+ },
+ "r_cab": {
+  "url": "assets/models/vehicles/r_cab.glb",
+  "lod": "assets/models/vehicles/r_cab_lod.glb",
+  "size": [2.042,1.682,5.091],
+  "tint": "#f2b705",
+  "family": "taxi",
+  "tris": 66854,
+  "lodTris": 14707,
+  "axles": [
+   [0.3368,1.429,0.336,0.8228,0.1209],
+   [0.3368,-1.3864,0.336,0.8228,0.1209]
+  ]
+ },
+ "r_civitas": {
+  "url": "assets/models/vehicles/r_civitas.glb",
+  "lod": "assets/models/vehicles/r_civitas_lod.glb",
+  "size": [2.064,1.414,4.63],
+  "tint": "#2c4c6e",
+  "family": "compact",
+  "tris": 70102,
+  "lodTris": 15415,
+  "axles": [
+   [0.3208,1.3704,0.32,0.7022,0.1871],
+   [0.3168,-1.2858,0.316,0.7531,0.1394]
+  ]
+ },
+ "r_consul": {
+  "url": "assets/models/vehicles/r_consul.glb",
+  "lod": "assets/models/vehicles/r_consul_lod.glb",
+  "size": [2.017,1.464,5.12],
+  "tint": "#1f3a2c",
+  "family": "luxury",
+  "tris": 76877,
+  "lodTris": 16910,
+  "axles": [
+   [0.3407,1.6964,0.34,0.7447,0.1325],
+   [0.3407,-1.3763,0.34,0.7447,0.1325]
+  ]
+ },
+ "r_eldora": {
+  "url": "assets/models/vehicles/r_eldora.glb",
+  "lod": "assets/models/vehicles/r_eldora_lod.glb",
+  "size": [1.99,1.439,5.72],
+  "tint": "#e77f9d",
+  "family": "convertible",
+  "tris": 72843,
+  "lodTris": 16024,
+  "axles": [
+   [0.3708,1.9962,0.37,0.7872,0.1263],
+   [0.3728,-1.3202,0.372,0.7846,0.1262]
+  ]
+ },
+ "r_fiamma": {
+  "url": "assets/models/vehicles/r_fiamma.glb",
+  "lod": "assets/models/vehicles/r_fiamma_lod.glb",
+  "size": [2.109,1.116,4.702],
+  "tint": "#b3121a",
+  "family": "sports",
+  "tris": 69290,
+  "lodTris": 15175,
+  "axles": [
+   [0.3288,1.1621,0.328,0.7998,0.1805],
+   [0.3448,-1.4777,0.344,0.8046,0.1878]
+  ]
+ },
+ "r_granite": {
+  "url": "assets/models/vehicles/r_granite.glb",
+  "lod": "assets/models/vehicles/r_granite_lod.glb",
+  "size": [2.161,1.759,4.964],
+  "tint": "#e6e6e4",
+  "family": "crossover",
+  "tris": 81964,
+  "lodTris": 17827,
+  "axles": [
+   [0.3927,1.5254,0.392,0.8157,0.1556],
+   [0.3927,-1.4009,0.392,0.8641,0.1556]
+  ]
+ },
+ "r_hachi": {
+  "url": "assets/models/vehicles/r_hachi.glb",
+  "lod": "assets/models/vehicles/r_hachi_lod.glb",
+  "size": [1.914,1.27,4.225],
+  "tint": "#eceae2",
+  "family": "coupe",
+  "tris": 68187,
+  "lodTris": 15000,
+  "axles": [
+   [0.3088,1.2517,0.308,0.6975,0.1308],
+   [0.3088,-1.1326,0.308,0.6917,0.1308]
+  ]
+ },
+ "r_homestead": {
+  "url": "assets/models/vehicles/r_homestead.glb",
+  "lod": "assets/models/vehicles/r_homestead_lod.glb",
+  "size": [2.255,1.802,5.358],
+  "tint": "#1d4f8c",
+  "family": "pickup",
+  "tris": 76747,
+  "lodTris": 16860,
+  "axles": [
+   [0.416,1.733,0.4164,0.8369,0.1903],
+   [0.416,-1.4774,0.4164,0.8369,0.1903]
+  ]
+ },
+ "r_homestead66": {
+  "url": "assets/models/vehicles/r_homestead66.glb",
+  "lod": "assets/models/vehicles/r_homestead66_lod.glb",
+  "size": [2.164,2.097,5.004],
+  "tint": "#8fc3ae",
+  "family": "pickup",
+  "tris": 71941,
+  "lodTris": 15826,
+  "axles": [
+   [0.4107,1.7308,0.41,0.8453,0.1576],
+   [0.3868,-1.267,0.386,0.8452,0.1577]
+  ]
+ },
+ "r_ion": {
+  "url": "assets/models/vehicles/r_ion.glb",
+  "lod": "assets/models/vehicles/r_ion_lod.glb",
+  "size": [2.028,1.569,4.749],
+  "tint": "#dfe3e6",
+  "family": "crossover",
+  "tris": 70095,
+  "lodTris": 15411,
+  "axles": [
+   [0.3647,1.4647,0.364,0.7727,0.1503],
+   [0.3647,-1.4165,0.364,0.7665,0.1503]
+  ]
+ },
+ "r_k3evo": {
+  "url": "assets/models/vehicles/r_k3evo.glb",
+  "lod": "assets/models/vehicles/r_k3evo_lod.glb",
+  "size": [1.776,1.37,4.35],
+  "tint": "#b3121a",
+  "family": "sports",
+  "tris": 74610,
+  "lodTris": 16413,
+  "axles": [
+   [0.3008,1.4124,0.3,0.7122,0.1122],
+   [0.3008,-1.1615,0.3,0.7292,0.1122]
+  ]
+ },
+ "r_k3s": {
+  "url": "assets/models/vehicles/r_k3s.glb",
+  "lod": "assets/models/vehicles/r_k3s_lod.glb",
+  "size": [1.807,1.299,4.43],
+  "tint": "#e8b500",
+  "family": "coupe",
+  "tris": 54921,
+  "lodTris": 12082,
+  "axles": [
+   [0.3168,1.4372,0.316,0.6783,0.1723],
+   [0.3168,-1.2423,0.316,0.6762,0.1771]
+  ]
+ },
+ "r_kaiser": {
+  "url": "assets/models/vehicles/r_kaiser.glb",
+  "lod": "assets/models/vehicles/r_kaiser_lod.glb",
+  "size": [2.028,1.439,4.683],
+  "tint": "#8d9296",
+  "family": "sports",
+  "tris": 72668,
+  "lodTris": 15968,
+  "axles": [
+   [0.3287,1.5167,0.328,0.7661,0.1338],
+   [0.3287,-1.288,0.328,0.7556,0.1614]
+  ]
+ },
+ "r_mainstay": {
+  "url": "assets/models/vehicles/r_mainstay.glb",
+  "lod": "assets/models/vehicles/r_mainstay_lod.glb",
+  "size": [2.123,1.437,4.935],
+  "tint": "#6d5842",
+  "family": "compact",
+  "tris": 73965,
+  "lodTris": 16266,
+  "axles": [
+   [0.3227,1.4774,0.322,0.7712,0.2048],
+   [0.3227,-1.2629,0.322,0.7862,0.1477]
+  ]
+ },
+ "r_mako": {
+  "url": "assets/models/vehicles/r_mako.glb",
+  "lod": "assets/models/vehicles/r_mako_lod.glb",
+  "size": [2.152,1.241,4.501],
+  "tint": "#b3121a",
+  "family": "sports",
+  "tris": 75652,
+  "lodTris": 16627,
+  "axles": [
+   [0.3567,1.3429,0.356,0.7717,0.1496],
+   [0.3567,-1.3664,0.356,0.787,0.1496]
+  ]
+ },
+ "r_marauder": {
+  "url": "assets/models/vehicles/r_marauder.glb",
+  "lod": "assets/models/vehicles/r_marauder_lod.glb",
+  "size": [1.952,1.246,4.87],
+  "tint": "#0d2f63",
+  "family": "muscle",
+  "tris": 68323,
+  "lodTris": 14982,
+  "axles": [
+   [0.3328,1.4642,0.332,0.7902,0.1457],
+   [0.3328,-1.3743,0.332,0.7902,0.1457]
+  ]
+ },
+ "r_metro": {
+  "url": "assets/models/vehicles/r_metro.glb",
+  "lod": "assets/models/vehicles/r_metro_lod.glb",
+  "size": [2.041,1.515,5.089],
+  "tint": "#1a2c4a",
+  "family": "fullsize",
+  "tris": 70829,
+  "lodTris": 15580,
+  "axles": [
+   [0.3368,1.429,0.336,0.812,0.1212],
+   [0.3368,-1.3864,0.336,0.7983,0.1212]
+  ]
+ },
+ "r_mirage": {
+  "url": "assets/models/vehicles/r_mirage.glb",
+  "lod": "assets/models/vehicles/r_mirage_lod.glb",
+  "size": [1.845,1.191,3.963],
+  "tint": "#123a78",
+  "family": "convertible",
+  "tris": 72086,
+  "lodTris": 15858,
+  "axles": [
+   [0.2968,1.1861,0.296,0.7172,0.121],
+   [0.2968,-1.1167,0.296,0.7172,0.121]
+  ]
+ },
+ "r_montclair": {
+  "url": "assets/models/vehicles/r_montclair.glb",
+  "lod": "assets/models/vehicles/r_montclair_lod.glb",
+  "size": [1.991,1.438,5.09],
+  "tint": "#0c0d10",
+  "family": "lowrider",
+  "tris": 75104,
+  "lodTris": 16522,
+  "axles": [
+   [0.3328,1.3019,0.332,0.7585,0.1275],
+   [0.4068,-1.3347,0.406,0.7586,0.1273]
+  ]
+ },
+ "r_neun": {
+  "url": "assets/models/vehicles/r_neun.glb",
+  "lod": "assets/models/vehicles/r_neun_lod.glb",
+  "size": [1.764,1.28,4.29],
+  "tint": "#101113",
+  "family": "sports",
+  "tris": 67328,
+  "lodTris": 14812,
+  "axles": [
+   [0.3167,1.2241,0.316,0.7097,0.1423],
+   [0.3167,-1.0527,0.316,0.728,0.1446]
+  ]
+ },
+ "r_nomad": {
+  "url": "assets/models/vehicles/r_nomad.glb",
+  "lod": "assets/models/vehicles/r_nomad_lod.glb",
+  "size": [2.006,1.825,4.22],
+  "tint": "#d9541e",
+  "family": "suv",
+  "tris": 65273,
+  "lodTris": 14133,
+  "axles": [
+   [0.44,1.2981,0.4404,0.8081,0.1919],
+   [0.44,-1.1459,0.4404,0.8075,0.1919]
+  ]
+ },
+ "r_patrol": {
+  "url": "assets/models/vehicles/r_patrol.glb",
+  "lod": "assets/models/vehicles/r_patrol_lod.glb",
+  "size": [2.042,1.616,5.222],
+  "tint": "#101216",
+  "family": "police",
+  "tris": 72022,
+  "lodTris": 15844,
+  "axles": [
+   [0.3368,1.3634,0.336,0.8228,0.1209],
+   [0.3368,-1.452,0.336,0.8228,0.1209]
+  ]
+ },
+ "r_pepper": {
+  "url": "assets/models/vehicles/r_pepper.glb",
+  "lod": "assets/models/vehicles/r_pepper_lod.glb",
+  "size": [2.038,1.434,4.373],
+  "tint": "#c81a22",
+  "family": "hatch",
+  "tris": 72064,
+  "lodTris": 15716,
+  "axles": [
+   [0.3208,1.2609,0.32,0.7684,0.1202],
+   [0.3208,-1.4705,0.32,0.7678,0.1202]
+  ]
+ },
+ "r_pico": {
+  "url": "assets/models/vehicles/r_pico.glb",
+  "lod": "assets/models/vehicles/r_pico_lod.glb",
+  "size": [1.954,1.351,4.178],
+  "tint": "#7fae1c",
+  "family": "hatch",
+  "tris": 79016,
+  "lodTris": 17362,
+  "axles": [
+   [0.2967,1.2225,0.296,0.7126,0.1482],
+   [0.2967,-1.4097,0.296,0.7513,0.1482]
+  ]
+ },
+ "r_raijin": {
+  "url": "assets/models/vehicles/r_raijin.glb",
+  "lod": "assets/models/vehicles/r_raijin_lod.glb",
+  "size": [1.883,1.34,4.6],
+  "tint": "#43216b",
+  "family": "sports",
+  "tris": 73563,
+  "lodTris": 16182,
+  "axles": [
+   [0.3208,1.3761,0.32,0.7049,0.1833],
+   [0.3208,-1.2838,0.32,0.7077,0.1833]
+  ]
+ },
+ "r_ronin": {
+  "url": "assets/models/vehicles/r_ronin.glb",
+  "lod": "assets/models/vehicles/r_ronin_lod.glb",
+  "size": [1.773,1.312,4.47],
+  "tint": "#e9e8e3",
+  "family": "coupe",
+  "tris": 76290,
+  "lodTris": 16748,
+  "axles": [
+   [0.3208,1.4382,0.32,0.7254,0.1474],
+   [0.3208,-1.1612,0.32,0.715,0.1473]
+  ]
+ },
+ "r_rosso": {
+  "url": "assets/models/vehicles/r_rosso.glb",
+  "lod": "assets/models/vehicles/r_rosso_lod.glb",
+  "size": [1.91,1.139,4.502],
+  "tint": "#b3121a",
+  "family": "sports",
+  "tris": 72988,
+  "lodTris": 16057,
+  "axles": [
+   [0.3168,1.1623,0.316,0.7329,0.1308],
+   [0.3168,-1.4154,0.316,0.7819,0.1691]
+  ]
+ },
+ "r_senator": {
+  "url": "assets/models/vehicles/r_senator.glb",
+  "lod": "assets/models/vehicles/r_senator_lod.glb",
+  "size": [2.15,1.451,4.913],
+  "tint": "#101113",
+  "family": "luxury",
+  "tris": 80407,
+  "lodTris": 17654,
+  "axles": [
+   [0.3288,1.5588,0.328,0.7966,0.1342],
+   [0.3288,-1.3115,0.328,0.8033,0.1341]
+  ]
+ },
+ "r_serrano": {
+  "url": "assets/models/vehicles/r_serrano.glb",
+  "lod": "assets/models/vehicles/r_serrano_lod.glb",
+  "size": [2.11,1.377,4.926],
+  "tint": "#6b1016",
+  "family": "coupe",
+  "tris": 67526,
+  "lodTris": 14854,
+  "axles": [
+   [0.3488,1.5568,0.348,0.7988,0.1507],
+   [0.3648,-1.387,0.364,0.7893,0.1615]
+  ]
+ },
+ "r_skyliner": {
+  "url": "assets/models/vehicles/r_skyliner.glb",
+  "lod": "assets/models/vehicles/r_skyliner_lod.glb",
+  "size": [2.058,1.425,5.2],
+  "tint": "#7fb7c4",
+  "family": "convertible",
+  "tris": 76724,
+  "lodTris": 16872,
+  "axles": [
+   [0.3567,1.7337,0.356,0.7987,0.1325],
+   [0.3567,-1.3296,0.356,0.7987,0.1325]
+  ]
+ },
+ "r_sovereign": {
+  "url": "assets/models/vehicles/r_sovereign.glb",
+  "lod": "assets/models/vehicles/r_sovereign_lod.glb",
+  "size": [2.24,1.607,5.579],
+  "tint": "#16181d",
+  "family": "luxury",
+  "tris": 72500,
+  "lodTris": 15944,
+  "axles": [
+   [0.3887,1.825,0.388,0.8477,0.1464],
+   [0.4007,-1.5512,0.4,0.8454,0.1464]
+  ]
+ },
+ "r_summit": {
+  "url": "assets/models/vehicles/r_summit.glb",
+  "lod": "assets/models/vehicles/r_summit_lod.glb",
+  "size": [2.042,1.81,4.893],
+  "tint": "#101113",
+  "family": "suv",
+  "tris": 76184,
+  "lodTris": 16760,
+  "axles": [
+   [0.4088,1.6052,0.408,0.7982,0.1637],
+   [0.4128,-1.3637,0.412,0.7856,0.1637]
+  ]
+ },
+ "r_tempesta": {
+  "url": "assets/models/vehicles/r_tempesta.glb",
+  "lod": "assets/models/vehicles/r_tempesta_lod.glb",
+  "size": [2.308,1.125,4.87],
+  "tint": "#e8b500",
+  "family": "sports",
+  "tris": 69799,
+  "lodTris": 15353,
+  "axles": [
+   [0.3367,1.2411,0.336,0.8877,0.1651],
+   [0.3647,-1.5645,0.364,0.8944,0.1875]
+  ]
+ },
+ "r_vandal": {
+  "url": "assets/models/vehicles/r_vandal.glb",
+  "lod": "assets/models/vehicles/r_vandal_lod.glb",
+  "size": [1.989,1.418,5.02],
+  "tint": "#d8451b",
+  "family": "muscle",
+  "tris": 59648,
+  "lodTris": 13121,
+  "axles": [
+   [0.3528,1.5842,0.352,0.7675,0.1873],
+   [0.3528,-1.4606,0.352,0.7675,0.1873]
+  ]
+ },
+ "r_vento": {
+  "url": "assets/models/vehicles/r_vento.glb",
+  "lod": "assets/models/vehicles/r_vento_lod.glb",
+  "size": [2.216,1.136,4.377],
+  "tint": "#e9e8e3",
+  "family": "sports",
+  "tris": 68836,
+  "lodTris": 15143,
+  "axles": [
+   [0.3167,1.1164,0.316,0.804,0.1258],
+   [0.3167,-1.4285,0.316,0.8097,0.1258]
+  ]
+ },
+ "r_vireo": {
+  "url": "assets/models/vehicles/r_vireo.glb",
+  "lod": "assets/models/vehicles/r_vireo_lod.glb",
+  "size": [1.952,1.475,4.23],
+  "tint": "#9aa0a6",
+  "family": "compact",
+  "tris": 70567,
+  "lodTris": 15481,
+  "axles": [
+   [0.2847,1.3281,0.284,0.7226,0.0979],
+   [0.2847,-1.2051,0.284,0.7226,0.0979]
+  ]
+ },
+ "r_zenith": {
+  "url": "assets/models/vehicles/r_zenith.glb",
+  "lod": "assets/models/vehicles/r_zenith_lod.glb",
+  "size": [2.24,1.121,4.289],
+  "tint": "#0f3f8f",
+  "family": "sports",
+  "tris": 63357,
+  "lodTris": 13916,
+  "axles": [
+   [0.3327,1.2402,0.332,0.7928,0.1492],
+   [0.3527,-1.3859,0.352,0.8018,0.1708]
   ]
  },
  "sedan": {
-  "url": "assets/models/vehicles/sedan.glb",
-  "lod": "assets/models/vehicles/sedan_lod.glb",
-  "size": [2.062,1.465,4.86],
-  "tint": null,
-  "family": null,
-  "tris": 37228,
-  "lodTris": 8183,
+  "url": "assets/models/vehicles/r_consul.glb",
+  "lod": "assets/models/vehicles/r_consul_lod.glb",
+  "size": [2.017,1.464,5.12],
+  "tint": "#1f3a2c",
+  "family": "luxury",
+  "tris": 76877,
+  "lodTris": 16910,
   "axles": [
-   [0.3405,1.4458,0.34,0.7825,0.1255],
-   [0.3405,-1.398,0.34,0.7825,0.1255]
+   [0.3407,1.6964,0.34,0.7447,0.1325],
+   [0.3407,-1.3763,0.34,0.7447,0.1325]
   ]
  },
  "suv": {
-  "url": "assets/models/vehicles/suv.glb",
-  "lod": "assets/models/vehicles/suv_lod.glb",
-  "size": [2.106,1.765,4.874],
-  "tint": null,
-  "family": null,
-  "tris": 38934,
-  "lodTris": 8561,
+  "url": "assets/models/vehicles/r_summit.glb",
+  "lod": "assets/models/vehicles/r_summit_lod.glb",
+  "size": [2.042,1.81,4.893],
+  "tint": "#101113",
+  "family": "suv",
+  "tris": 76184,
+  "lodTris": 16760,
   "axles": [
-   [0.3705,1.5034,0.37,0.7975,0.1358],
-   [0.3705,-1.455,0.37,0.7975,0.1358]
+   [0.4088,1.6052,0.408,0.7982,0.1637],
+   [0.4128,-1.3637,0.412,0.7856,0.1637]
   ]
  },
  "taxi": {
-  "url": "assets/models/vehicles/taxi.glb",
-  "lod": "assets/models/vehicles/taxi_lod.glb",
-  "size": [2.062,1.68,4.86],
+  "url": "assets/models/vehicles/r_cab.glb",
+  "lod": "assets/models/vehicles/r_cab_lod.glb",
+  "size": [2.042,1.682,5.091],
   "tint": "#f2b705",
-  "family": null,
-  "tris": 42452,
-  "lodTris": 9334,
+  "family": "taxi",
+  "tris": 66854,
+  "lodTris": 14707,
   "axles": [
-   [0.3405,1.4458,0.34,0.7825,0.1255],
-   [0.3405,-1.398,0.34,0.7825,0.1255]
+   [0.3368,1.429,0.336,0.8228,0.1209],
+   [0.3368,-1.3864,0.336,0.8228,0.1209]
   ]
  },
  "van": {
@@ -2834,108 +1001,238 @@ export const VEH_GLB={
    [0.3605,-1.5902,0.36,0.8288,0.123]
   ]
  },
- "b_cruiser_0": {
-  "url": "assets/models/bikes/cruiser_0.glb",
-  "lod": "assets/models/bikes/cruiser_0_lod.glb",
-  "size": [0.947,1.696,2.367],
-  "tint": "#0a0a0b",
-  "family": "motorbike",
-  "tris": 23024,
-  "lodTris": 5064,
+ "p_ace": {
+  "url": "assets/models/bikes/p_ace.glb",
+  "lod": "assets/models/bikes/p_ace_lod.glb",
+  "size": [0.696,1.033,2.05],
+  "tint": "#2e4636",
+  "family": "bikepark",
+  "tris": 32604,
+  "lodTris": 7165,
   "axles": [
-   [0.33,0.8534,0.33,0.03,0.03],
-   [0.33,-0.7966,0.33,0.0425,0.0425]
+   [0.3433,0.6903,0.3347,0.0613,0.0613],
+   [0.3439,-0.6803,0.3447,0.0654,0.065]
   ]
  },
- "b_cruiser_1": {
-  "url": "assets/models/bikes/cruiser_1.glb",
-  "lod": "assets/models/bikes/cruiser_1_lod.glb",
-  "size": [0.947,1.696,2.367],
-  "tint": "#660c14",
-  "family": "motorbike",
-  "tris": 23024,
-  "lodTris": 5064,
+ "p_fortytwo": {
+  "url": "assets/models/bikes/p_fortytwo.glb",
+  "lod": "assets/models/bikes/p_fortytwo_lod.glb",
+  "size": [0.614,1.035,2.245],
+  "tint": "#4a4f34",
+  "family": "bikepark",
+  "tris": 44372,
+  "lodTris": 9724,
   "axles": [
-   [0.33,0.8534,0.33,0.03,0.03],
-   [0.33,-0.7966,0.33,0.0425,0.0425]
+   [0.3349,0.7877,0.3349,0.0359,0.0321],
+   [0.3349,-0.6781,0.3349,0.0475,0.0426]
   ]
  },
- "b_scooter_0": {
-  "url": "assets/models/bikes/scooter_0.glb",
-  "lod": "assets/models/bikes/scooter_0_lod.glb",
-  "size": [0.662,1.763,1.76],
-  "tint": "#8cd8cc",
-  "family": "motorbike",
-  "tris": 16652,
-  "lodTris": 3663,
+ "p_highway": {
+  "url": "assets/models/bikes/p_highway.glb",
+  "lod": "assets/models/bikes/p_highway_lod.glb",
+  "size": [0.948,1.469,2.43],
+  "tint": "#101114",
+  "family": "bikepark",
+  "tris": 46444,
+  "lodTris": 10170,
   "axles": [
-   [0.21,0.67,0.21,0.0275,0.0275],
-   [0.21,-0.63,0.21,0.03,0.03]
+   [0.3301,0.8849,0.3301,0.0465,0.0372],
+   [0.335,-0.7259,0.3301,0.0514,0.0385]
   ]
  },
- "b_scooter_1": {
-  "url": "assets/models/bikes/scooter_1.glb",
-  "lod": "assets/models/bikes/scooter_1_lod.glb",
-  "size": [0.662,1.763,1.76],
-  "tint": "#f299a5",
-  "family": "motorbike",
-  "tris": 16652,
-  "lodTris": 3663,
+ "p_moto": {
+  "url": "assets/models/bikes/p_moto.glb",
+  "lod": "assets/models/bikes/p_moto_lod.glb",
+  "size": [0.775,1.213,2.18],
+  "tint": "#c2182b",
+  "family": "bikepark",
+  "tris": 39777,
+  "lodTris": 9418,
   "axles": [
-   [0.21,0.67,0.21,0.0275,0.0275],
-   [0.21,-0.63,0.21,0.03,0.03]
+   [0.3405,0.7517,0.3383,0.0301,0.025],
+   [0.3379,-0.7461,0.3439,0.0358,0.0339]
   ]
  },
- "b_scooter_2": {
-  "url": "assets/models/bikes/scooter_2.glb",
-  "lod": "assets/models/bikes/scooter_2_lod.glb",
-  "size": [0.662,1.763,1.76],
-  "tint": "#f2e5bf",
-  "family": "motorbike",
-  "tris": 16652,
-  "lodTris": 3663,
+ "p_nero": {
+  "url": "assets/models/bikes/p_nero.glb",
+  "lod": "assets/models/bikes/p_nero_lod.glb",
+  "size": [1.065,1.276,2.272],
+  "tint": "#0f1013",
+  "family": "bikepark",
+  "tris": 45631,
+  "lodTris": 9873,
   "axles": [
-   [0.21,0.67,0.21,0.0275,0.0275],
-   [0.21,-0.63,0.21,0.03,0.03]
+   [0.2913,0.845,0.291,0.0336,0.0336],
+   [0.3236,-0.7617,0.3226,0.053,0.0529]
   ]
  },
- "b_sport_0": {
-  "url": "assets/models/bikes/sport_0.glb",
-  "lod": "assets/models/bikes/sport_0_lod.glb",
-  "size": [0.766,1.696,2.04],
-  "tint": "#bf0c0c",
-  "family": "motorbike",
-  "tris": 25264,
-  "lodTris": 5557,
+ "p_piccola": {
+  "url": "assets/models/bikes/p_piccola.glb",
+  "lod": "assets/models/bikes/p_piccola_lod.glb",
+  "size": [0.712,1.111,1.769],
+  "tint": "#7fc0b2",
+  "family": "bikepark",
+  "tris": 32305,
+  "lodTris": 7101,
   "axles": [
-   [0.31,0.71,0.31,0.03,0.03],
-   [0.31,-0.71,0.31,0.045,0.045]
+   [0.2232,0.6615,0.2229,0.0339,0.0329],
+   [0.2233,-0.5601,0.2229,0.0323,0.0305]
   ]
  },
- "b_sport_1": {
-  "url": "assets/models/bikes/sport_1.glb",
-  "lod": "assets/models/bikes/sport_1_lod.glb",
-  "size": [0.766,1.696,2.04],
-  "tint": "#0c3fbf",
-  "family": "motorbike",
-  "tris": 25264,
-  "lodTris": 5557,
+ "p_quad": {
+  "url": "assets/models/bikes/p_quad.glb",
+  "lod": "assets/models/bikes/p_quad_lod.glb",
+  "size": [1.171,1.087,1.846],
+  "tint": "#1f3f7a",
+  "family": "bikepark",
+  "tris": 42080,
+  "lodTris": 10225,
   "axles": [
-   [0.31,0.71,0.31,0.03,0.03],
-   [0.31,-0.71,0.31,0.045,0.045]
+   [0.295,0.629,0.2941,0.449,0.1118],
+   [0.303,-0.6312,0.2919,0.4364,0.1491]
   ]
  },
- "b_sport_2": {
-  "url": "assets/models/bikes/sport_2.glb",
-  "lod": "assets/models/bikes/sport_2_lod.glb",
-  "size": [0.766,1.696,2.04],
-  "tint": "#f28c0c",
-  "family": "motorbike",
-  "tris": 25264,
-  "lodTris": 5557,
+ "p_strada": {
+  "url": "assets/models/bikes/p_strada.glb",
+  "lod": "assets/models/bikes/p_strada_lod.glb",
+  "size": [0.825,1.119,2.069],
+  "tint": "#a3121a",
+  "family": "bikepark",
+  "tris": 47960,
+  "lodTris": 10354,
   "axles": [
-   [0.31,0.71,0.31,0.03,0.03],
-   [0.31,-0.71,0.31,0.045,0.045]
+   [0.2914,0.743,0.2915,0.0316,0.0279],
+   [0.3108,-0.7072,0.3106,0.0453,0.044]
+  ]
+ },
+ "p_tundra": {
+  "url": "assets/models/bikes/p_tundra.glb",
+  "lod": "assets/models/bikes/p_tundra_lod.glb",
+  "size": [0.786,1.368,2.17],
+  "tint": "#d9d6c8",
+  "family": "bikepark",
+  "tris": 58464,
+  "lodTris": 12635,
+  "axles": [
+   [0.3426,0.7433,0.3416,0.0251,0.024],
+   [0.3407,-0.685,0.3397,0.0279,0.0275]
+  ]
+ },
+ "r_ace": {
+  "url": "assets/models/bikes/r_ace.glb",
+  "lod": "assets/models/bikes/r_ace_lod.glb",
+  "size": [0.729,1.655,2.05],
+  "tint": "#2e4636",
+  "family": "motorbike",
+  "tris": 35972,
+  "lodTris": 7906,
+  "axles": [
+   [0.3433,0.6903,0.3347,0.0532,0.0532],
+   [0.3439,-0.6803,0.3447,0.0572,0.057]
+  ]
+ },
+ "r_fortytwo": {
+  "url": "assets/models/bikes/r_fortytwo.glb",
+  "lod": "assets/models/bikes/r_fortytwo_lod.glb",
+  "size": [0.737,1.765,2.245],
+  "tint": "#4a4f34",
+  "family": "motorbike",
+  "tris": 47740,
+  "lodTris": 10465,
+  "axles": [
+   [0.3349,0.7877,0.3349,0.0359,0.0321],
+   [0.3349,-0.6781,0.3349,0.0475,0.0426]
+  ]
+ },
+ "r_highway": {
+  "url": "assets/models/bikes/r_highway.glb",
+  "lod": "assets/models/bikes/r_highway_lod.glb",
+  "size": [0.948,1.729,2.43],
+  "tint": "#101114",
+  "family": "motorbike",
+  "tris": 49812,
+  "lodTris": 10911,
+  "axles": [
+   [0.3301,0.8849,0.3301,0.0465,0.0372],
+   [0.335,-0.7259,0.3301,0.0514,0.0385]
+  ]
+ },
+ "r_moto": {
+  "url": "assets/models/bikes/r_moto.glb",
+  "lod": "assets/models/bikes/r_moto_lod.glb",
+  "size": [0.815,1.905,2.18],
+  "tint": "#c2182b",
+  "family": "motorbike",
+  "tris": 43145,
+  "lodTris": 9454,
+  "axles": [
+   [0.3405,0.7517,0.3383,0.0302,0.027],
+   [0.3379,-0.7461,0.3439,0.0365,0.0326]
+  ]
+ },
+ "r_nero": {
+  "url": "assets/models/bikes/r_nero.glb",
+  "lod": "assets/models/bikes/r_nero_lod.glb",
+  "size": [1.065,1.596,2.272],
+  "tint": "#0f1013",
+  "family": "motorbike",
+  "tris": 48999,
+  "lodTris": 10615,
+  "axles": [
+   [0.2913,0.845,0.291,0.0336,0.0336],
+   [0.3235,-0.7617,0.3226,0.053,0.0529]
+  ]
+ },
+ "r_piccola": {
+  "url": "assets/models/bikes/r_piccola.glb",
+  "lod": "assets/models/bikes/r_piccola_lod.glb",
+  "size": [0.742,1.804,1.769],
+  "tint": "#7fc0b2",
+  "family": "motorbike",
+  "tris": 35673,
+  "lodTris": 7842,
+  "axles": [
+   [0.2232,0.6615,0.2229,0.0312,0.0204],
+   [0.2233,-0.5601,0.2229,0.0241,0.0236]
+  ]
+ },
+ "r_quad": {
+  "url": "assets/models/bikes/r_quad.glb",
+  "lod": "assets/models/bikes/r_quad_lod.glb",
+  "size": [1.171,1.723,1.846],
+  "tint": "#1f3f7a",
+  "family": "motorbike",
+  "tris": 45448,
+  "lodTris": 10261,
+  "axles": [
+   [0.295,0.629,0.2941,0.449,0.1118],
+   [0.303,-0.6312,0.2919,0.4364,0.1491]
+  ]
+ },
+ "r_strada": {
+  "url": "assets/models/bikes/r_strada.glb",
+  "lod": "assets/models/bikes/r_strada_lod.glb",
+  "size": [0.825,1.656,2.069],
+  "tint": "#a3121a",
+  "family": "motorbike",
+  "tris": 51328,
+  "lodTris": 11095,
+  "axles": [
+   [0.2914,0.743,0.2915,0.0316,0.0279],
+   [0.3108,-0.7072,0.3106,0.0453,0.044]
+  ]
+ },
+ "r_tundra": {
+  "url": "assets/models/bikes/r_tundra.glb",
+  "lod": "assets/models/bikes/r_tundra_lod.glb",
+  "size": [0.831,1.822,2.17],
+  "tint": "#d9d6c8",
+  "family": "motorbike",
+  "tris": 61832,
+  "lodTris": 13376,
+  "axles": [
+   [0.3425,0.7433,0.3416,0.0239,0.0219],
+   [0.3407,-0.685,0.3397,0.0273,0.0247]
   ]
  }
 };

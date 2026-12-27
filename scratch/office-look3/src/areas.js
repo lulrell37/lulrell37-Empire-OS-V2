@@ -79,6 +79,12 @@ export function areaNear(x,z,cur=null){let best='city',D=1e9;for(const id of ARE
 export function areasRound(x,z,cur,r){if(APART.has(cur))return [cur];const o=[cur];for(const id of AREA_IDS)if(id!==cur&&!APART.has(id)&&boxDist(id,x,z)<(DRAWN.has(id)?r*1.25:r))o.push(id);return o;}
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
+  // the places built on the empty land (2026-12-27): without these no way was found to any of them
+  {area:'city',to:'alder',x:194,z:0,go:[192.4,1.4],label:'⇢ ALDER HEIGHTS'},{area:'alder',to:'city',x:361.2,z:108,go:[361.2,110],label:'⇠ EMPIRE CITY'},
+  {area:'city',to:'courts',x:194,z:0,go:[192.4,1.4],label:'⇢ LINWOOD COURTS'},{area:'courts',to:'city',x:458.4,z:-44,go:[458.4,-46.2],label:'⇠ EMPIRE CITY'},
+  {area:'city',to:'press',x:-50,z:-194,go:[-50,-192.6],label:'⇡ PRESS ROW'},{area:'press',to:'city',x:-93,z:-311.6,go:[-95.4,-311.6],label:'⇣ EMPIRE CITY'},
+  {area:'city',to:'stadium',x:-196,z:0,go:[-193,0],label:'⇠ EMPIRE STADIUM'},{area:'stadium',to:'city',x:-543,z:17,go:[-546,17],label:'⇢ EMPIRE CITY'},
+  {area:'city',to:'trail',x:-196,z:0,go:[-193,0],label:'⇠ BACKBONE RIDGE'},{area:'trail',to:'city',x:-1138,z:-296,go:[-1141,-296],label:'⇢ EMPIRE CITY'},
   {area:'city',to:'suburbs',x:0,z:94,go:[0,92.6],label:'⇣ THE SUBURBS'},
   {area:'city',to:'suburbs',x:-57,z:94,go:[-57,92.6],label:'⇣ THE SUBURBS'},
   {area:'city',to:'empirewood',x:194,z:0,go:[192.4,1.4],label:'⇢ EMPIRE HILLS'},
