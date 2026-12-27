@@ -3413,6 +3413,909 @@
       ]
     }
   },
+  "es_barber": {
+    "file": "es_barber.glb",
+    "lod": "es_barber_lod.glb",
+    "size": [
+      4.92,
+      8.83,
+      12.788
+    ],
+    "triangles": 19052,
+    "lodTriangles": 4191,
+    "bytes": 2213772,
+    "lodBytes": 449588,
+    "description": "barber shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_board_a": {
+    "file": "es_board_a.glb",
+    "lod": "es_board_a_lod.glb",
+    "size": [
+      4.33,
+      8.655,
+      13.025
+    ],
+    "triangles": 13464,
+    "lodTriangles": 2961,
+    "bytes": 1317980,
+    "lodBytes": 525260,
+    "description": "boarded rowhouse",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_board_b": {
+    "file": "es_board_b.glb",
+    "lod": "es_board_b_lod.glb",
+    "size": [
+      4.34,
+      8.655,
+      13.025
+    ],
+    "triangles": 12818,
+    "lodTriangles": 2819,
+    "bytes": 1237240,
+    "lodBytes": 518184,
+    "description": "boarded rowhouse, painted by the block club",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_board_c": {
+    "file": "es_board_c.glb",
+    "lod": "es_board_c_lod.glb",
+    "size": [
+      5.23,
+      11.927,
+      14.525
+    ],
+    "triangles": 13780,
+    "lodTriangles": 3031,
+    "bytes": 1340932,
+    "lodBytes": 529256,
+    "description": "boarded three-storey rowhouse",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_brick2a": {
+    "file": "es_brick2a.glb",
+    "lod": "es_brick2a_lod.glb",
+    "size": [
+      4.33,
+      8.6,
+      13.025
+    ],
+    "triangles": 18872,
+    "lodTriangles": 4150,
+    "bytes": 1700336,
+    "lodBytes": 640564,
+    "description": "rowhouse, red brick, marble steps",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_brick2b": {
+    "file": "es_brick2b.glb",
+    "lod": "es_brick2b_lod.glb",
+    "size": [
+      4.34,
+      8.6,
+      13.025
+    ],
+    "triangles": 14180,
+    "lodTriangles": 3119,
+    "bytes": 2595112,
+    "lodBytes": 490688,
+    "description": "rowhouse, dark brick, green cornice",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_brick3a": {
+    "file": "es_brick3a.glb",
+    "lod": "es_brick3a_lod.glb",
+    "size": [
+      5.23,
+      11.873,
+      14.525
+    ],
+    "triangles": 27716,
+    "lodTriangles": 6097,
+    "bytes": 2174328,
+    "lodBytes": 741580,
+    "description": "three-storey rowhouse, stone lintels",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_brick3b": {
+    "file": "es_brick3b.glb",
+    "lod": "es_brick3b_lod.glb",
+    "size": [
+      5.24,
+      11.873,
+      14.525
+    ],
+    "triangles": 20100,
+    "lodTriangles": 4421,
+    "bytes": 1700140,
+    "lodBytes": 627808,
+    "description": "three-storey rowhouse, painted gold, hoods",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_brick3c": {
+    "file": "es_brick3c.glb",
+    "lod": "es_brick3c_lod.glb",
+    "size": [
+      5.24,
+      11.873,
+      14.525
+    ],
+    "triangles": 17888,
+    "lodTriangles": 3935,
+    "bytes": 1689584,
+    "lodBytes": 650300,
+    "description": "three-storey rowhouse, bay front",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_carryout": {
+    "file": "es_carryout.glb",
+    "lod": "es_carryout_lod.glb",
+    "size": [
+      6.12,
+      8.83,
+      12.214
+    ],
+    "triangles": 20232,
+    "lodTriangles": 4451,
+    "bytes": 2439600,
+    "lodBytes": 399348,
+    "description": "carryout",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_church": {
+    "file": "es_church.glb",
+    "lod": "es_church_lod.glb",
+    "size": [
+      15.458,
+      19.667,
+      22.963
+    ],
+    "triangles": 53494,
+    "lodTriangles": 11767,
+    "bytes": 2891620,
+    "lodBytes": 980760,
+    "description": "corner church",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_dumpster": {
+    "file": "es_dumpster.glb",
+    "lod": "es_dumpster_lod.glb",
+    "size": [
+      3.348,
+      1.45,
+      1.62
+    ],
+    "triangles": 3760,
+    "lodTriangles": 826,
+    "bytes": 716436,
+    "lodBytes": 75236,
+    "description": "dumpster",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_flats": {
+    "file": "es_flats.glb",
+    "lod": "es_flats_lod.glb",
+    "size": [
+      24.12,
+      10.425,
+      13.774
+    ],
+    "triangles": 45712,
+    "lodTriangles": 10056,
+    "bytes": 2636120,
+    "lodBytes": 914504,
+    "description": "garden apartments",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_form2a": {
+    "file": "es_form2a.glb",
+    "lod": "es_form2a_lod.glb",
+    "size": [
+      4.34,
+      8.6,
+      13.025
+    ],
+    "triangles": 24760,
+    "lodTriangles": 5447,
+    "bytes": 2229280,
+    "lodBytes": 883528,
+    "description": "rowhouse, cast-stone front",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_form2b": {
+    "file": "es_form2b.glb",
+    "lod": "es_form2b_lod.glb",
+    "size": [
+      4.33,
+      8.6,
+      13.025
+    ],
+    "triangles": 26624,
+    "lodTriangles": 5857,
+    "bytes": 2427048,
+    "lodBytes": 956680,
+    "description": "rowhouse, cast-stone front, red awnings",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_garden": {
+    "file": "es_garden.glb",
+    "lod": "es_garden_lod.glb",
+    "size": [
+      12.6,
+      2.79,
+      15.064
+    ],
+    "triangles": 120116,
+    "lodTriangles": 26425,
+    "bytes": 7204272,
+    "lodBytes": 1842696,
+    "description": "community garden",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_ghost_a": {
+    "file": "es_ghost_a.glb",
+    "lod": "es_ghost_a_lod.glb",
+    "size": [
+      8.513,
+      3.815,
+      0.008
+    ],
+    "triangles": 8256,
+    "lodTriangles": 1816,
+    "bytes": 914072,
+    "lodBytes": 128536,
+    "description": "old painted sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_ghost_b": {
+    "file": "es_ghost_b.glb",
+    "lod": "es_ghost_b_lod.glb",
+    "size": [
+      8.5,
+      3.801,
+      0.008
+    ],
+    "triangles": 6020,
+    "lodTriangles": 1324,
+    "bytes": 844776,
+    "lodBytes": 110736,
+    "description": "old painted sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_laundry": {
+    "file": "es_laundry.glb",
+    "lod": "es_laundry_lod.glb",
+    "size": [
+      9.12,
+      5.73,
+      13.194
+    ],
+    "triangles": 19916,
+    "lodTriangles": 4381,
+    "bytes": 1980020,
+    "lodBytes": 420528,
+    "description": "coin laundry",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_market": {
+    "file": "es_market.glb",
+    "lod": "es_market_lod.glb",
+    "size": [
+      9.518,
+      9.03,
+      14.16
+    ],
+    "triangles": 63284,
+    "lodTriangles": 13922,
+    "bytes": 2865484,
+    "lodBytes": 1037344,
+    "description": "corner store with flats over it",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_mattress": {
+    "file": "es_mattress.glb",
+    "lod": "es_mattress_lod.glb",
+    "size": [
+      3.424,
+      1.889,
+      0.887
+    ],
+    "triangles": 10912,
+    "lodTriangles": 2400,
+    "bytes": 597336,
+    "lodBytes": 79540,
+    "description": "dumped mattress",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_metro": {
+    "file": "es_metro.glb",
+    "lod": "es_metro_lod.glb",
+    "size": [
+      4.24,
+      7.09,
+      7.25
+    ],
+    "triangles": 2980,
+    "lodTriangles": 655,
+    "bytes": 995476,
+    "lodBytes": 120976,
+    "description": "metro entrance",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_mural": {
+    "file": "es_mural.glb",
+    "lod": "es_mural_lod.glb",
+    "size": [
+      10.4,
+      5.9,
+      0.041
+    ],
+    "triangles": 3012,
+    "lodTriangles": 661,
+    "bytes": 509228,
+    "lodBytes": 73172,
+    "description": "painted end wall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_paint2a": {
+    "file": "es_paint2a.glb",
+    "lod": "es_paint2a_lod.glb",
+    "size": [
+      4.33,
+      8.6,
+      13.025
+    ],
+    "triangles": 19180,
+    "lodTriangles": 4218,
+    "bytes": 1695788,
+    "lodBytes": 626800,
+    "description": "rowhouse, painted white, black shutters",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_paint2b": {
+    "file": "es_paint2b.glb",
+    "lod": "es_paint2b_lod.glb",
+    "size": [
+      4.34,
+      8.6,
+      13.025
+    ],
+    "triangles": 12536,
+    "lodTriangles": 2756,
+    "bytes": 2002568,
+    "lodBytes": 388868,
+    "description": "rowhouse, painted blue",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_paint2c": {
+    "file": "es_paint2c.glb",
+    "lod": "es_paint2c_lod.glb",
+    "size": [
+      4.33,
+      8.6,
+      13.025
+    ],
+    "triangles": 14180,
+    "lodTriangles": 3118,
+    "bytes": 1291284,
+    "lodBytes": 501816,
+    "description": "rowhouse, painted sage, green awnings",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_pawn": {
+    "file": "es_pawn.glb",
+    "lod": "es_pawn_lod.glb",
+    "size": [
+      6.12,
+      8.83,
+      12.6
+    ],
+    "triangles": 23296,
+    "lodTriangles": 5125,
+    "bytes": 1530612,
+    "lodBytes": 600708,
+    "description": "pawnbroker",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_pole": {
+    "file": "es_pole.glb",
+    "lod": "es_pole_lod.glb",
+    "size": [
+      2.4,
+      9.84,
+      2.477
+    ],
+    "triangles": 3908,
+    "lodTriangles": 858,
+    "bytes": 845672,
+    "lodBytes": 83184,
+    "description": "utility pole",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_porch_a": {
+    "file": "es_porch_a.glb",
+    "lod": "es_porch_a_lod.glb",
+    "size": [
+      5.08,
+      8.6,
+      14.975
+    ],
+    "triangles": 15932,
+    "lodTriangles": 3505,
+    "bytes": 1479496,
+    "lodBytes": 544180,
+    "description": "porch-front rowhouse, iron-spot brick",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_porch_b": {
+    "file": "es_porch_b.glb",
+    "lod": "es_porch_b_lod.glb",
+    "size": [
+      5.03,
+      8.6,
+      14.975
+    ],
+    "triangles": 18584,
+    "lodTriangles": 4087,
+    "bytes": 1607356,
+    "lodBytes": 592948,
+    "description": "porch-front rowhouse, iron posts",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_porch_c": {
+    "file": "es_porch_c.glb",
+    "lod": "es_porch_c_lod.glb",
+    "size": [
+      5.08,
+      8.6,
+      14.975
+    ],
+    "triangles": 15380,
+    "lodTriangles": 3383,
+    "bytes": 1458376,
+    "lodBytes": 542800,
+    "description": "porch-front rowhouse, painted plum",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_rec": {
+    "file": "es_rec.glb",
+    "lod": "es_rec_lod.glb",
+    "size": [
+      26.2,
+      9.78,
+      30.186
+    ],
+    "triangles": 51780,
+    "lodTriangles": 11390,
+    "bytes": 2477188,
+    "lodBytes": 890132,
+    "description": "recreation centre with its gym",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_sale": {
+    "file": "es_sale.glb",
+    "lod": "es_sale_lod.glb",
+    "size": [
+      1.05,
+      1.865,
+      0.205
+    ],
+    "triangles": 5828,
+    "lodTriangles": 1282,
+    "bytes": 275396,
+    "lodBytes": 61500,
+    "description": "for sale sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_school": {
+    "file": "es_school.glb",
+    "lod": "es_school_lod.glb",
+    "size": [
+      34.24,
+      13.25,
+      19.6
+    ],
+    "triangles": 86604,
+    "lodTriangles": 19052,
+    "bytes": 5129816,
+    "lodBytes": 1382732,
+    "description": "old public school",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_shelter": {
+    "file": "es_shelter.glb",
+    "lod": "es_shelter_lod.glb",
+    "size": [
+      3.9,
+      2.64,
+      1.762
+    ],
+    "triangles": 1656,
+    "lodTriangles": 363,
+    "bytes": 695584,
+    "lodBytes": 67904,
+    "description": "bus shelter",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_shoes": {
+    "file": "es_shoes.glb",
+    "lod": "es_shoes_lod.glb",
+    "size": [
+      0.294,
+      0.703,
+      0.321
+    ],
+    "triangles": 8008,
+    "lodTriangles": 1760,
+    "bytes": 141320,
+    "lodBytes": 46036,
+    "description": "shoes over the wire",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_sofa": {
+    "file": "es_sofa.glb",
+    "lod": "es_sofa_lod.glb",
+    "size": [
+      2.04,
+      0.859,
+      1.499
+    ],
+    "triangles": 19440,
+    "lodTriangles": 4276,
+    "bytes": 1051392,
+    "lodBytes": 152072,
+    "description": "dumped couch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_stoop": {
+    "file": "es_stoop.glb",
+    "lod": "es_stoop_lod.glb",
+    "size": [
+      2.073,
+      0.983,
+      1.555
+    ],
+    "triangles": 5824,
+    "lodTriangles": 1281,
+    "bytes": 917572,
+    "lodBytes": 125768,
+    "description": "chairs, cooler and dominoes",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_yard_a": {
+    "file": "es_yard_a.glb",
+    "lod": "es_yard_a_lod.glb",
+    "size": [
+      4.295,
+      1.855,
+      7.446
+    ],
+    "triangles": 7828,
+    "lodTriangles": 1722,
+    "bytes": 1703404,
+    "lodBytes": 219056,
+    "description": "back yard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_yard_b": {
+    "file": "es_yard_b.glb",
+    "lod": "es_yard_b_lod.glb",
+    "size": [
+      4.32,
+      2.11,
+      7.062
+    ],
+    "triangles": 15492,
+    "lodTriangles": 3408,
+    "bytes": 2226468,
+    "lodBytes": 313988,
+    "description": "back yard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_yard_c": {
+    "file": "es_yard_c.glb",
+    "lod": "es_yard_c_lod.glb",
+    "size": [
+      4.48,
+      1.79,
+      6.55
+    ],
+    "triangles": 1918,
+    "lodTriangles": 421,
+    "bytes": 1965920,
+    "lodBytes": 188388,
+    "description": "back yard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_yard_d": {
+    "file": "es_yard_d.glb",
+    "lod": "es_yard_d_lod.glb",
+    "size": [
+      4.295,
+      2.314,
+      7.446
+    ],
+    "triangles": 15860,
+    "lodTriangles": 3488,
+    "bytes": 2034788,
+    "lodBytes": 302712,
+    "description": "back yard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "es_yard_e": {
+    "file": "es_yard_e.glb",
+    "lod": "es_yard_e_lod.glb",
+    "size": [
+      4.295,
+      1.855,
+      6.505
+    ],
+    "triangles": 8280,
+    "lodTriangles": 1821,
+    "bytes": 2325480,
+    "lodBytes": 265280,
+    "description": "back yard",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "factory": {
     "file": "factory.glb",
     "lod": "factory_lod.glb",
@@ -3426,6 +4329,69 @@
     "bytes": 6591164,
     "lodBytes": 1802952,
     "description": "factory: Empire Works",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fb_ball": {
+    "file": "fb_ball.glb",
+    "lod": "fb_ball_lod.glb",
+    "size": [
+      0.28,
+      0.172,
+      0.17
+    ],
+    "triangles": 1212,
+    "lodTriangles": 266,
+    "bytes": 117724,
+    "lodBytes": 19160,
+    "description": "a football",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fb_helmet": {
+    "file": "fb_helmet.glb",
+    "lod": "fb_helmet_lod.glb",
+    "size": [
+      0.245,
+      0.249,
+      0.331
+    ],
+    "triangles": 2168,
+    "lodTriangles": 476,
+    "bytes": 85968,
+    "lodBytes": 25392,
+    "description": "a helmet",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fb_pads": {
+    "file": "fb_pads.glb",
+    "lod": "fb_pads_lod.glb",
+    "size": [
+      0.596,
+      0.153,
+      0.29
+    ],
+    "triangles": 576,
+    "lodTriangles": 126,
+    "bytes": 27208,
+    "lodBytes": 8244,
+    "description": "shoulder pads",
     "anchors": {
       "origin": [
         0,
@@ -3494,6 +4460,531 @@
         0.16,
         0.03,
         -0.3905
+      ]
+    }
+  },
+  "fs_arch_block": {
+    "file": "fs_arch_block.glb",
+    "lod": "fs_arch_block_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 7468,
+    "lodTriangles": 1641,
+    "bytes": 1854052,
+    "lodBytes": 285736,
+    "description": "the way in: BLOCK PARTY",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_blossom": {
+    "file": "fs_arch_blossom.glb",
+    "lod": "fs_arch_blossom_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 8908,
+    "lodTriangles": 1959,
+    "bytes": 2266988,
+    "lodBytes": 238324,
+    "description": "the way in: BLOSSOM WEEK",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_crab": {
+    "file": "fs_arch_crab.glb",
+    "lod": "fs_arch_crab_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 7504,
+    "lodTriangles": 1650,
+    "bytes": 2189356,
+    "lodBytes": 219724,
+    "description": "the way in: CRAB FEAST",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_harvest": {
+    "file": "fs_arch_harvest.glb",
+    "lod": "fs_arch_harvest_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 6808,
+    "lodTriangles": 1496,
+    "bytes": 1848072,
+    "lodBytes": 290676,
+    "description": "the way in: HARVEST FAIR",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_lantern": {
+    "file": "fs_arch_lantern.glb",
+    "lod": "fs_arch_lantern_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 5920,
+    "lodTriangles": 1302,
+    "bytes": 2245584,
+    "lodBytes": 224476,
+    "description": "the way in: LANTERN NIGHT",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_taste": {
+    "file": "fs_arch_taste.glb",
+    "lod": "fs_arch_taste_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 7256,
+    "lodTriangles": 1596,
+    "bytes": 2275604,
+    "lodBytes": 232124,
+    "description": "the way in: TASTE OF THE CITY",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_arch_winter": {
+    "file": "fs_arch_winter.glb",
+    "lod": "fs_arch_winter_lod.glb",
+    "size": [
+      7.28,
+      4.618,
+      0.62
+    ],
+    "triangles": 5924,
+    "lodTriangles": 1302,
+    "bytes": 2032800,
+    "lodBytes": 190084,
+    "description": "the way in: WINTER MARKET",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_corn": {
+    "file": "fs_corn.glb",
+    "lod": "fs_corn_lod.glb",
+    "size": [
+      4.068,
+      3.027,
+      1.253
+    ],
+    "triangles": 8336,
+    "lodTriangles": 1772,
+    "bytes": 420404,
+    "lodBytes": 125208,
+    "description": "a wall of corn",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_crabs": {
+    "file": "fs_crabs.glb",
+    "lod": "fs_crabs_lod.glb",
+    "size": [
+      4.821,
+      1.098,
+      1.849
+    ],
+    "triangles": 55188,
+    "lodTriangles": 12141,
+    "bytes": 3365496,
+    "lodBytes": 892416,
+    "description": "a crab feast table",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_hut_bake": {
+    "file": "fs_hut_bake.glb",
+    "lod": "fs_hut_bake_lod.glb",
+    "size": [
+      4.044,
+      2.745,
+      3.073
+    ],
+    "triangles": 60540,
+    "lodTriangles": 13318,
+    "bytes": 3193548,
+    "lodBytes": 1103068,
+    "description": "a wooden market hut",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_hut_cocoa": {
+    "file": "fs_hut_cocoa.glb",
+    "lod": "fs_hut_cocoa_lod.glb",
+    "size": [
+      4.043,
+      2.744,
+      3.073
+    ],
+    "triangles": 56522,
+    "lodTriangles": 12434,
+    "bytes": 3013944,
+    "lodBytes": 1057228,
+    "description": "a wooden market hut",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_hut_toys": {
+    "file": "fs_hut_toys.glb",
+    "lod": "fs_hut_toys_lod.glb",
+    "size": [
+      4.044,
+      2.744,
+      3.072
+    ],
+    "triangles": 64852,
+    "lodTriangles": 14267,
+    "bytes": 3178448,
+    "lodBytes": 1133720,
+    "description": "a wooden market hut",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_hut_wool": {
+    "file": "fs_hut_wool.glb",
+    "lod": "fs_hut_wool_lod.glb",
+    "size": [
+      4.043,
+      2.745,
+      3.072
+    ],
+    "triangles": 50480,
+    "lodTriangles": 11105,
+    "bytes": 3001804,
+    "lodBytes": 1128204,
+    "description": "a wooden market hut",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_lantern": {
+    "file": "fs_lantern.glb",
+    "lod": "fs_lantern_lod.glb",
+    "size": [
+      8.743,
+      4.2,
+      0.721
+    ],
+    "triangles": 17308,
+    "lodTriangles": 3807,
+    "bytes": 1275156,
+    "lodBytes": 211364,
+    "description": "a string of lanterns",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_patch": {
+    "file": "fs_patch.glb",
+    "lod": "fs_patch_lod.glb",
+    "size": [
+      7.052,
+      2.067,
+      4.742
+    ],
+    "triangles": 82102,
+    "lodTriangles": 18061,
+    "bytes": 4232212,
+    "lodBytes": 1321528,
+    "description": "the pumpkin patch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_pit": {
+    "file": "fs_pit.glb",
+    "lod": "fs_pit_lod.glb",
+    "size": [
+      4.3,
+      1.87,
+      1.38
+    ],
+    "triangles": 30146,
+    "lodTriangles": 6631,
+    "bytes": 1538232,
+    "lodBytes": 349332,
+    "description": "the pit",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_rink": {
+    "file": "fs_rink.glb",
+    "lod": "fs_rink_lod.glb",
+    "size": [
+      15.368,
+      5.31,
+      10.978
+    ],
+    "triangles": 26550,
+    "lodTriangles": 5840,
+    "bytes": 2422584,
+    "lodBytes": 536624,
+    "description": "the skating rink",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_stage": {
+    "file": "fs_stage.glb",
+    "lod": "fs_stage_lod.glb",
+    "size": [
+      9.419,
+      5.67,
+      7.039
+    ],
+    "triangles": 17202,
+    "lodTriangles": 3784,
+    "bytes": 2375740,
+    "lodBytes": 426408,
+    "description": "a street stage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_string": {
+    "file": "fs_string.glb",
+    "lod": "fs_string_lod.glb",
+    "size": [
+      8.743,
+      4.2,
+      0.721
+    ],
+    "triangles": 11600,
+    "lodTriangles": 2552,
+    "bytes": 1138280,
+    "lodBytes": 171392,
+    "description": "a string of bulbs",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tent_blue": {
+    "file": "fs_tent_blue.glb",
+    "lod": "fs_tent_blue_lod.glb",
+    "size": [
+      3.24,
+      3.13,
+      3.124
+    ],
+    "triangles": 10452,
+    "lodTriangles": 2298,
+    "bytes": 996008,
+    "lodBytes": 470068,
+    "description": "a street food tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tent_farm": {
+    "file": "fs_tent_farm.glb",
+    "lod": "fs_tent_farm_lod.glb",
+    "size": [
+      3.24,
+      3.13,
+      3.124
+    ],
+    "triangles": 35376,
+    "lodTriangles": 7782,
+    "bytes": 2103988,
+    "lodBytes": 448452,
+    "description": "a street food tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tent_fire": {
+    "file": "fs_tent_fire.glb",
+    "lod": "fs_tent_fire_lod.glb",
+    "size": [
+      3.24,
+      3.13,
+      3.124
+    ],
+    "triangles": 10396,
+    "lodTriangles": 2287,
+    "bytes": 955652,
+    "lodBytes": 434896,
+    "description": "a street food tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tent_gold": {
+    "file": "fs_tent_gold.glb",
+    "lod": "fs_tent_gold_lod.glb",
+    "size": [
+      3.24,
+      3.13,
+      3.124
+    ],
+    "triangles": 12732,
+    "lodTriangles": 2801,
+    "bytes": 970548,
+    "lodBytes": 432700,
+    "description": "a street food tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tent_pies": {
+    "file": "fs_tent_pies.glb",
+    "lod": "fs_tent_pies_lod.glb",
+    "size": [
+      3.24,
+      3.13,
+      3.124
+    ],
+    "triangles": 12248,
+    "lodTriangles": 2694,
+    "bytes": 2162068,
+    "lodBytes": 369660,
+    "description": "a street food tent",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "fs_tree": {
+    "file": "fs_tree.glb",
+    "lod": "fs_tree_lod.glb",
+    "size": [
+      4.683,
+      9.764,
+      4.655
+    ],
+    "triangles": 470520,
+    "lodTriangles": 103514,
+    "bytes": 27200736,
+    "lodBytes": 6761628,
+    "description": "the market tree",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
       ]
     }
   },
@@ -5373,6 +6864,279 @@
     "bytes": 1822828,
     "lodBytes": 387244,
     "description": "aircraft hangar",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_bins": {
+    "file": "hc_bins.glb",
+    "lod": "hc_bins_lod.glb",
+    "size": [
+      6.2,
+      1.98,
+      4.3
+    ],
+    "triangles": 4728,
+    "lodTriangles": 1040,
+    "bytes": 1122052,
+    "lodBytes": 134560,
+    "description": "the bins",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_block": {
+    "file": "hc_block.glb",
+    "lod": "hc_block_lod.glb",
+    "size": [
+      21.6,
+      10.755,
+      12.57
+    ],
+    "triangles": 101592,
+    "lodTriangles": 22350,
+    "bytes": 5812292,
+    "lodBytes": 1800564,
+    "description": "the flats at the head of the court",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_boiler": {
+    "file": "hc_boiler.glb",
+    "lod": "hc_boiler_lod.glb",
+    "size": [
+      11.22,
+      23.0,
+      12.93
+    ],
+    "triangles": 19208,
+    "lodTriangles": 4225,
+    "bytes": 2185340,
+    "lodBytes": 455080,
+    "description": "the old boiler house and its stack",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_center": {
+    "file": "hc_center.glb",
+    "lod": "hc_center_lod.glb",
+    "size": [
+      26.14,
+      7.165,
+      15.58
+    ],
+    "triangles": 30116,
+    "lodTriangles": 6625,
+    "bytes": 1600224,
+    "lodBytes": 587340,
+    "description": "the community centre and laundry",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_line_a": {
+    "file": "hc_line_a.glb",
+    "lod": "hc_line_a_lod.glb",
+    "size": [
+      7.09,
+      2.15,
+      1.5
+    ],
+    "triangles": 5488,
+    "lodTriangles": 1206,
+    "bytes": 1887632,
+    "lodBytes": 183748,
+    "description": "washing lines",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_line_b": {
+    "file": "hc_line_b.glb",
+    "lod": "hc_line_b_lod.glb",
+    "size": [
+      7.09,
+      2.15,
+      1.5
+    ],
+    "triangles": 6128,
+    "lodTriangles": 1348,
+    "bytes": 1891452,
+    "lodBytes": 191356,
+    "description": "washing lines",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_mail": {
+    "file": "hc_mail.glb",
+    "lod": "hc_mail_lod.glb",
+    "size": [
+      3.6,
+      1.605,
+      1.3
+    ],
+    "triangles": 5372,
+    "lodTriangles": 1180,
+    "bytes": 789840,
+    "lodBytes": 117484,
+    "description": "mailboxes",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_pylon": {
+    "file": "hc_pylon.glb",
+    "lod": "hc_pylon_lod.glb",
+    "size": [
+      4.4,
+      8.55,
+      1.731
+    ],
+    "triangles": 27696,
+    "lodTriangles": 6093,
+    "bytes": 1468784,
+    "lodBytes": 277188,
+    "description": "the plaza's sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_row_a": {
+    "file": "hc_row_a.glb",
+    "lod": "hc_row_a_lod.glb",
+    "size": [
+      22.98,
+      7.275,
+      10.95
+    ],
+    "triangles": 72760,
+    "lodTriangles": 16006,
+    "bytes": 4065680,
+    "lodBytes": 1387148,
+    "description": "a row of homes on the court",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_row_b": {
+    "file": "hc_row_b.glb",
+    "lod": "hc_row_b_lod.glb",
+    "size": [
+      23.4,
+      7.275,
+      10.95
+    ],
+    "triangles": 74952,
+    "lodTriangles": 16488,
+    "bytes": 4134688,
+    "lodBytes": 1374596,
+    "description": "a row of homes on the court",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_row_c": {
+    "file": "hc_row_c.glb",
+    "lod": "hc_row_c_lod.glb",
+    "size": [
+      17.49,
+      7.275,
+      10.95
+    ],
+    "triangles": 64934,
+    "lodTriangles": 14284,
+    "bytes": 3696496,
+    "lodBytes": 1270940,
+    "description": "a row of homes on the court",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_sign": {
+    "file": "hc_sign.glb",
+    "lod": "hc_sign_lod.glb",
+    "size": [
+      4.94,
+      2.22,
+      1.37
+    ],
+    "triangles": 12516,
+    "lodTriangles": 2752,
+    "bytes": 1974744,
+    "lodBytes": 306784,
+    "description": "the sign at the gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "hc_strip": {
+    "file": "hc_strip.glb",
+    "lod": "hc_strip_lod.glb",
+    "size": [
+      40.4,
+      6.815,
+      17.72
+    ],
+    "triangles": 102356,
+    "lodTriangles": 22518,
+    "bytes": 4701428,
+    "lodBytes": 1567488,
+    "description": "the strip mall",
     "anchors": {
       "origin": [
         0,
@@ -9372,6 +11136,342 @@
       ]
     }
   },
+  "mh_bikes": {
+    "file": "mh_bikes.glb",
+    "lod": "mh_bikes_lod.glb",
+    "size": [
+      7.398,
+      2.667,
+      1.884
+    ],
+    "triangles": 26316,
+    "lodTriangles": 5789,
+    "bytes": 943576,
+    "lodBytes": 264344,
+    "description": "a dock of hire bicycles",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_cottage_a": {
+    "file": "mh_cottage_a.glb",
+    "lod": "mh_cottage_a_lod.glb",
+    "size": [
+      12.261,
+      8.22,
+      14.23
+    ],
+    "triangles": 80312,
+    "lodTriangles": 17668,
+    "bytes": 5513996,
+    "lodBytes": 1685000,
+    "description": "a storey-and-a-half cottage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_cottage_b": {
+    "file": "mh_cottage_b.glb",
+    "lod": "mh_cottage_b_lod.glb",
+    "size": [
+      12.262,
+      8.22,
+      14.226
+    ],
+    "triangles": 79976,
+    "lodTriangles": 17594,
+    "bytes": 5524492,
+    "lodBytes": 1701536,
+    "description": "a storey-and-a-half cottage",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_double_a": {
+    "file": "mh_double_a.glb",
+    "lod": "mh_double_a_lod.glb",
+    "size": [
+      13.949,
+      10.974,
+      15.126
+    ],
+    "triangles": 93690,
+    "lodTriangles": 20611,
+    "bytes": 6098788,
+    "lodBytes": 1886456,
+    "description": "a double house behind its porch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_double_b": {
+    "file": "mh_double_b.glb",
+    "lod": "mh_double_b_lod.glb",
+    "size": [
+      13.949,
+      10.974,
+      15.125
+    ],
+    "triangles": 92570,
+    "lodTriangles": 20365,
+    "bytes": 6179400,
+    "lodBytes": 1893792,
+    "description": "a double house behind its porch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_double_c": {
+    "file": "mh_double_c.glb",
+    "lod": "mh_double_c_lod.glb",
+    "size": [
+      13.949,
+      10.983,
+      19.003
+    ],
+    "triangles": 84564,
+    "lodTriangles": 18604,
+    "bytes": 5607804,
+    "lodBytes": 1923000,
+    "description": "a double house behind its porch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_hardware": {
+    "file": "mh_hardware.glb",
+    "lod": "mh_hardware_lod.glb",
+    "size": [
+      14.3,
+      13.451,
+      17.685
+    ],
+    "triangles": 153110,
+    "lodTriangles": 33683,
+    "bytes": 7830480,
+    "lodBytes": 2664208,
+    "description": "the corner hardware store",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_library": {
+    "file": "mh_library.glb",
+    "lod": "mh_library_lod.glb",
+    "size": [
+      17.739,
+      7.726,
+      15.519
+    ],
+    "triangles": 196916,
+    "lodTriangles": 43321,
+    "bytes": 12035424,
+    "lodBytes": 3339256,
+    "description": "the branch library",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_lowrow": {
+    "file": "mh_lowrow.glb",
+    "lod": "mh_lowrow_lod.glb",
+    "size": [
+      21.72,
+      6.13,
+      13.371
+    ],
+    "triangles": 193600,
+    "lodTriangles": 42591,
+    "bytes": 7200176,
+    "lodBytes": 2763048,
+    "description": "four low shops under their awnings",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_lowrow_b": {
+    "file": "mh_lowrow_b.glb",
+    "lod": "mh_lowrow_b_lod.glb",
+    "size": [
+      21.72,
+      6.13,
+      13.371
+    ],
+    "triangles": 166124,
+    "lodTriangles": 36547,
+    "bytes": 6506468,
+    "lodBytes": 2610148,
+    "description": "four low shops under their awnings",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_sign": {
+    "file": "mh_sign.glb",
+    "lod": "mh_sign_lod.glb",
+    "size": [
+      5.109,
+      2.89,
+      1.9
+    ],
+    "triangles": 24844,
+    "lodTriangles": 5465,
+    "bytes": 2113668,
+    "lodBytes": 431696,
+    "description": "the neighbourhood sign",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_square_a": {
+    "file": "mh_square_a.glb",
+    "lod": "mh_square_a_lod.glb",
+    "size": [
+      10.762,
+      10.56,
+      15.409
+    ],
+    "triangles": 68302,
+    "lodTriangles": 15026,
+    "bytes": 4849384,
+    "lodBytes": 1627180,
+    "description": "a square old house with a deep porch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_square_b": {
+    "file": "mh_square_b.glb",
+    "lod": "mh_square_b_lod.glb",
+    "size": [
+      10.761,
+      10.561,
+      15.409
+    ],
+    "triangles": 69410,
+    "lodTriangles": 15270,
+    "bytes": 4896344,
+    "lodBytes": 1640976,
+    "description": "a square old house with a deep porch",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_theatre": {
+    "file": "mh_theatre.glb",
+    "lod": "mh_theatre_lod.glb",
+    "size": [
+      14.255,
+      11.7,
+      22.764
+    ],
+    "triangles": 41582,
+    "lodTriangles": 9148,
+    "bytes": 1893496,
+    "lodBytes": 697772,
+    "description": "the neighbourhood picture house",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_tworow": {
+    "file": "mh_tworow.glb",
+    "lod": "mh_tworow_lod.glb",
+    "size": [
+      19.159,
+      9.515,
+      14.242
+    ],
+    "triangles": 82964,
+    "lodTriangles": 18252,
+    "bytes": 3918096,
+    "lodBytes": 1703996,
+    "description": "three brick shops with flats behind bay windows",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mh_tworow_b": {
+    "file": "mh_tworow_b.glb",
+    "lod": "mh_tworow_b_lod.glb",
+    "size": [
+      19.159,
+      9.515,
+      14.242
+    ],
+    "triangles": 83916,
+    "lodTriangles": 18461,
+    "bytes": 4139976,
+    "lodBytes": 1731576,
+    "description": "three brick shops with flats behind bay windows",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "money_tree": {
     "file": "money_tree.glb",
     "lod": "money_tree_lod.glb",
@@ -11023,6 +13123,174 @@
     },
     "_none": 0
   },
+  "ms_brick": {
+    "file": "ms_brick.glb",
+    "lod": "ms_brick_lod.glb",
+    "size": [
+      20.36,
+      8.089,
+      19.58
+    ],
+    "triangles": 159965,
+    "lodTriangles": 35109,
+    "bytes": 5253848,
+    "lodBytes": 1827668,
+    "description": "Kingsway Customs, mod shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ms_deco": {
+    "file": "ms_deco.glb",
+    "lod": "ms_deco_lod.glb",
+    "size": [
+      20.92,
+      10.985,
+      19.58
+    ],
+    "triangles": 161430,
+    "lodTriangles": 35503,
+    "bytes": 4629376,
+    "lodBytes": 1559576,
+    "description": "Ocean Drive Auto, mod shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ms_dock": {
+    "file": "ms_dock.glb",
+    "lod": "ms_dock_lod.glb",
+    "size": [
+      21.38,
+      8.835,
+      19.98
+    ],
+    "triangles": 144769,
+    "lodTriangles": 31759,
+    "bytes": 4409988,
+    "lodBytes": 1568856,
+    "description": "Dockside Motorworks, mod shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ms_goth": {
+    "file": "ms_goth.glb",
+    "lod": "ms_goth_lod.glb",
+    "size": [
+      21.48,
+      9.485,
+      20.14
+    ],
+    "triangles": 149793,
+    "lodTriangles": 32872,
+    "bytes": 4637676,
+    "lodBytes": 1590264,
+    "description": "Nightshade Garage, mod shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "ms_neon": {
+    "file": "ms_neon.glb",
+    "lod": "ms_neon_lod.glb",
+    "size": [
+      20.46,
+      8.11,
+      19.585
+    ],
+    "triangles": 152538,
+    "lodTriangles": 33541,
+    "bytes": 4490724,
+    "lodBytes": 1473324,
+    "description": "Neon District Auto Lab, mod shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mz_banner": {
+    "file": "mz_banner.glb",
+    "lod": "mz_banner_lod.glb",
+    "size": [
+      2.24,
+      6.5,
+      0.48
+    ],
+    "triangles": 11440,
+    "lodTriangles": 2516,
+    "bytes": 2081320,
+    "lodBytes": 263708,
+    "description": "a museum banner",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mz_heron": {
+    "file": "mz_heron.glb",
+    "lod": "mz_heron_lod.glb",
+    "size": [
+      1.12,
+      3.313,
+      2.156
+    ],
+    "triangles": 5014,
+    "lodTriangles": 1103,
+    "bytes": 486040,
+    "lodBytes": 80232,
+    "description": "a bronze heron",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "mz_museum": {
+    "file": "mz_museum.glb",
+    "lod": "mz_museum_lod.glb",
+    "size": [
+      41.189,
+      15.079,
+      35.8
+    ],
+    "triangles": 291270,
+    "lodTriangles": 64079,
+    "bytes": 17488860,
+    "lodBytes": 4131492,
+    "description": "the city museum",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
   "nt_crown": {
     "file": "nt_crown.glb",
     "lod": "nt_crown_lod.glb",
@@ -11227,6 +13495,258 @@
     "bytes": 3193264,
     "lodBytes": 936852,
     "description": "power plant",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_brewery": {
+    "file": "pr_brewery.glb",
+    "lod": "pr_brewery_lod.glb",
+    "size": [
+      20.885,
+      8.368,
+      19.69
+    ],
+    "triangles": 44476,
+    "lodTriangles": 9784,
+    "bytes": 1772960,
+    "lodBytes": 639740,
+    "description": "a brewery in an old works",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_foodhall": {
+    "file": "pr_foodhall.glb",
+    "lod": "pr_foodhall_lod.glb",
+    "size": [
+      34.279,
+      9.7,
+      20.993
+    ],
+    "triangles": 89872,
+    "lodTriangles": 19770,
+    "bytes": 4481168,
+    "lodBytes": 1484000,
+    "description": "a freight shed turned food hall",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_garage": {
+    "file": "pr_garage.glb",
+    "lod": "pr_garage_lod.glb",
+    "size": [
+      15.16,
+      5.975,
+      13.03
+    ],
+    "triangles": 32862,
+    "lodTriangles": 7229,
+    "bytes": 1606332,
+    "lodBytes": 593668,
+    "description": "the last garage on the street",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_loft_a": {
+    "file": "pr_loft_a.glb",
+    "lod": "pr_loft_a_lod.glb",
+    "size": [
+      26.36,
+      31.22,
+      23.738
+    ],
+    "triangles": 200273,
+    "lodTriangles": 44059,
+    "bytes": 11053768,
+    "lodBytes": 3090404,
+    "description": "a six-storey brick loft building with a gallery on its dock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_loft_b": {
+    "file": "pr_loft_b.glb",
+    "lod": "pr_loft_b_lod.glb",
+    "size": [
+      24.62,
+      20.36,
+      18.469
+    ],
+    "triangles": 91312,
+    "lodTriangles": 20088,
+    "bytes": 4418232,
+    "lodBytes": 1472700,
+    "description": "the bindery: concrete and glass lofts",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_loft_c": {
+    "file": "pr_loft_c.glb",
+    "lod": "pr_loft_c_lod.glb",
+    "size": [
+      26.36,
+      27.47,
+      23.738
+    ],
+    "triangles": 188794,
+    "lodTriangles": 41534,
+    "bytes": 10225816,
+    "lodBytes": 3090788,
+    "description": "a six-storey brick loft building with a gallery on its dock",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_newflats": {
+    "file": "pr_newflats.glb",
+    "lod": "pr_newflats_lod.glb",
+    "size": [
+      22.3,
+      19.51,
+      16.415
+    ],
+    "triangles": 48764,
+    "lodTriangles": 10727,
+    "bytes": 2340592,
+    "lodBytes": 866900,
+    "description": "new flats over shops",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_rings": {
+    "file": "pr_rings.glb",
+    "lod": "pr_rings_lod.glb",
+    "size": [
+      5.2,
+      3.727,
+      5.2
+    ],
+    "triangles": 3520,
+    "lodTriangles": 774,
+    "bytes": 552780,
+    "lodBytes": 59204,
+    "description": "a sculpture of steel rings",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_sign": {
+    "file": "pr_sign.glb",
+    "lod": "pr_sign_lod.glb",
+    "size": [
+      5.8,
+      1.121,
+      1.5
+    ],
+    "triangles": 5920,
+    "lodTriangles": 1302,
+    "bytes": 911484,
+    "lodBytes": 104784,
+    "description": "the district marker",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_stack": {
+    "file": "pr_stack.glb",
+    "lod": "pr_stack_lod.glb",
+    "size": [
+      1.798,
+      5.184,
+      1.798
+    ],
+    "triangles": 396,
+    "lodTriangles": 86,
+    "bytes": 415156,
+    "lodBytes": 42044,
+    "description": "a stack of painted blocks",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_studios": {
+    "file": "pr_studios.glb",
+    "lod": "pr_studios_lod.glb",
+    "size": [
+      24.16,
+      4.38,
+      8.377
+    ],
+    "triangles": 11206,
+    "lodTriangles": 2465,
+    "bytes": 2492488,
+    "lodBytes": 300840,
+    "description": "painted garage studios",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "pr_yard": {
+    "file": "pr_yard.glb",
+    "lod": "pr_yard_lod.glb",
+    "size": [
+      8.76,
+      3.518,
+      5.272
+    ],
+    "triangles": 9560,
+    "lodTriangles": 2103,
+    "bytes": 1045904,
+    "lodBytes": 162640,
+    "description": "tables under strings of bulbs",
     "anchors": {
       "origin": [
         0,
@@ -11920,6 +14440,405 @@
     "bytes": 360776,
     "lodBytes": 39964,
     "description": "container spreader",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_bell": {
+    "file": "st_bell.glb",
+    "lod": "st_bell_lod.glb",
+    "size": [
+      3.696,
+      3.97,
+      3.696
+    ],
+    "triangles": 3896,
+    "lodTriangles": 857,
+    "bytes": 1207952,
+    "lodBytes": 123696,
+    "description": "the victory bell",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_bench": {
+    "file": "st_bench.glb",
+    "lod": "st_bench_lod.glb",
+    "size": [
+      12.299,
+      1.5,
+      2.029
+    ],
+    "triangles": 10276,
+    "lodTriangles": 2260,
+    "bytes": 578932,
+    "lodBytes": 128156,
+    "description": "a team bench",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_board": {
+    "file": "st_board.glb",
+    "lod": "st_board_lod.glb",
+    "size": [
+      29.6,
+      19.6,
+      2.925
+    ],
+    "triangles": 12684,
+    "lodTriangles": 2790,
+    "bytes": 1538320,
+    "lodBytes": 200344,
+    "description": "the big board",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_booth": {
+    "file": "st_booth.glb",
+    "lod": "st_booth_lod.glb",
+    "size": [
+      4.099,
+      4.78,
+      3.099
+    ],
+    "triangles": 4148,
+    "lodTriangles": 911,
+    "bytes": 1389948,
+    "lodBytes": 148780,
+    "description": "a ticket booth",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_end_n": {
+    "file": "st_end_n.glb",
+    "lod": "st_end_n_lod.glb",
+    "size": [
+      5.609,
+      21.6,
+      26.609
+    ],
+    "triangles": 14204,
+    "lodTriangles": 3124,
+    "bytes": 2386344,
+    "lodBytes": 345744,
+    "description": "the end of a stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_end_s": {
+    "file": "st_end_s.glb",
+    "lod": "st_end_s_lod.glb",
+    "size": [
+      5.61,
+      33.5,
+      33.408
+    ],
+    "triangles": 23336,
+    "lodTriangles": 5133,
+    "bytes": 2280336,
+    "lodBytes": 473412,
+    "description": "the end of a stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_end_w": {
+    "file": "st_end_w.glb",
+    "lod": "st_end_w_lod.glb",
+    "size": [
+      5.159,
+      33.5,
+      15.11
+    ],
+    "triangles": 19300,
+    "lodTriangles": 4246,
+    "bytes": 2591208,
+    "lodBytes": 416808,
+    "description": "the end of a stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_gate": {
+    "file": "st_gate.glb",
+    "lod": "st_gate_lod.glb",
+    "size": [
+      29.599,
+      9.27,
+      4.95
+    ],
+    "triangles": 18544,
+    "lodTriangles": 4079,
+    "bytes": 1569052,
+    "lodBytes": 253136,
+    "description": "the east gate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_goal": {
+    "file": "st_goal.glb",
+    "lod": "st_goal_lod.glb",
+    "size": [
+      5.74,
+      13.8,
+      2.315
+    ],
+    "triangles": 936,
+    "lodTriangles": 205,
+    "bytes": 27440,
+    "lodBytes": 11300,
+    "description": "goal posts",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_north": {
+    "file": "st_north.glb",
+    "lod": "st_north_lod.glb",
+    "size": [
+      10.789,
+      16.099,
+      26.556
+    ],
+    "triangles": 33200,
+    "lodTriangles": 7303,
+    "bytes": 2383208,
+    "lodBytes": 598868,
+    "description": "a bay of the river stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_north_gate": {
+    "file": "st_north_gate.glb",
+    "lod": "st_north_gate_lod.glb",
+    "size": [
+      10.789,
+      16.099,
+      26.479
+    ],
+    "triangles": 20288,
+    "lodTriangles": 4463,
+    "bytes": 2563184,
+    "lodBytes": 433468,
+    "description": "a bay of the river stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_south": {
+    "file": "st_south.glb",
+    "lod": "st_south_lod.glb",
+    "size": [
+      10.79,
+      31.123,
+      33.479
+    ],
+    "triangles": 22128,
+    "lodTriangles": 4867,
+    "bytes": 2215536,
+    "lodBytes": 452228,
+    "description": "a bay of the south stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_south_box": {
+    "file": "st_south_box.glb",
+    "lod": "st_south_box_lod.glb",
+    "size": [
+      10.79,
+      31.123,
+      33.556
+    ],
+    "triangles": 37532,
+    "lodTriangles": 8256,
+    "bytes": 1945728,
+    "lodBytes": 638492,
+    "description": "a bay of the south stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_south_gate": {
+    "file": "st_south_gate.glb",
+    "lod": "st_south_gate_lod.glb",
+    "size": [
+      10.789,
+      31.123,
+      33.479
+    ],
+    "triangles": 24400,
+    "lodTriangles": 5368,
+    "bytes": 2255396,
+    "lodBytes": 488808,
+    "description": "a bay of the south stand",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_tailgate": {
+    "file": "st_tailgate.glb",
+    "lod": "st_tailgate_lod.glb",
+    "size": [
+      3.421,
+      3.008,
+      3.421
+    ],
+    "triangles": 2976,
+    "lodTriangles": 654,
+    "bytes": 288480,
+    "lodBytes": 47320,
+    "description": "a tailgate",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_tower": {
+    "file": "st_tower.glb",
+    "lod": "st_tower_lod.glb",
+    "size": [
+      7.6,
+      40.9,
+      2.68
+    ],
+    "triangles": 4404,
+    "lodTriangles": 968,
+    "bytes": 774700,
+    "lodBytes": 94068,
+    "description": "a floodlight tower",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_wedge": {
+    "file": "st_wedge.glb",
+    "lod": "st_wedge_lod.glb",
+    "size": [
+      15.2,
+      16.099,
+      26.35
+    ],
+    "triangles": 25104,
+    "lodTriangles": 5521,
+    "bytes": 2320488,
+    "lodBytes": 517276,
+    "description": "a wedge of the closed end",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_wedge_gate": {
+    "file": "st_wedge_gate.glb",
+    "lod": "st_wedge_gate_lod.glb",
+    "size": [
+      15.2,
+      16.099,
+      26.35
+    ],
+    "triangles": 28424,
+    "lodTriangles": 6253,
+    "bytes": 2369124,
+    "lodBytes": 549968,
+    "description": "a wedge of the closed end",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "st_wedge_shop": {
+    "file": "st_wedge_shop.glb",
+    "lod": "st_wedge_shop_lod.glb",
+    "size": [
+      15.2,
+      16.099,
+      26.427
+    ],
+    "triangles": 44964,
+    "lodTriangles": 9891,
+    "bytes": 2257684,
+    "lodBytes": 772276,
+    "description": "a wedge of the closed end",
     "anchors": {
       "origin": [
         0,
@@ -12990,6 +15909,441 @@
         -1.5725
       ]
     }
+  },
+  "tr_air": {
+    "file": "tr_air.glb",
+    "lod": "tr_air_lod.glb",
+    "size": [
+      1.9,
+      2.36,
+      1.1
+    ],
+    "triangles": 20524,
+    "lodTriangles": 4515,
+    "bytes": 2110108,
+    "lodBytes": 259820,
+    "description": "free air",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.0,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_arch": {
+    "file": "tr_arch.glb",
+    "lod": "tr_arch_lod.glb",
+    "size": [
+      10.2,
+      5.636,
+      1.862
+    ],
+    "triangles": 67048,
+    "lodTriangles": 14750,
+    "bytes": 2839028,
+    "lodBytes": 497056,
+    "description": "the way in: a log arch and its sign",
+    "anchors": {
+      "origin": [
+        0.0,
+        0.3,
+        0.3398
+      ]
+    }
+  },
+  "tr_board": {
+    "file": "tr_board.glb",
+    "lod": "tr_board_lod.glb",
+    "size": [
+      3.6,
+      3.254,
+      1.357
+    ],
+    "triangles": 43448,
+    "lodTriangles": 9558,
+    "bytes": 2592744,
+    "lodBytes": 430220,
+    "description": "the trail map",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.2,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_flag": {
+    "file": "tr_flag.glb",
+    "lod": "tr_flag_lod.glb",
+    "size": [
+      1.71,
+      4.47,
+      0.864
+    ],
+    "triangles": 11702,
+    "lodTriangles": 2574,
+    "bytes": 803016,
+    "lodBytes": 110272,
+    "description": "the flag at the top",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.2,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_log": {
+    "file": "tr_log.glb",
+    "lod": "tr_log_lod.glb",
+    "size": [
+      6.1,
+      0.38,
+      0.432
+    ],
+    "triangles": 1440,
+    "lodTriangles": 316,
+    "bytes": 588164,
+    "lodBytes": 43424,
+    "description": "a log of the ladder",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.179,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_loo": {
+    "file": "tr_loo.glb",
+    "lod": "tr_loo_lod.glb",
+    "size": [
+      1.18,
+      2.61,
+      1.195
+    ],
+    "triangles": 3920,
+    "lodTriangles": 862,
+    "bytes": 97632,
+    "lodBytes": 33132,
+    "description": "portable toilet",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": 0.01,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_climb": {
+    "file": "tr_post_climb.glb",
+    "lod": "tr_post_climb_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 6418,
+    "lodTriangles": 1410,
+    "bytes": 1228332,
+    "lodBytes": 131880,
+    "description": "post: Backbone Climb",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_ford": {
+    "file": "tr_post_ford.glb",
+    "lod": "tr_post_ford_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 3474,
+    "lodTriangles": 764,
+    "bytes": 1161620,
+    "lodBytes": 114980,
+    "description": "post: Kettle Ford",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_logs": {
+    "file": "tr_post_logs.glb",
+    "lod": "tr_post_logs_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 4670,
+    "lodTriangles": 1026,
+    "bytes": 1188804,
+    "lodBytes": 121624,
+    "description": "post: Log Ladder",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_mounds": {
+    "file": "tr_post_mounds.glb",
+    "lod": "tr_post_mounds_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 3498,
+    "lodTriangles": 768,
+    "bytes": 1162392,
+    "lodBytes": 115800,
+    "description": "post: The Twist-Up",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_mud": {
+    "file": "tr_post_mud.glb",
+    "lod": "tr_post_mud_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 3510,
+    "lodTriangles": 772,
+    "bytes": 1162396,
+    "lodBytes": 114388,
+    "description": "post: The Bog",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_rocks": {
+    "file": "tr_post_rocks.glb",
+    "lod": "tr_post_rocks_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 4046,
+    "lodTriangles": 889,
+    "bytes": 1175716,
+    "lodBytes": 119460,
+    "description": "post: The Vertebrae",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_top": {
+    "file": "tr_post_top.glb",
+    "lod": "tr_post_top_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 4374,
+    "lodTriangles": 962,
+    "bytes": 1181880,
+    "lodBytes": 120128,
+    "description": "post: The Overlook",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_post_whoops": {
+    "file": "tr_post_whoops.glb",
+    "lod": "tr_post_whoops_lod.glb",
+    "size": [
+      0.98,
+      2.08,
+      0.213
+    ],
+    "triangles": 7138,
+    "lodTriangles": 1570,
+    "bytes": 1244288,
+    "lodBytes": 135952,
+    "description": "post: Whoop-de-doos",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.3,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_seat": {
+    "file": "tr_seat.glb",
+    "lod": "tr_seat_lod.glb",
+    "size": [
+      1.9,
+      0.481,
+      0.6
+    ],
+    "triangles": 684,
+    "lodTriangles": 150,
+    "bytes": 764756,
+    "lodBytes": 69936,
+    "description": "a log to sit on",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.011,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_shop": {
+    "file": "tr_shop.glb",
+    "lod": "tr_shop_lod.glb",
+    "size": [
+      9.04,
+      5.67,
+      8.902
+    ],
+    "triangles": 38118,
+    "lodTriangles": 8385,
+    "bytes": 4007760,
+    "lodBytes": 656252,
+    "description": "the trailhead shop",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.05,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_table": {
+    "file": "tr_table.glb",
+    "lod": "tr_table_lod.glb",
+    "size": [
+      1.85,
+      0.852,
+      1.68
+    ],
+    "triangles": 748,
+    "lodTriangles": 164,
+    "bytes": 1199512,
+    "lodBytes": 112144,
+    "description": "picnic table",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.056,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_trailer": {
+    "file": "tr_trailer.glb",
+    "lod": "tr_trailer_lod.glb",
+    "size": [
+      2.78,
+      0.978,
+      8.325
+    ],
+    "triangles": 8744,
+    "lodTriangles": 1923,
+    "bytes": 1038752,
+    "lodBytes": 178020,
+    "description": "a car hauler",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.008,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
+  },
+  "tr_wash": {
+    "file": "tr_wash.glb",
+    "lod": "tr_wash_lod.glb",
+    "size": [
+      5.5,
+      3.371,
+      6.2
+    ],
+    "triangles": 9716,
+    "lodTriangles": 2137,
+    "bytes": 1944388,
+    "lodBytes": 219008,
+    "description": "the wash rack",
+    "anchors": {
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mountedAt": -0.02,
+    "note": "origin stays at floor level; the piece is modelled at its mounting height"
   },
   "uni_board": {
     "file": "uni_board.glb",

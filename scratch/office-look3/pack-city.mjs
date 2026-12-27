@@ -12,7 +12,7 @@ import {CREATURE_GLB} from './src/creatureCatalog.js';
 import {NEON_GLB} from './src/neonCatalog.js';
 import {BRIDGE_GLB} from './src/bridgeCatalog.js';
 import {ARMS_GLB} from './src/armsCatalog.js';
-import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
+import {BATHS_OPEN} from './src/pressPlan.js';import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 // the third, smallest detail (bake-tiny.mjs), where one has been made
 const tiny=d=>{const t=d.lod.replace(/_lod\.glb$/,'_tiny.glb');return fs.existsSync(t)?[t]:[];};
 export const FACADES=['018','019','020','021','022','023','024','025'];
@@ -25,6 +25,7 @@ export function packCity(){const files=[];
     const j=JSON.parse(fs.readFileSync(g,'utf8'));for(const x of[...(j.buffers||[]),...(j.images||[])])if(x.uri&&!x.uri.startsWith('data:'))models.push(path.join(path.dirname(g),decodeURI(x.uri)));}
   // the homes' Kenney (OBJ + MTL) and KayKit (glTF) pieces: from the office's pack folders (fetch-office-assets.mjs), as they are
   for(const d of Object.values(ECAT)){if(d.url.startsWith('assets/city/')||d.url.startsWith('assets/ph/'))continue;
+    if(!fs.existsSync(d.url)&&!BATHS_OPEN&&/\/sp_/.test(d.url))continue;   // the baths' pieces, until they are open
     if(!fs.existsSync(d.url))throw new Error('missing asset '+d.url+' (run node fetch-office-assets.mjs)');models.push(d.url);
     if(d.type==='obj')models.push(d.url.replace(/\.obj$/,'.mtl'));
     else if(/\.glb$/.test(d.url)){if(d.lod&&fs.existsSync(d.lod))models.push(d.lod);}   // self-contained (the Blender fixtures, tools/interiors)

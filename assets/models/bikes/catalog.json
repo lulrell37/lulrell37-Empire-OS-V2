@@ -53,6 +53,1383 @@
     "bike": "cruiser",
     "length": 2.4
   },
+  "h_ace": {
+    "file": "h_ace.glb",
+    "lod": "h_ace_lod.glb",
+    "size": [
+      0.696,
+      1.033,
+      2.05
+    ],
+    "triangles": 120564,
+    "lodTriangles": 26518,
+    "bytes": 2464592,
+    "lodBytes": 529716,
+    "description": "Halden Ace 750: cafe racer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2e4636",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "cafe",
+    "name": "Ace 750",
+    "maker": "Halden",
+    "real": true,
+    "length": 2.05,
+    "seat": [
+      0.0,
+      0.76,
+      -0.32
+    ],
+    "grip": [
+      0.3,
+      0.87,
+      0.4
+    ],
+    "foot": [
+      0.22,
+      0.36,
+      -0.3
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.69
+      ],
+      [
+        0.0,
+        0.345,
+        -0.68
+      ]
+    ]
+  },
+  "h_fortytwo": {
+    "file": "h_fortytwo.glb",
+    "lod": "h_fortytwo_lod.glb",
+    "size": [
+      0.614,
+      1.035,
+      2.245
+    ],
+    "triangles": 97002,
+    "lodTriangles": 21340,
+    "bytes": 2193980,
+    "lodBytes": 518928,
+    "description": "Ironhead Forty-Two: wartime V-twin",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#4a4f34",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Forty-Two",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.24,
+    "seat": [
+      0.0,
+      0.79,
+      -0.1
+    ],
+    "grip": [
+      0.27,
+      1.01,
+      0.3
+    ],
+    "foot": [
+      0.24,
+      0.27,
+      0.2
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.79
+      ],
+      [
+        0.0,
+        0.335,
+        -0.675
+      ]
+    ]
+  },
+  "h_highway": {
+    "file": "h_highway.glb",
+    "lod": "h_highway_lod.glb",
+    "size": [
+      0.947,
+      1.469,
+      2.43
+    ],
+    "triangles": 120241,
+    "lodTriangles": 26406,
+    "bytes": 2927428,
+    "lodBytes": 695376,
+    "description": "Ironhead Highway King: big American tourer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101114",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "tourer",
+    "name": "Highway King",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.43,
+    "seat": [
+      0.0,
+      0.75,
+      -0.23
+    ],
+    "grip": [
+      0.4,
+      1.08,
+      0.3
+    ],
+    "foot": [
+      0.28,
+      0.3,
+      0.25
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.331,
+        0.884
+      ],
+      [
+        0.0,
+        0.33,
+        -0.726
+      ]
+    ]
+  },
+  "h_moto": {
+    "file": "h_moto.glb",
+    "lod": "h_moto_lod.glb",
+    "size": [
+      0.775,
+      1.216,
+      2.18
+    ],
+    "triangles": 122266,
+    "lodTriangles": 26349,
+    "bytes": 4406964,
+    "lodBytes": 966140,
+    "description": "Kitsune MX 250: motocross bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c2182b",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "MX 250",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.18,
+    "seat": [
+      0.0,
+      0.94,
+      -0.17
+    ],
+    "grip": [
+      0.35,
+      1.17,
+      0.25
+    ],
+    "foot": [
+      0.2,
+      0.4,
+      -0.1
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.337,
+        0.753
+      ],
+      [
+        0.0,
+        0.344,
+        -0.746
+      ]
+    ]
+  },
+  "h_nero": {
+    "file": "h_nero.glb",
+    "lod": "h_nero_lod.glb",
+    "size": [
+      1.065,
+      1.276,
+      2.274
+    ],
+    "triangles": 120305,
+    "lodTriangles": 26355,
+    "bytes": 3656148,
+    "lodBytes": 846808,
+    "description": "Corsa Reale Nero S: power cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0f1013",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Nero S",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.25,
+    "seat": [
+      0.0,
+      0.62,
+      -0.34
+    ],
+    "grip": [
+      0.42,
+      1.07,
+      0.22
+    ],
+    "foot": [
+      0.24,
+      0.33,
+      -0.0
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.293,
+        0.832
+      ],
+      [
+        0.0,
+        0.322,
+        -0.776
+      ]
+    ]
+  },
+  "h_piccola": {
+    "file": "h_piccola.glb",
+    "lod": "h_piccola_lod.glb",
+    "size": [
+      0.714,
+      1.112,
+      1.77
+    ],
+    "triangles": 121508,
+    "lodTriangles": 26730,
+    "bytes": 2165364,
+    "lodBytes": 495340,
+    "description": "Corsa Reale Piccola 150: sixties scooter",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fc0b2",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "scooter",
+    "name": "Piccola 150",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 1.77,
+    "seat": [
+      0.0,
+      0.83,
+      -0.17
+    ],
+    "grip": [
+      0.33,
+      1.0,
+      0.23
+    ],
+    "foot": [
+      0.12,
+      0.37,
+      0.17
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.225,
+        0.66
+      ],
+      [
+        0.0,
+        0.224,
+        -0.561
+      ]
+    ]
+  },
+  "h_quad": {
+    "file": "h_quad.glb",
+    "lod": "h_quad_lod.glb",
+    "size": [
+      1.171,
+      1.087,
+      1.85
+    ],
+    "triangles": 117871,
+    "lodTriangles": 25931,
+    "bytes": 3240216,
+    "lodBytes": 715116,
+    "description": "Kitsune Dune 700: sport quad",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1f3f7a",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "quad",
+    "name": "Dune 700",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 1.85,
+    "seat": [
+      0.0,
+      0.75,
+      -0.26
+    ],
+    "grip": [
+      0.3,
+      1.05,
+      0.27
+    ],
+    "foot": [
+      0.27,
+      0.33,
+      -0.02
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.295,
+        0.629
+      ],
+      [
+        0.0,
+        0.292,
+        -0.633
+      ]
+    ]
+  },
+  "h_strada": {
+    "file": "h_strada.glb",
+    "lod": "h_strada_lod.glb",
+    "size": [
+      0.825,
+      1.12,
+      2.069
+    ],
+    "triangles": 124150,
+    "lodTriangles": 27120,
+    "bytes": 2938416,
+    "lodBytes": 836452,
+    "description": "Corsa Reale Strada 9: Italian sport bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#a3121a",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "sport",
+    "name": "Strada 9",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.07,
+    "seat": [
+      0.0,
+      0.78,
+      -0.3
+    ],
+    "grip": [
+      0.32,
+      0.87,
+      0.31
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.32
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.288,
+        0.747
+      ],
+      [
+        0.0,
+        0.312,
+        -0.707
+      ]
+    ]
+  },
+  "h_tundra": {
+    "file": "h_tundra.glb",
+    "lod": "h_tundra_lod.glb",
+    "size": [
+      0.787,
+      1.368,
+      2.169
+    ],
+    "triangles": 130722,
+    "lodTriangles": 28336,
+    "bytes": 3410616,
+    "lodBytes": 1028148,
+    "description": "Kitsune Tundra 500: seventies trail bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d9d6c8",
+    "family": "hero",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "Taiga 500",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.17,
+    "seat": [
+      0.0,
+      0.86,
+      -0.25
+    ],
+    "grip": [
+      0.36,
+      1.16,
+      0.2
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.12
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.342,
+        0.743
+      ],
+      [
+        0.0,
+        0.34,
+        -0.685
+      ]
+    ]
+  },
+  "p_ace": {
+    "file": "p_ace.glb",
+    "lod": "p_ace_lod.glb",
+    "size": [
+      0.696,
+      1.033,
+      2.05
+    ],
+    "triangles": 32604,
+    "lodTriangles": 7165,
+    "bytes": 1001260,
+    "lodBytes": 267960,
+    "description": "Halden Ace 750: cafe racer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2e4636",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "cafe",
+    "name": "Ace 750",
+    "maker": "Halden",
+    "real": true,
+    "length": 2.05,
+    "seat": [
+      0.0,
+      0.76,
+      -0.32
+    ],
+    "grip": [
+      0.3,
+      0.87,
+      0.4
+    ],
+    "foot": [
+      0.22,
+      0.36,
+      -0.3
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.69
+      ],
+      [
+        0.0,
+        0.345,
+        -0.68
+      ]
+    ]
+  },
+  "p_fortytwo": {
+    "file": "p_fortytwo.glb",
+    "lod": "p_fortytwo_lod.glb",
+    "size": [
+      0.614,
+      1.035,
+      2.245
+    ],
+    "triangles": 44372,
+    "lodTriangles": 9724,
+    "bytes": 1229504,
+    "lodBytes": 303480,
+    "description": "Ironhead Forty-Two: wartime V-twin",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#4a4f34",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Forty-Two",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.24,
+    "seat": [
+      0.0,
+      0.79,
+      -0.1
+    ],
+    "grip": [
+      0.27,
+      1.01,
+      0.3
+    ],
+    "foot": [
+      0.24,
+      0.27,
+      0.2
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.79
+      ],
+      [
+        0.0,
+        0.335,
+        -0.675
+      ]
+    ]
+  },
+  "p_highway": {
+    "file": "p_highway.glb",
+    "lod": "p_highway_lod.glb",
+    "size": [
+      0.948,
+      1.469,
+      2.43
+    ],
+    "triangles": 46444,
+    "lodTriangles": 10170,
+    "bytes": 1409764,
+    "lodBytes": 316580,
+    "description": "Ironhead Highway King: big American tourer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101114",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "tourer",
+    "name": "Highway King",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.43,
+    "seat": [
+      0.0,
+      0.75,
+      -0.23
+    ],
+    "grip": [
+      0.4,
+      1.08,
+      0.3
+    ],
+    "foot": [
+      0.28,
+      0.3,
+      0.25
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.331,
+        0.884
+      ],
+      [
+        0.0,
+        0.33,
+        -0.726
+      ]
+    ]
+  },
+  "p_moto": {
+    "file": "p_moto.glb",
+    "lod": "p_moto_lod.glb",
+    "size": [
+      0.775,
+      1.213,
+      2.18
+    ],
+    "triangles": 39777,
+    "lodTriangles": 9418,
+    "bytes": 1449368,
+    "lodBytes": 436220,
+    "description": "Kitsune MX 250: motocross bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c2182b",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "MX 250",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.18,
+    "seat": [
+      0.0,
+      0.94,
+      -0.17
+    ],
+    "grip": [
+      0.35,
+      1.17,
+      0.25
+    ],
+    "foot": [
+      0.2,
+      0.4,
+      -0.1
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.337,
+        0.753
+      ],
+      [
+        0.0,
+        0.344,
+        -0.746
+      ]
+    ]
+  },
+  "p_nero": {
+    "file": "p_nero.glb",
+    "lod": "p_nero_lod.glb",
+    "size": [
+      1.065,
+      1.276,
+      2.272
+    ],
+    "triangles": 45631,
+    "lodTriangles": 9873,
+    "bytes": 1838772,
+    "lodBytes": 435492,
+    "description": "Corsa Reale Nero S: power cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0f1013",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Nero S",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.25,
+    "seat": [
+      0.0,
+      0.62,
+      -0.34
+    ],
+    "grip": [
+      0.42,
+      1.07,
+      0.22
+    ],
+    "foot": [
+      0.24,
+      0.33,
+      -0.0
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.293,
+        0.832
+      ],
+      [
+        0.0,
+        0.322,
+        -0.776
+      ]
+    ]
+  },
+  "p_piccola": {
+    "file": "p_piccola.glb",
+    "lod": "p_piccola_lod.glb",
+    "size": [
+      0.712,
+      1.111,
+      1.769
+    ],
+    "triangles": 32305,
+    "lodTriangles": 7101,
+    "bytes": 735836,
+    "lodBytes": 175000,
+    "description": "Corsa Reale Piccola 150: sixties scooter",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fc0b2",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "scooter",
+    "name": "Piccola 150",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 1.77,
+    "seat": [
+      0.0,
+      0.83,
+      -0.17
+    ],
+    "grip": [
+      0.33,
+      1.0,
+      0.23
+    ],
+    "foot": [
+      0.12,
+      0.37,
+      0.17
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.225,
+        0.66
+      ],
+      [
+        0.0,
+        0.224,
+        -0.561
+      ]
+    ]
+  },
+  "p_quad": {
+    "file": "p_quad.glb",
+    "lod": "p_quad_lod.glb",
+    "size": [
+      1.171,
+      1.087,
+      1.846
+    ],
+    "triangles": 42080,
+    "lodTriangles": 10225,
+    "bytes": 1451860,
+    "lodBytes": 362380,
+    "description": "Kitsune Dune 700: sport quad",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1f3f7a",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "quad",
+    "name": "Dune 700",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 1.85,
+    "seat": [
+      0.0,
+      0.75,
+      -0.26
+    ],
+    "grip": [
+      0.3,
+      1.05,
+      0.27
+    ],
+    "foot": [
+      0.27,
+      0.33,
+      -0.02
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.295,
+        0.629
+      ],
+      [
+        0.0,
+        0.292,
+        -0.633
+      ]
+    ]
+  },
+  "p_strada": {
+    "file": "p_strada.glb",
+    "lod": "p_strada_lod.glb",
+    "size": [
+      0.825,
+      1.119,
+      2.069
+    ],
+    "triangles": 47960,
+    "lodTriangles": 10354,
+    "bytes": 1598536,
+    "lodBytes": 418928,
+    "description": "Corsa Reale Strada 9: Italian sport bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#a3121a",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "sport",
+    "name": "Strada 9",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.07,
+    "seat": [
+      0.0,
+      0.78,
+      -0.3
+    ],
+    "grip": [
+      0.32,
+      0.87,
+      0.31
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.32
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.288,
+        0.747
+      ],
+      [
+        0.0,
+        0.312,
+        -0.707
+      ]
+    ]
+  },
+  "p_tundra": {
+    "file": "p_tundra.glb",
+    "lod": "p_tundra_lod.glb",
+    "size": [
+      0.786,
+      1.368,
+      2.17
+    ],
+    "triangles": 58464,
+    "lodTriangles": 12635,
+    "bytes": 1968004,
+    "lodBytes": 531052,
+    "description": "Kitsune Taiga 500: seventies trail bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d9d6c8",
+    "family": "bikepark",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "Taiga 500",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.17,
+    "seat": [
+      0.0,
+      0.86,
+      -0.25
+    ],
+    "grip": [
+      0.36,
+      1.16,
+      0.2
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.12
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.342,
+        0.743
+      ],
+      [
+        0.0,
+        0.34,
+        -0.685
+      ]
+    ]
+  },
+  "r_ace": {
+    "file": "r_ace.glb",
+    "lod": "r_ace_lod.glb",
+    "size": [
+      0.729,
+      1.655,
+      2.05
+    ],
+    "triangles": 35972,
+    "lodTriangles": 7906,
+    "bytes": 1571908,
+    "lodBytes": 320064,
+    "description": "Halden Ace 750: cafe racer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2e4636",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "cafe",
+    "name": "Ace 750",
+    "maker": "Halden",
+    "real": true,
+    "length": 2.05,
+    "seat": [
+      0.0,
+      0.76,
+      -0.32
+    ],
+    "grip": [
+      0.3,
+      0.87,
+      0.4
+    ],
+    "foot": [
+      0.22,
+      0.36,
+      -0.3
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.69
+      ],
+      [
+        0.0,
+        0.345,
+        -0.68
+      ]
+    ]
+  },
+  "r_fortytwo": {
+    "file": "r_fortytwo.glb",
+    "lod": "r_fortytwo_lod.glb",
+    "size": [
+      0.737,
+      1.765,
+      2.245
+    ],
+    "triangles": 47740,
+    "lodTriangles": 10465,
+    "bytes": 1800608,
+    "lodBytes": 356028,
+    "description": "Ironhead Forty-Two: wartime V-twin",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#4a4f34",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Forty-Two",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.24,
+    "seat": [
+      0.0,
+      0.79,
+      -0.1
+    ],
+    "grip": [
+      0.27,
+      1.01,
+      0.3
+    ],
+    "foot": [
+      0.24,
+      0.27,
+      0.2
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.335,
+        0.79
+      ],
+      [
+        0.0,
+        0.335,
+        -0.675
+      ]
+    ]
+  },
+  "r_highway": {
+    "file": "r_highway.glb",
+    "lod": "r_highway_lod.glb",
+    "size": [
+      0.948,
+      1.729,
+      2.43
+    ],
+    "triangles": 49812,
+    "lodTriangles": 10911,
+    "bytes": 1980500,
+    "lodBytes": 368416,
+    "description": "Ironhead Highway King: big American tourer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101114",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "tourer",
+    "name": "Highway King",
+    "maker": "Ironhead",
+    "real": true,
+    "length": 2.43,
+    "seat": [
+      0.0,
+      0.75,
+      -0.23
+    ],
+    "grip": [
+      0.4,
+      1.08,
+      0.3
+    ],
+    "foot": [
+      0.28,
+      0.3,
+      0.25
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.331,
+        0.884
+      ],
+      [
+        0.0,
+        0.33,
+        -0.726
+      ]
+    ]
+  },
+  "r_moto": {
+    "file": "r_moto.glb",
+    "lod": "r_moto_lod.glb",
+    "size": [
+      0.815,
+      1.905,
+      2.18
+    ],
+    "triangles": 43145,
+    "lodTriangles": 9454,
+    "bytes": 2017872,
+    "lodBytes": 464176,
+    "description": "Kitsune MX 250: motocross bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c2182b",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "MX 250",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.18,
+    "seat": [
+      0.0,
+      0.94,
+      -0.17
+    ],
+    "grip": [
+      0.35,
+      1.17,
+      0.25
+    ],
+    "foot": [
+      0.2,
+      0.4,
+      -0.1
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.337,
+        0.753
+      ],
+      [
+        0.0,
+        0.344,
+        -0.746
+      ]
+    ]
+  },
+  "r_nero": {
+    "file": "r_nero.glb",
+    "lod": "r_nero_lod.glb",
+    "size": [
+      1.065,
+      1.596,
+      2.272
+    ],
+    "triangles": 48999,
+    "lodTriangles": 10615,
+    "bytes": 2408792,
+    "lodBytes": 490096,
+    "description": "Corsa Reale Nero S: power cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0f1013",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "cruiser",
+    "name": "Nero S",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.25,
+    "seat": [
+      0.0,
+      0.62,
+      -0.34
+    ],
+    "grip": [
+      0.42,
+      1.07,
+      0.22
+    ],
+    "foot": [
+      0.24,
+      0.33,
+      -0.0
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.293,
+        0.832
+      ],
+      [
+        0.0,
+        0.322,
+        -0.776
+      ]
+    ]
+  },
+  "r_piccola": {
+    "file": "r_piccola.glb",
+    "lod": "r_piccola_lod.glb",
+    "size": [
+      0.742,
+      1.804,
+      1.769
+    ],
+    "triangles": 35673,
+    "lodTriangles": 7842,
+    "bytes": 1306572,
+    "lodBytes": 227972,
+    "description": "Corsa Reale Piccola 150: sixties scooter",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fc0b2",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "scooter",
+    "name": "Piccola 150",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 1.77,
+    "seat": [
+      0.0,
+      0.83,
+      -0.17
+    ],
+    "grip": [
+      0.33,
+      1.0,
+      0.23
+    ],
+    "foot": [
+      0.12,
+      0.37,
+      0.17
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.225,
+        0.66
+      ],
+      [
+        0.0,
+        0.224,
+        -0.561
+      ]
+    ]
+  },
+  "r_quad": {
+    "file": "r_quad.glb",
+    "lod": "r_quad_lod.glb",
+    "size": [
+      1.171,
+      1.723,
+      1.846
+    ],
+    "triangles": 45448,
+    "lodTriangles": 10261,
+    "bytes": 2022696,
+    "lodBytes": 391732,
+    "description": "Kitsune Dune 700: sport quad",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1f3f7a",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "quad",
+    "name": "Dune 700",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 1.85,
+    "seat": [
+      0.0,
+      0.75,
+      -0.26
+    ],
+    "grip": [
+      0.3,
+      1.05,
+      0.27
+    ],
+    "foot": [
+      0.27,
+      0.33,
+      -0.02
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.295,
+        0.629
+      ],
+      [
+        0.0,
+        0.292,
+        -0.633
+      ]
+    ]
+  },
+  "r_strada": {
+    "file": "r_strada.glb",
+    "lod": "r_strada_lod.glb",
+    "size": [
+      0.825,
+      1.656,
+      2.069
+    ],
+    "triangles": 51328,
+    "lodTriangles": 11095,
+    "bytes": 2169536,
+    "lodBytes": 471772,
+    "description": "Corsa Reale Strada 9: Italian sport bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#a3121a",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "sport",
+    "name": "Strada 9",
+    "maker": "Corsa Reale",
+    "real": true,
+    "length": 2.07,
+    "seat": [
+      0.0,
+      0.78,
+      -0.3
+    ],
+    "grip": [
+      0.32,
+      0.87,
+      0.31
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.32
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.288,
+        0.747
+      ],
+      [
+        0.0,
+        0.312,
+        -0.707
+      ]
+    ]
+  },
+  "r_tundra": {
+    "file": "r_tundra.glb",
+    "lod": "r_tundra_lod.glb",
+    "size": [
+      0.831,
+      1.822,
+      2.17
+    ],
+    "triangles": 61832,
+    "lodTriangles": 13376,
+    "bytes": 2535044,
+    "lodBytes": 580624,
+    "description": "Kitsune Taiga 500: seventies trail bike",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d9d6c8",
+    "family": "motorbike",
+    "kind": "bike",
+    "bike": "dirt",
+    "name": "Taiga 500",
+    "maker": "Kitsune",
+    "real": true,
+    "length": 2.17,
+    "seat": [
+      0.0,
+      0.86,
+      -0.25
+    ],
+    "grip": [
+      0.36,
+      1.16,
+      0.2
+    ],
+    "foot": [
+      0.2,
+      0.35,
+      -0.12
+    ],
+    "wheels": [
+      [
+        0.0,
+        0.342,
+        0.743
+      ],
+      [
+        0.0,
+        0.34,
+        -0.685
+      ]
+    ]
+  },
   "scooter_0": {
     "file": "scooter_0.glb",
     "lod": "scooter_0_lod.glb",

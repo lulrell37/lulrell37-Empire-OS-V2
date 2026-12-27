@@ -3,14 +3,22 @@
 **If a session crashed or ended: read this whole file, then continue from "Next step".** He starts a new session with:
 "Read /home/runner/workspace/.wt/game/scratch/office-look3/PROGRESS.md and continue the Empire City rebuild from Next step."
 
-**The newest "Next step" is the first one below (2026-12-27, finish the bakes).**
+**The newest "Next step" is the first one below.**
 
 **First thing after a crash:** run `git -C /home/runner/workspace/.wt/game status`. If a merge is half done (`git merge --abort` is
 safe), redo the branch merges listed under "Merging the unmerged game branches" below. Also check `git worktree list`: a helper
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
-## Next step (NEWEST, 2026-12-27): FINISH THE BAKES, THEN WIRE, THEN THE NEXT EXTRA
+## Next step (NEWEST, 2026-12-27 13:20 UTC, after a machine restart)
+Release build `e3c9fe58ca9b55b9` is in dist/city, NOT published (the live one is `00af6c85e878fac3`). No yes to publish it is written down anywhere: ask him.
+It has: real cars and bikes, stealing, mod shops, Backbone Ridge, Linwood Courts, Alder Heights, Press Row, the museum, the stadium, karaoke, festivals, pets, everyday life, photo mode. Quick look at the five new places passes (`out/smoke.mjs`; Press Row failed only on the first trip after start, run it again).
+1. Lag, published against new: the published build is unpacked in `out/pub`; `bash out/lagq.sh pub out/pub <places>` then `bash out/lagq.sh new dist/city <places>`; results in `out/lagtour-*.json`.
+2. The Ice House (baths, Press Row): building and furniture still to bake (`out/bsp.sh <log> ids`, `tools/city/icehouse.py`), then catalogs, `BATHS_OPEN` in pressPlan.js, test, pictures.
+3. See in the browser and grade every new place, day and night; `test-*-game.mjs` for karaoke, stadium, theft, ride, trail, mods, photo, pets.
+4. Then the extras left: camping, vampires, music and city sound, barber, tattoos, small stores; to finish: gym, piano, painting, pool, store robberies, weapons, police, gangs; what is PARTLY in REQUESTS.md (Sims 4 mods list). Then places, people, later.
+
+## Before that (2026-12-27 morning): FINISH THE BAKES, THEN WIRE, THEN THE NEXT EXTRA
 **None of this is in dist/city yet** (the build there is still 8a607bcdefb2f466; the published one is 00af6c85e878fac3). Code is committed, models never are.
 1. **Baking, one at a time through the lock** (logs in `out/`): dealership cars `h_*` (real-8), street cars `r_*` (street-1), Alder houses `mh_*` (main-7), cats and dogs (`pet-*`), festival pieces `fs_*` (fest-1/2/3, then r_mirage and h_homestead again in real-28), karaoke `ns_*` (kara-1). Look at every picture as it lands.
    A crash loses only the running one: the log says which are done (`full:` lines); start the same script again with the missing ids.

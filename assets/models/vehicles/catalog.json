@@ -6569,35 +6569,135 @@
       ]
     ]
   },
+  "h_altis": {
+    "file": "h_altis.glb",
+    "lod": "h_altis_lod.glb",
+    "size": [
+      2.038,
+      1.474,
+      4.601
+    ],
+    "triangles": 172921,
+    "lodTriangles": 38041,
+    "bytes": 3468672,
+    "lodBytes": 960356,
+    "description": "Kitsune Altessa: everyday family saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7c8288",
+    "family": "hero",
+    "name": "Altessa",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.33,
+        1.3879
+      ],
+      [
+        0,
+        0.332,
+        -1.2851
+      ]
+    ]
+  },
+  "h_aurel": {
+    "file": "h_aurel.glb",
+    "lod": "h_aurel_lod.glb",
+    "size": [
+      2.116,
+      1.439,
+      5.002
+    ],
+    "triangles": 176329,
+    "lodTriangles": 38784,
+    "bytes": 3821536,
+    "lodBytes": 1060204,
+    "description": "Halden Aurel: five-door executive fastback",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#20242b",
+    "family": "hero",
+    "name": "Aurel",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.356,
+        1.5518
+      ],
+      [
+        0,
+        0.356,
+        -1.3769
+      ]
+    ]
+  },
   "h_bastion": {
     "file": "h_bastion.glb",
     "lod": "h_bastion_lod.glb",
     "size": [
-      2.174,
-      2.025,
-      5.08
+      2.304,
+      2.344,
+      4.619
     ],
-    "triangles": 178588,
-    "lodTriangles": 39285,
-    "bytes": 3828104,
-    "lodBytes": 1158524,
-    "description": "Ridgeline Bastion: square-cut luxury off-roader",
+    "triangles": 166292,
+    "lodTriangles": 36562,
+    "bytes": 4444792,
+    "lodBytes": 1102680,
+    "description": "Regent Bastion: old-school long-wheelbase off-roader",
     "anchors": {},
     "paint": "paint_body",
-    "tint": "#2f3a2e",
+    "tint": "#3d4a38",
     "family": "hero",
     "name": "Bastion",
-    "maker": "Ridgeline",
+    "maker": "Regent",
+    "real": true,
     "wheels": [
       [
         0,
-        0.42,
-        1.5
+        0.388,
+        1.7353
       ],
       [
         0,
-        0.42,
-        -1.5
+        0.388,
+        -1.0994
+      ]
+    ]
+  },
+  "h_brougham": {
+    "file": "h_brougham.glb",
+    "lod": "h_brougham_lod.glb",
+    "size": [
+      2.02,
+      1.452,
+      5.62
+    ],
+    "triangles": 176270,
+    "lodTriangles": 38196,
+    "bytes": 4349140,
+    "lodBytes": 1300568,
+    "description": "Regent Eldora Brougham: long chrome-trimmed eighties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#4e1218",
+    "family": "hero",
+    "name": "Eldora Brougham",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.352,
+        1.8169
+      ],
+      [
+        0,
+        0.352,
+        -1.3262
       ]
     ]
   },
@@ -6605,14 +6705,14 @@
     "file": "h_civitas.glb",
     "lod": "h_civitas_lod.glb",
     "size": [
-      2.055,
-      1.508,
-      4.791
+      2.064,
+      1.414,
+      4.63
     ],
-    "triangles": 176333,
-    "lodTriangles": 38752,
-    "bytes": 4013908,
-    "lodBytes": 1169564,
+    "triangles": 221835,
+    "lodTriangles": 48799,
+    "bytes": 4375644,
+    "lodBytes": 1195800,
     "description": "Kitsune Civitas: family saloon",
     "anchors": {},
     "paint": "paint_body",
@@ -6620,16 +6720,215 @@
     "family": "hero",
     "name": "Civitas",
     "maker": "Kitsune",
+    "real": true,
     "wheels": [
       [
         0,
-        0.335,
-        1.51
+        0.32,
+        1.3704
       ],
       [
         0,
-        0.335,
-        -1.33
+        0.316,
+        -1.2858
+      ]
+    ]
+  },
+  "h_consul": {
+    "file": "h_consul.glb",
+    "lod": "h_consul_lod.glb",
+    "size": [
+      2.017,
+      1.464,
+      5.12
+    ],
+    "triangles": 226721,
+    "lodTriangles": 49877,
+    "bytes": 4496792,
+    "lodBytes": 1229704,
+    "description": "Regent Magnate: long, low nineties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1f3a2c",
+    "family": "hero",
+    "name": "Magnate",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6964
+      ],
+      [
+        0,
+        0.34,
+        -1.3763
+      ]
+    ]
+  },
+  "h_courier": {
+    "file": "h_courier.glb",
+    "lod": "h_courier_lod.glb",
+    "size": [
+      2.132,
+      2.184,
+      4.73
+    ],
+    "triangles": 179815,
+    "lodTriangles": 39551,
+    "bytes": 3772052,
+    "lodBytes": 977736,
+    "description": "Kitsune Parcelo: small panel van, cab and delivery",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f0f0ee",
+    "family": "hero",
+    "name": "Parcelo",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.376,
+        1.4646
+      ],
+      [
+        0,
+        0.376,
+        -1.5036
+      ]
+    ]
+  },
+  "h_crawler": {
+    "file": "h_crawler.glb",
+    "lod": "h_crawler_lod.glb",
+    "size": [
+      2.257,
+      2.126,
+      5.36
+    ],
+    "triangles": 251443,
+    "lodTriangles": 55288,
+    "bytes": 5384700,
+    "lodBytes": 1473156,
+    "description": "Stonecrest Homestead Trail: lifted trail truck",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c4531a",
+    "family": "hero",
+    "name": "Homestead Trail",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.501,
+        1.7323
+      ],
+      [
+        0,
+        0.501,
+        -1.4781
+      ]
+    ]
+  },
+  "h_eldora": {
+    "file": "h_eldora.glb",
+    "lod": "h_eldora_lod.glb",
+    "size": [
+      1.99,
+      1.439,
+      5.72
+    ],
+    "triangles": 102304,
+    "lodTriangles": 22506,
+    "bytes": 3010244,
+    "lodBytes": 710588,
+    "description": "Regent Eldora 59: finned fifties convertible",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e77f9d",
+    "family": "hero",
+    "name": "Eldora 59",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.37,
+        1.9962
+      ],
+      [
+        0,
+        0.372,
+        -1.3201
+      ]
+    ]
+  },
+  "h_fiamma": {
+    "file": "h_fiamma.glb",
+    "lod": "h_fiamma_lod.glb",
+    "size": [
+      2.11,
+      1.116,
+      4.702
+    ],
+    "triangles": 219880,
+    "lodTriangles": 48364,
+    "bytes": 4616512,
+    "lodBytes": 1247836,
+    "description": "Corsario Fiamma: hybrid V12 flagship",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "hero",
+    "name": "Fiamma",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.328,
+        1.1603
+      ],
+      [
+        0,
+        0.344,
+        -1.4794
+      ]
+    ]
+  },
+  "h_granite": {
+    "file": "h_granite.glb",
+    "lod": "h_granite_lod.glb",
+    "size": [
+      2.161,
+      1.759,
+      4.924
+    ],
+    "triangles": 191259,
+    "lodTriangles": 41443,
+    "bytes": 5556660,
+    "lodBytes": 1514564,
+    "description": "Halden Basalt: sloping-roof luxury SUV",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e6e6e4",
+    "family": "hero",
+    "name": "Basalt",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.392,
+        1.5493
+      ],
+      [
+        0,
+        0.392,
+        -1.377
       ]
     ]
   },
@@ -6637,31 +6936,65 @@
     "file": "h_hachi.glb",
     "lod": "h_hachi_lod.glb",
     "size": [
-      1.684,
-      1.351,
-      4.212
+      1.918,
+      1.27,
+      4.226
     ],
-    "triangles": 158522,
-    "lodTriangles": 34828,
-    "bytes": 3637664,
-    "lodBytes": 1062016,
-    "description": "Kitsune Hachi 86: eighties rear-drive coupe",
+    "triangles": 170172,
+    "lodTriangles": 37421,
+    "bytes": 3494760,
+    "lodBytes": 957552,
+    "description": "Kitsune Hachi Coupe: eighties drift coupe",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#eceae2",
     "family": "hero",
-    "name": "Hachi 86",
+    "name": "Hachi Coupe",
     "maker": "Kitsune",
+    "real": true,
     "wheels": [
       [
         0,
-        0.3,
-        1.28
+        0.308,
+        1.2377
       ],
       [
         0,
-        0.3,
-        -1.14
+        0.308,
+        -1.1466
+      ]
+    ]
+  },
+  "h_hauler": {
+    "file": "h_hauler.glb",
+    "lod": "h_hauler_lod.glb",
+    "size": [
+      2.423,
+      2.568,
+      5.915
+    ],
+    "triangles": 108356,
+    "lodTriangles": 23837,
+    "bytes": 3003244,
+    "lodBytes": 589860,
+    "description": "Stonecrest Hauler: high-roof work van",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f0f0ee",
+    "family": "hero",
+    "name": "Hauler",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.36,
+        1.9436
+      ],
+      [
+        0,
+        0.36,
+        -1.7252
       ]
     ]
   },
@@ -6669,31 +7002,65 @@
     "file": "h_homestead.glb",
     "lod": "h_homestead_lod.glb",
     "size": [
-      2.217,
-      1.999,
-      6.122
+      2.257,
+      1.802,
+      5.36
     ],
-    "triangles": 171357,
-    "lodTriangles": 37681,
-    "bytes": 3818884,
-    "lodBytes": 1127948,
-    "description": "Ridgeline Homestead: full-size crew-cab pickup",
+    "triangles": 241351,
+    "lodTriangles": 53074,
+    "bytes": 4895500,
+    "lodBytes": 1310572,
+    "description": "Stonecrest Homestead: off-road crew-cab pickup",
     "anchors": {},
     "paint": "paint_body",
-    "tint": "#7c1416",
+    "tint": "#1d4f8c",
     "family": "hero",
     "name": "Homestead",
-    "maker": "Ridgeline",
+    "maker": "Stonecrest",
+    "real": true,
     "wheels": [
       [
         0,
-        0.42,
-        1.97
+        0.404,
+        1.7323
       ],
       [
         0,
-        0.42,
-        -1.75
+        0.404,
+        -1.4781
+      ]
+    ]
+  },
+  "h_homestead66": {
+    "file": "h_homestead66.glb",
+    "lod": "h_homestead66_lod.glb",
+    "size": [
+      2.164,
+      2.097,
+      5.004
+    ],
+    "triangles": 128928,
+    "lodTriangles": 28364,
+    "bytes": 3022492,
+    "lodBytes": 811528,
+    "description": "Stonecrest Homestead 66: sixties step-side pickup",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#8fc3ae",
+    "family": "hero",
+    "name": "Homestead 66",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.41,
+        1.7289
+      ],
+      [
+        0,
+        0.386,
+        -1.2689
       ]
     ]
   },
@@ -6701,31 +7068,98 @@
     "file": "h_ion.glb",
     "lod": "h_ion_lod.glb",
     "size": [
-      2.136,
-      1.488,
-      4.952
+      2.029,
+      1.569,
+      4.75
     ],
-    "triangles": 167891,
-    "lodTriangles": 36899,
-    "bytes": 3838340,
-    "lodBytes": 1151600,
-    "description": "Volta Ion: electric fastback",
+    "triangles": 172094,
+    "lodTriangles": 37836,
+    "bytes": 3909384,
+    "lodBytes": 1014016,
+    "description": "Volta Iona: electric crossover",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#dfe3e6",
     "family": "hero",
-    "name": "Ion",
+    "name": "Iona",
     "maker": "Volta",
+    "real": true,
     "wheels": [
       [
         0,
-        0.36,
-        1.59
+        0.364,
+        1.4652
       ],
       [
         0,
-        0.36,
-        -1.41
+        0.364,
+        -1.416
+      ]
+    ]
+  },
+  "h_k3evo": {
+    "file": "h_k3evo.glb",
+    "lod": "h_k3evo_lod.glb",
+    "size": [
+      1.777,
+      1.371,
+      4.35
+    ],
+    "triangles": 185027,
+    "lodTriangles": 40705,
+    "bytes": 3903932,
+    "lodBytes": 1071024,
+    "description": "Halden KR Evo: boxy eighties homologation coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "hero",
+    "name": "KR Evo",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.3,
+        1.4124
+      ],
+      [
+        0,
+        0.3,
+        -1.1615
+      ]
+    ]
+  },
+  "h_k3s": {
+    "file": "h_k3s.glb",
+    "lod": "h_k3s_lod.glb",
+    "size": [
+      1.807,
+      1.299,
+      4.43
+    ],
+    "triangles": 125353,
+    "lodTriangles": 27577,
+    "bytes": 2908684,
+    "lodBytes": 849356,
+    "description": "Halden KR S: nineties sport coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e8b500",
+    "family": "hero",
+    "name": "KR S",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.4372
+      ],
+      [
+        0,
+        0.316,
+        -1.2423
       ]
     ]
   },
@@ -6733,31 +7167,98 @@
     "file": "h_kaiser.glb",
     "lod": "h_kaiser_lod.glb",
     "size": [
-      2.127,
-      1.488,
-      4.933
+      2.028,
+      1.443,
+      4.683
     ],
-    "triangles": 194062,
-    "lodTriangles": 42639,
-    "bytes": 4469352,
-    "lodBytes": 1332396,
-    "description": "Halden Kaiser RS: twin-turbo sport saloon",
+    "triangles": 174179,
+    "lodTriangles": 38288,
+    "bytes": 4466888,
+    "lodBytes": 1255368,
+    "description": "Halden Kastell RS: turbocharged sport saloon",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#8d9296",
     "family": "hero",
-    "name": "Kaiser RS",
+    "name": "Kastell RS",
     "maker": "Halden",
+    "real": true,
     "wheels": [
       [
         0,
-        0.36,
-        1.58
+        0.328,
+        1.5232
       ],
       [
         0,
-        0.36,
-        -1.4
+        0.328,
+        -1.2815
+      ]
+    ]
+  },
+  "h_mainstay": {
+    "file": "h_mainstay.glb",
+    "lod": "h_mainstay_lod.glb",
+    "size": [
+      2.123,
+      1.437,
+      4.935
+    ],
+    "triangles": 160023,
+    "lodTriangles": 35204,
+    "bytes": 3496464,
+    "lodBytes": 986336,
+    "description": "Brawn Mainstay: square eighties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#6d5842",
+    "family": "hero",
+    "name": "Mainstay",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.322,
+        1.4824
+      ],
+      [
+        0,
+        0.322,
+        -1.2579
+      ]
+    ]
+  },
+  "h_mako": {
+    "file": "h_mako.glb",
+    "lod": "h_mako_lod.glb",
+    "size": [
+      2.153,
+      1.24,
+      4.502
+    ],
+    "triangles": 176517,
+    "lodTriangles": 38812,
+    "bytes": 4159760,
+    "lodBytes": 1170500,
+    "description": "Brawn Thresher: front-engined American sports car",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "hero",
+    "name": "Thresher",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.356,
+        1.3369
+      ],
+      [
+        0,
+        0.356,
+        -1.3723
       ]
     ]
   },
@@ -6765,31 +7266,197 @@
     "file": "h_marauder.glb",
     "lod": "h_marauder_lod.glb",
     "size": [
-      1.95,
-      1.362,
-      5.03
+      1.953,
+      1.246,
+      4.87
     ],
-    "triangles": 162672,
-    "lodTriangles": 35750,
-    "bytes": 3722980,
-    "lodBytes": 1043184,
-    "description": "Brawn Marauder 427: late-sixties muscle fastback",
+    "triangles": 219371,
+    "lodTriangles": 47735,
+    "bytes": 4609284,
+    "lodBytes": 1349516,
+    "description": "Brawn Ravager 427: big-block muscle coupe",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#0d2f63",
     "family": "hero",
-    "name": "Marauder 427",
+    "name": "Ravager 427",
     "maker": "Brawn",
+    "real": true,
     "wheels": [
       [
         0,
-        0.345,
-        1.46
+        0.332,
+        1.4642
       ],
       [
         0,
-        0.345,
-        -1.28
+        0.332,
+        -1.3743
+      ]
+    ]
+  },
+  "h_metro": {
+    "file": "h_metro.glb",
+    "lod": "h_metro_lod.glb",
+    "size": [
+      2.042,
+      1.515,
+      5.09
+    ],
+    "triangles": 244181,
+    "lodTriangles": 53717,
+    "bytes": 4867632,
+    "lodBytes": 1338140,
+    "description": "Brawn Midtowner: plain full-size saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1a2c4a",
+    "family": "hero",
+    "name": "Midtowner",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.336,
+        1.4291
+      ],
+      [
+        0,
+        0.336,
+        -1.3862
+      ]
+    ]
+  },
+  "h_mirage": {
+    "file": "h_mirage.glb",
+    "lod": "h_mirage_lod.glb",
+    "size": [
+      1.845,
+      1.191,
+      3.963
+    ],
+    "triangles": 72086,
+    "lodTriangles": 15858,
+    "bytes": 1809832,
+    "lodBytes": 390384,
+    "description": "Kitsune Shimmer: little open two-seater",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#123a78",
+    "family": "hero",
+    "name": "Shimmer",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.296,
+        1.1795
+      ],
+      [
+        0,
+        0.296,
+        -1.1233
+      ]
+    ]
+  },
+  "h_montclair": {
+    "file": "h_montclair.glb",
+    "lod": "h_montclair_lod.glb",
+    "size": [
+      1.991,
+      1.437,
+      5.09
+    ],
+    "triangles": 228276,
+    "lodTriangles": 50220,
+    "bytes": 4525236,
+    "lodBytes": 1315796,
+    "description": "Brawn Monterro SS: eighties personal coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0c0d10",
+    "family": "hero",
+    "name": "Monterro SS",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.332,
+        1.3018
+      ],
+      [
+        0,
+        0.406,
+        -1.3347
+      ]
+    ]
+  },
+  "h_neun": {
+    "file": "h_neun.glb",
+    "lod": "h_neun_lod.glb",
+    "size": [
+      1.764,
+      1.28,
+      4.29
+    ],
+    "triangles": 115355,
+    "lodTriangles": 25377,
+    "bytes": 2679552,
+    "lodBytes": 765044,
+    "description": "Halden Neun T: seventies wide-arch turbo",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "hero",
+    "name": "Neun T",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.2242
+      ],
+      [
+        0,
+        0.316,
+        -1.0527
+      ]
+    ]
+  },
+  "h_nomad": {
+    "file": "h_nomad.glb",
+    "lod": "h_nomad_lod.glb",
+    "size": [
+      2.179,
+      1.825,
+      4.22
+    ],
+    "triangles": 153218,
+    "lodTriangles": 33707,
+    "bytes": 3314564,
+    "lodBytes": 1021776,
+    "description": "Stonecrest Packrat: short two-door trail rig",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d9541e",
+    "family": "hero",
+    "name": "Packrat",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.428,
+        1.298
+      ],
+      [
+        0,
+        0.428,
+        -1.1459
       ]
     ]
   },
@@ -6797,31 +7464,230 @@
     "file": "h_pepper.glb",
     "lod": "h_pepper_lod.glb",
     "size": [
-      2.055,
-      1.508,
-      4.167
+      2.04,
+      1.435,
+      4.379
     ],
-    "triangles": 172632,
-    "lodTriangles": 37939,
-    "bytes": 3949976,
-    "lodBytes": 1160400,
-    "description": "Kitsune Pepper R: hot hatch",
+    "triangles": 245540,
+    "lodTriangles": 54016,
+    "bytes": 5305520,
+    "lodBytes": 1600232,
+    "description": "Kitsune Pepper R: all-wheel-drive hot hatch",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#c81a22",
     "family": "hero",
     "name": "Pepper R",
     "maker": "Kitsune",
+    "real": true,
     "wheels": [
       [
         0,
-        0.335,
-        1.235
+        0.32,
+        1.2627
       ],
       [
         0,
-        0.335,
-        -1.355
+        0.32,
+        -1.4687
+      ]
+    ]
+  },
+  "h_pico": {
+    "file": "h_pico.glb",
+    "lod": "h_pico_lod.glb",
+    "size": [
+      1.954,
+      1.352,
+      4.18
+    ],
+    "triangles": 219840,
+    "lodTriangles": 48364,
+    "bytes": 5088780,
+    "lodBytes": 1344136,
+    "description": "Kitsune Pico: nineties three-door hatch",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fae1c",
+    "family": "hero",
+    "name": "Pico",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.296,
+        1.2235
+      ],
+      [
+        0,
+        0.296,
+        -1.4087
+      ]
+    ]
+  },
+  "h_raijin": {
+    "file": "h_raijin.glb",
+    "lod": "h_raijin_lod.glb",
+    "size": [
+      1.883,
+      1.34,
+      4.6
+    ],
+    "triangles": 125150,
+    "lodTriangles": 27532,
+    "bytes": 2820364,
+    "lodBytes": 813524,
+    "description": "Kitsune Raijin: nineties twin-turbo legend",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#43216b",
+    "family": "hero",
+    "name": "Raijin",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.3761
+      ],
+      [
+        0,
+        0.32,
+        -1.2838
+      ]
+    ]
+  },
+  "h_ronin": {
+    "file": "h_ronin.glb",
+    "lod": "h_ronin_lod.glb",
+    "size": [
+      1.773,
+      1.312,
+      4.472
+    ],
+    "triangles": 225219,
+    "lodTriangles": 49543,
+    "bytes": 4706176,
+    "lodBytes": 1330540,
+    "description": "Kitsune Ronin GT-X: seventies fastback coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e9e8e3",
+    "family": "hero",
+    "name": "Ronin GT-X",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.4332
+      ],
+      [
+        0,
+        0.32,
+        -1.1663
+      ]
+    ]
+  },
+  "h_rosso": {
+    "file": "h_rosso.glb",
+    "lod": "h_rosso_lod.glb",
+    "size": [
+      1.91,
+      1.139,
+      4.502
+    ],
+    "triangles": 125363,
+    "lodTriangles": 27579,
+    "bytes": 2864888,
+    "lodBytes": 831744,
+    "description": "Corsario Rosso 12: wide eighties twelve-cylinder",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "hero",
+    "name": "Rosso 12",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.1563
+      ],
+      [
+        0,
+        0.316,
+        -1.4214
+      ]
+    ]
+  },
+  "h_senator": {
+    "file": "h_senator.glb",
+    "lod": "h_senator_lod.glb",
+    "size": [
+      2.15,
+      1.451,
+      4.913
+    ],
+    "triangles": 186190,
+    "lodTriangles": 40929,
+    "bytes": 4396668,
+    "lodBytes": 1033264,
+    "description": "Halden Chancellor E: executive saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "hero",
+    "name": "Chancellor E",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.328,
+        1.5751
+      ],
+      [
+        0,
+        0.328,
+        -1.2952
+      ]
+    ]
+  },
+  "h_seraph": {
+    "file": "h_seraph.glb",
+    "lod": "h_seraph_lod.glb",
+    "size": [
+      1.786,
+      1.251,
+      4.523
+    ],
+    "triangles": 149320,
+    "lodTriangles": 32850,
+    "bytes": 3357048,
+    "lodBytes": 941132,
+    "description": "Halden Empyrean 300: fifties gullwing coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b9bcc0",
+    "family": "hero",
+    "name": "Empyrean 300",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.4856
+      ],
+      [
+        0,
+        0.34,
+        -0.9352
       ]
     ]
   },
@@ -6829,31 +7695,98 @@
     "file": "h_serrano.glb",
     "lod": "h_serrano_lod.glb",
     "size": [
-      2.172,
-      1.328,
-      4.72
+      2.11,
+      1.377,
+      4.943
     ],
-    "triangles": 167095,
-    "lodTriangles": 36686,
-    "bytes": 3912728,
-    "lodBytes": 1170600,
+    "triangles": 223960,
+    "lodTriangles": 49270,
+    "bytes": 5689576,
+    "lodBytes": 1310444,
     "description": "Corsario Serrano GT: front-engined grand tourer",
     "anchors": {},
     "paint": "paint_body",
-    "tint": "#5d0f18",
+    "tint": "#6b1016",
     "family": "hero",
     "name": "Serrano GT",
     "maker": "Corsario",
+    "real": true,
     "wheels": [
       [
         0,
-        0.36,
-        1.46
+        0.348,
+        1.5455
       ],
       [
         0,
-        0.36,
-        -1.38
+        0.364,
+        -1.3984
+      ]
+    ]
+  },
+  "h_sixtythree": {
+    "file": "h_sixtythree.glb",
+    "lod": "h_sixtythree_lod.glb",
+    "size": [
+      2.248,
+      1.424,
+      5.35
+    ],
+    "triangles": 92900,
+    "lodTriangles": 20437,
+    "bytes": 2496544,
+    "lodBytes": 574916,
+    "description": "Brawn Eldora 63: early-sixties hardtop lowrider",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#6d1220",
+    "family": "hero",
+    "name": "Eldora 63",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.312,
+        1.7706
+      ],
+      [
+        0,
+        0.312,
+        -1.2791
+      ]
+    ]
+  },
+  "h_skyliner": {
+    "file": "h_skyliner.glb",
+    "lod": "h_skyliner_lod.glb",
+    "size": [
+      2.058,
+      1.426,
+      5.2
+    ],
+    "triangles": 174203,
+    "lodTriangles": 38317,
+    "bytes": 4455488,
+    "lodBytes": 1042680,
+    "description": "Halcyon Nightliner: early-fifties open cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fb7c4",
+    "family": "hero",
+    "name": "Nightliner",
+    "maker": "Halcyon",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.356,
+        1.7335
+      ],
+      [
+        0,
+        0.356,
+        -1.3297
       ]
     ]
   },
@@ -6861,31 +7794,32 @@
     "file": "h_sovereign.glb",
     "lod": "h_sovereign_lod.glb",
     "size": [
-      2.199,
-      1.688,
-      5.64
+      2.24,
+      1.608,
+      5.581
     ],
-    "triangles": 188285,
-    "lodTriangles": 41383,
-    "bytes": 4355552,
-    "lodBytes": 1302216,
-    "description": "Regent Sovereign: ultra-luxury saloon",
+    "triangles": 246708,
+    "lodTriangles": 54272,
+    "bytes": 5007204,
+    "lodBytes": 1336080,
+    "description": "Regent Regalia: ultra-luxury saloon",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#16181d",
     "family": "hero",
-    "name": "Sovereign",
+    "name": "Regalia",
     "maker": "Regent",
+    "real": true,
     "wheels": [
       [
         0,
-        0.395,
-        1.89
+        0.388,
+        1.8337
       ],
       [
         0,
-        0.395,
-        -1.53
+        0.4,
+        -1.5426
       ]
     ]
   },
@@ -6893,31 +7827,32 @@
     "file": "h_summit.glb",
     "lod": "h_summit_lod.glb",
     "size": [
-      2.199,
-      1.948,
-      5.512
+      2.042,
+      1.81,
+      4.893
     ],
-    "triangles": 201974,
-    "lodTriangles": 44411,
-    "bytes": 4569212,
-    "lodBytes": 1308588,
-    "description": "Ridgeline Summit: seven-seat luxury SUV",
+    "triangles": 185530,
+    "lodTriangles": 40815,
+    "bytes": 3814880,
+    "lodBytes": 1058348,
+    "description": "Stonecrest Pinnacle: tall luxury SUV",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#101113",
     "family": "hero",
-    "name": "Summit",
-    "maker": "Ridgeline",
+    "name": "Pinnacle",
+    "maker": "Stonecrest",
+    "real": true,
     "wheels": [
       [
         0,
-        0.41,
-        1.69
+        0.408,
+        1.5988
       ],
       [
         0,
-        0.41,
-        -1.53
+        0.412,
+        -1.3701
       ]
     ]
   },
@@ -6925,31 +7860,32 @@
     "file": "h_tempesta.glb",
     "lod": "h_tempesta_lod.glb",
     "size": [
-      2.199,
-      1.205,
-      4.641
+      2.308,
+      1.125,
+      4.87
     ],
-    "triangles": 172864,
-    "lodTriangles": 37982,
-    "bytes": 4075584,
-    "lodBytes": 1245608,
-    "description": "Corsario Tempesta: mid-engined supercar",
+    "triangles": 181827,
+    "lodTriangles": 40000,
+    "bytes": 3785032,
+    "lodBytes": 1051856,
+    "description": "Corsario Tempesta: hybrid wedge supercar",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#e8b500",
     "family": "hero",
     "name": "Tempesta",
     "maker": "Corsario",
+    "real": true,
     "wheels": [
       [
         0,
-        0.352,
-        1.29
+        0.336,
+        1.241
       ],
       [
         0,
-        0.352,
-        -1.38
+        0.364,
+        -1.5645
       ]
     ]
   },
@@ -6957,31 +7893,131 @@
     "file": "h_vandal.glb",
     "lod": "h_vandal_lod.glb",
     "size": [
-      2.181,
-      1.458,
-      5.001
+      1.989,
+      1.418,
+      5.02
     ],
-    "triangles": 188990,
-    "lodTriangles": 41530,
-    "bytes": 4393456,
-    "lodBytes": 1356732,
-    "description": "Brawn Vandal SC: supercharged modern muscle",
+    "triangles": 109860,
+    "lodTriangles": 24169,
+    "bytes": 2684620,
+    "lodBytes": 714860,
+    "description": "Brawn Vandal SC: supercharged wide-body modern muscle",
     "anchors": {},
     "paint": "paint_body",
     "tint": "#d8451b",
     "family": "hero",
     "name": "Vandal SC",
     "maker": "Brawn",
+    "real": true,
     "wheels": [
       [
         0,
-        0.37,
-        1.53
+        0.352,
+        1.5842
       ],
       [
         0,
-        0.37,
-        -1.43
+        0.352,
+        -1.4606
+      ]
+    ]
+  },
+  "h_vento": {
+    "file": "h_vento.glb",
+    "lod": "h_vento_lod.glb",
+    "size": [
+      2.216,
+      1.136,
+      4.378
+    ],
+    "triangles": 182287,
+    "lodTriangles": 40102,
+    "bytes": 3836300,
+    "lodBytes": 1066956,
+    "description": "Corsario Ventara: ten-cylinder mid-engined coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e9e8e3",
+    "family": "hero",
+    "name": "Ventara",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.1024
+      ],
+      [
+        0,
+        0.316,
+        -1.4425
+      ]
+    ]
+  },
+  "h_vireo": {
+    "file": "h_vireo.glb",
+    "lod": "h_vireo_lod.glb",
+    "size": [
+      1.953,
+      1.475,
+      4.23
+    ],
+    "triangles": 146894,
+    "lodTriangles": 32315,
+    "bytes": 3081984,
+    "lodBytes": 855780,
+    "description": "Kitsune Vireo: plain nineties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#9aa0a6",
+    "family": "hero",
+    "name": "Vireo",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.284,
+        1.3283
+      ],
+      [
+        0,
+        0.284,
+        -1.205
+      ]
+    ]
+  },
+  "h_zenith": {
+    "file": "h_zenith.glb",
+    "lod": "h_zenith_lod.glb",
+    "size": [
+      2.245,
+      1.122,
+      4.289
+    ],
+    "triangles": 179575,
+    "lodTriangles": 39490,
+    "bytes": 3962244,
+    "lodBytes": 1057572,
+    "description": "Corsario Zenith: twin-turbo hypercar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0f3f8f",
+    "family": "hero",
+    "name": "Zenith",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.332,
+        1.2389
+      ],
+      [
+        0,
+        0.352,
+        -1.3873
       ]
     ]
   },
@@ -7042,6 +8078,1332 @@
         -1.3978
       ]
     ]
+  },
+  "r_bastion": {
+    "file": "r_bastion.glb",
+    "lod": "r_bastion_lod.glb",
+    "size": [
+      2.298,
+      2.344,
+      4.619
+    ],
+    "triangles": 79929,
+    "lodTriangles": 17562,
+    "bytes": 2452244,
+    "lodBytes": 557032,
+    "description": "Regent Bastion: old-school long-wheelbase off-roader",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#3d4a38",
+    "family": "suv",
+    "name": "Bastion",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.388,
+        1.7353
+      ],
+      [
+        0,
+        0.388,
+        -1.0994
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_brougham": {
+    "file": "r_brougham.glb",
+    "lod": "r_brougham_lod.glb",
+    "size": [
+      2.02,
+      1.452,
+      5.62
+    ],
+    "triangles": 83191,
+    "lodTriangles": 17750,
+    "bytes": 2510720,
+    "lodBytes": 663108,
+    "description": "Regent Eldora Brougham: long chrome-trimmed eighties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#4e1218",
+    "family": "lowrider",
+    "name": "Eldora Brougham",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.352,
+        1.8169
+      ],
+      [
+        0,
+        0.352,
+        -1.3262
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_cab": {
+    "file": "r_cab.glb",
+    "lod": "r_cab_lod.glb",
+    "size": [
+      2.042,
+      1.682,
+      5.091
+    ],
+    "triangles": 66854,
+    "lodTriangles": 14707,
+    "bytes": 1752144,
+    "lodBytes": 398752,
+    "description": "Brawn Metro Cab: yellow city cab",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#f2b705",
+    "family": "taxi",
+    "name": "Midtowner Cab",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.336,
+        1.4291
+      ],
+      [
+        0,
+        0.336,
+        -1.3862
+      ]
+    ],
+    "kind": "taxi"
+  },
+  "r_civitas": {
+    "file": "r_civitas.glb",
+    "lod": "r_civitas_lod.glb",
+    "size": [
+      2.064,
+      1.414,
+      4.63
+    ],
+    "triangles": 70102,
+    "lodTriangles": 15415,
+    "bytes": 1834448,
+    "lodBytes": 391952,
+    "description": "Kitsune Civitas: family saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#2c4c6e",
+    "family": "compact",
+    "name": "Civitas",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.3704
+      ],
+      [
+        0,
+        0.316,
+        -1.2858
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_consul": {
+    "file": "r_consul.glb",
+    "lod": "r_consul_lod.glb",
+    "size": [
+      2.017,
+      1.464,
+      5.12
+    ],
+    "triangles": 76877,
+    "lodTriangles": 16910,
+    "bytes": 1985660,
+    "lodBytes": 428612,
+    "description": "Regent Magnate: long, low nineties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1f3a2c",
+    "family": "luxury",
+    "name": "Magnate",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.34,
+        1.6964
+      ],
+      [
+        0,
+        0.34,
+        -1.3763
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_eldora": {
+    "file": "r_eldora.glb",
+    "lod": "r_eldora_lod.glb",
+    "size": [
+      1.99,
+      1.439,
+      5.72
+    ],
+    "triangles": 72843,
+    "lodTriangles": 16024,
+    "bytes": 2434240,
+    "lodBytes": 564260,
+    "description": "Regent Eldora 59: finned fifties convertible",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e77f9d",
+    "family": "convertible",
+    "name": "Eldora 59",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.37,
+        1.9962
+      ],
+      [
+        0,
+        0.372,
+        -1.3201
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_fiamma": {
+    "file": "r_fiamma.glb",
+    "lod": "r_fiamma_lod.glb",
+    "size": [
+      2.109,
+      1.116,
+      4.702
+    ],
+    "triangles": 69290,
+    "lodTriangles": 15175,
+    "bytes": 1940156,
+    "lodBytes": 446144,
+    "description": "Corsario Fiamma: hybrid V12 flagship",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "sports",
+    "name": "Fiamma",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.328,
+        1.1603
+      ],
+      [
+        0,
+        0.344,
+        -1.4794
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_granite": {
+    "file": "r_granite.glb",
+    "lod": "r_granite_lod.glb",
+    "size": [
+      2.161,
+      1.759,
+      4.964
+    ],
+    "triangles": 81964,
+    "lodTriangles": 17827,
+    "bytes": 2600316,
+    "lodBytes": 612856,
+    "description": "Halden Basalt: sloping-roof luxury SUV",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e6e6e4",
+    "family": "crossover",
+    "name": "Basalt",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.392,
+        1.5493
+      ],
+      [
+        0,
+        0.392,
+        -1.377
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_hachi": {
+    "file": "r_hachi.glb",
+    "lod": "r_hachi_lod.glb",
+    "size": [
+      1.914,
+      1.27,
+      4.225
+    ],
+    "triangles": 68187,
+    "lodTriangles": 15000,
+    "bytes": 1793352,
+    "lodBytes": 399132,
+    "description": "Kitsune Hachi Coupe: eighties drift coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#eceae2",
+    "family": "coupe",
+    "name": "Hachi Coupe",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.308,
+        1.2377
+      ],
+      [
+        0,
+        0.308,
+        -1.1466
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_homestead": {
+    "file": "r_homestead.glb",
+    "lod": "r_homestead_lod.glb",
+    "size": [
+      2.255,
+      1.802,
+      5.358
+    ],
+    "triangles": 76747,
+    "lodTriangles": 16860,
+    "bytes": 1905780,
+    "lodBytes": 520256,
+    "description": "Stonecrest Homestead: off-road crew-cab pickup",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1d4f8c",
+    "family": "pickup",
+    "name": "Homestead",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.404,
+        1.7323
+      ],
+      [
+        0,
+        0.404,
+        -1.4781
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_homestead66": {
+    "file": "r_homestead66.glb",
+    "lod": "r_homestead66_lod.glb",
+    "size": [
+      2.164,
+      2.097,
+      5.004
+    ],
+    "triangles": 71941,
+    "lodTriangles": 15826,
+    "bytes": 2021800,
+    "lodBytes": 399384,
+    "description": "Stonecrest Homestead 66: sixties step-side pickup",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#8fc3ae",
+    "family": "pickup",
+    "name": "Homestead 66",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.41,
+        1.7289
+      ],
+      [
+        0,
+        0.386,
+        -1.2689
+      ]
+    ],
+    "kind": "pickup"
+  },
+  "r_ion": {
+    "file": "r_ion.glb",
+    "lod": "r_ion_lod.glb",
+    "size": [
+      2.028,
+      1.569,
+      4.749
+    ],
+    "triangles": 70095,
+    "lodTriangles": 15411,
+    "bytes": 1988220,
+    "lodBytes": 432244,
+    "description": "Volta Iona: electric crossover",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#dfe3e6",
+    "family": "crossover",
+    "name": "Iona",
+    "maker": "Volta",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.364,
+        1.4652
+      ],
+      [
+        0,
+        0.364,
+        -1.416
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_k3evo": {
+    "file": "r_k3evo.glb",
+    "lod": "r_k3evo_lod.glb",
+    "size": [
+      1.776,
+      1.37,
+      4.35
+    ],
+    "triangles": 74610,
+    "lodTriangles": 16413,
+    "bytes": 1988456,
+    "lodBytes": 416932,
+    "description": "Halden KR Evo: boxy eighties homologation coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "sports",
+    "name": "KR Evo",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.3,
+        1.4124
+      ],
+      [
+        0,
+        0.3,
+        -1.1615
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_k3s": {
+    "file": "r_k3s.glb",
+    "lod": "r_k3s_lod.glb",
+    "size": [
+      1.807,
+      1.299,
+      4.43
+    ],
+    "triangles": 54921,
+    "lodTriangles": 12082,
+    "bytes": 1616884,
+    "lodBytes": 362588,
+    "description": "Halden KR S: nineties sport coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e8b500",
+    "family": "coupe",
+    "name": "KR S",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.4372
+      ],
+      [
+        0,
+        0.316,
+        -1.2423
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_kaiser": {
+    "file": "r_kaiser.glb",
+    "lod": "r_kaiser_lod.glb",
+    "size": [
+      2.028,
+      1.439,
+      4.683
+    ],
+    "triangles": 72668,
+    "lodTriangles": 15968,
+    "bytes": 2211568,
+    "lodBytes": 503280,
+    "description": "Halden Kastell RS: turbocharged sport saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#8d9296",
+    "family": "sports",
+    "name": "Kastell RS",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.328,
+        1.5232
+      ],
+      [
+        0,
+        0.328,
+        -1.2815
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_mainstay": {
+    "file": "r_mainstay.glb",
+    "lod": "r_mainstay_lod.glb",
+    "size": [
+      2.123,
+      1.437,
+      4.935
+    ],
+    "triangles": 73965,
+    "lodTriangles": 16266,
+    "bytes": 2050012,
+    "lodBytes": 451396,
+    "description": "Brawn Mainstay: square eighties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#6d5842",
+    "family": "compact",
+    "name": "Mainstay",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.322,
+        1.4824
+      ],
+      [
+        0,
+        0.322,
+        -1.2579
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_mako": {
+    "file": "r_mako.glb",
+    "lod": "r_mako_lod.glb",
+    "size": [
+      2.152,
+      1.241,
+      4.501
+    ],
+    "triangles": 75652,
+    "lodTriangles": 16627,
+    "bytes": 2354004,
+    "lodBytes": 533112,
+    "description": "Brawn Thresher: front-engined American sports car",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "sports",
+    "name": "Thresher",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.356,
+        1.3369
+      ],
+      [
+        0,
+        0.356,
+        -1.3723
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_marauder": {
+    "file": "r_marauder.glb",
+    "lod": "r_marauder_lod.glb",
+    "size": [
+      1.952,
+      1.246,
+      4.87
+    ],
+    "triangles": 68323,
+    "lodTriangles": 14982,
+    "bytes": 1859900,
+    "lodBytes": 407192,
+    "description": "Brawn Ravager 427: big-block muscle coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0d2f63",
+    "family": "muscle",
+    "name": "Ravager 427",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.332,
+        1.4642
+      ],
+      [
+        0,
+        0.332,
+        -1.3743
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_metro": {
+    "file": "r_metro.glb",
+    "lod": "r_metro_lod.glb",
+    "size": [
+      2.041,
+      1.515,
+      5.089
+    ],
+    "triangles": 70829,
+    "lodTriangles": 15580,
+    "bytes": 1821736,
+    "lodBytes": 400572,
+    "description": "Brawn Midtowner: plain full-size saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#1a2c4a",
+    "family": "fullsize",
+    "name": "Midtowner",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.336,
+        1.4291
+      ],
+      [
+        0,
+        0.336,
+        -1.3862
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_mirage": {
+    "file": "r_mirage.glb",
+    "lod": "r_mirage_lod.glb",
+    "size": [
+      1.845,
+      1.191,
+      3.963
+    ],
+    "triangles": 72086,
+    "lodTriangles": 15858,
+    "bytes": 1809832,
+    "lodBytes": 390384,
+    "description": "Kitsune Shimmer: little open two-seater",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#123a78",
+    "family": "convertible",
+    "name": "Shimmer",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.296,
+        1.1795
+      ],
+      [
+        0,
+        0.296,
+        -1.1233
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_montclair": {
+    "file": "r_montclair.glb",
+    "lod": "r_montclair_lod.glb",
+    "size": [
+      1.991,
+      1.438,
+      5.09
+    ],
+    "triangles": 75104,
+    "lodTriangles": 16522,
+    "bytes": 1954472,
+    "lodBytes": 561556,
+    "description": "Brawn Monterro SS: eighties personal coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0c0d10",
+    "family": "lowrider",
+    "name": "Monterro SS",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.332,
+        1.3018
+      ],
+      [
+        0,
+        0.406,
+        -1.3347
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_neun": {
+    "file": "r_neun.glb",
+    "lod": "r_neun_lod.glb",
+    "size": [
+      1.764,
+      1.28,
+      4.29
+    ],
+    "triangles": 67328,
+    "lodTriangles": 14812,
+    "bytes": 1837936,
+    "lodBytes": 396024,
+    "description": "Halden Neun T: seventies wide-arch turbo",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "sports",
+    "name": "Neun T",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.2242
+      ],
+      [
+        0,
+        0.316,
+        -1.0527
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_nomad": {
+    "file": "r_nomad.glb",
+    "lod": "r_nomad_lod.glb",
+    "size": [
+      2.006,
+      1.825,
+      4.22
+    ],
+    "triangles": 65273,
+    "lodTriangles": 14133,
+    "bytes": 1614612,
+    "lodBytes": 458304,
+    "description": "Stonecrest Packrat: short two-door trail rig",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d9541e",
+    "family": "suv",
+    "name": "Packrat",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.428,
+        1.298
+      ],
+      [
+        0,
+        0.428,
+        -1.1459
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_patrol": {
+    "file": "r_patrol.glb",
+    "lod": "r_patrol_lod.glb",
+    "size": [
+      2.042,
+      1.616,
+      5.222
+    ],
+    "triangles": 72022,
+    "lodTriangles": 15844,
+    "bytes": 1884688,
+    "lodBytes": 436356,
+    "description": "Brawn Metro Patrol: city police cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101216",
+    "family": "police",
+    "name": "Midtowner Patrol",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.336,
+        1.4291
+      ],
+      [
+        0,
+        0.336,
+        -1.3862
+      ]
+    ],
+    "kind": "police"
+  },
+  "r_pepper": {
+    "file": "r_pepper.glb",
+    "lod": "r_pepper_lod.glb",
+    "size": [
+      2.038,
+      1.434,
+      4.373
+    ],
+    "triangles": 72064,
+    "lodTriangles": 15716,
+    "bytes": 2000016,
+    "lodBytes": 473052,
+    "description": "Kitsune Pepper R: all-wheel-drive hot hatch",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#c81a22",
+    "family": "hatch",
+    "name": "Pepper R",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.2627
+      ],
+      [
+        0,
+        0.32,
+        -1.4687
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_pico": {
+    "file": "r_pico.glb",
+    "lod": "r_pico_lod.glb",
+    "size": [
+      1.954,
+      1.351,
+      4.178
+    ],
+    "triangles": 79016,
+    "lodTriangles": 17362,
+    "bytes": 2341780,
+    "lodBytes": 523844,
+    "description": "Kitsune Pico: nineties three-door hatch",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fae1c",
+    "family": "hatch",
+    "name": "Pico",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.296,
+        1.2235
+      ],
+      [
+        0,
+        0.296,
+        -1.4087
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_raijin": {
+    "file": "r_raijin.glb",
+    "lod": "r_raijin_lod.glb",
+    "size": [
+      1.883,
+      1.34,
+      4.6
+    ],
+    "triangles": 73563,
+    "lodTriangles": 16182,
+    "bytes": 1906960,
+    "lodBytes": 421060,
+    "description": "Kitsune Raijin: nineties twin-turbo legend",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#43216b",
+    "family": "sports",
+    "name": "Raijin",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.3761
+      ],
+      [
+        0,
+        0.32,
+        -1.2838
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_ronin": {
+    "file": "r_ronin.glb",
+    "lod": "r_ronin_lod.glb",
+    "size": [
+      1.773,
+      1.312,
+      4.47
+    ],
+    "triangles": 76290,
+    "lodTriangles": 16748,
+    "bytes": 2092852,
+    "lodBytes": 532156,
+    "description": "Kitsune Ronin GT-X: seventies fastback coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e9e8e3",
+    "family": "coupe",
+    "name": "Ronin GT-X",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.32,
+        1.4332
+      ],
+      [
+        0,
+        0.32,
+        -1.1663
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_rosso": {
+    "file": "r_rosso.glb",
+    "lod": "r_rosso_lod.glb",
+    "size": [
+      1.91,
+      1.139,
+      4.502
+    ],
+    "triangles": 72988,
+    "lodTriangles": 16057,
+    "bytes": 1931204,
+    "lodBytes": 438716,
+    "description": "Corsario Rosso 12: wide eighties twelve-cylinder",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#b3121a",
+    "family": "sports",
+    "name": "Rosso 12",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.1563
+      ],
+      [
+        0,
+        0.316,
+        -1.4214
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_senator": {
+    "file": "r_senator.glb",
+    "lod": "r_senator_lod.glb",
+    "size": [
+      2.15,
+      1.451,
+      4.913
+    ],
+    "triangles": 80407,
+    "lodTriangles": 17654,
+    "bytes": 2411280,
+    "lodBytes": 533752,
+    "description": "Halden Chancellor E: executive saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "luxury",
+    "name": "Chancellor E",
+    "maker": "Halden",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.328,
+        1.5751
+      ],
+      [
+        0,
+        0.328,
+        -1.2952
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_serrano": {
+    "file": "r_serrano.glb",
+    "lod": "r_serrano_lod.glb",
+    "size": [
+      2.11,
+      1.377,
+      4.926
+    ],
+    "triangles": 67526,
+    "lodTriangles": 14854,
+    "bytes": 1772008,
+    "lodBytes": 377876,
+    "description": "Corsario Serrano GT: front-engined grand tourer",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#6b1016",
+    "family": "coupe",
+    "name": "Serrano GT",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.348,
+        1.5455
+      ],
+      [
+        0,
+        0.364,
+        -1.3984
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_skyliner": {
+    "file": "r_skyliner.glb",
+    "lod": "r_skyliner_lod.glb",
+    "size": [
+      2.058,
+      1.425,
+      5.2
+    ],
+    "triangles": 76724,
+    "lodTriangles": 16872,
+    "bytes": 2376956,
+    "lodBytes": 507720,
+    "description": "Halcyon Nightliner: early-fifties open cruiser",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#7fb7c4",
+    "family": "convertible",
+    "name": "Nightliner",
+    "maker": "Halcyon",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.356,
+        1.7335
+      ],
+      [
+        0,
+        0.356,
+        -1.3297
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_sovereign": {
+    "file": "r_sovereign.glb",
+    "lod": "r_sovereign_lod.glb",
+    "size": [
+      2.24,
+      1.607,
+      5.579
+    ],
+    "triangles": 72500,
+    "lodTriangles": 15944,
+    "bytes": 1888204,
+    "lodBytes": 412732,
+    "description": "Regent Regalia: ultra-luxury saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#16181d",
+    "family": "luxury",
+    "name": "Regalia",
+    "maker": "Regent",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.388,
+        1.8337
+      ],
+      [
+        0,
+        0.4,
+        -1.5426
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_summit": {
+    "file": "r_summit.glb",
+    "lod": "r_summit_lod.glb",
+    "size": [
+      2.042,
+      1.81,
+      4.893
+    ],
+    "triangles": 76184,
+    "lodTriangles": 16760,
+    "bytes": 1888036,
+    "lodBytes": 424364,
+    "description": "Stonecrest Pinnacle: tall luxury SUV",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#101113",
+    "family": "suv",
+    "name": "Pinnacle",
+    "maker": "Stonecrest",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.408,
+        1.5988
+      ],
+      [
+        0,
+        0.412,
+        -1.3701
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_tempesta": {
+    "file": "r_tempesta.glb",
+    "lod": "r_tempesta_lod.glb",
+    "size": [
+      2.308,
+      1.125,
+      4.87
+    ],
+    "triangles": 69799,
+    "lodTriangles": 15353,
+    "bytes": 1841656,
+    "lodBytes": 398612,
+    "description": "Corsario Tempesta: hybrid wedge supercar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e8b500",
+    "family": "sports",
+    "name": "Tempesta",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.336,
+        1.241
+      ],
+      [
+        0,
+        0.364,
+        -1.5645
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_vandal": {
+    "file": "r_vandal.glb",
+    "lod": "r_vandal_lod.glb",
+    "size": [
+      1.989,
+      1.418,
+      5.02
+    ],
+    "triangles": 59648,
+    "lodTriangles": 13121,
+    "bytes": 1811416,
+    "lodBytes": 392820,
+    "description": "Brawn Vandal SC: supercharged wide-body modern muscle",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#d8451b",
+    "family": "muscle",
+    "name": "Vandal SC",
+    "maker": "Brawn",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.352,
+        1.5842
+      ],
+      [
+        0,
+        0.352,
+        -1.4606
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_vento": {
+    "file": "r_vento.glb",
+    "lod": "r_vento_lod.glb",
+    "size": [
+      2.216,
+      1.136,
+      4.377
+    ],
+    "triangles": 68836,
+    "lodTriangles": 15143,
+    "bytes": 1918792,
+    "lodBytes": 394856,
+    "description": "Corsario Ventara: ten-cylinder mid-engined coupe",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#e9e8e3",
+    "family": "sports",
+    "name": "Ventara",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.316,
+        1.1024
+      ],
+      [
+        0,
+        0.316,
+        -1.4425
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_vireo": {
+    "file": "r_vireo.glb",
+    "lod": "r_vireo_lod.glb",
+    "size": [
+      1.952,
+      1.475,
+      4.23
+    ],
+    "triangles": 70567,
+    "lodTriangles": 15481,
+    "bytes": 1899768,
+    "lodBytes": 433208,
+    "description": "Kitsune Vireo: plain nineties saloon",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#9aa0a6",
+    "family": "compact",
+    "name": "Vireo",
+    "maker": "Kitsune",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.284,
+        1.3283
+      ],
+      [
+        0,
+        0.284,
+        -1.205
+      ]
+    ],
+    "kind": "car"
+  },
+  "r_zenith": {
+    "file": "r_zenith.glb",
+    "lod": "r_zenith_lod.glb",
+    "size": [
+      2.24,
+      1.121,
+      4.289
+    ],
+    "triangles": 63357,
+    "lodTriangles": 13916,
+    "bytes": 1857768,
+    "lodBytes": 409704,
+    "description": "Corsario Zenith: twin-turbo hypercar",
+    "anchors": {},
+    "paint": "paint_body",
+    "tint": "#0f3f8f",
+    "family": "sports",
+    "name": "Zenith",
+    "maker": "Corsario",
+    "real": true,
+    "wheels": [
+      [
+        0,
+        0.332,
+        1.2389
+      ],
+      [
+        0,
+        0.352,
+        -1.3873
+      ]
+    ],
+    "kind": "car"
   },
   "sedan": {
     "file": "sedan.glb",
