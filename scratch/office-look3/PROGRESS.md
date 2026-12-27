@@ -1366,3 +1366,5 @@ bakes `h_<id>` (showroom) and `r_<id>` (streets): nose found from the lamps, whe
 (`test-car-places.mjs`), wired into the traffic pool (`people.js` `areaPool`). Makers' credits: phone › Settings › Credits (`src/credits.js`, `test-credits.mjs`).
 NOT DONE: no car is baked or looked at yet (Blender can't run beside the browser tests); after that `node gen-vehicle-catalog.mjs`, `bake-tiny.mjs`, old `f_*` out, more dealer floor spots (`showroomIn.js` SPOTS has 9),
 grille / lamp changes per car (`more`), and the missing kinds (SUVs, minivans, vans, new pickups, G-type off-roader, hypercar, electric, taxi, police) modelled over photos.
+
+**FULL CHECK DONE 2026-12-27:** every plain and browser test passes on build 745267ffe3211a80 or the one just before it, except `test-shape-kit.mjs` (biggest bodies' folds, People part). Cars by area seen running (test-traffic, test-areas). Afterglow's test needs `node live.mjs` open. NOW: Eastside's one pass (`out/es-bake.sh`), then bake the real cars.
