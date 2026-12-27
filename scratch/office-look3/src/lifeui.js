@@ -16,6 +16,7 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
+import { creditsHtml } from './credits.js';
 import { word, line } from './smoothTest.js';
 import { NOTICE } from './scripture.js';
 import { stick } from './stick.js';
@@ -798,7 +799,7 @@ export class LifeUI {
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a household</button>
       ${this.autonomy ? `<h4 style="margin:16px 0 6px;font-size:13px">Acting on their own</h4>${this.autonomy.list.map((a) => `<button class="sAu" data-a="${a.id}" style="margin-right:6px${this.autonomy.get() === a.id ? ';background:#f2c94c;color:#1a1408;font-weight:800' : ''}">${a.name}</button>`).join('')}<div class="note" style="margin-top:6px">${this.autonomy.list.find((a) => a.id === this.autonomy.get()).note}</div>` : ''}
       ${this.smooth ? `<h4 style="margin:16px 0 6px;font-size:13px">How smooth it runs</h4><button id="sSm">📈 Test how smooth it runs</button><div class="note">Stand still for 12 seconds while the view turns once around you.</div>${[...this.smooth.list()].reverse().slice(0, 5).map((r) => `<div class="note smR" style="margin-top:6px"><b>${esc(word(r))}</b> · ${esc(r.place)} · ${new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}<br>${esc(line(r))}</div>`).join('')}` : ''}
-      <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
+      <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><details id="sCr" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Credits</summary>${creditsHtml()}</details><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
     if (inApp()) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
     const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };

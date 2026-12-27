@@ -1359,3 +1359,10 @@ bound to her bones the way `harness.js` `clothe` does; the skirts swing in the v
   Always finish with a normal `node js-build.mjs dist/city`.
 - **Driving between areas has had no loading screen since 2026-12-24** (`areas.js` DRAWN, `drive.js`, `exits: []`): live.
 - **Next step:** `node suite.mjs $(cat out/release.txt)`, then Eastside to A+ (marble steps too dark, tree pits' brick edge too orange, chain-link hard to see, school / rec walls plain, evening and night pictures, buying a house played through, same-red end walls, alley slabs, plain shop backs), then the cars.
+
+## Real cars, how they are made (2026-12-27)
+`tools/vehicles/survey.py <id>` shows what a source model is made of; `tools/vehicles/real_specs.py` says what each part becomes (27 cars, every part mapped); `tools/vehicles/real.py`
+bakes `h_<id>` (showroom) and `r_<id>` (streets): nose found from the lamps, wheels from the tyres, our wheels / badge / plate, real marks off. Which car lives where: `src/carPlaces.js`
+(`test-car-places.mjs`), wired into the traffic pool (`people.js` `areaPool`). Makers' credits: phone › Settings › Credits (`src/credits.js`, `test-credits.mjs`).
+NOT DONE: no car is baked or looked at yet (Blender can't run beside the browser tests); after that `node gen-vehicle-catalog.mjs`, `bake-tiny.mjs`, old `f_*` out, more dealer floor spots (`showroomIn.js` SPOTS has 9),
+grille / lamp changes per car (`more`), and the missing kinds (SUVs, minivans, vans, new pickups, G-type off-roader, hypercar, electric, taxi, police) modelled over photos.

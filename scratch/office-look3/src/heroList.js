@@ -21,6 +21,19 @@ export const HERO_CARS={
   h_pepper:c('Pepper R','Kitsune','Hot hatch',34000,36,'bright','#c81a22','motors'),
   h_hachi:c('Hachi 86','Kitsune','Eighties drift coupe',29000,34,'classic','#eceae2','motors'),
   h_civitas:c('Civitas','Kitsune','Family saloon',24000,30,'sober','#2c4c6e','motors'),
+  // real cars, our own names (owner, 2026-12-27: "Real cars only. change name and few things like gta does"; tools/vehicles/real_specs.py)
+  h_gallardo:c('Vento','Corsario','Ten-cylinder coupe',212000,46,'bright','#e9e8e3','exotic'),
+  h_testa:c('Rosso 12','Corsario','Eighties twelve-cylinder',265000,43,'bright','#b3121a','exotic'),
+  h_turbo930:c('Neun T','Halden','Seventies wide-arch turbo',168000,41,'classic','#0c0d10','exotic'),
+  h_vette:c('Mako','Brawn','American sports car',72000,44,'bright','#b3121a','motors'),
+  h_skyline:c('Raijin','Kitsune','Nineties twin-turbo legend',98000,43,'bright','#43216b','motors'),
+  h_coupe30:c('K3 Evo','Halden','Eighties homologation coupe',76000,37,'bright','#b3121a','motors'),
+  h_kenmeri:c('Ronin GT-X','Kitsune','Seventies fastback',134000,34,'classic','#e7ddc0','exotic'),
+  h_miata:c('Mirage','Kitsune','Open two-seater',18000,32,'bright','#123a78','motors'),
+  h_eclass:c('Senator E','Halden','Executive saloon',58000,38,'sober','#101113','motors'),
+  h_fleetwood:c('Eldora Brougham','Regent','Eighties full-size saloon',31000,28,'sober','#4e1218','motors'),
+  h_monte:c('Montclair SS','Brawn','Eighties personal coupe',27000,33,'classic','#0c0d10','motors'),
+  h_c10:c('Homestead 66','Ridgeline','Sixties step-side pickup',44000,27,'classic','#8fc3ae','motors'),
 };
 export const paintsOf=id=>{const d=HERO_CARS[id];return d?PAINTS[d.paints]:[];};
 export const okPaint=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);

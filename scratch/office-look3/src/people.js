@@ -4,7 +4,7 @@ const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's pers
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
 import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';
-import {Traffic} from './traffic.js';import {APART} from './areas.js';
+import {Traffic} from './traffic.js';import {APART} from './areas.js';import {carMix} from './carPlaces.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
 import {loadParts,unloadParts} from './homeModels.js';import {CarGlow,lensAt} from './carGlow.js';
@@ -205,15 +205,17 @@ export class Cars{
     this.T=new THREE.Matrix4();this.q=new THREE.Quaternion();this.p=new THREE.Vector3();this.cs=new THREE.Sphere();this.frustum=null;this.sc=new THREE.Vector3(1,1,1);this.e=new THREE.Euler();this.cam=null;this.paused=false;}
   get cars(){return this.sim.cars.concat(this.sim.parked);}
   // ---- the pool
-  drawOne(exclude){const cand=this.all.filter(t=>!exclude.has(t.id));const W=cand.reduce((a,t)=>a+t.weight,0);let x=this.R()*W;
-    for(const t of cand)if((x-=t.weight)<0)return t;return cand[0];}
+  drawOne(exclude){const cand=this.all.filter(t=>!exclude.has(t.id)),w=cand.map(t=>t.weight*carMix(this.area,t));let x=this.R()*w.reduce((a,b)=>a+b,0);   // the cars of this part of town (carPlaces.js)
+    for(let i=0;i<cand.length;i++)if((x-=w[i])<0)return cand[i];return cand[0];}
+  // another part of town, other cars: the whole pool is drawn again (behind the loading screen), the old models are let go as usual
+  areaPool(){if(this.poolArea===this.area)return;const first=this.poolArea===undefined;this.poolArea=this.area;if(first&&!this.area)return;this.pool=[];this.fillPool();}
   fillPool(){const have=new Set(this.pool.map(t=>t.id));
     for(const must of ['bus'])if(VEH_GLB[must]&&!have.has(must)){const t=this.all.find(t=>t.id===must);this.pool.push(t);have.add(must);}
     if(!this.pool.some(t=>t.kind==='bike')){const b=this.all.filter(t=>t.kind==='bike'&&!have.has(t.id));if(b.length){const t=b[Math.floor(this.R()*b.length)];this.pool.push(t);have.add(t.id);}}   // always some motorbikes
     while(this.pool.length<this.POOL){const t=this.drawOne(have);if(!t)break;this.pool.push(t);have.add(t.id);}
     this.syncPool();}
   syncPool(){for(const t of this.pool)if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}
-    this.sim.setTypes(this.pool.map(t=>({...t,weight:t.id==='bus'?2:Math.sqrt(t.weight)})));}
+    this.sim.setTypes(this.pool.map(t=>({...t,weight:t.id==='bus'?2:Math.sqrt(t.weight*carMix(this.area,t))})));}
   rotate(){const out=this.pool.filter(t=>t.id!=='bus');if(!out.length||this.all.length<=this.POOL)return;
     const gone=out[Math.floor(this.R()*out.length)];this.pool=this.pool.filter(t=>t!==gone);
     const t=this.drawOne(new Set([...this.pool.map(t=>t.id),gone.id]));if(t)this.pool.push(t);this.swaps++;this.syncPool();}
@@ -269,7 +271,7 @@ export class Cars{
     for(const c of S.cars){const w=c._w;if(!w||!w.on)continue;if(this.lag&&(c.x!==w.x||c.z!==w.z)){w.on=false;w.x=undefined;continue;}
       const t=Math.atan2(Math.sin(w.byaw-w.ayaw),Math.cos(w.byaw-w.ayaw));c.x=w.x=w.ax+(w.bx-w.ax)*k;c.z=w.z=w.az+(w.bz-w.az)*k;c.yaw=w.yaw=w.ayaw+t*k;}}
   update(dt){if(!this.paused){if(dt)this.drive(dt);this.tRot+=dt;this.tFree+=dt;
-      if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
+      this.areaPool();if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
     const cam=this.cam,all=this.cars;const by=this._by||(this._by=new Map()),tmp=this._tmp||(this._tmp=[]);for(const L of by.values())L.length=0;   // the lists are kept from picture to picture (2026-12-27, the hitches)
     if(this.wrecks){tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if(c.dmg&&c.near&&c.m&&this.types[c.type])tmp.push(c);}this.wrecks.update(tmp,cam,this.nightK,(this.sim.time*1.6)%1<.5);}
     for(let i=0;i<all.length;i++){const c=all[i],far=!c.wreckOn&&c.m&&this.frustum;if(far){c.shown=this.shows(c.x,c.z,cam);if(!c.shown||!this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,(c.gy||0)+1,c.z),CAR_VIEW_R+2))){   // out of the picture: nothing more to work out
