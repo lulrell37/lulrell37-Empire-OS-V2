@@ -60,6 +60,8 @@ for(const [k,z] of [['L',-313],['A',-252],['C',-191]])[318,402,486,570].forEach(
 node('HM',486,-36,{signal:true});node('HS',486,44);node('HW',290,-36);node('HE',560,-36,{bulb:9});
 // Alder Heights (2026-12-27, alderPlan.js): its main street south from Harbor Boulevard, two streets of houses across it
 node('AHN',350,98);node('AHJ',350,206,{signal:true});node('AHR',350,286);node('AJW',268,206,{bulb:9});node('AJE',432,206,{bulb:9});node('ARW',268,286,{bulb:9});node('ARE',432,286,{bulb:9});
+// Press Row (2026-12-27, pressPlan.js): Press Street west off Chapel Lane, Bindery Lane north off it
+node('PRJ',-55.4,-300);node('PRM',-178,-300);node('PRW',-284,-300,{bulb:9});node('PRN',-178,-392,{bulb:9});
 node('ELW',293,-313);node('EAW',293,-252);node('EN',486,-363);
 const hs=(x,z)=>[x+HILLS_SHIFT.dx,z+HILLS_SHIFT.dz],HN=(id,x,z,o)=>node(id,...hs(x,z),o),HP=a=>a.map(q=>Array.isArray(q)?hs(q[0],q[1]):q);
 HN('X1',300,0,{bulb:9});HN('XW',356,1);
@@ -90,7 +92,9 @@ export const ROADS=[
   ['Northern Highway','highway',['N1',[4,-232],'MH','NH']],
   ['General Avenue','ave4',['MH',[56,-323],'M1',[131,-325],'M2','ME']],
   ['Mercy Street','ave2',['M1',[85,-362],'MN1',[131,-413],'MN2',[179,-364],'M2',[181,-288],'MS2',[136,-243],'MS1',[86,-286],'M1']],
-  ['Chapel Lane','country',['N0',[-50,-232],[-60,-320],'CH']],
+  ['Chapel Lane','country',['N0',[-50,-232],'PRJ',[-60,-320],'CH']],
+  ['Press Street','ave2',['PRJ','PRM','PRW']],
+  ['Bindery Lane','ave2',['PRM','PRN']],
   ['Valley Road','country',HP(['X1','HG',[330,8],'XW',[392,-8],'XM',[452,4],'X2','XL'])],
   ['Linden Street','ave2',['ELW','EL0','EL1','EL2','EL3']],
   ['Eastside Avenue','ave2',['EAW','EA0','EA1','EA2','EA3']],

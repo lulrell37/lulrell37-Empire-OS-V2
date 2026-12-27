@@ -91,7 +91,7 @@ export function crowdIdentity(p,where){if(p.who)return{...p.who,met:{where:p.whe
   return{id:'npc:'+p.i,name:p.name,gender:GENDER[p.name]||'male',age:lo+(p.i*37)%(hi-lo+1),job,role:ROLE[job]||'',look:[SKIN[p.skin],p.shirt&&SHIRT[p.shirt]?SHIRT[p.shirt]+' top':''].filter(Boolean).join(', '),met:{where:where||'the city'},backstory:''};}
 const LIE=new THREE.Euler(0,0,0,'YXZ');
 const BEAT=10;
-const FOLK={eastside:1,courts:1,alder:.9,midtown:.7,westgate:.6,university:.8};
+const FOLK={eastside:1,courts:1,alder:.9,press:1,midtown:.7,westgate:.6,university:.8};
 export class Crowd{
   constructor(scene,nav,count,mobile){this.nav=nav;this.n=count;this.far=null;
     const R=rng(99),shirts=['#d9473a','#3a7bd9','#f2c230','#3aa655','#e07b39','#8e5ac8','#e8e8e8','#222','#e377a0','#4a8f8f'],skins=['#f1c8a0','#d9a273','#b57a52','#8a5a3a','#6b4429'];this.list=[];const d=new THREE.Color();
