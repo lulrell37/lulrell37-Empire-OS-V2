@@ -22,6 +22,7 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
   naimation that should". So: walk to the door, open, get in, close, and the same out, for every kind of vehicle (cars, trucks, bikes, boats, trains, helicopter…); breaking into a car is SEEN; then go through the whole
   game for anything that pops or teleports and give it an animation. Tell him the list.
 - Create a Sim standing still: done in code (`plain` stance, `src/stance.js`, `poseNow` in `src/rigged.js` / `src/simStudio.js`; a stance he picks shows for 6 s). Check: `LOOK3_DIR=$PWD/out/prof node test-studio-still.mjs`.
+- **Two helpers at work since 2026-12-27 night (his OK):** A = animations (order 7), B = character switching + loading (orders 1, 2, 3, 4). Clothes = the main session. Every browser, build or bake goes through `./one.sh` (one at a time, memory checked). "do not crash the machine".
 - Order 6, clothes: NOTHING CHANGED YET; `fit-look.mjs` + `fit-sheet.sh` take the pictures of every piece on every build. Laying-on code: `src/human.js` drapeG / fitG / hideG. Plan: a check of every garment x every build x both bodies x standing / walking / sitting (skin through, skin showing that should be
   covered, waistband height at the back, floating / loose gaps, torn or stretched cloth), fix, pictures, grade until A+.
 - Orders 1-4 (other characters get only the basics but keep their own contacts and relationships; no insides on the street; full-detail distance halved; facing-first loading): NOT STARTED.

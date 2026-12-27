@@ -56,7 +56,7 @@ export class Stance{
     for(const [e,g] of SIDES){const first=B.s===g,u=first?win(t,0,.36):win(t,.62,1),p=A.F[e],q=B.F[e],far=Math.hypot(p.x-q.x,p.z-q.z)+Math.abs(p.toe-q.toe)*.12,lin=first?t/.36:(t-.62)/.38;o.F[e]={x:mix(p.x,q.x,u),z:mix(p.z,q.z,u),toe:mix(p.toe,q.toe,u),up:lin>0&&lin<1?Math.sin(lin*Math.PI)*Math.min(.035,far*.35):0};}return o;}
 
   // the whole body for these numbers: each bone's turn from its rest, in body space, and where the hips go
-  solve(p,T){const J=this.J,R={},P={},n=(k,a=1)=>noise(T,this.seed+k*17.3)*a,br=Math.sin(T*1.45+this.seed),S=this;const E=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ')),child=(c,q)=>P[q].clone().add(J[c].clone().sub(J[q]).applyQuaternion(R[q]));
+  solve(p,T){const J=this.J,R={},P={},n=(k,a=1)=>p.name==='plain'?0:noise(T,this.seed+k*17.3)*a,br=p.name==='plain'?0:Math.sin(T*1.45+this.seed),S=this;const E=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'YXZ')),child=(c,q)=>P[q].clone().add(J[c].clone().sub(J[q]).applyQuaternion(R[q]));
     const roll=p.roll*(1+n(1,.05)),sx=p.sx+n(2,.0035),turn=p.turn+n(3,.006);R.pelvis=E(p.pitch,turn,roll);
     // hips' height: the standing leg all but straight, and neither foot out of reach
     const foot={},hipAt=e=>J['thigh_'+e].clone().sub(J.pelvis).applyQuaternion(R.pelvis);let y=9;for(const [e,g] of SIDES){const f=p.F[e],a=foot[e]=V(f.x,J['foot_'+e].y+(f.up||0),J['foot_'+e].z+f.z),L=J['thigh_'+e].distanceTo(J['calf_'+e])+J['calf_'+e].distanceTo(J['foot_'+e]),o=hipAt(e),dx=sx+o.x-a.x,dz=J.pelvis.z+o.z-a.z,slack=g*p.s>0?.9988:1-.0012*(1+0),d=L*slack;y=Math.min(y,a.y+Math.sqrt(Math.max(.01,d*d-dx*dx-dz*dz))-o.y);}
@@ -72,7 +72,7 @@ export class Stance{
 
   // how far a point stands inside the body as it is posed now, sideways
   inside(q,e,g,r){const J=this.J,R=this.R,P=this.P,hipY=P['thigh_'+e].y,b=q.y>P.spine_02.y?'spine_03':q.y>P.spine_01.y-.02?'spine_01':q.y>hipY-.06?'pelvis':'thigh_'+e,o=q.clone().sub(P[b]).applyQuaternion(R[b].clone().invert()).add(J[b]);let z=o.z;return this.at('side',o.y,cl(z,-.24,.24))+r-o.x*g;}
-  arm(kind,e,g,p,T){if((this.tight&&/^(over|under)$/.test(kind))||(this.tightF&&/^front/.test(kind)))kind='hang';const J=this.J,R=this.R,P=this.P,s=this,up='upperarm_'+e,lo='lowerarm_'+e,ha='hand_'+e,cv='clavicle_'+e,Q={},f=this.sex==='f',n=k=>noise(T,this.seed+k*9.7+g*3),br=Math.sin(T*1.45+this.seed);
+  arm(kind,e,g,p,T){if((this.tight&&/^(over|under)$/.test(kind))||(this.tightF&&/^front/.test(kind)))kind='hang';const J=this.J,R=this.R,P=this.P,s=this,up='upperarm_'+e,lo='lowerarm_'+e,ha='hand_'+e,cv='clavicle_'+e,Q={},f=this.sex==='f',n=k=>noise(T,this.seed+k*9.7+g*3),br=p.name==='plain'?0:Math.sin(T*1.45+this.seed);
     const cy=p.clav+(kind==='over'||kind==='under'?-3*D:kind==='heavy'?-2*D:-4.5*D)+br*.009;Q[cv]=R.spine_03.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,g*(/front|over|under|elbow/.test(kind)?-11:/back/.test(kind)?9:2)*D,g*cy)));
     const C=P.spine_03.clone().add(J[cv].clone().sub(J.spine_03).applyQuaternion(R.spine_03)),S=C.clone().add(J[up].clone().sub(J[cv]).applyQuaternion(Q[cv])).add(V(-g*.024,-.006).multiplyScalar(J[up].x*g/.152*(f?1:.8)*(kind==='hip'?.45:/over|under|elbow/.test(kind)?.7:1))),a=J[up].distanceTo(J[lo]),b=J[lo].distanceTo(J[ha]),hl=J[ha].distanceTo(J['middle_01_'+e])*2.05,I=V(g);
     let u,l,h,t,curl=[.30,.38,.46,.52],th=.12,el,wr;const on=(x,y,z,bn)=>P[bn].clone().add(V(x,y,z).sub(J[bn]).applyQuaternion(R[bn]));
