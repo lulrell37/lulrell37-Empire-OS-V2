@@ -10,6 +10,14 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+## HIS ORDER 2026-12-27 ~00:50 UTC: AFTER EASTSIDE, THE CAR REVAMP
+His words: "After east side we need, a car revamp, street cars and dealership. Different areas spawn diffent cars depending on theat area typ. I want the car steaking system to replicate gta 6, we also need motercycles etc"
+1. Street cars AND dealership cars redone to an A+ (models: lights, glass, trim, interiors, wheels).
+2. Each kind of area spawns its own cars (rich, working-class, downtown, suburbs, country, docks...).
+3. Car stealing that works the way GTA 6's does: look up what has really been SHOWN of it first, dont guess; how it plays, our own art, names and code.
+4. Motorcycles "etc": bikes and the other kinds of vehicle too, to see, buy, steal and ride.
+Publishing any of it needs his yes again.
+
 ## Next step (NEWEST, 2026-12-26): NUMBER 4, THE EXTRAS (GTA + Sims style). Places, cars and lag are ON HOLD
 - **PUBLISHING 2026-12-27 ~00:42 UTC, his words: "just give me the game ill test it".** Code `a/00af6c85e878fac3.js`; he did not wait for the full browser checks, so they were NOT all run on it (83 of 84 plain checks pass, the page loads with no errors). Check it is live: `curl -s <server>/city/ | grep 00af6c85e878fac3`.
   His own finds come first. Then `node suite.mjs $(cat out/release.txt)` (what changed since the build before), Eastside to an A+, then the cars. `node suite.mjs` keeps each result in `out/suite/` and carries on after a cut-off (`report`, `again`).
