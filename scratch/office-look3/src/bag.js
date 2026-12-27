@@ -24,7 +24,7 @@ export const ITEMS={
 export const AMMO={'9mm':{name:'9 mm rounds',max:180,price:.6},'45':{name:'.45 rounds',max:96,price:.9},shell:{name:'Shells',max:40,price:1.4},rifle:{name:'Rifle rounds',max:180,price:1.2}};
 const POCKETS=6,SLOTS={handgun:['h1','h2'],long:['l1','l2'],melee:['m']};
 // trunk room, in the same units as size (a handgun is 1, a rifle 4, a duffel 2)
-const ROOM={h_gallardo:7,h_testa:10,h_turbo930:9,h_vette:26,h_skyline:26,h_coupe30:24,h_kenmeri:22,h_miata:9,h_eclass:36,h_fleetwood:42,h_monte:32,h_c10:58,h_zenith:7,h_tempesta:8,h_serrano:14,h_sovereign:34,h_bastion:46,h_eldora:40,h_marauder:26,h_kaiser:32,h_vandal:26,h_ion:34,h_summit:52,h_homestead:60,h_pepper:20,h_hachi:18,h_civitas:30,sedan:30,coupe:16,suv:46};
+const ROOM={h_vento:7,h_rosso:10,h_neun:9,h_mako:26,h_raijin:26,h_k3evo:24,h_ronin:22,h_mirage:9,h_senator:36,h_brougham:42,h_montclair:32,h_homestead66:58,h_zenith:7,h_tempesta:8,h_serrano:14,h_sovereign:34,h_bastion:46,h_eldora:40,h_marauder:26,h_kaiser:32,h_vandal:26,h_ion:34,h_summit:52,h_homestead:60,h_pepper:20,h_hachi:18,h_civitas:30,sedan:30,coupe:16,suv:46};
 export const roomOf=model=>ROOM[model]||26;
 const MAX=999,num=(v,hi=MAX)=>Math.max(0,Math.min(hi,Math.floor(+v||0)));
 // a stack: {id,n} for loose things; a gun is its own entry {id,clip}. A thing that isn't in ITEMS (bought at the mall) is {name,n,size}

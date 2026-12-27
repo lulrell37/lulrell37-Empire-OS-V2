@@ -5,9 +5,9 @@ export const KIND={compact:['family','old'],midsize:['family'],fullsize:['family
   convertible:['open'],cruiser:['school'],lowrider:['school'],crossover:['family','suv'],suv:['suv'],pickup:['truck'],minivan:['van','family'],cargovan:['work'],limo:['lux'],ambulance:['service'],boxtruck:['work'],
   stepvan:['work'],taxi:['taxi'],police:['police'],motorbike:['bike']};
 export const TAGS={
-  r_testa:['exotic'],r_tempesta:['exotic'],r_gallardo:['exotic'],r_sovereign:['lux'],r_summit:['suv','rich'],r_eclass:['lux'],r_kaiser:['sport'],r_turbo930:['exotic','sport'],r_vette:['sport'],r_vandal:['sport'],
-  r_marauder:['school'],r_monte:['school'],r_fleetwood:['school'],r_malibu:['old'],r_esteem:['old'],r_civic98:['old','tuner'],r_impala:['family'],r_cts:['family','lux'],r_civitas:['family'],r_pepper:['family','tuner'],
-  r_miata:['open'],r_skyline:['tuner'],r_hachi:['tuner','old'],r_kenmeri:['tuner'],r_coupe30:['tuner','old'],r_coupe36:['tuner','old'],r_c10:['truck','school']};
+  r_rosso:['exotic'],r_tempesta:['exotic'],r_vento:['exotic'],r_sovereign:['lux'],r_summit:['suv','rich'],r_senator:['lux'],r_kaiser:['sport'],r_neun:['exotic','sport'],r_mako:['sport'],r_vandal:['sport'],
+  r_marauder:['school'],r_montclair:['school'],r_brougham:['school'],r_mainstay:['old'],r_vireo:['old'],r_pico:['old','tuner'],r_metro:['family'],r_consul:['family','lux'],r_civitas:['family'],r_pepper:['family','tuner'],
+  r_mirage:['open'],r_raijin:['tuner'],r_hachi:['tuner','old'],r_ronin:['tuner'],r_k3evo:['tuner','old'],r_k3s:['tuner','old'],r_homestead66:['truck','school']};
 const CITY={taxi:2.4,lux:1.6,sport:1.4,exotic:.5,family:1,old:.4,school:.3,truck:.6,tuner:.6,open:.5,suv:1};
 export const MIX={
   city:CITY,midtown:{...CITY,service:3,exotic:.25,sport:.8},airport:{...CITY,taxi:3.5,exotic:.2,sport:.6},
