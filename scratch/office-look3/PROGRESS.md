@@ -10,6 +10,10 @@ safe), redo the branch merges listed under "Merging the unmerged game branches" 
 may have done its merges in a worktree of its own (`.claude/worktrees/…`); bring its commits over before redoing anything. Update this file and commit after
 every finished piece (commit = saved on this machine; push = copy on GitHub).
 
+## CLOTHES, where it stands (2026-12-27 evening)
+`src/clothFit.js` does the fit (plan below, built), wired into `src/human.js` (formG / fitG / hideG). Fast look with no browser: `SEX=f BODY='Slim-thick' ONLY=suit ./look.sh` -> `out/z.jpg` (it draws NO creases: those are the FOLD
+shader in human.js; **keep the creases, he said so**). Game look: `./one.sh env ... node fit-look.mjs <dir>`. Pose in Create-A-Sim: done, ALL PASS. Still to do: game pictures, men, all 11 bodies, slider ends, speed, A+, close-up before/after to Drive.
+
 ## HIS NEW ORDERS (2026-12-27 night), before the update goes out; do all six, then the checks, then publish
 
 **WHERE I AM (saved 2026-12-27 night, "save these incase we get cut off"):**
