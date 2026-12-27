@@ -1,0 +1,54 @@
+// The cloths and the sewing of tailor.mjs, all in metres on the body. A cloth: (w,u,v,q) => sets q.c (colour, 0..1), q.h (how far it stands up, metres), q.a (1 = cloth, 0 = hole).
+const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,sm=(a,b,v)=>{v=cl((v-a)/(b-a));return v*v*(3-2*v);},hs=(x,y,z)=>{let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(z|0,1274126177);h=Math.imul(h^h>>>13,1103515245);return((h^h>>>16)>>>0)/4294967296;};
+export const noise=(x,y,z)=>{const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),f=t=>t*t*(3-2*t),a=f(x-X),b=f(y-Y),c=f(z-Z);let s=0;for(let i=0;i<8;i++)s+=hs(X+(i&1),Y+(i>>1&1),Z+(i>>2))*(i&1?a:1-a)*(i&2?b:1-b)*(i&4?c:1-c);return s;};
+export const fbm=(x,y,z,n=4)=>{let s=0,a=.5,t=0;for(let i=0;i<n;i++){s+=noise(x,y,z)*a;t+=a;x=x*2.03+7;y=y*2.03+3;z=z*2.03+5;a*=.5;}return s/t;};
+export const hex=h=>{const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255].map(v=>v/255);},mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),dim=(c,k)=>c.map(v=>v*k);
+const cells=(u,v,sz,r=1)=>{const x=u/sz,y=v/sz,X=Math.floor(x),Y=Math.floor(y);let d=9,e=9,id=0;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const px=X+i+.15+.7*hs(X+i,Y+j,1),py=Y+j+.15+.7*hs(X+i,Y+j,2),q=Math.hypot(x-px,y-py);if(q<d){e=d;d=q;id=hs(X+i,Y+j,3);}else if(q<e)e=q;}return[d,e-d,id];};
+const hexa=(u,v,s)=>{const h=s*.866,r=Math.round(v/h),x=u-(r&1)*s/2,c=Math.round(x/s);return[x-c*s,v-r*h,c,r];},wrap=(x,p)=>x-Math.round(x/p)*p;
+export const STUFF={
+  plain:o=>{const c=hex(o.color);return(w,u,v,q)=>{q.c=dim(c,.95+.08*fbm(u*400,v*400,1,2)+.05*(fbm(u*14,v*14,2)-.5));q.h=.00012*Math.sin(u*4200)*Math.sin(v*4200);};},
+  jersey:o=>{const c=hex(o.color);return(w,u,v,q)=>{q.c=dim(c,.94+.09*fbm(u*300,v*500,1,2));q.h=.0001*Math.sin(u*2600);};},
+  denim:o=>{const c=hex(o.color||'#3f5f8c'),pale=hex(o.pale||'#a9bfd6'),wear=o.wear??.6;return(w,u,v,q)=>{const tw=.5+.5*Math.sin((u*.7+v)*3100),sl=fbm(u*700,v*60,3,2),bl=fbm(u*9,v*7,4);let t=(sl-.5)*.5+(bl-.45)*.5*wear+tw*.10;
+      if(w.leg){t+=wear*.55*sm(1.25,.2,Math.abs(w.la-.12))*(.55+.45*bl)*sm(o.b.ankle+.12,o.b.knee+.1,w.y)*sm(o.b.crotch+.02,o.b.crotch-.14,w.y);/* whiskers at the lap */const k=Math.sin((w.y+Math.abs(w.x)*.45)*150+bl*6);t+=wear*.22*Math.max(0,k)*sm(.13,.0,Math.abs(w.y-o.b.crotch+.03))*sm(1.3,.3,Math.abs(w.la));}
+      q.c=mix(c,pale,cl(t+.08));q.h=.00016*tw+.0002*sl;};},
+  leather:o=>{const c=hex(o.color||'#17120f');return(w,u,v,q)=>{const [d,e]=cells(u,v,.0052),f=fbm(u*22,v*14,5),cr=Math.pow(cl(1-Math.abs(fbm(u*30,v*11,8)-.5)*9),3);q.c=dim(c,.86+.3*f-.12*sm(.2,0,e));q.c=mix(q.c,dim(c,1.9),cr*(o.worn??.12));q.h=.00016*sm(0,.25,e)+.0011*(f-.5)-.0005*cr;};},
+  suede:o=>{const c=hex(o.color);return(w,u,v,q)=>{const f=fbm(u*30,v*30,6),g=fbm(u*260,v*260,2,2);q.c=dim(c,.8+.28*f+.14*g);q.h=.0003*g;};},
+  wool:o=>{const c=hex(o.color),c2=hex(o.color2||o.color);return(w,u,v,q)=>{const g=fbm(u*340,v*340,2,2),k=Math.sin((u+v)*1500);q.c=mix(dim(c,.86+.26*g),c2,cl(k*.3+g-.55)*.7);q.h=.00035*g;};},
+  knit:o=>{const c=hex(o.color),s=o.gauge||.0062;return(w,u,v,q)=>{const x=wrap(u,s)/s,y=v/s*.95-Math.abs(x)*1.3,r=y-Math.floor(y),st=Math.sin(Math.PI*cl(r*1.12))*Math.cos(x*Math.PI*.9)*(1-.75*Math.exp(-x*x*180));let h=st*s*.16;if(o.cable){const cu=wrap(u,.075),a=Math.sin(v*42)*.013,d=Math.min(Math.abs(cu-a),Math.abs(cu+a)),ov=Math.cos(v*42)*Math.sign(Math.abs(cu-a)-Math.abs(cu+a));h+=.0042*Math.sqrt(Math.max(0,1-(d/.0095)**2))*(1+.25*ov)-.0014*sm(.03,.036,Math.abs(cu));}
+      q.c=dim(c,(.60+.42*cl(st))*(.94+.12*fbm(u*300,v*300,4,2)));q.h=h;};},
+  rib:o=>{const c=hex(o.color),s=o.gauge||.0052;return(w,u,v,q)=>{const x=Math.cos(u/s*2*Math.PI);q.c=dim(c,.78+.2*sm(-.8,.6,x));q.h=.0007*sm(-1,1,x);};},
+  puffer:o=>{const c=hex(o.color),p=o.baffle||.082;return(w,u,v,q)=>{const vv=w.arm?w.sl*w.len:w.y+.012*Math.cos(w.ta*2),t=Math.abs(wrap(vv,p))/(p/2),e=1-t,f=fbm(u*16,vv*50,7),r=fbm(u*46,vv*9,9);const puff=Math.sqrt(Math.max(0,1-t**2.6));q.h=.017*puff+.0052*(r-.5)*sm(.0,.75,t)+.0022*(f-.5);q.c=dim(c,.70+.30*puff**.6+.16*(f-.5));if(e<.05)q.c=dim(c,.5);};},
+  quilt:o=>{const c=hex(o.color),p=o.size_||.055;return(w,u,v,q)=>{const a=Math.abs(wrap(u+v,p)),b=Math.abs(wrap(u-v,p)),d=Math.min(a,b)/(p/2);q.h=.004*Math.pow(d,.55);q.c=dim(c,.72+.28*Math.pow(d,.4));};},
+  satin:o=>{const c=hex(o.color);return(w,u,v,q)=>{const f=fbm(u*7,v*3,8);q.c=dim(c,.9+.18*f);q.h=.0016*fbm(u*9,v*2.2,3)+.00004*Math.sin(u*3000);};},
+  velvet:o=>{const c=hex(o.color);return(w,u,v,q)=>{const f=fbm(u*12,v*6,8),g=fbm(u*420,v*420,1,2);q.c=dim(c,.72+.4*f+.12*g);q.h=.0002*g;};},
+  sequin:o=>{const c=hex(o.color),s=o.gauge||.0066;return(w,u,v,q)=>{let best=null;for(const k of [0,1]){const [x,y,i,j]=hexa(u,v+k*s*.43,s),r=Math.hypot(x,y+s*.08)/(s*.56);if(r<1&&(!best||j*2+k>best[4]))best=[x,y,hs(i,j,k+5),hs(i,j,k+9),j*2+k,r];}if(!best){q.c=dim(c,.25);q.h=-.0006;return;}const [x,y,a,e,,r]=best;q.c=mix(dim(c,.55+.75*a),[1,1,1],a>.86?.45:0);q.h=(x*(a-.5)+y*(e-.5))*.5+.0004*(1-r);if(r>.9)q.c=dim(q.c,.6);};},
+  shearling:o=>{const c=hex(o.color||'#e9dfcd');return(w,u,v,q)=>{const [d,e,id]=cells(u,v,.011),g=fbm(u*180,v*180,3,3);q.c=dim(c,.66+.30*sm(.75,.1,d)+.12*g);q.h=.0042*sm(.8,0,d)+.0012*g;};},
+  check:o=>{const a=hex(o.color),b=hex(o.color2),l=hex(o.line||o.color2),p=o.pitch||.075;return(w,u,v,q)=>{const x=Math.abs(wrap(u,p))/p,y=Math.abs(wrap(v,p))/p,B=k=>sm(.262,.250,k)*.5,tw=.5+.5*Math.sin((u+v)*1700);let t=B(x)+B(y);t=cl(t+(tw-.5)*.22*(t>.1&&t<.9?1:0));q.c=mix(a,b,t);const L=Math.max(sm(.012,.006,Math.abs(x-.38)),sm(.012,.006,Math.abs(y-.38)));q.c=dim(mix(q.c,l,L*.7),.88+.2*fbm(u*320,v*320,2,2));q.h=.0003*fbm(u*340,v*340,2,2);};},
+  stripe:o=>{const a=hex(o.color),b=hex(o.color2),p=o.pitch||.05,k=o.wide??.5;return(w,u,v,q)=>{const vv=w.arm?w.sl*w.len+.02:w.y,t=Math.abs(wrap(vv,p))/p*2;q.c=dim(mix(a,b,sm(k+.02,k-.02,t)),.94+.09*fbm(u*300,v*500,1,2));q.h=.0001*Math.sin(u*2600);};},
+  pin:o=>{const a=hex(o.color),b=hex(o.color2||'#cfd3da'),p=o.pitch||.022;return(w,u,v,q)=>{q.c=mix(dim(a,.9+.16*fbm(u*340,v*340,2,2)),b,.55*sm(.0011,.0004,Math.abs(wrap(u,p))));q.h=.00015*fbm(u*340,v*340,2,2);};},
+  camo:o=>{const L=(o.colors||['#5b5d43','#33382a','#86805f','#1d1f1a']).map(hex);return(w,u,v,q)=>{const f=(a,s)=>fbm(u*s+a,v*s*1.25,a,3);let c=L[0];if(f(3,13)>.54)c=L[1];if(f(19,15)>.575)c=L[2];if(f(31,18)>.61)c=L[3];q.c=dim(c,.92+.12*fbm(u*400,v*400,1,2));q.h=.00012*Math.sin((u+v)*3200);};},
+  floral:o=>{const g=hex(o.color),F=(o.flowers||['#e98aa5','#f4d9c2','#c43d59']).map(hex),gr=hex(o.leaf||'#5d7b52'),s=o.bloom||.052;return(w,u,v,q)=>{q.c=dim(g,.95+.08*fbm(u*400,v*400,1,2));q.h=.00008*Math.sin(u*3000);const X=Math.floor(u/s),Y=Math.floor(v/s);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=hs(X+i,Y+j,1),b=hs(X+i,Y+j,2),d=hs(X+i,Y+j,3);if(d<.16)continue;const x=u-(X+i+.2+.6*a)*s,y=v-(Y+j+.2+.6*b)*s,r=Math.hypot(x,y),t=Math.atan2(y,x)+a*6;const la=Math.abs(Math.sin(t*1.5+1)),R0=s*(.24+.2*d);
+      if(r<R0*1.75&&la>.86&&r>R0*.7){const k=sm(1.75,1.6,r/R0);q.c=mix(q.c,dim(gr,.75+.4*noise(x*900,y*900,2)),k);}const R=R0*(.72+.28*Math.abs(Math.cos(t*2.5)));if(r<R){const c=F[Math.floor(b*F.length*.999)];q.c=mix(dim(c,.72+.42*(r/R)+.1*Math.sin(t*20)),[.95,.82,.4],r<R0*.17?1:0);}}};},
+  lace:o=>{const c=hex(o.color),s=o.bloom||.036;return(w,u,v,q)=>{const n=hexa(u,v,.0038),net=Math.hypot(n[0],n[1])>.00118;let a=net?1:0,h=0;const X=Math.floor(u/s),Y=Math.floor(v/s);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const e=hs(X+i,Y+j,1),b=hs(X+i,Y+j,2),x=u-(X+i+.25+.5*e)*s,y=v-(Y+j+.25+.5*b)*s,r=Math.hypot(x,y),t=Math.atan2(y,x)+e*6,R=s*.46*(.62+.38*Math.abs(Math.cos(t*2.5)));if(r<R){const rim=r>R*.86||r<s*.07||Math.abs(Math.sin(t*2.5))<.07;a=1;h=rim?.0009:.0005;}}q.a=a;q.h=h;q.c=dim(c,.84+.2*(h>.0006?1:.4));};},
+  mesh:o=>{const c=hex(o.color),s=o.gauge||.0044,r=o.hole??.36;return(w,u,v,q)=>{const n=hexa(u,v,s);q.a=Math.hypot(n[0],n[1])<s*r?0:1;q.c=c;q.h=q.a?.0002:0;};},
+  cord:o=>{const c=hex(o.color),s=.0062;return(w,u,v,q)=>{const x=Math.cos(u/s*2*Math.PI);q.c=dim(c,.7+.24*sm(-.9,.5,x)+.12*fbm(u*60,v*60,2));q.h=.0011*Math.sqrt(sm(-1,1,x));};},
+  animal:o=>{const g=hex(o.color||'#c89a5e'),d=hex('#20150e');return(w,u,v,q)=>{const [a,e,id]=cells(u,v*1.1,.026),n=fbm(u*110,v*110,2,2);const ring=a>.24+.1*n&&a<.44+.14*n&&fbm(u*55+id*9,v*55,3,2)>.42;q.c=ring?d:a<.26?dim(g,.68):dim(g,.92+.2*n);q.h=.0001*n;};},
+};
+// where the cloth's threads run: round and along an arm, a leg, or the trunk
+export const threads=(w,skirt)=>w.arm?[w.aa*.052*w.s,w.sl*w.len]:w.leg&&!skirt?[w.la*.082+(w.s<0?3:0),w.y]:[w.ta*.165,w.y];
+// ---- sewing: each of these is laid over the cloth. d = distance from the line, metres (signed: inside +)
+export const sew={
+  // a line of stitches d off a seam; t runs along it
+  stitch:(q,d,t,col,w=.0011)=>{const k=sm(w*1.5,w*.7,Math.abs(d));if(k<=0)return;const on=Math.abs(wrap(t,.0042))<.0015;if(on)q.c=mix(q.c,col,k*.92);q.h+=on?.0006*k:-.0005*k;},
+  seam:(q,d,k=1)=>{const e=Math.abs(d);if(e<.006){q.h-=.0012*k*sm(.0028,0,e);q.c=dim(q.c,1-.42*k*sm(.0022,0,e)-.12*k*sm(.006,.002,e));}},
+  // a sewn-down shape's own edge: raised inside, shaded outside
+  edge:(q,d,h=.0012)=>{if(d>0)q.h+=h*sm(0,.002,d);else if(d>-.004)q.c=dim(q.c,.72+.28*sm(0,-.004,d));},
+  button:(q,x,y,r,col,metal)=>{const d=Math.hypot(x,y)/r;if(d>1.35)return;if(d>1){q.c=dim(q.c,.55+.45*sm(1,1.35,d));return;}const rim=sm(.62,.8,d)*sm(1,.94,d),hole=!metal&&Math.min(Math.hypot(Math.abs(x)-r*.24,Math.abs(y)-r*.24))<r*.12;q.c=dim(col,.78+.3*rim+(metal?.25*(y/r):0));if(metal&&d<.5)q.c=dim(col,.95+.3*(y/r));if(hole)q.c=dim(col,.25);q.h+=.0022*sm(1,.82,d)+.0007*rim;q.a=1;},
+  zip:(q,d,t,metal,tape,w=.0085)=>{const e=Math.abs(d);if(e>w*1.7)return;if(e>w*.62){q.c=mix(q.c,tape,.95*sm(w*1.7,w*1.55,e));q.h-=.0004;return;}const k=wrap(t+(d>0?.0015:0),.003);q.c=Math.abs(k)<.0009?metal:dim(metal,.33);q.h+=Math.abs(k)<.0009?.0014:.0004;q.a=1;},
+  rect:(x,y,w,h,r=0)=>{const a=Math.abs(x)-w/2+r,b=Math.abs(y)-h/2+r;return r-(Math.min(Math.max(a,b),0)+Math.hypot(Math.max(a,0),Math.max(b,0)));},
+  // torn open: pale loose threads running across, skin behind
+  rip:(q,x,y,rx,ry,seed,pale)=>{const e=fbm(x*60+seed*9,y*60,seed,3)-.5,d=Math.hypot(x/rx,y/ry)+e*.9;if(d>1.25)return;if(d>1){const k=sm(1.25,1,d);q.c=mix(q.c,pale,k*.85);q.h+=.0004*k*fbm(x*500,y*500,2,2);return;}const th=fbm(x*24+seed,y*620,seed+3,2),keep=th>.535+.10*sm(1,.25,d);if(keep){q.c=dim(pale,.82+.3*noise(x*300,y*900,4));q.h+=.0004;}else q.a=0;},
+};
+export function makeCloth(o,b,where){o.b=b;const F=typeof o.stuff==='function'?o.stuff:null,base=F?null:o.stuff&&STUFF[o.stuff](o),parts=(o.parts||[]).map(([on,k,p])=>[on,STUFF[k]({...o,...p,b})]);
+  return(w,own)=>{const [u,v]=threads(w,o.skirt),q={c:own?own.slice(0,3):[.5,.5,.5],h:0,a:own?own[3]:1,u,v};if(base)base(w,u,v,q);for(const [on,f] of parts)if(on(w,b))f(w,u,v,q);if(o.sew)o.sew(q,w,b,sew,own);return q;};}
+export {cl,sm,wrap,cells,hs};

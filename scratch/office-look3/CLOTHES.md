@@ -15,3 +15,12 @@ Every piece shows for everyone (his order: all clothes in every category).
 **Legs:** [ ] sheer tights [ ] fishnets [ ] star tights [ ] thigh-highs
 **Shoes:** [ ] platform sandals [ ] strappy heels [ ] lace-up flat sandals [ ] pointed flats [ ] platform boots [ ] buckle boots [ ] two-tone oxfords [ ] chunky sneakers
 **Extras:** [ ] backwards cap [ ] lanyard [ ] nose plaster [ ] ear stretchers [ ] thigh strap (hair in the men's pins goes to the hair helper)
+**Sleep, house and underwear** (owner, 2026-12-27 night: "make sure your geetting sleep/house  attire too, pajamas, underwaer , slippers, bras, etc matching sets for women. etc. Thongs, gstrings etc"). Underwear: adults only (never offered to a child or teen), plain cloth that covers in front, ordinary standing pictures.
+  Sleep, women: [ ] satin button pyjama top + trousers [ ] satin cami + shorts [ ] long nightshirt [ ] slip nightdress [ ] flannel check set
+  Sleep, men: [ ] button pyjama top + trousers [ ] flannel check trousers [ ] sleep tee and shorts
+  House, both: [ ] sweatshirt + joggers set [ ] lounge shorts [ ] silk robe short / long [ ] fleece robe [ ] onesie
+  Slippers: [ ] fluffy slides [ ] closed house slippers [ ] moccasins [ ] boot slippers
+  Bras: [ ] T-shirt bra [ ] balconette [ ] lace-trim bra [ ] bralette [ ] strapless [ ] sports bra (have one)
+  Underwear, women: [ ] full briefs [ ] bikini briefs [ ] high-waist briefs [ ] boyshorts [ ] thong [ ] g-string [ ] lace-trim briefs
+  Matching sets, women (bra + bottom in one tap, same cloth and colour): [ ] cotton [ ] lace-trim [ ] satin [ ] sport [ ] ribbed
+  Underwear, men: [ ] briefs [ ] boxer briefs [ ] loose boxers [ ] long johns [ ] vest

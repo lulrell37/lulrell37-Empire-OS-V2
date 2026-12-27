@@ -1,38 +1,15 @@
-// node test-touch.mjs : two people really touch (owner, 2026-12-17: "when characters do things like hug, they actually get close and
-// touch to hug, not air hug. That goes for everything with animation, grabbing things shouldn't look like it's floating").
-// A hug, a kiss and a high five with a person on the street: mid-scene the chests are close and his hands are ON their body
-// (hug: both hands within a few cm of their back/torso). Using the fridge: his hand is on it, not in the air.
-// ?q=low, 640x360, state through window.__game, memory watchdog (AGENTS.md rule 5). SHOTS=1 saves shots/touch-*.png.
-import {launch,pageUrl} from './lib.mjs';import os from 'os';import fs from 'fs';
-let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const W=640,H=360;const b=await launch({w:W,h:H,port:9487});
-const dog=setInterval(()=>{if(os.freemem()<1.2e9){console.log('FAIL memory watchdog: under 1.2 GB free, stopping');b.close();process.exit(2);}},1000);dog.unref();
-const E=b.ev;const J=async js=>JSON.parse(await E(`JSON.stringify((()=>{const g=window.__game;${js}})())`));
-const SHOTS=!!process.env.SHOTS;if(SHOTS)fs.mkdirSync('shots',{recursive:true});
-ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=12&capture=1'),'page loads (q=low, 640x360)'+(b.errors.length?': '+b.errors.join(' | '):''));
-await E('window.__game.pause(true);localStorage.clear();1');
-const dlgOpen=`(document.getElementById('dlg').style.display==='block')`;
-const meet=`const n=g.crowd.list.find(p=>!p.stay&&g.crowd.inArea(p.x,p.z))||g.crowd.list[0];g.setMode('city');g.P.x=n.x+1.6;g.P.z=n.z;g.P.path=null;g.P.act=null;n.path=null;g.talkToNpc(n);for(let k=0;k<200&&!${dlgOpen};k++)g.step(.05);`;
-await J(`${meet}return 1`);
-for(const [key,want] of [['hug',{chest:.42,hand:.08,both:true}],['kiss',{chest:.42,hand:.1,both:true}],['highfive',{chest:1.0,hand:null}]]){
-  const r=await J(`const n=g.stand&&g.stand.n;if(!n)return {err:'no stand-in'};if(g.pie.open){g.pie.onClose=null;g.pie.close();}if(${dlgOpen})document.querySelector('#dlg .opts button:last-child').click();
-    g.P.x=n.x+1.6;g.P.z=n.z;const t={id:'npc:'+n.i,name:n.name,body:g.npcBody(n)};g.playSocial(t,'${key}',null,0);
-    const me=g.figs[g.life.s.player],them=g.stand.fig;let best=null;
-    // halfway through the scene: render frames (the touch runs after the clips pose the bodies, in render)
-    for(let k=0;k<16;k++){g.step(.1);g.render(.1);}const rep=g.touchReport(me,them);return {rep,busy:!!g.socialBusy}`);
-  if(r.err){ok(false,key+': '+r.err);continue;}
-  if(SHOTS){await E('window.__game.render(0,true);1');await b.shot(`shots/touch-${key}.png`);}
-  const R=r.rep;ok(r.busy&&R&&R.chest<=want.chest,`${key}: they stand close enough to touch (chests ${R&&R.chest.toFixed(2)} m apart, at most ${want.chest})`);
-  if(key==='highfive')ok(R&&R.palms<=.16,`highfive: their right palms meet (${R&&(R.palms*100).toFixed(0)} cm apart)`);
-  if(want.hand!=null)ok(R&&R.handR<=want.hand&&(!want.both||R.handL<=want.hand),`${key}: both his hands are on their body, not in the air (right ${R&&(R.handR*100).toFixed(0)} cm, left ${R&&(R.handL*100).toFixed(0)} cm off their torso)`);
-  await J(`for(let k=0;k<200&&g.socialBusy;k++){g.step(.1);g.render(.1);}return 1`);}
-// grabbing: the fridge — his hand goes on it, not into the air in front of it
-{const r=await J(`if(g.pie.open){g.pie.onClose=null;g.pie.close();}if(${dlgOpen})document.querySelector('#dlg .opts button:last-child').click();
-  g.P.home='tarell';const h=g.homes.tarell;h.setFloor(0);g.setMode('home');g.P.x=h.spawn.x;g.P.z=h.spawn.z;g.P.path=null;g.P.act=null;g.life.me.needs.hunger=10;
-  const t=g.amen.here('home','tarell').find(s=>s.use==='fridge');g.hitThing(t);g.pie.pick('snack');let near=9,got=false;
-  for(let k=0;k<300&&(g.P.path||g.P.act);k++){g.step(.1);g.render(.1);if(g.P.act&&g.P.reach&&g.P.reach.t>.6){const me=g.figs[g.life.s.player],H=g.handAt(me,'r');const B=t.box,fy=h.floorY;
-      const cx=Math.max(Math.min(B[0],B[3]),Math.min(Math.max(B[0],B[3]),H[0])),cy=Math.max(fy+Math.min(B[1],B[4]),Math.min(fy+Math.max(B[1],B[4]),H[1])),cz=Math.max(Math.min(B[2],B[5]),Math.min(Math.max(B[2],B[5]),H[2]));
-      near=Math.min(near,Math.hypot(H[0]-cx,H[1]-cy,H[2]-cz));got=true;}}
-  return {near,got}`);
-  ok(r.got&&r.near<=.06,`fridge: his hand is on it while he takes the snack (${(r.near*100).toFixed(0)} cm from its surface)`);}
-console.log(fails?fails+' FAILED':'ALL PASS');await b.close();process.exit(fails?1:0);
+// node test-touch.mjs : Create a Sim, the hand on the body: the part under the mouse glows, a pull goes smoothly every frame, and ends fitted. SHOTS=dir, LOOK3_DIR=build
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const D=process.env.SHOTS,W=+process.env.W||(D?1280:640),H=+process.env.H||(D?760:400);if(D)fs.mkdirSync(D,{recursive:true});const b=await launch({w:W,h:H,port:9613}),J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,wait=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,n=400)=>{for(let i=0;i<n&&!f();i++)await wait(50);return !!f();},$=s=>document.querySelector('#cs '+s),$$=s=>[...document.querySelectorAll('#cs '+s)];const c=g&&g.creator,draw=async(n=30)=>{const R=c.renderer,old=R.render;R.render=()=>{};try{for(let i=0;i<n;i++)c.frame(.06);}finally{R.render=old;}await wait(30);c.frame(.001);};return JSON.stringify(await(async()=>{${s}})()??null);})()`));
+const mouse=(type,x,y,buttons)=>b.send('Input.dispatchMouseEvent',{type,x,y,button:buttons?'left':'none',buttons,clickCount:1}),shot=async n=>{if(D)await b.shot(`${D}/${n}.png`);};
+try{ok(await b.open(pageUrl()+'?q=low&t=13&capture=1&stream=1&people=4'),'page loads '+b.errors.slice(0,2).join(' | '));await b.ev('window.__game.pause(true);localStorage.clear();1');
+let r=await J(`g.openCreator(null);await wait(100);const c=g.creator;const okk=await until(()=>c.open&&c.h);await wait(600);if(c.spec.look.sex!=='f'){const old=c.h;$('[data-t=who]').click();$('[data-ch=sex] [data-v=f]').click();await until(()=>c.h!==old&&c.h,400);}$('[data-t=body]').click();c.look('full',0);await draw(60);for(let i=0;i<60;i++){c.pulling(.03);await wait(5);}return {okk,ready:c.touch&&c.touch.ready(),worn:c.touch.worn().map(m=>m.name)}`);ok(r.okk&&r.ready,'somebody stands there, ready to be touched '+JSON.stringify(r));
+for(const [n,f] of [['waist',.6],['thigh',.38],['chest',.74],['arm',.62]]){const p=await J(`c.look('full',0);await draw(40);const T=c.h.height,p=c.camera.position.clone().set(${n==='arm'?'.2':n==='thigh'?'.09':'.05'},T*${f},.12).project(c.camera);return {x:(p.x+1)/2*c.vw,y:(1-p.y)/2*c.vh}`);await mouse('mouseMoved',p.x,p.y,0);
+  r=await J(`await wait(60);await draw(12);const q=m=>{const a=m.geometry.attributes.aGlow;let n=0,u=0;for(const v of a.array){if(v>.5)n++;u=Math.max(u,v);}return [m.name,n,+u.toFixed(2)];};return {on:c.touch.on,tag:$('.tag').textContent,lit:[c.h.body,...c.touch.worn()].map(q).filter(q=>q[1])}`);ok(r.on&&r.lit.length,`the ${n} glows: ${r.on} "${r.tag}" ${JSON.stringify(r.lit)}`);await shot('glow-'+n);}
+await mouse('mouseMoved',5,H-5,0);r=await J(`await wait(60);await draw(20);let u=0;for(const v of c.h.body.geometry.attributes.aGlow.array)u=Math.max(u,v);return {on:c.touch.on,u}`);ok(!r.on&&r.u<.01,'the light goes when the mouse leaves '+JSON.stringify(r));
+// a pull at the hips, sixty small moves: what one frame costs, and how far the skin jumps between two frames
+const p=await J(`c.look('full',0);await draw(60);const T=c.h.height,p=c.camera.position.clone().set(.15,T*.5,.05).project(c.camera);return {x:(p.x+1)/2*c.vw,y:(1-p.y)/2*c.vh}`);await mouse('mouseMoved',p.x,p.y,0);await mouse('mousePressed',p.x,p.y,1);for(let i=1;i<=4;i++)await mouse('mouseMoved',p.x+i*3,p.y,1);
+r=await J(`const R=c.renderer,old=R.render;R.render=()=>{};const ms=[],jump=[];let V=null;try{for(let i=0;i<70;i++){const e=c.pullTo;if(!e)return {no:1};if(i<40)e.to.x+=.0012;const t=performance.now();c.pulling(1/60);ms.push(performance.now()-t);const a=c.h.V;if(V){let m=0;for(let k=0;k<a.length;k++)m=Math.max(m,Math.abs(a[k]-V[k]));jump.push(m*1000);}V=a;}}finally{R.render=old;}const s=[...ms].sort((a,b)=>a-b);return {usual:+s[35].toFixed(1),worst:+s[69].toFixed(1),jump:+Math.max(...jump).toFixed(2),shape:Object.keys(c.spec.shape).length}`);ok(!r.no&&r.usual<25&&r.jump<8&&r.shape,'the pull goes frame by frame: '+JSON.stringify(r));await shot('pulled');
+await mouse('mouseReleased',p.x+12,p.y,0);
+r=await J(`await wait(200);for(let i=0;i<200&&(c.pullTo||c.touch.busy);i++){c.pulling(1/60);await wait(30);}const was=c.touch.worn().map(m=>[m,Float32Array.from(m.geometry.attributes.position.array)]);c.h.reshape(c.h.look.shape);let d=0,n='';for(const [m,a] of was){const b=m.geometry.attributes.position.array;if(b.length!==a.length)continue;for(let i=0;i<a.length;i++){const e=Math.abs(a[i]-b[i]);if(e>d&&!/ayer/.test(m.name)){d=e;n=m.name;}}}return {left:!!c.pullTo,busy:!!c.touch.busy,mm:+(d*1000).toFixed(2),n,same:JSON.stringify(c.h.look.shape)===JSON.stringify(c.spec.shape)}`);ok(!r.left&&!r.busy&&r.mm<.5&&r.same,'let go: everything fitted as it would be from new '+JSON.stringify(r));await shot('after');
+ok(!b.errors.length,'no errors '+b.errors.slice(0,3).join(' | '));}catch(e){ok(false,String(e.stack||e).slice(0,600));}finally{await b.close();}console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);

@@ -1,6 +1,6 @@
 // How one of the new people looks (Create-A-Sim, 2026-12-26), as data: which base, skin, eyes, hair, make-up, what they wear on each occasion, how soft they move. The shape itself is
 // spec.shape (shapeKit.js), who they are is spec.who (simWho.js). Everything saved goes through cleanLook. No three.js (test-sim-look.mjs).
-import {OUTFITS} from './simWho.js';import {STYLES} from './hairStyles.js';
+import {PRINTS} from './printShop.js';import {OUTFITS} from './simWho.js';import {STYLES} from './hairStyles.js';
 export const SLOTS=['top','bottom','full','shoes','hat','under','bra','socks','gloves','glasses','ears','nose','brow','lip','neck','watch','wrist','ring','belt'];
 // [slot, name, who it was cut for (either may wear it), tags]. '@' = cut from the body itself, so it fits skin-tight on anyone
 const g=(slot,label,cut='any',tags='')=>({slot,label,cut,tags});
@@ -37,6 +37,8 @@ export const WEAR={
   x_ring_band:g('ring','Band','any','everyday formal work gym sleep party swim cold hot'),x_ring_gem:g('ring','Stone ring','any','everyday formal work gym sleep party swim cold hot'),x_ring_signet:g('ring','Signet ring','any','everyday formal work gym sleep party swim cold hot'),x_ring_stack:g('ring','Three rings','any','everyday formal work gym sleep party swim cold hot'),
   x_belt_black:g('belt','Black belt','any','everyday formal work gym sleep party swim cold hot'),x_belt_brown:g('belt','Brown belt','any','everyday formal work gym sleep party swim cold hot'),x_belt_wide:g('belt','Wide waist belt','any','everyday formal work gym sleep party swim cold hot'),x_belt_plate:g('belt','Plate-buckle belt','any','everyday formal work gym sleep party swim cold hot'),x_belt_slim:g('belt','Slim belt','any','everyday formal work gym sleep party swim cold hot'),x_belt_chain:g('belt','Chain belt','any','everyday formal work gym sleep party swim cold hot'),
   '@briefs':g('under','Underwear','any',''),'@bra':g('bra','Bra','f',''),'@socks':g('socks','Socks','any','gym cold'),
+  // his own shirts, and everything else with something printed on it (prints.js)
+  ...Object.fromEntries(Object.entries(PRINTS).map(([k,p])=>[k,g('top',p.label,'any','everyday party hot')]))
 };
 export const HAIR={none:'Bald',buzz:'Buzz cut',waves:'Waves',fade:'Low fade',highfade:'High fade',twists:'Sponge twists',flat:'Flat top',taper:'Low taper',burst:'Burst fade',...Object.fromEntries(Object.entries(STYLES).map(([k,v])=>[k,v.label]))};
 export const MEN_HAIR=['none','buzz','waves','taper','fade','highfade','burst','crew','crop','short','quiff','pompadour','slick','undercut','curtains','mullet','wolf','midlong','manbun','topknot','flat','hightop','twists','tapered','afro','bigafro','curlytop','burstcurls','curls','shorttwists','shortlocs','shoulderlocs','locs','boxfade','boxbraids','cornrows','stitch','braidpony','braidbun','puff'],WOMEN_HAIR=Object.keys(STYLES).filter(k=>!['short','crew','crop','quiff','pompadour','slick','undercut','curtains','mullet','midlong','manbun','topknot','hightop','curlytop','burstcurls','boxfade','shorttwists'].includes(k));

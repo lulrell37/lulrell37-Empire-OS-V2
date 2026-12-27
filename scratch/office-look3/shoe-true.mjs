@@ -1,0 +1,9 @@
+// node shoe-true.mjs : a shoe cut on a woman's foot wrinkles when a man's foot is put through the same recipe, and the other way round. Each one's true shape, on the body it was made on,
+// is kept in its own file (table F, and which body, and how big that body's feet are), and human.js fits THAT to whoever wears it, as one piece. Run again after a shoe file is made anew.
+import fs from 'fs';import {HumanMesh,readBin,readWear} from './src/humanMesh.js';import {readShapes} from './src/shapeKit.js';import {WEAR} from './src/simLook.js';
+const D='assets/sim/',rd=f=>{const b=fs.readFileSync(D+f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);},H={};
+for(const id in WEAR){if(WEAR[id].slot!=='shoes'||!fs.existsSync(D+`wear/${id}.bin`))continue;const buf=rd(`wear/${id}.bin`),w=readWear(buf),x=w.scale.x&&w.scale.x[2],s=x===1.398?'f':x===1.434?'m':null;if(!s){console.log(id,'fits both as it is');continue;}
+  const h=H[s]||(H[s]=new HumanMesh(readBin(rd(`human_${s}.bin`)),readShapes(rd('shapes.bin')))),P=h.wear(w,h.A.rest),n=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
+  let end=0;for(const k in M.tab)if(k!=='F')end=Math.max(end,M.tab[k][0]+M.tab[k][1]*({W:4,O:4,U:4,T:4}[k]||2));end=Math.ceil(end/4)*4;M.tab.F=[end,P.length];M.made={s,box:h.feet(h.A.rest)};
+  let j=JSON.stringify(M);while((4+Buffer.byteLength(j))%4)j+=' ';const head=Buffer.alloc(4);head.writeUInt32LE(Buffer.byteLength(j));const body=Buffer.alloc(end);Buffer.from(buf).copy(body,0,4+n,Math.min(buf.byteLength,4+n+end));
+  fs.writeFileSync(D+`wear/${id}.bin`,Buffer.concat([head,Buffer.from(j),body,Buffer.from(Float32Array.from(P).buffer)]));const q=readWear(rd(`wear/${id}.bin`));let same=['I','W','O','S','U','T','D'].every(k=>Buffer.compare(Buffer.from(w[k].buffer),Buffer.from(q[k].buffer))===0)&&q.F.length===P.length;console.log(id,'made on',s,same?'ok':'BROKEN');if(!same)process.exit(1);}
