@@ -55,12 +55,12 @@ export const PAIR={
 export const STYLE={
   batman:{near:1.15,rest:[.02,.14],chase:1.3,guard:['bGuard',.62,'ga'],moves:[['bx',4,0,1.9],['bh',3,0,1.8],['be',4,0,1.45],['bc',3,0,1.6],['bm',2,.9,2.2],['gk',3,0,1.7],['gs',3,0,1.7],['gw',4,0,1.7]]},
   nightwing:{near:1.4,rest:[.05,.35],chase:1.35,lively:1,dodge:['nb',.45],moves:[['ns',5,0,1.9],['nk',4,0,2.1],['nf',4,2.0,4.2],['nw',3,0,1.7]]},
-  batgirl:{near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
+  batgirl:{soft:.72,near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
   robin:{near:1.35,rest:[.05,.3],chase:1.4,lively:1,dodge:['rb',.5],moves:[['rl',5,1.6,4.0],['rs',4,0,1.7],['rk',3,1.3,3.0],['rq',4,0,1.7]]},
   selina:{near:3.1,far:4.4,rest:[.1,.4],chase:1.3,dodge:['wb',.75],away:'wb',moves:[['wt',5,2.2,4.8],['wd',9,2.0,4.8],['wc',4,0,1.9],['wk',4,0,2.0]]},
-  batwoman:{near:1.25,rest:[.1,.45],chase:1.2,guard:['kg',.6,'kb'],moves:[['kw',4,0,1.9],['k3',5,0,1.8],['kb',3,0,1.7],['gt',3,0,1.8]]},
+  batwoman:{soft:.78,near:1.25,rest:[.1,.45],chase:1.2,guard:['kg',.6,'kb'],moves:[['kw',4,0,1.9],['k3',5,0,1.8],['kb',3,0,1.7],['gt',3,0,1.8]]},
   huntress:{near:5.5,far:11,rest:[.2,.7],chase:1.1,close:2.7,moves:[['hx',7,3.0,16],['ht',3,1.35,2.5],['ho',3,1.05,2.2],['hw',3,0,2.1],['hh',4,0,2.0]]}};
-export function join(MOVES,ALLIES){MV=MOVES;Object.assign(MOVES,FAM_MOVES);for(const k in STYLE)ALLIES[k]={...ALLIES[k],style:k,...(k==='batman'?{crowd:3}:{}),...(k==='huntress'?{reach:1.75}:{}),keep:null,moves:STYLE[k].moves.map(q=>[...q])};}
+export function join(MOVES,ALLIES){MV=MOVES;Object.assign(MOVES,FAM_MOVES);for(const k in STYLE)ALLIES[k]={...ALLIES[k],style:k,dmg:(ALLIES[k].dmg||32)*(STYLE[k].soft||1),...(k==='batman'?{crowd:3}:{}),...(k==='huntress'?{reach:1.75}:{}),keep:null,moves:STYLE[k].moves.map(q=>[...q])};}
 export const styled=f=>f.side===0&&f.F&&f.F.style?STYLE[f.F.style]:null;
 const man=e=>e.side===1&&!e.boss&&(e.scale||1)<1.25;
 const free=e=>e.hp>0&&!e.low&&!e.pair;
@@ -113,10 +113,11 @@ export function famThink(Q,f,T0,D0,to0,dt){const S=styled(f);if(!S)return false;
   f.tgt=T;const to=Math.atan2(T.x-f.x,T.z-f.z),y0=f.yaw;Q.turn(f,to,dt*8);
   if(S.away&&D<2&&f.hits_>=1+Math.floor(Q.rnd()*2)){f.hits_=0;Q.go(f,S.away,to);return true;}
   if(S===STYLE.batman&&D<1.95&&A.t<=.05&&f.prev!=='bf'&&Math.abs(wrap(to-y0))>1.8&&go('bf',T)&&(f.prev='bf'))return true;   // somebody behind him: the back of the fist on the way round
+  if(A.t>S.rest[1])A.t=S.rest[1];if(A.t<-.3)f.prev=null;   // never left standing for want of something new to do
   if(A.t<=0){const M=S.moves.filter(m=>D>=m[2]&&D<=m[3]*Math.max(1,(T.scale||1)*.95)&&(!MV[m[0]].pair||canHold(T))&&(m[0]!=='wd'||man(T)&&T.F.look==='batter'&&!T.disarmed)&&m[0]!==f.prev);const W=M.reduce((a,m)=>a+m[1],0);if(M.length&&W<6&&Q.rnd()>W/6)A.t=.14;   // not the only thing in reach every time: he closes in
     else if(M.length){let n=W*Q.rnd();for(const m of M){n-=m[1];if(n<=0){if(go(m[0],T)){f.prev=M.length>1?m[0]:null;if(D<2)f.hits_=(f.hits_||0)+1;return true;}}}}}
   if(f.kind==='huntress')f.bow=D>(f.bow===false?3.6:2.9);
   // his feet: in on the next man, or about him
-  const near=S.near*(f.scale||1),far=S.far||near+.35;if(D>far)Q.walkTo(f,T.x,T.z,dt,D>3?S.chase:1);else if(S.far&&D<near&&D>(S.close||1.9))Q.move(f,-Math.sin(to)*f.speed*.6*dt,-Math.cos(to)*f.speed*.6*dt);
+  const near=S.near*(f.scale||1),far=S.far||near+.35;if(D>far||A.t<-.35&&D>1.15&&!S.far)Q.walkTo(f,T.x,T.z,dt,D>3?S.chase:1);else if(S.far&&D<near&&D>(S.close||1.9))Q.move(f,-Math.sin(to)*f.speed*.6*dt,-Math.cos(to)*f.speed*.6*dt);
   else if(D<near*.72)Q.move(f,-Math.sin(to)*f.speed*.4*dt,-Math.cos(to)*f.speed*.4*dt);else{if(Q.rnd()<dt*(S.lively?1.3:.35))A.side*=-1;const v=f.speed*(S.lively?.62:.34)*A.side*dt;Q.move(f,Math.cos(to)*v,-Math.sin(to)*v);}
   return true;}
