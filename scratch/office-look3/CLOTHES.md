@@ -2,8 +2,8 @@
 Looks gone through: 72 women's, 35 men's pins (`out/bv/pins.json`). Our own versions only; no maker's files, real brands, characters or team logos. Tick when made, fitted on all 11 bodies and looked at in pictures.
 Every piece shows for everyone (his order: all clothes in every category).
 
-**Blessed Visionary (his real shirts):** [ ] Basic Tee white / black, BV chest, head on the back (pink, green) [ ] Dove Logo white [ ] Doves Fly white / black [ ] Mark 11:24 white / black
-**Made-up names on the blanked pieces:** [ ] three jeans [ ] two sneakers [ ] cap [ ] swim cap [ ] sport bra
+**Blessed Visionary (his real shirts):** [x] Basic Tee white / black, BV chest, head on the back (pink, green) [x] Dove Logo white [x] Doves Fly white / black [x] Mark 11:24 white / black
+**Made-up names on the blanked pieces:** [ ] three jeans [x] two sneakers [ ] cap [ ] swim cap [ ] sport bra
 **Tops, women:** [ ] corset, plain and floral [ ] buckle bandeau [ ] mesh long sleeve [ ] lace long sleeve [ ] cut-out high-neck crop [ ] cropped cardigan [ ] open slouchy cardigan [ ] shrug [ ] graphic baby tee
 **Tops, men:** [ ] graphic tees [ ] striped tee [ ] boxy oversized tee [ ] basketball jersey [ ] zip cardigan [ ] waistcoat and shirt [ ] big knit sweater
 **Jackets and coats, both:** [ ] denim jacket [ ] leather blazer [ ] leather jacket [ ] long leather coat [ ] trench [ ] puffer [ ] varsity [ ] track jacket [ ] check overcoat [ ] shoulder coat [ ] shearling coat [ ] fitted short jacket [ ] cape
@@ -24,3 +24,5 @@ Every piece shows for everyone (his order: all clothes in every category).
   Underwear, women: [ ] full briefs [ ] bikini briefs [ ] high-waist briefs [ ] boyshorts [ ] thong [ ] g-string [ ] lace-trim briefs
   Matching sets, women (bra + bottom in one tap, same cloth and colour): [ ] cotton [ ] lace-trim [ ] satin [ ] sport [ ] ribbed
   Underwear, men: [ ] briefs [ ] boxer briefs [ ] loose boxers [ ] long johns [ ] vest
+**Designer** (owner, 2026-12-28: "Lets add designer stuff too... robes"): made-up houses, our own prints. *Orsavé* = baroque gold scrolls; *Valmonté* = monogram; *Casa Drento* = chain print.
+  [ ] baroque robe black/gold, white/gold [ ] baroque silk shirt [ ] baroque boxers and slides [ ] baroque swim shorts [ ] monogram tracksuit (top, trousers) [ ] monogram hoodie/tee [ ] monogram puffer [ ] chain-print silk shirt [ ] chain-print dress [ ] baroque mini dress [ ] monogram skirt set [ ] logo tee, each house [ ] logo-band underwear

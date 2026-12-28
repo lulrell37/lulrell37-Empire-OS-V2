@@ -1157,3 +1157,5 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
 - [ ] (2026-12-28) "Lets add designer stuff too. I saw you say robes ad i thought of the versace robes everone has" : our own designer houses (made-up names, our own prints: baroque gold scrolls, monograms, chains), never the real name, logo or print.
 - [ ] (2026-12-28) "also on load into game i dont still want to see things loading everything shukd alraedy be ready when i see the game" : on opening, the game is shown only once everything in his circle is at full (given to the loading helper).
 - [ ] (2026-12-28) "make sure your keepinng track of everythinh ive asked for so we can kee checking of the list. out it in drive ad updat eit there as wel as here" : one checklist, here (REQUESTS.md) and in Drive, both updated whenever something is asked or finished.
+- [x] (2026-12-28) "the made up cars can stay" : the 31 older made-up street cars are kept.
+- [ ] (2026-12-28) M3: "a picture on google is finr. they care wont be the car in game" : build our own look-alike from photos (own name and badge); nothing to download from him.

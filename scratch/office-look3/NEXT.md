@@ -57,3 +57,18 @@ The full record and his rules: PROGRESS.md in this folder.
 - **Our own clothes**: the maker works. Still to write: every piece in `CLOTHES.md` into `tailor-list.mjs` (bases seen in `out/tlv`), read `r`/`m` (shine, metal) from wear.json in `human.js garment()`, add to WEAR in `simLook.js`, cards, then all 11 bodies.
 - **Underwear, sleep, slippers, sets**: underwear and bras are cut from the skin (`clothMaterial` / `CUT` in `human.js`), so new shapes go there (they fit every body); a "sets" tab puts a matching bra and bottom on in one tap. Adults only.
 - Helpers still working: vehicles/break-in, one circle + driving at speed (pieces must be ready sooner at top speed), hair, mod shop, Gotham fights.
+
+## Checklist (his order, 2026-12-28)
+CHECKLIST.md is his plain list; the same text is the Google Doc "Empire City checklist" in Drive > Claude code. Update BOTH whenever he asks for something or a thing is finished (Drive has no edit: upload the new one, then trash the old one). CHECKLIST-older.md (a helper is writing it) = the old asks with their true status, to be added to both.
+Opening the game: shown only once everything in the circle is at full (helper B has it).
+Ask him, when the vehicle moves are finished (helper A's extras, all in 416380c5; keep or undo): hands on the wheel seen while driving; camera no longer snaps behind the car; getting out while moving brakes first; the hot-wire dials happen sitting in the car; a smashed window stays gone; street cars have a plain cabin; new door and glass sounds; parked bike leans smoothly; getting in/out takes a couple of seconds.
+Made-up street cars STAY (his answer 2026-12-28). M3: he was given the link to the 3D model; waiting for the GLB in Drive.
+M3 (newest): he does NOT download anything; a helper builds our own look-alike from photos (out/m3/NOTES.md). CHECKLIST.md now holds the older asks too.
+
+## Saved 2026-12-28 (clothes, where to start)
+- About 85 tailored pieces (`t_…`, tailor-list.mjs) are cut; NOT yet fitted on all bodies or seen on real people. A six-body measuring run was started (`fit-draw.mjs`, ONLY='^t_').
+- Bra gaps: `bridge()` in src/human.js changed so the cloth never lies under the skin. NOT looked at yet: pictures come from out/u3.json + out/u4.json into out/uv (log out/uv.log).
+- 21 more free pieces packed (wear-picks.mjs, last lines): sandals, flats, boots, jumpsuit, coveralls, gowns, bikini. Still to do: names in WEAR (simLook.js), credits, thumbs; short_bodysuit has a crest to paint off; draped_gown_*, ruffle_blouse, retro_shorts, monk_strap_shoes_f show skin through; wedge/heeled boots need the foot posed. Old list: out/wear.prev.json.
+- Small faults left: t_corset* bust specks (fat .004), re-run t_camel_coat, t_leather_coat, t_sequin_gown; t_dinner_jacket specks and hem; t_tuxedo grain; robe hem corner mark; tights drawn on a hand.
+- Then: slippers and the rest of CLOTHES.md, all 11 bodies both sexes, cards, credits.
+- Drive checklist is Doc 18xDvkGl_OZdj0iYlTyN3NJYZvO93oM5b8N-Fb3OGsi8 (older one trashed).
