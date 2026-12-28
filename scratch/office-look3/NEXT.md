@@ -4,7 +4,9 @@
 - **New standing rule, top of AGENTS.md:** nobody changes what he did not say to change (suggestions only), and before EVERY push or publish: compare live code with new code, give him the list (asked / not asked / not sure), wait for his yes.
 - The publish of a/dbde50ec5afd6637.js was started and STOPPED at his message. Live is still a/444bf10508238871.js = commit 0b7788e5 (checked: size, river numbers). One unused piece `city-20261228134024.part00` is in the release.
 - Compared 0b7788e5 with 2361a8aa. NOT asked for and not on the 34 list: (1) `src/carSwitch.js` ON=false closes the mod shops that are open in the live game and brings back "Repair it", which he had removed (REQUESTS.md 2026-12-27); (2) the river's course round Alder Heights (d7b4559c); (3) the black-picture fix in post.js (d7b4559c); (4) the smoothness test shows more numbers. Plus the four clothes changes, still unanswered.
-- Not published until he has answered.
+- **His answers (14:00 UTC):** mod shops OPEN with no check, and "Repair it" KEPT beside them (done: carSwitch ON, lifeplay menu); river and the four clothes changes fine; memory growth in the office can wait; driving need not be tested "if its the same as old code" (it is NOT the same: he is being told); asked what 3 and 4 are. "finishthe loading checks and then we should be good".
+- **To publish: a/8bf896af40ecc5c6.js in dist/city** (same page in dist/hint, which the last checks use: out/rel2/q4.sh, logs out/circle/r-h-*.log; border: r-g-border.log).
+- Found, NOT fixed (tell him, his call): when the phone takes the graphics away and gives them back within 4 s, reflected light is gone (dark, speckled street; out/circle/lost/after-*.jpg). sky.js is the same as in the live game.
 
 ## START HERE (saved 2026-12-28, 1:50 AM UTC; newest)
 He confirmed the list: "I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.

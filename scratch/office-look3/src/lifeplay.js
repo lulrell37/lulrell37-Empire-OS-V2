@@ -155,7 +155,7 @@ export class LifePlay {
     const near = () => { const a = this.area(), d = (s) => Math.hypot(s.x - this.P.x, s.z - this.P.z) - (s.area === a ? 1e5 : 0); return [...MODSHOPS].sort((p, q) => d(p) - d(q))[0]; };   // cars are mended in the mod shops (modPlay.js), no longer by hand
     const view = (line) => { const lk = Locks.carLocked(st, owner);
       return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.') + (fix() ? `<br>🔧 Condition ${Math.round(D().damage(owner).hp)}%.${NEW_CARS ? ` A mod shop will fix it for about $${fix().toLocaleString()}.` : ''}` : ''),
-        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: '🎒 Open the trunk', k: 'trunk' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [NEW_CARS ? { label: '🔧 Where can it be fixed?', k: 'shop' } : { label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
+        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: '🎒 Open the trunk', k: 'trunk' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [...(NEW_CARS ? [{ label: '🔧 Where can it be fixed?', k: 'shop' }] : []), { label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
     const v = view('');
     this.dialog({ who: 'Your car', text: v.text, options: v.opts }, (op) => {
       if (op.k === 'drive') { if (Locks.carLocked(st, owner)) Locks.setCar(st, owner, false); this.life.save(); this.closeDialog && this.closeDialog(); this.later(() => this.car.enter(), 10); return { text: '', opts: [] }; }
