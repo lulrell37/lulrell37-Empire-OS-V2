@@ -1,0 +1,9 @@
+// the compact's tail lamp bowls had a second, inward skin that showed through its side windows: taken out (the bowl's own back is drawn dark)
+import {NodeIO} from '/home/runner/workspace/node_modules/@gltf-transform/core/dist/index.js';import {ALL_EXTENSIONS} from '/home/runner/workspace/node_modules/@gltf-transform/extensions/dist/index.js';import fs from 'fs';import * as THREE from 'three';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);
+for(const f of ['h_civitas','h_civitas_lod','r_civitas','r_civitas_lod']){const path='../../assets/models/vehicles/'+f+'.glb';if(!fs.existsSync(path)){console.log('no',f);continue;}const doc=await io.read(path);let n=0,area=0;const box=new THREE.Box3();
+ const go=(node)=>{const m=node.getMesh();if(m){const M=new THREE.Matrix4().fromArray(node.getWorldMatrix());for(const p of m.listPrimitives()){if(!/^chrome/.test(p.getMaterial().getName()))continue;const P=p.getAttribute('POSITION'),I=p.getIndices(),A=I.getArray(),keep=[],e=[],v=[0,1,2].map(()=>new THREE.Vector3());
+   for(let i=0;i<A.length;i+=3){v.forEach((q,j)=>q.fromArray(P.getElement(A[i+j],e)).applyMatrix4(M));const N=v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])),L=N.length();const c=v[0].clone().add(v[1]).add(v[2]).divideScalar(3),k=L?N.z/L:0,inn=L?-N.x*Math.sign(c.x)/L:0;
+     if(c.z<-1.35&&c.y>.6&&c.y<1.12&&Math.abs(c.x)>.35&&(k>.25||inn>.5&&k>-.2)){n++;area+=L/2;v.forEach(q=>box.expandByPoint(q));}else keep.push(A[i],A[i+1],A[i+2]);}
+   if(keep.length<A.length)p.setIndices(I.clone().setArray(new A.constructor(keep)));}}for(const c of node.listChildren())go(c);};for(const c of doc.getRoot().listScenes()[0].listChildren())go(c);
+ console.log(f,n,'triangles',(area*1e4|0)+' cm2',box.min.toArray().map(x=>x.toFixed(2)).join(),box.max.toArray().map(x=>x.toFixed(2)).join());if(n&&!process.argv.includes('--dry')){await io.write(path+'.tmp.glb',doc);fs.renameSync(path+'.tmp.glb',path);}}
