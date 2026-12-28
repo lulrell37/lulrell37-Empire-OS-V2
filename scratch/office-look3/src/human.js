@@ -12,7 +12,7 @@ import {bootLeg,foldAway,raised,upAt,hiddenBelow,shoeHides,shoeGaps,without,over
 import {printOf,plainOf,printed} from './prints.js';
 import {splitWear,laySplit,normalsOf,spread,spreadBones} from './wearSmooth.js';
 import {ownParts,layOwn,layOwnG} from './ownWear.js';
-import {STYLES,isStrand,hairMesh,strandMaterial} from './strands.js';import {hairFor} from './hairFor.js';
+import {STYLES,isStrand,hairMesh,strandMaterial,castLess} from './strands.js';import {hairFor} from './hairFor.js';
 import {NEAT_GLSL,neatHairs,browNeat,fewBrows} from './neatBrow.js';
 import {beardArea,CUT_GLSL,cutUniforms,landmarks,setCut,fuzzMaterial,growFuzz,density,isShort} from './fuzz.js';
 const D='assets/sim/',tl=()=>new THREE.TextureLoader();
@@ -217,7 +217,7 @@ export class Human{
   strands(){const h=this.look.hair||{},id=isStrand(h.id)?h.id:null;if(!id){this._hk=null;if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();this.st=null;}return;}
     const len=h.len??1,arms=this.glassArms(),key=[id,len,h.out||0,h.side??1].join()+(arms?'g':'')+JSON.stringify(this.hairShape());const paint=()=>{if(!this.st)return;const h=this.look.hair||{},U=this.st.material.userData.U;U.uRoot.value.set(h.color||'#0b0807');U.uTip.value.set(h.tips||h.color||'#0b0807');};
     if(this.st&&this.st.userData.key===key)this._hk=key;else if(this._hk!==key){this._hk=key;const [hv,hn,to]=this.hairSkin(),d=hairFor(this.H,hv,hn,id,{len,detail:this.L,arms,out:h.out||0,side:h.side??1},to,this);
-      const put=d=>{if(!d||this.dead||this._hk!==key)return;const g=hairMesh(d);if(this.st&&this.st.userData.id===id){this.st.geometry.dispose();this.st.geometry=g;}else{if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();}const {m,d}=strandMaterial(STYLES[id]);this.st=this.add(g,m,'hair_strands');this.st.customDepthMaterial=d;this.st.userData.id=id;const v=new THREE.Vector2();this.st.onBeforeRender=r=>{r.getDrawingBufferSize(v);m.userData.U.uPx.value=2/Math.max(200,v.y);};}this.st.userData.key=key;paint();};
+      const put=d=>{if(!d||this.dead||this._hk!==key)return;const g=hairMesh(d);if(this.st&&this.st.userData.id===id){this.st.geometry.dispose();this.st.geometry=g;}else{if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();}const {m,d}=strandMaterial(STYLES[id]);this.st=this.add(g,m,'hair_strands');this.st.customDepthMaterial=d;castLess(this.st);this.st.userData.id=id;const v=new THREE.Vector2();this.st.onBeforeRender=r=>{r.getDrawingBufferSize(v);m.userData.U.uPx.value=2/Math.max(200,v.y);};}this.st.userData.key=key;paint();};
       if(d.then)this.hairDone=d.then(put);else put(d);}
     paint();}
   // brows, lashes, eyes, teeth, tongue
