@@ -3,9 +3,9 @@
 - Standing things stop at 30 m (`REACH`, src/reach.js; was 100). Kerbs / lane paint / park paving stop at 100 m. Moving traffic halved (`SPACING`, src/traffic.js); parked cars unchanged.
 - A next place: made ready from 300 m as before, nothing of it drawn till 120 m (`SEEN`, src/areas.js), then only roads and ground.
 - Waste: 69 cars had no `_tiny.glb` (14-55k triangles each when far): made with `node bake-tiny.mjs vehicles <ids>` (in assets/models/vehicles, not in git). Signals and lamps use their `_lod` up close (src/street.js). Empire Hills' fine grass is its own sheet, a plain one stands in past 500 m (src/hillGrass.js).
-- Eastside 492.6,-243.8 at ?q=low: live 1.07-1.37 M triangles, the 120 m version 0.46-0.63 M. His tablet can't be measured here; pixel cost (glass, shadows, glow, sharpness) is NOT looked at yet.
+- Eastside 492.6,-243.8 at ?q=low: live 1.07-1.37 M triangles, this build 0.49-0.63 M. His tablet can't be measured here; pixel cost (glass, shadows, glow, sharpness) is NOT looked at yet.
 - Build: `bash out/soft/mk.sh` = live build's files + this code + the 69 cars into dist/city. Live copy to go back to: out/rollback/live228-build (js 73e81eee9682e2dd).
-- **OPEN:** picture out/soft/snew-sig.jpg (478,-229, 8 s after a jump) lacks the road lines and lamp post the live game shows. Late or missing? out/soft/sig2.mjs prints it. Must be settled before publishing. test-drive-across passed before the last change to reach.js: run it again.
+- **READY, waiting for his yes to the list:** dist/city, js d68f4bfaf1dc7dee. The missing road lines were a bug in reach.js (fixed); lamps were only late loading. test-drive-across ALL PASS on this build.
 - Checked: traffic-sim, go-round, garage-clear, tiles pass; test-street crashes at the same line on the live build.
 **Body sliders: PAUSED till he says go.** Sources on branch `wip/body-sliders`, with shapes.bin in out/legfix/new. Unanswered: rename "Near the hip"/"Near the knee" to "Upper thigh"/"Lower thigh"?
 Also waiting on him: lanyard / shoe fixes (cd5a51cf, in this build), push of the live code to main.

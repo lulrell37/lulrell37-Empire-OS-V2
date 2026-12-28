@@ -43,9 +43,10 @@ export class Reach{
   update(dt,on){on=on&&REACH>0;if(!on){if(LIMIT.on){LIMIT.on=false;this.all();}return;}this.wait-=dt;if(LIMIT.on&&this.wait>0&&Math.hypot(HIM.x-this.at[0],HIM.z-this.at[1])<3)return;
     this.wait=1;this.at=[HIM.x,HIM.z];LIMIT.on=true;LIMIT.x=HIM.x;LIMIT.z=HIM.z;hillGrass(HIM.x,HIM.z);const L=[this.scene],O=[false];
     while(L.length){const o=L.pop();let out=O.pop();if(!o.visible||o.userData.reachAll)continue;if(o.userData.isAreaSub&&AREAS[o.userData.area])out=boxDist(o.userData.area,HIM.x,HIM.z)>SEEN;for(const c of o.children){L.push(c);O.push(out);}if(!(o.isMesh||o.isPoints||o.isLine)||o.isBatchedMesh||o.userData.mg||!o.geometry||!o.geometry.attributes.position||o.frustumCulled===false&&o.isSkinnedMesh)continue;
-      const was=this.hid.has(o);if(!was&&!o.layers.mask)continue;
+      let was=this.hid.has(o);if(!was&&!o.layers.mask)continue;
       // a next place still far off: none of it, its ground neither
-      if(out){if(!was){o.userData.rchL=o.layers.mask;o.layers.mask=0;this.hid.add(o);}continue;}if(ground(o)){if(was)this.back(o);continue;}if(o.geometry.isInstancedBufferGeometry&&!o.isInstancedMesh){if(o.geometry.attributes.aTree)wood(o);continue;}
+      if(out){if(!was){o.userData.rchL=o.layers.mask;o.layers.mask=0;this.hid.add(o);}o.userData.rchO=1;continue;}
+      if(o.userData.rchO){o.userData.rchO=0;if(was)this.back(o);was=false;}if(ground(o))continue;if(o.geometry.isInstancedBufferGeometry&&!o.isInstancedMesh){if(o.geometry.attributes.aTree)wood(o);continue;}
       if(o.isInstancedMesh){if(!o.frustumCulled&&!/fence-/.test(o.name))continue;if((o.userData.rchI&&o.userData.rchI.L||o.count>11))few(o);}else{const q=pieces(o);if(q){trim(o,q);MINE.add(o);continue;}if(!o.frustumCulled)continue;}
       const far=edge(o)>lim(o)+(was?0:3);if(far===was)continue;if(far){o.userData.rchL=o.layers.mask;o.layers.mask=0;this.hid.add(o);}else this.back(o);}}
   back(o){this.hid.delete(o);if(!o.userData.mg&&!o.layers.mask)o.layers.mask=o.userData.rchL||1;}
