@@ -16,7 +16,6 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
-import { ON as PAGE_ON } from './pageSwitch.js';
 import { NEW_CARS } from './carSwitch.js';
 import { creditsHtml } from './credits.js';
 import { word, line, why } from './smoothTest.js';
@@ -102,7 +101,6 @@ const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Ameri
 APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
 APPS.push(['camera', 'Camera', '📷', '#343a40']);   // photoMode.js; main.js draws it: onCamera
 if (NEW_CARS) APPS.push(['car', 'Car', '🚗', '#b0121b']);   // carApp.js; main.js draws it: onCar
-const PAGES = { work: 'biz', career: 'career', famed: 'fame' };
 APPS.push(['work', 'Business', '👑', '#7a5b14'], ['career', 'Career', '💼', '#1d3f6b'], ['famed', 'Fame', '🌟', '#6b2f7a']);   // the Life panel's own pages (bizTab.js; main.js opens them: onPage)
 APPS.push(['rides', 'Glide', '🚙', '#111827']);   // rides.js; main.js draws it: onRides
 // personas he can message for real (the server's roster); colours from the office where we have them
@@ -352,7 +350,7 @@ export class LifeUI {
     if (app === 'home') {
       const icon = ([k, n, ic, c]) => { const b = this.appBadge(k); return `<div class="app" data-app="${k}"><div class="ic" style="background:${c}">${ic}</div>${n}${b ? `<span class="bd">${b > 99 ? '99+' : b}</span>` : ''}${REAL_APPS[k] ? '<span class="rl" title="Opens your phone\'s app">↗</span>' : ''}</div>`; };
       const him = this.him, on = ([k]) => canApp(this.life.s.player, k);
-      scr.innerHTML = (him ? this.tasksWidget() : '') + `<div class="home">${APPS.filter(on).filter(([k]) => PAGES[k] === undefined || PAGE_ON[PAGES[k]]).map(icon).join('')}</div>` +
+      scr.innerHTML = (him ? this.tasksWidget() : '') + `<div class="home">${APPS.filter(on).map(icon).join('')}</div>` +
         (him ? `<div class="note" style="margin-top:8px;text-align:center">${this.api.linked ? '🟢 Connected to your Empire' : '⚪ Not connected — open Settings'}</div>` : '') +
         `<div class="dock">${DOCK.filter(on).map(icon).join('')}</div>`;
       scr.querySelectorAll('.app').forEach((a) => a.onclick = () => this.show(a.dataset.app));

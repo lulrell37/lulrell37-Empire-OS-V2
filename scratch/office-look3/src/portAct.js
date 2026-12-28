@@ -1,7 +1,7 @@
 // The port's places when he uses them (portIn.js): the bar, the hiring window, the time clock, the machines. The work itself is shifts.js; this is who
 // says what, the ring that shows where the next job is, and the welders' sparks. h: what main.js owns (see the hook there).
 import * as THREE from 'three';
-import {CAREERS,hr} from './sim.js';import {ladder} from './career.js';import {ON} from './pageSwitch.js';
+import {CAREERS,hr} from './sim.js';import {ladder} from './career.js';
 import {Shift,OUT,JOBS,SHIFTS,STEPS} from './shifts.js';
 const HIRE={pwhire:['docks','Hiring window'],pwdesk:['plant','Reception'],pwforeman:['ware','Shift office']};
 const AT={dockhall:'docks',works:'plant',ware7:'ware'};
@@ -21,7 +21,7 @@ export class PortAct{
     const j=h.sim().job(),mine=j&&AT[h.venue()&&h.venue().id]===j.career;return h.status(mine?'Clock in first. The time clock is by the way in.':`${it.name}. That is for the people on shift. They are hiring.`,3200);}
   hire(career,who){const h=this.h,S=h.sim(),c=CAREERS[career],j=S.job(),mine=j&&j.career===career,L=mine?j.level:0;h.act('talk',1.6);
     const info=`${c.levels.map(([n,p])=>`${n}, $${p} a shift`).join('; ')}. ${hr(c.start)} to ${hr(c.end)}. You clock in, you do ${STEPS} jobs with your own hands, you clock out.`;
-    h.dialog({who,text:mine?`${ladder(c,j)[L][0]}, ${L<ladder(c,j).length-1?`${Math.round(j.perf)}% of the way to ${ladder(c,j)[L+1][0].toLowerCase()}`:L===3&&ON.career?'and the road splits from here: pick your way up on the Career page':'and there is nobody above you'}. ${j.shifts} shift${j.shifts===1?'':'s'} so far.`:j?`You already work for ${CAREERS[j.career].name}. You would be leaving that.`:'We can always use another pair of hands.',
+    h.dialog({who,text:mine?`${ladder(c,j)[L][0]}, ${L<ladder(c,j).length-1?`${Math.round(j.perf)}% of the way to ${ladder(c,j)[L+1][0].toLowerCase()}`:L===3?'and the road splits from here: pick your way up on the Career page':'and there is nobody above you'}. ${j.shifts} shift${j.shifts===1?'':'s'} so far.`:j?`You already work for ${CAREERS[j.career].name}. You would be leaving that.`:'We can always use another pair of hands.',
       options:[...(mine?[{label:'🚪 I quit',k:'quit'}]:[{label:`💼 Take the job: ${c.levels[0][0]}`,k:'take'}]),{label:'📋 What is the work?',k:'info'},{label:'Not today',end:true}]},op=>{const bye=[{label:'Thanks',end:true}];
       if(op.k==='take'){const r=S.apply(career);if(r.ok)h.act('nod',1.4);return {text:r.ok?r.text+' The time clock is right there when your shift starts.':r.text,opts:bye};}
       if(op.k==='quit'){if(this.shift.on)return {text:'Finish the shift first.',opts:bye};S.quit();return {text:'Sorry to lose you. Leave the vest.',opts:bye};}
