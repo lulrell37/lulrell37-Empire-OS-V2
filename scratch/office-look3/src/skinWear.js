@@ -37,7 +37,7 @@ float cutl(){float x=abs(vR.x),y=vR.y,z=vR.z,d;
  if(uLT<6.5){float top=uHip+uP.x,b=smoothstep(.022,-.018,z),lf=max(0.,x-uQ.x)*uP.y,lb=max(0.,x-uP.w)*uP.z,leg=uCr-uQ.y+mix(lf,lb,b);d=min(max(y-top,leg-y),max(y-top,top-uQ.z-y));}
  else if(uLT<7.5){float low=uCh-uP.x,xn=min(x,.104),nk=uCh+uP.y+xn*xn*uP.z+x*uP.w-max(0.,x-.104)*(1.7+uP.w),f=max(low-y,min(y-nk,9.)),bk=max(low-y,y-low-uQ.z),st=uQ.y>0.?max(abs(x-uQ.x)-uQ.y,max(low-y,y-uSh-.2)):9.;d=min(z>.025?max(f,x-(.135+max(0.,uCh+.05-y)*.9)):bk,st);if(z>.025)d=min(d,max(bk,.12-x));}
  else d=y-uP.x;
- if(uLT<7.5)d=max(d,x-.30);
+ d=max(d,x-.30);/* never on a hand hanging at the same height */
  if(uPt>.5&&uPt<1.5)d+=.0022*abs(sin((vR.x+vR.y*.8+vR.z)*430.));
  return d;}
 float hs2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
