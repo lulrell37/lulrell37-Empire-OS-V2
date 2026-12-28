@@ -2,7 +2,7 @@
 // up in Latveria you gain new upgrades for armor and things"). Pure rules, no drawing: questPlay.js puts bodies on it, test-combat-sim.mjs plays it.
 // A fight is a list of fighters on flat numbers (x, z, yaw; forward = (sin yaw, cos yaw)). Each move is a real clip of the animation library with the
 // moment its blade is live, so what is seen is what hits. Nothing is ever lost for good: falling wakes him at the last brazier.
-import {WIDER,WIDER_MOVES,WIDER_SETS,WIDER_ARMS,widerTrick} from './marchFoes.js';import {powers,loose,shock,keepUp} from './doomPowers.js';import {ask,pour,keep,temper,fireproof,cower} from './faithPowers.js';
+import {WIDER,WIDER_MOVES,WIDER_SETS,WIDER_ARMS,widerTrick} from './marchFoes.js';import {powers,loose,shock,keepUp} from './doomPowers.js';import {join,famStep,famThink,react,last,meet} from './batFight.js';import {ask,pour,keep,temper,fireproof,cower} from './faithPowers.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>{a=(a+PI)%(2*PI);return (a<0?a+2*PI:a)-PI;};
 // ---- moves: clips one after another [name, seconds, speed]; hit = when the blade is live, in seconds; go = metres forward over the swing
 export const MOVES={
@@ -120,6 +120,7 @@ MOVES.pray={seq:[['Idle_Loop',.98,1],['Spell_Simple_Enter',.53,1.3],['Spell_Simp
 MOVES.volley={...MOVES.bolt,shots:3,spread:.22,open:2.2,dmg:.85};
 export const DOOM={name:'Doom',powers:1,hp:900,dmg:44,poise:400,speed:2.8,reach:1.9,see:16,look:'doom',rest:[.8,1.8],keep:[2,8],moves:[['bolt',5,3,18],['s12',3,0,2.6],['slam',1,1,4]]};
 export const tierUp=(f,n)=>({...f,hp:Math.round(f.hp*(1+.22*n)),dmg:f.dmg*(1+.13*n),xp:Math.round(f.xp*(1+.3*n)),crowns:f.crowns&&f.crowns.map(c=>Math.round(c*(1+.25*n)))});
+join(MOVES,ALLIES);   // the family in Gotham, each their own way (batFight.js)
 let uid=1;
 // the big ones wind up to a full run when he is far, and need room to slow down again
 export function haste(f,D,dt){const S=f.F.sprint;if(!S)return D>7?1.25:1;const w=D>8?S:D>5?1.25:1;f.hustle=(f.hustle||1)+Math.max(-dt*2.6,Math.min(dt*1.1,w-(f.hustle||1)));return f.hustle;}
@@ -152,10 +153,11 @@ export class Fight{
   drive(inp){this.in=inp;}
   lockNext(){const h=this.hero,L=this.alive(1).filter(e=>this.dist(e,h)<22&&this.sight(h,e)).sort((a,b)=>this.dist(a,h)-this.dist(b,h));if(!L.length){h.lock=null;return null;}const i=h.lock?L.findIndex(e=>e.id===h.lock.id):-1;h.lock=i>=0&&L.length===1?null:L[(i+1)%L.length];return h.lock;}
   // ---- a blade arriving
-  strike(a,b,m,k=1){if(b.on)b=b.on;   // on something's back: it takes the blow
+  strike(a,b,m,k=1){if(b.low||b.pair&&b.pair.by)return 'miss';if(b.on)b=b.on;   // on something's back: it takes the blow
     const back=Math.abs(wrap(Math.atan2(a.x-b.x,a.z-b.z)-b.yaw)),bm=b.m&&MOVES[b.m];
     if(bm&&bm.safe&&b.t>bm.safe[0]&&b.t<bm.safe[1]){if(!b.dodged){b.dodged=true;this.say('dodge',{f:b,by:a});}return 'miss';}
     if(bm&&bm.parry&&b.t>bm.parry[0]&&b.t<bm.parry[1]&&back<1.2&&!m.ring){a.poise=0;this.stop(a,a.boss&&(a.parried=(a.parried||0)+1)%2?'hit':'stagger');this.say('parry',{f:b,by:a});return 'parry';}
+    {const q=meet(this,a,b,m,back);if(q)return q;}
     let d=a.dmg*m.dmg*k*(.94+this.rnd()*.12),p=m.poise*(a.w.poise||1);
     if(b.guard&&b.shield&&back<1.25&&b.sp>0){const S=b.shield,c=d*S.sp*(m.heavy?1.25:.85);b.sp-=c;b.rest=.9;d*=1-S.hold;p=0;this.say('block',{f:b,by:a,heavy:!!m.heavy});if(b.sp<=0){b.sp=-10;this.stop(b,'stagger');this.say('broken',{f:b});}}
     else if(!b.hero&&b.F&&b.F.shield&&!(b.bare>0)&&!b.m&&back<1.1&&this.rnd()<b.F.shield){d*=.3;p*=.5;this.say('block',{f:b,by:a});}
@@ -163,8 +165,9 @@ export class Fight{
     if(b.ward>0){const q=Math.min(b.ward,d);b.ward-=q;d-=q;p*=.25;this.say('warded',{f:b,by:a});if(b.ward<=0)b.wardT=0;if(d<=.5)return 'ward';}   // Doom's field over him
     if(b.grace){p*=.3;d*=.6;}   // while the Book is open he stands: only a great blow stops him
     d=temper(this,a,b,d);if(a.faith&&!m.ring)a.fp=Math.min(a.fpMax,a.fp+3);b.hp=Math.max(0,b.hp-d);b.calm=4;b.poise-=p;this.say('hit',{f:b,by:a,d:Math.round(d),heavy:!!m.heavy,crit:!!m.crit});if(!b.hero&&b.ai&&b.ai.st==='idle')this.wake(b);if(b.side===0&&b.F&&b.F.powers&&!m.ring)shock(this,b,a);
-    if(b.hp<=0){b.lock=null;this.go(b,'die');for(const f of this.f)if(f.lock===b)f.lock=null;this.say('fall',{f:b,by:a});return 'kill';}
-    if(b.poise<=0){b.poise=b.poiseMax;this.stop(b,b.boss?(((b.broke=(b.broke||0)+1)%2)?'stagger':'hithead'):m.heavy&&!b.hero&&this.rnd()<.3?'knock':b.hero&&m.heavy?'knock':'hit');}
+    if(b.pair)p*=.15;   // his hands are full of somebody: he finishes that first
+    if(b.hp<=0){b.lock=null;this.go(b,'die');last(a,b,m);for(const f of this.f)if(f.lock===b)f.lock=null;this.say('fall',{f:b,by:a});return 'kill';}
+    if(react(this,a,b,m))return 'hit';if(b.poise<=0){b.poise=b.poiseMax;this.stop(b,b.boss?(((b.broke=(b.broke||0)+1)%2)?'stagger':'hithead'):m.heavy&&!b.hero&&this.rnd()<.3?'knock':b.hero&&m.heavy?'knock':'hit');}
     return 'hit';}
   stop(f,k){f.want=null;f.spell=null;f.grace=null;this.go(f,k,f.yaw);}
   wake(f){if(f.ai.st!=='idle')return;f.ai.st='hunt';f.ai.t=.4;this.say('seen',{f});for(const o of this.f)if(o.side===f.side&&o!==f&&o.ai&&o.ai.st==='idle'&&this.dist(o,f)<7)this.wake(o);}
@@ -174,19 +177,19 @@ export class Fight{
   step(dt){this.ev=this.early;this.early=[];this.busy=true;this.t+=dt;keep(this,dt);for(const f of this.f){f.dodged=f.m&&f.dodged;f.ox=f.x;f.oz=f.z;if(f.wardT>0&&(f.wardT-=dt)<=0)f.ward=0;if(f.hovT>0)f.hovT-=dt;if(f.heldT>0&&f.hp>0){f.heldT=Math.max(0,f.heldT-dt);continue;}if(f.m)this.run(f,dt);else f.dodged=false;if(f.hp<=0)continue;
       f.rest=Math.max(0,f.rest-dt);if(!f.rest)f.sp=Math.min(f.spMax,f.sp+dt*(f.guard?16:f.run?-9:40)*(f.stats?.8+.35*f.stats.light:1));if(f.run)f.sp=Math.max(-5,f.sp-dt*9);f.poise=Math.min(f.poiseMax,f.poise+dt*f.poiseMax*(f.calm>0?0:.35));f.calm=Math.max(0,(f.calm||0)-dt);
       if(f.hero)this.heroStep(f,dt);else if(!f.hold)this.think(f,dt);}
-    for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0||a.on===b||b.on===a)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
-    if(this.haz.length)this.hazards(dt);this.fly(dt);for(const f of this.f){if(f.slowT&&!f.hero)f.slowT=Math.max(0,f.slowT-dt);f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
+    for(let i=0;i<this.f.length;i++)for(let j=i+1;j<this.f.length;j++){const a=this.f[i],b=this.f[j];if(a.hp<=0||b.hp<=0||a.on===b||b.on===a||a.low||b.low||a.pair&&(a.pair.v||a.pair.by)===b||b.pair&&(b.pair.v||b.pair.by)===a)continue;const d=this.dist(a,b),R=a.R+b.R;if(d<R){const ux=d>.001?(b.x-a.x)/d:1,uz=d>.001?(b.z-a.z)/d:0,k=(R-d)/2,h=a.boss?.15:b.boss?1.85:1;this.move(a,-ux*k*h,-uz*k*h);this.move(b,ux*k*(2-h),uz*k*(2-h));}}
+    famStep(this,dt);if(this.haz.length)this.hazards(dt);this.fly(dt);for(const f of this.f){if(f.slowT&&!f.hero)f.slowT=Math.max(0,f.slowT-dt);f.vx=(f.x-f.ox)/dt;f.vz=(f.z-f.oz)/dt;f.walk=Math.hypot(f.vx,f.vz);}
     this.busy=false;return this.ev;}
   run(f,dt){const m=MOVES[f.m],k=m.hit?f.w.heft:1,t0=f.t/k;f.t+=dt;const t=f.t/k,L=lenOf(m);
-    if(m.go&&t0<m.open&&f.m!=='die'){const A=m.hit?[Math.max(0,m.hit[0]-.25),m.hit[1]]:[0,Math.min(L,m.open)],T=A[1]-A[0],d=m.go*Math.max(0,Math.min(A[1],t)-Math.max(A[0],t0))/T*(f.scale||1);
-      const tgt=f.hero?f.lock:f.tgt;let g=d;if(m.hit&&tgt&&!m.safe){const gap=this.dist(f,tgt)-f.R-tgt.R-.55;g=Math.min(d,Math.max(0,gap));}this.move(f,Math.sin(f.dir)*g,Math.cos(f.dir)*g);}
+    if(m.go&&t0<m.open&&f.m!=='die'){const A=m.hit?[Math.max(0,m.hit[0]-.25),m.hit[1]]:[0,Math.min(L,m.open)],T=A[1]-A[0],E=m.fam&&m.more?m.more[m.more.length-1][1]:A[1],d=m.go*Math.max(0,Math.min(E,t)-Math.max(A[0],t0))/T*(f.scale||1);
+      const tgt=f.hero?f.lock:f.tgt;let g=d;if(m.hit&&tgt&&(!m.safe||m.fam)){const gap=this.dist(f,tgt)-f.R-tgt.R-(m.gap??.55);g=m.fam&&(tgt.low||tgt.hp<=0)?0:Math.min(d,Math.max(0,gap));}this.move(f,Math.sin(f.dir)*g,Math.cos(f.dir)*g);}
     if(m.hit&&t<m.hit[0]*.8){const tgt=f.hero?f.lock:f.tgt;if(tgt&&tgt.hp>0){this.turn(f,Math.atan2(tgt.x-f.x,tgt.z-f.z),dt*(f.hero?9:f.boss?3.2:2.6));f.dir=f.yaw;}}
-    for(const [w,i] of [[m.hit,0],[m.hit2,1]])if(w&&t>=w[0]&&t0<=w[1]){const reach=(m.ring?m.ring:f.w.reach)*(f.scale||1)+(m.ring?0:f.tall||0);for(const e of this.f){const key=e.id+':'+i;if(e.side===f.side||e.hp<=0||f.hitIds.includes(key))continue;const d=this.dist(f,e)-e.R;if(d>reach)continue;if(Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))>m.arc*(f.w.narrow||1)&&d>.5)continue;f.hitIds.push(key);this.strike(f,e,m);if(f.m==='stagger'||f.hp<=0)return;}}
+    for(const [w,i] of m.more?[m.hit,...m.more].map((w,i)=>[w,i]):[[m.hit,0],[m.hit2,1]])if(w&&t>=w[0]&&t0<=w[1]){const reach=(m.ring?m.ring:f.w.reach)*(f.scale||1)+(m.ring?0:f.tall||0);for(const e of this.f){const key=e.id+':'+i;if(e.side===f.side||e.hp<=0||f.hitIds.includes(key)||m.fam&&m.arc<1.8&&f.tgt&&e!==f.tgt&&f.tgt.hp>0)continue;const d=this.dist(f,e)-e.R;if(d>reach)continue;if(Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))>m.arc*(f.w.narrow||1)&&d>.5)continue;f.hitIds.push(key);f.hitN=i;this.strike(f,e,m);if(f.m==='stagger'||f.hp<=0)return;}}
     if(m.ring&&t>=m.hit[0]&&t0<m.hit[0])this.say('slam',{f});
     if(m.shoot&&t>=m.shoot&&t0<m.shoot){if(f.show)f.show=0;else if(f.grace)pour(this,f);else if(f.spell)loose(this,f);else if(f.m!=='dcast')this.shoot(f,m);}
     if(m.heal&&t>=m.heal&&t0<m.heal){f.flasks--;const h=f.max*.46;f.hp=Math.min(f.max,f.hp+h);this.say('heal',{f,h:Math.round(h)});}
     if(f.m!=='die'&&(t>=L||(t>=m.open&&f.hero&&!f.want&&this.in&&(Math.hypot(this.in.x||0,this.in.z||0)>.2||this.in.guard)))){if(f.hero&&m.next)f.chain=[f.m,.35];if(f.pinned)f.pinned=false;f.m=null;f.t=0;f.dodged=false;}}
-  shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:m.power||f.w.set==='bow'&&f.m==='shot'?m.power?34:27:f.hero?15:f.boss?11.5:9.5,t:0,arrow:f.w.set==='bow'&&(f.m==='shot'||f.m==='draw'),dmg:f.w.set==='bow'&&f.m!=='throw'?m.power||1:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
+  shoot(f,m){const T=f.hero?f.lock||this.ahead(f):f.tgt,a=T?Math.atan2(T.x-f.x,T.z-f.z):f.yaw,n=m.shots||1;for(let i=0;i<n;i++){const y=a+(i-(n-1)/2)*(m.spread||0);this.bolts.push({id:uid++,x:f.x+Math.sin(y)*.7,z:f.z+Math.cos(y)*.7,yaw:y,by:f,to:T,v:m.power||f.w.set==='bow'&&f.m==='shot'?m.power?34:27:f.hero?15:f.boss?11.5:9.5,t:0,arrow:f.w.set==='bow'&&(f.m==='shot'||f.m==='draw'),react:m.react,dmg:f.w.set==='bow'&&f.m!=='throw'?m.power||1:f.hero?f.stats.spell/f.dmg:m.dmg||1});}this.say('shoot',{f});}
   // ---- trouble on the ground: a ring that shows where, then goes off, and what it leaves behind (gas, frost, fire). kind is for the eye
   lay(by,x,z,o={}){const h={id:uid++,by,side:by?by.side:1,x,z,r:1.7,wait:1.1,life:0,dmg:1,kind:'bomb',t:0,...o};this.haz.push(h);this.say('mark',{x,z,h});return h;}
   hazards(dt){this.haz=this.haz.filter(h=>{const t0=h.t;h.t+=dt;if(h.t<h.wait)return true;const in_=this.f.filter(e=>e.side!==h.side&&e.hp>0&&Math.hypot(e.x-h.x,e.z-h.z)<h.r+e.R*.5);
@@ -204,7 +207,7 @@ export class Fight{
     else if(k==='call')this.say('call',{f,n:f.raged?2:1});}
   ahead(f){return this.alive(1-f.side).filter(e=>this.dist(e,f)<18&&Math.abs(wrap(Math.atan2(e.x-f.x,e.z-f.z)-f.yaw))<.6).sort((a,b)=>this.dist(a,f)-this.dist(b,f))[0]||null;}
   fly(dt){this.bolts=this.bolts.filter(b=>{b.t+=dt;if(b.to&&b.to.hp>0&&b.t<.8)b.yaw+=cl(wrap(Math.atan2(b.to.x-b.x,b.to.z-b.z)-b.yaw),-dt*.9,dt*.9);b.x+=Math.sin(b.yaw)*b.v*dt;b.z+=Math.cos(b.yaw)*b.v*dt;
-      for(const e of this.f)if(e.side!==b.by.side&&e.hp>0&&Math.hypot(e.x-b.x,e.z-b.z)<e.R+(b.cut?.95:.22)){if(b.cut){if(!b.cut.includes(e.id)){b.cut.push(e.id);this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:26,ring:1});this.say('cut',{f:e});}continue;}if(e.quenchT>0){this.say('quench',{x:b.x,z:b.z,f:e});return false;}const r=this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:14,ring:1});if(r==='miss')return true;this.say('burst',{x:b.x,z:b.z,f:e});return false;}
+      for(const e of this.f)if(e.side!==b.by.side&&e.hp>0&&Math.hypot(e.x-b.x,e.z-b.z)<e.R+(b.cut?.95:.22)){if(b.cut){if(!b.cut.includes(e.id)){b.cut.push(e.id);this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:26,ring:1});this.say('cut',{f:e});}continue;}if(e.quenchT>0){this.say('quench',{x:b.x,z:b.z,f:e});return false;}const r=this.strike({...b.by,x:b.x-Math.sin(b.yaw),z:b.z-Math.cos(b.yaw),w:b.by.w},e,{dmg:b.dmg,poise:14,ring:1,react:b.react});if(r==='miss')return true;this.say('burst',{x:b.x,z:b.z,f:e});return false;}
       if(b.t>(b.life||2.6)||b.t>.15&&!this.open(b.x,b.z)){this.say('burst',{x:b.x,z:b.z});return false;}return true;});}
   // f.chain: a step on the stick between two blows does not lose his place in the combination
   heroStep(f,dt){if(f.chain&&(f.chain[1]-=dt)<=0||f.m&&f.chain)f.chain=null;const I=this.in||{},L=Math.hypot(I.x||0,I.z||0);if(f.lock&&(f.lock.hp<=0||this.dist(f,f.lock)>26))f.lock=null;
@@ -217,13 +220,13 @@ export class Fight{
   think(f,dt){if(cower(this,f,dt))return;const A=f.ai,F=f.F,foes=this.alive(1-f.side);let T=null,D=1e9;for(const e of foes){const d=this.dist(f,e)*(e.hero?1:1.15);if(d<D&&(d<F.see*(A.st==='idle'?1:1.7))){D=d;T=e;}}
     if(!T){f.tgt=null;if(f.side===0){const h=this.hero;if(F.powers&&keepUp(this,f))return;if(h&&this.dist(f,h)>3.2)this.walkTo(f,h.x,h.z,dt,1.4);return;}if(A.st!=='idle'){A.st='idle';A.t=2;}if(this.dist(f,{x:f.home[0],z:f.home[1]})>1)this.walkTo(f,f.home[0],f.home[1],dt,.7);else if((A.t-=dt)<0){A.t=2+this.rnd()*4;A.look=f.yaw+(this.rnd()-.5)*2;}else if(A.look!=null)this.turn(f,A.look,dt);return;}
     if(A.st==='idle'&&f.side===1){const seen=Math.abs(wrap(Math.atan2(T.x-f.x,T.z-f.z)-f.yaw))<1.25||D<4.5;if(!seen||!this.sight(f,T)||D>F.see)return;this.wake(f);}
-    f.tgt=T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);this.turn(f,to,dt*(f.boss?4:3.4));
+    f.tgt=T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);if(f.side===0&&F.style&&famThink(this,f,T,D,to,dt))return;this.turn(f,to,dt*(f.boss?4:3.4));
     if(F.powers&&f.side===0&&powers(this,f,T,D,to,dt))return;
     if(f.boss&&!f.raged&&f.hp<f.max*F.phase){f.raged=true;f.speed*=1.15;this.say('rage',{f});A.t=.3;}
     if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.35)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
-    const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,turnOk=f.boss||busy<2;
+    const busy=this.f.filter(o=>o!==f&&o.side===f.side&&o.m&&MOVES[o.m].dmg).length,crowd=T.side===0&&T.F&&T.F.crowd||0,turnOk=f.boss||busy<(crowd||2);
     if(A.t<=0&&turnOk&&Math.abs(wrap(to-f.yaw))<.6){const gap=D-T.R,all=[...F.moves,...(f.raged?F.rage:[])].filter(q=>gap>=q[2]*(f.scale||1)&&gap<=q[3]*(f.scale||1));if(all.length){let n=all.reduce((a,q)=>a+q[1],0)*this.rnd();for(const q of all){n-=q[1];if(n<=0){this.go(f,q[0],to);A.t=lenOf(MOVES[q[0]])+F.rest[0]+(F.rest[1]-F.rest[0])*this.rnd()*(f.raged?.6:1);return;}}}}
-    const K=F.keep,near=(K?K[0]:turnOk?F.near||1.35:(F.near||1.35)+2.05)*(f.scale||1),far=K?K[1]:near+1;
+    const K=F.keep,near=(K?K[0]:turnOk?F.near||1.35:(F.near||1.35)+(crowd?.8:2.05))*(f.scale||1),far=K?K[1]:near+1;
     if(D>far||A.t<=0&&!K&&D>near)this.walkTo(f,T.x,T.z,dt,haste(f,D,dt));else if(D<near*.8&&(K||!turnOk||A.t>.4))this.move(f,-Math.sin(to)*f.speed*.55*dt,-Math.cos(to)*f.speed*.55*dt);
     else{if(this.rnd()<dt*.35)A.side*=-1;this.move(f,Math.cos(to)*A.side*f.speed*.36*dt,-Math.sin(to)*A.side*f.speed*.36*dt);}}
   walkTo(f,x,z,dt,k=1){const p=this.path?this.path(f,x,z):null,tx=p?p[0]:x,tz=p?p[1]:z,a=Math.atan2(tx-f.x,tz-f.z);if(!f.tgt)this.turn(f,a,dt*4);const v=f.speed*k*dt;const ox=f.x,oz=f.z;this.move(f,Math.sin(a)*v,Math.cos(a)*v);if(Math.hypot(f.x-ox,f.z-oz)<v*.2){f.slide=(f.slide||1);this.move(f,Math.cos(a)*f.slide*v,-Math.sin(a)*f.slide*v);if(this.rnd()<dt*.8)f.slide*=-1;}}
