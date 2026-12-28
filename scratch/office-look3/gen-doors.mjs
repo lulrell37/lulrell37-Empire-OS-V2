@@ -22,7 +22,7 @@ export function findDoor0(parts,{size,axles}){const S=.02,L=size[2],H=size[1]+.1
     D.yb=best.yb-.015;D.yt=Math.min(best.yt+.035,roof-.012);const gap=mid.next?mid.b-mid.next[0]:.2;D.zb=mid.b-(gap<.26?Math.min(.05,gap/2):.055);
     D.za=Math.min(F-.02,lo.a+.16);const front=mid.a;if(D.za-D.zb>1.52)D.zb=D.za-1.42;if(D.za-D.zb<.8)D.zb=D.za-.98;
     D.zt=Math.min(D.za-.02,hi.a+.05);{const sl=(lo.a-hi.a)/Math.max(.02,hi.y-lo.y);D.fr=[lo.a+.045+sl*(lo.y-D.yb),hi.a+.045-sl*(D.yt-hi.y)];}D.zr=Math.max(D.zb,D.zb);void front;}
-  else{D.za=F-.04;D.zb=D.za-1.02;D.yb=Math.min(roof-.3,size[1]*.6);D.yt=roof-.02;D.zt=D.za-.35;D.zr=D.zb;D.open=true;}
+  else{D.za=F-.04;D.zb=D.za-1.02;D.yb={mirage:.795,eldora:1.005,skyliner:1.045}[id.slice(2)]||Math.min(roof-.3,size[1]*.6);D.yt=roof-.02;D.zt=D.za-.35;D.zr=D.zb;D.open=true;}
   D.y0=Math.max(sill+.05,.2);D.xb=wide((D.za+D.zb)/2,D.yb-.06);if(D.xb<.5)D.xb=size[0]*.43;D.xt=Math.max(.35,wide((D.zt+D.zb)/2,D.yt-.06));if(D.open){D.yt=D.yb;D.xt=D.xb;}
   const arch=rz+rr*1.16+.03;D.zc=Math.max(D.zb,Math.min(arch,D.za-.6));D.roof=roof;for(const k in D)if(typeof D[k]==='number')D[k]=Math.round(D[k]*1000)/1000;return D;}
 // the drawn shut lines near the first guess: grooves in the skin, followed from the sill up by the cheapest way through them

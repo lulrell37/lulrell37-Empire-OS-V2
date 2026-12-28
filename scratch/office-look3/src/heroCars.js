@@ -25,11 +25,15 @@ function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const 
 const WHOLE=/^(tyre|whitewall|rim|brake|caliper|bike)/,ofWheel=(nm,k)=>WHOLE.test(nm)?k<1.012:nm==='paint_body'?k<.64:nm==='underbody'?k>.88&&k<1.004:k<.84;
 const inWheel=(W,x,y,z,nm='tyre')=>{for(const w of W)if(ofWheel(nm,Math.hypot(y-w.y,z-w.z)/w.r)&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
 // a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
+// a plain cap over the middle of the wheel, or the raised piece left out, where a model came with a real maker's mark on its steering wheel (our own cars only): [x, y, z, radius, how far it leans]
+const HUB={h_senator:[.36,.869,.4425,.034,.51],h_mako:[.427,.773,.2235,.033,.34]},NOMARK={h_aurel:{chrome:[.32,.89,.40,.44,.95,.445]}};
+function plainHub(root,id,list){const h=HUB[id];if(h){const o=list.find(o=>/^cabin_dark/.test(o.material.name||''));if(o){const [x,y,z,r,t]=h,g=new THREE.CylinderGeometry(r*.93,r,.004,40);g.rotateX(-Math.PI/2+t);const q=new THREE.Mesh(g,o.material);q.position.set(x,y,z);q.name='cabin_hub';q.receiveShadow=true;root.add(q);}}
+  const n=NOMARK[id];if(n)for(const o of list){const b=n[o.material.name];if(!b)continue;const g=o.geometry,P=g.attributes.position,I=g.index,K=[],v=new THREE.Vector3(),N=(I||P).count;for(let i=0;i<N;i+=3){let inn=true;const t=[0,1,2].map(j=>I?I.getX(i+j):i+j);for(const k of t){v.fromBufferAttribute(P,k).applyMatrix4(o.matrixWorld);if(v.x<b[0]||v.y<b[1]||v.z<b[2]||v.x>b[3]||v.y>b[4]||v.z>b[5]){inn=false;break;}}if(!inn)K.push(...t);}g.setIndex(K);}}
 const BIKE_ROLL=/^(tyre|bike_rim|brake_disc|whitewall)$/;   // on a bike only these turn: fork, chain and calipers sit inside the same circle
 export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}).bike,root=new THREE.Group();scene.updateMatrixWorld(true);
   const W=d.axles.map(([y,z,r,x,hw],i)=>({n:i?'WheelRear':'WheelFront',y,z,r,x,hw:hw+.05})),wheel={};
   for(const w of W)for(const s of ['L','R']){const g=new THREE.Group();g.name=w.n+s;g.position.set(s==='L'?w.x:-w.x,w.y,w.z);root.add(g);wheel[w.n+s]=g;}
-  const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});const susp=list.some(o=>MOVES.test(o.material.name||''))?rigSusp(root,W):null;
+  const list=[];scene.traverse(o=>{if(o.isMesh)list.push(o);});plainHub(root,id,list);const susp=list.some(o=>MOVES.test(o.material.name||''))?rigSusp(root,W):null;
   // the trunk lid is a piece of its own, hung on its front edge
   for(const o of list)if((o.material.name||'')==='paint_lid'){const b=new THREE.Box3().setFromObject(o,true),at=new THREE.Vector3(0,b.max.y,b.max.z),g=new THREE.Group();g.name='TrunkLid';g.position.copy(at);root.add(g);
     const N=(o.geometry.index||o.geometry.attributes.position).count,q=new THREE.Mesh(cut(o,Array.from({length:N},(_,i)=>o.geometry.index?o.geometry.index.getX(i):i),at),o.material);o.material.name='PaintLid';q.name='lid';q.castShadow=q.receiveShadow=true;g.add(q);o.userData.hung=true;}
