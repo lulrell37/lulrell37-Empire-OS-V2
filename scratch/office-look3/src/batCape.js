@@ -39,7 +39,7 @@ export class SoftCape{
   // which way is backward of a trunk bone, from the pose the body was made in
   back(b,r,q){let v=b.userData.capeBack;if(!v){let sk=null;r.traverse(o=>{if(o.isSkinnedMesh&&!sk)sk=o.skeleton;});const i=sk?sk.bones.indexOf(b):-1;v=b.userData.capeBack=i>=0?V(0,0,-1).transformDirection((sk.tInverses||sk.boneInverses)[i]):V(0,0,0);}return v.clone().applyQuaternion(q);}
   sub(h,s,C){const p=this.p,o=this.o,g=9.8*h*h,keep=Math.pow(.03,h),lim=11*h,L=this.len*s/(NY-1);
-    for(let i=NX;i<N;i++){const k=i*3;let a=(p[k]-o[k])*keep,b=(p[k+1]-o[k+1])*keep,c=(p[k+2]-o[k+2])*keep;const l=Math.hypot(a,b,c);if(l>lim){a*=lim/l;b*=lim/l;c*=lim/l;}o[k]=p[k];o[k+1]=p[k+1];o[k+2]=p[k+2];p[k]+=a;p[k+1]+=b-g;p[k+2]+=c;}
+    for(let i=NX;i<N;i++){const k=i*3;let a=(p[k]-o[k])*keep,b=(p[k+1]-o[k+1])*keep,c=(p[k+2]-o[k+2])*keep;const l=Math.hypot(a,b,c);if(l>lim){a*=lim/l;b*=lim/l;c*=lim/l;}if(b>1.8*h)b=1.8*h;o[k]=p[k];o[k+1]=p[k+1];o[k+2]=p[k+2];p[k]+=a;p[k+1]+=b-g;p[k+2]+=c;}
     if(this.up)for(let i=NX;i<N;i++){const k=i*3,d=(p[k]-this.mx)*this.bx+(p[k+2]-this.mz)*this.bz;if(d<0){const f=Math.min(.02,-d*.12)*this.up;p[k]+=this.bx*f;p[k+2]+=this.bz*f;}}
     const S=this.S;for(let j=1;j<=SEWN;j++){const w=.10*(1-(j-1)/SEWN);for(let i=0;i<NX;i++){const k=(j*NX+i)*3,q=((j-1)*NX+i)*3;for(let c=0;c<3;c++)p[k+c]+=(S[q+c]-p[k+c])*w;}}
     const link=(a,b,L,wa,push)=>{const i=a*3,j=b*3,x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2],d=Math.sqrt(x*x+y*y+z*z)||1e-6;if(!push&&d<L)return;const f=(d-L)/d*(push||1),u=wa,w=1-wa;p[i]+=x*f*u;p[i+1]+=y*f*u;p[i+2]+=z*f*u;p[j]-=x*f*w;p[j+1]-=y*f*w;p[j+2]-=z*f*w;};

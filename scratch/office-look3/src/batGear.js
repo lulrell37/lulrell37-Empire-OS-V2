@@ -9,6 +9,9 @@ export function crossbow(){const m=mats(),g=new THREE.Group(),y=.055;g.add(box(.
   const c=new THREE.CatmullRomCurve3([V(-.27,y,.235),V(-.19,y,.32),V(-.08,y,.352),V(0,y,.356),V(.08,y,.352),V(.19,y,.32),V(.27,y,.235)]),b=new THREE.Mesh(new THREE.TubeGeometry(c,28,.0095,7),m.steel);b.scale.y=1;b.castShadow=true;g.add(b);
   for(const s of [-1,1])g.add(rod(V(s*.27,y,.235),V(s*.27,y,.25),.013,m.dark));const st=new THREE.Mesh(new THREE.TorusGeometry(.036,.005,6,16),m.steel);st.position.set(0,y,.395);st.rotation.x=Math.PI/2;g.add(st);
   const cocked=new THREE.Group(),slack=new THREE.Group();for(const s of [-1,1]){cocked.add(rod(V(s*.265,y+.02,.238),V(0,y+.03,.045),.0022,m.cord));slack.add(rod(V(s*.265,y+.02,.238),V(0,y+.028,.225),.0022,m.cord));}const q=quarrel();q.position.set(0,y+.034,.215);cocked.add(q);g.add(cocked,slack);g.load=on=>{cocked.visible=on;slack.visible=!on;};g.load(true);return g;}
+// Huntress's staff: a plain ash pole bound in the middle, a steel cap on each end. Laid along what her hand holds (+y), the grip at the origin
+export const POLE=[-.80,.72];
+export function pole(){const m=mats(),g=new THREE.Group(),[a,b]=POLE,y=v=>V(0,v,0);g.add(rod(y(a),y(b),.0145,m.wood),rod(y(-.20),y(.22),.0165,m.grip),rod(y(a-.01),y(a+.13),.0175,m.steel),rod(y(b-.13),y(b+.01),.0175,m.steel));for(const v of [a+.15,b-.15,-.21,.23])g.add(rod(y(v-.006),y(v+.006),.0185,m.dark));return g;}
 const N=30,R=6;
 export class Whip{
   constructor(put){const m=mats();this.g=new THREE.BufferGeometry();this.g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*R*3),3));this.g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N*R*3),3));const I=[];for(let i=0;i<N-1;i++)for(let k=0;k<R;k++){const a=i*R+k,b=i*R+(k+1)%R;I.push(a,b,a+R,b,b+R,a+R);}this.g.setIndex(I);

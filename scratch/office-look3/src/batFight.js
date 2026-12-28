@@ -35,7 +35,7 @@ export const FAM_MOVES={
   rq:blow(.80,[.10,.20],{more:[[.27,.37],[.48,.60]],react:['rGut','rHead','rSpin'],dmg:.5,gap:.34}),rb:P(.84,{fam:1,go:-2.3,safe:[.02,.66],open:.78}),
   // ---- Selina
   wt:P(1.10,{fam:1,whip:.44,pull:.68,react:'rTripW',dmg:.7}),wd:P(1.05,{fam:1,whip:.40,pull:.64,react:'rYank',dmg:.35}),
-  wc:blow(.86,[.12,.24],{more:[[.34,.46],[.56,.68]],react:['rHead','rGut','rSpin'],dmg:.76,go:1.3,gap:-.06}),wk:blow(.90,[.38,.54],{react:'rFly',dmg:1.2,go:1.2,gap:.08,heavy:1}),wb:P(.84,{fam:1,go:-2.7,safe:[.02,.7],open:.78}),
+  wc:blow(.86,[.12,.24],{more:[[.34,.46],[.56,.68]],react:['rHead','rGut','rSpin'],dmg:.95,go:1.3,gap:-.06}),wk:blow(.90,[.38,.54],{react:'rFly',dmg:1.4,go:1.2,gap:.08,heavy:1}),wb:P(.84,{fam:1,go:-2.7,safe:[.02,.7],open:.78}),
   // ---- Batwoman
   k2:null,kw:blow(.62,[.10,.20],{more:[[.29,.40]],react:['rHead','rHead'],dmg:.72,gap:.15}),k3:blow(.96,[.10,.20],{more:[[.29,.39],[.56,.70]],react:['rHead','rGut','rFly'],dmg:.62,gap:.09}),kb:blow(.78,[.12,.24],{more:[[.40,.54]],react:['rGut','rDrop'],dmg:.9,gap:.12}),
   kg:P(.42,{fam:1}),gt:P(1.95,{fam:1,pair:'vt'}),
