@@ -36,7 +36,7 @@ export async function ktxPack(dir='dist/city'){
         await new Promise((r,j)=>execFile(TOOL,['--t2','--threads','1','--genmipmap','--filter','box','--assign_oetf',t.srgb?'srgb':'linear','--assign_primaries','bt709','--encode','uastc','--uastc_quality','1','--zcmp','10',tmp,png],(e,o,s)=>e?j(new Error(s||e.message)):r()));
         fs.unlinkSync(png);fs.renameSync(tmp,out);made++;if(made%50===0)console.log(`  ${made} pictures compressed, ${q.length} to go`);}}
     if(!fs.existsSync(out)){small++;continue;}
-    const b=fs.readFileSync(out),name=crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+'.ktx2';if(!fs.existsSync(dir+'/a/'+name)&&!same(name,b))fs.writeFileSync(dir+'/a/'+name,b);bytes+=b.length;
+    const b=fs.readFileSync(out),name=crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+'.ktx2';if(!fs.existsSync(dir+'/a/'+name)&&!same(name,b))fs.copyFileSync(out,dir+'/a/'+name,fs.constants.COPYFILE_FICLONE);bytes+=b.length;
     for(const x of g){pack[x.k+'@ktx']='a/'+name;info[x.k+'@ktx']=[b.length];}
     if(t.sim&&t.srgb){const s=await sharp(t.src).resize(512,512,{fit:'fill'}).png().toBuffer(),sn='a/'+crypto.createHash('sha256').update(s).digest('hex').slice(0,16)+'.png';fs.writeFileSync(dir+'/'+sn,s);for(const x of g){pack[x.k+'@small']=sn;info[x.k+'@small']=[s.length];}}}catch(e){fail.push(t.k+': '+e.message.slice(0,160));}}}));
   // the transcoder (three.js's copy of Basis Universal)
