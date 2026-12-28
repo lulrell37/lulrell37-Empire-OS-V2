@@ -20,7 +20,7 @@ Nothing on this page is on your phone yet.
 - Done: Sim from another Sim made simple (parent, child, sibling, grandparent)
 - Working: the body part glows under your mouse and the drag is smooth
 - Working: random name button, first and last separate
-- Working: real hairstyles, women and men, all races
+- On hold (your call, December 28): real hairstyles, women and men, all races (69 built, not finished)
 
 ## Clothes
 - Working: every outfit, shoe and accessory fits every body type AND every custom size you make with the sliders, nothing hanging out, baggy, floating or torn
