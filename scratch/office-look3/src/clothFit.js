@@ -182,7 +182,7 @@ export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);e
   yield;if(K.skirt)hang(K,Y,P);
   const T0=P.slice();
   // the hem of a trouser leg goes all the way round at one height: between heavy thighs its inner side is not dragged down into a tail
-  if(K.kind==='bottom'&&!K.skirt){yield;levelHem(K,P);}
+  /* long trousers keep the hem they have */const brief=K.kind==='bottom'&&!K.skirt&&shortLeg(K);if(brief){yield;levelHem(K,P);}
   // never through the skin: whatever still is comes out, and its neighbours with it, so nothing dents
   const at=new Int32Array(n);for(let i=0;i<n;i++){let b=0;for(let k=1;k<3;k++)if(B[i*3+k]>B[i*3+b])b=k;at[i]=I[i*3+b];}const U=new Float32Array(n*3),V=new Float32Array(n*3);
   for(let r=0;r<4;r++){yield;let any=0;U.fill(0);for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2],g=Math.max(.0045+ov[i],Math.min(.03,h[i])*gr[i]);if(d<g&&d>-.12){any=1;for(let k=0;k<3;k++)U[i*3+k]=skinN[v*3+k]*(g-d);}}if(!any)break;
@@ -196,12 +196,13 @@ export function* layG(K,Y){if(Y.up&&K.kind==='bottom'&&!K.skirt)K=drawnUp(K,Y);e
         const own=N2.slice();for(let r=0;r<5;r++){const c=N2.slice();for(let i=0;i<n;i++){if(!A[i].length||!w[i])continue;let m=0,b=c[i];for(const j of A[i]){m+=c[j];b=Math.max(b,c[j]);}N2[i]=r<1?b:(c[i]+m/A[i].length)/2;}}
         for(let i=0;i<n;i++){const t=Math.max(N2[i]*w[i],go===2?own[i]:0);if(t){const v=at[i]*3;for(let k=0;k<3;k++)P[i*3+k]+=skinN[v+k]*t;}}}}}
   for(const g of K.bits){let b=-1,m=0;for(const i of g){const d=(P[i*3]-T0[i*3])**2+(P[i*3+1]-T0[i*3+1])**2+(P[i*3+2]-T0[i*3+2])**2;if(d>m){m=d;b=i;}}if(b<0)continue;const d=[0,1,2].map(k=>P[b*3+k]-T0[b*3+k]);for(const i of g)for(let k=0;k<3;k++)P[i*3+k]=T0[i*3+k]+d[k];}
-  if(K.kind==='bottom'&&!K.skirt)for(let r=0;r<2;r++){levelHem(K,P);for(let i=0;i<n;i++){if(K.P[i*3+1]>C.crotch+.06||far[i]>.9)continue;const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2],g=.0045+ov[i];if(d<g&&d>-.05){const l=Math.hypot(skinN[v*3],skinN[v*3+2])||1;P[i*3]+=skinN[v*3]/l*(g-d);P[i*3+2]+=skinN[v*3+2]/l*(g-d);}}}
+  if(brief)for(let r=0;r<2;r++){levelHem(K,P);for(let i=0;i<n;i++){if(K.P[i*3+1]>C.crotch+.06||far[i]>.9)continue;const x=P[i*3],y=P[i*3+1],z=P[i*3+2],v=at[i]=walk(C,X,at[i],x,y,z),d=(x-X[v*3])*skinN[v*3]+(y-X[v*3+1])*skinN[v*3+1]+(z-X[v*3+2])*skinN[v*3+2],g=.0045+ov[i];if(d<g&&d>-.05){const l=Math.max(.5,Math.hypot(skinN[v*3],skinN[v*3+2]));P[i*3]+=skinN[v*3]/l*(g-d);P[i*3+2]+=skinN[v*3+2]/l*(g-d);}}}
   // a long hem rests on the floor, never in it: the last hand's width is taken up evenly
   let fl=9,lw=9;for(let i=0;i<NB;i++)fl=Math.min(fl,X[i*3+1]);for(let i=0;i<n;i++)lw=Math.min(lw,P[i*3+1]);fl+=.014;if(lw<fl)for(let i=0;i<n;i++){const y=P[i*3+1],t=fl+.30;if(y<t)P[i*3+1]=fl+(y-lw)/(t-lw)*(t-fl);}
   if(K.band)for(let i=0;i<n;i++)if(K.band.low[i]){const v=at[i]*3;for(let k=0;k<3;k++)P[i*3+k]+=skinN[v+k]*(.006*sm(.02,.25,Math.hypot(P[i*3]-K.P[i*3],P[i*3+2]-K.P[i*3+2])));gr[i]=Math.max(gr[i],1.2);}
   if(K.sewn)for(const e of K.sewn){const [i,t,...d]=e;for(let k=0;k<3;k++){let m=d[k];for(const [j,q] of t)m+=P[j*3+k]*q;P[i*3+k]=m;}at[i]=at[t[0][0]];gr[i]=Math.min(gr[i],.5);if(ov)ov[i]=ov[t[0][0]];if(e.lift){const j=t[0][0]*3,v=at[i]*3,wide=q=>{let a=0,b=0;for(const o of A[q]){a+=Math.hypot(P[q*3]-P[o*3],P[q*3+1]-P[o*3+1],P[q*3+2]-P[o*3+2]);b+=Math.hypot(K.P[q*3]-K.P[o*3],K.P[q*3+1]-K.P[o*3+1],K.P[q*3+2]-K.P[o*3+2]);}return b?a/b:1;},u=sm(1.06,1.85,wide(t[0][0])),g=.0125*u;for(let k=0;k<3;k++)P[i*3+k]+=skinN[v+k]*g;gr[i]=.6+1.4*u;}}
   P.at=at;P.gr=gr;P.ov=ov;P.more=K.more||null;P.less=K.less||null;return P;}
+function shortLeg(K){if(K.brief===undefined){let y=9;for(let i=0;i<K.n;i++)y=Math.min(y,K.P[i*3+1]);K.brief=y>K.C.crotch-.38;}return K.brief;}
 function levelHem(K,P){const {C,A,n}=K,rim=K.rim??=rimOf(K);for(const sd of [1,-1]){const L=[];for(let i=0;i<n;i++)if(rim[i]&&K.P[i*3]*sd>0&&K.P[i*3+1]<C.crotch+.01)L.push(i);if(L.length<8)continue;const dy=i=>P[i*3+1]-K.P[i*3+1],m=L.map(dy).sort((a,b)=>a-b)[L.length>>1];let u=new Float32Array(n),any=0;for(const i of L){const d=m-.006-dy(i);if(d>0){u[i]=d;any=1;}}
     if(any)for(let r=0;r<14;r++){const c=u.slice();for(let i=0;i<n;i++)if(K.P[i*3]*sd>-.02&&K.P[i*3+1]<C.crotch+.05)for(const j of A[i])if(c[j]*.82>u[i]&&dy(i)+c[j]*.82<m+.004)u[i]=c[j]*.82;}for(let i=0;i<n;i++)P[i*3+1]+=u[i];}}
 // a skirt falls from the widest place above it; it never tucks back in under the seat or the belly
