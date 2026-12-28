@@ -1,8 +1,8 @@
 // node test-crash-game.mjs : his car hitting a street car, a parked car and a wall in the real game: damage, dents, smoke, the repair bill,
 // traffic going round a car left in the lane. Light (AGENTS.md rule 5): ?q=low, 640x360, the guard in lib.mjs. SHOTS=dir saves pictures.
-import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {NEW_CARS} from './src/carSwitch.js';
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {NEW_CARS} from './src/carSwitch.js';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await launch({w:640,h:360,port:9494}),E=b.ev;
+const b=await launch({w:640,h:360,port:9494}),_np=await noPics(b),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);if(i%10===9)await wait(5);}};const C=g.crash(),W=g.wrecks(),d=g.drive,T=g.cars.sim;const out=await(async()=>{${js}})();return JSON.stringify(out??null);})()`));
 const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS,{recursive:true});await b.shot(process.env.SHOTS+'/'+n+'.png');};
 try{

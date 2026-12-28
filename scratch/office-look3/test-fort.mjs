@@ -1,8 +1,8 @@
 // node test-fort.mjs: Fort Empire lived in (q=low): the soldiers, the Gauntlet run from start to finish with his hands on the ropes and rungs, the range shot,
 // the drill, a day's duty paid, the flight line guarded; no page errors.
-import {launch,pageUrl} from './lib.mjs';
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await launch({w:640,h:360,port:9533}),E=b.ev;
+const b=await launch({w:640,h:360,port:9533}),_np=await noPics(b),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,L=g.forter(),wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);L.after(dt);if(i%10===9)await wait(4);}},go=async id=>{let r=false;for(let i=0;i<40&&!r;i++){r=g.travel(id);if(!r)await steps(10,.1);}for(let i=0;i<60;i++){await steps(5,.1);await wait(50);if(!g.busy)break;}for(let i=0;i<150&&!g.player.userData.rigged;i++){await steps(2,.1);await wait(150);}await steps(20,.1);return r;},bone=n=>g.player.userData.rigged.active.root.getObjectByName(n).getWorldPosition(g.player.position.clone()),pick=async l=>{const q=[...document.querySelectorAll('#dlg button')].find(e=>e.textContent.includes(l));if(!q)return false;q.click();await steps(4);return true;};
   return JSON.stringify(await (async()=>{${js}})());})()`));
 try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1'),'page loads');await E('window.__game.pause(true);1');

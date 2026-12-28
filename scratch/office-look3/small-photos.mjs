@@ -23,3 +23,5 @@ if(o.isSprite||o.isPoints||o.isLine)keep=false;else if(o.isSkinnedMesh){v.setFro
 else if(o.geometry&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius===2300)keep=true;else{const G=o.geometry;if(!G.boundingSphere)G.computeBoundingSphere();const S=(o.isInstancedMesh?(o.boundingSphere||(o.computeBoundingSphere(),o.boundingSphere)):G.boundingSphere),c=v.copy(S.center).applyMatrix4(o.matrixWorld),r=S.radius*o.matrixWorld.getMaxScaleOnAxis();
 const d=Math.hypot(c.x-x,c.z-z)-r;keep=d<${m}&&(r<${m}||/land|country|road|asphalt|kerb|drive|path|pave|walk|beach|sand|water|ocean|lake|sea|river|snow|track|course|floor/i.test(o.name));}
 o.layers.mask=keep?o.userData.cut:0;if(keep){a++;K.add((o.material&&(o.material.name||o.material.type))||'?');}else b++;});return [a,b,[...K]];})`;
+// a test of the rules looks at no picture: its photos come in small and nothing is drawn on the screen at all (with SHOTS set it is drawn as always)
+export const noPics=async(b,max=+(process.env.TEXMAX||128))=>{await smallPhotos(b,max);if(!process.env.SHOTS)await drawLater(b);};

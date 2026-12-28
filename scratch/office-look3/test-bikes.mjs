@@ -1,7 +1,7 @@
 // node test-bikes.mjs: motorbikes (tools/vehicles/bikes.py, each with its rider) ride in the downtown traffic as real models.
 // ?q=low, 640x360, memory guard (lib.mjs).
-import {launch,pageUrl} from './lib.mjs';
-const b=await launch({w:640,h:360});let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';
+const b=await launch({w:640,h:360});await noPics(b);let fail=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fail++;};
 await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=11&still=1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=window.__game;return JSON.stringify(await (async()=>{${js}})())})()`));
 const r=await J(`const C=g.cars;for(let i=0;i<60;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}

@@ -1,8 +1,8 @@
 // node test-beach.mjs [only,these]: Empire Beach lived in (q=low): the people, a surf session, a volleyball match, the jet ski round its buoys, the castle,
 // the wheel, the sun, the bar, the telescope, the shower, the ring toss, a hot dog; hands and hips where they belong; no page errors.
-import {launch,pageUrl} from './lib.mjs';
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';
 let fails=0;const only=(process.argv[2]||'').split(',').filter(Boolean),want=k=>!only.length||only.includes(k),ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await launch({w:640,h:360,port:9537}),E=b.ev;
+const b=await launch({w:640,h:360,port:9537}),_np=await noPics(b),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game;g.life.fill({hunger:100,energy:100,hygiene:100,fun:100,social:100,bladder:100});const P=g.P,L=g.beacher(),V=(...a)=>new g.THREE.Vector3(...a),wait=ms=>new Promise(r=>setTimeout(r,ms)),steps=async(n,dt=1/30)=>{for(let i=0;i<n;i++){g.step(dt);L.after(dt);if(i%10===9)await wait(4);}},go=async id=>{let r=false;for(let i=0;i<40&&!r;i++){r=g.travel(id);if(!r)await steps(10,.1);}for(let i=0;i<60;i++){await steps(5,.1);await wait(50);if(!g.busy)break;}await steps(20,.1);return r;},bone=n=>g.player.userData.rigged.active.root.getObjectByName(n).getWorldPosition(V()),far=(a,b)=>+a.distanceTo(b).toFixed(3),nav=()=>!!g.navFor().at(P.x,P.z),clean=()=>!L.on&&P.swimY==null&&!g.player.rotation.x&&nav(),pick=async l=>{const q=[...document.querySelectorAll('#dlg button')].find(e=>e.textContent.includes(l));if(!q)return false;q.click();await steps(4);return true;},say=()=>(document.getElementById('status')||{}).textContent||'';
   return JSON.stringify(await (async()=>{${js}})());})()`));
 try{ok(await b.open(pageUrl()+'?q=low&capture=1&stream=1&t=13'),'page loads');await E('window.__game.pause(true);1');

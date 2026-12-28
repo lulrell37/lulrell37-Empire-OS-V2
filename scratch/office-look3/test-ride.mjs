@@ -1,8 +1,8 @@
 // node test-ride.mjs : a bike of his own: on it for everyone to see, hands and boots where they belong, it leans into a bend, stands when he stops,
 // a hard hit throws him off; bikes stand parked in the street with nobody on them. SHOTS=dir for pictures. ONE=h_ace for one of them.
-import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {BIKE_CARS} from './src/heroList.js';
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';import fs from 'fs';import {BIKE_CARS} from './src/heroList.js';
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await launch({w:900,h:506,port:9594}),J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,S=g.playRef().sim,me=S.me,D=g.drive,C=g.cars.sim,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(i%6===5)await wait(0);}};const r=await (async()=>{${s}})();return JSON.stringify(r===undefined?1:r);})()`));
+const b=await launch({w:900,h:506,port:9594}),_np=await noPics(b),J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,P=g.P,S=g.playRef().sim,me=S.me,D=g.drive,C=g.cars.sim,wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(i%6===5)await wait(0);}};const r=await (async()=>{${s}})();return JSON.stringify(r===undefined?1:r);})()`));
 const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS,{recursive:true});await J(`for(let i=0;i<8;i++){await wait(100);g.render(.02,true);}return 1`);await b.shot(`${process.env.SHOTS}/${n}.png`);};
 try{ok(await b.open(pageUrl()+`?q=low&t=13&capture=1&stream=1&people=6`+(process.env.SHOTS?'&post=1&shadows=1':'')),'page loads');await b.ev(`window.__game.pause(true);1`);
 let r=await J(`const n=g.world.nav.nearest(6,-3,20);P.x=n[0];P.z=n[1];S.pay(me,90000);await run(20);C.parkAround();const L=C.parked.filter(c=>c.type.startsWith('p_'));return {pool:g.cars.pool.filter(t=>/bike/.test(t.kind)).map(t=>t.id+'/'+t.kind),parked:C.parked.length,bikes:L.length,ridden:C.cars.filter(c=>c.kind==='bikepark').length};`);

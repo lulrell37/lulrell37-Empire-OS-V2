@@ -1,7 +1,7 @@
 // node test-talk-tap.mjs : people on the street answer a real tap (owner, 2026-12-27: "is talking to npcs still a thing because i noticed i cant do it anymore"). Real pointer events on
 // the picture, not a call to talkToNpc: standing, with a walk key or the stick still held, E, after a social action, after driving, as somebody else. New key press = he walks on.
-import {launch,pageUrl} from './lib.mjs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
-const b=await launch({w:844,h:390,port:9617});
+import {noPics} from './small-photos.mjs';import {launch,pageUrl} from './lib.mjs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const b=await launch({w:844,h:390,port:9617});await noPics(b);
 const J=async s=>JSON.parse(await b.ev(`(async()=>{const g=window.__game,C=g.crowd,cv=document.getElementById('c'),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const V=new g.camera.position.constructor(),f=async s=>{for(let q=0;q<s*20;q++){g.step(.05);if(q%5===0)await wait(1);}g.camera.updateMatrixWorld();};
 const key=(t,code)=>dispatchEvent(new KeyboardEvent(t,{code,bubbles:true})),used=window.__used||(window.__used=new Set());
