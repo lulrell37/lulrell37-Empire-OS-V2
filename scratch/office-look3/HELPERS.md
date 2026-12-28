@@ -1,0 +1,17 @@
+# Rules for every helper (2026-12-28). Read all of it first.
+Work only in this folder (/home/runner/workspace/.wt/game/scratch/office-look3), branch `game/city-next`. The owner's rules are in /home/runner/workspace/AGENTS.md (first 60 lines) and REQUESTS.md (his words, newest at the end).
+**The bar: A+ from pictures, checks passing. He will not look at anything less.** Look up photos of the real thing before designing. No real brands, names or logos of other companies.
+**Change only what he asked for.** No extra controls, screens or renames. Something else looks wrong: put it in your report, do not touch it.
+
+**Never crash the machine (8 GB, no swap, 4 cores):**
+- Browser, build (js-build / build.mjs) or Blender: ONLY `./one.sh <command>` (one at a time for everybody).
+- Any other node / python job that is not tiny: ONLY `./light.sh <command>` (two at a time for everybody).
+- Both wait their turn, so start them with run_in_background and do other work (code, looking at pictures) meanwhile; never poll in a loop. Never `pkill` / `killall`: other helpers' jobs are running. Stop only your own process ids.
+- `?q=low`, small window. Look at pictures shrunk and put together on one sheet (max 1400 px wide).
+- Short runs: about a minute each. Split long checks into independent parts (ONLY= / PART=). Every check is still run in full.
+- Keep scratch small, in your own `out/<your name>/`. Delete only what you made.
+
+**Sharing files:** others edit the same tree. Edit your own files; in shared ones (main.js, drive.js, people.js, rigged.js, lifeui.js, human.js, simLook.js) make small exact edits, re-read right before editing, never rewrite, format, or restore the whole file, never `git checkout` / `reset` / `restore` / `stash` / `clean`. Keep the tree building at all times (`node --check`). If somebody else's half-made edit breaks your build, wait a few minutes and retry.
+**Saving:** after each finished piece commit ONLY your own files: `git commit -m "… [skip ci]" -- <paths>` (new files: `git add <path>` first; for a shared file that also holds another helper's edits, commit it only if the whole tree builds, and say so in the message). End messages with the line `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. NEVER push, publish, upload or redeploy. A copy of every unfinished file as of now: branch `wip/snapshot-2026-12-28`.
+**Notes:** keep `out/<your name>/NOTES.md` true after every piece (what is done, what is left, commands). Do not edit NEXT.md, PROGRESS.md, REQUESTS.md, CHECKLIST.md: the lead does.
+**Report at the end:** each asked thing: grade, proof (test name + result, picture path), files, commits; anything not done, plainly; questions only he can answer. Never say a check passed that you did not run.
