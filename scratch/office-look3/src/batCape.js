@@ -17,7 +17,7 @@ export class SoftCape{
     for(let j=0;j<NY;j++)for(let i=0;i<RX;i++)for(const s of [0,R]){const k=(j*RX+i+s)*2;uv[k]=(i/(RX-1)-.5)*2*half(j/(NY-1))/.3;uv[k+1]=j/(NY-1)*this.len/.3;}
     for(let j=0;j<NY-1;j++)for(let i=0;i<RX-1;i++){const a=j*RX+i,b=a+1,c=a+RX,d=c+1;ix.push(a,b,c,b,d,c,a+R,c+R,b+R,b+R,c+R,d+R);}
     G.setAttribute('position',this.pos);G.setAttribute('normal',this.nor);G.setAttribute('uv',new THREE.BufferAttribute(uv,2));G.setIndex(ix);
-    const m=this.mesh=new THREE.Mesh(G,p.material);m.name='soft-cape';m.matrixAutoUpdate=false;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.userData.noMerge=true;m.visible=false;g.add(m);}
+    const m=this.mesh=new THREE.Mesh(G,p.material);m.name='soft-cape';m.matrixAutoUpdate=false;m.castShadow=true;m.receiveShadow=false;/* thin cloth shades itself in stripes */m.frustumCulled=false;m.userData.noMerge=true;m.visible=false;g.add(m);}
   show(on){if(this.on===on)return;this.on=on;this.mesh.visible=on;for(const q of this.g.children)if(q!==this.mesh)q.visible=!on;this.fresh=on;}
   // where it hangs, in the world: the group as it was bound, on the bone as it is now. org = the feet, so the numbers stay small
   pins(M,org){for(let i=0;i<NX;i++){_a.set(this.x+(i/(NX-1)*2-1)*half(0),this.top,this.z).applyMatrix4(M).sub(org);const k=i*3;this.p[k]=this.o[k]=_a.x;this.p[k+1]=this.o[k+1]=_a.y;this.p[k+2]=this.o[k+2]=_a.z;}}
