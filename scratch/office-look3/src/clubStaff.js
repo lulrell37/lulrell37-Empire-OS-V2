@@ -18,7 +18,9 @@ export const FIT={dancer:[W({full:['bodycon_dress','#d9ab3c'],shoes:['stiletto_b
 const START=[['Solitaire','dancer','f',26,'#5b3421','longcurls','#120c09','stage'],['Marquise','dancer','f',29,'#cd9670','wavy','#4a2413','stage'],['Baguette','dancer','f',24,'#8d5637','bob','#17100b','stage'],['Cabochon','dancer','f',31,'#a56b47','straight','#1c120c','stage'],['Briolette','dancer','f',27,'#dcab87','highpony','#5a1f14','stage'],
   ['Opaline','dancer','f',25,'#74442b','boxbraids','#0b0807','floor'],['Tourmaline','dancer','f',28,'#bb8059','longcurls','#34200f','floor'],['Yolanda','bar','f',34,'#8d5637','bob','#17100b','bar'],['Noor Castell','server','f',27,'#bb8059','bun','#1c110b','serve'],['Big Terrence','security','m',41,'#5b3421','buzz','#0f0b08','door'],['Ivo Brandt','security','m',36,'#dcab87','buzz','#34200f','room'],['DJ Parallax','dj','m',30,'#cd9670','twists','#2a1a10','dj'],['Priscilla','coat','f',45,'#dcab87','bun','#b9854a','coat']];
 // a grown woman is never sent out with nothing on: something on top and something below, whatever the owner takes off
-export function decent(wear,g){const w=cleanWear(wear||{});if(!w.full){if(g==='f'&&!w.top&&!w.bra)w.bra={id:'bikini_bra',color:'#111114'};if(!w.bottom&&!w.under)w.under={id:g==='f'?'bikini_briefs':'@under_trunks',color:'#111114'};}return w;}
+// at work everybody is covered: a dress or a suit, or something on top and something below. Underwear is not work clothes
+export const NOT_WORK=['under','bra','thigh'];
+export function decent(wear,g){const w=cleanWear(wear||{});for(const k of NOT_WORK)delete w[k];if(!w.full){if(!w.top)w.top=g==='f'?{id:'bandeau_top',color:'#111114'}:{id:'tee',color:'#111114'};if(!w.bottom)w.bottom=g==='f'?{id:'mini_skirt',color:'#111114'}:{id:'jeans',color:'#111114'};}return w;}
 export const fits=(id,g)=>{const w=WEAR[id];return !!w&&(w.cut==='any'||w.cut===g);};
 export const grown=p=>!!p&&(p.age!=null?p.age>=18:!['baby','toddler','child','teen'].includes(p.stage));
 
@@ -49,7 +51,7 @@ export class ClubStaff{
   sent(p){return p.home===this.day()&&p.home>0;}
   sendHome(id){const p=this.get(id);if(!p)return this.no('Nobody by that name works here.');if(this.sent(p))return this.no(`${p.name} has gone home already.`);p.home=this.day();this.tell(`🚪 ${p.name} went home early.`);this.save('leave');return {ok:true,text:`${p.name} is going home for tonight.`};}
   back(id){const p=this.get(id);if(!p)return this.no('Nobody by that name works here.');p.home=0;this.save('job');return {ok:true,text:`${p.name} is on the way back in.`};}
-  dress(id,slot,item,color){const p=this.get(id);if(!p)return this.no('Nobody by that name works here.');const w={...p.wear};if(!item)delete w[slot];else{if(!WEAR[item]||WEAR[item].slot!==slot||!fits(item,p.g))return this.no('That does not fit.');w[slot]=color?{id:item,color}:{id:item};if(slot==='full'){delete w.top;delete w.bottom;}else if(slot==='top'||slot==='bottom')delete w.full;}
+  dress(id,slot,item,color){const p=this.get(id);if(!p)return this.no('Nobody by that name works here.');const w={...p.wear};if(NOT_WORK.includes(slot))return this.no('That is not work clothes.');if(!item)delete w[slot];else{if(!WEAR[item]||WEAR[item].slot!==slot||!fits(item,p.g))return this.no('That does not fit.');w[slot]=color?{id:item,color}:{id:item};if(slot==='full'){delete w.top;delete w.bottom;}else if(slot==='top'||slot==='bottom')delete w.full;}
     p.wear=decent(w,p.g);this.save('wear');return {ok:true,text:item?`${p.name}: ${WEAR[item].label.toLowerCase()}.`:`${p.name} changed.`};}
   tint(id,slot,color){const p=this.get(id),q=p&&p.wear[slot];return q&&CLOTHS.includes(color)?this.dress(id,slot,q.id,color):this.no('Pick something to colour first.');}
   // four new faces a day for each kind of work
