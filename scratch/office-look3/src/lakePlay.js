@@ -51,7 +51,7 @@ export class LakePlay{
   board(id){const H=HIRE.find(q=>q.id===id),i=this.it[id];this.begin('boat');const b=this.b=this.boats[id]||(this.boats[id]=new Boat(H.model,i));b.id=id;b.left=null;b.v=b.w=0;b.to=null;this.H=H;this.hop=0;this.mv=this.off=null;const P=this.h.P;this.from=[P.x,P.y,P.z];this.h.status(`${b.B.icon} W or Space to go, A and D to steer. Esc or Options to fish or hand it back.`,4200);}
   // over the side and down on the seat, and back out: the steps are mounting.js's
   sits(){const b=this.b,[sx,sy,sz]=b.B.seat,F=b.B.face===PI?-1:1,row=b.kind==='lk_rowboat',yk=b.kind==='lk_kayak',R=boatRide(()=>new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x,b.by??LK.water,b.z),()=>b.yaw,this.h.ground);
-    return [R,{seat:b.B.seat,face:b.B.face,half:b.B.half,feet:[row?.15:yk?.13:.17,row?.02:yk?.14:.145,sz+F*(row?.72:yk?.86:.62)],rim:row?[.60,.34]:yk?[.30,.22]:[.42,.34]}];}
+    return [R,{seat:b.B.seat,face:b.B.face,half:b.B.half,feet:[row?.15:yk?.13:.17,row?.02:yk?.14:.18,sz+F*(row?.72:yk?.86:.62)],rim:row?[.60,.34]:yk?[.30,.22]:[.42,.34]}];}
   moves(){const h=this.h,P=h.P,f=h.player(),hp=h.pelvis(),up=hp?hp.y-h.ground(P.x,P.z):0,firm=(x,z)=>onDock(x,z,-.2)||onLaunch(x,z,-.2)||shoreD(x,z)>.4||isleD(x,z)<-.6;return {f,o:{here:()=>[P.x,P.z,P.yaw],put:(x,z,yaw)=>{P.x=x;P.z=z;P.yaw=yaw;},H:up>.6&&up<1.2?up:.95,firm:R=>(x,z)=>{const p=R.at(x,0,z);return firm(p.x,p.z);},splash:v=>h.sound.splash(v)}};}
   aboard(){const [R,S]=this.sits(),{f,o}=this.moves();saddle(f,'stand');f.userData.placed=1;this.mv=boatIn(f,R,S,{...o,firm:o.firm(R)});}
   // what a boat carries when he is not using it
@@ -105,7 +105,7 @@ export class LakePlay{
     const hold=(k)=>[()=>{I[k]=true;b.to=null;},()=>{I[k]=false;}];this.row(this.auto?[['Take over','',()=>{this.auto=false;this.berth=null;b.to=null;}]]:[['◀','',...hold('l')],[B.verb.toUpperCase(),'big',...hold('go')],['▶','',...hold('r')],['Back','',...hold('back')],['🎣 Fish','',()=>this.fish()],...(at?[['Step out','',()=>{const q=this.ashore();if(q)this.leave(q);}]]:[]),['Hand it back','',()=>this.dock()]]);}
   // sit him on the thwart: his own hips to the seat, his feet to the boards
   seat(){const h=this.h,f=h.player(),b=this.b,[sx,sy,sz]=b.B.seat,p=h.pelvis();if(!p||this.hop<.7)return;const w=this.at(sx,sy+.1,sz);this.hipY=w.y;f.position.add(w.sub(p));f.updateMatrixWorld(true);const F=b.B.face===PI&&this.mode==='boat'?-1:1,row=b.kind==='lk_rowboat',yk=b.kind==='lk_kayak';
-    for(const [s,q] of [['l',1],['r',-1]]){const x=q*F*(row?.15:yk?.13:.17),z=sz+F*(row?(F<0?.72:.62):yk?.86:.62),y=row?.02:yk?.14:.145;h.leg(s,this.at(x,y,z),this.at(x*1.2,yk?.3:.62,sz+F*.45));}
+    for(const [s,q] of [['l',1],['r',-1]]){const x=q*F*(row?.15:yk?.13:.17),z=sz+F*(row?(F<0?.72:.62):yk?.86:.62),y=row?.02:yk?.14:.18;h.leg(s,this.at(x,y,z),this.at(x*1.2,yk?.3:.62,sz+F*.45));}
     if(row&&this.mode==='fish'){}}
   strokes(dt){const b=this.b,h=this.h,k=b.kind,p=b.ph,on=b.B.on,act=p>0,d=act&&p<on?p/on:0,r=act&&p>=on?(p-on)/(1-on):0,[pw,tn]=b.in;
     if(k==='lk_rowboat'){const sw=act?(d||p<on?-1+2*ease(d):1-2*ease(r)):-.15,th=-sw*.62,dip=act?(p<on?Math.sin(PI*Math.min(1,d*6)/2)*(d>.88?(1-d)/.12:1):-Math.sin(PI*r)*.6):-.25,rev=pw<0;
