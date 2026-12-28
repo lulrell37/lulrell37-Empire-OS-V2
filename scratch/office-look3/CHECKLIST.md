@@ -23,7 +23,7 @@ Nothing on this page is on your phone yet.
 - Working: real hairstyles, women and men, all races
 
 ## Clothes
-- Working: every outfit fits every body type, nothing hanging out, baggy, floating or torn
+- Working: every outfit, shoe and accessory fits every body type AND every custom size you make with the sliders, nothing hanging out, baggy, floating or torn
 - Working: Blessed Visionary shirts
 - Working: made-up names where a brand name was
 - Working: the whole wardrobe from the Sims 4 looks, men and women (our own versions)

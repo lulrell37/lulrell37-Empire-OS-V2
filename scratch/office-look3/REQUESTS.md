@@ -1160,3 +1160,5 @@ https://ofzenandcomputing.com/all-adeepindigo-sims-4-mods/ , the "Extensive Inde
 - [x] (2026-12-28) "the made up cars can stay" : the 31 older made-up street cars are kept.
 - [ ] (2026-12-28) M3: "a picture on google is finr. they care wont be the car in game" : build our own look-alike from photos (own name and badge); nothing to download from him.
 - [ ] (2026-12-28) "i forgot to say chains and necklaces also, same pintist sims 4 cc lookup" : chains and necklaces, men and women, looked up on Pinterest Sims 4 CC, our own versions.
+- [ ] (2026-12-28) "i forgot heels, idk if you alredy did or have them" : heels. Have: ankle-strap heels, ankle-strap platforms, heeled booties, heeled ankle boots, high-heel knee boots, wedge boots. To add, looked up on Pinterest Sims 4 CC like the chains: pumps, stilettos, platform pumps, mules, slingbacks, lace-ups, block heels, thigh-high heels, our own versions.
+- [ ] (2026-12-28) "clothes beed to fit on all body types and all custom sizes for everything if that makes sense" : every piece and accessory fits any body made with the sliders (each slider at its ends, hard combinations, random bodies), not only the 11 presets.
