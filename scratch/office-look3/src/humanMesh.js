@@ -17,7 +17,10 @@ export class HumanMesh{
   // every point of the body for these shapes, in the library's own pose (metres)
   // who = somebody already sculpted (base_person.py): their own points instead of the base's, and every slider still works on top
   shape(W,who){const out=new Float32Array(this.n*3),me=who?this.people&&this.people[who]:null;if(who&&!me)throw new Error('no body for '+who);this.kit.apply(me||this.A.rest,W||{},out);
-    const body=out.subarray(0,NB*3);this.kit.unfold(body,60);return out;}
+    const body=out.subarray(0,NB*3);if(this.mend){for(let i=0;i<body.length;i++)body[i]+=this.mend[i];return out;}this.kit.unfold(body,60);return out;}
+  // while a hand pulls (touchBody.js): where the folds of the shape he took hold of were smoothed out, that same smoothing is kept all the way, or the skin there would settle anew every frame and shiver
+  mending(W){return all(this.mendingG(W));}
+  *mendingG(W){const b=this.A.rest.subarray(0,NB*3),a=this.kit.apply(b,W||{},new Float32Array(NB*3)),o=Float32Array.from(a);for(let r=0;r<20&&this.kit.folded(o).length;r++){this.kit.unfold(o,3);yield;}for(let i=0;i<o.length;i++)o[i]-=a[i];return o;}
   addPerson(buf){const k=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,k))),d=new Int16Array(buf.slice(4+k)),R=this.A.rest;if(M.n!==this.n||M.sex!==this.sex)throw new Error('person '+M.id+' is not on this body');const ps=this.people||(this.people={});for(const [k,at] of [[M.id,0],...(M.heels?[[M.id+'+heels',R.length]]:[])]){const o=ps[k]=new Float32Array(R.length);for(let i=0;i<o.length;i++)o[i]=R[i]+d[at+i]/32767*M.scale;}return ps[M.id];}
   mean(X,I){let x=0,y=0,z=0;for(const i of I){x+=X[i*3];y+=X[i*3+1];z+=X[i*3+2];}const n=I.length;return[x/n,y/n,z/n];}
   // its joints, and the turn of each of its bones to the game's stance -> a 3x4 matrix per bone; the game's joints on this very body
@@ -64,8 +67,8 @@ export class HumanMesh{
       const b=yield* this.bones4G(P.map(v=>mix[v]));parts.push({P:Uint32Array.from(P),uv:Float32Array.from(uv),T:Uint32Array.from(T),F:Uint32Array.from(F),I:b.I,W:b.W});}
     if(this.levels[L])return this.levels[L];return this.levels[L]={np,Q,U,H,src,mix,parent,S,body:parts[0],head:parts[1]};}
   refine(P,L){const l=this.level(L);if(!L)return P.length===l.np*3?P:P.slice(0,l.np*3);const p=this.refine(P,L-1),{S0,SI,SW}=l.S,o=new Float32Array(l.np*3);for(let i=0;i<l.np;i++){let x=0,y=0,z=0;for(let j=S0[i];j<S0[i+1];j++){const w=SW[j],v=SI[j]*3;x+=w*p[v];y+=w*p[v+1];z+=w*p[v+2];}o[i*3]=x;o[i*3+1]=y;o[i*3+2]=z;}return o;}
-  normals(P,L){const Q=this.level(L).Q,N=new Float32Array(P.length);for(let i=0;i<Q.length;i+=4){const a=Q[i]*3,b=Q[i+1]*3,c=Q[i+2]*3,d=Q[i+3]*3,ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[d]-P[b],vy=P[d+1]-P[b+1],vz=P[d+2]-P[b+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const v of [a,b,c,d]){N[v]+=x;N[v+1]+=y;N[v+2]+=z;}}
-    for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}return N;}
+  normals(P,L){const Q=this.level(L).Q,N=new Float32Array(P.length);for(let i=0;i<Q.length;i+=4){const a=Q[i]*3,b=Q[i+1]*3,c=Q[i+2]*3,d=Q[i+3]*3,ux=P[c]-P[a],uy=P[c+1]-P[a+1],uz=P[c+2]-P[a+2],vx=P[d]-P[b],vy=P[d+1]-P[b+1],vz=P[d+2]-P[b+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;N[a]+=x;N[a+1]+=y;N[a+2]+=z;N[b]+=x;N[b+1]+=y;N[b+2]+=z;N[c]+=x;N[c+1]+=y;N[c+2]+=z;N[d]+=x;N[d+1]+=y;N[d+2]+=z;}
+    for(let i=0;i<N.length;i+=3){const l=Math.sqrt(N[i]*N[i]+N[i+1]*N[i+1]+N[i+2]*N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}return N;}
   // a garment (or hair) on this body: each of its points held off three of the body's, the gap scaled with the body's own size there
   wear(w,X){
     // a shoe keeps its own form: the whole of it is made longer, wider or narrower to the foot (never bent by single points)

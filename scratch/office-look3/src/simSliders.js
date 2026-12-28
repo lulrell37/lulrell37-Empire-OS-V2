@@ -31,6 +31,12 @@ export const forSex=(P,sex)=>P.filter(p=>!(p.f&&sex!=='f')&&!(p.m&&sex!=='m'));
 export const keysOf=(k,sex,side)=>{k=k.replace('%',sex);return k.includes('/*-')?(side?[k.replace('/*-','/'+side+'-')]:[k.replace('/*-','/l-'),k.replace('/*-','/r-')]):[k];};
 // which part he touched, from the shapes that move that point the most
 export const partAt=(key)=>{const k=key.replace(/\/[lr]-/,'/*-').replace(/^[mf]:/,'%:');for(const [t,P] of [['face',FACE],['body',BODY]])for(const p of P)if(p.S.some(s=>s[0]===k))return[t,p.id];return null;};
+// the shapes a hand on this part may use: this part's own, and the ones with no slider that work on the same spot. (Without this a pull on the nose took some of the torso's length with it, 2026-12-28.)
+const SPOT={'body/thighs':/^legs\/.*upperleg-scale|^thigh\//,'body/calves':/^legs\/.*lowerleg-scale/,'body/arms':/^arms\/.*(upperarm|lowerarm)-scale/,'body/hands':/^hands\//,'body/feet':/^feet\//,'body/chest':/^breast\//,'body/ass':/^buttocks\//,'body/hips':/^hip\//,'body/waist':/^stomach\//,'body/neck':/^neck\//,
+  'face/eyes':/^eyes\//,'face/nose':/^nose\//,'face/mouth':/^mouth\//,'face/cheeks':/^cheek\//,'face/jaw':/^chin\//,'face/ears':/^ears\//,'face/forehead':/^(forehead|eyebrows)\//,'face/head':/^head\/(?!head-age|.*fat)/};
+export const pullsOf=p=>k=>{if(/^asym|uneven|leg-valgus/.test(k))return false;/* a pull on the calf fills it out, it never bends the knee */const q=partAt(k),n=q&&q.join('/');if(n)return n===p;return !!(SPOT[p]&&SPOT[p].test(k));};
+// places so finely creased (between fingers, under the chest, the lids) that they may fold a little on the way; it is smoothed out when the hand rests
+export const slackOf=p=>({'body/hands':14,'body/chest':14,'face/eyes':8,'face/jaw':8})[p]||0;
 export const BUILDS={
   Average:[{},{}],Slim:[{'%:fat':-.75,'%:muscle':-.25},{'%:fat':-.7,'%:muscle':-.2}],Athletic:[{'%:muscle':.55,'%:fat':-.45,'torso/torso-vshape':.35},{'%:muscle':.45,'%:fat':-.35,'buttocks/*-size':.3,'buttocks/*-round':.4}],
   Muscular:[{'%:muscle':1,'%:fat':-.2,'torso/torso-vshape':.6,'arms/*-upperarm-shoulder-muscle':.6},{'%:muscle':.9,'%:fat':-.4,'arms/*-upperarm-shoulder-muscle':.4}],
