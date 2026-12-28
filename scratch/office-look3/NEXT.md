@@ -16,6 +16,12 @@ Also waiting on him: lanyard / shoe fixes (cd5a51cf, in this build), push of the
 - **LIVE since 14:26 UTC, Dec 28:** a/8bf896af40ecc5c6.js, version 20261228140101 (page identical to the build, 60 random files checked on his server). Driving, inside the mod shops and the club were NOT tested in the game; he will say if something is wrong.
 - **After that, "continue with the rest of the stuff":** clothes on the very biggest custom bodies: repair is in `src/clothFit.js`, uncommitted, unpublished (`out/wearfit/NOTES.md`, last block). His word: "if it only tears on biggest leav it in", so the leftovers stay (he said "Thats fne"); seen with the game's own people code. Heels (22) and necklaces (52) seen on people; lanyard strap fixed (`src/wearExtra.js` `layBand`). Next: the new wardrobe. Needs a new list and a new yes before it goes out.
 
+## NOT LIVE YET, WAITING FOR HIS YES (saved 2026-12-28, evening; newest)
+- Built in dist/city: a/196086e70b9c10f1.js (live is a/272e3f944cdf4bde.js = cb7b9147). In it: 01fcaffe (under-the-butt slider all the way to no crease), ec851f8e (less drawing work), 562c62b9 (Gotham: knocked-out men lie on the ground).
+- Lag, measured here: glass was set up again about 26 times a picture (src/twoSides.js: 36 -> 8 in all), game side of drawing 15.4 -> 13.7 ms on the same page turn about; his and the crowd's shadow 551k -> 199k triangles on Eastside (crowd differs a little between runs). Tests: test-two-sides, test-hair-shadow, test-body-cull (city), test-sim-look pass. The hair itself is untouched (still ON HOLD), only its shadow drawing.
+- NOT known: what is slow on HIS tablet. Ask for Phone > Settings > "Test how smooth it runs" (game / sending / chip). smooth.js accepts 40 pictures a second while moving (MOVE_MS 25): aiming for 60 means a softer picture while moving, HIS choice.
+- passes.mjs: every pass, what is drawn, what is thrown away or worked out again (WHAT, HEAP, PROF, REDO, AB).
+
 ## BEFORE ANYTHING GOES OUT (saved 2026-12-28, 13:55 UTC; newest)
 - **New standing rule, top of AGENTS.md:** nobody changes what he did not say to change (suggestions only), and before EVERY push or publish: compare live code with new code, give him the list (asked / not asked / not sure), wait for his yes.
 - The publish of a/dbde50ec5afd6637.js was started and STOPPED at his message. Live is still a/444bf10508238871.js = commit 0b7788e5 (checked: size, river numbers). One unused piece `city-20261228134024.part00` is in the release.
