@@ -3,6 +3,6 @@
 # Browsers, builds and Blender bakes go through ./one.sh, never here.
 cd "$(dirname "$0")"
 for n in $(seq 600); do for s in 1 2; do exec 8>out/light$s.lock; if flock -n 8; then
-  if [ "$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)" -gt ${NEED:-3000} ]; then NODE_OPTIONS="--max-old-space-size=${HEAP:-900}" timeout -k 5 ${MAX:-300} "$@" 8>&-; exit $?; fi
+  if [ "$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)" -gt ${NEED:-2600} ]; then NODE_OPTIONS="--max-old-space-size=${HEAP:-900}" timeout -k 5 ${MAX:-300} "$@" 8>&-; exit $?; fi
 fi; exec 8>&-; done; sleep 2; done
 echo "light.sh: no room after 20 min, try again"; exit 75
