@@ -1,5 +1,11 @@
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
 
+## BEFORE ANYTHING GOES OUT (saved 2026-12-28, 13:55 UTC; newest)
+- **New standing rule, top of AGENTS.md:** nobody changes what he did not say to change (suggestions only), and before EVERY push or publish: compare live code with new code, give him the list (asked / not asked / not sure), wait for his yes.
+- The publish of a/dbde50ec5afd6637.js was started and STOPPED at his message. Live is still a/444bf10508238871.js = commit 0b7788e5 (checked: size, river numbers). One unused piece `city-20261228134024.part00` is in the release.
+- Compared 0b7788e5 with 2361a8aa. NOT asked for and not on the 34 list: (1) `src/carSwitch.js` ON=false closes the mod shops that are open in the live game and brings back "Repair it", which he had removed (REQUESTS.md 2026-12-27); (2) the river's course round Alder Heights (d7b4559c); (3) the black-picture fix in post.js (d7b4559c); (4) the smoothness test shows more numbers. Plus the four clothes changes, still unanswered.
+- Not published until he has answered.
+
 ## START HERE (saved 2026-12-28, 1:50 AM UTC; newest)
 He confirmed the list: "I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.
 **His newest order: "ok stop everyone and focus one at a time #3,,#7,#6,#9, then the rest".** So ONE piece at a time, finished to A+ before the next:

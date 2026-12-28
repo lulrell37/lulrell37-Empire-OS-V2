@@ -1,5 +1,16 @@
 # Empire OS V2 — build notes
 
+## NOTHING CHANGES UNLESS HE SAID TO CHANGE IT; and the check before every push (owner's standing rule, 2026-12-28, for EVERY session, helper, code job and persona)
+
+His words: "no one changes anything i didnt say change. you can onlky bring me suggestions." and "add a section before a push no matte what session cyou go throuh the live code and new code and tell me everything that changed".
+
+1. **Change only what he told you to change.** Anything else you notice (a bug, a better way, a cleanup, a look, a default, a label) is a SUGGESTION: tell him in one plain line and leave it alone until he says yes. This is above
+   "fix what cost the points" and every other rule in this file: grading and fixing apply only to the thing he asked for. If doing what he asked needs a choice he did not make, or needs something else changed too, ask him first.
+2. **Before every push, publish, redeploy or APK, in any session:** compare the LIVE code with the NEW code (the commit the live version was built from against what is about to go out; not from memory, not from commit titles alone) and give him the list, in plain words:
+   **(a) changed because he asked** (with his words or the date), **(b) changed that he did NOT ask for**, **(c) not sure**. Never leave out a (b) or guess: unsure goes under (c).
+3. **Then wait.** Nothing goes out until he has seen that list and said yes to it. Every (b) he does not want is put back first. A yes given before the list does not count.
+4. **Only facts.** Say what was checked and what was not checked. Never state a guess as a fact.
+
 ## Grade your own work; under an A gets redone until it is an A+ (owner's standing rule for EVERY Claude, 2026-12-25)
 
 "i want tyou to check your work after you finish something and give it a grade. if its less than an A redo it until ut is an A+" and "make that a
