@@ -55,7 +55,7 @@ export const PAIR={
 export const STYLE={
   batman:{near:1.15,rest:[.02,.14],chase:1.3,guard:['bGuard',.62,'ga'],moves:[['bx',4,0,1.9],['bh',3,0,1.8],['be',4,0,1.45],['bc',3,0,1.6],['bm',2,.9,2.2],['gk',3,0,1.7],['gs',3,0,1.7],['gw',4,0,1.7]]},
   nightwing:{near:1.4,rest:[.05,.35],chase:1.35,lively:1,dodge:['nb',.45],moves:[['ns',5,0,1.9],['nk',4,0,2.1],['nf',4,2.0,4.2],['nw',3,0,1.7]]},
-  batgirl:{soft:.72,near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
+  batgirl:{soft:.62,near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
   robin:{near:1.35,rest:[.05,.3],chase:1.4,lively:1,dodge:['rb',.5],moves:[['rl',5,1.6,4.0],['rs',4,0,1.7],['rk',3,1.3,3.0],['rq',4,0,1.7]]},
   selina:{near:3.1,far:4.4,rest:[.1,.4],chase:1.3,dodge:['wb',.75],away:'wb',moves:[['wt',5,2.2,4.8],['wd',9,2.0,4.8],['wc',4,0,1.9],['wk',4,0,2.0]]},
   batwoman:{soft:.78,near:1.25,rest:[.1,.45],chase:1.2,guard:['kg',.6,'kb'],moves:[['kw',4,0,1.9],['k3',5,0,1.8],['kb',3,0,1.7],['gt',3,0,1.8]]},
@@ -75,7 +75,7 @@ export function meet(Q,a,b,m,back){const S=styled(b);if(!S)return null;if(b.pair
   b.yaw=Math.atan2(a.x-b.x,a.z-b.z);Q.go(b,S.guard[0]);b.tgt=a;Q.say('block',{f:b,by:a});if(man(a)){a.m=null;Q.stop(a,'rBlocked');shove(a,b,FAM_MOVES.rBlocked.psh);b.next={k:S.guard[2],v:a};}return 'block';}
 function hurt(Q,a,v,k){if(v.hp<=0){Q.say('hit',{f:v,by:a,d:0,heavy:1});return;}const d=a.dmg*k*(.94+Q.rnd()*.12);v.hp=Math.max(0,v.hp-d);v.calm=4;Q.say('hit',{f:v,by:a,d:Math.round(d),heavy:1});if(v.hp<=0){const t=v.t,L=v.m;v.lay=L;v.lock=null;Q.go(v,'die');v.t=t;for(const f of Q.f)if(f.lock===v)f.lock=null;Q.say('fall',{f:v,by:a});}}
 // ---- taking hold of him
-function begin(Q,f,k,T){const to=Math.atan2(T.x-f.x,T.z-f.z);f.tgt=T;f.yaw=to;const m=MV[k];if(!m.pair){Q.go(f,k,to);return true;}
+function begin(Q,f,k,T){const to=Math.atan2(T.x-f.x,T.z-f.z);f.tgt=f.aim=T;f.aimM=k;f.yaw=to;const m=MV[k];if(!m.pair){Q.go(f,k,to);return true;}
   if(!canHold(T))return false;const G=PAIR[k];T.m=null;Q.stop(T,G.vic);T.pair={by:f};Q.go(f,k,to);f.pair={v:T,k,x:T.x,z:T.z,yaw:T.yaw,y0:to,y1:to};
   if(G.turn){const y=aim(Q,f,T);f.pair.y1=to+wrap(y-to);if(Math.abs(wrap(y-to))<.9)f.pair.y1=to+(wrap(y-to)<0?-1:1)*(2*PI-Math.abs(wrap(y-to)));}return true;}
 // where to throw him: a wall two steps off, or another of them

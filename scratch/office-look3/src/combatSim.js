@@ -220,7 +220,7 @@ export class Fight{
   think(f,dt){if(cower(this,f,dt))return;const A=f.ai,F=f.F,foes=this.alive(1-f.side);let T=null,D=1e9;for(const e of foes){const d=this.dist(f,e)*(e.hero?1:1.15);if(d<D&&(d<F.see*(A.st==='idle'?1:1.7))){D=d;T=e;}}
     if(!T){f.tgt=null;if(f.side===0){const h=this.hero;if(F.powers&&keepUp(this,f))return;if(h&&this.dist(f,h)>3.2)this.walkTo(f,h.x,h.z,dt,1.4);return;}if(A.st!=='idle'){A.st='idle';A.t=2;}if(this.dist(f,{x:f.home[0],z:f.home[1]})>1)this.walkTo(f,f.home[0],f.home[1],dt,.7);else if((A.t-=dt)<0){A.t=2+this.rnd()*4;A.look=f.yaw+(this.rnd()-.5)*2;}else if(A.look!=null)this.turn(f,A.look,dt);return;}
     if(A.st==='idle'&&f.side===1){const seen=Math.abs(wrap(Math.atan2(T.x-f.x,T.z-f.z)-f.yaw))<1.25||D<4.5;if(!seen||!this.sight(f,T)||D>F.see)return;this.wake(f);}
-    f.tgt=T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);if(f.side===0&&F.style&&famThink(this,f,T,D,to,dt))return;this.turn(f,to,dt*(f.boss?4:3.4));
+    f.tgt=f.m&&f.aim&&f.aimM===f.m&&F.style?f.aim:T;D=this.dist(f,T);A.t-=dt;if(f.m)return;const to=Math.atan2(T.x-f.x,T.z-f.z);if(f.side===0&&F.style&&famThink(this,f,T,D,to,dt))return;this.turn(f,to,dt*(f.boss?4:3.4));
     if(F.powers&&f.side===0&&powers(this,f,T,D,to,dt))return;
     if(f.boss&&!f.raged&&f.hp<f.max*F.phase){f.raged=true;f.speed*=1.15;this.say('rage',{f});A.t=.3;}
     if(F.trick&&A.st!=='idle'&&(f.tt=(f.tt??F.trickT*.35)-dt)<=0){f.tt=F.trickT*(f.raged?.72:1)*(.85+this.rnd()*.3);this.trick(f,T);this.go(f,F.trickM||'lob',to);f.m&&(f.show=1);A.t=1.2;return;}
