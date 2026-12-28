@@ -67,7 +67,10 @@ export const BIKE_CARS={
   h_ace:m('Ace 750','Halden','Cafe racer',11200,55.43,'#2e4636','cafe',[.76,-.32],[.30,.87,.40],[.22,.36,-.30],'classic'),
 };
 Object.assign(HERO_CARS,BIKE_CARS);
-export const BIKES=Object.fromEntries(Object.entries(BIKE_CARS).map(([id,d])=>[id.slice(2),d.bike]));
+// how high the back of each stands behind the seat (its tail, rack or back rest), for the leg that swings over it (boarding.js)
+const REACH={highway:.42};   // a back rest stands behind this one's seat: the leg goes over in front of it
+const TAIL={strada:.96,moto:1.02,quad:.89,piccola:.83,nero:.84,highway:.84,fortytwo:.83,tundra:.95,ace:.83};
+export const BIKES=Object.fromEntries(Object.entries(BIKE_CARS).map(([id,d])=>[id.slice(2),{...d.bike,tail:TAIL[id.slice(2)],...(REACH[id.slice(2)]?{reach:REACH[id.slice(2)]}:{})}]));
 export const bikeOf=id=>BIKES[String(id||'').replace(/^[rhp]_/,'')]||null;
 // what works for a living: never sold, only taken (theftPlay.js)
 export const WORK_CARS={r_cab:c('Midtowner Cab','Brawn','City cab',9000,60.80,'sober','#f0b429',null),r_patrol:c('Midtowner Patrol','Brawn','Patrol car',21000,63.48,'sober','#0c0d10',null),r_medic:c('Hauler Medic','Stonecrest','Ambulance',52000,40.23,'sober','#f4f4f2',null),

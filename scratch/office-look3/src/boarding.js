@@ -87,14 +87,15 @@ export function outKeys(R,s,{H=.95,wheel=true,close=true}={}){const p=parts(R,s)
     door:[[slide+.18,a+.26,1]],on:[[slide+.16,()=>carClick(.8,.5)]]};
   if(close){k.door.push([E+.30,E+.62,0]);k.on.push([E+.60,()=>thud()]);}return k;}
 const thud=()=>{carClick(.35,.8);carClick(.7,.3);};
-// ---- on and off a motorbike: a leg over the back of it
-export function onKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,fy,fz]=b.foot,g=R.at(0,0,sz),gy0=R.local(V(g.x,R.gy(g.x,g.z),g.z)).y,In=s>0?'R':'L',Out=s>0?'L':'R',q=b.kind==='quad'?.62:.34,h=(k)=>()=>R.at(k*gx,gy+.03,gz-.03);
-  return {T:1.28,hip:[[0,.26,[s*q,H+gy0,sz-.02]],[.34,.82,[s*.05,Math.max(H-.02,sy+.18)+gy0*.5,sz-.05]],[.80,1.18,[0,sy+.1,sz]]],yaw:[[0,.3,0]],lean:[[.1,.45,.42],[.9,1.2,.2]],tilt:[[.3,.6,-s*.18],[.75,1.05,0]],
-    ['foot'+Out]:[[.02,.24,[s*(q+.02),gy0+FL,sz+.02],.06],[1.0,1.24,[s*(fx+.01),fy+.09,fz],.08]],['foot'+In]:[[.34,.62,[s*.10,sy+.30,sz-.62],.12],[.60,.98,[-s*(b.kind==='quad'?fx:.34),b.kind==='quad'?fy+.09:gy0+FL,b.kind==='quad'?fz:sz+.16],.05]],
+// ---- on and off a motorbike: a leg over the back of it, the boot just clear of the tail however high that stands, the knee bent and pointing out and down
+const over=(b,s,H)=>{const top=Math.max(b.seat[0],b.tail||b.seat[0]+.08);return {y:top+FL+.09,z:b.seat[1]-(b.reach||.60),hy:Math.min(H+.06,Math.max(H-.02,b.seat[0]+.18))};};
+export function onKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,fy,fz]=b.foot,g=R.at(0,0,sz),gy0=R.local(V(g.x,R.gy(g.x,g.z),g.z)).y,In=s>0?'R':'L',Out=s>0?'L':'R',q=b.kind==='quad'?.62:.34,h=(k)=>()=>R.at(k*gx,gy+.03,gz-.03),O=over(b,s,H);
+  return {T:1.28,hip:[[0,.26,[s*q,H+gy0,sz-.02]],[.34,.82,[s*.05,O.hy+gy0*.5,sz-.05]],[.80,1.18,[0,sy+.1,sz]]],yaw:[[0,.3,0]],lean:[[.1,.42,.55],[.85,1.2,.2]],tilt:[[.25,.5,-s*.2],[.75,1.05,0]],['pole'+In]:[.26,.50,()=>R.at(s*.55,sy-.05,sz-.30)],
+    ['foot'+Out]:[[.02,.24,[s*(q+.02),gy0+FL,sz+.02],.06],[1.0,1.24,[s*(fx+.01),fy+.09,fz],.08]],['foot'+In]:[[.26,.48,[s*.30,O.y,O.z]],[.48,.62,[-s*.26,O.y,O.z+.06]],[.62,.80,[-s*.46,O.y-.10,sz-.12]],[.80,1.0,[-s*(b.kind==='quad'?fx:.34),b.kind==='quad'?fy+.09:gy0+FL,b.kind==='quad'?fz:sz+.16],.05]],
     ['hand'+Out]:[[.05,.3,h(s)]],['hand'+In]:[[.12,.42,h(-s)]]};}
-export function offKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,fy,fz]=b.foot,g=R.at(0,0,sz),gy0=R.local(V(g.x,R.gy(g.x,g.z),g.z)).y,In=s>0?'R':'L',Out=s>0?'L':'R',q=b.kind==='quad'?.62:.36,h=(k)=>()=>R.at(k*gx,gy+.03,gz-.03);
-  return {T:1.36,from:{hip:[0,sy+.1,sz],yaw:0,lean:.2,tilt:0,footL:[fx+.01,fy+.09,fz],footR:[-fx-.01,fy+.09,fz]},hip:[[.12,.42,[s*.05,Math.max(H-.02,sy+.18)+gy0*.5,sz-.05]],[.42,.98,[s*q,H+gy0,sz-.02]],[1.02,1.34,[s*(q+.28),H+gy0,sz-.10]]],lean:[[.05,.35,.44],[.9,1.25,0]],tilt:[[.2,.5,-s*.18],[.7,1.0,0]],yaw:[[1.0,1.34,-s*.35]],
-    ['foot'+Out]:[[0,.2,[s*(q+.02),gy0+FL,sz+.02],.05],[1.02,1.2,[s*(q+.42),gy0+FL,sz-.02],.06]],['foot'+In]:[[.16,.56,[-s*.05,sy+.30,sz-.62],.18],[.54,.94,[s*(q-.10),gy0+FL,sz-.16],.05],[1.12,1.32,[s*(q+.18),gy0+FL,sz-.16],.06]],
+export function offKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,fy,fz]=b.foot,g=R.at(0,0,sz),gy0=R.local(V(g.x,R.gy(g.x,g.z),g.z)).y,In=s>0?'R':'L',Out=s>0?'L':'R',q=b.kind==='quad'?.62:.36,h=(k)=>()=>R.at(k*gx,gy+.03,gz-.03),O=over(b,s,H);
+  return {T:1.36,from:{hip:[0,sy+.1,sz],yaw:0,lean:.2,tilt:0,footL:[fx+.01,fy+.09,fz],footR:[-fx-.01,fy+.09,fz]},hip:[[.12,.42,[s*.05,O.hy+gy0*.5,sz-.05]],[.42,.98,[s*q,H+gy0,sz-.02]],[1.02,1.34,[s*(q+.28),H+gy0,sz-.10]]],lean:[[.05,.35,.55],[.85,1.25,0]],tilt:[[.2,.45,-s*.2],[.7,1.0,0]],['pole'+In]:[.34,.78,()=>R.at(s*.55,sy-.05,sz-.30)],yaw:[[1.0,1.34,-s*.35]],
+    ['foot'+Out]:[[0,.2,[s*(q+.02),gy0+FL,sz+.02],.05],[1.02,1.2,[s*(q+.42),gy0+FL,sz-.02],.06]],['foot'+In]:[[.16,.42,[-s*.24,O.y,O.z+.06]],[.42,.58,[s*.30,O.y,O.z]],[.56,.94,[s*(q-.10),gy0+FL,sz-.16],.05],[1.12,1.32,[s*(q+.18),gy0+FL,sz-.16],.06]],
     ['hand'+Out]:[[0,.01,h(s)],[1.0,1.2,null]],['hand'+In]:[[0,.01,h(-s)],[.8,1.0,null]]};}
 // ---- the car stolen: the handle tried; then the window, or a slim bar worked down inside it, or the key copied
 export function tryKeys(R,s,H=.95){const p=parts(R,s),Out=s>0?'L':'R',tug=n=>()=>p.handle().add(R.at(s*n,0,-n*.3).sub(R.at(0,0,0)));
