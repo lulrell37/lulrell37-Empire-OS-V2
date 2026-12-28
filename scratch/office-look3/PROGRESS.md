@@ -12,6 +12,16 @@ every finished piece (commit = saved on this machine; push = copy on GitHub).
 
 
 
+## START HERE (saved 2026-12-28, 10:55 UTC / 5:55 AM ET)
+- **HIS RULE, said again this morning, angry: "do npot touch anything else i didnt tell you to toiuch".** Nobody changes src/ now. A check that fails is reported to him; he decides. Helpers are CHECK ONLY.
+- **The 34 things changed without asking**: his answer is in Drive > Claude code > "Empire City - put back list (Dec 28)" (Doc 139Uy6zR0bWIr2jUryw_1mF9NS5DrTK5XXy5YrM1x830). KEEP 10 11 13 14 15 (Huntress must still fight) 16 17 20 21 22 24 26 27 28 (and NO Car button on the top bar) 30 31 32 33. Everything else is put back in commit 859501cc (body shape in 5ad68fb9).
+- Drag in Create a Sim reaches each slider's own end again; folds are mended as before. The 15 clothes pictures are in out/thumbs-held. carSwitch.js now hides only the mod shops; the phone's Car app is always there, $25. The supercar is his alone (heroCars.js firstCar), the starter is "Sedan" again.
+- **Release build**: `node build.mjs` from 859501cc, pid in out/rb.pid, log out/release-build.log; ready when it prints "compressed pictures". dist/city.live = the older build, for comparing. If it was cut off: `NEED=2600 PRI=1 MAX=3000 ./one.sh node build.mjs`.
+- **Checks**: out/rel2/plain.txt (tests without a browser; 0 = passed), out/rel2/ess.txt (the 27 of out/release.txt, start by themselves after the build). Helpers queue behind the build: loading and Create a Sim first (his words: "make sure everything i asked for loading wise and creat a sim wise is done and checked, and will do out in this push"), then vehicles, Gotham, first car + Car app; clothes numbers on the old body.
+- Known and older than last night: test-shape-kit 4 FAIL (skin creases at the very biggest bodies). test-stack.mjs belongs to the undone body: leave it out.
+- **When all is good**: publish this one update from the repo root: `KEEP_OLD=1 bash server/scripts/publish-city.sh --no-build`, check the live hash, push main, tell him to close and reopen the app. The club goes out unseen by us (his OK); everything else has to be looked at first.
+- After the push: the rest of his list, each later update needs a new yes.
+
 ## His new orders, 2026-12-27 late night (do these before the update goes out)
 - "lets also fix tops speeds… we added real cars so fid the real top speed for all of them add put them on the cars" → real top speeds are in `src/heroList.js` (m/s); drive.js / driveCore.js cap being lifted. Which real car is which: CARS.md only.
 - "my car is not a sedan" → his starter car (model id `sedan`, the mid-engine concept car) must not be called a sedan. It copies no real car, so its top speed needs his answer.
