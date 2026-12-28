@@ -1,11 +1,11 @@
 // The ground of the wider Marches (marchesPlan.js has the heights): sixty-metre squares made only round him and let go behind him, fine under his feet and coarse
 // where the mist takes it, so a country a kilometre across never sits in memory whole. One material for all of it: dead grass, mud, gravel and rock as before; the
 // fen's black mud, wet where it is low; snow lying on what is level; ash with the fire still in its cracks. And the water, the ice, the iron still running.
-import * as THREE from 'three';
+import {CIRCLE,inCircle} from './centre.js';import * as THREE from 'three';
 import {surface,blends} from './pbr.js';import {col} from './util.js';
 import {MR,SITES,PIT,FEN,MERE,MOLTEN,mereR,lands,roadD,marchY,pitY,fbm} from './marchesPlan.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},[X0,Z0,X1,Z1]=MR.box;
-export const T=60,NEAR=66,FAR=230;
+export const T=60,NEAR=CIRCLE,FAR=230;
 const N2='float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}';
 export const CLOCK={value:0};
 function material(){const m=surface('grass',{envMapIntensity:.25,raw:true}),Q={d:surface('render').map,g:surface('gravel').map,r:surface('rock').map};if(!m.map||!Q.g||!Q.r||!Q.d)return m;for(const k in Q)Q[k].wrapS=Q[k].wrapT=THREE.RepeatWrapping;blends(m,...Object.values(Q));
@@ -53,7 +53,7 @@ export class Ground{
   constructor(scene,fix){this.scene=scene;this.fix=fix;this.mat=material();this.on=new Map();this.jobs=[];this.nx=Math.ceil((X1-X0)/T);this.nz=Math.ceil((Z1-Z0)/T);}
   gap(i,j,x,z){return Math.hypot(x-cl(x,X0+i*T,X0+(i+1)*T),z-cl(z,Z0+j*T,Z0+(j+1)*T));}
   // which squares he needs from here, the nearest first; what he has left behind goes
-  want(x,z){this.px=x;this.pz=z;const L=[];for(let i=Math.max(0,Math.floor((x-X0-FAR)/T));i<=Math.min(this.nx-1,(x-X0+FAR)/T);i++)for(let j=Math.max(0,Math.floor((z-Z0-FAR)/T));j<=Math.min(this.nz-1,(z-Z0+FAR)/T);j++){const d=this.gap(i,j,x,z);if(d>FAR)continue;const k=i+','+j,o=this.on.get(k),c=d<NEAR||o&&o.c<2&&d<NEAR+26?1.5:6;if(!o||o.c!==c)L.push([d+(c<2?0:40),i,j,c]);}
+  want(x,z){this.px=x;this.pz=z;const L=[];for(let i=Math.max(0,Math.floor((x-X0-FAR)/T));i<=Math.min(this.nx-1,(x-X0+FAR)/T);i++)for(let j=Math.max(0,Math.floor((z-Z0-FAR)/T));j<=Math.min(this.nz-1,(z-Z0+FAR)/T);j++){const d=this.gap(i,j,x,z);if(d>FAR)continue;const k=i+','+j,o=this.on.get(k),c=inCircle(d,o&&o.c<2)?1.5:6;if(!o||o.c!==c)L.push([d+(c<2?0:40),i,j,c]);}
     for(const [k,o] of this.on)if(this.gap(o.i,o.j,x,z)>FAR+45){this.drop(o);this.on.delete(k);}
     this.jobs=this.jobs.filter(q=>L.some(l=>l[1]===q.i&&l[2]===q.j&&l[3]===q.c));for(const [d,i,j,c] of L.sort((a,b)=>a[0]-b[0]))if(!this.jobs.some(q=>q.i===i&&q.j===j&&q.c===c)){const t=new Tile(i,j,c);t.d=d;this.jobs.push(t);}else this.jobs.find(q=>q.i===i&&q.j===j&&q.c===c).d=d;this.jobs.sort((a,b)=>a.d-b.d);}
   drop(o){this.scene.remove(o.m);if(o.m.parent)o.m.parent.remove(o.m);o.m.geometry.dispose();}

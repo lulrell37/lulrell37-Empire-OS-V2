@@ -1,0 +1,14 @@
+// node test-shadows.mjs : leaving out the shadows nobody can see changes nothing in the picture (owner, 2026-12-27: 60 pictures a second, and never a lower picture)
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};fs.mkdirSync('out/shadows',{recursive:true});
+const b=await launch({w:480,h:270,port:9626});ok(await b.open(pageUrl()+'?q=low&shadows=1&stream=1&t=16&people=0'),'page loads');await b.ev('__game.pause(true);1');
+const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=__game,W=ms=>new Promise(r=>setTimeout(r,ms));${js}})()`));
+for(const [n,x,z,yaw,h] of [['tower',25,14,0,16],['east',104,-20,1.57,16],['south',0,60,3.14,8.5]]){
+ const r=await J(`g.P.x=${x};g.P.z=${z};g.P.path=null;g.cam.yaw=${yaw};g.cam.pitch=.16;g.cam.dist=6;g.sky.auto=false;g.sky.set(${h});for(let i=0;i<50;i++){g.step(.05);await W(80);}
+  const R=g.renderer,C=R.domElement,cv=document.createElement('canvas');cv.width=C.width;cv.height=C.height;const c=cv.getContext('2d',{willReadFrequently:true});
+  const shade=v=>g.scene.traverse(o=>{if(o.userData.shade!==undefined)o.castShadow=o.userData.shade&&(v||o.userData.casts>0);});
+  const pic=v=>{g.sunCull.all(v);shade(v);R.info.autoReset=false;R.info.reset();const t=performance.now();g.render(0,true);R.getContext().finish();const o={ms:Math.round(performance.now()-t),calls:R.info.render.calls,tris:R.info.render.triangles,left:g.sunCull.left,kept:g.sunCull.kept};R.info.autoReset=true;c.drawImage(C,0,0);o.d=c.getImageData(0,0,cv.width,cv.height).data;return o;};
+  pic(false);const A=pic(true),B=pic(false),A2=pic(true);R.shadowMap.enabled;let n=0,m=0,base=0;for(let i=0;i<A.d.length;i+=4){const q=Math.max(Math.abs(A.d[i]-B.d[i]),Math.abs(A.d[i+1]-B.d[i+1]),Math.abs(A.d[i+2]-B.d[i+2]));if(q>6)n++;m=Math.max(m,q);if(Math.abs(A.d[i+1]-A2.d[i+1])>6)base++;}
+  const L=g.sky.sunL;L.castShadow=false;const N=pic(false);L.castShadow=true;let sh=0;for(let i=0;i<A.d.length;i+=4)if(Math.abs(A.d[i+1]-N.d[i+1])>6)sh++;
+  delete A.d;delete B.d;delete N.d;return JSON.stringify({all:A,cull:B,none:N,px:n,max:m,base,shaded:sh,of:cv.width*cv.height});`);
+ console.log(n,JSON.stringify(r));ok(r.shaded>200,n+': there are shadows in this picture ('+r.shaded+' dots)');ok(r.px<=r.base+40,n+': same picture, '+r.px+' of '+r.of+' dots differ ('+r.base+' between two pictures of the same)');ok(r.cull.calls<r.all.calls,n+`: shadow drawing ${r.all.calls-r.none.calls} -> ${r.cull.calls-r.none.calls} draws, ${((r.all.tris-r.none.tris)/1e6).toFixed(2)} -> ${((r.cull.tris-r.none.tris)/1e6).toFixed(2)} M triangles`);await b.shot('out/shadows/'+n+'.png');}
+ok(!b.errors.length,'no errors '+b.errors.join('|').slice(0,400));console.log(fails?fails+' FAILED':'ALL PASS');await b.close();process.exit(fails?1:0);

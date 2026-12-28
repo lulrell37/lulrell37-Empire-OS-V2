@@ -252,6 +252,9 @@ export function buildInterior(scene,plan,o={}){
       // the room's own wall finish (r.finish): moulded panels, timber slats, tiling, pilasters
       if(!far&&!W.half&&!W.bare)for(const side of[1,-1]){const R=side>0?RL:RR;if(R&&R.finish&&(!R.finish.face||R.finish.face[0]*nx*side+R.finish.face[1]*nz*side>.9))finish(g,P,ux,uz,[nx*side,0,nz*side],side,L,H,opens,R,side>0?colL:colR);}
       // openings: jamb linings, architraves, doors, windows
+      // (seen from the street through the glass, a door between two rooms is a shut, plain one)
+      if(far&&RL&&RR)for(const op of opens)if(op.kind==='door'){const w=op.w||.9,q=[ax+ux*(op.at-w/2),az+uz*(op.at-w/2),ax+ux*(op.at+w/2),az+uz*(op.at+w/2)],e=.02;
+        g.box('door',X(Math.min(q[0],q[2])-Math.abs(nx)*e),fy,Z(Math.min(q[1],q[3])-Math.abs(nz)*e),X(Math.max(q[0],q[2])+Math.abs(nx)*e),fy+Math.min(hgt,op.h||2.1),Z(Math.max(q[1],q[3])+Math.abs(nz)*e),{col:()=>hex(op.color||RL.door||'#f4f1ea')});}
       if(!far||!RL||!RR)for(const op of opens){const w=op.w||.9;
         if(op.kind==='arch'&&op.round!==false){const top=Math.min(hgt,op.h||2.1);roundArch(g,P,ux,uz,nx,nz,t,op.at,w,top,colL,colR,RL&&RR&&RL.ceilCol&&RR.ceilCol?colL:null);}
         else if(op.kind==='door'||op.kind==='arch'){const top=Math.min(hgt,op.h||2.1);opening(g,P,ux,uz,nx,nz,t,op.at,w,top,RL,RR,op.kind==='door'?op:null);}

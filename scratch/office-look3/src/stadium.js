@@ -1,6 +1,6 @@
 // The ground of Riverfront Park and Empire Stadium (stadiumPlan.js has the numbers; the stands are fronts.js items): the painted field, the walks round it, the plaza to the east, the river walk with
 // its amphitheatre, the lot the tailgates stand in; and the fifteen thousand seats, simple far off and whole when he is near them.
-import * as THREE from 'three';
+import {inCircle} from './centre.js';import * as THREE from 'three';
 import {Site,round,rect,close,smooth,strip} from './sitekit.js';
 import {fillPolys} from './roadmesh.js';
 import {surface} from './pbr.js';
@@ -53,7 +53,6 @@ export function buildStadium(scene){const S=new Site(scene,'stadium',Y),y=Y+.012
   const paintM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),done=(k,m,n)=>{const b=S.B[k];if(!b||b.empty)return;const q=new THREE.Mesh(b.geo(),m);q.receiveShadow=true;S.add(q,n);delete S.B[k];};
   done('turf',surface('grass'),'turf');done('fieldp',paintM,'field paint');S.finish(lotCars());S.seats=new Seats(scene);return S;}
 // ---- the seats: a tip-up seat on its bracket up close, two leaning planes beyond; one draw a section
-const NEAR=26;
 function seatGeo(far){const P=[],N=[],I=[],quad=(a,b,c,d)=>{const i=P.length/3,u=new THREE.Vector3().subVectors(new THREE.Vector3(...b),new THREE.Vector3(...a)),v=new THREE.Vector3().subVectors(new THREE.Vector3(...d),new THREE.Vector3(...a)),n=u.cross(v).normalize();for(const p of [a,b,c,d]){P.push(...p);N.push(n.x,n.y,n.z);}I.push(i,i+1,i+2,i,i+2,i+3);};
   const slab=(x0,x1,y0,z0,y1,z1,t)=>{// a leaning slab between (y0,z0) and (y1,z1), t thick
     const l=Math.hypot(y1-y0,z1-z0),oy=(z1-z0)/l*t,oz=-(y1-y0)/l*t,A=[x0,y0,z0],B=[x1,y0,z0],C=[x1,y1,z1],D=[x0,y1,z1],s=p=>[p[0],p[1]+oy,p[2]+oz];quad(A,B,C,D);quad(s(D),s(C),s(B),s(A));quad(B,A,s(A),s(B));quad(D,C,s(C),s(D));quad(C,B,s(B),s(C));quad(A,D,s(D),s(A));};
@@ -63,7 +62,7 @@ function seatGeo(far){const P=[],N=[],I=[],quad=(a,b,c,d)=>{const i=P.length/3,u
 export class Seats{
   constructor(scene){this.near=seatGeo(false);this.far=seatGeo(true);const m=this.mat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.46,metalness:0});m.name='stadium-seat';this.S=[];this.t=0;const by=new Map();for(const s of seats()){const k=s.k+s.sec+(s.up?'u':'');if(!by.has(k))by.set(k,[]);by.get(k).push(s);}
     const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),U=new THREE.Vector3(1,1,1),A=new THREE.Vector3(0,1,0),na=new THREE.Color('#1b2c57'),br=new THREE.Color('#c98f36'),c=new THREE.Color();
-    for(const [k,L] of by){const i=new THREE.InstancedMesh(this.far,m,L.length);i.name='stadium-seats-'+k;i.userData.areaFixed='stadium';i.userData.noMerge=true;let x=0,y=0,z=0;L.forEach((s,j)=>{i.setMatrixAt(j,M.compose(V.set(s.x,s.y+KY,s.z),Q.setFromAxisAngle(A,s.yaw),U));c.copy(brass(s)?br:na).multiplyScalar(.9+h(s.x,s.z,21)*.16);i.setColorAt(j,c);x+=s.x;y+=s.y;z+=s.z;});i.receiveShadow=true;i.computeBoundingSphere();scene.add(i);this.S.push({m:i,x:x/L.length,y:y/L.length,z:z/L.length,near:false});}}
-  tick(dt,p){this.t-=dt;if(this.t>0)return;this.t=.4;for(const s of this.S){const n=Math.hypot(s.x-p.x,s.z-p.z)<(s.near?NEAR+3:NEAR);if(n!==s.near){s.near=n;s.m.geometry=n?this.near:this.far;s.m.castShadow=n;}}}
+    for(const [k,L] of by){const i=new THREE.InstancedMesh(this.far,m,L.length);i.name='stadium-seats-'+k;i.userData.areaFixed='stadium';i.userData.noMerge=true;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;L.forEach((s,j)=>{i.setMatrixAt(j,M.compose(V.set(s.x,s.y+KY,s.z),Q.setFromAxisAngle(A,s.yaw),U));c.copy(brass(s)?br:na).multiplyScalar(.9+h(s.x,s.z,21)*.16);i.setColorAt(j,c);x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);z0=Math.min(z0,s.z);z1=Math.max(z1,s.z);});i.receiveShadow=true;i.computeBoundingSphere();scene.add(i);this.S.push({m:i,x0,z0,x1,z1,near:false});}}
+  tick(dt,p){for(const s of this.S){const n=inCircle(Math.hypot(Math.max(s.x0-p.x,0,p.x-s.x1),Math.max(s.z0-p.z,0,p.z-s.z1)),s.near);if(n!==s.near){s.near=n;s.m.geometry=n?this.near:this.far;s.m.castShadow=n;}}}
 }
 const KY=.02;

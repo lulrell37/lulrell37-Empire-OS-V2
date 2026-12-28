@@ -391,7 +391,7 @@ export function buildAmenities(scene, { world, office, homes, places, OC, OFFY, 
     const wc = late('chapel', world.nav, groups.chapel, 0, (k) => {
       bathroom(k, { x0: 255.3 + dx, z0: 15.3 + dz, x1: 258.6 + dx, z1: 19.6 + dz, door: { side: 'e', at: 18.6 + dz }, open: ['w', 'n'] });
       k.toilet(255.9 + dx, 16.1 + dz, 'e'); k.sink(257.8 + dx, 16.0 + dz, 's');
-    }, baths); whenNear(255 + dx, 15 + dz, 259 + dx, 20 + dz, wc.on, wc.off, 42, 85); }
+    }, baths); whenNear(255 + dx, 15 + dz, 259 + dx, 20 + dz, wc.on, wc.off); }
   // ---- the Batcave: a locker-room restroom by the training area (cave floor is LY; own nav)
   let caveRoom = null; { const { dx, dz } = places.WAYNE_SHIFT || { dx: 0, dz: 0 };   // the Batcave moved with the manor
   caveRoom = late('cave', places.navFor('cave'), groups.cave, LY, (k) => {

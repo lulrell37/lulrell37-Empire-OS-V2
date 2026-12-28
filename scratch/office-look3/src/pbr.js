@@ -19,7 +19,8 @@ function swatch(hex){const c=document.createElement('canvas');c.width=c.height=4
 const LOW=typeof location!=='undefined'&&new URLSearchParams(location.search).get('q')==='low'&&new URLSearchParams(location.search).get('hitex')!=='1';   // ?hitex=1: full textures even on q=low (one-model comparison pictures); ?hitex=color: full colour photos, small relief maps (city pictures)
 const HICOLOR=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='color';
 const HIRS=typeof location!=='undefined'&&new URLSearchParams(location.search).get('hitex')==='rs';   // ?hitex=rs: only the real-look street's photos in full (its pictures on this small machine)
-function fit(img,srgb,rs){const cap=rs?(srgb?2048:1024):srgb?(HICOLOR?2048:1024):512;if(!LOW||!img||!(img.width>cap))return img;const k=cap/Math.max(img.width,img.height);
+const PIC=LOW&&+new URLSearchParams(location.search).get('pic')||0;   // matCache.js
+function fit(img,srgb,rs){const cap=PIC||(rs?(srgb?2048:1024):srgb?(HICOLOR?2048:1024):512);if(!LOW||!img||!(img.width>cap))return img;const k=cap/Math.max(img.width,img.height);
   const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;}
 function tex(path,srgb){if(cache[path])return cache[path];const rs=HIRS&&path.includes('/rs_'),u=(LOW&&!rs&&!(srgb&&HICOLOR)&&url(path+'@lo'))||url(path);if(!u)return null;let t;
   if(!STREAMED){let done;strack(new Promise(r=>{done=r;setTimeout(r,15000);}));   // the timeout keeps a still from hanging on a bad image

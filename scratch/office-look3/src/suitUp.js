@@ -3,7 +3,7 @@
 // the spot, and halfway round they have the other on. What he asked for is kept in his Gotham record (rec.worn) until day turns to night or back; left alone,
 // two of them are suited in the house on any night hour, and whoever rests in the cave gets out of the suit for the middle of it. A suit someone in the house or
 // the cave has on is not in its case (caveSuits.js).
-import {Harness} from './harness.js';import {attachBody} from './rigged.js';
+import {HIM} from './centre.js';import {Harness} from './harness.js';import {attachBody} from './rigged.js';
 // who in the manor is whose suit (gothamPlay.js W)
 export const SUIT_OF={batman:'batman',selina:'selina',helena:'huntress',damian:'robin',cass:'batgirl',dick:'nightwing',kate:'batwoman'};
 export const HOUSE_OF={batman:'wm_bruce',selina:'wm_selina',huntress:'wm_helena',robin:'wm_damian',batgirl:'wm_cass',nightwing:'wm_dick',batwoman:'wm_kate'};
@@ -33,5 +33,5 @@ export class SuitUp{
   step(dt){const h=this.h;for(const e of this.list){const f=e.f,b=f.userData.rigged;if(!b||!b.ready||!h.drawn(f))continue;const k=e.on?'suit':'house';if(!e[k])e[k]=b;const on=this.want(e),next=on?'suit':'house';
       if(e.t>0){const was=e.t;e.t=Math.max(0,e.t-dt);if(was>TURN/2&&e.t<=TURN/2)this.swap(e,e.to);const u=1-e.t/TURN;f.userData.rigged.group.rotation.y=e.t?u*u*(3-2*u)*Math.PI*2:0;}
       else if(on!==e.on){if(e[next]){e.t=TURN;e.to=on;}else if(!this.busy&&(e.bad||0)<3)this.build(e,on);}
-      const now=f.userData.rigged;now.lod&&now.lod(h.camera.position.distanceTo(f.getWorldPosition(this.v||(this.v=f.position.clone()))));if(e.ha)e.ha.after(dt,0);}}
+      const now=f.userData.rigged;now.lod&&now.lod(HIM.distanceTo(f.getWorldPosition(this.v||(this.v=f.position.clone()))));if(e.ha)e.ha.after(dt,0);}}
 }

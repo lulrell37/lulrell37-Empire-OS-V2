@@ -8,22 +8,22 @@
 //             the animation library, the office personas' light bodies, the city's facades / roads / ground and any material
 //             whose meshes are within STREAM_R of him
 //   later   - right after the start set: the office's photo skies (or at once if he rides up first)
-//   near    - whenever the player or the camera comes within STREAM_R (R_IN, 130 m) of them: the estates' furniture (every place()
+//   near    - whenever he comes within the circle (STREAM_R, centre.js) of them: the estates' furniture (every place()
 //             copy is its own zone), every photo material by the bounding boxes of the meshes that use it (Wayne Manor's
 //             ashlar, Doom's castle stone, the villa's travertine, the lab's epoxy...), and the city residents' light bodies
-//   close   - a persona's full-detail body within CHAR_PREFETCH (40 m, rigged.js); it shows inside LOD_NEAR (9 m) as before
-// ...and it all unloads again, GTA style, once both the player and the camera have been beyond R_OUT (220 m; a full body beyond
-// CHAR_UNLOAD, 80 m) for UNLOAD_S (3 s): furniture leaves the scene and its geometries / materials / textures are disposed, a
+//   people, buildings, cars and kits: levels.js, the same circle
+// ...and it all unloads again, GTA style, once he has been outside the circle
+// for UNLOAD_S (3 s): furniture leaves the scene and its geometries / materials / textures are disposed, a
 // streamed material goes back to its swatch, a full body back to the light one. The browser's HTTP cache keeps the files (the
 // server sends hashed files as immutable), so coming back reloads from the phone, not the network. Never unloaded: the office and
 // the tower, the city's shared look (facades, roads, ground: pinned), the skies, the office personas' light bodies.
 // The one-file build already holds everything in memory, so there every zone fires at once (the old behaviour); so do stills
 // (?capture) unless they ask for streaming with &stream=1, and anyone can force it with ?stream=all.
-import * as THREE from 'three';import {isDrawn} from './areas.js';
+import {CIRCLE} from './centre.js';import * as THREE from 'three';import {isDrawn} from './areas.js';
 const W=typeof window!=='undefined'?window:{};
 export const PACK=W.__PACK||{};const INFO=W.__PACKINFO||null;
 export const STREAMED=!!INFO;
-export const STREAM_R=130;   // 200 until 2026-12-18: too much of downtown stayed loaded at once on his device
+export const STREAM_R=CIRCLE;   // the one circle round him (centre.js)
 const q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
 export const EAGER=!STREAMED||q.get('stream')==='all'||(q.has('capture')&&!q.has('stream'));
 // asset path ('assets/…' or '../../assets/…', as the code names it) -> URL
@@ -39,7 +39,8 @@ const weight=u=>STREAMED?(BYTES.get(u)||0):1;
 export function itemStart(u){if(prog.on&&!prog.seen.has(u)){prog.seen.add(u);prog.total+=weight(u);}}
 export function itemEnd(u){if(prog.seen.has(u)){prog.seen.delete(u);prog.done+=weight(u);}}
 // count a LoadingManager's items (three's loaders report the resolved URL to the manager)
-export function counted(mgr){const s=mgr.itemStart.bind(mgr),e=mgr.itemEnd.bind(mgr);mgr.itemStart=u=>{itemStart(u);s(u);};mgr.itemEnd=u=>{itemEnd(u);e(u);};return mgr;}
+export let onWay=0;   // files being fetched right now
+export function counted(mgr){const s=mgr.itemStart.bind(mgr),e=mgr.itemEnd.bind(mgr);mgr.itemStart=u=>{onWay++;itemStart(u);s(u);};mgr.itemEnd=u=>{onWay--;itemEnd(u);e(u);};return mgr;}
 // one shared manager for the office, the estates' furniture and the skies
 export const manager=counted(new THREE.LoadingManager());manager.setURLModifier(mapURL);
 // fetch an asset by path as an ArrayBuffer, counted
@@ -47,7 +48,8 @@ export async function fetchBuf(k){const u=url(k)||k;itemStart(u);try{const r=awa
 // rough size of the start set before anything has asked for it, so the bar doesn't sit at 90% while the office is still coming
 const START_GUESS=/^(assets\/(kenney|kaykit|ph\/(?!hdri))|\.\.\/\.\.\/assets\/models\/(officeWorker|characters\/(haven|ara|selene|stephanie|aisha)_lod)|assets\/city\/facade)/;
 const guess=INFO?Object.entries(INFO).reduce((s,[k,v])=>s+(START_GUESS.test(k)&&!k.includes('@')?v[0]:0),0):0;
-export function percent(){if(!prog.total&&!guess)return 0;const p=Math.min(99,Math.floor(100*prog.done/Math.max(prog.total,guess,1)));prog.shown=Math.max(prog.shown,p);return prog.shown;}
+export function percent(){if(!prog.total&&!guess)return 0;const p=Math.min(70,Math.floor(70*prog.done/Math.max(prog.total,guess,1)));prog.shown=Math.max(prog.shown,p);return prog.shown;}
+// the first part of the bar; the rest is the circle round him being put up in full (main.js opening)
 let bar=null;
 export function showProgress(el){if(!el||!STREAMED)return;bar=setInterval(()=>{el.textContent=`Loading the city… ${percent()}%`;},200);}
 
@@ -59,7 +61,7 @@ export async function ready(){let n;do{n=pending.length;await Promise.all(pendin
 // ---- zones, GTA style: load when the player or the camera comes within rIn of the box (x0,z0)-(x1,z1); unload once both have
 // been beyond rOut for UNLOAD_S seconds (hysteresis: walking back and forth along one edge never thrashes). load() may return a
 // promise; unload() runs only after the load finished and only if he is still away.
-export const R_IN=STREAM_R,R_OUT=220,UNLOAD_S=3;
+export const R_IN=STREAM_R,R_OUT=STREAM_R+1.5,UNLOAD_S=3;
 const zones=[];
 export function whenNear(x0,z0,x1,z1,load,unload=null,rIn=R_IN,rOut=R_OUT){const z={x0:Math.min(x0,x1),z0:Math.min(z0,z1),x1:Math.max(x0,x1),z1:Math.max(z0,z1),rIn,rOut,load,unload,
     state:'out',loaded:false,outT:0,p:null};z.area=areaOfZone(z);
@@ -81,15 +83,18 @@ function drop(z){z.state='out';if(!z.unload)return;const p=z.p;Promise.resolve(p
   try{z.unload();}catch(e){console.warn('stream unload failed',e&&e.message);}}});}
 const d2=(s,x,z)=>{const dx=Math.max(s.x0-x,0,x-s.x1),dz=Math.max(s.z0-z,0,z-s.z1);return dx*dx+dz*dz;};
 export const stats={unloads:0};
-// pts = [[x,z], …] (the player and the camera), dt = seconds since the last call
-export function update(pts,dt){for(const s of zones){let m=Infinity;if(!away(s))for(const [x,z] of pts)m=Math.min(m,d2(s,x,z));
-    if(m<s.rIn*s.rIn){if(s.state!=='in')fire(s);else s.outT=0;}
+// pts = [[x,z], …] (where he is), dt = seconds since the last call. The nearest to him first.
+export function update(pts,dt){const go=[];for(const s of zones){let m=Infinity;if(!away(s))for(const [x,z] of pts)m=Math.min(m,d2(s,x,z));
+    if(m<s.rIn*s.rIn){if(s.state==='in')s.outT=0;else go.push([m,s]);}
     else if(s.state==='in'&&m>s.rOut*s.rOut&&s.unload){s.outT+=dt;if(s.outT>=UNLOAD_S)drop(s);}
-    else s.outT=0;}}
+    else s.outT=0;}
+  if(go.length>1)go.sort((a,b)=>a[0]-b[0]);for(const [,s] of go)fire(s);}
 // load what's within rIn of a point now (stills, tests); never unloads
 export function near(x,z){for(const s of zones)if(s.state!=='in'&&!away(s)&&d2(s,x,z)<s.rIn*s.rIn)fire(s);}
 // every zone now (?stream=all, or a test)
 export function all(){for(const s of zones)fire(s);}
+// how many things within rad of a point are not there yet (tests)
+export const lacking=(x,z,rad)=>zones.filter(s=>!away(s)&&!s.loaded&&d2(s,x,z)<Math.min(rad,s.rIn)**2).length;
 export const loadedZones=()=>zones.filter(s=>s.loaded).length;
 
 // ---- streamed photo maps: an entry is one texture, reference-counted over the zones that need it (acquire / release); the photo
@@ -103,9 +108,7 @@ export function register(root){root.updateMatrixWorld(true);const box=new THREE.
   root.traverse(o=>{if(!o.isMesh&&!o.isPoints&&!o.isLine)return;const ms=[].concat(o.material||[]);const es=new Set();
     for(const m of ms)if(m&&Array.isArray(m.userData.stream))for(const e of m.userData.stream)if(e&&typeof e.acquire==='function'&&!e.pinned)es.add(e);
     if(!es.size)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(box.isEmpty())return;
-    let q=o,room=false;while(q&&!room){room=/^interior:/.test(q.name||'');q=q.parent;}
-    // rooms are drawn only while he is in them: their floors come in as he nears the door, not from a block away
-    for(const e of es){e.used=true;whenNear(box.min.x,box.min.z,box.max.x,box.max.z,()=>e.acquire(),()=>e.release(),room?Math.min(R_IN,42):R_IN,room?85:R_OUT);}});}
+        for(const e of es){e.used=true;whenNear(box.min.x,box.min.z,box.max.x,box.max.z,()=>e.acquire(),()=>e.release());}});}
 export function loadOrphans(){for(const e of lazyTex)if(!e.used&&!(e.late&&e.late>=e.mats)){e.used=true;e.acquire();}}
 
 // free a loaded object's GPU resources (geometries, materials, their textures, skeletons)

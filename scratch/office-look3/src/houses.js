@@ -364,7 +364,7 @@ export class Neighborhood{
   // lots: world.js houseLots; nav: the city nav grid; front: metres from a lot's front line to the street kerb; defaults(lot)->entry
   constructor(scene,{lots,nav,front=5,shadows=true,area='suburbs',designs=null,fixed=[],own=[],land=null}){this.own=own;   // own: lots with a house of his own family's on them, {…lot, own:{design,seed,back,pal}}: never sold, bulldozed or lived in by neighbours
     this.scene=scene;this.lots=lots;this.nav=nav;this.front=front;this.shadows=shadows;this.area=area;
-    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows,area});this.yards=new HomeInstances(scene,{shadows,area,near:15,cull:78,thin:true,name:'yards-glb'});this.land=land;this.fixed=fixed;   // designs: which of them this street has; fixed: homes placed by hand [{id,x,z,yaw,pal,door [x,z] and size [w,d] in the house's own frame}] (Lakeside's lakefront)
+    this.meshes=[];this.state={};this.version=0;this.glb=new HomeInstances(scene,{shadows,area});this.yards=new HomeInstances(scene,{shadows,area,thin:true,name:'yards-glb'});this.land=land;this.fixed=fixed;   // designs: which of them this street has; fixed: homes placed by hand [{id,x,z,yaw,pal,door [x,z] and size [w,d] in the house's own frame}] (Lakeside's lakefront)
     // the default street: a mix where no two neighbours share a design, seeded by the lot
     let prev=null;this.defaults={};for(const l of lots){const k=lotKey(l),h=hashKey(k);let i=h%DESIGNS.length;const fits=DESIGNS.filter(d=>fitsLot(d,l)&&(!designs||designs.includes(d.id)));
       let d=fits[i%fits.length];if(prev&&d.id===prev)d=fits[(i+1)%fits.length];prev=d.id;this.defaults[k]={design:d.id,seed:h};}}
@@ -384,7 +384,7 @@ export class Neighborhood{
       const dr=h.K.doors[0];// the walls' real outlines in the world (trees.js fitTrees: no crown through a house)
       const rects=h.K.nav.map(([x0,z0,x1,z1])=>{const [cx,cz]=this.toWorld(T,(x0+x1)/2,(z0+z1)/2);return {cx,cz,w:Math.abs(x1-x0),d:Math.abs(z1-z0),yaw:l.yaw};});
       this.placed.push({lot:l,own:!!l.own,design:h.design,rects,door:dr&&!l.own?this.toWorld(T,dr.x,dr.z):null});
-      if(h.plan){for(const r of h.plan.solid)this.fence(l,T,r);for(const b of h.plan.items){if(!HOME_GLB[b.id])continue;const [x,z]=this.toWorld(T,b.x,b.z);bits.push({id:b.id,x,z,cull:/fence|shed|swing|hoop/.test(b.id)?170:78,pal:h.pal,m:new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw+b.yaw),new THREE.Vector3(b.sx,1,1))});}}
+      if(h.plan){for(const r of h.plan.solid)this.fence(l,T,r);for(const b of h.plan.items){if(!HOME_GLB[b.id])continue;const [x,z]=this.toWorld(T,b.x,b.z);bits.push({id:b.id,x,z,pal:h.pal,m:new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw+b.yaw),new THREE.Vector3(b.sx,1,1))});}}
       if(h.glb){const [x,z]=this.toWorld(T,0,0),m=new THREE.Matrix4().compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),l.yaw),new THREE.Vector3(1,1,1));glbs.push({id:h.design,m,pal:h.pal,x,z});}}
     this.fixed.forEach((f,i)=>{const T={cx:f.x,cz:f.z,c:Math.cos(f.yaw),s:Math.sin(f.yaw),flip:false,dz:0},lot=f.lot||(f.lot={cx:f.x,cz:f.z,w:f.size[0],d:f.size[1],yaw:f.yaw,fixed:true,no:this.lots.length+i}),[w,d]=f.size;this.navRect(lot,T,[-w/2+.2,-d/2+.2,w/2-.2,d/2-.2],.3);
       this.placed.push({lot,design:f.id,rects:[{cx:f.x,cz:f.z,w,d,yaw:f.yaw}],door:this.toWorld(T,...f.door)});

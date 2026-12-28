@@ -76,7 +76,8 @@ export const isDrawn=a=>a==null||!DRAWN.size||DRAWN.has(a);
 export const boxDist=(id,x,z)=>{const [a,b,c,d]=AREAS[id].box;return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));};
 // cur: the one he was in keeps him until another is clearly nearer
 export function areaNear(x,z,cur=null){let best='city',D=1e9;for(const id of AREA_IDS){if(APART.has(id))continue;const d=boxDist(id,x,z);if(d<D){D=d;best=id;}}return cur&&!APART.has(cur)&&AREAS[cur]&&boxDist(cur,x,z)<D+30?cur:best;}
-export function areasRound(x,z,cur,r){if(APART.has(cur))return [cur];const o=[cur];for(const id of AREA_IDS)if(id!==cur&&!APART.has(id)&&boxDist(id,x,z)<(DRAWN.has(id)?r*1.25:r))o.push(id);return o;}
+// every place is drawn, near or far, as its simpler version; what stands inside the circle round him is in full (centre.js; owner, 2026-12-27: "have anything out the circle at its simpler version")
+export function areasRound(cur){return APART.has(cur)?[cur]:AREA_IDS.filter(id=>!APART.has(id));}
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   // the places built on the empty land (2026-12-27): without these no way was found to any of them
@@ -130,6 +131,7 @@ export const EXITS=[
 // is something heading (hx, hz) going out past this sign (not along the road in front of it)?
 export const outward=(e,hx,hz)=>{const dx=e.x-e.go[0],dz=e.z-e.go[1],L=Math.hypot(dx,dz)||1;return (hx*dx+hz*dz)/L;};
 
+const turnOf=(id,e)=>{const A=AREAS[id];if(!A)return 0;const [a,b,c,d]=A.box,x=Math.max(a,Math.min(c,e.x))-e.x,z=Math.max(b,Math.min(d,e.z))-e.z;return Math.hypot(x,z);};
 // ---- one group per area under a parent, mixed meshes split by triangle
 const BIG=1000;   // an object this wide (the ground, the river, its banks) belongs to every area
 function boxArea(b){if(b.isEmpty())return null;if(b.max.x-b.min.x>BIG||b.max.z-b.min.z>BIG)return null;
@@ -203,7 +205,11 @@ export class AreaSplit{
     return true;}
   // the next group that is waiting to be shown
   // (its photos are asked for first, so it never comes up black; after 4 s it comes up anyway)
-  tick(){const Q=this.queue,g=Q&&Q[0];if(!g)return false;const now=performance.now();if(!g.userData.asked)g.userData.asked=now;if((this.lookT||0)>now)return true;if(isDrawn(g.userData.area)&&now-g.userData.asked<4000&&!photosReady(g)){this.lookT=now+120;return true;}
+  // the area nearest to him first (eye = {x,z})
+  tick(eye=null){const Q=this.queue;if(eye&&Q&&Q.length>1&&!Q[0].userData.asked){let b=0,B=1e9;const S={};for(let i=0;i<Q.length;i++){const a=Q[i].userData.area,v=S[a]??(S[a]=turnOf(a,eye));if(v<B){B=v;b=i;}}if(b)Q.unshift(Q.splice(b,1)[0]);}
+    const g=Q&&Q[0];if(!g)return false;const now=performance.now();if(!g.userData.asked)g.userData.asked=now;if((this.lookT||0)>now)return true;if(isDrawn(g.userData.area)&&now-g.userData.asked<4000&&!photosReady(g)){this.lookT=now+120;return true;}
+    // its shaders and pictures are made ready and its shapes sent a few MB a picture, then it is shown: no freeze and nothing half there
+    if(isDrawn(g.userData.area)&&now-g.userData.asked<9000){if(this.warm&&!g.userData.hot){g.userData.hot=1;const p=this.warm([g]);if(p)Promise.resolve(p).then(()=>{g.userData.hot=3;});else g.userData.hot=3;}if(this.send&&!this.send(g)||this.warm&&g.userData.hot!==3)return true;}g.userData.hot=0;
     Q.shift();g.userData.asked=0;g.visible=isDrawn(g.userData.area);return true;}
   // what is drawn in area a (for tests): meshes under its groups
   count(a){let n=0;for(const g of this.groups())if(g.userData.area===a)g.traverse(o=>{if(o.isMesh)n++;});return n;}

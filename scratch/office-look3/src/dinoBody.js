@@ -1,7 +1,7 @@
 // How the Savage Land's animals move (tools/creatures/dinos.py made them, savageSim.js says what they do). No recorded clips: every foot is put down on the ground
 // where the ground is, stays there while the body goes over it, and is picked up again; the back, neck and tail follow from that. Blows run on the fight's own clock
 // (combatSim.js), so what is seen is what hits. DinoRig is sums on bones (test-dino-body.mjs walks them); DinoBody puts the skin on.
-import * as THREE from 'three';
+import {inCircle} from './centre.js';import * as THREE from 'three';
 import {clone as skelClone} from 'three/addons/utils/SkeletonUtils.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),V=()=>new THREE.Vector3(),Q=()=>new THREE.Quaternion();
 // up over a..b, held, down over c..d
@@ -88,7 +88,7 @@ export class DinoBody{
   constructor(kind,full,far,S,ground,scene){this.kind=kind;const fig=this.fig=skelClone(full.scene);fig.userData.noMerge=true;fig.userData.area='savage';const B={};fig.traverse(o=>{if(o.isBone)B[o.name]=o;});this.near=[];fig.traverse(o=>{if(o.isSkinnedMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;this.near.push(o);}});
     const host=this.near[0]&&this.near[0].parent||fig;this.far=[];if(far)far.scene.traverse(o=>{if(!o.isSkinnedMesh)return;const m=new THREE.SkinnedMesh(o.geometry,o.material);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.position.copy(o.position);m.quaternion.copy(o.quaternion);m.scale.copy(o.scale);host.add(m);m.bind(new THREE.Skeleton(o.skeleton.bones.map(b=>B[b.name]),o.skeleton.boneInverses),o.bindMatrix);m.visible=false;this.far.push(m);});
     this.rig=new DinoRig(kind,B,S,ground);this.B=B;this.S=S;scene.add(fig);fig.visible=false;}
-  lod(d){const f=d>38&&this.far.length;for(const m of this.near)m.visible=!f;for(const m of this.far)m.visible=!!f;}
+  lod(d){this.in=inCircle(d,this.in);const f=!this.in&&this.far.length;for(const m of this.near)m.visible=!f;for(const m of this.far)m.visible=!!f;}
   pose(f,dt,o){this.rig.step(f,dt,this.fig,o);}
   // a saddle on its back: seat metres up, over the shoulders of the two-legged, the middle of the four-legged
   carry(g,seat){const b=this.B.spine;if(!b)return;b.add(g);g.position.set(0,seat-this.S.bones.spine[1],0);}

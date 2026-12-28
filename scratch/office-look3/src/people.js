@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import {tinyUrl} from './levels.js';
+import {sunFirst} from './shadowCull.js';import * as THREE from 'three';
+import {simpler,full,leave,stay,waited} from './levels.js';import {CIRCLE,edgeOf,inCircle} from './centre.js';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
@@ -140,11 +140,13 @@ export class Crowd{
 // Hundreds of models (owner, 2026-12-18: "i need hundreds of cars modeled and put in the game"), drawn so a tablet keeps up:
 //  - a rotating pool: POOL models are on the streets at once, picked by how common their family is; every ROTATE seconds one leaves the
 //    pool (its cars drive on until they leave the area) and another joins, so the streets keep changing;
-//  - near the camera (VNEAR m) a car is its full model, one instanced mesh per material; further out its LOD merged into ONE mesh with
+//  - inside the circle round him a car is its full model, one instanced mesh per material; outside it its simpler one merged into ONE mesh with
 //    the paint as a vertex attribute (one draw call per model);
 //  - a model out of the pool with no car left is freed (GPU and memory).
 // Every car keeps its own paint (taxis yellow, police black-and-white, ambulances white from the catalog).
-const VNEAR=45,VHYST=6,SIM_DT=.045;
+const SIM_DT=.045;
+// how far off him a car's own nearest side is (centre.js: the one circle)
+const sideOf=(c,cam)=>{const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6];return edgeOf(cam[0],cam[1],c.x,c.z,c.yaw||0,s[0],s[2]);};
 // a car out of the camera's view isn't placed or drawn (main.js sets frustum each picture); CAR_VIEW_R is generous so a car just
 // outside the edge still throws its shadow into the picture and one picture of camera lag never shows a gap
 const CAR_VIEW_R=14;
@@ -190,11 +192,10 @@ function lampMat(src){if(LAMPMATS.has(src))return LAMPMATS.get(src);const m=src.
     #if defined(USE_INSTANCING_COLOR)||defined(USE_COLOR)
     totalEmissiveRadiance*=vColor.r;
     #endif`);};m.customProgramCacheKey=()=>'carlamp';LAMPMATS.set(src,m);return m;}
-// past 48 m a car is a few dozen dots: its third model (bake-tiny.mjs), about 1,200 triangles where the far one is 8,000 to 44,000 (2026-12-25)
-const VTINY=48,TINYCAR=gl=>tinyUrl(gl);
+const CAR_BOX=[2.6,2.4,7];
 // what of a motorbike's model is its rider: hidden once he has been knocked off it (riders.js)
 export const RIDER=/^(rider|helmet|visor)/;
-const NONE=[],SHOWN3=['near','far','tiny'];
+const NONE=[],SHOWN2=['near','far'];
 export class Cars{
   constructor(scene,count,mobile){this.group=new THREE.Group();this.group.name='traffic';this.group.userData.areaShared=true;scene.add(this.group);
     this.body=this.lights=this.group;this.glow=new CarGlow(this.group);this.shadows=SHADOWS;this.nightK=0;this.cap=mobile?140:260;this.R=rng(77);
@@ -227,25 +228,25 @@ export class Cars{
   callIn(x,z,o,fam='police'){const L=this.all.filter(t=>[].concat(fam).includes(t.family));if(!L.length)return null;const have=L.filter(t=>this.types[t.id]),t=have.length?have[Math.floor(this.R()*have.length)]:L[Math.floor(this.R()*L.length)];if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}return this.sim.send(t,x,z,o);}
   freeUnused(){const inPool=new Set(this.pool.map(t=>t.id));
     // parked cars hold their model while he stays put: past a few extra models, parked cars of retired models that are out of view
-    // (beyond VNEAR+30 m) take a pooled model instead, so the retired one can be freed; close ones never change in front of him
+    // (well outside the circle) take a pooled model instead, so the retired one can be freed; close ones never change in front of him
     const extra=Object.keys(this.types).filter(id=>!inPool.has(id));
     if(extra.length>4){const swap=this.pool.filter(t=>t.id!=='bus'&&t.kind!=='police');const cam=this.cam;
-      for(const c of this.sim.parked){if(inPool.has(c.type)||!swap.length)continue;if(cam&&Math.hypot(c.x-cam[0],c.z-cam[1])<VNEAR+30)continue;
+      for(const c of this.sim.parked){if(inPool.has(c.type)||!swap.length)continue;if(cam&&Math.hypot(c.x-cam[0],c.z-cam[1])<CIRCLE+10)continue;
         c.type=swap[Math.floor(hash01(c.id)*swap.length)%swap.length].id;c.pal=null;}}
     // moving cars of retired models stay out on the streets for minutes now: far from him (out of the full-model range) they take
     // a pooled model of the same kind and near the same length, so the swap is never seen and the retired model can be freed
     if(extra.length>2){const cam=this.cam;
-      for(const c of this.sim.cars){if(inPool.has(c.type)||c.kind==='bus'||c.kind==='police')continue;if(cam&&Math.hypot(c.x-cam[0],c.z-cam[1])<VNEAR+30)continue;
+      for(const c of this.sim.cars){if(inPool.has(c.type)||c.kind==='bus'||c.kind==='police')continue;if(cam&&Math.hypot(c.x-cam[0],c.z-cam[1])<CIRCLE+10)continue;
         const like=this.pool.filter(t=>t.kind===c.kind&&Math.abs(t.len-c.len)<.5);if(!like.length)continue;
         const t=like[Math.floor(hash01(c.id)*like.length)%like.length];c.type=t.id;c.len=t.len;c.pal=null;}}
     const used=new Set(this.cars.map(c=>c.type));
     for(const [id,d] of Object.entries(this.types)){if(inPool.has(id)||used.has(id))continue;
-      for(const k of ['near','far','tiny','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far'||k==='tiny')m.geometry.dispose();}d.nearWait=null;
-      const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(gl.lod);}delete this.types[id];this.freed++;}}
+      stay(d);for(const k of ['near','far','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far')m.geometry.dispose();}d.nearWait=null;
+      const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(simpler(gl));}delete this.types[id];this.freed++;}}
   build(t,kind){const d=this.types[t],gl=VEH_GLB[t];if(!d||!gl||d[kind+'P'])return;const cap=this.cap;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?TINYCAR(gl):gl.lod).then(parts=>{if(this.types[t]!==d)return;
-      if(kind==='far'&&TINYCAR(gl))this.build(t,'tiny');if(kind!=='near'){const geo=mergeFar(parts,gl.axles,/bike/.test(gl.family));if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(kind==='tiny'?TINYCAR(gl):gl.lod);   // merged: the file's own geometry isn't needed
-        const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=false;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
+    d[kind+'P']=(kind==='near'?full(()=>this.nearestOf(t),()=>loadParts(gl.url)):loadParts(simpler(gl))).then(parts=>{if(this.types[t]!==d)return;if(!parts){d.nearP=null;return;}
+      if(kind!=='near'){const geo=mergeFar(parts,gl.axles,/bike/.test(gl.family));if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(simpler(gl));   // merged: the file's own geometry isn't needed
+        const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=this.shadows;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
         m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-${kind}`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
         this.group.add(m);d[kind]=[m];return;}
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
@@ -256,6 +257,9 @@ export class Cars{
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
       d.parts=parts;{const h=lensAt(parts,'lamp_head'),q=lensAt(parts,'lamp_tail');d.lens={...(h&&{hx:h.x,hy:h.y,hz:h.z}),...(q&&{tx:q.x,ty:q.y,tz:q.z})};}const show=()=>{if(this.types[t]===d&&d.nearWait===ms){d.near=ms;d.nearWait=null;}};
       if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();}).catch(e=>console.warn('vehicle model',t,kind,e&&e.message));}
+  nearestOf(t){let m=Infinity;if(this.cam)for(const c of this.cars)if(c.type===t){const e=sideOf(c,this.cam);if(e<m)m=e;}return m;}
+  // the last car of this kind has left the circle: its full model leaves memory
+  freeNear(t,d){if(this.types[t]!==d||!d.near)return;for(const m of d.near){m.removeFromParent();m.dispose();}d.near=null;d.nearP=null;d.parts=null;unloadParts(VEH_GLB[t].url);}
   // is a car here drawn? His own area's, the open road between places (nobody's area) and anything close by over a border: what isn't drawn can't be hit (c.ghost)
   shows(x,z,cam){if(this.seeR<Infinity&&cam&&Math.hypot(x-cam[0],z-cam[1])>this.seeR)return false;if(!this.areaOf)return true;const a=this.areaOf(x,z);return !a||a===this.area||!!cam&&!APART.has(a)&&!APART.has(this.area)&&Math.hypot(x-cam[0],z-cam[1])<120;}
   // camera position (main.js, every quarter second): traffic is kept full around it; full models near, LODs far
@@ -278,21 +282,20 @@ export class Cars{
       this.areaPool();if(this.tRot>ROTATE){this.tRot=0;this.rotate();}if(this.tFree>FREE_EVERY){this.tFree=0;this.freeUnused();}}
     const cam=this.cam,all=this.cars;const by=this._by||(this._by=new Map()),tmp=this._tmp||(this._tmp=[]);for(const L of by.values())L.length=0;   // the lists are kept from picture to picture (2026-12-27, the hitches)
     if(this.wrecks){tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if((c.dmg||c.opens)&&c.near&&c.m&&this.types[c.type])tmp.push(c);}this.wrecks.update(tmp,cam,this.nightK,(this.sim.time*1.6)%1<.5);}
-    for(let i=0;i<all.length;i++){const c=all[i],far=!c.wreckOn&&c.m&&this.frustum;if(far){c.shown=this.shows(c.x,c.z,cam);if(!c.shown||!this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,(c.gy||0)+1,c.z),CAR_VIEW_R+2))){   // out of the picture: nothing more to work out
-        c.vis=false;const T=this.types[c.type]||(this.types[c.type]={});if(!T.farP)this.build(c.type,'far');if(cam&&c.near)c.near=Math.hypot(c.x-cam[0],c.z-cam[1])<VNEAR+VHYST;c.ghost=!c.shown||!(T.near||T.far);continue;}}
+    this.turn=(this.turn||0)+1;for(let i=0;i<all.length;i++){const c=all[i],far=!c.wreckOn&&c.m&&this.frustum;if(far){c.shown=this.shows(c.x,c.z,cam);if(!c.shown||!this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,(c.gy||0)+1,c.z),CAR_VIEW_R+2))){   // out of the picture: nothing more to work out
+        c.vis=false;const T=this.types[c.type]||(this.types[c.type]={});if(!T.farP)this.build(c.type,'far');if(cam&&(c.near=c.shown&&inCircle(sideOf(c,cam),c.near))){T.hot=this.turn;this.build(c.type,'near');}waited(c,c.near,!!T.near,'car',c.type);c.ghost=!c.shown||!(T.near||T.far);continue;}}
       if(!c.m)c.m=new THREE.Matrix4();const ln=c.lean||0;this.e.set(0,c.yaw,ln,'YXZ');this.q.setFromEuler(this.e);this.p.set(c.x,(c.gy=groundY(c.x,c.z))+.02+Math.sin(Math.abs(ln))*.26,c.z);c.m.compose(this.p,this.q,this.sc);
       if(!c.parked)rollCar(c,(VEH_GLB[c.type]||{}).axles,dt);
       c.shown=this.shows(c.x,c.z,cam);c.vis=c.shown&&(!this.frustum||this.frustum.intersectsSphere(this.cs.set(this.p.set(c.x,this.p.y+1,c.z),CAR_VIEW_R)));
       if(!this.types[c.type]){this.types[c.type]={};this.build(c.type,'far');}
-      if(cam){const dd=Math.hypot(c.x-cam[0],c.z-cam[1]);c.near=c.near?dd<VNEAR+VHYST:dd<VNEAR;if(c.near)this.build(c.type,'near');c.wee=dd>(c.wee?VTINY-6:VTINY);}
-      {const T=this.types[c.type];c.ghost=!c.shown||!(c.wreckOn||T.near||T.far);}
+      {const T=this.types[c.type];if(cam&&(c.near=c.shown&&inCircle(sideOf(c,cam),c.near))){T.hot=this.turn;this.build(c.type,'near');}waited(c,c.near,!!T.near,'car',c.type);c.ghost=!c.shown||!(c.wreckOn||T.near||T.far);}
       if(c.vis&&!c.wreckOn){let L=by.get(c.type);if(!L)by.set(c.type,L=[]);L.push(c);}}
     tmp.length=0;for(let i=0;i<all.length;i++){const c=all[i];if(c.vis&&!c.wreckOn&&!c.ghost)tmp.push(c);}
     this.glow.update(tmp,cam,this.nightK,c=>this.size(c),t=>this.types[t]&&this.types[t].lens,(this.sim.time*1.6)%1<.5);
-    for(const t in this.types){const d=this.types[t],mine=by.get(t)||NONE,nearOk=!!d.near,S=d.sets||(d.sets={near:[],far:[],tiny:[]}),cap=this.cap;S.near.length=S.far.length=S.tiny.length=0;
-      for(let i=0;i<mine.length;i++){const c=mine[i];if(nearOk&&c.near){if(S.near.length<cap)S.near.push(c);continue;}if(!(d.tiny&&c.wee)&&S.far.length<cap)S.far.push(c);if(c.wee&&S.tiny.length<cap)S.tiny.push(c);}
-      for(let q=0;q<3;q++){const kind=SHOWN3[q],ms=d[kind];if(!ms)continue;const list1=S[kind],bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
-        for(let w=0;w<ms.length;w++){const m=ms[w],list=m.userData.rider?bare:list1;if(!list.length&&!m.count&&!m.visible)continue;const key=m.userData.paint,L=m.userData.local;m.count=list.length;
+    for(const t in this.types){const d=this.types[t],mine=by.get(t)||NONE,nearOk=!!d.near,S=d.sets||(d.sets={near:[],far:[]}),cap=this.cap;S.near.length=S.far.length=0;if(d.hot===this.turn)stay(d);else if(nearOk)leave(d,()=>this.freeNear(t,d));
+      for(let i=0;i<mine.length;i++){const c=mine[i];if(nearOk&&c.near){if(S.near.length<cap)S.near.push(c);continue;}if(S.far.length<cap)S.far.push(c);}
+      for(let q=0;q<2;q++){const kind=SHOWN2[q],ms=d[kind];if(!ms)continue;const list1=S[kind],bare=list1.some(c=>c.down)?list1.filter(c=>!c.down):list1;
+        for(let w=0;w<ms.length;w++){const m=ms[w],list=m.userData.rider?bare:list1;if(!list.length&&!m.count&&!m.visible)continue;if(kind!=='near'&&this.shadows&&!w)sunFirst(list1,CAR_BOX,ms);const key=m.userData.paint,L=m.userData.local;m.count=list.length;
           if(key==='brake'||key==='headlamp'){const nt=this.nightK,blink=(this.sim.time*1.6)%1<.5,lv=key==='brake'?c=>GLOW.setScalar(c.brake||(c.hazard&&blink)?1:.06+nt*.3):()=>GLOW.setScalar(.02+nt*.9);
             list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));m.setColorAt(i,lv(c));});}
           else list.forEach((c,i)=>{m.setMatrixAt(i,this.T.multiplyMatrices(c.m,L));const P=this.pal(c);m.setColorAt(i,key&&P[key]?P[key]:WHITE_C);});

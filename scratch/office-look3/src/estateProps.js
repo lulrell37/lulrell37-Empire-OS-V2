@@ -1,7 +1,7 @@
 // Loads the estates' furniture (estateCatalog.js) and places copies. Streamed (stream.js): each copy loads when he first comes
 // within STREAM_R of where it stands (the model's files are fetched once and shared by every copy). Every material gets the cutaway, so a
 // cabinet between the camera and the player fades like the walls do. Loads are tracked, so stills wait for them (pbr.js ready()).
-import {shareTextures} from './matCache.js';
+import {HIM,inCircle} from './centre.js';import {shareTextures} from './matCache.js';
 import * as THREE from 'three';
 import {gltfLoader} from './gltf.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
@@ -11,16 +11,16 @@ import {manager as mgr,whenNear,EAGER,url as packed} from './stream.js';
 import {dye} from './dye.js';import {silver} from './mirrors.js';import {footOf,touch,underfoot} from './underfoot.js';
 const cache={};
 // Light and full (owner, 2026-12-21: the lag): the Blender-made pieces (estateCatalog.js LIB) come in two versions, and the light one, about
-// a fifth of the triangles and a quarter of the photos, is what stands in a room. The full one is swapped in when the camera is within
-// NEAR_FULL of a piece and goes again past FAR_FULL, its geometry freed once nobody is close to any copy of it. ?props=full = always full.
-export const NEAR_FULL=6.5,FAR_FULL=8.5;const twoWay=k=>{const d=ECAT[k];return !!(d.lod&&/\.glb$/.test(d.url)&&packed(d.lod)&&!EAGER&&!FULL);};
+// a fifth of the triangles and a quarter of the photos, is what stands in a room. The full one is swapped in when a piece is inside the
+// circle round him (centre.js) and goes again outside it, its geometry freed once nobody is close to any copy of it. ?props=full = always full.
+const twoWay=k=>{const d=ECAT[k];return !!(d.lod&&/\.glb$/.test(d.url)&&packed(d.lod)&&!EAGER&&!FULL);};
 const FULL=typeof location!=='undefined'&&new URLSearchParams(location.search).get('props')==='full';
 const live=new Set(),used=new Map();export const propStats=()=>({two:live.size,full:[...live].filter(o=>o.userData.full).length});
 const _c=new THREE.Vector3();
-export function propDetail(camera){underfoot();for(const o of live){if(!o.parent){if(o.userData.full)lighten(o);continue;}o.getWorldPosition(_c);const d=camera.position.distanceTo(_c)-(o.userData.r||0),u=o.userData;
-    if(!u.full&&!u.busy&&d<NEAR_FULL&&seen(o)){u.busy=true;const n=(used.get(u.prop)||0)+1;used.set(u.prop,n);template(u.prop).then(t=>{u.busy=false;u.full=true;const i=t.s.clone(true);i.scale.copy(u.light.scale);
+export function propDetail(){underfoot();for(const o of live){if(!o.parent){if(o.userData.full)lighten(o);continue;}o.getWorldPosition(_c);const d=HIM.distanceTo(_c)-(o.userData.r||0),u=o.userData;
+    if(!u.full&&!u.busy&&inCircle(d)&&seen(o)){u.busy=true;const n=(used.get(u.prop)||0)+1;used.set(u.prop,n);template(u.prop).then(t=>{u.busy=false;u.full=true;const i=t.s.clone(true);i.scale.copy(u.light.scale);
         const b=new THREE.Box3().setFromObject(i),c=b.getCenter(new THREE.Vector3());i.position.set(-c.x,-b.min.y,-c.z);u.fullO=i;if(u.dye)dye(i,u.prop,u.dye);u.light.removeFromParent();o.add(i);}).catch(()=>{u.busy=false;u.never=true;});}
-    else if(u.full&&d>FAR_FULL)lighten(o);}}
+    else if(u.full&&!inCircle(d,true))lighten(o);}}
 const seen=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return !o.userData.never;};
 function lighten(o){const u=o.userData;u.fullO.removeFromParent();u.fullO=null;u.full=false;o.add(u.light);const n=used.get(u.prop)-1;used.set(u.prop,n);
   if(!n){const p=cache[u.prop];delete cache[u.prop];p&&p.then(t=>t.s.traverse(m=>{if(m.isMesh)m.geometry.dispose();}));}}

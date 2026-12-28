@@ -1,7 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
-import {Settle} from './settle.js';import {cullBody,onePass} from './bodyCull.js';
+import {CIRCLE,HIM,inCircle} from './centre.js';import {full,waited} from './levels.js';import {Settle} from './settle.js';import {cullBody,onePass} from './bodyCull.js';
 import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {Gait,gaitOf} from './gait.js';import {standBody,walkBody} from './standBody.js';
 import {BASES} from './simSpec.js';
 import {makeWalkStyle,styleOf} from './walkStyle.js';
@@ -26,19 +26,9 @@ export const ANIM_PATH='../../assets/models/officeWorker.glb';
 // of her own since 2026-12-18, theirs stays as sim_ara.glb
 export const simPath=(id,lod)=>charPath(id==='ara'?'sim_ara':id,lod);
 export const charPath=(id,lod)=>`../../assets/models/characters/${id}${lod?'_lod':''}.glb`;
-export const LOD_NEAR=9;       // metres: closer than this the full-detail model shows
-export const LOD_FAR_HIDE=140; // beyond this nothing of the body needs to draw
-// Streamed build: the full-detail body (3-7 MB) is fetched once the camera is this close, so it is there by LOD_NEAR; the light
-// one-file build has it in memory already and keeps loading it at LOD_NEAR as before.
-export const CHAR_PREFETCH=40;
-// residents' light bodies load when the camera is within this (they draw only inside LOD_FAR_HIDE anyway)
-export const RES_LOAD=200;
-// Every person within LOD_NEAR shows the full-detail copy (geometry + colour texture), as before. The big normal / roughness
-// maps (a 2048 px skin normal map each, ~21 MB on the GPU) go only on the nearest HI_MAX of them; the rest draw full detail without the relief,
-// and a body that loses its maps frees their GPU copies, so a crowded office can't stack up the maps.
-export const HI_MAX=3;
+// Everybody inside the one circle (centre.js) wears their full-detail body with its relief maps; outside it the light one, and the full one is out of memory.
 const nowMs=()=>(typeof performance!=='undefined'?performance.now():Date.now());
-const budget=makeDetailBudget(HI_MAX,{now:nowMs});
+const budget=makeDetailBudget(Infinity,{now:nowMs});
 const hiShown=new Set();   // bodies whose full-detail copy is on screen, to know when a shared texture is still in use
 const sharedInUse=(b,maps)=>{const t=nowMs();for(const o of [...hiShown]){if(t-(o.lastSeen||0)>2000){hiShown.delete(o);continue;}   // its place hidden: not drawn
   if(o!==b&&o.id===b.id&&(!maps||budget.has(o)))return true;}return false;};
@@ -52,6 +42,10 @@ export async function loadGLB(path){
     const g=await new Promise((res,rej)=>gltfLoader().parse(buf,'',res,rej));shareTextures(g.scene);return g;})();
   cache.set(path,p);p.catch(()=>cache.delete(path));return p;
 }
+// Who still wears a model file: the last body built from it gone, the file's shapes leave too (owner, 2026-12-27: "Nothing should be in memeory unless im there"). Read in again when needed.
+const users=new Map(),FREED=new WeakSet();
+export const holdGLB=(m,...paths)=>{m.files=paths;for(const p of paths)users.set(p,(users.get(p)||0)+1);return m;};
+export function dropGLB(m){for(const p of m&&m.files||[]){const n=users.get(p)-1;if(n>0){users.set(p,n);continue;}users.delete(p);const g=cache.get(p);cache.delete(p);if(g)g.then(g=>{if(FREED.has(g))return;FREED.add(g);g.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const t of [].concat(o.material||[]))t.dispose();});}).catch(()=>{});}if(m)m.files=null;}
 // The animation library is authored on the mannequin, whose armature carries a x100 scale: its position keys are in
 // 1/100 m. Our bodies are in metres, so the position keys are multiplied by 100 (rotations are unit-free).
 export const fixPos=c=>{const n=c.clone();n.tracks.forEach(t=>{if(t.name.endsWith('.position')){t.values=Float32Array.from(t.values,v=>v*100);}});return n;};
@@ -88,7 +82,7 @@ export class RiggedBody{
     this.models={};this.active=null;this.state={sit:false,phase:'stand',clip:null,hold:0};this.wantHi=false;this.hiLoading=false;this.ready=false;this.face=new Face();}
   async init(){this.models.lod=await this._load(true);this._show('lod');this.ready=true;return this;}
   // one detail level of this body (lod: the light copy). simBody.js overrides it to build a Create-A-Empire SIM on the same rig.
-  async _load(lod){const g=await loadGLB(charPath(this.id,lod));if(!lod)this._detail(g,this.id);return this._make(g);}
+  async _load(lod){const p=charPath(this.id,lod),g=await loadGLB(p);if(!lod)this._detail(g,this.id);return holdGLB(this._make(g),p);}
   // the full-detail copy's normal + roughness maps set up (characterMaterials.js); a GLB built without them is named, never fatal
   _detail(g,id){try{const got=prepareDetailMaterials(g.scene,{anisotropy:THREE.Texture.DEFAULT_ANISOTROPY});if(!got.normal)console.warn('hi-res body has no normal maps',id);}catch(e){console.warn('detail materials failed',id,e&&e.message);}}
   _make(gltf){const m=this._wrap(cloneSkel(gltf.scene)),S=STAND[this.id];if(S)m.stand=standBody(m.root,S[1]);return m;}
@@ -156,16 +150,14 @@ export class RiggedBody{
     const clip=this._clip(name);if(!clip)return;const a=m.mixer.clipAction(clip);a.reset();a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);a.clampWhenFinished=!loop;a.timeScale=scale;a.time=time;
     if(m.cur&&fade>0){a.fadeIn(fade).play();m.cur.fadeOut(fade);}else{if(m.cur)m.cur.stop();a.play();}m.cur=a;m.curName=name;m.curLoop=loop;m.curScale=scale;}
   // per-model clones a subclass made (simBody.js: its own materials and fitted layers); the shared GLB stays in the cache
-  _free(m){}
+  _free(m){dropGLB(m);}
   dispose(){this.dead=true;try{this._dropHi();}catch(e){}for(const k of Object.keys(this.models)){const m=this.models[k];try{m.mixer.stopAllAction();}catch(e){}this._free(m);}this.models={};this.active=null;this.ready=false;if(this.group.parent)this.group.parent.remove(this.group);}
-  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const m=await this._load(false);if(this.dead){this._free(m);}else{this.models.hi=m;if(this.wantHi)this._show('hi');}}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
-  // distance to camera -> which model shows. Full detail loads the first time you get close.
-  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.wantHi=dist<LOD_NEAR&&!this.lodOnly;if(this.lodOnly)return;
-    if(STREAMED&&!this.wantHi&&dist<CHAR_PREFETCH&&!this.models.hi)this._loadHi();
-    if(this.wantHi){if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}
-    else if(this.activeKey==='hi'&&dist>LOD_NEAR*1.25)this._dropHi();
-    if(this.activeKey==='hi'){hiShown.add(this);this._maps(budget.claim(this,h=>h._maps(false)));}else{hiShown.delete(this);budget.release(this);}
-    this.group.visible=dist<LOD_FAR_HIDE;}
+  async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const m=await full(()=>this.dead?Infinity:this.lastDist,()=>this._load(false));if(m){if(this.dead)this._free(m);else{this.models.hi=m;if(this.wantHi)this._show('hi');}}}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
+  // metres from him -> which model shows
+  lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.group.visible=true;if(this.lodOnly){this.wantHi=false;return;}this.wantHi=inCircle(dist,this.wantHi);waited(this,this.wantHi,this.activeKey==='hi','person',this.id);
+    if(this.wantHi){this.gone=0;if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}
+    else if(this.models.hi&&!this.hiLoading){if(!this.gone)this.gone=this.lastSeen;else if(this.lastSeen-this.gone>3000){this.gone=0;this._dropHi();const h=this.models.hi;if(h&&this.activeKey!=='hi'){delete this.models.hi;try{h.mixer.stopAllAction();}catch(e){}this._free(h);}}}
+    if(this.activeKey==='hi'){hiShown.add(this);this._maps(budget.claim(this,h=>h._maps(false)));}else{hiShown.delete(this);budget.release(this);}}
   // relief maps on / off for this body only; off frees their GPU copies unless another body of the same person still wears them
   _maps(on){const m=this.models.hi;if(!m)return;try{const off=setDetailMaps(m.root,on);if(!on)budget.release(this);
       if(off.length&&!sharedInUse(this,true))off.forEach(t=>t.dispose());}catch(e){console.warn('detail maps failed',this.id,e&&e.message);}}
@@ -231,7 +223,7 @@ const resLines=()=>({hi:'Oh, hey! Nice to see you out here. Beautiful day in the
 export class Residents{
   constructor(scene,nav,anims,labelSprite,starts){this.nav=nav;this.list=[];this.scene=scene;this.labelSprite=labelSprite;this.anims=anims;this.R=Math.random;
     Object.keys(RES_DEF).forEach((id,i)=>{const st=starts[i]||[0,0];this.list.push({id,x:st[0],z:st[1],yaw:Math.random()*6,speed:1.2+Math.random()*.5,path:null,wait:Math.random()*3,body:null,name:RES_DEF[id].name,gender:RES_DEF[id].gender,resident:true,mode:'city',role:RES_DEF[id].role||'Lives in Empire City',lines:RES_DEF[id].lines||resLines()});});}
-  // Their light bodies load when the camera first comes within RES_LOAD (they walk and wear their label meanwhile, as before);
+  // Their light bodies load when his area is drawn (they walk and wear their label meanwhile, as before);
   // the one-file build (and eager stills) load them all here, as it always did.
   async init(){for(const p of this.list){const g=new THREE.Group();const s=this.labelSprite(p.name,RES_DEF[p.id].color,'',.5);s.position.y=2.1;g.add(s);this.scene.add(g);p.fig=g;
       if(!STREAMED||EAGER)await this._body(p);}return this;}
@@ -248,6 +240,6 @@ export class Residents{
       else{p.wait-=dt;if(p.wait<=0){p.wait=2+this.R()*5;this.pickDest(p);}}
       const moving=!!(p.path&&p.path.length);p.y=groundY(p.x,p.z);p.fig.position.set(p.x,p.y,p.z);p.fig.rotation.y=p.yaw;
       /* areas.js: a resident of another area keeps walking but isn't drawn, and its body doesn't load */ p.fig.visible=(!this.areaOf||this.areaOf(p.x,p.z)===this.area)&&!(p.gone>0);if(!p.fig.visible)continue;
-      const d=camera.position.distanceTo(p.fig.position);if(!p.body){if(d<RES_LOAD)this._body(p);continue;}
+      const d=HIM.distanceTo(p.fig.position);if(!p.body){this._body(p);continue;}
       p.body.lod(d);p.body.setPose(withAct(p.fig,{moving,speed:p.speed,emote:(!moving&&p.wait>3.5&&!p.talkingTo)?'interact':null,talk:!moving&&!!p.talkingTo,gesture:moving?null:gesturePose(p.gesture)}),dt);}}
 }

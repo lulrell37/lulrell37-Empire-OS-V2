@@ -7,13 +7,13 @@
 import {hasKtx,loadKtx,wear,photo} from './ktx.js';
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
-import {url,manager,fetchBuf,track} from './stream.js';import {loadParts,unloadParts} from './homeModels.js';
+import {url,manager,fetchBuf,track} from './stream.js';import {loadParts,unloadParts} from './homeModels.js';import {CIRCLE,HIM} from './centre.js';import {full,leave,stay,waited} from './levels.js';
 
 const DIR='assets/city/impostor/';
 export const LEAFY=['tree_small_02','jacaranda_tree','island_tree_02'],CONIFER=['fir_tree_01'],SHRUBS=['shrub_02','shrub_01','shrub_04'];
 // the downloaded shrubs are a sheet of loose sprigs side by side, not a bush (found 2026-12-22): our own full ones (tools/city/trees.py) are drawn for them
 const BUSH={shrub_01:'bush_bloom',shrub_02:'bush_box',shrub_04:'bush_lav'},TREE={tree_small_02:'street_gum',jacaranda_tree:'street_gum',island_tree_02:'street_fig'},DRAW=n=>{const b=BUSH[n]||TREE[n];return b&&have(b)?b:n;};
-// whole trees for the ones he can walk up to (tools/city/near_trees.py); the card, baked from the same model, takes over at NEAR_R
+// whole trees for the ones he can walk up to (tools/city/near_trees.py); the card, baked from the same model, stands outside the circle round him (centre.js)
 const NEAR_GLB=n=>'assets/models/fronts/nt_'+DRAW(n)+'.glb',WHOLE=new Set(['street_pear','street_gum','street_fig','tree_small_02','jacaranda_tree','island_tree_02','palm_coconut','palm_coconut_b','palm_royal']);
 // palms (2026-12-18, the Miami look): our own Blender models, tools/city/palms.py
 export const PALMS=['palm_coconut','palm_coconut_b'],ROYAL=['palm_royal'];
@@ -75,17 +75,17 @@ export function treesPlaced(){const o=[];for(const [name,a] of placed)for(let i=
 
 // one dot pattern for both: where the card lets a dot go the whole tree has it, so nothing thins out while they change over
 const NOISE='fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))';
-const VERT_PRE=`attribute vec4 aTree;attribute float aRot;uniform float uSize,uFrames,uCols,uRows;uniform vec3 uEye;uniform float uNear;varying float vKeep;varying vec2 vUv1;varying float vBlend;
+const VERT_PRE=`attribute vec4 aTree;attribute float aRot;uniform float uSize,uFrames,uCols,uRows;uniform vec3 uEye,uHim;uniform float uNear,uCrown;varying float vKeep;varying vec2 vUv1;varying float vBlend;
 vec2 cellUv(float i,vec2 q){float c=mod(i,uCols),r=floor(i/uCols);q=clamp(q,.004,.996);return vec2((c+q.x)/uCols,1.-(r+1.)/uRows+q.y/uRows);}
 `;
 // position = the card's corner in a unit card (x -.5..+.5, y 0..1); the card stands on the trunk's foot and turns to the camera
-const VERT_BEGIN=`vec3 base=aTree.xyz;vec2 dv=uEye.xz-base.xz;vKeep=uNear>0.?smoothstep(uNear-4.,uNear,length(dv)):1.;if(dot(dv,dv)<1e-6)dv=vec2(0.,1.);vec2 dn=normalize(dv);
+const VERT_BEGIN=`vec3 base=aTree.xyz;vec2 dv=uEye.xz-base.xz;vKeep=uNear>0.?smoothstep(uNear,uNear+1.5,length(uHim.xz-base.xz)-uCrown*aTree.w):1.;if(dot(dv,dv)<1e-6)dv=vec2(0.,1.);vec2 dn=normalize(dv);
 vec3 right=vec3(dn.y,0.,-dn.x);float sz=uSize*aTree.w;vec3 transformed=base+right*position.x*sz+vec3(0.,position.y*sz,0.);
 float ang=atan(dn.x,dn.y)-aRot;float f=mod(ang/6.2831853*uFrames,uFrames);float i0=floor(f);vBlend=f-i0;float i1=mod(i0+1.,uFrames);
 vec2 q=vec2(position.x+.5,position.y);`;
 // the main camera, for the shadow pass: a card casts its shadow turned the way it is drawn, so it never shades itself
 export const EYE={value:new THREE.Vector3(0,0,1e5)};
-function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uNear:meta.near,uSize:{value:meta.size/meta.ref},uFrames:{value:meta.frames},uCols:{value:meta.cols},uRows:{value:meta.rows}});
+function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uHim:{value:HIM},uCrown:{value:meta.crown},uNear:meta.near,uSize:{value:meta.size/meta.ref},uFrames:{value:meta.frames},uCols:{value:meta.cols},uRows:{value:meta.rows}});
   s.vertexShader=VERT_PRE+s.vertexShader.replace('#include <begin_vertex>',VERT_BEGIN+`
     #ifdef USE_MAP
     vMapUv=cellUv(i0,q);vUv1=cellUv(i1,q);
@@ -123,7 +123,7 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
       {float hy=vLeaf.y/26.,cl=ln(vLeaf*.42+3.)*.6+ln(vLeaf*1.1)*.4;diffuseColor.rgb*=mix(.62,1.08,smoothstep(.18,.92,hy+(cl-.5)*.45));}   // light from above: the crown's underside and the hollows between its clumps are darker, as in the whole trees   // the same olive as the whole trees
     #endif`);}
   else s.fragmentShader='varying float vKeep;varying vec2 vUv1;varying float vBlend;\n'+s.fragmentShader.replace('#include <map_fragment>','if(vKeep<.5)discard;\n#include <map_fragment>');};
-  m.customProgramCacheKey=()=>'impostor3'+(isDepth?'d':meta.palm?'p':'');}
+  m.customProgramCacheKey=()=>'impostor4'+(isDepth?'d':meta.palm?'p':'');}
 
 // height reference: a tree planted at h is h tall (meta.height); a shrub at h is h wide (they're spread, not height)
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
@@ -134,7 +134,7 @@ const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on
 // how a card is brightened to match its whole tree in the same light. One boost for all turned grey palm trunks tan and street trees mustard.
 const CARD=n=>n==='street_pear'?[[.70,.80,.86],.5]:/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];
 const mats=new Map();
-const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.palm=/^palm_/.test(name);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;
+const matFor=name=>mats.get(name)||(mats.set(name,track((async()=>{const meta=JSON.parse(new TextDecoder().decode(await fetchBuf(DIR+DRAW(name)+'.json')));meta.ref=REF(name,meta);meta.palm=/^palm_/.test(name);meta.near=(NEAR[name]||(NEAR[name]={u:{value:0}})).u;meta.near.h=meta.height;meta.crown=crown(name,1);
       const map=await picture(DIR+DRAW(name)+'.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=THREE.Texture.DEFAULT_ANISOTROPY;
       const m=new THREE.MeshStandardMaterial({map,color:new THREE.Color(...CARD(DRAW(name))[0]),alphaTest:CARD(DRAW(name))[1],roughness:.95,metalness:0,envMapIntensity:.35,alphaToCoverage:true,side:THREE.DoubleSide});patch(m,false,meta);
       const d=new THREE.MeshDepthMaterial({map,alphaTest:.5,depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});patch(d,true,meta);return {m,d};})())),mats.get(name));
@@ -163,34 +163,35 @@ export function buildTrees(scene,{shadows=true,areaOf=null}={}){const meshes=[],
   for(const [name,a,area,edge] of sets){const m=cardSet(scene,name,a,area,edge,shadows);if(m)meshes.push(m);}
   return {meshes,count:[...placed.values()].reduce((s,a)=>s+a.length/5,0)};}
 
-// ---- the whole trees round him. Every planted tree of a species that has one is known here; those within NEAR_R metres are drawn as the model
+// ---- the whole trees round him. Every planted tree of a species that has one is known here; those whose crown reaches into the circle round him are drawn as the model
 // leaves: the green of real ones (olive, not neon), and the sun coming through them when he looks up into the crown
 const LEAF_TONE='{float ly=dot(diffuseColor.rgb,vec3(.25,.65,.10));diffuseColor.rgb=mix(vec3(ly),diffuseColor.rgb,.86)*vec3(.80,.90,.52);}',LEAF_SUN=`
 #if NUM_DIR_LIGHTS>0
 {float th=pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.5,1.35,.45)*directionalLights[0].color*th*.30;}
 #endif`;
 const leafy=f=>f.replace('#include <color_fragment>','#include <color_fragment>\n'+LEAF_TONE).replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+LEAF_SUN);
-const NEAR_R=30,MAX=26,WIND={value:0};
+const BLEND=1.5,WIND={value:0};
 export class NearTrees{
-  constructor(scene,{areaOf=null,shadows=true,reach=1}={}){this.R=NEAR_R*reach;this.shadows=shadows;this.group=new THREE.Group();this.group.name='trees-near';this.group.userData.areaShared=true;scene.add(this.group);this.at=null;this.kinds=new Map();this.count=0;
-    const put=(name,a,area)=>{if(!WHOLE.has(name)||!url(NEAR_GLB(name)))return;let k=this.kinds.get(name);if(!k)this.kinds.set(name,k={list:[],parts:null,p:null,on:0,idle:0});
-      for(let i=0;i<a.length;i+=5)k.list.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],area||(areaOf?areaOf(a[i],a[i+2]):null)]);};
+  constructor(scene,{areaOf=null,shadows=true}={}){this.shadows=shadows;this.group=new THREE.Group();this.group.name='trees-near';this.group.userData.areaShared=true;scene.add(this.group);this.at=null;this.kinds=new Map();this.count=0;
+    const put=(name,a,area)=>{if(!WHOLE.has(name)||!url(NEAR_GLB(name)))return;let k=this.kinds.get(name);if(!k)this.kinds.set(name,k={list:[],parts:null,p:null});
+      for(let i=0;i<a.length;i+=5)k.list.push([a[i],a[i+1],a[i+2],a[i+3],a[i+4],area||(areaOf?areaOf(a[i],a[i+2]):null),crown(name,a[i+3])]);};
     for(const [name,a] of placed)put(name,a);for(const [area,by] of fixed)for(const [name,a] of by)put(name,a,area);}
-  build(name,k){if(!NEAR[name])return;k.p=loadParts(NEAR_GLB(name)).then(ps=>{k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;if(leaf&&/^palm_/.test(name))m.color.setRGB(2.15,1.75,2.);
-        m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uEye:EYE,uR:NEAR[name].u,uT:WIND});
-          s.vertexShader='uniform vec3 uEye;uniform float uR,uT;varying float vKeep;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 foot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;vKeep=smoothstep(uR-4.,uR,length(uEye.xz-foot.xz));
+  build(name,k){if(!NEAR[name])return;k.p=full(()=>this.edge(k),()=>loadParts(NEAR_GLB(name))).then(ps=>{this.at=null;if(!ps){k.p=null;return;}const cap=k.list.length;k.parts=ps.map(p=>{const m=p.mat.clone(),leaf=m.alphaTest>0||/leaf/.test(m.name);if(leaf)m.side=THREE.DoubleSide;m.envMapIntensity=leaf?.62:.7;if(leaf&&/^palm_/.test(name))m.color.setRGB(2.15,1.75,2.);
+        m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uHim:{value:HIM},uR:NEAR[name].u,uT:WIND});
+          s.vertexShader='uniform vec3 uHim;uniform float uR,uT;attribute float aCrown;varying float vKeep;\n'+s.vertexShader.replace('#include <project_vertex>',`vec3 foot=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;vKeep=smoothstep(uR,uR+1.5,length(uHim.xz-foot.xz)-aCrown);
 vec4 mvPosition=modelMatrix*instanceMatrix*vec4(transformed,1.);{float h=max(0.,mvPosition.y-foot.y-1.5),t=uT+foot.x*.31+foot.z*.17;mvPosition.x+=(sin(t*.9)+.4*sin(t*2.3+mvPosition.y))*.0045*h;mvPosition.z+=cos(t*.7)*.0035*h;${leaf?'mvPosition.xyz+=normal*sin(uT*3.1+mvPosition.x*3.+mvPosition.z*2.)*.012;':''}}
 mvPosition=viewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
           s.fragmentShader='varying float vKeep;\n'+s.fragmentShader.replace('#include <map_fragment>',`if(vKeep>0.&&${NOISE}<vKeep)discard;\n#include <map_fragment>`);
           if(leaf)s.fragmentShader=leafy(s.fragmentShader).replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};   // a leaf is lit by which side of the crown it is on, not by which face is turned to him
-        m.customProgramCacheKey=()=>'whole-tree'+(leaf?'L':'');
-        const q=new THREE.InstancedMesh(p.geo,m,MAX);q.count=0;q.visible=false;q.frustumCulled=false;q.castShadow=this.shadows;q.receiveShadow=true;q.name='near-'+name+'-'+m.name;q.userData.local=p.local;q.userData.noMerge=true;this.group.add(q);return q;});this.at=null;}).catch(e=>{console.warn('near tree',name,e&&e.message);});}
+        m.customProgramCacheKey=()=>'whole-tree2'+(leaf?'L':'');
+        p.geo.setAttribute('aCrown',new THREE.InstancedBufferAttribute(new Float32Array(cap),1));const q=new THREE.InstancedMesh(p.geo,m,cap);q.count=0;q.visible=false;q.frustumCulled=false;q.castShadow=this.shadows;q.receiveShadow=true;q.name='near-'+name+'-'+m.name;q.userData.local=p.local;q.userData.noMerge=true;this.group.add(q);return q;});this.at=null;}).catch(e=>{console.warn('near tree',name,e&&e.message);});}
   drop(name,k){for(const m of k.parts){m.removeFromParent();m.dispose();m.material.dispose();}k.parts=null;k.p=null;unloadParts(NEAR_GLB(name));}
-  update(dt,x,z){WIND.value+=dt;if(this.at&&Math.hypot(x-this.at[0],z-this.at[1])<2)return;this.at=[x,z];this.count=0;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
-    for(const [name,k] of this.kinds){const near=[];for(const t of k.list){const d=Math.hypot(t[0]-x,t[2]-z);if(d<this.R&&(!t[5]||isDrawn(t[5])))near.push([d,t]);}
-      const u=NEAR[name]&&NEAR[name].u;if(!near.length){if(u)u.value=0;if(k.parts){for(const m of k.parts)m.visible=false;if(++k.idle>40){k.idle=0;this.drop(name,k);}}continue;}
-      k.idle=0;if(!k.p){this.build(name,k);continue;}if(!k.parts||!u||!u.h){this.at=null;continue;}
-      near.sort((a,b)=>a[0]-b[0]);const n=Math.min(MAX,near.length);this.count+=n;
-      for(const m of k.parts){for(let i=0;i<n;i++){const t=near[i][1],s=t[3]/u.h;M.compose(V.set(t[0],t[1],t[2]),Q.setFromAxisAngle(UP,t[4]),S.set(s,s,s));m.setMatrixAt(i,M.multiply(m.userData.local));}m.count=n;m.visible=true;m.instanceMatrix.needsUpdate=true;}
-      u.value=near.length>n?near[n][0]:this.R;}}   // more of them than it can hold: the change-over comes in closer, so none is left out
+  edge(k){let m=Infinity;for(const t of k.list)if(!t[5]||isDrawn(t[5]))m=Math.min(m,Math.hypot(t[0]-HIM.x,t[2]-HIM.z)-t[6]);return m;}
+  update(dt,x,z){WIND.value+=dt;if(this.at&&Math.hypot(x-this.at[0],z-this.at[1])<.5)return;this.at=[x,z];this.count=0;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+    for(const [name,k] of this.kinds){const near=[],u=NEAR[name]&&NEAR[name].u,ok=!!(k.parts&&u&&u.h);for(const t of k.list){const e=Math.hypot(t[0]-x,t[2]-z)-t[6],i=e<CIRCLE;if(e<CIRCLE+BLEND+.6&&(!t[5]||isDrawn(t[5]))){near.push(t);waited(t,i,ok,'tree',name);}else if(t._ask)waited(t,false,false,'tree',name);}
+      if(!near.length){if(u)u.value=0;if(k.parts){for(const m of k.parts)m.visible=false;leave(k,()=>this.drop(name,k));}continue;}
+      stay(k);if(!k.p){this.build(name,k);continue;}if(!ok){this.at=null;continue;}
+      const n=near.length;this.count+=n;
+      for(const m of k.parts){const C=m.geometry.attributes.aCrown;for(let i=0;i<n;i++){const t=near[i],s=t[3]/u.h;C.array[i]=t[6];M.compose(V.set(t[0],t[1],t[2]),Q.setFromAxisAngle(UP,t[4]),S.set(s,s,s));m.setMatrixAt(i,M.multiply(m.userData.local));}C.needsUpdate=true;m.count=n;m.visible=true;m.instanceMatrix.needsUpdate=true;}
+      u.value=CIRCLE;}}
 }

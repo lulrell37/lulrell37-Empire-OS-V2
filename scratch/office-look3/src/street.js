@@ -5,18 +5,18 @@
 //    the drivers coming in, a pedestrian head on the pole. With no leg straight across (a T), the pole stands on the near corner.
 //  - The heads show the simulation's own light (traffic.js light(node, leg)): the lit lens glows (emissive, picked up by bloom),
 //    the others are dark; pedestrian heads show the walking person while their crossing has its red-for-cars, the hand otherwise.
-//  - Every model is instanced: the full model within NEAR metres of the camera, its LOD further out; only the area he is in draws.
+//  - Every model is instanced: the full model inside the circle round him, its simpler one outside (levels.js, centre.js).
 import {isDrawn} from './areas.js';
-import * as THREE from 'three';
+import {sunFirst,sunStamp} from './shadowCull.js';import * as THREE from 'three';
 import {signalSpot} from './signalSpot.js';
-import {levels,ready,tinyUrl} from './levels.js';
+import {levels,simpler,freeGone,full,nearest,letGo,keep} from './levels.js';
 import {STREET_GLB} from './streetCatalog.js';
 import {hillY} from './hills.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {rsLight} from './rsLight.js';
 
-const NEAR=55,LAND_Y=.1;const TINY=120,MAX={signal_head:330,ped_head:170,bus_sign:210,bus_shelter:450,street_lamp:560,signal_pole:460,signal_arm:460,signal_lamp:560};   // past TINY metres its speck, past MAX nothing (levels.js)
+const LAND_Y=.1;
 const ON=new THREE.Color(1,1,1),OFF=new THREE.Color(.008,.008,.008),WHITE=new THREE.Color(1,1,1);
 const LENS={lens_red:'r',lens_amber:'y',lens_green:'g',lens_hand:'hand',lens_walk:'walk'};
 // a lens glows only when its instance colour says so: emissive (and the lens itself) scaled by the instance colour
@@ -63,18 +63,18 @@ export class StreetKit{
     // they stand there for real (owner, 2026-12-24: "player should not be able to walk through car or other objects")
     if(world.nav&&world.nav.solid){for(const [k,r] of [['street_lamp',.17],['signal_pole',.17],['bus_sign',.08]])for(const it of this.items[k]||[])world.nav.solid(it.x,it.z,r,r);
       for(const it of this.items.bus_shelter||[])world.nav.solid(it.x-Math.sin(it.yaw)*.62,it.z-Math.cos(it.yaw)*.62,2.05,.1,it.yaw);}
-    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null,tiny:null};
+    for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.R=new THREE.Matrix4();this.S=new THREE.Matrix4();this.O=new THREE.Matrix4();this.Tm=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
-  view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>8){this.cam=[x,z];this.dirty=true;}}
-  setArea(a){{this.area=a;this.dirty=true;}}
+  view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>1||this.sunN!==sunStamp()){this.sunN=sunStamp();this.cam=[x,z];this.dirty=true;}}
+  setArea(a){this.area=a;this.dirty=true;if(a)freeGone(this.items,this.models,STREET_GLB,it=>!this.areaOf||isDrawn(this.areaOf(it.x,it.z)));}
   build(id,kind){const d=this.models[id],gl=STREET_GLB[id];if(!d||!gl||d[kind+'P'])return;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='tiny'?tinyUrl(gl):gl.lod).then(parts=>{const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
+    d[kind+'P']=(kind==='near'?full(()=>nearest(this.items[id],gl),()=>loadParts(gl.url)):loadParts(simpler(gl))).then(parts=>{if(!parts){d.nearP=null;this.dirty=true;return;}const ms=parts.map(p=>{const lens=LENS[p.mat.name];if(lens)patchLens(p.mat);
         if(p.mat.name==='lamp_glow'&&!this.glow.includes(p.mat))this.glow.push(p.mat);
         // weathered zinc is a dull grey: as shiny as bare metal it mirrored the sky and every pole in town was baby blue (2026-12-25)
         if(p.mat.name==='galvanised'&&!p.mat.userData.zinc){p.mat.userData.zinc=1;p.mat.metalness*=.3;p.mat.roughness=Math.min(1,p.mat.roughness*1.35);p.mat.color.multiply(new THREE.Color('#c9c3b8'));}
         if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
-        const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&kind==='near'&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
+        const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
         m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
         if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
         // shaders built in the background before the model is used (this.warm, main.js): building them on first sight froze the picture
@@ -85,10 +85,10 @@ export class StreetKit{
   // lay out the instances (after the camera moved or the area changed), then light the lenses every call
   update(){if(!this.traffic)return;const cam=this.cam;
     if(this.dirty){this.dirty=false;this.heads.length=0;this.peds.length=0;
-      for(const [id,list] of Object.entries(this.items)){const d=this.models[id];this.build(id,'far');
-        const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));
-        const sets=levels(vis,cam,{near:NEAR,tiny:tinyUrl(STREET_GLB[id])?TINY:1e9,max:MAX[id]});if(!sets.tiny.length&&MAX[id])sets.far=sets.far.filter(it=>!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<MAX[id]);if(sets.near.length)this.build(id,'near');if(sets.tiny.length)this.build(id,'tiny');ready(sets,d);
-        for(const kind of ['near','far','tiny']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
+      for(const [id,list] of Object.entries(this.items)){const d=this.models[id];
+        const vis=list.filter(it=>!this.areaOf||!this.area||isDrawn(this.areaOf(it.x,it.z)));if(vis.length)this.build(id,'far');
+        const sets=levels(vis,cam,STREET_GLB[id],d,id,'street');keep(d,sets.want,()=>this.build(id,'near'),()=>{letGo(d,STREET_GLB[id]);this.dirty=true;});
+        for(const kind of ['near','far']){const ms=d[kind];if(!ms)continue;const L=sunFirst(sets[kind],STREET_GLB[id].size,ms);
           for(const m of ms){m.count=L.length;L.forEach((it,i)=>{m.setMatrixAt(i,this.Tm.copy(this.matrixOf(id,it)).multiply(m.userData.local));});
             m.instanceMatrix.needsUpdate=true;m.visible=L.length>0;}
           if(id==='signal_head')for(const m of ms)if(m.userData.lens)this.heads.push([m,L]);

@@ -1,9 +1,9 @@
 // The modelled fronts and the beach things (tools/city/fronts.py, Blender): The Studio's entrance, Empire Tower's entrance with its
 // bronze elevator, the hot dog cart, the taco truck, the public restrooms, and everything that stands on the sand (beach.js). They
-// replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail within NEAR metres of the camera and its
-// LOD beyond; only the area he is in draws. Lit signs, bulbs and neon glow up at night.
-import {isDrawn} from './areas.js';
-import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {chapelItems} from './chapelLot.js';import {marchItems} from './marchesPlan.js';import * as THREE from 'three';
+// replace the last plain-box props (owner, 2026-12-18). Every model is instanced, full detail inside the circle round him and its
+// simpler version outside (levels.js). Lit signs, bulbs and neon glow up at night.
+import {isDrawn,APART} from './areas.js';
+import {gothamItems} from './gothamPlan.js';import {castleItems} from './castle.js';import {wayneItems} from './wayneLot.js';import {chapelItems} from './chapelLot.js';import {marchItems} from './marchesPlan.js';import {sunFirst,sunStamp} from './shadowCull.js';import * as THREE from 'three';
 import {even} from './facadeKit.js';
 import {roofItems} from './rooftops.js';import {ROOM_GLASS,roomGlass} from './windows.js';
 import {FRONTS_GLB} from './frontsCatalog.js';
@@ -11,7 +11,7 @@ import {loadParts,unloadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';
 import {LAND_Y} from './roadmesh.js';
 import {beachItems} from './beach.js';
-import {batchReady} from './merge.js';
+import {batchReady} from './merge.js';import {full,nearest,leave,stay,waited} from './levels.js';import {CIRCLE,LEAST,near as inside} from './centre.js';
 import {weather} from './weather.js';import {wall,wallPhotos} from './brick.js';
 import {riverRocks} from './river.js';
 import {realStreetItems} from './realStreet.js';import {downtownItems} from './downtownPlan.js';import {bulbNight} from './downtownGround.js';
@@ -19,16 +19,13 @@ import {rsLight,rsNight,rsNear} from './rsLight.js';
 import {latveriaItems} from './latveriaTown.js';
 import {venueItems,blockTurned} from './venueSites.js';
 import {airportItems,apronView} from './airportPlan.js';import {trailItems} from './trailPlan.js';import {courtsItems} from './courtsPlan.js';import {alderItems} from './alderPlan.js';import {modItems} from './modPlan.js';import {pressItems} from './pressPlan.js';import {stadiumItems} from './stadiumPlan.js';import {festItems} from './festPlan.js';import {westgateItems} from './westgatePlan.js';import {eastsideItems} from './eastsidePlan.js';import {universityItems} from './universityPlan.js';import {hillsItems} from './hillsLayout.js';import {aroundItems} from './hillsAround.js';import {lakeRocks} from './lake.js';import {portItems} from './portPlan.js';import {lakeItems} from './lakePlan.js';import {fortItems} from './fortPlan.js';import {bayRocks} from './bay.js';import {aptItems} from './aptSites.js';import {beachItems as oceanItems} from './beachPlan.js';
-// Latveria's city: 390 houses, so the full model is for the street he is in, the plain one for the streets round it, and past IMP metres the wrapped picture of
-// it (tools/city/far_views.py, about 400 triangles) (2026-12-23)
-const IMP=88;
-// everywhere else the third one is a plain copy with a tenth of the shapes (bake-tiny.mjs), from 160 m past its own walls
-const CLOSE={dt_bed:44,dt_beds:44,dt_bowl:30,dt_cafe:40,dt_kiosk:60,dt_water:70,rs_planter:46};   // small things whose light copy holds up nearer than that
-const third=id=>{const g=FRONTS_GLB[id];return CLOSE[id]?CLOSE[id]: g.tiny?160+Math.max(g.size[0],g.size[2])/2:IMP;};
-const GIVE_UP=6000,NEAR=60,GROUND={es_sofa:24,es_mattress:24,es_shoes:22,gt_bags:22,es_pole:36,es_garden:26,es_stoop:26,es_dumpster:26,es_shelter:40,es_sale:34,es_yard_a:30,es_yard_b:30,es_yard_c:30,es_yard_d:30,es_yard_e:30,dt_fountain:60,dt_bed:18,dt_beds:16,dt_grate:16,dt_cafe:20,dt_parasol:26,dt_water:46,dt_bowl:14,dt_kiosk:34,dt_post:22,ct_a:70,ct_b:70,ch_body:75,ch_roof:75,ch_pew:16,ch_altar:24,ch_pulpit:22,ch_lectern:18,ch_font:18,ch_organ:24,ch_corona:24,ch_candlestand:16,ch_rail:18,ch_lychgate:44,ch_board:24,ch_wall:30,ch_grave_a:24,ch_grave_b:24,ch_grave_c:24,ch_grave_d:24,ch_bench:22,rs_east:75,rs_west:70,rs_planter:16,rs_lamp:40,rs_scooter:30,rs_litter:26,rs_hydrant:26,rs_ubox:26,rs_manhole:26,rs_bin:26,ap_ara_top:92,ap_koby_top:80,ap_aisha_top:76,ap_deandre_top:70,wy_west:95,wy_east:95,wy_porch:95,wy_back:90,wy_tower:110,wy_turret:100,wy_stack:80,wy_fountain:60,wy_gate:70,wy_wall:50,wy_terrace:50,wy_terrace_mid:50,wy_hedge:30,wy_cone:34,wy_urn:34,wy_lamp:40,wy_stag:44,wy_graves:44,lat_timber:34,lat_timber_b:34,lat_baroque:34,lat_arcade:36,lat_tavern:34,lat_oriel:34,lat_corner:36,lat_step:34,lat_bakery:34,lat_wall:36,lat_walltower:42,lat_gate:50,lat_bridge:55,lat_colossus:95,lat_ministry:58,lat_opera:58,lat_barracks:46,lat_watermill:46,lat_fence:26,lat_hayrick:34,lat_windmill:50,lat_farm:44,lat_barn:44,lat_chapel:46,lat_cathedral:58,lat_lamp:34,lat_stall:36,lat_stall_b:36,lat_cart:34,lat_barrels:30,lat_brazier:46,gt_a:46,gt_b:46,gt_c:46,gt_d:46,gt_e:46,gt_f:46,gt_g:46,gt_h:46,gt_cathedral:62,gt_cityhall:58,gt_police:55,gt_wayne:70,gt_clock:62,gt_orpheum:52,gt_cage:52,gt_glass:55,gt_chem:62,gt_vats:55,gt_icehouse:45,gt_shed:42,gt_asylum:75,gt_isle:75,gt_asygate:40,gt_cause:40,gt_fun_gate:45,gt_fun_house:45,gt_fun_coaster:60,gt_carousel:40,gt_fun_wheel:50,gt_fun_tent:40,gt_fun_stall:30,gt_el:40,gt_elstation:48,gt_train:44,gt_crane:55,gt_freighter:65,gt_tug:40,gt_statue:36,gt_lamp:24,gt_hydrant:16,gt_newsbox:18,gt_phone:22,gt_bin:16,gt_stack:20,gt_dumpster:20,gt_crates:20,gt_drums:20,gt_alleylamp:22,gt_bollard:18,gt_bench:18,dune_grass:26,beach_wrack:26,uni_lamp:30,dion_house:80,jackie_house:70,club_house:80,club_loggia:70,club_porch:60,club_terrace:60,club_table:22,club_tennis:50,jackie_deck1:60,jackie_deck2:60,jackie_terrace:60,jackie_garage:50,jackie_gate:50,jackie_pond:34,jackie_planter:22,steph_house:70,steph_deck1:60,steph_deck2:60,steph_gate:50,steph_jetty:50,steph_kennel:30,money_tree:17,dion_court:80,dion_terrace:80,dion_gate:60,dion_garage:60,lat_well:30,lat_fountain:40,lat_statue:45,lat_rock:34,lat_rock_b:34,rwylight:20,taxilight:20,bagtrain:26,fueltruck:40,apronmast:36,windsock:40,papi:30,terminal:95,hangar:80,airliner:75,airliner_b:75,con40:34,con40_b:34,con40_c:34,con40_r:34,con20:34,sts:85,sts_trolley:50,spreader:40,rtg:60,cship:95,factory:85,warehouse:80,powerplant:85,cooltower:80,dockhall:60,scrap_a:42,scrap_b:36,bales:30,fender:22,bollard:22,chassis:36,bufferstop:26,substation:50,watertower:55};   // the small ground things drop to their LOD sooner
-// ...and past FAR_MAX they aren't drawn at all: a clump of dune grass 160 m off is a pixel or two on the sand, yet every clump on the
-// whole beach was drawn (247,000 triangles from the street, 2026-12-21, the lag work)
-const FAR_MAX={es_sofa:100,es_mattress:100,es_shoes:70,es_garden:110,es_stoop:95,es_dumpster:110,es_sale:120,es_ghost_a:170,es_ghost_b:170,es_yard_a:120,es_yard_b:120,es_yard_c:120,es_yard_d:120,es_yard_e:120,dt_grate:46,dt_bowl:90,dt_cafe:100,dt_post:90,ch_pew:70,ch_altar:80,ch_pulpit:70,ch_lectern:60,ch_font:60,ch_organ:70,ch_corona:80,ch_candlestand:50,ch_rail:60,ch_board:110,ch_bench:90,ch_grave_a:120,ch_grave_b:120,ch_grave_c:120,ch_grave_d:120,rs_litter:60,rs_scooter:110,rs_hydrant:90,rs_ubox:100,rs_manhole:70,rs_bin:80,lat_barrels:70,lat_cart:90,lat_stall:130,lat_stall_b:130,lat_well:110,lat_lamp:150,lat_bench:80,lat_cross:90,lat_grave:70,lat_hayrick:170,lat_fence:120,lat_trough:80,lat_sheaf:120,gt_hydrant:70,gt_newsbox:80,gt_bin:60,gt_stack:80,gt_dumpster:70,gt_crates:80,gt_drums:80,gt_bags:60,gt_alleylamp:80,gt_bollard:90,gt_bench:80,dune_grass:160,beach_wrack:120};
+// Inside the circle round him the full model, outside it the simpler one: the plain copy with a tenth of the shapes (bake-tiny.mjs), in Latveria the wrapped picture of the house
+// (tools/city/far_views.py), else the light copy (levels.js; owner, 2026-12-27: "There is one vircle")
+const GIVE_UP=6000,SIMPLE=id=>LEAST&&FRONTS_GLB[id].imp?'imp':'far',FOOT={};
+// how far a piece reaches from the point it stands on, at most
+const foot=id=>FOOT[id]||(FOOT[id]=(()=>{const g=FRONTS_GLB[id],o=g.anchors&&g.anchors.origin||[0,0,0];return Math.hypot(g.size[0],g.size[2])/2+Math.hypot(o[0],o[2]);})());
+// Eastside pieces whose cream paint is no curtain
+const NO_CURTAIN=new Set(['es_sofa','es_mattress','es_shoes','es_pole','es_garden','es_stoop','es_dumpster','es_shelter','es_sale','es_yard_a','es_yard_b','es_yard_c','es_yard_d','es_yard_e']);
 // house fronts washed by street light and floodlights after dark: name of the paint → [how strong, colour of the light]. The paint's own photo carries it
 export const WASH=n=>/^es_curtain_(a|b|lace|blind)$/.test(n)?[/_[ab]$/.test(n)?5:2.1,'#ffd6a0']:n==='brushed_gold'?[.09,'#dcecae']:n==='ap_bronze'?[.13,'#e6dca6']:/^bd_(white|pink|mint|sky|butter|peach|lilac|coral|aqua|sand)$/.test(n)?[.20,'#ffd9b0']:/^wy_(stone|dressed)/.test(n)?[.022,'#c9d2e6']:/^cd_wall/.test(n)?[.085,'#8fe6b4']:/^cd_(copper|coping)/.test(n)?[.06,'#a6e8c0']:null;
 // real stone is not flat paint (owner's photo, 2026-12-26): pits, tool marks and swellings that the lamps rake across, worked out from the place in the
@@ -82,7 +79,7 @@ function withoutSign(geo,local){const pos=geo.attributes.position,idx=geo.index,
   const g=geo.clone();g.setIndex(keep);return g;}
 export class FrontsKit{
   constructor(scene,{areaOf=null,nav=null}={}){this.group=new THREE.Group();this.group.name='fronts';this.group.userData.areaShared=true;scene.add(this.group);
-    this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.redo=new Set();this.wait=new Set();this.line=null;this.glow=new Map();this.k=0;
+    this.areaOf=areaOf;this.area=null;this.items={};this.models={};this.cam=null;this.dirty=true;this.redo=new Set();this.wait=new Set();this.flying=0;this.line=null;this.glow=new Map();this.k=0;
     for(const it of [...frontItems(),...beachItems(),...realStreetItems(),...downtownItems(),...roofItems(),...latveriaItems(),...castleItems(),...wayneItems(),...chapelItems(),...marchItems(),...riverRocks(),...venueItems(),...aptItems(),...airportItems(),...westgateItems(),...eastsideItems(),...trailItems(),...courtsItems(),...alderItems(),...modItems(),...pressItems(),...stadiumItems(),...festItems(),...universityItems(),...portItems(),...lakeItems(),...fortItems(),...oceanItems(),...gothamItems(),...bayRocks(),...hillsItems(),...aroundItems(),...lakeRocks(),...apronView(2700,2000)]){if(!FRONTS_GLB[it.id])continue;(this.items[it.id]||(this.items[it.id]=[])).push(it);
       if(nav&&it.gate){const c=Math.cos(it.yaw),sn=Math.sin(it.yaw);for(const [lx,lz,hw,hd] of GATE_BLOCKS){nav.turned(it.x+lx*c+lz*sn,it.z-lx*sn+lz*c,hw,hd,it.yaw);}}
       if(nav&&it.obb)blockTurned(nav,it);
@@ -90,15 +87,20 @@ export class FrontsKit{
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null,imp:null};
     this.M=new THREE.Matrix4();this.E=new THREE.Euler();this.T2=new THREE.Matrix4();this.R2=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3();this.O=new THREE.Matrix4();this.T=new THREE.Matrix4();}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
-  view(x,z){rsNear(x,z);if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>5){this.cam=[x,z];this.moved=true;}}
+  view(x,z){rsNear(x,z);const c=this.cam;if(!c||this.sunN!==sunStamp()||!this.sunAt||Math.hypot(x-this.sunAt[0],z-this.sunAt[1])>5){this.sunN=sunStamp();this.sunAt=[x,z];this.moved=true;}
+    if(!c||Math.hypot(x-c[0],z-c[1])>1){this.cam=[x,z];this.ring();}}
+  // he has moved a metre: which pieces came into the circle or went out of it? Only their kinds are gone over again
+  // room[id]: how far the nearest of them is from the circle; until he has gone that far none can have come in, and they aren't looked at (8,500 pieces on every metre; one() starts it again when any of them moved)
+  ring(){const [x,z]=this.cam,R=this.room||(this.room={}),w=this.rung,went=w?Math.hypot(x-w[0],z-w[1]):Infinity;this.rung=[x,z];for(const id in this.items){if((R[id]=(R[id]||0)-went)>0)continue;const g=FRONTS_GLB[id],r=foot(id);let ch=false,rm=Infinity;for(const it of this.items[id]){const a=it.x-x,b=it.z-z,q=CIRCLE+2+r*(it.s||1)*Math.max(1,Math.abs(it.sx||1));if(!it.in&&a*a+b*b>q*q){const e=Math.sqrt(a*a+b*b)-q;if(e<rm)rm=e;continue;}rm=0;const was=!!it.in;if(inside(it,g,x,z)!==was)ch=true;}R[id]=rm;if(ch)this.redo.add(id);}}
   setArea(a){{this.area=a;this.dirty=true;this.drop();}}
   // models that stand nowhere in the area he is in now leave memory (owner's tablet, 2026-12-24: every area he had walked through stayed loaded); they load again when he goes back
-  drop(){const u=(id,k)=>FRONTS_GLB[id][k==='near'?'url':k==='imp'?'imp':'lod'],here=it=>it.area?isDrawn(it.area):it.always?this.area!=='latveria':!this.areaOf||isDrawn(this.areaOf(it.x,it.z));if(!this.area)return;
+  drop(){const here=it=>it.area?isDrawn(it.area):it.always?!APART.has(this.area):!this.areaOf||isDrawn(this.areaOf(it.x,it.z));if(!this.area)return;
     for(const [id,list] of Object.entries(this.items)){const d=this.models[id];if(!d.near&&!d.far&&!d.imp||list.some(here))continue;
-      for(const k of ['near','far','imp']){if(!d[k])continue;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}d[k]=null;d[k+'P']=null;for(const e of d[k+'W']||[])e.release();d[k+'W']=null;unloadParts(u(id,k));this.dropped=(this.dropped||0)+1;}
-      d.nearOk=d.impOk=d.farOk=false;d.nearT=d.farT=d.impT=0;}}
-  build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;const photo=kind==='imp'&&!gl.tiny;const cap=this.items[id].length;
-    d[kind+'P']=loadParts(kind==='near'?gl.url:kind==='imp'?gl.imp:gl.lod).then(parts=>{if(kind!=='imp'||!photo){parts=parts.map(p=>{const w=wall(p.mat);return w===p.mat?p:{...p,mat:w};});const W=wallPhotos(parts);for(const e of W)e.acquire();d[kind+'W']=W;}d[kind]=parts.map(p=>{if(/^es_/.test(id)&&!GROUND[id]&&p.mat.name==='cart_cream')p.mat.name='es_curtain_blind';const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};if(/^nt_/.test(id)&&STONE[n]&&p.mat.map)p={...p,mat:ownStone(p.mat)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);if(kind==='near')rough(p.mat);
+      for(const k of ['near','far','imp'])this.free(id,k);}}
+  free(id,k){const d=this.models[id],g=FRONTS_GLB[id];d[k+'Ok']=false;d[k+'T']=0;if(!d[k])return;for(const m of d[k])for(const x of [m,m.userData.alt])if(x){x.count=0;x.visible=false;x.removeFromParent();x.dispose();}
+    d[k]=null;d['all'+k]=null;d[k+'P']=null;for(const e of d[k+'W']||[])e.release();d[k+'W']=null;unloadParts(k==='near'?g.url:k==='imp'?g.imp:g.lod);this.dropped=(this.dropped||0)+1;}
+  build(id,kind){const d=this.models[id],gl=FRONTS_GLB[id];if(!d||!gl||d[kind+'P']||kind==='imp'&&!gl.imp)return;this.flying++;const photo=kind==='imp'&&!gl.tiny;const cap=this.items[id].length;
+    d[kind+'P']=(kind==='near'?full(()=>nearest(this.items[id].filter(it=>it.in),gl),()=>loadParts(gl.url)):loadParts(kind==='imp'?gl.imp:gl.lod)).then(parts=>{if(!parts){d.nearP=null;this.redo.add(id);return;}if(kind!=='imp'||!photo){parts=parts.map(p=>{const w=wall(p.mat);return w===p.mat?p:{...p,mat:w};});const W=wallPhotos(parts);for(const e of W)e.acquire();d[kind+'W']=W;}d[kind]=parts.map(p=>{if(/^es_/.test(id)&&!NO_CURTAIN.has(id)&&p.mat.name==='cart_cream')p.mat.name='es_curtain_blind';const n=p.mat.name;if(ROOM_GLASS[n]!=null&&!photo)p={...p,mat:roomGlass(n)};if(/^nt_/.test(id)&&STONE[n]&&p.mat.map)p={...p,mat:ownStone(p.mat)};const G=ROOM_GLASS[n]!=null&&!photo?null:GLOW[n]||(/^lat_far_/.test(n)?[0,1.5]:null),thin=/^(dune_blade|seaweed|shell)/.test(n);if(ROOM_GLASS[n]==null)weather(p.mat);if(TONE[n]&&!p.mat.userData.tone){p.mat.userData.tone=1;p.mat.color.multiply(new THREE.Color(TONE[n]));}if(/^(rs|ct)_/.test(id)&&!GLOW[n])rsLight(p.mat);if(kind==='near')rough(p.mat);
         if(G&&!this.glow.has(p.mat)){this.glow.set(p.mat,G);this.night(this.k);}
         {const w=WASH(n);if(w&&!this.glow.has(p.mat)){p.mat.emissive=new THREE.Color(w[1]);if(p.mat.map)p.mat.emissiveMap=p.mat.map;else p.mat.emissive.multiply(p.mat.color);p.mat.needsUpdate=true;this.glow.set(p.mat,[0,w[0]]);this.night(this.k);}}
         if(n==='rs_glass'){p.mat.transparent=true;p.mat.opacity=.2;p.mat.depthWrite=false;p.mat.envMapIntensity=1.6;}if(n==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.28;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}if(n==='hill_curtain')p.mat.envMapIntensity=.3;   // a curtain hangs in a room, not under the open sky; and clear glass shows what is behind it, not a sheet of blue
@@ -110,7 +112,7 @@ export class FrontsKit{
         if(SIGN_MATS.has(n)&&this.items[id].some(it=>it.noSign)){const a=new THREE.InstancedMesh(withoutSign(p.geo,p.local),p.mat,cap);a.count=0;a.castShadow=m.castShadow;a.receiveShadow=true;a.frustumCulled=false;
           a.userData.local=p.local;a.name=m.name+'-nosign';this.group.add(a);m.userData.alt=a;}
         return m;});this.redo.add(id);})
-      .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);});}
+      .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);}).finally(()=>{this.flying--;});}
   // a piece that hasn't moved keeps its place worked out (all of the city's, again on every change, was a good part of a picture; 2026-12-27)
   matrixOf(id,it){const k=it._fk;if(k&&k.id===id&&k.x===it.x&&k.y===it.y&&k.z===it.z&&k.yaw===it.yaw&&k.s===it.s&&k.sx===it.sx&&k.lift===it.lift&&k.pitch===it.pitch&&k.roll===it.roll)return k.M;
     const M=this.matrixNew(id,it);if(it.q)return M;const n=k||(it._fk={M:new THREE.Matrix4()});n.id=id;n.x=it.x;n.y=it.y;n.z=it.z;n.yaw=it.yaw;n.s=it.s;n.sx=it.sx;n.lift=it.lift;n.pitch=it.pitch;n.roll=it.roll;n.v=(n.v||0)+1;return n.M.copy(M);}
@@ -119,6 +121,8 @@ export class FrontsKit{
     if(it.pivot)this.M.multiply(this.T2.makeTranslation(it.pivot[0],it.pivot[1],it.pivot[2])).multiply(this.R2.makeRotationZ(it.lift||0));
     return this.M.multiply(this.O);}
   // everything asked for round him is loaded and on screen (the loading screen waits on it: he used to land in an empty field, 2026-12-23)
+  // is anything still being fetched, made or gone over?
+  busy(){return this.dirty||this.moved||!!this.line||this.redo.size>0||this.wait.size>0||this.flying>0;}
   async settled(x,z){this.cam=[x,z];this.dirty=true;this.update();let n=-1;const t0=performance.now();const L=()=>Object.values(this.models).flatMap(d=>[d.nearP,d.farP,d.impP]).filter(Boolean);
     while(L().length!==n){n=L().length;await Promise.all(L());this.update();}
     // and past its shader build: only what will be seen from here is waited for (a piece nobody sees is never sent to the graphics chip, so it never said it was ready, and every trip
@@ -140,14 +144,14 @@ export class FrontsKit{
   touch(L){for(const it of L)if(it)this.redo.add(it.id);}
   // whose ground a piece stands on: asked once, it stays where it was put
   whose(it){const k=it._own;if(k&&k.x===it.x&&k.z===it.z)return k.a;const a=this.areaOf(it.x,it.z);it._own={x:it.x,z:it.z,a};return a;}
-  one(id){const cam=this.cam,list=this.items[id],d=this.models[id],R=GROUND[id]||NEAR;{
-      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||isDrawn(it.area):it.always?this.area!=='latveria'&&Math.hypot(it.x-(cam?cam[0]:0),it.z-(cam?cam[1]:0))<340:!this.areaOf||!this.area||isDrawn(this.whose(it)));const dc=it=>cam?Math.hypot(it.x-cam[0],it.z-cam[1]):0,hasImp=!!FRONTS_GLB[id].imp,IM=hasImp?third(id):0,isImp=it=>hasImp&&dc(it)>IM;if(vis.some(it=>!isImp(it)))this.build(id,'far');if(vis.some(isImp))this.build(id,'imp');
-      const isNear=it=>cam&&Math.hypot(it.x-cam[0],it.z-cam[1])<R,near=vis.filter(isNear);if(near.length)this.build(id,'near');
-      const fm=FAR_MAX[id],inFar=it=>!fm||!cam||Math.hypot(it.x-cam[0],it.z-cam[1])<fm;
-      const ok=this.isOk(id,d,'near'),io=this.isOk(id,d,'imp'),fo=this.isOk(id,d,'far');/* a house comes up whole: each piece used to show as its own shader was done, windows in the air with no walls (2026-12-27) */const rest=(ok?vis.filter(it=>!isNear(it)):vis).filter(inFar),sets={near:ok?near:[],far:!fo?[]:hasImp?rest.filter(it=>!isImp(it)||!io):rest,imp:hasImp?rest.filter(it=>isImp(it)||!fo):[]};
-      for(const kind of ['near','far','imp']){const ms=d[kind];if(!ms)continue;const L=sets[kind];
+  one(id){if(this.room)this.room[id]=0;const cam=this.cam,list=this.items[id],d=this.models[id],g=FRONTS_GLB[id],sk=SIMPLE(id);{
+      const vis=list.filter(it=>it.hidden?false:it.area?!this.area||isDrawn(it.area):it.always?!APART.has(this.area):!this.areaOf||!this.area||isDrawn(this.whose(it)));if(vis.length)this.build(id,sk);
+      const near=cam?vis.filter(it=>inside(it,g,cam[0],cam[1])):[];if(near.length){stay(d);this.build(id,'near');}else if(d.near)leave(d,()=>{this.free(id,'near');this.redo.add(id);});
+      /* a house comes up whole: each piece used to show as its own shader was done, windows in the air with no walls (2026-12-27) */const ok=this.isOk(id,d,'near'),so=this.isOk(id,d,sk);for(const it of vis)waited(it,it.in,ok,'front',id);
+      const sets={near:ok?near:[],far:[],imp:[]};if(so)sets[sk]=ok?vis.filter(it=>!it.in):vis;
+      for(const kind of ['near','far','imp']){const ms=d[kind];if(!ms)continue;const L=sunFirst(sets[kind],FRONTS_GLB[id].size,d['all'+kind]||(d['all'+kind]=ms.flatMap(m=>m.userData.alt?[m,m.userData.alt]:[m])));
         for(const m0 of ms){const A=m0.userData.alt;for(const [m,Lm] of A?[[m0,L.filter(it=>!it.noSign)],[A,L.filter(it=>it.noSign)]]:[[m0,L]]){
-          m.count=Lm.length;m.visible=Lm.length>0;if(!Lm.length)continue;
+          m.count=Lm.length;m.visible=Lm.length>0;if(A&&m.userData.casts){let n=0;for(let i=0;i<m.userData.casts;i++)if(m===A?L[i].noSign:!L[i].noSign)n++;m.userData.casts=n;}if(!Lm.length)continue;
           // the same pieces in the same places as last time: nothing is written or sent to the graphics chip again
           {const W=m.userData.was||(m.userData.was=[]);let same=W.length===Lm.length*3;for(let i=0;i<Lm.length;i++){const it=Lm[i];this.matrixOf(id,it);const v=it.q?NaN:it._fk.v,o=i*3;if(W[o]!==it||W[o+1]!==v||W[o+2]!==it.tint){same=false;W[o]=it;W[o+1]=v;W[o+2]=it.tint;}}W.length=Lm.length*3;if(same)continue;}
           Lm.forEach((it,i)=>m.setMatrixAt(i,this.T.copy(this.matrixOf(id,it)).multiply(m.userData.local)));m.instanceMatrix.needsUpdate=true;

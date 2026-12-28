@@ -2,7 +2,7 @@
 // built rigged bodies, sized by life stage), the Life panel and its top-bar button, the social menu's relationship path and
 // raising kids, Batman patrols with crime markers in the city, the lab with S.T.E.P.H.A.N.I.E., jail, and the car.
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
-import * as Things from './things.js';
+import {HIM} from './centre.js';import * as Things from './things.js';
 import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
 import {NEW_CARS} from './carSwitch.js';import {AREAS} from './areas.js';import {repairCost} from './crashCore.js';import {SHOPS as MODSHOPS,BAY,spot as shopSpot} from './modPlan.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
@@ -226,7 +226,7 @@ export class LifePlay {
   floorOf(m) { const h = this.homes[m.home]; if (!h || !h.floors) return 0; if (m.fl != null) return Math.min(m.fl, h.floors.length - 1); return m.fl = APTS[m.home] ? 1 : h.live ? [...m.id].reduce((a, c) => a + c.charCodeAt(0), 0) % Math.min(3, h.floors.length) : 0; }
   // their body for this frame, posed by their home life (homeLife.js through main.js)
   poseMember(m, q, dt) { const p = this.sim.person(m.id), st = STAGES.find((x) => x.id === (p || {}).stage) || STAGES[4]; m.lab.position.y = 2.1 * st.scale + .15; if (!m.body) return;
-    m.body.group.scale.setScalar(st.scale); m.body.setLook({ head: HEAD[(p || {}).stage] || 1, belly: this.sim.bump(m.id) }); m.body.lod(this.camera.position.distanceTo(m.fig.position)); m.body.setPose(withAct(m.fig, q), dt); }
+    m.body.group.scale.setScalar(st.scale); m.body.setLook({ head: HEAD[(p || {}).stage] || 1, belly: this.sim.bump(m.id) }); m.body.lod(HIM.distanceTo(m.fig.position)); m.body.setPose(withAct(m.fig, q), dt); }
   // Where each one is: inside their house, or (school-age kids of Dion's, daytime, while he's in the suburbs) the front yard.
   updateFamily(dt) {
     this.syncT = (this.syncT || 0) - dt; if (this.syncT <= 0) { this.syncT = 1; this.syncHousehold(); }
@@ -253,7 +253,7 @@ export class LifePlay {
       if (!m.inside) holdDock(m);
       m.y = m.inside ? hY : this.groundY(m.x, m.z);
       m.fig.position.set(m.x, m.y, m.z); m.fig.rotation.y = m.yaw;
-      if (m.body) { m.body.group.scale.setScalar(st.scale); m.lab.position.y = 2.1 * st.scale + .15; m.body.setLook({ head: HEAD[p.stage] || 1, belly: s.bump(m.id) }); m.body.lod(this.camera.position.distanceTo(m.fig.position)); m.body.setPose({ moving: !!(m.path && m.path.length), speed: m.speed, talk: near }, dt); }
+      if (m.body) { m.body.group.scale.setScalar(st.scale); m.lab.position.y = 2.1 * st.scale + .15; m.body.setLook({ head: HEAD[p.stage] || 1, belly: s.bump(m.id) }); m.body.lod(HIM.distanceTo(m.fig.position)); m.body.setPose({ moving: !!(m.path && m.path.length), speed: m.speed, talk: near }, dt); }
     }
   }
   // for main.js pickWalker: tappable like the city's residents (k 'actor' opens the same menu: Social, lines, Goodbye)
@@ -296,7 +296,7 @@ export class LifePlay {
     for (const m of this.crimeMarks) { m.col.material.opacity = .2 + .12 * Math.sin(t * 4 + m.id); m.col.material.color.setHex(Math.sin(t * 6) > 0 ? 0xff2a2a : 0x2a5aff); }
     if (!this.markG.visible || this.busyCrime) return;
     const m = this.crimeMarks.find((q) => Math.hypot(q.x - this.P.x, q.z - this.P.z) < 3.2); if (!m) return;
-    this.busyCrime = true;
+    this.busyCrime = true; this.act && this.act('angry', 1.6);
     this.fade(this.bat && this.bat.fig.visible ? '🦇 You and Batman move in…' : '🦇 Batman drops in from the rooftops…', 1800, () => { const r = this.sim.stopCrime(m.id); this.markG.remove(m.obj); this.crimeMarks = this.crimeMarks.filter((q) => q !== m); this.toast(r.text, 4200); this.busyCrime = false; });
   }
 

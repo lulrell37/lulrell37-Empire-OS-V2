@@ -1,0 +1,17 @@
+// THE ONE CIRCLE (owner, 2026-12-27: "There is one vircle. if its in the circle it loads if it isnt it doesnt. … That is the one and only rule. have anything out the circle at its simpler
+// version"; "the distance sgould be based on my vharcter and alaways moving wth my charcater"). It stands round his character, on foot, riding or driving, never the camera. Whatever has its
+// nearest edge inside is there in full detail; everything else is its simpler version, and the full one is out of memory. Nobody else has a distance of their own.
+// CIRCLE is the one number, in metres ("use 44 meter for now"). ?circle=30 tries another.
+import {Vector3} from 'three';
+const Q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
+export const CIRCLE=+Q.get('circle')||44;
+const BACK=1.5;   // something on the line stays as it is until it is this much further off, so it never flickers
+export const HIM=new Vector3();
+// edge: metres from him to the nearest edge of it. was: it is in full detail now
+export const inCircle=(edge,was)=>edge<CIRCLE+(was?BACK:0);
+// from (px,pz) to the nearest edge of a w by d footprint that stands at (x,z), turned by yaw; (ox,oz) = where its middle is from the point it stands on
+export function edgeOf(px,pz,x,z,yaw,w,d,ox=0,oz=0){const c=Math.cos(yaw||0),s=Math.sin(yaw||0),a=px-x,b=pz-z;return Math.hypot(Math.max(0,Math.abs(a*c-b*s-ox)-w/2),Math.max(0,Math.abs(a*s+b*c-oz)-d/2));}
+// a placed copy of a catalogue model: is it in the circle? Remembered on the copy itself (it.in)
+export function near(it,g,px,pz){const o=g.anchors&&g.anchors.origin,s=it.s||1,sx=s*(it.sx||1);return it.in=inCircle(edgeOf(px,pz,it.x,it.z,it.yaw,g.size[0]*Math.abs(sx),g.size[2]*s,o?-o[0]*sx:0,o?-o[2]*s:0),it.in);}
+// which of a model's lighter files is its simpler version: 'least' = the lightest it has, 'lod' = the first lighter one
+export const LEAST=Q.get('simple')!=='lod';

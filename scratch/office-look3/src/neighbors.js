@@ -1,7 +1,7 @@
 // The neighbours' houses (owner, 2026-12-21): every house in the Suburbs has a door he can knock on and a furnished home behind it
 // (neighborPlans.js: a floor plan per design), with the people who live there (neighborFolk.js) going about their day in it. One house exists
 // at a time: it is built when somebody lets him in and taken down once he has left, so eighteen homes cost nothing while he's outside.
-import * as THREE from 'three';import {lakeView} from './lakeside.js';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
+import {HIM} from './centre.js';import * as THREE from 'three';import {lakeView} from './lakeside.js';import {HomeLive} from './homeLive.js';import {surface} from './pbr.js';
 import {buildInterior,FILL} from './interior.js';import {place,forget} from './estateProps.js';import {scope,register} from './stream.js';
 import {neighborPlan} from './neighborPlans.js';import {household,isHome,hashKey} from './neighborFolk.js';
 import {lotKey,DESIGNS} from './houses.js';import {SimBody} from './simBody.js';import {lookSpec,STAGES} from './sim.js';
@@ -81,7 +81,7 @@ export class Neighbors{
       else if(e.path&&e.path.length){const t=e.path[0],dx=t[0]-e.x,dz=t[1]-e.z,d=Math.hypot(dx,dz);if(d<.12)e.path.shift();else{const s=Math.min(d,e.speed*dt);e.x+=dx/d*s;e.z+=dz/d*s;const w=Math.atan2(dx,dz);let q=((w-e.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;e.yaw+=q*Math.min(1,dt*9);}
         if(!e.path.length){const f=e.then;e.path=null;e.then=null;if(f)f();}}
       else if((e.wait-=dt)<=0)this.next(e);
-      e.y=O.home.floors[e.floor].y;if(!vis)continue;e.fig.position.set(e.x,e.y,e.z);e.fig.rotation.y=e.yaw;const b=e.body;if(!b)continue;b.group.scale.setScalar(e.scale);b.setLook({head:HEAD[e.stage]||1});b.lod(camera.position.distanceTo(e.fig.position));
+      e.y=O.home.floors[e.floor].y;if(!vis)continue;e.fig.position.set(e.x,e.y,e.z);e.fig.rotation.y=e.yaw;const b=e.body;if(!b)continue;b.group.scale.setScalar(e.scale);b.setLook({head:HEAD[e.stage]||1});b.lod(HIM.distanceTo(e.fig.position));
       const B=e.busy;b.setPose({moving:!!(e.path&&e.path.length),speed:e.speed,talk:near&&!B,sit:!!(B&&B.sit),act:B&&B.act||null,actN:B?B.n:0,gesture:null},dt);}}
   // for taps and the swinging doors
   pickables(){const O=this.open;return O?O.folk.filter(e=>e.fig.visible&&e.floor===O.home.viewFloor).map(e=>({k:'actor',p:e,x:e.x,z:e.z,y:e.y||0,r:.5,h:2*e.scale})):[];}

@@ -1,6 +1,6 @@
 // The pets you can see (rules: pets.js). At home they wander, sleep in their bed, eat, come and say hello, do what they have learned; on a walk they go beside
 // him on a lead through the city. One skeleton mover for all four-legged animals (dinoBody.js); breeds are models of their own (assets/models/creatures dog_*, cat_*).
-import * as THREE from 'three';
+import {HIM} from './centre.js';import * as THREE from 'three';
 import {instance} from './estateProps.js';
 import {CREATURE_GLB} from './creatureCatalog.js';
 import {DinoBody} from './dinoBody.js';
@@ -80,7 +80,7 @@ export class PetBody{
   hide(){if(this.body)this.body.fig.visible=false;this.seen=false;this.placed=null;if(this.bedG)this.bedG.visible=false;if(this.bowlG)this.bowlG.visible=false;}
   draw(dt,d,his,H){const W=this.W,P=W.h.P;this.y=H?H.floors[this.floor].y:W.h.groundY(this.x,this.z);if(this.mode==='sleep'&&W.bed(this).own)this.y+=.07;const vis=!H||this.floor===(H.viewFloor??H.floor??0);this.seen=vis&&!!this.body;if(!this.body)return;const g=this.body.fig,f=this.f,sc=petScale(this.d.breed,this.S,this.d.years);g.visible=vis;if(!vis)return;
     f.x=this.x;f.z=this.z;f.yaw=this.yaw;f.vx=Math.sin(this.yaw)*this.v;f.vz=Math.cos(this.yaw)*this.v;f.scale=sc;f.hold=this.pose;f.st=this.mode==='eat'&&!this.path?'graze':'pet';f.wag=this.dog?(this.mode==='sleep'?0:this.happy>0?1:d<3&&his?.55:.12):.1;if(this.roll){this.roll=Math.max(0,this.roll-dt);f.spin=(1-this.roll/1.9)*TAU;if(!this.roll)f.spin=0;}
-    g.position.set(this.x,this.y,this.z);g.rotation.set(0,this.yaw,0);g.scale.setScalar(sc);this.body.pose(f,dt,{});const cam=W.h.camera.position;this.body.lod(cam.distanceTo(g.position)*2.2);}
+    g.position.set(this.x,this.y,this.z);g.rotation.set(0,this.yaw,0);g.scale.setScalar(sc);this.body.pose(f,dt,{});const cam=HIM;this.body.lod(cam.distanceTo(g.position));}
 }
 export class PetWorld{
   // h: {scene, camera, homes, P, area(), groundY, cityNav, status, busy(), act(k,s), fill, loadGLB, hand(): his hand in the world or null, sim}

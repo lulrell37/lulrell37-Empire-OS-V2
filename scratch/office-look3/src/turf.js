@@ -3,7 +3,7 @@
 //   Blades   real blades round him wherever such ground shows, in every place that has it, swaying a little. No list of lawns: a small picture is taken
 //            straight down on the ground near him (what is grass, how high, what colour) and the blades stand where it says grass, so paths, beds, floors,
 //            parked cars and anything built later stay clear by themselves. The picture is retaken when he has walked a few metres; nothing per frame.
-import * as THREE from 'three';
+import {CIRCLE} from './centre.js';import * as THREE from 'three';
 const GL=`float tH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float tN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(tH(i),tH(i+vec2(1.,0.)),f.x),mix(tH(i+vec2(0.,1.)),tH(i+vec2(1.,1.)),f.x),f.y);}
 vec3 turf(vec3 c,vec2 p){float l=dot(c,vec3(.25,.6,.15)),n1=tN(p*.061),n2=tN(p*.37+9.),n3=tN(p*1.9+4.);c=mix(l*vec3(1.02,1.,.60),c,.55);
@@ -16,18 +16,21 @@ export function turf(m){m.userData.turf=true;const was=m.onBeforeCompile,key=m.c
 #endif`).replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=turf(diffuseColor.rgb,vWP.xz);');};
   m.customProgramCacheKey=()=>key.call(m)+'|turf';return m;}
 
-const W=36,RES=512;   // metres and dots of the picture
+const W=2*CIRCLE+32,RES=1704;   // metres and dots of the picture
 const PASS={vertexShader:'varying float vY;\n#include <common>\nvoid main(){vec4 w=modelMatrix*vec4(position,1.);vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'uniform vec3 uC;uniform float uB;varying float vY;void main(){gl_FragColor=vec4(vY-uB,uC);}'};
 export class Blades{
-  constructor(scene,renderer,{low=false}={}){this.scene=scene;this.r=renderer;this.R=low?10:14;this.G=.30;this.at=null;this.wait=0;this.cam=new THREE.OrthographicCamera(-W/2,W/2,W/2,-W/2,.01,9);this.cam.up.set(0,0,-1);
+  constructor(scene,renderer,{low=false}={}){this.scene=scene;this.r=renderer;this.R=CIRCLE;this.G=.30;this.at=null;this.wait=0;this.cam=new THREE.OrthographicCamera(-W/2,W/2,W/2,-W/2,.01,9);this.cam.up.set(0,0,-1);
     this.rt=new THREE.WebGLRenderTarget(RES,RES,{type:THREE.HalfFloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});this.rt.texture.name='grass-map';
     this.flat=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide,fog:false,toneMapped:false});this.flat.colorWrite=false;this.set=new THREE.Scene();this.set.matrixWorldAutoUpdate=false;this.mats=new Map();
     const V=[],T=[],I=[],n=13,H=(a,b)=>{const s=Math.sin(a*12.99+b*78.23)*43758.545;return s-Math.floor(s);};
     for(let k=0;k<n;k++){const a=H(k,1)*6.283,r=Math.sqrt((k+.5)/n)*.25,x=Math.cos(k*2.399)*r,z=Math.sin(k*2.399)*r,h=.05+.065*H(k,4),l=.015+.06*H(k,5),w=.0030+.0024*H(k,6),c=Math.cos(a),s=Math.sin(a),b=V.length/3;
       for(const [t,ww] of [[0,1],[.55,.8],[1,0]])for(const e of ww?[-1,1]:[0]){V.push(x+c*l*t*t-s*w*ww*e,h*t,z+s*l*t*t+c*w*ww*e);T.push(x+c*l*t*t,z+s*l*t*t);}I.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
     const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(V.map((_,i)=>i%3===1?1:0),3));g.setAttribute('mid',new THREE.Float32BufferAttribute(T,2));g.setIndex(I);
-    const N=Math.ceil(this.R/this.G),cells=[];for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){const d=Math.hypot(i,j)*this.G;if(d<this.R)cells.push([i,j,d]);}cells.sort((p,q)=>p[2]-q[2]);const A=new Int8Array(cells.length*4);cells.forEach((c,i)=>{A[i*4]=c[0];A[i*4+1]=c[1];});
-    g.setAttribute('cell',new THREE.InstancedBufferAttribute(A,4));g.instanceCount=cells.length;
+    const N=Math.ceil(this.R/this.G),cells=[];for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){const d=Math.hypot(i,j)*this.G;if(d<this.R)cells.push([i,j,d]);}cells.sort((p,q)=>p[2]-q[2]);// laid out in squares some 15 m wide, so the grass behind him is never sent to be drawn
+    const SQ=Math.ceil(this.R/3/this.G),squares=new Map();for(const c of cells){const k=Math.floor(c[0]/SQ)+','+Math.floor(c[1]/SQ);let L=squares.get(k);if(!L)squares.set(k,L=[]);L.push(c);}
+    const parts=[...squares.values()].map(L=>{const A=new Int16Array(L.length*4);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;L.forEach((c,i)=>{A[i*4]=c[0];A[i*4+1]=c[1];x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]+1);z0=Math.min(z0,c[1]);z1=Math.max(z1,c[1]+1);});
+      const p=new THREE.InstancedBufferGeometry();for(const k in g.attributes)p.setAttribute(k,g.attributes[k]);p.setIndex(g.index);p.setAttribute('cell',new THREE.InstancedBufferAttribute(A,4));p.instanceCount=L.length;
+      p.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.hypot(x1-x0,z1-z0)*this.G/2+2.5);p.userData.mid=[(x0+x1)/2*this.G,(z0+z1)/2*this.G];return p;});
     const U=this.U={uMap:{value:this.rt.texture},uC:{value:new THREE.Vector4()},uO:{value:new THREE.Vector2()},uP:{value:new THREE.Vector3()},uT:{value:0},uR:{value:this.R}};
     const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,side:THREE.DoubleSide,envMapIntensity:1});
     m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
@@ -37,12 +40,13 @@ vec4 gAt(vec2 p){vec2 u=(p-uC.xy)/uC.z+.5;return texture2D(uMap,vec2(u.x,1.-u.y)
 vec2 id=uO+cell.xy,sd=mod(id,911.);float h1=tH(sd+.5),h2=tH(sd.yx+37.5),h3=tH(sd+71.5);vec2 o=(id+vec2(h1,h2))*${this.G.toFixed(2)};
 float an=h3*6.2832,ca=cos(an),sa=sin(an);mat2 ro=mat2(ca,sa,-sa,ca);vec2 md=ro*mid+o,of=ro*(position.xz-mid);
 vec4 g=gAt(md);float ok=step(-90.,g.x);for(int i=0;i<4;i++){vec2 e=i==0?vec2(.09,0.):i==1?vec2(-.09,0.):i==2?vec2(0.,.09):vec2(0.,-.09);ok*=step(-90.,gAt(md+e).x);}
-float ds=distance(o,uP.xz),k=ok*(1.-smoothstep(uR*.55,uR*.98,ds))*(.62+.75*tN(o*.55+3.)*h2+.35*tN(o*.11));k*=step(.08,k);
-float wd=(1.+ds*.16)*step(.001,k);vec2 sw=vec2(sin(uT*1.6+o.x*.6+o.y*.4),cos(uT*1.3+o.y*.7))*.35*position.y*position.y*6.;
-vUp=clamp(position.y/.075,0.,1.);vG=turf(g.yzw,md)*(.88+.3*h1)*(1.+.16*smoothstep(uR*.3,uR*.95,ds));vec3 transformed=vec3(md.x+of.x*wd+sw.x,g.x*ok+uC.w+position.y*k-.004,md.y+of.y*wd+sw.y);if(ok<.5)transformed=vec3(uP.x,-500.,uP.z);`);
+float ds=distance(o,uP.xz),k=ok*(1.-smoothstep(uR-4.,uR-.3,ds))*(.62+.75*tN(o*.55+3.)*h2+.35*tN(o*.11));k*=step(.08,k);
+float wd=(1.+min(ds,14.)*.16)*step(.001,k);vec2 sw=vec2(sin(uT*1.6+o.x*.6+o.y*.4),cos(uT*1.3+o.y*.7))*.35*position.y*position.y*6.;
+vUp=clamp(position.y/.075,0.,1.);vG=turf(g.yzw,md)*(.88+.3*h1)*(1.+.16*smoothstep(4.,13.,ds));vec3 transformed=vec3(md.x+of.x*wd+sw.x,g.x*ok+uC.w+position.y*k-.004,md.y+of.y*wd+sw.y);if(ok<.5)transformed=vec3(uP.x,-500.,uP.z);`);
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vG;varying float vUp;').replace('#include <color_fragment>','diffuseColor.rgb=vG*mix(.85,1.85,vUp);').replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;');};
     m.customProgramCacheKey=()=>'blades';
-    const b=this.mesh=new THREE.Mesh(g,m);b.name='grass-blades';b.frustumCulled=false;b.receiveShadow=true;b.castShadow=false;b.matrixAutoUpdate=false;b.visible=false;b.userData.noMerge=true;b.userData.areaShared=true;b.raycast=()=>{};scene.add(b);}
+    const all=this.mesh=new THREE.Group();all.name='grass-blades';all.visible=false;all.matrixAutoUpdate=false;all.userData.noMerge=true;all.userData.areaShared=true;
+    for(const p of parts){const b=new THREE.Mesh(p,m);b.name='grass-square';b.receiveShadow=true;b.castShadow=false;b.matrixAutoUpdate=false;b.userData.noMerge=true;b.userData.areaShared=true;b.raycast=()=>{};all.add(b);}scene.add(all);}
   // one plain copy of each piece of grass near him, painted with its colour and height
   mat(m){let q=this.mats.get(m);if(!q){q=new THREE.ShaderMaterial({...PASS,uniforms:{uC:{value:new THREE.Color()},uB:{value:0}},side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});this.mats.set(m,q);}
     const c=m.userData.turfC;if(c)q.uniforms.uC.value.set(c).multiply(m.color);else q.uniforms.uC.value.setRGB(.10,.13,.045);return q;}
@@ -58,5 +62,6 @@ vUp=clamp(position.y/.075,0.,1.);vG=turf(g.yzw,md)*(.88+.3*h1)*(1.+.16*smoothste
   update(dt,on,x,y,z,hide=[]){this.wait-=dt;if(!on){this.mesh.visible=false;this.at=null;return;}
     const far=!this.at||Math.hypot(x-this.at[0],z-this.at[2])>W/2-this.R-.6||Math.abs(y-this.at[1])>.35;
     if(far&&this.wait<=0||this.wait<-20){this.wait=.25;this.at=[x,y,z];this.ok=this.look(x,y,z,hide);if(!this.ok)this.wait=1.5;}
-    this.mesh.visible=!!this.ok;if(!this.ok)return;const U=this.U;U.uT.value+=dt;U.uP.value.set(x,y,z);U.uO.value.set(Math.floor(x/this.G),Math.floor(z/this.G));}
+    this.mesh.visible=!!this.ok;if(!this.ok)return;const U=this.U;U.uT.value+=dt;U.uP.value.set(x,y,z);U.uO.value.set(Math.floor(x/this.G),Math.floor(z/this.G));
+    for(const b of this.mesh.children){const q=b.geometry.userData.mid;b.geometry.boundingSphere.center.set(U.uO.value.x*this.G+q[0],y,U.uO.value.y*this.G+q[1]);}}
 }

@@ -1,18 +1,18 @@
 // The downtown facade kit (tools/city/facade_kit2.py, Blender): real modelled facade bays (windows in deep reveals with frames, sashes and
 // sills, eyebrow ledges, balconies, cast-iron and stone shopfronts, curtain-wall mullions, cornices) in four styles: deco, brick, modern, glass.
-// Every tower's walls are the "skin" (windows.js): the same bays, photographed, on four quads a building, drawn at any distance. Within NEAR
-// metres the real pieces stand in for the skin's lower floors, one InstancedMesh per piece per material per building (so a building behind
-// the camera is culled whole): every edge chamfered on the floors by the street when he is close (FINE), plain blocks above and further off.
+// Every tower's walls are the "skin" (windows.js): the same bays, photographed, on four quads a building, drawn at any distance. Inside
+// the circle round him (centre.js) the real pieces, every edge chamfered, stand in for the skin's lower floors, one InstancedMesh per piece per material per building
+// (so a building behind the camera is culled whole); outside it the skin alone.
 import * as THREE from 'three';
 import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {share} from './matCache.js';
 import {Batch} from './util.js';
-import {behindFront} from './realStreet.js';
+import {behindFront} from './realStreet.js';import {edgeOf,inCircle} from './centre.js';import {leave,stay,waited} from './levels.js';
 import {shopOf,shopsOn,signAt,signGeo,signMat} from './shopSigns.js';
 import {LAYER,skin,setNear,roomPane,coatPane,shopPane,wallNo} from './windows.js';
 export const KIT_URL='assets/models/city/facade_kit2.glb';
-export const BAY=3.0,FLOOR=3.6,NEAR=60,HYST=10,OUT=.36,FINE=24,FINE_FLOORS=3;   // the kit's back (wall depth 0.3) stands 6 cm proud of the building's core
+export const BAY=3.0,FLOOR=3.6,OUT=.36;   // the kit's back (wall depth 0.3) stands 6 cm proud of the building's core
 export const KIT_FLOORS={glass:5,deco:8,brick:8,modern:8};   // modelled floors; above them the skin goes on in the same plane
 export const STYLES=['deco','brick','modern','glass'];
 // the bay designs per style: each building picks its own mix, so no two streets repeat one window (windows.js skin() does the same sum)
@@ -68,14 +68,14 @@ export function layout(job,fine=true){const out={},st=job.style,yaw=turn(job),se
     for(const [s,e,ang] of FACES(a0,b0,a1,b1)){if(ang===Math.PI)continue;   // the back wall faces the lot behind
       const L=Math.hypot(e[0]-s[0],e[1]-s[1]);if(L<2)continue;const dx=(e[0]-s[0])/L,dz=(e[1]-s[1])/L,nx=Math.sin(ang),nz=Math.cos(ang),[n,bw]=bays(L),sx=bw/BAY;
       const wn=wallNo(Math.sin(yaw+ang),Math.cos(yaw+ang))*64,at=t=>[s[0]+dx*t+nx*OUT,s[1]+dz*t+nz*OUT];
-      for(let f=f0;f<f1;f++){const y=f*FLOOR*sy,kind=f===0&&base?'shop':'bay',lo=fine&&f<FINE_FLOORS?'':'_lo';
+      for(let f=f0;f<f1;f++){const y=f*FLOOR*sy,kind=f===0&&base?'shop':'bay',lo=fine?'':'_lo';
         for(let i=0;i<n;i++){const [x,z]=at(.3+bw*(i+.5));if(kind==='shop'&&ang===0&&job.front&&x+bw/2>job.front[0]&&x-bw/2<job.front[1])continue;   // a modelled entrance stands here (fronts.js)
           add(pieceFor(st,kind,f,i,n,seed)+lo,M(x,y,z,ang,sx,sy),[i+wn,f,no]);}
         if(kind==='shop'){const gone=i=>{const [x]=at(.3+bw*(i+.5));return ang===0&&job.front&&x+bw/2>job.front[0]&&x-bw/2<job.front[1];},sp=pieceFor(st,'shop',0,0,n,seed);
           for(const r of shopsOn(n,wn,i=>!gone(i))){const d=r.a+(r.b-r.a>1?1:0),[x,z]=at(.3+bw*(d+.5)),k=shopOf(r.id,no),c=.3+bw*((r.a+r.b)/2+.5),[X,Z]=at(c);
             add(`${st}_door${lo}`,M(x,y,z,ang,1,sy),[d+wn,0,no]);if(!behindFront(...(q=>[q[0],1,q[1]])(job.xf(X,Z))))signs.push({m:M(X,y,Z,ang,1,sy),w:Math.min(3.1,(r.b-r.a+1)*bw-.5),k,v:(no*5+r.id)&3,at:signAt(st,sp)});}}
         for(const t of [0,L]){const [x,z]=at(t);add(`${st}_corner${lo}`,M(x,y,z,ang,1,sy));}}
-      if(!job.noTop){const y=nf*FLOOR*sy;for(let i=0;i<n;i++){const [x,z]=at(.3+bw*(i+.5));add(`${st}_cornice${fine&&nf<6?'':'_lo'}`,M(x,y,z,ang,sx,1));}}}});
+      if(!job.noTop){const y=nf*FLOOR*sy;for(let i=0;i<n;i++){const [x,z]=at(.3+bw*(i+.5));add(`${st}_cornice${fine?'':'_lo'}`,M(x,y,z,ang,sx,1));}}}});
   return out;}
 
 // Every tower's walls (skin), its core (casts the shadow, and is the dark behind the pieces) and the back of its parapet
@@ -107,14 +107,12 @@ export class FacadeKit{
   constructor(parent,jobs,{shadows=true,area='city'}={}){this.group=new THREE.Group();this.group.name='facade-kit';this.group.userData.areaFixed=area;parent.add(this.group);
     this.jobs=jobs;this.shadows=shadows;this.kit=null;this.built=new Map();this.cam=null;
     for(const j of jobs){let x=0,z=0,n=0;for(const [a0,b0,a1,b1] of j.tiers.slice(0,1)){for(const [px,pz] of [[a0,b0],[a1,b1]]){const w=j.xf(px,pz);x+=w[0];z+=w[1];n++;}}
-      j.cx=x/n;j.cz=z/n;const t=j.tiers[0];j.r=Math.hypot(t[2]-t[0],t[3]-t[1])/2;}
+      j.cx=x/n;j.cz=z/n;const t=j.tiers[0];j.w=t[2]-t[0];j.d=t[3]-t[1];j.yaw=turn(j);}
     this.ready=loadKit().then(k=>{this.kit=k;if(this.cam)this.update(...this.cam,true);}).catch(e=>{console.warn('facade kit',e&&e.message);});}
-  // one change a call: standing a building's pieces up takes a few milliseconds, and walking should never feel it
-  update(cx,cz,force){this.cam=[cx,cz];if(!this.kit)return;let best=null,bd=1e9;
-    for(const j of this.jobs){const d=Math.hypot(j.cx-cx,j.cz-cz)-j.r,on=this.built.get(j);if(on&&d>NEAR+HYST){this.drop(j);continue;}
-      const want=d<(on&&on.fine?FINE+6:FINE)?2:d<NEAR||on?1:0;if(!want||(on&&(on.fine?2:1)===want))continue;
-      if(force)this.build(j,want===2);else if(d<bd){bd=d;best=[j,want===2];}}
-    if(best)this.build(...best);}
+  // nearest to him first, for as long as a picture can spare (called every picture): standing a building's pieces up takes a few milliseconds
+  update(cx,cz,force){this.cam=[cx,cz];if(!this.kit)return;const L=[];
+    for(const j of this.jobs){const e=edgeOf(cx,cz,j.cx,j.cz,j.yaw,j.w,j.d),on=this.built.get(j),i=inCircle(e,!!on);waited(j,i,!!on,'facade',j.style);if(i){if(on)stay(j);else L.push([e,j]);}else if(on)leave(j,()=>this.drop(j));}
+    if(!L.length)return;L.sort((a,b)=>a[0]-b[0]);const t0=performance.now();for(const [,j] of L){this.build(j,true);if(!force&&performance.now()-t0>3)break;}}
   build(j,fine){const old=this.built.get(j);const g=new THREE.Group();g.name='kit-building';g.userData.areaFixed=this.group.userData.areaFixed;const L=layout(j,fine);
     for(const [piece,ms] of Object.entries(L)){const parts=this.kit[piece];if(!parts)continue;
       for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mat,ms.length);im.name=piece;im.castShadow=this.shadows&&!p.pane;im.receiveShadow=true;im.userData.areaFixed=g.userData.areaFixed;

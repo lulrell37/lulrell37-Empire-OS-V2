@@ -1,0 +1,9 @@
+// the same streets with another build, to compare what the light copies look like where they now take over: LOOK3_DIR=… node near-pics.mjs <tag> [first|second]   -> out/near/<tag>-<place>.png
+import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/near',{recursive:true});const W=ms=>new Promise(r=>setTimeout(r,ms)),tag=process.argv[2]||'now',half=process.argv[3]||'first';
+// name: [x, z, looking that way (yaw of the camera), how far behind him]
+const P={first:{tower:[25,14,0],east:[104,-20,0],west:[-40,10,1.57],park:[0,-100,3.14]},second:{suburbs:'suburbs',latveria:'latveria',gotham:'gothcity',beach:'beach'}}[half];
+const b=await launch({w:800,h:450,port:9625});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&full=1'))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');await W(2000);
+await b.ev(`document.querySelectorAll('body>*').forEach(e=>{if(!e.querySelector('canvas')&&e.tagName!=='CANVAS')e.style.visibility='hidden';});1`);
+for(const [n,v] of Object.entries(P)){const r=await b.ev(`(async()=>{const g=__game,W=ms=>new Promise(r=>setTimeout(r,ms)),v=${JSON.stringify(v)};if(typeof v==='string'){const A={suburbs:[64,142.6,3.14],latveria:null,gothcity:null,beach:null}[v];g.goArea(A?{mode:'city',x:A[0],z:A[1],yaw:A[2]}:v);for(let i=0;i<200&&(g.busy||g.area!==v);i++){g.step(.05);await W(60);}}else{g.P.x=v[0];g.P.z=v[1];g.P.path=null;g.cam.yaw=v[2];}
+ g.cam.pitch=.12;g.cam.dist=5;for(let i=0;i<60;i++){g.step(.05);await W(70);}g.render(.05,true);const q=g.renderer.info;g.render(.05,true);return JSON.stringify({area:g.area,at:[g.P.x|0,g.P.z|0],geos:q.memory.geometries,tex:q.memory.textures});})()`);console.log(n,r);await b.shot(`out/near/${tag}-${n}.png`);}
+console.log(b.errors.join('\n')||'no page errors');await b.close();process.exit(0);

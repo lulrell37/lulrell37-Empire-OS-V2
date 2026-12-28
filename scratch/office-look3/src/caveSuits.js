@@ -1,6 +1,6 @@
 // The suits in the Batcave: seven cases, each with the real suit its owner wears out on the roofs (gothamPlay.js W, hung by harness.js) on a black
 // dress form; and Batman himself at the computer in his. Built only once he is down there, near ones in full detail. What the cave has to say is here too.
-import * as THREE from 'three';
+import {HIM} from './centre.js';import * as THREE from 'three';
 import {Harness} from './harness.js';import {FAMILY,SCHEME,rank} from './gothamSim.js';import {ROGUES} from './gothamPlan.js';import {ownWear,ownOpts,ownAct} from './ownFit.js';
 const FORM=new THREE.MeshStandardMaterial({color:0x07080a,roughness:.82,metalness:0});
 const WHO={batman:'batman',selina:'selina',robin:'robin',batgirl:'batgirl',huntress:'huntress',nightwing:'nightwing',batwoman:'batwoman'};
@@ -24,7 +24,7 @@ export class CaveSuits{
           a.f.visible=true;a.f.position.set(q.s.x,0,q.s.z);a.home=a.yaw=a.f.rotation.y=q.s.yaw;a.said=0;a.up=0;if(a.p)Object.assign(a.p,{x:q.s.x,z:q.s.z,yaw:q.s.yaw});}}
       const a=q.id&&this.who[q.id];if(a){a.up+=dt;const dx=P.x-q.s.x,dz=P.z-q.s.z,d=Math.hypot(dx,dz),to=d<3.4?Math.atan2(dx,dz):a.home,k=Math.atan2(Math.sin(to-a.yaw),Math.cos(to-a.yaw));a.yaw+=k*Math.min(1,dt*3.5);if(!a.p)a.f.rotation.y=a.yaw;if(d<2.6&&!a.said&&h.say){a.said=1;h.say(`${a.name}: ${REST[q.id]}`);}}}
     this.first=1;}
-  step(dt,camera){this.start();this.family(dt);for(const e of this.list){if(!e.f.visible)continue;const b=e.f.userData.rigged;if(!b||!b.active)continue;if(e.mine){const C=h_(this),out=!!(C&&C.rec&&C.rec.own);if(out!==!!e.out){e.out=out;if(out)e.ha.off();else e.ha.wear(e.W.wear);}}if(e.id&&h_suits(this)){const out=this.h.suits.worn(e.id)&&e.id!=='batman';if(out!==!!e.out){e.out=out;if(out)e.ha.off();else e.ha.wear({...e.W.wear,r:null,l:null});}}if(e.suits)continue;if(e.own)b.setPose({moving:false,sit:false,speed:0},dt);const d=camera.position.distanceTo(e.f.getWorldPosition(this.v));if(b.lod)b.lod(d);
+  step(dt,camera){this.start();this.family(dt);for(const e of this.list){if(!e.f.visible)continue;const b=e.f.userData.rigged;if(!b||!b.active)continue;if(e.mine){const C=h_(this),out=!!(C&&C.rec&&C.rec.own);if(out!==!!e.out){e.out=out;if(out)e.ha.off();else e.ha.wear(e.W.wear);}}if(e.id&&h_suits(this)){const out=this.h.suits.worn(e.id)&&e.id!=='batman';if(out!==!!e.out){e.out=out;if(out)e.ha.off();else e.ha.wear({...e.W.wear,r:null,l:null});}}if(e.suits)continue;if(e.own)b.setPose({moving:false,sit:false,speed:0},dt);const d=HIM.distanceTo(e.f.getWorldPosition(this.v));if(b.lod)b.lod(d);
       if(e.form){if(b.active){this.form(e,b.active);if(!e.posed||e.posed!==b.active){b.setPose({moving:false,sit:false,speed:0},.4);e.posed=b.active;}}if((e.t-=dt)<=0){e.t=d<9?.03:.5;e.ha.after(0,0);}}
       else e.ha.after(dt,0);}}
 }
