@@ -91,3 +91,4 @@ M3 (newest): he does NOT download anything; a helper builds our own look-alike f
 - Then: slippers and the rest of CLOTHES.md, all 11 bodies both sexes, cards, credits.
 - Drive checklist is Doc 18xDvkGl_OZdj0iYlTyN3NJYZvO93oM5b8N-Fb3OGsi8 (older one trashed).
 - Later the same night: fifth lot cut (24 pieces: slippers, slides, moccasins, blazer, military coat, onesie, pinafore, slit gown...), previews in out/tlv look clean; the 20 packed pieces are named in simLook.js and credited (short_bodysuit is used only as t_unitard). Still to make: shoulder coat, cape, trouser suit, tie bikini, logo-band underwear, platform sandals/boots, strappy heels, two-tone oxfords, chunky sneakers, backwards cap, lanyard, nose plaster, ear stretchers, thigh strap.
+- 04:18 UTC: out/order.sh holds the line in my order (files in out/line-hold; it puts them back if it ends). Circle has no off switch: insides + area-mem must pass or the release waits.
