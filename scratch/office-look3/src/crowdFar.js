@@ -1,7 +1,7 @@
 // Everyone on the street as a real person at any distance (owner, 2026-12-25: "make them not block figures anymore"). Seventeen real bodies
 // made light (pack-crowd.mjs, about 5,000 triangles, one picture each). Their walk and their stand are baked ONCE into a small texture of
 // positions, so the whole crowd is one draw a body with no skeletons to move: cheaper than the few skinned ones, and nobody is a block.
-import * as THREE from 'three';
+import {past} from './reach.js';import * as THREE from 'three';
 import {RiggedBody,loadGLB} from './rigged.js';
 import {STREET,STREET_IDS,SUITS,COP,CREW,streetBody,streetTop,streetLow} from './streetCast.js';
 export const FAR_IDS=STREET_IDS;
@@ -42,7 +42,7 @@ export class CrowdFar{
     this.ready=true;return this;}
   begin(dt){this.t+=dt;for(const k in this.kinds)this.kinds[k].n=0;}
   // one person this frame: their matrix, whether they walk, and how far through their step they are
-  put(p,M,moving,dt){const k=this.kinds[p.far];if(!k)return;p.go=(p.go||0)+((moving?1:0)-(p.go||0))*Math.min(1,dt*6);if(p.st===undefined){p.st=h(p.i,4)%100/100;const c=new THREE.Color(streetTop(p));p.tc=[c.r,c.g,c.b];c.set(streetLow(p));p.lc=[c.r,c.g,c.b];}
+  put(p,M,moving,dt){const k=this.kinds[p.far];if(!k||past(M.elements[12],M.elements[14]))return;p.go=(p.go||0)+((moving?1:0)-(p.go||0))*Math.min(1,dt*6);if(p.st===undefined){p.st=h(p.i,4)%100/100;const c=new THREE.Color(streetTop(p));p.tc=[c.r,c.g,c.b];c.set(streetLow(p));p.lc=[c.r,c.g,c.b];}
     if(moving)p.st=(p.st+dt*p.speed/1.55)%1;const i=k.n++;k.im.setMatrixAt(i,M);k.go.setXYZW(i,p.st,(this.t/4+h(p.i,6)%100/100)%1,p.go,0);k.top.setXYZ(i,...p.tc);k.low.setXYZ(i,...p.lc);}
   end(){for(const id in this.kinds){const k=this.kinds[id];k.im.count=k.n;k.im.visible=k.n>0;if(k.n){k.im.instanceMatrix.needsUpdate=k.go.needsUpdate=k.top.needsUpdate=k.low.needsUpdate=true;}}}
 }

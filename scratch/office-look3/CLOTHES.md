@@ -28,4 +28,6 @@ Every piece shows for everyone (his order: all clothes in every category).
   [ ] baroque robe black/gold, white/gold [ ] baroque silk shirt [ ] baroque boxers and slides [ ] baroque swim shorts [ ] monogram tracksuit (top, trousers) [ ] monogram hoodie/tee [ ] monogram puffer [ ] chain-print silk shirt [ ] chain-print dress [ ] baroque mini dress [ ] monogram skirt set [ ] logo tee, each house [ ] logo-band underwear
 
 **Chains and necklaces** (owner, 2026-12-28; looked up on Pinterest Sims 4 CC boards, men and women; ours are built in `src/wearExtra.js` `NECK` / `COLLARS`, on the body that wears them): 51 pieces.
-  [x] made, checked on all 11 bodies x both sexes, over a shirt and on bare skin, no browser (`hangChain`: held at the nape, off the cloth's faces) [ ] seen on people in the game [ ] cards (thumbs)
+  [x] made, checked on all 11 bodies x both sexes, over a shirt and on bare skin, no browser (`hangChain`: held at the nape, off the cloth's faces) [x] seen with the game's own people code, all of them on an average body over a tee (2026-12-28; lanyard strap no longer sinks into the shirt, `layBand`) [ ] cards (thumbs)
+
+**Heels** (2026-12-28): 22 pairs. [x] seen with the game's own people code on the average woman, front / side / back: feet in the shoes, soles on the ground [x] numbers at small and big slider ends (women) [ ] men [ ] walking

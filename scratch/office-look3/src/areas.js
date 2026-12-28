@@ -76,8 +76,10 @@ export const isDrawn=a=>a==null||!DRAWN.size||DRAWN.has(a);
 export const boxDist=(id,x,z)=>{const [a,b,c,d]=AREAS[id].box;return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));};
 // cur: the one he was in keeps him until another is clearly nearer
 export function areaNear(x,z,cur=null){let best='city',D=1e9;for(const id of AREA_IDS){if(APART.has(id))continue;const d=boxDist(id,x,z);if(d<D){D=d;best=id;}}return cur&&!APART.has(cur)&&AREAS[cur]&&boxDist(cur,x,z)<D+30?cur:best;}
-// every place is drawn, near or far, as its simpler version; what stands inside the circle round him is in full (centre.js; owner, 2026-12-27: "have anything out the circle at its simpler version")
-export function areasRound(cur){return APART.has(cur)?[cur]:AREA_IDS.filter(id=>!APART.has(id));}
+// A place comes on, as its simpler version, when he is this near its edge, and goes off 50 m further out so it never flickers on the line (owner, 2026-12-28: "lets also add the 300 meter switch").
+// What stands inside the circle round him is in full (centre.js). ?places=NN tries another.
+export const PLACES=+(typeof location!=='undefined'&&new URLSearchParams(location.search).get('places'))||300,PLACES_OFF=PLACES+50;
+export function areasRound(cur,x,z){return APART.has(cur)?[cur]:AREA_IDS.filter(id=>!APART.has(id)&&(id===cur||boxDist(id,x,z)<(DRAWN.has(id)?PLACES_OFF:PLACES)));}
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[
   // the places built on the empty land (2026-12-27): without these no way was found to any of them

@@ -3,7 +3,7 @@
 // a right one are kept apart, so he can move one side alone. Big things (muscle, fat, age, ancestry) are made per sex as differences between whole sculpted bodies.
 // File: u32 length of the JSON, the JSON {T:[[key, points, offset, how far it may go, metres per step]…]}, then for each shape: u16 point numbers, i16 x y z.
 import {keepZones} from './slider-zones.mjs';import {readBin} from './src/humanMesh.js';import {chestShapes} from './chest-shape.mjs';import {assShapes} from './ass-shape.mjs';import {legShapes} from './leg-shape.mjs';import {jawShapes} from './jaw-shape.mjs';import fs from 'fs';import path from 'path';import zlib from 'zlib';
-const R=process.env.TARGETS||'/home/runner/workspace/.config/blender/4.2/extensions/user_default/mpfb/data/targets',OUT='assets/sim/shapes.bin';
+const R=process.env.TARGETS||'/home/runner/workspace/.config/blender/4.2/extensions/user_default/mpfb/data/targets',OUT=process.env.OUT||'assets/sim/shapes.bin';
 const read=f=>{const m=new Map();for(const l of zlib.gunzipSync(fs.readFileSync(f)).toString().split('\n')){if(!l||l[0]==='#')continue;const [i,x,y,z]=l.trim().split(/\s+/).map(Number);if(x||y||z)m.set(i,[x*.1,y*.1,z*.1]);}return m;};
 const sub=(a,b)=>{const o=new Map();for(const i of new Set([...a.keys(),...b.keys()])){const p=a.get(i)||[0,0,0],q=b.get(i)||[0,0,0],d=[0,1,2].map(k=>p[k]-q[k]);if(Math.hypot(...d)>2e-5)o.set(i,d);}return o;};
 let FB;const PAIR={decr:'incr',down:'up',in:'out',backward:'forward',compress:'uncompress',concave:'convex'},all=[];

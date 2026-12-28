@@ -4,7 +4,7 @@
 // in ONE call. The kits stay exactly as they are and keep writing to their InstancedMeshes; this file reads those (count, matrices,
 // colours, visible), copies them into one mesh per material and stops the originals from drawing themselves. Every copy is also
 // tested against the view on its own, so what is behind the camera costs nothing. ?merge=0 = off (each kit draws itself, as before).
-import * as THREE from 'three';
+import * as THREE from 'three';import {REACH,LIMIT} from './reach.js';
 
 const M=new THREE.Matrix4();
 const KEEP=25,PARTS=6;let now=1;   // seconds of play
@@ -99,14 +99,15 @@ export class Many extends THREE.Mesh{
   setTint(q,r,g,b){const d=this.data,o=q*16;d[o+3]=r;d[o+7]=g;d[o+11]=b;this._matricesTexture.needsUpdate=true;}
   // what this camera (or the sun's) can see
   // The same view and the same pieces as last time it was asked: the answer still stands (it was worked out twice for every picture, and again for every picture he stood still; 2026-12-27, the lag)
-  cull(cam){_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);{const e=_pm.elements,w=this.pm;let same=this.asked&&this.nr===Many.rooms.length;for(let i=0;i<16;i++)if(w[i]!==e[i]){w[i]=e[i];same=false;}if(same)return;this.asked=true;this.nr=Many.rooms.length;}
+  cull(cam){_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);{const e=_pm.elements,w=this.pm;const lx=LIMIT.on?LIMIT.x:1e9,lz=LIMIT.on?LIMIT.z:1e9;let same=this.asked&&this.nr===Many.rooms.length&&this.lx===lx&&this.lz===lz;this.lx=lx;this.lz=lz;for(let i=0;i<16;i++)if(w[i]!==e[i]){w[i]=e[i];same=false;}if(same)return;this.asked=true;this.nr=Many.rooms.length;}
     _f.setFromProjectionMatrix(_pm);const b=this.ball,P=_f.planes,E=cam.matrixWorld.elements,cx=E[12],cy=E[13],cz=E[14],K=cam.isPerspectiveCamera&&Many.speck?(Many.speck/cam.projectionMatrix.elements[5])**2:0,R=Many.rooms;let last=0;
     // the six sides of the view as plain numbers, left and right first (most of what is out is out to the side): 30,000 copies are asked on every picture he turns in (2026-12-27, the lag)
     for(let i=0;i<6;i++){const p=P[i],n=p.normal;_pl[i*4]=n.x;_pl[i*4+1]=n.y;_pl[i*4+2]=n.z;_pl[i*4+3]=p.constant;}
     const a0=_pl[0],a1=_pl[1],a2=_pl[2],a3=_pl[3],b0=_pl[4],b1=_pl[5],b2=_pl[6],b3=_pl[7],c0=_pl[8],c1=_pl[9],c2=_pl[10],c3=_pl[11],d0=_pl[12],d1=_pl[13],d2=_pl[14],d3=_pl[15],e0=_pl[16],e1=_pl[17],e2=_pl[18],e3=_pl[19],f0=_pl[20],f1=_pl[21],f2=_pl[22],f3=_pl[23];
-    const N=this.n,on=this.on,of=this.of,sh=this.shapes,out=this._multiDrawCounts,nR=K?R.length:0;
+    const N=this.n,on=this.on,of=this.of,sh=this.shapes,out=this._multiDrawCounts,nR=K?R.length:0,FAR=LIMIT.on&&!this.stays;
     for(let q=0,o=0;q<N;q++,o+=4){if(!on[q]){out[q]=0;continue;}const x=b[o],y=b[o+1],z=b[o+2],rr=b[o+3],r=-rr;
       if(a0*x+a1*y+a2*z+a3<r||b0*x+b1*y+b2*z+b3<r||c0*x+c1*y+c2*z+c3<r||d0*x+d1*y+d2*z+d3<r||e0*x+e1*y+e2*z+e3<r||f0*x+f1*y+f2*z+f3<r){out[q]=0;continue;}
+      if(FAR){const h=x-LIMIT.x,k=z-LIMIT.z,m=REACH+rr;if(h*h+k*k>m*m){out[q]=0;continue;}}   // past his 100 m (reach.js)
       const X=x-cx,Y=y-cy,Z=z-cz,D=X*X+Y*Y+Z*Z;if(rr*rr<D*K){out[q]=0;continue;}
       let c=sh[of[q]].ni;if(nR&&rr<3)for(let i=0;i<nR;i++){const I=R[i];if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}}
       out[q]=c;if(c)last=q+1;}
