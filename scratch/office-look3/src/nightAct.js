@@ -2,17 +2,21 @@
 // a song from the first line to the release. Performers wear full stage costumes and dance ordinary dances; nobody under 18 gets past the rope.
 // h: what main.js owns (see the hook there).
 import * as THREE from 'three';
-import {NightSim,TIPS,FEES,STEPS,verdict,worth} from './nightSim.js';
+import {LIVE} from './clubLive.js';import {NightSim,TIPS,FEES,STEPS,verdict,worth} from './nightSim.js';
 import {crownPlan} from './nightIn.js';import {Guests,seated} from './guests.js';import {beamMat,CLOCK} from './glowAct.js';import {clubOf} from './clubStaff.js';import {ClubFloor} from './clubFloor.js';
 const PI=Math.PI;
+// the switch off (clubLive.js): the same five every night, as before
+const D='clothes_elvs_halter_dress_mini';
+// who is on: [stage name, where (building's own metres), floor height there, costume]
+const CAST=[{n:'Solitaire',g:'f',x:-4,z:3.0,y:1.02,skin:'#5c3724',hair:'#120c09',c:'#d8ae4a'},{n:'Marquise',g:'f',x:-6.3,z:-4.4,y:1.02,skin:'#d9a273',hair:'#4a2413',c:'#b0184e'},{n:'Baguette',g:'f',x:-1.7,z:-4.4,y:1.02,skin:'#8a5a3a',hair:'#17100b',c:'#5b2bb0'},{n:'Cabochon',g:'f',x:15,z:4.1,y:.62,skin:'#b57a52',hair:'#1c120c',c:'#c9ced6'},{n:'Briolette',g:'f',x:4.9,z:1.6,y:.62,skin:'#e0ac7d',hair:'#5a1f14',c:'#0f8f86'}];
 const COL=[0xff2f8e,0x7a3cff,0xffb03a,0x2fb8ff];
 const DRINKS=[['Old Fashioned',18],['The Velvet Crown',24],['Ginger beer, no alcohol',8],['Sparkling water',6]],BOTTLES=[['Champagne, with sparklers',400],['Cognac, the old one',900],['Every bottle in the crown',2500]];
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
 export const NAMES=['Crown Heavy','Harbor Lights Out','East Avenue','Nobody Told Me','Gold on the Wall','Midnight Paper','Two Phones','Sunday Suit','Still Here','Ring Road'];
 export class NightAct{
-  constructor(h){this.h=h;this.t=0;this.bills=null;this.floor=new ClubFloor({...h,use:(it,k)=>this.use(it,k),seats:()=>this.seats(crownPlan(),x=>x,z=>z,0)});}
+  constructor(h){this.h=h;this.t=0;this.bills=null;this.old=[];this.floor=new ClubFloor({...h,use:(it,k)=>this.use(it,k),seats:()=>this.seats(crownPlan(),x=>x,z=>z,0)});}
   // who is on the stages right now (clubFloor.js)
-  get cast(){return this.floor.stage;}
+  get cast(){return LIVE.club?this.floor.stage:this.old;}
   isUp(){return clubOf(this.h.sim()).open(this.h.hour());}
   get sim(){return clubOf(this.h.sim()).night;}
   say(who,text,label='Step back'){this.h.dialog({who,text,options:[{label,end:true}]},()=>({text:''}));}
@@ -25,15 +29,17 @@ export class NightAct{
     const cp=new THREE.Mesh(new THREE.PlaneGeometry(28.6,14.1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:carpetMap(28.6/1.7,14.1/1.7),roughness:1}));cp.position.set(X(-4),y+.004,Z(.75));cp.receiveShadow=true;g.add(cp);
     // the room's guests: round the stages, at the bar, in the booths, a few on their feet by the tables. Two chairs at the big stage, one at the round one, a booth and the middle of the bar stay his
     const L=this.seats(plan,X,Z,y);this.crowd=new Guests(g,this.h.anims,L,9,'crownIn');
-    this.on={home,X,Z,y,g,cones,pool};this.floor.open(this.on,this.crowd);return dt=>this.show(dt);}
+    this.on={home,X,Z,y,g,cones,pool};if(LIVE.club)this.floor.open(this.on,this.crowd);else this.raise();return dt=>this.show(dt);}
   // the chairs that are taken on a night, the same every night
   seats(plan,X,Z,y){const own=[[-1.5,4.7],[-6.5,4.7],[-7.5,2.2],[6.7,3.6],[-15.8,-1.2],[-15.8,1.2]],f=plan.floors[0],L=seated(f.items,X,Z,y,{fill:.93,seed:17,act:'watch',keep:(x,z,t)=>z<-7||z>8.5||(t.key==='nlBooth'&&Math.abs(t.z-2.7)<.1)||own.some(q=>Math.hypot(q[0]-x,q[1]-z)<.7)});
     for(const [x,z,w] of [[-12.7,-3.75,PI],[-11.6,-5.4,-1.9],[-13.8,-5.4,1.9],[-13.75,6.8,1.9],[-12.4,7.4,PI],[1.0,5.6,-2.3],[1.5,6.4,-2.2],[-10.2,.6,1.4],[13.1,5.4,2.2],[-2.6,7.4,PI],[-5.0,7.6,PI]])L.push({x:X(x),y,z:Z(z),yaw:w,do:'stand'});return L;}
-  close(){this.floor.close();if(this.crowd)this.crowd.close();this.crowd=null;if(this.bills){this.bills.m.removeFromParent();this.bills=null;}this.on=null;}
+  close(){this.floor.close();for(const c of this.old)c.fig.removeFromParent();this.old=[];if(this.crowd)this.crowd.close();this.crowd=null;if(this.bills){this.bills.m.removeFromParent();this.bills=null;}this.on=null;}
+  raise(){const o=this.on,h=this.h;for(const p of CAST){const fig=h.makeFigure({shirt:p.c,pants:p.c,skin:p.skin,hair:p.hair,label:p.n});fig.userData.noMerge=true;if(fig.userData.label)fig.userData.label.visible=false;fig.position.set(o.X(p.x),o.y+p.y,o.Z(p.z));o.g.add(fig);
+      h.rig(fig,'crown-'+p.n,{gender:p.g,base:'resident3',skin:p.skin,hair:p.hair,body:{height:.99},clothes:{[D]:{color:p.c},clothes_dressupdoc_sandals1:{color:'#d8b765'}}});this.old.push({...p,name:p.n,fig});}}
   show(dt){const o=this.on;if(!o)return;this.t+=Math.min(dt,.1);const t=this.t,up=this.isUp();CLOCK.value=t;
     for(const m of o.cones){m.visible=up;m.rotation.x=.34*Math.sin(t*.55+m.userData.p);m.rotation.z=.42*Math.sin(t*.41+m.userData.p*2);}
     for(const m of o.pool){const i=m.userData.i,a=t*(.35+i*.07)+i*1.6;m.visible=up;m.position.x=o.X(i<2?-4+2.2*Math.sin(a):4.9+.7*Math.sin(a));m.position.z=o.Z(i<2?-.8+3*Math.cos(a*.8):1.6+.7*Math.cos(a*.9));m.material.opacity=.24+.10*Math.sin(t*4.2+i);}
-    this.floor.tick(dt);
+    if(LIVE.club)this.floor.tick(dt);else this.old.forEach((c,i)=>{c.fig.visible=up;if(!up)return;const far=Math.hypot(P.x-c.fig.position.x,P.z-c.fig.position.z)>26;const a=t*.16+i*2.1;c.fig.position.x=o.X(c.x+.5*Math.sin(a));c.fig.position.z=o.Z(c.z+.35*Math.cos(a*1.3));c.fig.rotation.y=.8*Math.sin(t*.23+i*1.9);if(!far)c.fig.userData.setPose({moving:false,emote:'dance'},dt);});
     if(this.crowd){this.crowd.up=up;this.crowd.tick(dt);}this.rain(dt);}
   // money in the air: paper that tumbles, slides sideways and settles
   rain(dt){const b=this.bills;if(!b)return;b.t+=dt;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();let live=0;
@@ -59,11 +65,11 @@ export class NightAct{
     if(key==='nlvanity')return this.say('A mirror with lights','Pins, powder, a needle and thread, three good-luck cards tucked in the frame. Knock before you come in.');
     if(key==='nlcost')return this.say('The costume rail','Sequins, feathers, tailcoats and capes, each with a name tag and a mended seam. Every one weighs more than it looks.');
     if(key==='nldesk'||key==='nlcount'){if(!mine)return this.say(key==='nldesk'?"Dion's desk":'The counting room',key==='nldesk'?'A ledger, closed. A gold pen on top of it. Not yours.':'Counters whirring, bands snapping. The guard clears his throat.');
-      const main=()=>[{label:`💰 Take the money home, ${usd(N.tally())}`,k:'take'},{label:'🚪 The price at the door',k:'fee'},{label:'Close the book',end:true}],text=()=>{const C=clubOf(s);return `${usd(N.tally())} in the safe. `+(C.s.shut?'The club is closed, so nobody is paying.':`The door is ${usd(N.s.fee)}, which brings about ${C.lines().heads} people a night with who you have on.`);};
+      const main=()=>[{label:`💰 Take the money home, ${usd(N.tally())}`,k:'take'},{label:'🚪 The price at the door',k:'fee'},{label:'Close the book',end:true}],text=()=>{const C=clubOf(s);return `${usd(N.tally())} in the safe. `+(C.s.shut?'The club is closed, so nobody is paying.':`The door is ${usd(N.s.fee)}, which brings about ${C.heads()} people ${LIVE.club?'with who you have on':'a night'}.`);};
       return h.dialog({who:'The Velvet Crown, the books',text:text(),options:main()},op=>{if(op.k==='take'){const n=N.collect();if(n)s.pay(me,n);h.life.save();return {text:n?`${usd(n)}, banded and counted twice.`:'The safe is empty. Give it a night.',opts:main()};}if(op.k==='fee')return {text:'What do they pay to get in?',opts:[...FEES.map(f=>({label:usd(f)+(f===N.s.fee?' · now':''),k:'f'+f})),{label:'Back',k:'b'}]};if(/^f\d/.test(op.k)){N.setFee(+op.k.slice(1));h.life.save();}return {text:text(),opts:main()};});}
     return this.label(it,key,s,me,N,mine);}
-  order(who,text,list,fill,act='drink'){const h=this.h,s=h.sim(),up=this.isUp(),free=list===DRINKS&&!!(s.stand&&s.stand.perks().free);if(!up)return this.say(who,'We open at seven. Water I can do.');const opts=()=>[...list.map(([n,c],i)=>({label:`${n} · ${free?'on the house':usd(c)}`,k:i})),{label:'Nothing, thanks',end:true}];
-    h.dialog({who,text,options:opts()},op=>{const [n,c0]=list[op.k],c=free?0:c0;if(c&&!s.spend(s.me,c))return {text:`That is ${usd(c)} and you have ${usd(s.cash(s.me))}.`,opts:opts()};clubOf(s).take(list===DRINKS?'drinks':'bottles',c*.5);h.life.fill(fill(c),'laugh');h.life.save();h.act(act,3);return {text:c>=400?`${n}. Sparklers, a parade, and everybody looking to see who it is.`:`${n}. Cold glass, heavy napkin.`,opts:opts()};});}
+  order(who,text,list,fill,act='drink'){const h=this.h,s=h.sim(),up=this.isUp(),free=LIVE.club&&list===DRINKS&&!!(s.stand&&s.stand.perks().free);if(!up)return this.say(who,'We open at seven. Water I can do.');const opts=()=>[...list.map(([n,c],i)=>({label:`${n} · ${free?'on the house':usd(c)}`,k:i})),{label:'Nothing, thanks',end:true}];
+    h.dialog({who,text,options:opts()},op=>{const [n,c0]=list[op.k],c=free?0:c0;if(c&&!s.spend(s.me,c))return {text:`That is ${usd(c)} and you have ${usd(s.cash(s.me))}.`,opts:opts()};if(LIVE.club)clubOf(s).take(list===DRINKS?'drinks':'bottles',c*.5);else this.sim.s.till+=Math.round(c*.5);h.life.fill(fill(c),'laugh');h.life.save();h.act(act,3);return {text:c>=400?`${n}. Sparklers, a parade, and everybody looking to see who it is.`:`${n}. Cold glass, heavy napkin.`,opts:opts()};});}
   // ---- Lyman Records
   label(it,key,s,me,N,mine){const h=this.h,bye=[{label:'Got it',end:true}],WHERE={words:'the keyboard in the writing room upstairs',beat:'the beat desk in Studio B',vocal:'the microphone in the booth',mix:'the big desk in Studio A',release:'the front desk'},DO={words:['lbwrite','✍️ Write the words','Four lines crossed out, one kept, and then it comes all at once.'],beat:['lbbeat','🥁 Build the beat','Joaquin le Chien leans over, moves one snare, nods.'],vocal:['lbmic','🎤 Cut the vocal','Red light on. Third take, eyes shut. That is the one.'],mix:['lbmix','🎚️ Mix it','Up a hair, down a hair, then you play it in the car park to be sure.']},g=N.song(me),nx=N.next(me);
     const line=()=>g?`“${g.name}” so far: ${STEPS.filter(k=>g[k]!=null).join(', ')}. Next: ${WHERE[N.next(me)]}.`:'Every song starts at the keyboard in the writing room upstairs.';

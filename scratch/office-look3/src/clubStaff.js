@@ -1,7 +1,7 @@
 // Who works at The Velvet Crown and what it earns (owner, 2026-12-27: "dion own the strip club, he should be able to see reenue, control who works ther and does what , cintrol workers outfits, kick
 // peopel out … Dancers can dance or walk the floor tending the crwod"). Rules only, no picture: clubFloor.js puts them in the room, bizTab.js is the page. Game money. Everybody on the list is
 // grown (21 and over), and nobody under eighteen can work here, be let in or ask for anything.
-import {NightSim,crowdFor,crownIsOpen} from './nightSim.js';import {WEAR,CLOTHS,cleanLook,cleanWear} from './simLook.js';
+import {LIVE} from './clubLive.js';import {NightSim,crowdFor,crownIsOpen} from './nightSim.js';import {WEAR,CLOTHS,cleanLook,cleanWear} from './simLook.js';
 const DAY=864e5,cl=(v,a,b)=>Math.min(b,Math.max(a,v)),h32=n=>{let x=Math.imul(n^0x9e3779b9,2654435761);x=Math.imul(x^x>>>15,2246822519);return (x^x>>>13)>>>0;},at=(a,n)=>a[n%a.length];
 export const OWNER='dion',ADULT=21,STAGE=5,WEEK=7,DONE=5;   // a dancer does five private dances a night, then she is finished
 // what each kind of worker can be put on; pay is for a night worked, nothing for a night off
@@ -28,8 +28,10 @@ export class ClubStaff{
   constructor(sim){this.sim=sim;this.on=new Set();}
   // ---- the save's corner: beside what nightSim.js keeps for the club
   get n(){const S=this.sim.s,n=S.night||(S.night={});if(!n.staff||!Array.isArray(n.staff.list))n.staff=this.fresh();return n;}
-  get s(){return this.n.staff;}
-  get night(){const n=this.n;if(!this._n||this._n.s!==n){this._n=new NightSim(n,()=>this.sim.now());this._n.book=this;}return this._n;}
+  get s(){const s=this.n.staff;if(!LIVE.club)s.shut=false;return s;}
+  // people on a night
+  heads(){return LIVE.club?this.lines().heads:Math.round(crowdFor(this.night.s.fee));}
+  get night(){const n=this.n;if(!this._n||this._n.s!==n){this._n=new NightSim(n,()=>this.sim.now());}this._n.book=LIVE.club?this:null;return this._n;}
   fresh(){const s={seq:0,list:[],shut:false,out:[],led:{},cut:30};for(const [name,role,g,age,skin,hair,hc,job] of START)s.list.push(this.make(s,{name,role,g,age,skin,hair,hc},job));return s;}
   make(s,c,job){const i=s.seq++,k=s.list.filter(q=>q.role===c.role).length;return {id:'c'+i,i:9300+i%90,name:c.name,role:c.role,g:c.g,age:Math.max(ADULT,Math.round(c.age)),skin:c.skin,hair:{id:c.hair,color:c.hc},job:job||ROLES[c.role].jobs[0],wear:decent(c.role==='dancer'?at(FIT.dancer,k):FIT[c.g][c.role],c.g),since:this.day()};}
   day(){return Math.floor(this.sim.now()/DAY);}
@@ -84,8 +86,8 @@ export class ClubStaff{
   take(k,n){n=Math.round(n);this.n.till=Math.max(0,(this.n.till||0)+n);this.log(k,n);if(n>0&&k!=='dances')this.tell(`${({tips:'💸 A tip on the stage',bottles:'🍾 Bottle service',drinks:'🍸 Drinks at the bar'})[k]||k}: $${n.toLocaleString('en-US')} for the house.`);}
   collect(who=this.sim.me){if(!this.mine(who))return this.no('The safe is not yours.');const n=this.night.collect();if(n)this.sim.pay(who,n);this.save('till');return {ok:n>0,n,text:n?`💵 $${n.toLocaleString('en-US')} out of the safe.`:'The safe is empty. Give it a night.'};}
   setFee(f){const ok=this.night.setFee(+f);this.save('fee');return ok?{ok,text:`$${f} at the door now.`}:this.no('Not a price on the list.');}
-  // ---- a private dance: grown people only, at a price both say yes to. k: one | two | low (they may say no to a low one)
-  ask(id,k,who=this.sim.me,{charm=0,roll=Math.random()}={}){const p=this.get(id),me=this.sim.person(who);if(!me||!grown(me))return this.no('Eighteen and over. No exceptions.');if(!p||p.role!=='dancer'||p.age<ADULT)return this.no('They do not do that.');if(p.job==='off'||this.sent(p)||this.s.shut)return this.no(`${p.name} is not working tonight.`);if((p.did||{}).day===this.day()&&p.did.n>=DONE)return this.no('“My feet are finished, love. Ask one of the others.”');const F1=this.sim.stand&&this.sim.stand.fame(who);if(F1&&F1.rep<-35)return this.no('“I read about you. No.”');const price=DANCE[k];if(!price)return this.no('Not a price on the list.');
+  // ---- a private dance (clubLive.js: off until the walk and the curtain have been seen working in the game): grown people only, at a price both say yes to. k: one | two | low (they may say no to a low one)
+  ask(id,k,who=this.sim.me,{charm=0,roll=Math.random()}={}){if(!LIVE.club)return this.no('The booth is closed tonight.');const p=this.get(id),me=this.sim.person(who);if(!me||!grown(me))return this.no('Eighteen and over. No exceptions.');if(!p||p.role!=='dancer'||p.age<ADULT)return this.no('They do not do that.');if(p.job==='off'||this.sent(p)||this.s.shut)return this.no(`${p.name} is not working tonight.`);if((p.did||{}).day===this.day()&&p.did.n>=DONE)return this.no('“My feet are finished, love. Ask one of the others.”');const F1=this.sim.stand&&this.sim.stand.fame(who);if(F1&&F1.rep<-35)return this.no('“I read about you. No.”');const price=DANCE[k];if(!price)return this.no('Not a price on the list.');
     if(k==='low'&&roll>.3+charm*.06)return {ok:false,again:true,text:`“That is sweet. It is $${DANCE.one}, love.”`};if(this.sim.cash(who)<price)return this.no(`That is $${price} and you have $${this.sim.cash(who).toLocaleString('en-US')}.`);return {ok:true,price,songs:k==='two'?2:1,text:k==='low'?'“For you, all right. Just this once.”':'“Follow me.”'};}
   // after the curtain opens again: the money moves, the house has its cut
   danced(id,price,who=this.sim.me){if(!this.sim.spend(who,price))return this.no('Your money is gone.');const cut=Math.round(price*this.s.cut/100);this.take('dances',cut);const p=this.get(id);if(p){p.made=(p.made||0)+price-cut;p.did={day:this.day(),n:((p.did||{}).day===this.day()?p.did.n:0)+1};this.tell(`💃 ${p.name}, a private dance: $${price}, $${cut} for the house.`);}this.save('dance');return {ok:true,cut,text:`$${price}. The house keeps $${cut}.`};}

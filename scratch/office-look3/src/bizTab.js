@@ -1,7 +1,7 @@
 // The Business, Career and Fame pages of the Life panel (owner, 2026-12-27: "i think we need a business and career tab in game … and add a fame tab like sims also"). Only draws and calls: the rules are
 // clubStaff.js (The Velvet Crown), standing.js (shops he opened, fame) and career.js on top of sim.js (jobs). Every name on screen is escaped.
 import {BIZ,FAME,DEEDS,TALENTS,QUIRKS} from './standing.js';import {CAREERS,hr,isAdult} from './sim.js';import {MAJORS,hasDegreeFor,DEGREE_PAY} from './degrees.js';
-import {clubOf,ROLES,JOBS,IN,OUT,CUTS,OWNER,STAGE,NOT_WORK,fits} from './clubStaff.js';import {FEES} from './nightSim.js';import {WEAR,CLOTHS,SLOTS} from './simLook.js';import {url} from './stream.js';
+import {clubOf,ROLES,JOBS,IN,OUT,CUTS,OWNER,STAGE,NOT_WORK,fits} from './clubStaff.js';import {FEES} from './nightSim.js';import {LIVE} from './clubLive.js';import {WEAR,CLOTHS,SLOTS} from './simLook.js';import {url} from './stream.js';
 import {next,task,daysOff,shiftWhen,callOff,offToday,SICK_MAX,ladder,ways,FORK,HOWS,howOf,setHow,pickWay,weekOf,FREE} from './career.js';import {DEED_WORD,PERKS} from './fameStreet.js';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),usd=n=>(n<0?'-$':'$')+Math.abs(Math.round(Number(n)||0)).toLocaleString('en-US');
 const b=(v,label,o={})=>`<button class="a${o.go?' go':''}${o.on?' on':''}" data-do="bz" data-v="${esc(v)}" ${o.off?'disabled':''}>${label}</button>`,row=(l,r)=>`<div class="row"><span>${l}</span><span class="r">${r}</span></div>`,note=t=>`<div class="note">${t}</div>`,meter=(v,c='#ffd24a')=>`<div class="meter"><i style="width:${Math.max(0,Math.min(100,Math.round(v)))}%;background:${c}"></i></div>`;
@@ -16,7 +16,9 @@ const st=ui=>ui.bz||(ui.bz={sec:'money',who:null,slot:'full',ask:null});
 // ---------------------------------------------------------------- Business
 export function bizView(ui){const s=ui.sim,A=s.stand,mine=A?A.mine():[];if(!owns(s))return `<div class="bz">${note('You do not own a business yet.')}</div>`;let out='';
   if(s.me===OWNER)out+=club(ui);out+=shops(ui,A,mine);return `<div class="bz">${out}</div>`;}
-function club(ui){const s=ui.sim,C=clubOf(s),q=st(ui),hour=ui.where().hour,open=C.open(hour),shut=C.s.shut,T=[['money','💵 Money'],['staff','👥 Staff'],['guests','🪩 In the club'],['hire','🤝 Hire']];
+// the switch off (clubLive.js): what the club has always had, and nothing that does nothing
+function plain(ui,C){const till=C.tally(),fee=C.night.s.fee,n=C.heads(),b0=C.open(ui.where().hour);return `<h3>👑 The Velvet Crown</h3>${row(b0?'🟢 Open now, until 4 AM':'🌙 Opens at 7 PM','')}<div class="tiles"><div class="tile"><span>In the safe</span><b>${usd(till)}</b></div><div class="tile"><span>A night brings in</span><b>${usd(Math.round(n*(fee+14)*.35))}</b></div><div class="tile"><span>People a night</span><b>${n}</b></div><div class="tile"><span>At the door</span><b>${usd(fee)}</b></div></div><div class="acts">${b('collect',`💰 Take the money home${till?' · '+usd(till):''}`,{go:till>0,off:!till})}</div><h4>The price at the door</h4><div>${FEES.map(f=>b('fee|'+f,usd(f),{on:f===fee})).join('')}</div>${note('A dear door means a smaller crowd. The safe holds three nights, so come by for it.')}`;}
+function club(ui){if(!LIVE.club)return plain(ui,clubOf(ui.sim));const s=ui.sim,C=clubOf(s),q=st(ui),hour=ui.where().hour,open=C.open(hour),shut=C.s.shut,T=[['money','💵 Money'],['staff','👥 Staff'],['guests','🪩 In the club'],['hire','🤝 Hire']];
   const V={money,staff,guests,hire,wear},head=`<h3>👑 The Velvet Crown</h3>${row(shut?'🔒 Closed until you open it again':open?'🟢 Open now, until 4 AM':'🌙 Opens at 7 PM',b('open|'+(shut?1:0),shut?'Open up':'Close the club',{go:shut}))}`;
   return head+`<div class="acts">${T.map(([k,n])=>b('sec|'+k,n,{on:q.sec===k||k==='staff'&&q.sec==='wear'})).join('')}</div>`+(V[q.sec]||money)(ui,C,q);}
 function money(ui,C){const a=C.books(1),w=C.books(7),till=C.tally(),B=C.bars(),top=Math.max(1,...B.map(x=>Math.abs(x.net))),D=['Su','Mo','Tu','We','Th','Fr','Sa'],fee=C.night.s.fee;
@@ -49,7 +51,7 @@ export const openOne=(s,mine=s.stand?s.stand.mine():[])=>mine.length>=5||!isAdul
 const top=ui=>{ui.draw();const e=ui.$&&ui.$.querySelector('.bd');if(e)e.scrollTop=0;};
 export function bizAct(ui,v){const s=ui.sim,[k,a,c,d]=String(v).split('|'),q=st(ui);
   if(k==='shop')return shopAct(ui,a,c,d);if(k==='tills')return ui.say(s.stand.collect());if(k==='how')return ui.say(setHow(s,a));if(k==='way'){const j=s.job();return j?ui.say(pickWay(s,CAREERS[j.career],a)):ui.draw();}if(k==='pick')return ui.say(s.stand.pick(a));if(k==='low')return ui.say(s.stand.low(a==='1'));if(k==='off'){return ui.say(callOff(s,CAREERS[(s.job()||{}).career],a));}
-  if(s.me!==OWNER)return ui.draw();const C=clubOf(s),was=q.ask;q.ask=null;
+  if(s.me!==OWNER)return ui.draw();const C=clubOf(s),was=q.ask;q.ask=null;if(!LIVE.club&&k!=='fee'&&k!=='collect')return ui.draw();
   switch(k){case 'sec':q.sec=a;q.all=0;return top(ui);case 'all':q.all=1;return ui.draw();case 'slot':q.slot=a;return ui.draw();case 'wear':q.sec='wear';q.who=a;{const p=C.get(a);q.slot=p&&p.wear.full?'full':'top';}return top(ui);
     case 'open':return ui.say(C.setOpen(a==='1'));case 'fee':return ui.say(C.setFee(a));case 'cut':return ui.say(C.setCut(a));case 'collect':return ui.say(C.collect());
     case 'job':{const p=C.get(a);if(p&&C.sent(p))C.back(a);return ui.say(C.assign(a,c));}case 'home':return ui.say(C.sendHome(a));case 'back':return ui.say(C.back(a));case 'hire':return ui.say(C.hire([a].join('')));
