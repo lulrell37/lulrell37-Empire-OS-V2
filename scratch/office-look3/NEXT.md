@@ -1,4 +1,6 @@
 # WHERE IT STANDS (2026-12-28, evening) — read this first
+- **LIVE 20:30 UTC Dec 28: version 20261228200243, js 272e3f944cdf4bde** (lag + body sliders + lanyard/shoes; his yes to the full list). Old live copy: out/rollback/live228-build, its pieces are still in the release. Publishing needs `PUBLISH_TMP=<dir on /tmp>`: the workspace disk quota is full. Everything below marked waiting for his yes on these is done.
+- Now: Gotham fight pictures, then second car.
 **Lag work, on his words: "lower my thing to 30 meters, lower the traffic all around, only draw thing sin the area im in. cut the waste".** NOT live, NOT pushed. Needs the live-vs-new list and his yes before publishing.
 - Standing things stop at 30 m (`REACH`, src/reach.js; was 100). Kerbs / lane paint / park paving stop at 100 m. Moving traffic halved (`SPACING`, src/traffic.js); parked cars unchanged.
 - A next place: made ready from 300 m as before, nothing of it drawn till 120 m (`SEEN`, src/areas.js), then only roads and ground.
