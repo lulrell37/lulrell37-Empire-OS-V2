@@ -42,7 +42,7 @@ export class TheftPlay{
   climb(c,fn,open=true){this.at(c,(R,s,H)=>{if(!R)return fn();this.ready(c);this.brd.move(R,s,R.b?onKeys(R,R.b,s,H):inKeys(R,s,{H,open:R.door(s)?R.door(s).k<.5:open}),{then:()=>this.seated(c,R,fn)});});}
   // sat in it with his hands on the wheel, until the car that is about to be his is there to be drawn (a moment at most)
   seated(c,R,fn){const m=this.ready(c),t0=performance.now(),B=this.brd;let n=0;const done=()=>{const ok=fn();if(B.cur&&B.cur.R===R){if(ok===false)this.quit(R,B.side(R,1)||1,true);else B.end();}},go=()=>{if(m.userData.ready||performance.now()-t0>2500||++n>50)return done();this.h.later(()=>{if(B.cur&&B.cur.R===R)go();},60);};if(m.userData.ready)return done();B.move(R,1,this.wait(R),{chain:true,cut:()=>{}});go();}
-  wait(R){if(R.b)return this.stay();const k=sitKeys(R);delete k.from;return k;}
+  wait(R){if(R.b)return this.stay();const k=sitKeys(R);delete k.from;k.max=6;return k;}
   ready(c){return this.h.drive().fetch(CARS[twin(c.type)]?twin(c.type):c.type,this.colour(c));}
   // he gave it up, or was pulled away from it, with the door standing open or himself in the seat
   quit(R,s,inside){const B=this.brd;if(!R||!B.cur||B.cur.R!==R)return;if(inside)B.move(R,s,R.b?offKeys(R,R.b,s,.95):outKeys(R,s,{H:.95,close:false}));else B.end();}
@@ -62,7 +62,7 @@ export class TheftPlay{
   inside(c,hurt,runs,R=null,sd=1,H=.95){const s=this.secOf(c),B=this.brd,dials=done=>this.play(new Dials(s.hard),'Turn both to where they glow, then hold',['a|◀','d|▶','h|Start','l|◀','r|▶'],done);
     if(!R){if(runs)return this.away(c,hurt);return dials(r=>{if(r==='runs')this.away(c,hurt);else this.h.status('You left it with the door open.',1800);});}
     B.move(R,sd,R.b?onKeys(R,R.b,sd,H):inKeys(R,sd,{H}),{chain:!!B.cur,then:()=>{if(!this.here(c))return;if(runs)return this.seated(c,R,()=>this.away(c,hurt));
-      B.move(R,1,R.b?this.stay():wireKeys(R,()=>{const g=this.game&&this.game.g;return g&&g.at?Math.sin((g.at[0]||0)+(g.at[1]||0))+(g.got>0?Math.sin(performance.now()*.05)*.4:0):0;}),{chain:true,cut:()=>this.stop('left')});
+      B.move(R,1,R.b?this.stay(0):wireKeys(R,()=>{const g=this.game&&this.game.g;return g&&g.at?Math.sin((g.at[0]||0)+(g.at[1]||0))+(g.got>0?Math.sin(performance.now()*.05)*.4:0):0;}),{chain:true,cut:()=>this.stop('left')});
       dials(r=>{if(r==='runs'){engineSound('start');this.seated(c,R,()=>this.away(c,hurt));}else{this.quit(R,B.side(R,1)||1,true);this.h.status('You left it with the door open.',1800);}});}});}
   away(c,hurt=0,seen=true){const h=this.h,C=h.cars().sim,S=h.sim(),me=h.who();if(!c.parked&&!C.cars.includes(c)||c.parked&&!C.parked.includes(c))return false;if(S.carsOf(me).length>=24){h.status('You have nowhere to keep another car.',2400);return false;}
     const s=this.secOf(c),old=S.car(me),color=this.colour(c),rec=take(c,s,S.now(),hurt);if(old&&!old.hot)S.carsOf(me).push(old);   // one he took before is simply left where it is
@@ -81,7 +81,7 @@ export class TheftPlay{
       const wait=()=>{if(body()||++n>25)haul();else h.later(()=>{if(B.cur&&B.cur.R===R)wait();else free();},60);};
       B.move(R,sd,tryKeys(R,sd,H),{cut:free,then:()=>{const k=this.stay();B.move(R,sd,k,{chain:true,cut:free});wait();}});});}
   // stood at the door as he is
-  stay(){return {T:1e9};}
+  stay(max=6){return {T:1e9,max};}
   pull0(c,r){const h=this.h,C=h.cars().sim;c.told=true;this.crime();h.act('use',1);
     h.later(()=>{if(!C.cars.includes(c))return;if(r==='speeds off'){c.hitStop=0;c.hazard=false;honk(4,{long:true});h.status('The driver put a foot down.',2000);return;}
       if(r==='drags him'){c.hitStop=0;c.hazard=false;h.status('The driver took off with your hand on the door.',2200);h.hurtMe(7,null);return;}

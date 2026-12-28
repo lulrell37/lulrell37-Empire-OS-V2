@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {Course,Range,Drill,NAMES,TIP,TIRE,WALL,BEAM,BARS,NET,ROPE,MEDAL,RIFLE,CALLS} from './fortSim.js';
 import {COURSE,RANGE,laneZ,FT} from './fortPlan.js';
-import {gripHand,reachTo,openHands,bodyTurn,legOn,hipsOf,bonesOf} from './contact.js';import {play,stop,current} from './anim.js';import {CAREERS,hr} from './sim.js';
+import {gripHand,reachTo,openHands,bodyTurn,legOn,hipsOf,bonesOf} from './contact.js';import {play,stop,current} from './anim.js';import {CAREERS,hr} from './sim.js';import {ladder} from './career.js';
 const PI=Math.PI,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t),wrap=a=>((a+PI)%(2*PI)+2*PI)%(2*PI)-PI,UP=V(0,1,0),clock=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const MAT={x:RANGE.line-.9,z:laneZ(RANGE.mine)-1.4},STAND={x:RANGE.line-.64,z:laneZ(RANGE.mine)-1.4},BENCH={x:RANGE.line-1.75,z:laneZ(RANGE.mine)},SQUAD=[[1288.6,-1196.2],[1291.6,-1196.2],[1288.6,-1198.1],[1290.1,-1198.1]],HIS=[1290.1,-1196.2],SGT=[1290.1,-1190.6],DUTY=[1216,-1218.4];
 const DUTIES=['gauntlet','range','drill'],DO={gauntlet:'🏃 Run the Gauntlet',range:'🎯 Qualify on the range',drill:'🥁 Drill with the platoon'};
@@ -28,7 +28,7 @@ export class FortPlay{
   tiltBar(t){const b=this.ui().querySelector('.bal');b.style.display=t==null?'none':'block';if(t!=null)b.querySelector('i').style.left=cl(50+t*50,0,100)+'%';}
   begin(mode){this.mode=mode;this.in={};this._row='';this.ui().style.display='block';this.meter();this.tiltBar(null);const P=this.h.P;P.path=null;P.onArrive=null;P.act=null;this.pt=this.rl=0;this.yaw=P.yaw;this.fov0=this.h.camera.fov;}
   end(){const f=this.h.player();this.mode=null;this.c=this.r=this.d=null;if(this.el){this.el.style.display='none';this.el.querySelector('.sight').style.display='none';}stop(f);openHands(f);f.rotation.set(0,this.h.P.yaw,0);this.h.P.swimY=null;this.h.cam.loose=false;this.lens(0);if(this.it.rifle){this.it.rifle.hidden=true;this.h.fronts.touch(Object.values(this.it));}this.targets(null,0);this.h.save();}
-  quit(){const m=this.mode,P=this.h.P;if(!m)return;if(m==='course'){const n=this.h.nav.nearest(this.c.x,COURSE.back+2.6,8);this.end();if(n)[P.x,P.z]=n;this.h.status('You step off the course.',2000);}else if(m==='range'){this.end();P.x=BENCH.x-.7;P.z=BENCH.z;this.h.status('Bolt open, rifle on the mat. You step back.',2200);}else{this.end();this.h.status('You fall out.',1600);}}
+  quit(){const m=this.mode,P=this.h.P;if(!m)return;if(m==='course'){const n=this.h.nav.nearest(this.inn?P.x:this.c.x,COURSE.back+2.6,8);if(!n||this.out||!this.h.here()){this.out=this.inn=null;this.end();if(n)[P.x,P.z]=n;this.h.status('You step off the course.',2000);return;}this.inn=null;this.out={x:P.x,z:P.z,y:Math.max(0,P.y-this.h.ground(P.x,P.z)-.02),to:n,t:0,T:Math.max(.6,Math.hypot(n[0]-P.x,n[1]-P.z)/3)};}else if(m==='range'){this.end();P.x=BENCH.x-.7;P.z=BENCH.z;this.h.status('Bolt open, rifle on the mat. You step back.',2200);}else{this.end();this.h.status('You fall out.',1600);}}
   lens(f){const c=this.h.camera,want=f||this.fov0||c.fov;if(Math.abs(c.fov-want)>.01){c.fov=want;c.updateProjectionMatrix();}}
   // a clip of the library held while a stretch lasts (anim.js)
   clip(key){const f=this.h.player(),a=current(f);if(!key){if(a)stop(f);return;}if(!a||a.key!==key)play(f,key,9999);}
@@ -39,7 +39,7 @@ export class FortPlay{
     for(const p of this.folk)if(p.fig.visible)L.push({k:'fort',id:p.id,man:p,name:p.name,x:p.x,z:p.z,r:2.6,go:this.beside(p),box:[p.x-.4,p.fig.position.y,p.z-.4,p.x+.4,p.fig.position.y+1.9,p.z+.4]});return L;}
   beside(p){const P=this.h.P,a=Math.atan2(P.x-p.x,P.z-p.z);return [p.x+Math.sin(a)*1.4,p.z+Math.cos(a)*1.4];}
   mine(){const j=this.h.sim()&&this.h.sim().job();return j&&j.career==='army'?j:null;}
-  rank(){const j=this.mine();return j?CAREERS.army.levels[j.level][0]:null;}
+  rank(){const j=this.mine();return j?ladder(CAREERS.army,j)[j.level][0]:null;}
   rec(){const p=this.h.person();return p?p.fort||(p.fort={}):{};}
   get cleared(){return !!this.mine()||!!this.rec().medal;}
   menu(it){const h=this.h,R=this.rec(),no={label:'Not now',end:true},P=h.P,go=f=>{h.close();f();return {text:'',opts:[]};};P.yaw=Math.atan2(it.x-P.x,it.z-P.z);
@@ -66,7 +66,7 @@ export class FortPlay{
   // ---- the army: three duties done with his own hands make the day's shift
   board(){const h=this.h,S=h.sim(),j=S&&S.job(),c=CAREERS.army,mine=this.mine(),bye=[{label:'Yes, Sergeant',end:true}],D=this.duty;
     const list=D?DUTIES.map(k=>`${D.done[k]!=null?'✅':'⬜'} ${DO[k]}`).join('<br>'):'';
-    return h.dialog({who:'The duty board',text:!mine?`Fort Empire is taking recruits. ${hr(c.start)} to ${hr(c.end)}, ${c.levels.map(([n,p])=>`${n} $${p}`).join(', ')} a day.`:D?`Your list for today:<br>${list}`:`${c.levels[mine.level][0]}, ${Math.round(mine.perf)}% of the way to the next stripe. Duty starts at ${hr(c.start)}.`,
+    return h.dialog({who:'The duty board',text:!mine?`Fort Empire is taking recruits. ${hr(c.start)} to ${hr(c.end)}, ${c.levels.map(([n,p])=>`${n} $${p}`).join(', ')} a day.`:D?`Your list for today:<br>${list}`:`${ladder(c,mine)[mine.level][0]}, ${Math.round(mine.perf)}% of the way to the next stripe. Duty starts at ${hr(c.start)}.`,
       options:[...(!mine?[{label:'🪖 Enlist',k:'in'}]:D?[{label:Object.keys(D.done).length===3?'📋 Report: all done':'📋 Report off duty now',k:'out'}]:[{label:'📋 Report for duty',k:'on'},{label:'🚪 Ask for your discharge',k:'quit'}]),{label:'Step back',end:true}]},op=>{
       if(op.k==='in'){const r=S.apply('army');if(r.ok){h.act('nod',1.4);h.save();}return {text:r.ok?`Welcome to Fort Empire, ${c.levels[0][0]}. ${j?'Your old job has been told. ':''}Report here when your duty starts.`:r.text,opts:bye};}
       if(op.k==='quit'){S.quit();h.save();return {text:'Signed and stamped. Leave the boots.',opts:bye};}
@@ -75,9 +75,14 @@ export class FortPlay{
       return {text:''};});}
   did(k,score){const D=this.duty,h=this.h;if(!D||h.sim().me!==D.who)return;D.done[k]=Math.max(D.done[k]||0,score);h.addHours(1.5);const left=DUTIES.filter(q=>D.done[q]==null);h.later(()=>h.status(left.length?`On your list: ${left.map(q=>DO[q]).join(', ')}`:'Your list is done. Report at the duty board.',4200),4300);}
   // ---- the Gauntlet
-  run(){const h=this.h,P=h.P;this.begin('course');this.c=new Course({fit:h.level()});this.count=3.2;P.x=COURSE.start;P.z=COURSE.z;P.yaw=this.yaw=PI/2;this.camTo=-PI/2+.85;h.cam.pitch=.3;h.cam.dist=Math.min(h.cam.dist,8.5);this.beep=4;}
+  run(){const h=this.h,P=h.P;this.begin('course');this.c=new Course({fit:h.level()});this.count=3.2;this.out=null;this.inn={x:P.x,z:P.z,t:0,T:Math.max(.5,Math.hypot(P.x-COURSE.start,P.z-COURSE.z)/2.6)};this.yaw=P.yaw;this.camTo=-PI/2+.85;h.cam.pitch=.3;h.cam.dist=Math.min(h.cam.dist,8.5);this.beep=4;}
   finish(){const h=this.h,c=this.c,R=this.rec(),[,id,name]=c.medal(),best=!R.best||c.t<R.best,t=c.t;R.runs=(R.runs||0)+1;if(best)R.best=+t.toFixed(1);if(id!=='none'&&(!R.medal||id==='gold'||id==='silver'&&R.medal==='bronze'))R.medal=id;const falls=c.falls;this.end();h.P.x=COURSE.start-1.4;h.P.z=COURSE.back;h.act(id==='none'?'tired':'cheer',2.6);h.fill({fun:id==='none'?14:26,energy:-22,hunger:-8},id==='none'?undefined:'happy');h.skill(.35+(id==='gold'?.25:0));h.save();h.status(`${name}: ${clock(t)}${best?', your best yet':''}. ${falls?falls+(falls===1?' slip.':' slips.'):'Not one slip.'}`,5200);this.did('gauntlet',id==='gold'?1:id==='silver'?.85:id==='bronze'?.65:.35);}
-  course(dt){const h=this.h,P=h.P,f=h.player(),c=this.c,snd=h.sound;if(this.count>0){this.count-=dt;const n=Math.ceil(this.count);if(n<this.beep&&n>0&&n<=3){this.beep=n;snd.beep(1);}if(this.count<=0){c.go();snd.whistle();}}
+  // on foot to the start line, and off the course again wherever he gives up: down first if he is up on something, then out at the side
+  stroll(dt){const h=this.h,P=h.P,f=h.player(),q=this.inn||this.out,[x1,z1]=this.inn?[COURSE.start,COURSE.z]:q.to;let y=0;if(q.y>.03){q.v=(q.v||0)+9.8*dt;q.y=Math.max(0,q.y-q.v*dt);y=q.y;}else q.t=Math.min(1,q.t+dt/q.T);
+    const w=Math.hypot(x1-q.x,z1-q.z)>.2?Math.atan2(x1-q.x,z1-q.z):PI/2,want=this.inn&&q.t>.9?PI/2:w;this.yaw+=wrap(want-this.yaw)*(1-Math.exp(-dt*9));this.pt=(this.pt||0)*Math.exp(-dt*9);this.rl=(this.rl||0)*Math.exp(-dt*9);P.x=q.x+(x1-q.x)*q.t;P.z=q.z+(z1-q.z)*q.t;P.yaw=this.yaw;P.y=h.ground(P.x,P.z)+.02+y;P.swimY=P.y;P.moving=y<=0&&q.t<1;
+    this.clip(y>0?'jumpair':null);f.userData.setPose({moving:P.moving,speed:2.6},dt);f.rotation.order='YXZ';f.position.set(P.x,P.y,P.z);f.rotation.set(this.pt,this.yaw,this.rl);const cam=h.cam;cam.yaw+=wrap(this.camTo-cam.yaw)*(1-Math.exp(-dt*1.1));
+    if(q.t>=1){if(this.inn)this.inn=null;else{this.out=null;this.end();h.status('You step off the course.',2000);}}return true;}
+  course(dt){const h=this.h,P=h.P,f=h.player(),c=this.c,snd=h.sound;if(this.inn||this.out)return this.stroll(dt);if(this.count>0){this.count-=dt;const n=Math.ceil(this.count);if(n<this.beep&&n>0&&n<=3){this.beep=n;snd.beep(1);}if(this.count<=0){c.go();snd.whistle();}}
     for(const e of c.step(dt)){if(e==='land')snd.thud(.6);else if(e==='jump')snd.step(.6);else if(e==='pull'||e==='rung'||e==='grab')snd.rope();else if(e==='step')snd.step(.8);else if(e==='splash')snd.splash(.9);else if(e==='bell')snd.bell();else if(e==='drag')snd.drag();else if(e==='hurdle'||e==='tire'||e==='wire'||e==='fall'){snd.thud(1);h.status(e==='wire'?'Snagged. Slower.':e==='tire'?'Wrong foot.':e==='hurdle'?'You clip the log.':'Down you go. Again.',1300);}else if(e==='station'&&c.station==='home')this.camTo=PI/2-.85;else if(e==='done'){snd.whistle();this.finish();return;}}
     const M=c.mv,look=M&&M.look,m=c.mode,run=(m==='run'||m==='home'||m==='turn')&&!c.air&&!M;
     // which clip carries him, and which way his whole body leans
@@ -96,7 +101,7 @@ export class FortPlay{
     const cam=h.cam;cam.yaw+=wrap(this.camTo-cam.yaw)*(1-Math.exp(-dt*1.1));
     return true;}
   // his hands and feet, once the clip has posed him
-  limbs(){const h=this.h,f=h.player(),c=this.c,m=c.mode,M=c.mv,u=M?cl(M.t/M.T,0,1):1,look=M&&M.look,g=h.ground(c.x,c.z)+.02;f.updateMatrixWorld(true);if(c.hurt>0||c.air||look==='drop'||look==='back'||m==='run'||m==='home'||m==='turn'||m==='wade')return openHands(f);
+  limbs(){if(this.inn||this.out)return openHands(this.h.player());const h=this.h,f=h.player(),c=this.c,m=c.mode,M=c.mv,u=M?cl(M.t/M.T,0,1):1,look=M&&M.look,g=h.ground(c.x,c.z)+.02;f.updateMatrixWorld(true);if(c.hurt>0||c.air||look==='drop'||look==='back'||m==='run'||m==='home'||m==='turn'||m==='wade')return openHands(f);
     const P=(x,y,z)=>V(x,g+y,z),fw=V(Math.sin(this.yaw),0,Math.cos(this.yaw)),lf=V(fw.z,0,-fw.x),sd=s=>s==='l'?1:-1,knee=(s,p,o=.5)=>p.clone().addScaledVector(fw,o).add(V(0,.5,0)).addScaledVector(lf,sd(s)*.12),big=q=>q==='L'?'l':'r';
     if(m==='tires'){const n=c.m,T=TIRE[Math.min(9,n)],pr=n?TIRE[n-1]:null,sw=big(T.s),st=sw==='l'?'r':'l',a=n>1?TIRE[n-2]:{x:TIRE[0].x-.7,z:T.z*.4},b=pr||{x:TIRE[0].x-.6,z:-T.z*.4},go=M?ease(u):0;if(n>9)return;
       const s=P(a.x+(T.x-a.x)*go,.12+Math.sin(PI*Math.max(go,.12))*.34,COURSE.z+a.z+(T.z-a.z)*go);legOn(f,sw,s,knee(sw,s,.6));const q=P(b.x,.1,COURSE.z+b.z);legOn(f,st,q,knee(st,q,.4));const A=Math.sin(PI*go);for(const [e,k] of [[sw,-1],[st,1]])reachTo(f,V(c.x,g+1.2+.12*k*A,c.z).addScaledVector(fw,.22+k*.16*A).addScaledVector(lf,sd(e)*.26),1,e);return;}

@@ -1,6 +1,6 @@
 // Lake Serene, really done (owner: "I dont want it to be a cut scene, I want to actually go and do the activities"): he takes a boat out and rows or paddles it
 // stroke by stroke, casts from the pier, a dock or the boat and plays the fish in, lights the fire and toasts a marshmallow. The rules are lakeSim.js.
-import * as THREE from 'three';
+import {boatRide,boatIn,boatOut,rock,saddle} from './mounting.js';import * as THREE from 'three';
 import {Boat,BOATS,FISH,HIRE,Line,Mallow,clearAt,lenOf,MOORED} from './lakeSim.js';import {SHIP,shipAt,LK,FIRE,BOATHOUSE,holdDock,onDock,onLaunch,shoreD,isleD,lakeLocal,lakeSpin} from './lakePlan.js';
 import {fishMesh} from './fishModels.js';import {Nav} from './util.js';
 const PI=Math.PI,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t),UP=V(0,1,0),GAME_LB=w=>w.toFixed(1)+' lb';
@@ -26,7 +26,7 @@ export class LakePlay{
   say(t){const s=this.ui().querySelector('.sc');if(s.textContent!==t)s.textContent=t;}
   bar(k,zone=true){const b=this.ui().querySelector('.bar');b.style.display=k==null?'none':'block';if(k!=null){const i=b.querySelector('i');i.style.width=cl(k,0,1)*100+'%';i.style.background=zone&&k>.78?'#e0492a':zone&&k<.12?'#d8b23a':'#4bd07a';b.querySelector('u').style.display=zone?'':'none';}}
   begin(mode){this.mode=mode;this.in={};this._row='';this.ui().style.display='flex';this.bar(null);const P=this.h.P;P.path=null;P.onArrive=null;P.act=null;}
-  end(){this.mode=null;this.b=null;this.sleepAll();if(this.el)this.el.style.display='none';this.h.open();this.h.P.swimY=null;this.h.cam.loose=false;this.drop();this.h.save();}
+  end(){const f=this.h.player();if((this.mv||this.off||this.b)&&f)f.userData.placed=0;this.mv=this.off=null;this.mode=null;this.b=null;this.sleepAll();if(this.el)this.el.style.display='none';this.h.open();this.h.P.swimY=null;this.h.cam.loose=false;this.drop();this.h.save();}
   drop(){for(const k of ['bob','lineM','fishM','mal'])if(this[k])this[k].visible=false;}
   // ---- what can be tapped here
   spots(){if(this.mode||!this.h.inLake())return [];const L=[],y=LK.water;for(const h of HIRE){const i=this.it[h.id];if(!i)continue;const out=this.boats[h.id],st=out&&out.left||h.step;L.push({k:'lakeboat',id:h.id,name:'The '+BOATS[h.model].name,x:i.x,z:i.z,r:3,go:st,box:[i.x-1.7,y-.2,i.z-1.7,i.x+1.7,y+.9,i.z+1.7]});}
@@ -48,7 +48,12 @@ export class LakePlay{
     const R=p&&p.fish,B=R&&R.best,cap=t=>t[0].toUpperCase()+t.slice(1);return h.dialog({who:'The lake log',text:B?`Your page: ${R.n} fish caught and let go. The best of them, a ${GAME_LB(B.lb)} ${B.name}.<br><br>`+FISH.map(f=>`${cap(f.name)}: ${R.kinds&&R.kinds[f.id]?GAME_LB(R.kinds[f.id]):'not yet'}`).join('<br>'):'A ledger of names, weights and lies, going back years. You do not have a page yet. Catch something.',options:[{label:'Close it',end:true}]},()=>({text:''}));}
   best(){const p=this.h.person();return p&&p.fish&&p.fish.best;}
   // ---- a boat
-  board(id){const H=HIRE.find(q=>q.id===id),i=this.it[id];this.begin('boat');const b=this.b=this.boats[id]||(this.boats[id]=new Boat(H.model,i));b.id=id;b.left=null;b.v=b.w=0;b.to=null;this.H=H;this.ship(id,false);this.hop=0;const P=this.h.P;this.from=[P.x,P.y,P.z];this.h.status(`${b.B.icon} W or Space to go, A and D to steer. Esc or Options to fish or hand it back.`,4200);this.h.sound.splash(.3);}
+  board(id){const H=HIRE.find(q=>q.id===id),i=this.it[id];this.begin('boat');const b=this.b=this.boats[id]||(this.boats[id]=new Boat(H.model,i));b.id=id;b.left=null;b.v=b.w=0;b.to=null;this.H=H;this.hop=0;this.mv=this.off=null;const P=this.h.P;this.from=[P.x,P.y,P.z];this.h.status(`${b.B.icon} W or Space to go, A and D to steer. Esc or Options to fish or hand it back.`,4200);}
+  // over the side and down on the seat, and back out: the steps are mounting.js's
+  sits(){const b=this.b,[sx,sy,sz]=b.B.seat,F=b.B.face===PI?-1:1,row=b.kind==='lk_rowboat',yk=b.kind==='lk_kayak',R=boatRide(()=>new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x,b.by??LK.water,b.z),()=>b.yaw,this.h.ground);
+    return [R,{seat:b.B.seat,face:b.B.face,half:b.B.half,feet:[row?.15:yk?.13:.17,row?-.02:yk?-.02:.02,sz+F*(row?.72:yk?.86:.62)],rim:row?[.60,.34]:yk?[.30,.22]:[.42,.34]}];}
+  moves(){const h=this.h,P=h.P,f=h.player(),hp=h.pelvis(),up=hp?hp.y-h.ground(P.x,P.z):0,firm=(x,z)=>onDock(x,z,-.2)||onLaunch(x,z,-.2)||shoreD(x,z)>.4||isleD(x,z)<-.6;return {f,o:{here:()=>[P.x,P.z,P.yaw],put:(x,z,yaw)=>{P.x=x;P.z=z;P.yaw=yaw;},H:up>.6&&up<1.2?up:.95,firm:R=>(x,z)=>{const p=R.at(x,0,z);return firm(p.x,p.z);},splash:v=>h.sound.splash(v)}};}
+  aboard(){const [R,S]=this.sits(),{f,o}=this.moves();saddle(f,'stand');f.userData.placed=1;this.mv=boatIn(f,R,S,{...o,firm:o.firm(R)});}
   // what a boat carries when he is not using it
   ship(id,on){const b=this.it[id],m=HIRE.find(q=>q.id===id).model;(SHIP[m]||[]).forEach((s,i)=>{const o=this.it[`ship-${id}-${i}`];if(o)Object.assign(o,on?shipAt(b,s):{},{hidden:!on});});this.h.fronts.touch(Object.values(this.it));}
   home(id){const H=HIRE.find(q=>q.id===id);Object.assign(this.it[id],{x:H.x,z:H.z,yaw:H.yaw,y:LK.water,roll:0,pitch:0});delete this.boats[id];this.ship(id,true);}
@@ -60,7 +65,8 @@ export class LakePlay{
   tap(x,z){if(this.mode==='boat'&&!this.auto)return this.sail(x,z);return false;}
   // back to its place by the low dock, stern first is for show-offs: he lets the last boat's length drift
   dock(){const H=this.H,[x,z]=lakeSpin(BOATHOUSE,lakeLocal(BOATHOUSE,H.x,H.z)[0],-14.2);this.auto=true;const f=()=>{this.berth={t:0,x:this.b.x,z:this.b.z,yaw:this.b.yaw};};if(!this.sail(x,z,f))f();}
-  leave(at){const b=this.b,P=this.h.P;b.v=b.w=0;b.left=at;[P.x,P.z]=at;P.yaw=Math.atan2(at[0]-b.x,at[1]-b.z);const m=Math.round(b.m);b.m=0;this.auto=false;this.berth=null;const bid=b.id;this.end();this.ship(bid,true);this.h.act('getup',.9);if(m>20){this.h.status(`Ashore. ${m} m on the water.`,2600);this.h.fill({fun:Math.min(30,8+m/12),energy:-Math.min(14,m/30)},'relaxed');this.h.skill(Math.min(.6,m/500));}}
+  leave(at,home=false){if(this.off||this.mv)return;const b=this.b,[R,S]=this.sits(),{f,o}=this.moves();b.v=b.w=0;b.to=null;b.in=[0,0];b.ph=0;this.berth=null;this.row([]);this.say('');this.sleepAll();this.ship(b.id,true);saddle(f,'stand');f.userData.placed=1;this.off={at,home};this.mv=boatOut(f,R,S,at,{...o,H:.95,firm:o.firm(R)});}
+  ashoreNow(){const {at,home}=this.off;this.off=null;const b=this.b,P=this.h.P;b.v=b.w=0;b.left=home?null:at;[P.x,P.z]=at;const m=Math.round(b.m);b.m=0;this.auto=false;this.berth=null;const bid=b.id;this.end();this.ship(bid,true);if(m>20){this.h.status(`Ashore. ${m} m on the water.`,2600);this.h.fill({fun:Math.min(30,8+m/12),energy:-Math.min(14,m/30)},'relaxed');this.h.skill(Math.min(.6,m/500));}}
   // ---- a rod
   fish(){const from=this.mode==='boat'?this.b:null;if(!from){this.begin('fish');}else{this.b.v*=.3;this.b.to=null;this.auto=false;this.mode='fish';this._row='';this.in={};}this.ln=new Line();this.pw=null;this.out=null;this.cool=0;const P=this.h.P;if(!from){const [a,c]=lakeLocal(this.h.pier,P.x,P.z);this.aim=this.h.pier.yaw+(Math.abs(a)>2.4&&c<this.h.pier.len-1?Math.sign(a)*PI/2:0);}else this.aim=from.yaw;this.it.rod.hidden=false;this.gear();}
   gear(){if(this.bob)return;const pts=[];for(let i=0;i<=14;i++){const a=i/14*PI;pts.push(new THREE.Vector2(Math.sin(a)*.034,-Math.cos(a)*.045));}const g=new THREE.LatheGeometry(pts,24),c=[];for(let i=0;i<g.attributes.position.count;i++){const y=g.attributes.position.getY(i);c.push(...(y>.004?[.85,.05,.04]:y>-.004?[.05,.05,.05]:[.95,.94,.9]));}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));const b=this.bob=new THREE.Group();b.add(new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.2,clearcoat:.8})));
@@ -74,18 +80,18 @@ export class LakePlay{
     if(!this.mal){const pr=[[0,-.017],[.009,-.0168],[.0125,-.0145],[.0138,-.010],[.0136,0],[.0139,.010],[.0125,.0147],[.009,.0168],[0,.017]].map(p=>new THREE.Vector2(p[0],p[1]));const c=new THREE.CatmullRomCurve3(pr.map(p=>V(p.x,p.y,0))).getPoints(26).map(p=>new THREE.Vector2(Math.max(0,p.x),p.y)),g=new THREE.LatheGeometry(c,40);g.rotateX(PI/2);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));this.mal=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.75,sheen:.4,clearcoat:.15}));this.mal.castShadow=true;this.root.add(this.mal);}this.mal.visible=true;this.h.status('Keep it over the coals and keep it turning.',2600);}
   eat(){const [t,fun]=this.ml.verdict();this.end();this.h.act('eat',2.4);this.h.fill({fun,hunger:6},fun>20?'happy':undefined);this.h.status('🍡 '+t,3400);}
   // ---- every frame, before he is posed: true = his place is set here
-  update(dt){if(!this.mode)return false;const h=this.h,P=h.P,f=h.player();this.t+=dt;if(P.mode!=='city'||!h.inLake()||P.downT>0){const id=this.b&&this.b.id;this.auto=false;this.berth=null;this.end();if(id)this.home(id);return false;}
+  update(dt){if(!this.mode)return false;const h=this.h,P=h.P,f=h.player();this.t+=dt;if(P.mode!=='city'||!h.inLake()||P.downT>0){this.mv=this.off=null;const id=this.b&&this.b.id;this.auto=false;this.berth=null;this.end();if(id)this.home(id);return false;}
     if(this.mode==='toast'){f.position.set(P.x,P.y=h.ground(P.x,P.z),P.z);f.rotation.set(0,P.yaw,0);f.userData.setPose({moving:false},dt);P.moving=false;return true;}
     if(this.mode==='fish'&&!this.b){P.yaw=this.aim;P.y=h.ground(P.x,P.z);P.moving=false;f.position.set(P.x,P.y,P.z);f.rotation.set(0,P.yaw,0);f.userData.setPose({moving:false},dt);return true;}
     // in a boat
     const b=this.b,I=this.in,pd=P.padMove&&P.padMove.t>0;let pw=I.go?1:I.back?-.7:0,tn=(I.l?1:0)-(I.r?1:0);{const s=this.pad&&(this.pad.t-=dt)>0?this.pad.v:null;if(s){pw=pw||cl(-s[1],-.7,1);tn=tn||cl(-s[0],-1,1);}}
-    if(this.mode==='fish')pw=tn=0;if((pw||tn)&&this.auto){this.auto=false;this.berth=null;}this.hop=Math.min(1,this.hop+dt/.8);
-    if(this.berth){const B=this.berth,H=this.H;B.t=Math.min(1,B.t+dt/5);const k=ease(B.t);b.x=B.x+(H.x-B.x)*k;b.z=B.z+(H.z-B.z)*k;const dy=((H.yaw-B.yaw+PI)%(2*PI)+2*PI)%(2*PI)-PI;b.yaw=B.yaw+dy*k;b.v=b.w=0;if(B.t>=1){const at=H.step;this.leave(at);b.left=null;return true;}}
-    else{const e=this.hop<1?null:b.step(dt,pw,tn);if(e==='bump'){h.sound.knock();h.wake(b.x,b.z,LK.water,.6,1.4);}else if(e==='catch')h.sound.stroke();}
-    const sp=Math.abs(b.v),i=this.it[b.id];b.by=LK.water+Math.sin(this.t*1.1)*.012+Math.sin(this.t*.73+1)*.01;i.x=b.x;i.z=b.z;i.yaw=b.yaw;i.y=b.by;i.roll=Math.sin(this.t*.9)*.012+b.w*.05;i.pitch=Math.sin(this.t*.7+2)*.006+(b.pull?.008:0);h.fronts.touch(Object.values(this.it));
+    if(this.mode==='fish')pw=tn=0;if((pw||tn)&&this.auto){this.auto=false;this.berth=null;}if(this.hop<1&&!this.mv&&!this.off)this.aboard();let yp=0;if(this.mv){const M=this.mv,over=M.step(dt);yp=M.t/M.k.T;if(over){this.mv=null;if(this.off){this.ashoreNow();return false;}this.hop=1;this.ship(b.id,false);saddle(f,'sit');}}
+    if(this.berth){const B=this.berth,H=this.H;B.t=Math.min(1,B.t+dt/5);const k=ease(B.t);b.x=B.x+(H.x-B.x)*k;b.z=B.z+(H.z-B.z)*k;const dy=((H.yaw-B.yaw+PI)%(2*PI)+2*PI)%(2*PI)-PI;b.yaw=B.yaw+dy*k;b.v=b.w=0;if(B.t>=1){this.leave(H.step,true);}}
+    else if(!this.mv){const e=b.step(dt,pw,tn);if(e==='bump'){h.sound.knock();h.wake(b.x,b.z,LK.water,.6,1.4);}else if(e==='catch')h.sound.stroke();}
+    const sp=Math.abs(b.v),i=this.it[b.id];b.by=LK.water+Math.sin(this.t*1.1)*.012+Math.sin(this.t*.73+1)*.01;i.x=b.x;i.z=b.z;i.yaw=b.yaw;i.y=b.by;i.roll=Math.sin(this.t*.9)*.012+b.w*.05+rock(this.mv);i.pitch=Math.sin(this.t*.7+2)*.006+(b.pull?.008:0);h.fronts.touch(Object.values(this.it));
     this.wk=(this.wk||0)-dt*(.4+sp);if(this.wk<=0){this.wk=.9;const s=Math.sin(b.yaw),c=Math.cos(b.yaw);h.wake(b.x-s*b.B.half,b.z-c*b.B.half,LK.water,.35,.5+sp*.9);}
-    const [sx,sy,sz]=b.B.seat,q=this.at(sx,sy,sz),k=ease(this.hop),y=b.by+sy-.45;P.x=q.x+(this.from[0]-q.x)*(1-k);P.z=q.z+(this.from[2]-q.z)*(1-k);P.y=y+(this.from[1]-y)*(1-k)+Math.sin(PI*this.hop)*.25;P.swimY=P.y;P.yaw=this.mode==='fish'?b.yaw:b.yaw+b.B.face;P.moving=false;
-    f.position.set(P.x,P.y,P.z);f.rotation.set(0,P.yaw,0);f.userData.setPose({moving:this.hop<.35,speed:2,sit:this.hop>=.35},dt);return true;}
+    const [sx,sy,sz]=b.B.seat,q=this.at(sx,sy,sz),y=b.by+sy-.45;if(this.mv){const g=this.off?h.ground(...this.off.at):this.from[1],k=this.off?1-ease(yp):ease(yp);P.y=P.swimY=y+(g-y)*(1-k);P.moving=false;f.position.set(P.x,P.y,P.z);f.rotation.set(0,P.yaw,0);f.userData.setPose({moving:false},dt);return true;}P.x=q.x;P.z=q.z;P.y=y;P.swimY=P.y;P.yaw=this.mode==='fish'?b.yaw:b.yaw+b.B.face;P.moving=false;
+    f.position.set(P.x,P.y,P.z);f.rotation.set(0,P.yaw,0);f.userData.setPose({moving:false,sit:true},dt);return true;}
   at(x,y,z){const b=this.b,s=Math.sin(b.yaw),c=Math.cos(b.yaw);return V(b.x+x*c+z*s,(b.by??LK.water)+y,b.z-x*s+z*c);}
   dirOf(x,y,z){const b=this.b,s=Math.sin(b.yaw),c=Math.cos(b.yaw);return V(x*c+z*s,y,-x*s+z*c);}
   // a held model: its own +z along d, its +y toward up
@@ -94,7 +100,7 @@ export class LakePlay{
   both(a,b,put){a=a.clone();b=b.clone();const len=a.distanceTo(b),D=V(0,0,0);for(let i=0;i<5;i++){D.copy(a).sub(b).normalize();const [p,q]=put(a,b,D);if(i===4||p.length()+q.length()<.02)break;a.add(p);b.add(q);const m=a.clone().add(b).multiplyScalar(.5),d=a.clone().sub(b).normalize();b.copy(m).addScaledVector(d,-len/2);a.copy(m).addScaledVector(d,len/2);}return [a,b,D];}
   // ---- after he is posed: hands, feet, oars, line; and the panel
   after(dt){this.fire(dt);if(!this.mode)return;const h=this.h,I=this.in;
-    if(this.mode==='toast')return this.toasting(dt);if(this.b){this.seat();if(this.mode==='boat')this.strokes(dt);this.lid();}
+    if(this.mode==='toast')return this.toasting(dt);if(this.mv){this.mv.pose();this.lid();return;}if(this.b){this.seat();if(this.mode==='boat')this.strokes(dt);this.lid();}
     if(this.mode==='fish')return this.fishing(dt);const b=this.b,B=b.B;if(!b||this.hop<1)return;const at=this.auto?null:this.ashore();this.say(this.auto?'Heading in…':`${B.name[0].toUpperCase()+B.name.slice(1)} · ${Math.abs(b.v).toFixed(1)} m/s · ${Math.round(b.m)} m`);
     const hold=(k)=>[()=>{I[k]=true;b.to=null;},()=>{I[k]=false;}];this.row(this.auto?[['Take over','',()=>{this.auto=false;this.berth=null;b.to=null;}]]:[['◀','',...hold('l')],[B.verb.toUpperCase(),'big',...hold('go')],['▶','',...hold('r')],['Back','',...hold('back')],['🎣 Fish','',()=>this.fish()],...(at?[['Step out','',()=>{const q=this.ashore();if(q)this.leave(q);}]]:[]),['Hand it back','',()=>this.dock()]]);}
   // sit him on the thwart: his own hips to the seat, his feet to the boards
