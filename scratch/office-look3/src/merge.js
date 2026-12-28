@@ -107,7 +107,7 @@ export class Many extends THREE.Mesh{
     const N=this.n,on=this.on,of=this.of,sh=this.shapes,out=this._multiDrawCounts,nR=K?R.length:0,FAR=LIMIT.on&&!this.stays;
     for(let q=0,o=0;q<N;q++,o+=4){if(!on[q]){out[q]=0;continue;}const x=b[o],y=b[o+1],z=b[o+2],rr=b[o+3],r=-rr;
       if(a0*x+a1*y+a2*z+a3<r||b0*x+b1*y+b2*z+b3<r||c0*x+c1*y+c2*z+c3<r||d0*x+d1*y+d2*z+d3<r||e0*x+e1*y+e2*z+e3<r||f0*x+f1*y+f2*z+f3<r){out[q]=0;continue;}
-      if(FAR){const h=x-LIMIT.x,k=z-LIMIT.z,m=REACH+rr;if(h*h+k*k>m*m){out[q]=0;continue;}}   // past his 100 m (reach.js)
+      if(FAR){const h=x-LIMIT.x,k=z-LIMIT.z,m=REACH+rr;if(h*h+k*k>m*m){out[q]=0;continue;}}   // past his 30 m (reach.js)
       const X=x-cx,Y=y-cy,Z=z-cz,D=X*X+Y*Y+Z*Z;if(rr*rr<D*K){out[q]=0;continue;}
       let c=sh[of[q]].ni;if(nR&&rr<3)for(let i=0;i<nR;i++){const I=R[i];if((D>14400||cy<I.y0-9)&&y>I.y0&&y<I.y1&&x>I.x0&&x<I.x1&&z>I.z0&&z<I.z1){c=0;break;}}
       out[q]=c;if(c)last=q+1;}

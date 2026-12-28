@@ -1,4 +1,18 @@
+# WHERE IT STANDS (2026-12-28, evening) — read this first
+**Lag work, on his words: "lower my thing to 30 meters, lower the traffic all around, only draw thing sin the area im in. cut the waste".** NOT live, NOT pushed. Needs the live-vs-new list and his yes before publishing.
+- Standing things stop at 30 m (`REACH`, src/reach.js; was 100). Kerbs / lane paint / park paving stop at 100 m. Moving traffic halved (`SPACING`, src/traffic.js); parked cars unchanged.
+- A next place: made ready from 300 m as before, nothing of it drawn till 120 m (`SEEN`, src/areas.js), then only roads and ground.
+- Waste: 69 cars had no `_tiny.glb` (14-55k triangles each when far): made with `node bake-tiny.mjs vehicles <ids>` (in assets/models/vehicles, not in git). Signals and lamps use their `_lod` up close (src/street.js). Empire Hills' fine grass is its own sheet, a plain one stands in past 500 m (src/hillGrass.js).
+- Eastside 492.6,-243.8 at ?q=low: live 1.07-1.37 M triangles, the 120 m version 0.46-0.63 M. His tablet can't be measured here; pixel cost (glass, shadows, glow, sharpness) is NOT looked at yet.
+- Build: `bash out/soft/mk.sh` = live build's files + this code + the 69 cars into dist/city. Live copy to go back to: out/rollback/live228-build (js 73e81eee9682e2dd).
+- **OPEN:** picture out/soft/snew-sig.jpg (478,-229, 8 s after a jump) lacks the road lines and lamp post the live game shows. Late or missing? out/soft/sig2.mjs prints it. Must be settled before publishing. test-drive-across passed before the last change to reach.js: run it again.
+- Checked: traffic-sim, go-round, garage-clear, tiles pass; test-street crashes at the same line on the live build.
+**Body sliders: PAUSED till he says go.** Sources on branch `wip/body-sliders`, with shapes.bin in out/legfix/new. Unanswered: rename "Near the hip"/"Near the knee" to "Upper thigh"/"Lower thigh"?
+Also waiting on him: lanyard / shoe fixes (cd5a51cf, in this build), push of the live code to main.
+
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
+- **LIVE since 14:26 UTC, Dec 28:** a/8bf896af40ecc5c6.js, version 20261228140101 (page identical to the build, 60 random files checked on his server). Driving, inside the mod shops and the club were NOT tested in the game; he will say if something is wrong.
+- **After that, "continue with the rest of the stuff":** clothes on the very biggest custom bodies: repair is in `src/clothFit.js`, uncommitted, unpublished (`out/wearfit/NOTES.md`, last block). His word: "if it only tears on biggest leav it in", so the leftovers stay (he said "Thats fne"); seen with the game's own people code. Heels (22) and necklaces (52) seen on people; lanyard strap fixed (`src/wearExtra.js` `layBand`). Next: the new wardrobe. Needs a new list and a new yes before it goes out.
 
 ## BEFORE ANYTHING GOES OUT (saved 2026-12-28, 13:55 UTC; newest)
 - **New standing rule, top of AGENTS.md:** nobody changes what he did not say to change (suggestions only), and before EVERY push or publish: compare live code with new code, give him the list (asked / not asked / not sure), wait for his yes.

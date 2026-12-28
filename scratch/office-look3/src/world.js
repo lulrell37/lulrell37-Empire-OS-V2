@@ -9,7 +9,7 @@ import {url as assetURL,itemStart,itemEnd} from './stream.js';
 import {block,top as topQ,gable as gableW,window_} from './arch.js';
 import {plantOne,plant,hash,LEAFY,CONIFER,SHRUBS,PALMS,ROYAL} from './trees.js';
 import {buildNet,TYPES,onRoad,nearestEdge} from './roads.js';import {wayneY} from './wayneLot.js';
-import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';
+import {roadMeshes,LAND_Y,fillPolys,grassGeometry} from './roadmesh.js';import {cutHills} from './hillGrass.js';
 const CITY_LAND=[-200,-200,200,77.4],MIDTOWN_LAND=[60,-440,246,-214],EAST_LAND=ES.box,SUBURB_LAND=[-200,94.6,200,470];
 import {rsRoad,rsWalk,rsKerb} from './kerbs.js';import {planDowntown} from './downtownPlan.js';import {buildDowntownGround} from './downtownGround.js';
 import {FacadeKit,towerSkins} from './facadeKit.js';import {buildClubSign} from './clubSign.js';
@@ -341,7 +341,7 @@ export function buildWorld(scene,mobile,quality=1){
   // ---------- ground ----------
   const LVHOLE=[[LVW[0]-20,LVW[1]-20],[LVW[2]+20,LVW[1]-20],[LVW[2]+20,LVW[3]+20],[LVW[0]-20,LVW[3]+20],[LVW[0]-20,LVW[1]-20]];   // latveria.js lays its own land (the river Klyn lies below the plain)
   const gGeo=grassGeometry(net,[CITY_LAND,MIDTOWN_LAND,EAST_LAND,SUBURB_LAND],{holes:[BAY,RIVER_DIG,lakeRing(),oceanRing(),LVHOLE],drape:b=>drapeBatch(b,{maxEdge:3,fine:[-1120,-628,-906,-432,1]})});
-  const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);
+  const hillGrass=cutHills(gGeo);const gm=surface('grass',{vertexColors:false,color:0xd8e4c8});const ground=new THREE.Mesh(gGeo,gm.map?gm:new THREE.MeshStandardMaterial({map:(()=>{const t=grassTex();t.repeat.set(1600,1600);return t;})(),color:0xb7c99e,roughness:1}));ground.material.polygonOffset=true;ground.material.polygonOffsetFactor=4;ground.material.polygonOffsetUnits=8; /* floors laid on the grass win the depth tie at any distance */ ground.name='grass-land';ground.position.y=-.06;ground.receiveShadow=true;scene.add(ground);hillGrass.meshes(ground);
   // under the city and the suburbs too, well below: the neighbour's ground isn't drawn from here, and past the hills' gaps it was a pale hole
   {const U=new Batch();fillPolys(U,[[[[-200,-200],[200,-200],[200,77],[-200,77],[-200,-200]]],[[[60,-440],[246,-440],[246,-214],[60,-214],[60,-440]]],[[[290,-366],[594,-366],[594,-128],[290,-128],[290,-366]]],[[[-200,95],[200,95],[200,470],[-200,470],[-200,95]]]],-.55,4,col('#ffffff'));const u=new THREE.Mesh(U.geo(),ground.material);u.name='grass-under';u.userData.areaShared=true;scene.add(u);}
   const at=asphaltTex(),rcv=cv(64,256),rg=rcv[1];rg.fillStyle='#5b5e63';rg.fillRect(0,0,64,256);rg.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<500;i++)rg.fillRect(Math.random()*64,Math.random()*256,2,2);

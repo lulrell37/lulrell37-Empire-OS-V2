@@ -79,6 +79,10 @@ export function areaNear(x,z,cur=null){let best='city',D=1e9;for(const id of ARE
 // A place comes on, as its simpler version, when he is this near its edge, and goes off 50 m further out so it never flickers on the line (owner, 2026-12-28: "lets also add the 300 meter switch").
 // What stands inside the circle round him is in full (centre.js). ?places=NN tries another.
 export const PLACES=+(typeof location!=='undefined'&&new URLSearchParams(location.search).get('places'))||300,PLACES_OFF=PLACES+50;
+// ready from there on, but not drawn till he is this near its edge, and then only its roads and ground: what stands comes at 30 m (reach.js; owner, 2026-12-28: "only draw things in the area im in")
+export const SEEN=120;
+// places this near are kept ready in memory (not drawn), so the next one is there when he gets to it
+export const readyNear=(cur,x,z)=>APART.has(cur)?[cur]:AREA_IDS.filter(id=>!APART.has(id)&&(id===cur||boxDist(id,x,z)<300));
 export function areasRound(cur,x,z){return APART.has(cur)?[cur]:AREA_IDS.filter(id=>!APART.has(id)&&(id===cur||boxDist(id,x,z)<(DRAWN.has(id)?PLACES_OFF:PLACES)));}
 // Signs at the edges of an area that take him to the next one (the roads leave the area there). go = where he walks to tap it.
 export const EXITS=[

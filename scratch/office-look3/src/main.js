@@ -30,7 +30,7 @@ import {heard,openRoute,ROUTES,SITE,say as sayOut,hush} from './app.js';import {
 import {Arms} from './arms.js';import {Finds} from './finds.js';import {Agent} from './agent.js';import {FaceCover,BANDANAS} from './faceCover.js';import * as Things from './things.js';import {OWN_LOOK,OWN_SHAPE} from './ownLook.js';import {CARS,PROPERTY} from './sim.js';import {fillMarket,livable} from './homes.js';import {Reading} from './reading.js';import {Inventory} from './invUI.js';import {url as assetURL} from './stream.js';import {SHEET as PIECE_SHEET} from './pieceSheet.js';import {ITEMS} from './bag.js';import {Patrol} from './patrol.js';import {FRONTS_GLB} from './frontsCatalog.js';import {Faces} from './stickup.js';import {Word} from './word.js';import {GangPlay} from './gangPlay.js';import {CORNERS} from './gangs.js';import {carPage} from './carApp.js';
 import {Rides} from './rides.js';import {PlaceRob} from './placeRob.js';import {Walkers,tablet,tabletHold,holdTablet} from './walkers.js';import {pickByRay,pickPeople,routeTo,personWins} from './pick.js';import {inApp,openChat,closeChat,callSay} from './app.js';
 import {Knock,DOORS} from './knock.js';import {answers,line as doorLine} from './visit.js';import {wallsFor} from './wallsOff.js';
-import {HIM,CIRCLE,UP,gapY} from './centre.js';import {TOOK,LOADS,queued,notFull,dropNow} from './levels.js';import {Park} from './park.js';import {sendShapes} from './sendShapes.js';import {AREAS,AREA_IDS,areaAt,areaNear,areaOfPos,AreaSplit,DRAWN,areasRound,boxDist,APART,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
+import {HIM,CIRCLE,UP,gapY} from './centre.js';import {TOOK,LOADS,queued,notFull,dropNow} from './levels.js';import {Park} from './park.js';import {sendShapes} from './sendShapes.js';import {AREAS,AREA_IDS,areaAt,areaNear,areaOfPos,AreaSplit,DRAWN,areasRound,readyNear,boxDist,APART,EXITS,HOME_AREA,freeGPU,outward} from './areas.js';
 import {WorldMap} from './worldMap.js';import {AreaMap} from './areaMap.js';import {MiniMap} from './miniMap.js';import {SparPlay,YARD} from './sparPlay.js';import {LatveriaFolk} from './latveriaFolk.js';import {TourPlay} from './tourPlay.js';import * as PLAN from './worldPlan.js';
 import {KaraokeAct} from './karaokeAct.js';import {setKaraoke} from './karaokeIn.js';import {MuseumAct} from './museumAct.js';import {setMuseum} from './museumIn.js';import {SpaAct} from './spaAct.js';import {setSpa} from './spaIn.js';import {Showroom} from './showroom.js';import {setShowroom} from './showroomIn.js';import {Armory} from './armory.js';import {setArmory} from './armoryIn.js';import {ECAT} from './estateCatalog.js';
 import {TheftPlay} from './theftPlay.js';import {LifePlay,HEAD as STAGE_HEAD} from './lifeplay.js';   // the life sim in the world: family, romance to babies, aging, jobs, street, Batman, lab, car
@@ -190,7 +190,7 @@ crowd.offRoad=(x,z)=>!onRoad(NET,x,z);crowd.areaOf=cars.areaOf=street.areaOf=mar
 let area=null;let photo=null;   // photo mode (photoMode.js)
 
 const gatePts=[];
-const park=q.get('park')==='0'||q.has('capture')?null:new Park({scene,groups:()=>split.groups(),wanted:a=>a===area||DRAWN.has(a)||park.coming.has(a)});let parkT=8;
+const park=q.get('park')==='0'||q.has('capture')?null:new Park({scene,groups:()=>split.groups(),wanted:a=>a===area||DRAWN.has(a)||park.coming.has(a)||readyNear(area,P.x,P.z).includes(a)});let parkT=8;
 split.send=g=>sendShapes(renderer,g);split.warm=l=>warmObjs(l,6000);
 setInterval(()=>sweepPhotos(renderer,scene),60);
 setInterval(()=>{if(!window.__noNear)nearTick(camera,scene,creator&&creator.open&&creator.h?[creator.h]:[]);},250);
@@ -200,6 +200,7 @@ function setArea(a,now=true){if(!a||a===area)return;if(gplay&&area==='gothcity')
 function showAreas(now=false){const ids=new Set(areasRound(area,P.x,P.z));ids.add(area);
   // a place whose shapes are put away is read in first, and drawn when it is whole
   if(park)for(const a of [...ids])if(park.isAway(a)||park.coming.has(a)){ids.delete(a);park.back(a).catch(e=>console.warn('place',a,e&&e.message));}
+  if(park&&!now)for(const a of readyNear(area,P.x,P.z))if(!ids.has(a)&&park.isAway(a)&&!park.coming.has(a)){park.back(a).catch(e=>console.warn('place',a,e&&e.message));break;}
   if(showIds([...ids],now))parkT=3;}
 function showIds(ids,now){if(!now&&ids.length===DRAWN.size&&ids.every(x=>DRAWN.has(x)))return false;split.set(area,ids,now);treesArea(area);for(const m of [street,marina,fronts,neon,pools,bridges,horizon])m.setArea(area);split.sweep();return true;}
 function cityShown(m){const all=m==='city',view=all||m==='office'||(m==='home'&&home&&home.physical);lifeG.visible=all;worldG.visible=view;indoorSet(m);apronShown(m);}
