@@ -153,7 +153,7 @@ export class Fight{
   drive(inp){this.in=inp;}
   lockNext(){const h=this.hero,L=this.alive(1).filter(e=>this.dist(e,h)<22&&this.sight(h,e)).sort((a,b)=>this.dist(a,h)-this.dist(b,h));if(!L.length){h.lock=null;return null;}const i=h.lock?L.findIndex(e=>e.id===h.lock.id):-1;h.lock=i>=0&&L.length===1?null:L[(i+1)%L.length];return h.lock;}
   // ---- a blade arriving
-  strike(a,b,m,k=1){if(b.low||b.pair&&b.pair.by)return 'miss';if(b.on)b=b.on;   // on something's back: it takes the blow
+  strike(a,b,m,k=1){const held=b.low||b.pair&&b.pair.by;if(held&&!a.hero)return 'miss';/* his own blows always count */if(b.on)b=b.on;   // on something's back: it takes the blow
     const back=Math.abs(wrap(Math.atan2(a.x-b.x,a.z-b.z)-b.yaw)),bm=b.m&&MOVES[b.m];
     if(bm&&bm.safe&&b.t>bm.safe[0]&&b.t<bm.safe[1]){if(!b.dodged){b.dodged=true;this.say('dodge',{f:b,by:a});}return 'miss';}
     if(bm&&bm.parry&&b.t>bm.parry[0]&&b.t<bm.parry[1]&&back<1.2&&!m.ring){a.poise=0;this.stop(a,a.boss&&(a.parried=(a.parried||0)+1)%2?'hit':'stagger');this.say('parry',{f:b,by:a});return 'parry';}
@@ -165,6 +165,7 @@ export class Fight{
     if(b.ward>0){const q=Math.min(b.ward,d);b.ward-=q;d-=q;p*=.25;this.say('warded',{f:b,by:a});if(b.ward<=0)b.wardT=0;if(d<=.5)return 'ward';}   // Doom's field over him
     if(b.grace){p*=.3;d*=.6;}   // while the Book is open he stands: only a great blow stops him
     d=temper(this,a,b,d);if(a.faith&&!m.ring)a.fp=Math.min(a.fpMax,a.fp+3);b.hp=Math.max(0,b.hp-d);b.calm=4;b.poise-=p;this.say('hit',{f:b,by:a,d:Math.round(d),heavy:!!m.heavy,crit:!!m.crit});if(!b.hero&&b.ai&&b.ai.st==='idle')this.wake(b);if(b.side===0&&b.F&&b.F.powers&&!m.ring)shock(this,b,a);
+    if(held){b.poise+=p;if(b.hp<=0){b.lay=b.m;const t=b.t;this.go(b,'die');b.t=t;for(const f of this.f)if(f.lock===b)f.lock=null;this.say('fall',{f:b,by:a});return 'kill';}return 'hit';}   // it hurts him where he is: he does not spring up out of the hold, or off the floor, to be hit
     if(b.pair)p*=.15;   // his hands are full of somebody: he finishes that first
     if(b.hp<=0){b.lock=null;this.go(b,'die');last(a,b,m);for(const f of this.f)if(f.lock===b)f.lock=null;this.say('fall',{f:b,by:a});return 'kill';}
     if(react(this,a,b,m))return 'hit';if(b.poise<=0){b.poise=b.poiseMax;this.stop(b,b.boss?(((b.broke=(b.broke||0)+1)%2)?'stagger':'hithead'):m.heavy&&!b.hero&&this.rnd()<.3?'knock':b.hero&&m.heavy?'knock':'hit');}

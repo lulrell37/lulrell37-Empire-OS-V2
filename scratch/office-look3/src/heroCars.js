@@ -50,7 +50,10 @@ export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}
   root.updateMatrixWorld(true);return root;}
 const protos={};
 export function heroProto(id,load){if(!protos[id])protos[id]=load(HERO_GLB[id].url).then(g=>fitHero(g.scene||g,id)).catch(e=>{delete protos[id];throw e;});return protos[id];}
-// his first car keeps its id in every save (sedan); this is what it looks like (owner, 2026-12-27; CARS.md)
-export const bodyOf=id=>id==='sedan'&&HERO_GLB.h_supercar?'h_supercar':id;
+// his first car keeps its id in every save (sedan); this is what it looks like and how fast it goes (owner, 2026-12-27; CARS.md). His alone: anybody else's sedan, and one
+// stolen off the street, is the plain one (owner, 2026-12-28)
+export const FIRST_SPEED=94.77;
+export const firstCar=(rec,who)=>!!rec&&rec.model==='sedan'&&who==='tarell'&&!rec.hot&&!!HERO_GLB.h_supercar;
+export const bodyOf=(rec,who)=>firstCar(rec,who)?'h_supercar':rec.model;
 export const heroLod=id=>HERO_GLB[id]&&HERO_GLB[id].lod;
 export const heroSize=id=>HERO_GLB[id]&&HERO_GLB[id].size;

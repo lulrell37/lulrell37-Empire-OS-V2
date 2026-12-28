@@ -178,7 +178,7 @@ export const PROPERTY = {
   corner: { name: 'Corner store, downtown (rental income)', price: 30000, area: 'city', income: 120 },
 };
 export const CARS = {
-  sedan: { name: 'Supercar', price: 0, speed: 94.77, color: '#1c2233' },
+  sedan: { name: 'Sedan', price: 0, speed: 58.12, color: '#1c2233' },
   coupe: { name: 'Sports coupe', price: 38000, speed: 69.29, color: '#b0121b' },
   suv: { name: 'SUV', price: 26000, speed: 58.12, color: '#2d2f33' },
   ...WORK_CARS,...HERO_CARS,   // the dealerships' cars (2026-12-25): real models of their own, in the colour he picks

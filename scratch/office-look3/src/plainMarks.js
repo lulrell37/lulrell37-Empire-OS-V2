@@ -10,7 +10,6 @@ export const MARKS={
   moto:[[/^(seat_hide|paint_accent)$/,.05,.825,-.42,.12,.89,-.30,{as:/^paint_body$/}],[/^paint_body$/,.05,.76,-.46,.12,.885,-.28,{flat:.006}],[/^(bike_alloy|paint_body)$/,.115,.66,.02,.135,.695,.10,{as:/^chrome$/}],[/^seat_hide$/,.045,.60,-.80,.075,.622,-.69],[/^seat_hide$/,.045,.065,-.80,.07,.092,-.69],
     [/^rubber_trim$/,.09,.40,.67,.125,.465,.72],[/^(seat_hide|paint_accent)$/,0,1.005,-.96,.06,1.03,-.88]],
   nero:[[/^trim_gloss$/,.105,.285,.675,.13,.355,.71],[/^trim_gloss$/,.008,.215,-.725,.025,.27,-.665],[/^bike_alloy$/,.155,.32,-.01,.168,.342,.08,{flat:.02}],[/^bike_alloy$/,.155,.32,-.01,.168,.342,.08,{as:/^engine_cast$/}]],
-  fortytwo:[[/^paint_body$/,0,.70,-.37,.175,.84,.07,{twin:/^seat_hide$/}]],   // (no mark: its seat was in there twice, painted and in hide at the same place, and flickered),
   tundra:[[/^engine_cast$/,.12,.37,.02,.135,.394,.085,{small:.014}]],
   aurel:[[/^chrome$/,.32,.89,.40,.44,.95,.445]],
   zenith:[[/^chrome$/,.92,.50,.60,.96,.57,.88]],

@@ -6,10 +6,10 @@
 // the old separate store: it is read once into the sim and no longer written. The car stays on
 // the area's walk grid (roads, pavements, plazas: never through a building, the river or into another area); an edge sign
 // ("⇢ LATVERIA") takes him on to the next area like walking up to it does. Physics: driveCore.js (tested in node).
-import {NEW_CARS} from './carSwitch.js';import * as THREE from 'three';import {copyMat} from './carWear.js';
+import * as THREE from 'three';import {copyMat} from './carWear.js';
 import {CAR,CAR_BOX,stepCar,pursue,exitSpot,parkSpot,fits,wrap,fwd} from './driveCore.js';
 import {loadProto,CAR_LEN,HOME_SPOT} from './car.js';
-import {heroProto,heroSize,bodyOf} from './heroCars.js';import {loadGLB} from './rigged.js';
+import {heroProto,heroSize,bodyOf,firstCar,FIRST_SPEED} from './heroCars.js';import {loadGLB} from './rigged.js';
 import {CARS} from './sim.js';
 import {rollCar} from './wheels.js';
 import {wear,okDmg,fresh} from './crashCore.js';
@@ -113,10 +113,10 @@ export class Drive{
   hornPitch(){return (HORN[clean(this.modsOf()).horn||0]||HORN[0])[1];}
   // his top speed is the real car's (CARS speed, m/s; heroList.js); grip() is how fast it was let go before 2026-12-27: how quick off the line and how
   // it turns are still worked out from that, so only the speed at the top changed
-  topSpeed(who){const m=this.sim(),c=m&&m.car(who);return (c&&CARS[c.model]?CARS[c.model].speed:CAR.maxF)*tune(c&&c.mods).top;}
-  grip(who,top){const m=this.sim(),c=m&&m.car(who);return Math.min(top,CAR.maxF*(c&&heroSize(bodyOf(c.model))?2.1:1.6));}
+  topSpeed(who){const m=this.sim(),c=m&&m.car(who);return (firstCar(c,who)?FIRST_SPEED:c&&CARS[c.model]?CARS[c.model].speed:CAR.maxF)*tune(c&&c.mods).top;}
+  grip(who,top){const m=this.sim(),c=m&&m.car(who);return Math.min(top,CAR.maxF*(c&&heroSize(bodyOf(c,who))?2.1:1.6));}
   bikeNow(who=this.owner||this.who){return bikeOf(this.modelOf(who));}
-  modelOf(who){const m=this.sim(),c=m&&m.car(who);const b=c&&bodyOf(c.model);return b&&heroSize(b)?b:null;}
+  modelOf(who){const m=this.sim(),c=m&&m.car(who);const b=c&&bodyOf(c,who);return b&&heroSize(b)?b:null;}
   // its bodywork for a crash and for what it fits through: a dealership car's own size
   box(who=this.owner||this.who){const s=heroSize(this.modelOf(who));return s?{hl:s[2]/2-.04,hw:Math.min(s[0]/2,1.04),cut:CAR_BOX.cut}:CAR_BOX;}
   meshFor(id){const paint=this.paintOf(id),model=this.modelOf(id);let m=this.meshes[id];if(m&&m.userData.of!==model){m.removeFromParent();m=null;}
@@ -147,9 +147,9 @@ export class Drive{
   // a bike is mounted from where he stands; a car by the driver's door unless there is no room at it
   near(R){if(!R.b)return 1;const p=R.local(new THREE.Vector3(this.h.P.x,0,this.h.P.z));return p.x>=0?1:-1;}
   // the model of a car about to become his (theftPlay.js), fetched while he is still busy with the door
-  fetch(model,paint){model=bodyOf(model);if(this.spare&&this.spare.userData.of===model)return this.spare;const m=this.spare=carMesh(paint,heroSize(model)?model:null);m.visible=false;this.h.scene.add(m);m.userData.load();return m;}
-  // out: it brakes, pulls in out of the lane, and he gets out of it
-  leave(){if(!this.driving)return false;const m=this.meshes[this.owner||this.who];if(this.crossing||!this.seen()||!m||!m.userData.ready)return this.getOut();if(!this.going)this.going={t:0};return true;}
+  fetch(model,paint){if(this.spare&&this.spare.userData.of===model)return this.spare;const m=this.spare=carMesh(paint,heroSize(model)?model:null);m.visible=false;this.h.scene.add(m);m.userData.load();return m;}
+  // out: it stops, pulls in out of the lane, and he gets out of it
+  leave(){if(!this.driving)return false;const m=this.meshes[this.owner||this.who];if(this.crossing||!this.seen()||!m||!m.userData.ready)return this.getOut();if(!this.going){this.car.v=0;this.going={t:0};}return true;}
   leaving(dt){const g=this.going,c=this.car;g.t+=dt;if(g.glide){const G=g.glide;G.t+=dt;const u=Math.min(1,G.t/G.T),e=u*u*(3-2*u),a=2*e*e*e-3*e*e+1,b=e*e*e-2*e*e+e,p=-2*e*e*e+3*e*e,q=e*e*e-e*e,x=c.x,z=c.z,[fx,fz]=fwd(G.y0),[tx,tz]=fwd(G.y1),k=G.d;
       c.x=a*G.x0+b*k*fx+p*G.x1+q*k*tx;c.z=a*G.z0+b*k*fz+p*G.z1+q*k*tz;const dx=c.x-x,dz=c.z-z,l=Math.hypot(dx,dz);c.v=dt?l/dt*Math.sign(k):0;if(l>.004){const w=Math.atan2(dx*Math.sign(k),dz*Math.sign(k));c.yaw+=wrap(w-c.yaw)*(1-Math.exp(-dt*9));}if(u>.8)c.yaw+=wrap(G.y1-c.yaw)*(1-Math.exp(-dt*12));if(u<1)return true;c.x=G.x1;c.z=G.z1;c.yaw=G.y1;c.v=0;g.done=true;}
     if(!g.done&&Math.abs(c.v)>.4&&g.t<3.5)return false;c.v=0;
@@ -182,7 +182,7 @@ export class Drive{
   arriving(dt){const a=this.coming;if(!a)return null;a.t+=dt;const u=Math.min(1,a.t/a.T),l=a.L*(1-u)*(1-u*.0)*(1-u),k=Math.min(1,l/14),s=k*k*(3-2*k),turn=6*k*(1-k)*(a.side/14);if(u>=1){this.coming=null;return null;}
     return {x:a.sp.x-a.fx*l+a.rx*a.side*s,z:a.sp.z-a.fz*l+a.rz*a.side*s,yaw:a.sp.yaw-Math.atan(-turn)};}
   getIn(c,pulled,soft=false){const {P,cam,toast}=this.h;if(!c||P.mode!=='city')return false;this.car={x:c.x,z:c.z,yaw:c.yaw||0,v:0};this.owner=this.who;this.driving=true;this.going=null;this.path=null;this.stuck=0;
-    P.path=null;P.onArrive=null;P.act=this.seated();P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);const pit=cam.pitch;if(!soft)cam.yaw=this.car.yaw+Math.PI;this.seat();if(soft)cam.pitch=pit;
+    P.path=null;P.onArrive=null;P.act=this.seated();P.x=this.car.x;P.z=this.car.z;P.yaw=this.car.yaw;cam.loose=false;this.camWas={pitch:cam.pitch,dist:cam.dist};this.ctl.enter((this.raw(this.who)||c).on);cam.yaw=this.car.yaw+Math.PI;this.seat();
     this.save();this.show(true);toast((pulled?'Your car pulls up. ':'')+(this.bikeNow()?'W A S D to ride. Click the bike for everything else.':'W A S D to drive, or click where to go. Click the car for everything else.'),2600);return true;}
   seated(){return this.bikeNow()?{drive:true,sit:true}:{hide:true,drive:true};}   // on a bike he is there to be seen (bikeRide.js)
   // parks it where it is and puts him beside it; keepP = he was moved by something else (travel, a switch of player): leave him there
@@ -297,8 +297,8 @@ export class Drive{
   driveOut(sp){const owner=this.who,c=this.garaged(owner);if(!c)return false;this.put(owner,{x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});return this.getIn({x:sp.x,z:sp.z,yaw:sp.yaw,area:'city'});}
   // the trunk stands open as long as the menu about it does (lifeplay.js trunkMenu)
   liftTrunk(dt){const m=this.meshes[this.who];if(!m||!m.userData.lift)return;const D=typeof document==='undefined'?null:document.getElementById('dlg'),up=!!D&&D.style.display!=='none'&&!this.driving;this.atTrunk=(this.atTrunk||0)&&(up?.35:Math.max(0,this.atTrunk-dt));m.userData.lift(this.atTrunk>0?1:0,dt);}
-  show(on){if(this.pedals)this.pedals.style.display=on?'flex':'none';if(this.btn){this.btn.classList.toggle('on',!!on);this.btn.textContent=on?'🚗 Get out':'🚗 Car';}}
+  show(on){if(this.pedals)this.pedals.style.display=on?'flex':'none';}
   // ---- the on-screen part: speed and damage while driving. Bringing the car is the phone's Car app now (carApp.js; owner, 2026-12-27: "take car from the
   // top menu and make it an app"); getting out is on the car's own ring (carControls.js menu) and E
-  ui(){this.pedals=this.ctl.ui();if(NEW_CARS)return;const top=document.getElementById('top');if(!top)return;const b=this.btn=document.createElement('button');b.id='bCar';b.textContent='🚗 Car';b.onclick=()=>this.toggle();top.appendChild(b);}
+  ui(){this.pedals=this.ctl.ui();}   // no Car button on the top bar (owner, 2026-12-27 and 12-28): the phone's Car app has a car brought
 }

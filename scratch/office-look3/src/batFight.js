@@ -55,12 +55,12 @@ export const PAIR={
 export const STYLE={
   batman:{near:1.15,rest:[.02,.14],chase:1.3,guard:['bGuard',.62,'ga'],moves:[['bx',4,0,1.9],['bh',3,0,1.8],['be',4,0,1.45],['bc',3,0,1.6],['bm',2,.9,2.2],['gk',3,0,1.7],['gs',3,0,1.7],['gw',4,0,1.7]]},
   nightwing:{near:1.4,rest:[.05,.35],chase:1.35,lively:1,dodge:['nb',.45],moves:[['ns',5,0,1.9],['nk',4,0,2.1],['nf',4,2.0,4.2],['nw',3,0,1.7]]},
-  batgirl:{soft:.62,near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
+  batgirl:{near:1.5,rest:[.35,.9],chase:1.2,dodge:['cs',.88,'c1'],moves:[['c1',3,0,1.8],['c2',3,0,1.8],['ck',2,0,1.8]]},
   robin:{near:1.35,rest:[.05,.3],chase:1.4,lively:1,dodge:['rb',.5],moves:[['rl',5,1.6,4.0],['rs',4,0,1.7],['rk',3,1.3,3.0],['rq',4,0,1.7]]},
   selina:{near:3.1,far:4.4,rest:[.1,.4],chase:1.3,dodge:['wb',.75],away:'wb',moves:[['wt',5,2.2,4.8],['wd',9,2.0,4.8],['wc',4,0,1.9],['wk',4,0,2.0]]},
-  batwoman:{soft:.78,near:1.25,rest:[.1,.45],chase:1.2,guard:['kg',.6,'kb'],moves:[['kw',4,0,1.9],['k3',5,0,1.8],['kb',3,0,1.7],['gt',3,0,1.8]]},
+  batwoman:{near:1.25,rest:[.1,.45],chase:1.2,guard:['kg',.6,'kb'],moves:[['kw',4,0,1.9],['k3',5,0,1.8],['kb',3,0,1.7],['gt',3,0,1.8]]},
   huntress:{near:5.5,far:11,rest:[.2,.7],chase:1.1,close:2.7,moves:[['hx',7,3.0,16],['ht',3,1.35,2.5],['ho',3,1.05,2.2],['hw',3,0,2.1],['hh',4,0,2.0]]}};
-export function join(MOVES,ALLIES){MV=MOVES;Object.assign(MOVES,FAM_MOVES);for(const k in STYLE)ALLIES[k]={...ALLIES[k],style:k,dmg:(ALLIES[k].dmg||32)*(STYLE[k].soft||1),...(k==='batman'?{crowd:3}:{}),...(k==='huntress'?{reach:1.75}:{}),keep:null,moves:STYLE[k].moves.map(q=>[...q])};}
+export function join(MOVES,ALLIES){MV=MOVES;Object.assign(MOVES,FAM_MOVES);for(const k in STYLE)ALLIES[k]={...ALLIES[k],style:k,dmg:(ALLIES[k].dmg||32),...(k==='batman'?{crowd:3}:{}),...(k==='huntress'?{reach:1.75}:{}),keep:null,moves:STYLE[k].moves.map(q=>[...q])};}
 export const styled=f=>f.side===0&&f.F&&f.F.style?STYLE[f.F.style]:null;
 const man=e=>e.side===1&&!e.boss&&(e.scale||1)<1.25;
 const free=e=>e.hp>0&&!e.low&&!e.pair;

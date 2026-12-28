@@ -4,7 +4,7 @@
 // Car space: nose +z, up +y, its left +x. side 1 = its left, the driver's.
 import * as THREE from 'three';
 import {hipsOf,bodyTurn,legOn,footFlat,reachTo,openHands,bonesOf} from './contact.js';
-import {hangDoor,seatOf,wheelAt} from './carDoor.js';import {DOORS} from './doorShapes.js';import {bikeOf} from './heroList.js';import {carClick,placeSound} from './horns.js';
+import {hangDoor,seatOf,wheelAt} from './carDoor.js';import {DOORS} from './doorShapes.js';import {bikeOf} from './heroList.js';import {placeSound} from './horns.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),PI=Math.PI;
 // a value that follows keys [from, to, value, lift]: numbers, or [x,y,z]. A value may be a function, read as it goes
 export function follow(keys,t,start){let v=start;for(const [a,b,to,lift=0] of keys){if(t<=a)break;const u=sm((t-a)/Math.max(1e-3,b-a)),w=typeof to==='function'?to():to;if(Array.isArray(v)){v=v.map((x,i)=>x+(w[i]-x)*u);if(lift)v[1]+=lift*Math.sin(PI*cl((t-a)/(b-a),0,1));}else v=v+(w-v)*u;}return v;}
@@ -68,13 +68,13 @@ export function sitAt(D){const S=seatOf(D),y=S.y+.08,top=Math.min(D.roof||9,D.yt
 // the last half step to where he stands for the door
 function settle(R,s,t0,H){const {D,g}=parts(R,s),[x,z]=stand(D,s),y=g(x,z);return {hip:[[t0,t0+.26,[x,H+y,z]]],yaw:[[t0,t0+.26,-s*.55]],['foot'+(s>0?'L':'R')]:[[t0,t0+.17,[x+s*.10,y+FL,z+.06],.06]],['foot'+(s>0?'R':'L')]:[[t0+.10,t0+.27,[x-s*.10,y+FL,z-.08],.06]]};}
 const join=(...L)=>{const k={};for(const o of L)for(const n in o)k[n]=Array.isArray(o[n])?[...(k[n]||[]),...o[n]]:n==='T'?Math.max(k.T||0,o.T):o[n];return k;};
-export function openKeys(R,s,t0=0){const {handle}=parts(R,s),out=s>0?'handL':'handR';return {[out]:[[t0,t0+.24,handle]],door:[[t0+.28,t0+.82,1]],on:[[t0+.27,()=>carClick(.9,.5)]]};}
+export function openKeys(R,s,t0=0){const {handle}=parts(R,s),out=s>0?'handL':'handR';return {[out]:[[t0,t0+.24,handle]],door:[[t0+.28,t0+.82,1]]};}
 // in through a door that is open or opening; wheel = he ends at the driver's seat with his hands on it
 export function inKeys(R,s,{t0=0,H=.95,wheel=true,close=true,open=true}={}){const p=parts(R,s),{D,S,g}=p,[sy,sl]=sitAt(D),n=need(D),o=open?openKeys(R,s,t0):{on:[]},a=t0+(open?.62:0),[bx,bz]=by(D,S,s),x=p.x,fz=Math.min(S.z+.6,D.za-.02),fl=S.floor+FL,In=s>0?'R':'L',Out=s>0?'L':'R',w=wheelAt(D),slide=wheel&&s<0?.42:0,T0=a+1.0;
   const k={T:T0+(close?.58:.1)+slide,hip:[[a,a+.36,[bx,H+g(bx,bz),bz]],[a+.34,a+.60,[bx-s*.16,Math.min(H,Math.max(sy+.10,H-.26*n))+g(bx,bz)*.5,(bz+S.z)/2]],[a+.58,a+.98,[x,sy,S.z]]],yaw:[[a,a+.4,0]],home0:0,home:wheel||s<0?[[a+.6,T0+(close?.5:.1),1]]:[],lean:[[a+.22,a+.52,.80*n+.06],[a+.76,a+1.06,sl]],nod:[[a+.22,a+.50,.62*n],[a+.80,a+1.08,0]],tilt:[[a+.26,a+.54,-s*.30*n],[a+.74,a+1.04,0]],
     ['foot'+In]:[[a,a+.2,[s*(D.xb+.10),g(bx,bz)+FL,bz+.02],.07],[a+.34,a+.62,[x-s*.10,fl,fz],.16+Math.max(0,D.y0-.25)]],['foot'+Out]:[[a+.14,a+.36,[s*(D.xb+.30),g(bx,bz)+FL,bz-.10],.07],[a+.72,a+1.02,[x+s*.12,fl,fz-.04],.12+Math.max(0,D.y0-.25)]],
     ['hand'+Out]:[...(o['hand'+Out]||[]),[a+.05,a+.3,p.edge],[a+.74,a+.98,p.pull]],['hand'+In]:[[a+.42,a+.70,()=>R.at(...(wheel&&s>0?[w[0]-.13,w[1]+.12,w[2]-.05]:[x-s*.2,D.yb-.16,fz-.1]))]],door:[...(o.door||[])],on:[...(o.on||[])]};
-  if(close){k.door.push([T0,T0+.34,0]);k.on.push([T0+.32,()=>thud()]);k['hand'+Out].push(wheel&&s>0?[T0+.34,T0+.54,()=>R.at(w[0]+.15,w[1]+.09,w[2]-.05)]:[T0+.34,T0+.54,null]);}
+  if(close){k.door.push([T0,T0+.34,0]);k['hand'+Out].push(wheel&&s>0?[T0+.34,T0+.54,()=>R.at(w[0]+.15,w[1]+.09,w[2]-.05)]:[T0+.34,T0+.54,null]);}
   if(open){const q=settle(R,s,t0,H);for(const n in q)k[n]=[...q[n],...(k[n]||[])];}
   if(slide){const q=T0+(close?.36:0);k.hip.push([q,q+.42,[S.x,sy,S.z]]);k.footL.push([q+.04,q+.36,[S.x+.12,fl,fz],.1]);k.footR.push([q+.1,q+.42,[S.x-.10,fl,fz],.1]);}
   return k;}
@@ -84,9 +84,8 @@ export function outKeys(R,s,{H=.95,wheel=true,close=true}={}){const p=parts(R,s)
     lean:[[a+.02,a+.34,.80*n+.08],[a+.58,a+.94,0]],nod:[[a+.02,a+.30,.62*n],[a+.60,a+.92,0]],tilt:[[a+.06,a+.36,-s*.30*n],[a+.56,a+.86,0]],yaw:[[E-.05,E+.3,-s*.75]],
     ['foot'+Out]:[...(slide?[[.02,.3,[x+s*.12,fl,fz],.1]]:[]),[a,a+.30,[s*(D.xb+.24),g(bx,bz)+FL,bz+.18],.14],[E,E+.2,[ex+s*.10,g(ex,ez)+FL,ez+.05],.08]],['foot'+In]:[...(slide?[[.08,.38,[x-s*.10,fl,fz],.1]]:[]),[a+.52,a+.84,[s*(D.xb+.08),g(bx,bz)+FL,bz-.04],.18+Math.max(0,D.y0-.25)],[E+.12,E+.36,[ex-s*.12,g(ex,ez)+FL,ez-.1],.08]],
     ['hand'+Out]:[[slide,slide+.18,p.pull],[a+.36,a+.62,p.edge],...(close?[[E+.32,E+.38,p.handle],[E+.62,E+.74,null]]:[[E+.1,E+.3,null]])],['hand'+In]:[[0,.01,()=>R.at(...(wheel?[w[0]-.13*s,w[1]+.12,w[2]-.05]:[x-s*.2,D.yb-.2,fz-.1]))],[a+.5,a+.74,null]],
-    door:[[slide+.18,a+.26,1]],on:[[slide+.16,()=>carClick(.8,.5)]]};
-  if(close){k.door.push([E+.30,E+.62,0]);k.on.push([E+.60,()=>thud()]);}return k;}
-const thud=()=>{carClick(.35,.8);carClick(.7,.3);};
+    door:[[slide+.18,a+.26,1]],on:[]};
+  if(close){k.door.push([E+.30,E+.62,0]);}return k;}
 // ---- on and off a motorbike: a leg over the back of it, the boot just clear of the tail however high that stands, the knee bent and pointing out and down
 const over=(b,s,H)=>{const top=Math.max(b.seat[0],b.tail||b.seat[0]+.08);return {y:top+FL+.09,z:b.seat[1]-(b.reach||.60),hy:Math.min(H+.06,Math.max(H-.02,b.seat[0]+.18))};};
 export function onKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,fy,fz]=b.foot,g=R.at(0,0,sz),gy0=R.local(V(g.x,R.gy(g.x,g.z),g.z)).y,In=s>0?'R':'L',Out=s>0?'L':'R',q=b.kind==='quad'?.62:.34,h=(k)=>()=>R.at(k*gx,gy+.03,gz-.03),O=over(b,s,H);
@@ -99,10 +98,10 @@ export function offKeys(R,b,s,H=.95){const [sy,sz]=b.seat,[gx,gy,gz]=b.grip,[fx,
     ['hand'+Out]:[[0,.01,h(s)],[1.0,1.2,null]],['hand'+In]:[[0,.01,h(-s)],[.8,1.0,null]]};}
 // ---- the car stolen: the handle tried; then the window, or a slim bar worked down inside it, or the key copied
 export function tryKeys(R,s,H=.95){const p=parts(R,s),Out=s>0?'L':'R',tug=n=>()=>p.handle().add(R.at(s*n,0,-n*.3).sub(R.at(0,0,0)));
-  return join(settle(R,s,0,H),{T:.74,['hand'+Out]:[[.02,.26,p.handle],[.30,.37,tug(.05)],[.38,.45,p.handle],[.48,.55,tug(.05)],[.56,.62,p.handle]],lean:[[.05,.25,.14],[.30,.37,.03],[.38,.45,.14],[.48,.55,.03],[.56,.64,.12]],on:[[.33,()=>carClick(.55,.7)],[.51,()=>carClick(.5,.7)]]});}
+  return join(settle(R,s,0,H),{T:.74,['hand'+Out]:[[.02,.26,p.handle],[.30,.37,tug(.05)],[.38,.45,p.handle],[.48,.55,tug(.05)],[.56,.62,p.handle]],lean:[[.05,.25,.14],[.30,.37,.03],[.38,.45,.14],[.48,.55,.03],[.56,.64,.12]]});}
 // the window: drawn back, through it with the elbow, then a hand in to the catch. T is the rules' own time (theft.js entry)
 export function smashKeys(R,s,T,hit){const p=parts(R,s),{D}=p,In=s>0?'R':'L',Out=s>0?'L':'R',mid=D.yb+(D.yt-D.yb)*.42,xg=D.xb-(D.xb-D.xt)*.42,z=D.zb+.24,a=T-.62;
-  return {T:T,yaw:[[0,.22,-s*1.25]],turn:[[.05,a-.04,-s*.55],[a-.02,a+.09,s*.5],[a+.2,a+.5,0]],lean:[[.05,a,-.06],[a,a+.1,.22],[a+.16,a+.4,.3]],['hand'+Out]:[[0,.2,()=>R.at(s*(D.xb+.03),D.yb-.10,z+.30)]],['hand'+In]:[[.06,a-.02,()=>R.at(s*(xg+.46),mid+.12,z-.24)],[a-.01,a+.08,()=>R.at(s*(xg-.05),mid,z+.04)],[a+.16,a+.34,()=>R.at(s*(xg-.16),D.yb-.10,z+.16)],[a+.44,a+.60,()=>R.at(s*(xg+.22),D.yb+.02,z)]],on:[[a+.05,hit],[a+.36,()=>carClick(1.1,.6)]]};}
+  return {T:T,yaw:[[0,.22,-s*1.25]],turn:[[.05,a-.04,-s*.55],[a-.02,a+.09,s*.5],[a+.2,a+.5,0]],lean:[[.05,a,-.06],[a,a+.1,.22],[a+.16,a+.4,.3]],['hand'+Out]:[[0,.2,()=>R.at(s*(D.xb+.03),D.yb-.10,z+.30)]],['hand'+In]:[[.06,a-.02,()=>R.at(s*(xg+.46),mid+.12,z-.24)],[a-.01,a+.08,()=>R.at(s*(xg-.05),mid,z+.04)],[a+.16,a+.34,()=>R.at(s*(xg-.16),D.yb-.10,z+.16)],[a+.44,a+.60,()=>R.at(s*(xg+.22),D.yb+.02,z)]],on:[[a+.05,hit]]};}
 // working at the edge of the glass with a slim bar until it gives, or he does
 export function slimKeys(R,s,wob){const p=parts(R,s),{D}=p,In=s>0?'R':'L',Out=s>0?'L':'R',z=D.zb+.30;return {T:1e9,yaw:[[0,.3,-s*1.2]],lean:[[0,.3,.20]],nod:[[0,.3,.18]],['hand'+In]:[[0,.3,()=>R.at(s*(D.xb+.03),D.yb+.20+wob()*.05,z+wob()*.03)]],['hand'+Out]:[[.05,.35,()=>R.at(s*(D.xb+.03),D.yb-.04,z+.24)]]};}
 // started by hand: both hands under the dashboard, his head down after them

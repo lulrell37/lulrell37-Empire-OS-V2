@@ -63,7 +63,7 @@ export class TheftPlay{
     if(!R){if(runs)return this.away(c,hurt);return dials(r=>{if(r==='runs')this.away(c,hurt);else this.h.status('You left it with the door open.',1800);});}
     B.move(R,sd,R.b?onKeys(R,R.b,sd,H):inKeys(R,sd,{H}),{chain:!!B.cur,then:()=>{if(!this.here(c))return;if(runs)return this.seated(c,R,()=>this.away(c,hurt));
       B.move(R,1,R.b?this.stay(0):wireKeys(R,()=>{const g=this.game&&this.game.g;return g&&g.at?Math.sin((g.at[0]||0)+(g.at[1]||0))+(g.got>0?Math.sin(performance.now()*.05)*.4:0):0;}),{chain:true,cut:()=>this.stop('left')});
-      dials(r=>{if(r==='runs'){engineSound('start');this.seated(c,R,()=>this.away(c,hurt));}else{this.quit(R,B.side(R,1)||1,true);this.h.status('You left it with the door open.',1800);}});}});}
+      dials(r=>{if(r==='runs'){this.seated(c,R,()=>this.away(c,hurt));}else{this.quit(R,B.side(R,1)||1,true);this.h.status('You left it with the door open.',1800);}});}});}
   away(c,hurt=0,seen=true){const h=this.h,C=h.cars().sim,S=h.sim(),me=h.who();if(!c.parked&&!C.cars.includes(c)||c.parked&&!C.parked.includes(c))return false;if(S.carsOf(me).length>=24){h.status('You have nowhere to keep another car.',2400);return false;}
     const s=this.secOf(c),old=S.car(me),color=this.colour(c),rec=take(c,s,S.now(),hurt);if(old&&!old.hot)S.carsOf(me).push(old);   // one he took before is simply left where it is
     S.s.cars[me]={model:CARS[twin(c.type)]?twin(c.type):c.type,color,parked:{x:c.x,z:c.z,yaw:c.yaw,area:h.area()},hot:rec};if(rec.cond<96)S.s.cars[me].dmg={...fresh(),hp:rec.cond};C.take(c);

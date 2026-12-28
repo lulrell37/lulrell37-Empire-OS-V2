@@ -16,7 +16,6 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
-import { NEW_CARS } from './carSwitch.js';
 import { creditsHtml } from './credits.js';
 import { word, line, why } from './smoothTest.js';
 import { NOTICE } from './scripture.js';
@@ -100,7 +99,7 @@ const FIRST_ASK_MS = 10 * 60e3;   // at most one "anyone want to text him?" ask 
 const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t))) % 24;
 APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
 APPS.push(['camera', 'Camera', '📷', '#343a40']);   // photoMode.js; main.js draws it: onCamera
-if (NEW_CARS) APPS.push(['car', 'Car', '🚗', '#b0121b']);   // carApp.js; main.js draws it: onCar
+APPS.push(['car', 'Car', '🚗', '#b0121b']);   // carApp.js; main.js draws it: onCar
 APPS.push(['work', 'Business', '👑', '#7a5b14'], ['career', 'Career', '💼', '#1d3f6b'], ['famed', 'Fame', '🌟', '#6b2f7a']);   // the Life panel's own pages (bizTab.js; main.js opens them: onPage)
 APPS.push(['rides', 'Glide', '🚙', '#111827']);   // rides.js; main.js draws it: onRides
 // personas he can message for real (the server's roster); colours from the office where we have them

@@ -210,7 +210,7 @@ body:has(#dlg[style*="block"]) #lifePill,body:has(#dlg[style*="block"]) #needs{o
 #simP .tabs button{position:relative;background:transparent!important;color:var(--mut)!important;border:0!important;border-radius:12px 12px 0 0!important;padding:11px 13px 13px!important;font-size:13px!important;font-weight:700;min-height:44px}
 #simP .tabs button.on{color:#fff!important;background:rgba(255,255,255,.05)!important}
 #simP .tabs button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--gold2);box-shadow:0 0 10px rgba(242,201,76,.7)}
-#simP .tabs .x{position:sticky;right:0;z-index:2;box-shadow:-14px 0 14px 4px rgba(10,13,20,.95),14px 0 0 6px #0d1119;margin-left:auto!important;align-self:center;width:44px;height:44px;padding:0!important;border-radius:50%!important;background:#222a38!important;color:#fff!important;margin-bottom:6px;flex:none}
+#simP .tabs .x{position:sticky;right:0;z-index:2;box-shadow:-14px 0 14px 4px rgba(10,13,20,.95);margin-left:auto!important;align-self:center;width:44px;height:44px;padding:0!important;border-radius:50%!important;background:#222a38!important;color:#fff!important;margin-bottom:6px;flex:none}
 #simP .tabs .x.on::after{display:none}
 #simP .bd{padding:14px 18px!important}
 #simP h3{font-size:17px!important;font-weight:800;color:#fff!important;margin:6px 0 10px!important}
