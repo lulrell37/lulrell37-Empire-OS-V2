@@ -39,6 +39,7 @@ Nothing on this page is on your phone yet.
 - Working: Car taken off the top menu, now a phone app, $25 delivery
 - Working: getting in and out of vehicles, and breaking in, all seen, no teleporting
 - Working: mod shop, everything GTA 6 has that we did not
+- Working: chains and necklaces for men and women, from the Sims 4 CC looks on Pinterest (our own versions)
 - Working: your second car, built by us to look like the 2026 M3 Competition (own name and badge)
 - Done: the 31 older made-up street cars stay, your call
 

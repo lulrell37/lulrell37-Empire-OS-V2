@@ -26,3 +26,6 @@ Every piece shows for everyone (his order: all clothes in every category).
   Underwear, men: [ ] briefs [ ] boxer briefs [ ] loose boxers [ ] long johns [ ] vest
 **Designer** (owner, 2026-12-28: "Lets add designer stuff too... robes"): made-up houses, our own prints. *Orsavé* = baroque gold scrolls; *Valmonté* = monogram; *Casa Drento* = chain print.
   [ ] baroque robe black/gold, white/gold [ ] baroque silk shirt [ ] baroque boxers and slides [ ] baroque swim shorts [ ] monogram tracksuit (top, trousers) [ ] monogram hoodie/tee [ ] monogram puffer [ ] chain-print silk shirt [ ] chain-print dress [ ] baroque mini dress [ ] monogram skirt set [ ] logo tee, each house [ ] logo-band underwear
+
+**Chains and necklaces** (owner, 2026-12-28; looked up on Pinterest Sims 4 CC boards, men and women; ours are built in `src/wearExtra.js` `NECK` / `COLLARS`, on the body that wears them): 51 pieces.
+  [x] made, checked on all 11 bodies x both sexes, over a shirt and on bare skin, no browser (`hangChain`: held at the nape, off the cloth's faces) [ ] seen on people in the game [ ] cards (thumbs)
