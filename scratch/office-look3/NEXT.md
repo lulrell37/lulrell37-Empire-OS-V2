@@ -3,7 +3,7 @@
 ## START HERE (saved 2026-12-28, 1:50 AM UTC; newest)
 He confirmed the list: "I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.
 **His newest order: "ok stop everyone and focus one at a time #3,,#7,#6,#9, then the rest".** So ONE piece at a time, finished to A+ before the next:
-1. #3 Create a Sim: glow and smooth drag, name dice, Sim from another Sim (helper "sim", at work). **HAIR IS ON HOLD** (his words, 2026-12-28: "drop #4 for now"): 69 new styles built, none passed; what is wrong is in out/sim/NOTES.md. Do not work on it until he says so. Before publishing: unfinished hair must not go out as finished; the hair that is live now stays in the update unless he says otherwise (last live build a/444bf105…, before dc2bd456).
+1. #3 Create a Sim: glow and smooth drag, name dice, Sim from another Sim (helper "sim", at work). **HAIR IS ON HOLD** (everything kept: branch `hold/hair-2026-12-28`; "keep all thr progress so far just dont worry about finishing right now") (his words, 2026-12-28: "drop #4 for now"): 69 new styles built, none passed; what is wrong is in out/sim/NOTES.md. Do not work on it until he says so. Before publishing: unfinished hair must not go out as finished; the hair that is live now stays in the update unless he says otherwise (last live build a/444bf105…, before dc2bd456).
 2. #7 Loading: the 44 m circle, memory, smoothness (helper "circle", stopped)
 3. #6 Vehicles: getting in and out, breaking in ("board", stopped)
 4. #9 Business, Careers, Fame ("biz", stopped)
