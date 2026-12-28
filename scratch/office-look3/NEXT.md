@@ -7,7 +7,7 @@
 - Build: `bash out/soft/mk.sh` = live build's files + this code + the 69 cars into dist/city. Live copy to go back to: out/rollback/live228-build (js 73e81eee9682e2dd).
 - **READY, waiting for his yes to the list:** dist/city, js d68f4bfaf1dc7dee. The missing road lines were a bug in reach.js (fixed); lamps were only late loading. test-drive-across ALL PASS on this build.
 - Checked: traffic-sim, go-round, garage-clear, tiles pass; test-street crashes at the same line on the live build.
-**Body sliders: PAUSED till he says go.** Sources on branch `wip/body-sliders`, with shapes.bin in out/legfix/new. Unanswered: rename "Near the hip"/"Near the knee" to "Upper thigh"/"Lower thigh"?
+**Body sliders: DONE, in the same build, waiting for his yes** (dist/city js 272e3f944cdf4bde; lag update alone = out/rollback/lag-build). Tests: slider-zones / shape-kit fail only where live fails; stack passes; clothes numbers same as live. Suggestion only: smallest butt has a hard corner at the low end of Butt size (live too).
 Also waiting on him: lanyard / shoe fixes (cd5a51cf, in this build), push of the live code to main.
 
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
