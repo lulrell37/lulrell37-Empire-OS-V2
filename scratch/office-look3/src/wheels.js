@@ -14,7 +14,9 @@ export function tagWheels(geo,local,axles,{name=null,names=null,bike=false}={}){
       const a=axles.find(a=>Math.hypot(v.y-a[0],v.z-a[1])<=a[2]*(nm==='tyre'?1.04:.9));if(!a)continue;
       const tx=a[3]||0;if(Math.abs(Math.abs(v.x)-tx)>(a[4]||.2)+.04)continue;   // between the wheels (an exhaust, a fork's axle nut) isn't wheel
       if(bike&&(nm==='chrome'||nm==='bike_alloy')&&Math.abs(v.x)>tx+(a[4]||.05)+.006)continue;   // fork legs, stays and pipes beside the wheel stay put
-      c.set(bike?0:Math.sign(v.x)*tx,a[0],a[1]).applyMatrix4(inv);out.set([c.x,c.y,c.z,a[1]===zf&&!bike?2:1],i*4);hit++;}}
+      c.set(bike?0:Math.sign(v.x)*tx,a[0],a[1]).applyMatrix4(inv);out.set([c.x,c.y,c.z,a[1]===zf&&!bike?2:1],i*4);hit++;}
+    // trim that only reaches into the wheel (a chrome strip along the sill) stays put whole: with one corner turning it was pulled out into a spike
+    if(hit&&/^(chrome|rim)/.test(name||'')&&!bike){const I=geo.index,N=I?I.count:n,at=k=>I?I.getX(k):k;for(let more=true,g=0;more&&g<40;g++){more=false;for(let k=0;k<N;k+=3){const q=[at(k),at(k+1),at(k+2)],w=q.filter(j=>out[j*4+3]).length;if(w===1||w===2){for(const j of q)out[j*4+3]=0;more=true;}}}}}
   geo.setAttribute('aWheel',new THREE.BufferAttribute(out,4));return hit;}
 export function rollAttr(geo,cap){const a=new THREE.InstancedBufferAttribute(new Float32Array(cap*2),2);a.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('aRoll',a);return a;}
 const FN=`attribute vec4 aWheel;

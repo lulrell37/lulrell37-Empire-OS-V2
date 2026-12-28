@@ -10,9 +10,9 @@ export {HERO_CARS};
 const HERO_GLB={...SHOW_GLB};for(const id of Object.keys(WORK_CARS))if(VEH_GLB[id])HERO_GLB[id]=VEH_GLB[id];   // a cab or a van he took off the street is drawn with its street model
 const LAMPS={lamp_head:'Headlight',lamp_tail:'Brakelight',lamp_amber:'Signallight'};
 // one mesh cut in two or more by a rule on each triangle's middle point: pick(x,y,z) => a bucket's name
-function split(o,pick){const g=o.geometry,P=g.attributes.position,ix=g.index,n=ix?ix.count:P.count,v=new THREE.Vector3(),by=new Map(),M=o.matrixWorld;
-  for(let i=0;i<n;i+=3){let x=0,y=0,z=0;const t=[];for(let j=0;j<3;j++){const q=ix?ix.getX(i+j):i+j;t.push(q);v.fromBufferAttribute(P,q).applyMatrix4(M);x+=v.x/3;y+=v.y/3;z+=v.z/3;}
-    const k=pick(x,y,z);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(t[0],t[1],t[2]);}
+function split(o,pick){const g=o.geometry,P=g.attributes.position,ix=g.index,n=ix?ix.count:P.count,v=new THREE.Vector3(),by=new Map(),M=o.matrixWorld,C=[[0,0,0],[0,0,0],[0,0,0]];
+  for(let i=0;i<n;i+=3){let x=0,y=0,z=0;const t=[];for(let j=0;j<3;j++){const q=ix?ix.getX(i+j):i+j;t.push(q);v.fromBufferAttribute(P,q).applyMatrix4(M);C[j]=[v.x,v.y,v.z];x+=v.x/3;y+=v.y/3;z+=v.z/3;}
+    const k=pick(x,y,z,C);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(t[0],t[1],t[2]);}
   return by;}
 // the triangles of one bucket as their own small geometry, laid out about `at` in the car's own space
 function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const q of idx){let k=map.get(q);if(k===undefined){k=order.length;map.set(q,k);order.push(q);}I.push(k);}
@@ -23,7 +23,8 @@ function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const 
   out.setIndex(I);return out;}
 // what turns with the wheel: tyre, rim and brake whole; of the paint only a painted wheel (the fender's skin beside the tyre is body), of chrome and rubber what lies inside the tyre, of the black parts only the tread's blocks
 const WHOLE=/^(tyre|whitewall|rim|brake|caliper|bike)/,ofWheel=(nm,k)=>WHOLE.test(nm)?k<1.012:nm==='paint_body'?k<.64:nm==='underbody'?k>.88&&k<1.004:k<.84;
-const inWheel=(W,x,y,z,nm='tyre')=>{for(const w of W)if(ofWheel(nm,Math.hypot(y-w.y,z-w.z)/w.r)&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
+// (a piece with a corner outside the tyre is body: the long pieces of a wheel arch lie in the tread's ring by their middle, and swung round with the wheel like a black spike)
+const inWheel=(W,x,y,z,nm='tyre',C=null)=>{for(const w of W)if((!C||C.every(c=>Math.hypot(c[1]-w.y,c[2]-w.z)<w.r*1.03))&&ofWheel(nm,Math.hypot(y-w.y,z-w.z)/w.r)&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
 // a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
 // a plain cap over the middle of the wheel where a model came with a real maker's mark on its steering wheel (our own cars only): [x, y, z, radius, how far it leans]
 const HUB={h_senator:[.36,.869,.4425,.034,.51],h_mako:[.427,.773,.2235,.033,.34]};   // (the raised marks go in plainMarks.js)
@@ -43,7 +44,7 @@ export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}
     if(!/^(glass|lens)/.test(nm)){m.side=THREE.DoubleSide;m.shadowSide=THREE.BackSide;}if((nm==='paint_body'||nm==='paint_lid')&&id!=='h_eldora'||nm==='chrome'&&id==='h_civitas')darkInside(m);   // (the convertible's fins have their edge inside out and no cabin behind glass; the compact's tail lamp bowls show through its side windows)
     if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
     const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};
-    for(const [k,idx] of split(o,(x,y,z)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(glass|lens|lamp)/.test(nm)?'':inWheel(W,x,y,z,nm)))
+    for(const [k,idx] of split(o,(x,y,z,C)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(glass|lens|lamp)/.test(nm)?'':inWheel(W,x,y,z,nm,C)))
       if(k)add(wheel[k],cut(o,idx,wheel[k].position),nm==='caliper'?'BrakePad-'+nm:nm);else add(root,cut(o,idx,null),nm);
     o.geometry.dispose();}
   root.updateMatrixWorld(true);return root;}

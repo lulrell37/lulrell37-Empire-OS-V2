@@ -47,14 +47,17 @@ export class Move{
   // the body, once the clips have posed it
   pose(){const {f,R,k,t}=this;if(!k||!R)return;const B=bonesOf(f);if(!B||B.simple)return;const cy=R.yaw();
     if(!this.s0||this.rough&&!(k.from&&k.from.hip)){this.rough=false;f.rotation.set(0,f.rotation.y,0,'YXZ');const h=hipsOf(f);if(!h)return;const ft=n=>{const b=f.userData.rigged.active.root.getObjectByName('foot_'+n);return R.local(b.getWorldPosition(V())).toArray();};this.s0={hip:R.local(h).toArray(),yaw:wrap(f.rotation.y-cy),footL:ft('l'),footR:ft('r'),lean:0,tilt:0};if(k.from)Object.assign(this.s0,k.from);}
-    const s0=this.s0,yaw=cy+follow(k.yaw||[],t,s0.yaw),tilt=follow(k.tilt||[],t,s0.tilt),lean=follow(k.lean||[],t,s0.lean);f.rotation.set(0,yaw,tilt,'YXZ');f.updateMatrixWorld(true);bodyTurn(f,lean,follow(k.turn||[],t,0),-lean*.7+follow(k.nod||[],t,0));
+    const s0=this.s0,yaw=cy+follow(k.yaw||[],t,s0.yaw),tilt=follow(k.tilt||[],t,s0.tilt),lean=follow(k.lean||[],t,s0.lean);f.rotation.set(0,yaw,tilt,'YXZ');f.updateMatrixWorld(true);{
+      // the clip under this may be bending him already (getting up from a chair, sitting down on one): that much is taken off, so his back is at the angle the move asks for and no more
+      const a=(B.pelvis||B.spine_01).getWorldPosition(V()),b=(B.neck_01||B.Head).getWorldPosition(V()).sub(a),own=Math.atan2(b.x*Math.sin(yaw)+b.z*Math.cos(yaw),b.y),over=Math.max(0,own-.2*cl(1-lean/.6,0,1));
+      bodyTurn(f,lean-over*1.15,follow(k.turn||[],t,0),-lean*.7+over*.5+follow(k.nod||[],t,0));}
     const h=hipsOf(f),to=R.at(...follow(k.hip||[],t,s0.hip));f.position.add(to.sub(h));f.updateMatrixWorld(true);
     const hp=hipsOf(f),fx=Math.sin(yaw),fz=Math.cos(yaw);for(const [s,n,g] of [['l','footL',1],['r','footR',-1]]){const q=R.at(...follow(k[n]||[],t,s0[n])),up=Math.max(0,1-(hp.y-q.y)/.85);
       const pole=V(hp.x+fx*(.55+.2*up)+Math.cos(yaw)*g*.12,hp.y+.1+.5*up,hp.z+fz*(.55+.2*up)-Math.sin(yaw)*g*.12),K=k['pole'+(g>0?'L':'R')];if(K){const w=sm((t-K[0])/.2)*(1-sm((t-K[1])/.2));if(w>0)pole.lerp(K[2](),w);}legOn(f,s,q,pole);footFlat(f,s,yaw,follow(k.toe||[],t,0));}
     for(const [s,L] of [['l',k.handL],['r',k.handR]]){if(!L&&!(this.h0&&this.h0[s]))continue;const b=B['hand_'+s];if(!b)continue;f.updateMatrixWorld(true);const nat=b.getWorldPosition(V());let p=nat.clone(),w=0;const o=this.h0&&this.h0[s];if(o){const u=1-sm(t/.25);p.lerp(R.at(...o.p),u*o.w);w=o.w*u;}for(const [a,e,to] of L||[]){if(t<=a)break;const u=sm((t-a)/Math.max(1e-3,e-a)),q=to?to():null;p.lerp(q||nat,u);w=q?w+(1-w)*u:w*(1-u);}(this.hold||(this.hold={}))[s]={p:R.local(p).toArray(),w};if(w>.01)reachTo(f,p,cl(w*1.6,0,1),s);}}
 }
 // ---- the moves themselves. s = side, D = the door, S = the seat, H = how high his hips are when he stands
-const need=D=>cl((1.66-D.yt)/.5,0,1),stand=(D,s)=>[s*(D.xb+.44),D.zb-.10],by=(D,S,s)=>[s*(D.xb+.17),S.z+.10];
+const need=D=>D.open?.2:cl((1.92-D.yt)/.6,0,1),stand=(D,s)=>[s*(D.xb+.44),D.zb-.10],by=(D,S,s)=>[s*(D.xb+.17),S.z+.10];
 export function parts(R,s,seat){const D=R.D,S=seatOf(D),g=(x,z)=>{const p=R.at(x,0,z);p.y=R.gy(p.x,p.z);return R.local(p).y;},d=()=>R.door(s),hinge=()=>d()&&d().group,rear=D.r[Math.max(1,(D.n||3)-2)],handle=()=>{const h=hinge(),q=V(s*(D.xb+.035),D.yb-.13,rear[1]+.14);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());},
     edge=()=>{const h=hinge(),q=V(s*(D.xb-.03),D.yb-.03,rear[1]+.05);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());},pull=()=>{const h=hinge(),q=V(s*(D.xb-.13),D.yb-.2,(D.za+D.zb)/2-.05);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());};
   return {D,S,g,handle,edge,pull,x:seat==null?S.x*s:seat};}
@@ -68,7 +71,7 @@ const join=(...L)=>{const k={};for(const o of L)for(const n in o)k[n]=Array.isAr
 export function openKeys(R,s,t0=0){const {handle}=parts(R,s),out=s>0?'handL':'handR';return {[out]:[[t0,t0+.24,handle]],door:[[t0+.28,t0+.82,1]],on:[[t0+.27,()=>carClick(.9,.5)]]};}
 // in through a door that is open or opening; wheel = he ends at the driver's seat with his hands on it
 export function inKeys(R,s,{t0=0,H=.95,wheel=true,close=true,open=true}={}){const p=parts(R,s),{D,S,g}=p,[sy,sl]=sitAt(D),n=need(D),o=open?openKeys(R,s,t0):{on:[]},a=t0+(open?.62:0),[bx,bz]=by(D,S,s),x=p.x,fz=Math.min(S.z+.6,D.za-.02),fl=S.floor+FL,In=s>0?'R':'L',Out=s>0?'L':'R',w=wheelAt(D),slide=wheel&&s<0?.42:0,T0=a+1.0;
-  const k={T:T0+(close?.58:.1)+slide,hip:[[a,a+.36,[bx,H+g(bx,bz),bz]],[a+.40,a+.98,[x,sy,S.z]]],yaw:[[a,a+.4,0]],home0:0,home:wheel||s<0?[[a+.6,T0+(close?.5:.1),1]]:[],lean:[[a+.30,a+.66,.62*n+.08],[a+.72,a+1.06,sl]],tilt:[[a+.34,a+.68,-s*.42*n],[a+.70,a+1.04,0]],
+  const k={T:T0+(close?.58:.1)+slide,hip:[[a,a+.36,[bx,H+g(bx,bz),bz]],[a+.34,a+.60,[bx-s*.16,Math.min(H,Math.max(sy+.10,H-.26*n))+g(bx,bz)*.5,(bz+S.z)/2]],[a+.58,a+.98,[x,sy,S.z]]],yaw:[[a,a+.4,0]],home0:0,home:wheel||s<0?[[a+.6,T0+(close?.5:.1),1]]:[],lean:[[a+.22,a+.52,.80*n+.06],[a+.76,a+1.06,sl]],nod:[[a+.22,a+.50,.62*n],[a+.80,a+1.08,0]],tilt:[[a+.26,a+.54,-s*.30*n],[a+.74,a+1.04,0]],
     ['foot'+In]:[[a,a+.2,[s*(D.xb+.10),g(bx,bz)+FL,bz+.02],.07],[a+.34,a+.62,[x-s*.10,fl,fz],.16+Math.max(0,D.y0-.25)]],['foot'+Out]:[[a+.14,a+.36,[s*(D.xb+.30),g(bx,bz)+FL,bz-.10],.07],[a+.72,a+1.02,[x+s*.12,fl,fz-.04],.12+Math.max(0,D.y0-.25)]],
     ['hand'+Out]:[...(o['hand'+Out]||[]),[a+.05,a+.3,p.edge],[a+.74,a+.98,p.pull]],['hand'+In]:[[a+.42,a+.70,()=>R.at(...(wheel&&s>0?[w[0]-.13,w[1]+.12,w[2]-.05]:[x-s*.2,D.yb-.16,fz-.1]))]],door:[...(o.door||[])],on:[...(o.on||[])]};
   if(close){k.door.push([T0,T0+.34,0]);k.on.push([T0+.32,()=>thud()]);k['hand'+Out].push(wheel&&s>0?[T0+.34,T0+.54,()=>R.at(w[0]+.15,w[1]+.09,w[2]-.05)]:[T0+.34,T0+.54,null]);}
@@ -77,8 +80,8 @@ export function inKeys(R,s,{t0=0,H=.95,wheel=true,close=true,open=true}={}){cons
   return k;}
 // out: from the seat to standing behind the open door, which he pushes shut
 export function outKeys(R,s,{H=.95,wheel=true,close=true}={}){const p=parts(R,s),{D,S,g}=p,[sy,sl]=sitAt(D),n=need(D),x=p.x,x0=wheel?S.x:x,slide=wheel&&s<0?.42:0,a=slide+.34,[bx,bz]=by(D,S,s),[ex,ez]=stand(D,s),fz=Math.min(S.z+.6,D.za-.02),fl=S.floor+FL,In=s>0?'R':'L',Out=s>0?'L':'R',w=wheelAt(D),E=a+.92;
-  const from={hip:[x0,sy,S.z],yaw:0,lean:sl,tilt:0,footL:[x0+.12,fl,fz],footR:[x0-.10,fl,fz]},k={from,home0:1,home:[[0,a+.5,0]],T:E+(close?.74:.36),hip:[...(slide?[[0,.42,[x,sy,S.z]]]:[]),[a+.16,a+.80,[bx,H+g(bx,bz),bz]],[E-.02,E+.36,[ex,H+g(ex,ez),ez]]],
-    lean:[[a+.02,a+.36,.66*n+.10],[a+.52,a+.9,0]],tilt:[[a+.06,a+.36,-s*.40*n],[a+.5,a+.82,0]],yaw:[[E-.05,E+.3,-s*.75]],
+  const from={hip:[x0,sy,S.z],yaw:0,lean:sl,tilt:0,footL:[x0+.12,fl,fz],footR:[x0-.10,fl,fz]},k={from,home0:1,home:[[0,a+.5,0]],T:E+(close?.74:.36),hip:[...(slide?[[0,.42,[x,sy,S.z]]]:[]),[a+.16,a+.52,[bx-s*.16,Math.min(H,Math.max(sy+.10,H-.26*n))+g(bx,bz)*.5,(bz+S.z)/2]],[a+.46,a+.86,[bx,H+g(bx,bz),bz]],[E-.02,E+.36,[ex,H+g(ex,ez),ez]]],
+    lean:[[a+.02,a+.34,.80*n+.08],[a+.58,a+.94,0]],nod:[[a+.02,a+.30,.62*n],[a+.60,a+.92,0]],tilt:[[a+.06,a+.36,-s*.30*n],[a+.56,a+.86,0]],yaw:[[E-.05,E+.3,-s*.75]],
     ['foot'+Out]:[...(slide?[[.02,.3,[x+s*.12,fl,fz],.1]]:[]),[a,a+.30,[s*(D.xb+.24),g(bx,bz)+FL,bz+.18],.14],[E,E+.2,[ex+s*.10,g(ex,ez)+FL,ez+.05],.08]],['foot'+In]:[...(slide?[[.08,.38,[x-s*.10,fl,fz],.1]]:[]),[a+.52,a+.84,[s*(D.xb+.08),g(bx,bz)+FL,bz-.04],.18+Math.max(0,D.y0-.25)],[E+.12,E+.36,[ex-s*.12,g(ex,ez)+FL,ez-.1],.08]],
     ['hand'+Out]:[[slide,slide+.18,p.pull],[a+.36,a+.62,p.edge],...(close?[[E+.32,E+.38,p.handle],[E+.62,E+.74,null]]:[[E+.1,E+.3,null]])],['hand'+In]:[[0,.01,()=>R.at(...(wheel?[w[0]-.13*s,w[1]+.12,w[2]-.05]:[x-s*.2,D.yb-.2,fz-.1]))],[a+.5,a+.74,null]],
     door:[[slide+.18,a+.26,1]],on:[[slide+.16,()=>carClick(.8,.5)]]};
