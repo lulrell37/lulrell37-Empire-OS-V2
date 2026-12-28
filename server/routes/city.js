@@ -190,7 +190,8 @@ function send(req, res, file, cache) {
   if (req.method === 'HEAD') return res.end();
   const src = fs.createReadStream(file);
   src.on('error', (e) => { console.error(`city failed: read: ${e.message}`); res.destroy(e); });
-  if (gz) pipeline(src, zlib.createGzip({ level: 6 }), res).catch(() => {}); else src.pipe(res);
+  // pipeline, not pipe: a page that stops a download half way would leave the file open here for good
+  if (gz) pipeline(src, zlib.createGzip({ level: 6 }), res).catch(() => {}); else pipeline(src, res).catch(() => {});
 }
 
 const router = express.Router();
