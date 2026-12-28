@@ -52,10 +52,11 @@ export class SimUI {
   get open() { return this.$.style.display === 'flex'; }
   show(tab) { if (tab) this.tab = tab; this.$.style.display = 'flex'; this.draw(); }
   toggle() { this.open ? this.close() : this.show(); }
-  close() { this.$.style.display = 'none'; this.sel = this.pick = this.more = null; }
+  close() { this.$.style.display = 'none'; this._at = null; this.sel = this.pick = this.more = null; }
   draw() {
     if (this.tab === 'biz' && !owns(this.sim)) this.tab = 'job';
     this.$.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === this.tab); if (b.dataset.t === 'biz') b.hidden = !owns(this.sim); });
+    { const T = this.$.querySelector('.tabs'), on = T.querySelector('.on'); if (on && this.open && this._at !== this.tab) { this._at = this.tab; const R = T.getBoundingClientRect(), q = on.getBoundingClientRect(); if (q.left < R.left + 10) T.scrollLeft -= R.left + 10 - q.left; else if (q.right > R.right - 76) T.scrollLeft += q.right - R.right + 76; } } // the page he is on is always in sight, clear of the ✕
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
     { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));

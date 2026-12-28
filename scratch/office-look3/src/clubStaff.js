@@ -20,8 +20,11 @@ const START=[['Solitaire','dancer','f',26,'#5b3421','longcurls','#120c09','stage
 // a grown woman is never sent out with nothing on: something on top and something below, whatever the owner takes off
 // at work everybody is covered: a dress or a suit, or something on top and something below. Underwear is not work clothes
 export const NOT_WORK=['under','bra','thigh'];
-export function decent(wear,g){const w=cleanWear(wear||{});for(const k of NOT_WORK)delete w[k];if(!w.full){if(!w.top)w.top=g==='f'?{id:'bandeau_top',color:'#111114'}:{id:'tee',color:'#111114'};if(!w.bottom)w.bottom=g==='f'?{id:'mini_skirt',color:'#111114'}:{id:'jeans',color:'#111114'};}return w;}
-export const fits=(id,g)=>{const w=WEAR[id];return !!w&&(w.cut==='any'||w.cut===g);};
+// nor are swimwear, nightwear and anything you can see through
+const NEVER=/swim|mesh|lace_(long|trousers)|slip$|robe|nightshirt|onesie|pj_|sleep/;
+export const workwear=id=>{const w=WEAR[id];return !!w&&!NOT_WORK.includes(w.slot)&&(!['top','bottom','full'].includes(w.slot)||!NEVER.test(id)&&/party|work|formal|everyday|gym/.test(w.tags));};
+export function decent(wear,g){const w=cleanWear(wear||{});for(const k of Object.keys(w))if(!workwear(w[k].id))delete w[k];if(!w.full){if(!w.top)w.top=g==='f'?{id:'bandeau_top',color:'#111114'}:{id:'tee',color:'#111114'};if(!w.bottom)w.bottom=g==='f'?{id:'mini_skirt',color:'#111114'}:{id:'jeans',color:'#111114'};}return w;}
+export const fits=(id,g)=>{const w=WEAR[id];return !!w&&workwear(id)&&(w.cut==='any'||w.cut===g);};
 export const grown=p=>!!p&&(p.age!=null?p.age>=18:!['baby','toddler','child','teen'].includes(p.stage));
 
 export class ClubStaff{
