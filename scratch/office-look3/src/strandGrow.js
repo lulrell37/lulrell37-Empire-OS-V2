@@ -1,10 +1,9 @@
 // Where every hair goes (strands.js draws them): plain sums, no three.js, so it can run beside the game on its own thread (hairWorker.js) instead of holding the picture still.
-import {STYLES} from './hairStyles.js';import {growCut} from './strandCuts.js';
+import {STYLES} from './hairStyles.js';
 const TAU=Math.PI*2,cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,sm=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t);};
 const rng=seed=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
 // H: the sums (humanMesh.js); V,N: this body's points and which way they face; len: how long he set it (1 = as made); detail 0 = far away
 export function growHair(H,V,N,id,{len=1,seed=7,detail=1,arms=null,out:away=0,side=1}={}){
-  if(STYLES[id].make)return growCut(H,V,N,STYLES[id],{len,seed,detail});
   const S=STYLES[id],R=rng(seed),NB=N.length/3,T=H.tri,reg=H.reg,grown=new Map(),sc=i=>grown.get(i)??reg[i*8+7]/255,gi=H.gi;
   // the head: its middle, how high, how wide, where the ears and the front of the hair are
   let top=-9,ti=0;for(let i=0;i<NB;i++)if(V[i*3+1]>top){top=V[i*3+1];ti=i;}let ex=0,ey=0,ez=0,x0=9,z0=9,z1=-9,hz=-9,hy=0,lowS=9;for(let i=0;i<NB;i++){const y=V[i*3+1],z=V[i*3+2],x=V[i*3];if(y>top-.13&&Math.abs(x)<.12){z0=Math.min(z0,z);z1=Math.max(z1,z);}if(y>top-.15&&y<top-.08&&x>ex&&x<.13){ex=x;ey=y;ez=z;}if(sc(i)>.5&&Math.abs(x)<.014&&z>hz){hz=z;hy=y;}if(sc(i)>.5)lowS=Math.min(lowS,y);}
