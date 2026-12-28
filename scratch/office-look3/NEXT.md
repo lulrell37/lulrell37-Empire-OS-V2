@@ -1,11 +1,16 @@
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
 
-## START HERE (saved 2026-12-28, 1:30 AM UTC; newest)
-He confirmed the list and said: "Put helpers on everything jusy dont crash machine. I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.
-**Nine helpers at work** (rules: HELPERS.md; each keeps `out/<name>/NOTES.md` true; safety copy of all unfinished files: branch `wip/snapshot-2026-12-28`):
-wearnew (make missing clothes, heels, extras), wearfit (fit on 11 bodies, cards), sim (glow/drag, dice, family, hair), cars (his first car, top speeds, Car app, mod shop), m3 (second car), board (getting in and out, break-ins), circle (44 m loading, memory, frame time), goth (fighting styles), biz (Business, Career, Fame).
-If the session was cut off: helpers are gone, their files are not. Read each NOTES.md, commit what passes, start a helper again for each unfinished one.
-**The lead then:** look at every helper's pictures (`out/<name>/final/`), send back anything under A+, tick CHECKLIST.md (and the Drive Doc), full build, ALL checks, lag test, publish (his yes stands once everything passes), confirm live, push to main, tell him to close and reopen.
+## START HERE (saved 2026-12-28, 1:50 AM UTC; newest)
+He confirmed the list: "I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.
+**His newest order: "ok stop everyone and focus one at a time #3,,#7,#6,#9, then the rest".** So ONE piece at a time, finished to A+ before the next:
+1. #3 Create a Sim: glow and smooth drag, name dice, Sim from another Sim, hair (helper "sim", at work)
+2. #7 Loading: the 44 m circle, memory, smoothness (helper "circle", stopped)
+3. #6 Vehicles: getting in and out, breaking in ("board", stopped)
+4. #9 Business, Careers, Fame ("biz", stopped)
+5. Then: new clothes and heels ("wearnew"), clothes on every body and custom size ("wearfit"), first car + top speeds + Car app + mod shop ("cars"), second car ("m3"), Gotham fighting ("goth").
+Rules: HELPERS.md; notes in `out/<name>/NOTES.md`; everything unfinished as it stood at the stop: branch `wip/snapshot-2026-12-28b` (also still in the working tree). Same session: carry a stopped helper on with SendMessage. New session: start one new helper from the notes.
+Known at the stop: "cars" had just found an error in the retro build of the mod shop; "wearnew" had pumps standing right and was about to test heels at the slider ends.
+**After each piece the lead** looks at the pictures (`out/<name>/final/`), sends back anything under A+, commits, ticks CHECKLIST.md. **At the end:** Drive checklist, full build, ALL checks, lag test, publish (his yes stands once everything passes), confirm live, push to main, tell him to close and reopen.
 
 ## Before that (saved 2026-12-27, late night)
 **He is in the middle of the CLOTHES.** His newest orders (also in REQUESTS.md):
