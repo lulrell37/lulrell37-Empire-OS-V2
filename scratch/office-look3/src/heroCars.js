@@ -37,7 +37,7 @@ export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}
     if(susp&&MOVES.test(nm)){const at=new Map();for(const [n,idx] of split(o,(x,y,z)=>{const g=susp(nm,x,y,z);at.set(g.name,g);return g.name;})){const g=at.get(n),q=new THREE.Mesh(cut(o,idx,g.position),m);q.name=nm;q.castShadow=q.receiveShadow=true;g.add(q);}o.geometry.dispose();continue;}
     if(lamp)m.name=lamp;if(nm==='paint_body')m.name='Paint';
     // both faces are drawn: a wheel arch, the inside of a rim or a tail pipe is only its back from outside, and one-sided it was a hole you saw the road through
-    if(!/^(glass|lens)/.test(nm)){m.side=THREE.DoubleSide;m.shadowSide=THREE.BackSide;}if(nm==='paint_body'||nm==='paint_lid')darkInside(m);
+    if(!/^(glass|lens)/.test(nm)){m.side=THREE.DoubleSide;m.shadowSide=THREE.BackSide;}if((nm==='paint_body'||nm==='paint_lid')&&id!=='h_eldora'||nm==='chrome'&&id==='h_civitas')darkInside(m);   // (the convertible's fins have their edge inside out and no cabin behind glass; the compact's tail lamp bowls show through its side windows)
     if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
     const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};
     for(const [k,idx] of split(o,(x,y,z)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(glass|lens|lamp)/.test(nm)?'':inWheel(W,x,y,z,nm)))
