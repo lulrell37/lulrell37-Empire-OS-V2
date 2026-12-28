@@ -1,6 +1,13 @@
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
 
-## START HERE (saved 2026-12-27, late night)
+## START HERE (saved 2026-12-28, 1:30 AM UTC; newest)
+He confirmed the list and said: "Put helpers on everything jusy dont crash machine. I need this done quick and right. Nothing less than A+ first try. do not come back to me if it is anything less". One update, not two.
+**Nine helpers at work** (rules: HELPERS.md; each keeps `out/<name>/NOTES.md` true; safety copy of all unfinished files: branch `wip/snapshot-2026-12-28`):
+wearnew (make missing clothes, heels, extras), wearfit (fit on 11 bodies, cards), sim (glow/drag, dice, family, hair), cars (his first car, top speeds, Car app, mod shop), m3 (second car), board (getting in and out, break-ins), circle (44 m loading, memory, frame time), goth (fighting styles), biz (Business, Career, Fame).
+If the session was cut off: helpers are gone, their files are not. Read each NOTES.md, commit what passes, start a helper again for each unfinished one.
+**The lead then:** look at every helper's pictures (`out/<name>/final/`), send back anything under A+, tick CHECKLIST.md (and the Drive Doc), full build, ALL checks, lag test, publish (his yes stands once everything passes), confirm live, push to main, tell him to close and reopen.
+
+## Before that (saved 2026-12-27, late night)
 **He is in the middle of the CLOTHES.** His newest orders (also in REQUESTS.md):
 1. "put blessed visionary cl;othes in the game": his four real shirts (Doves Fly, Mark 11:24, Dove Logo, Basic Tee). Shop photos are in `out/bv/shirts` (from `<server>/blessed/api/products`). Real name stays on these.
 2. "the whole clothing thing": go through Sims 4 CC on Pinterest, men and women, and make our OWN versions of all the looks (he was told the CC files themselves are other makers' and are not used). 72 women's and 35 men's pins with captions: `out/bv/pins.json`, pictures `out/bv/pins/f000.jpg` / `m000.jpg`. Next: list the looks, mark what we have, make the rest.
