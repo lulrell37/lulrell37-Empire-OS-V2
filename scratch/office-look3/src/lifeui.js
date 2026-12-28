@@ -100,6 +100,7 @@ const etHour = (t) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Ameri
 APPS.push(['robots', 'Robots', '🤖', '#0c8599']);   // Stephanie's robot shop (robots.js; main.js draws it: onRobots)
 APPS.push(['camera', 'Camera', '📷', '#343a40']);   // photoMode.js; main.js draws it: onCamera
 APPS.push(['car', 'Car', '🚗', '#b0121b']);   // carApp.js; main.js draws it: onCar
+APPS.push(['work', 'Business', '👑', '#7a5b14'], ['career', 'Career', '💼', '#1d3f6b'], ['famed', 'Fame', '🌟', '#6b2f7a']);   // the Life panel's own pages (bizTab.js; main.js opens them: onPage)
 APPS.push(['rides', 'Glide', '🚙', '#111827']);   // rides.js; main.js draws it: onRides
 // personas he can message for real (the server's roster); colours from the office where we have them
 const CHAT_PERSONAS = Object.keys(ROSTER);   // every persona on his server
@@ -371,6 +372,9 @@ export class LifeUI {
   app_robots(scr) { if (this.onRobots) this.onRobots(scr); }
   app_camera(scr) { if (this.onCamera) this.onCamera(scr); }
   app_car(scr) { if (this.onCar) this.onCar(scr); }
+  app_work() { if (this.onPage) this.onPage('biz'); }
+  app_career() { if (this.onPage) this.onPage('job'); }
+  app_famed() { if (this.onPage) this.onPage('fame'); }
   app_rides(scr) { if (this.onRides) this.onRides(scr); }
 
   // Messages: the people he has met in the game (texted on Grok, server/cityTexts.js) and the personas (their real turn,

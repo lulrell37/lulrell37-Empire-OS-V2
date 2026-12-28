@@ -9,7 +9,7 @@
 // household he makes shares one purse (acct). life.s.money (the real-life numbers he typed before) moved in once and isn't used again.
 
 import {PROPERTIES} from './eastsidePlan.js';
-import { hasDegreeFor, DEGREE_PAY } from './degrees.js';
+import { hasDegreeFor, DEGREE_PAY } from './degrees.js';import {canGoUp,dayWorked,homeFrom,goUp,mark,ladder,offToday,careerTick,next as nextStep} from './career.js';
 import { tiesOf } from './families.js';
 import { HERO_CARS,WORK_CARS, okPaint } from './heroList.js';
 import {normalizeSpec} from './simSpec.js';import {skillRate,appealFrom} from './simWho.js';
@@ -179,8 +179,8 @@ export const PROPERTY = {
 };
 export const CARS = {
   sedan: { name: 'Supercar', price: 0, speed: 94.77, color: '#1c2233' },
-  coupe: { name: 'Sports coupe', price: 38000, speed: 34, color: '#b0121b' },
-  suv: { name: 'SUV', price: 26000, speed: 24, color: '#2d2f33' },
+  coupe: { name: 'Sports coupe', price: 38000, speed: 69.29, color: '#b0121b' },
+  suv: { name: 'SUV', price: 26000, speed: 58.12, color: '#2d2f33' },
   ...WORK_CARS,...HERO_CARS,   // the dealerships' cars (2026-12-25): real models of their own, in the colour he picks
 };
 
@@ -334,6 +334,8 @@ export function mergeSim(a, b) {
   if (older.more) { const n = newer.more || older.more, me = { ...(n.me || {}) }, un = (x, y) => [...(x || []), ...(y || [])].filter((e, i, L) => L.findIndex((q) => q.t === e.t && q.text === e.text) === i).sort((x1, y1) => x1.t - y1.t); for (const [k, o] of Object.entries(older.more.me || {})) me[k] = me[k] ? { ...me[k], diary: un(o.diary, me[k].diary).slice(-120), mem: un(o.mem, me[k].mem).slice(-60) } : o; out.more = { ...n, me }; }
   // nor a business opened on the phone; one sold on either is sold on both
   if (older.stand && older.stand.biz) { const n = newer.stand || { fame: {}, biz: [], seq: 0, match: {} }, sold = [...new Set([...(n.sold || []), ...(older.stand.sold || [])])].slice(-60), biz = [...(n.biz || []), ...older.stand.biz].filter((b, i, L) => !sold.includes(b.id) && L.findIndex((q) => q.id === b.id) === i); out.stand = { ...n, biz, sold, fame: { ...older.stand.fame, ...n.fame } }; }
+  // who works at Dion's club and its books, when the newer save has never had them
+  if (older.night && older.night.staff && !(newer.night && newer.night.staff)) out.night = older.night;
   return out;
 }
 
@@ -569,6 +571,7 @@ export class Sim {
     if (this.pets) out.push(...this.pets.tick());
     if (this.occ) out.push(...this.occ.tick());
     if (this.stand) out.push(...this.stand.tick());
+    out.push(...careerTick(this, CAREERS));
     if (this.more) out.push(...this.more.tick());
     if (out.length) this.check();
     return out.filter(Boolean);
@@ -753,7 +756,7 @@ export class Sim {
     const j = this.job(who); if (!j) return { ok: false, text: 'Get a job first (Life › Job).' };
     if (this.inJail(who)) return { ok: false, text: "Can't work from a cell." };
     if (this.life && this.life.refusesWork && this.life.refusesWork(who === this.me ? undefined : who)) return { ok: false, text: "Too bored and tense to work. Have some fun first (TV, a game, a night out)." };
-    const day = Math.floor(this.now() / DAY); if (j.lastDay === day) return { ok: false, text: 'Already worked today. Come back tomorrow.' };
+    const day = Math.floor(this.now() / DAY); if (j.lastDay === day) return { ok: false, text: 'Already worked today. Come back tomorrow.' }; if (offToday(this, who)) return { ok: false, text: 'You called off today. Back tomorrow.' };
     if (!this.onShift(hour, who)) { const c = CAREERS[j.career]; return { ok: false, text: `Your shift is ${hr(c.start)}-${hr(c.end)}.` }; }
     return { ok: true, j };
   }
@@ -763,11 +766,13 @@ export class Sim {
     if (done) { if (!j) return { ok: false, text: 'No job.' }; } else { const ok = this.canWork(hour, who); if (!ok.ok) return ok; j = ok.j; if (CAREERS[j.career].real) return { ok: false, text: `This one is worked for real. Clock in at the time clock inside ${CAREERS[j.career].real}.` }; }
     const day = Math.floor(this.now() / DAY), c = CAREERS[j.career], mood = this.life.mood(), sk = this.skillLv(who, c.skill);
     const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45) * (done ? done.part * (.3 + .9 * done.score) : 1);
-    j.perf = clamp(j.perf + gain, 0, 100); j.shifts++; j.lastDay = day;
-    const pay = Math.round(c.levels[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); if (this.more) this.more.earned(who, pay); this.skill(who, c.skill, 0.35);
-    this.life.fill(done ? { social: 8 } : { energy: -30, hunger: -25, fun: -15, social: 8 }, 'work');
+    j.perf = clamp(j.perf + gain + dayWorked(this, c, who), 0, 100); j.shifts++; j.lastDay = day; mark(j, day, 'w');
+    const L = ladder(c, j), pay = Math.round(L[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); if (this.more) this.more.earned(who, pay); this.skill(who, c.skill, 0.35);
+    this.life.fill(done ? { social: 8 } : (() => { const f = { energy: -30, hunger: -25, fun: -15, social: 8 }, h = homeFrom(j); for (const k in h) f[k] += h[k]; if (j.how === 'people') this.skill(who, 'charisma', .15); return f; })(), 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
-    if (j.perf >= 100 && j.level < c.levels.length - 1) { j.level++; j.perf = 20; text += ` 🎉 Promoted to ${c.levels[j.level][0]}!`; this.stat(who, 'promos'); }
+    const up = j.perf >= 100 && nextStep(this, c, who);
+    if (up && canGoUp(this, c, who)) text += goUp(this, c, who);
+    else if (up) text += up.skillOk ? ' The road splits here: pick your way up on the Career page.' : ` For ${up.title} they want ${up.skill} ${up.want}.`;
     this.note(text, who); this.check(); this.save(); return { ok: true, text, hours: (c.end - c.start + 24) % 24 || 8 };
   }
 
@@ -778,7 +783,7 @@ export class Sim {
     if (!p || (!isAdult(p) && p.stage !== 'teen')) return { text: `${c.name}. Too young to work here.`, opts: [] };
     if (this.inJail(who)) return { text: `${c.name}. Can't come in from a cell.`, opts: [] };
     if (j && j.career === career) {
-      const lvl = c.levels[j.level][0], day = Math.floor(this.now() / DAY);
+      const lvl = ladder(c, j)[j.level][0], day = Math.floor(this.now() / DAY);
       if (j.lastDay === day) return { text: `${c.name}: you already worked today, ${lvl}. Come back tomorrow.`, opts: [] };
       if (!this.onShift(hour, who)) return { text: `${c.name}: your shift as ${lvl} is ${hr(c.start)}-${hr(c.end)}.`, opts: [] };
       if (c.real) return { text: `${c.name}: it's your shift, ${lvl}. Clock in at the time clock inside ${c.real}.`, opts: [] };

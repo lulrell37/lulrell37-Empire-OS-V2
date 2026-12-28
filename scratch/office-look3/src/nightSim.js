@@ -12,8 +12,8 @@ export class NightSim{
   // s: the save's own corner {}, now(): ms
   constructor(s,now,rnd=Math.random){this.s=s;this.now=now;this.rnd=rnd;s.fee=FEES.includes(s.fee)?s.fee:20;s.till=s.till||0;s.since=s.since||now();s.songs=s.songs||{};s.out=s.out||[];}
   // the club earns by the night: whole nights since it was last counted, three at most (the safe is only so big)
-  tally(){const n=Math.min(3,Math.floor((this.now()-this.s.since)/DAY));if(n>0){this.s.till+=n*Math.round(crowdFor(this.s.fee)*(this.s.fee+14)*.35);this.s.since+=Math.max(n,Math.floor((this.now()-this.s.since)/DAY))*DAY;}return this.s.till;}
-  tip(n){this.s.till+=Math.round(n*.3);return n;}               // the performers keep the rest
+  tally(){const n=Math.min(3,Math.floor((this.now()-this.s.since)/DAY));if(n>0){if(this.book)for(let i=n-1;i>=0;i--)this.s.till=Math.max(0,this.s.till+this.book.takings(Math.floor(this.now()/DAY)-i));else this.s.till+=n*Math.round(crowdFor(this.s.fee)*(this.s.fee+14)*.35);this.s.since+=Math.max(n,Math.floor((this.now()-this.s.since)/DAY))*DAY;}return this.s.till;}
+  tip(n){if(this.book)this.book.take('tips',n*.3);else this.s.till+=Math.round(n*.3);return n;}               // the performers keep the rest
   collect(){const n=this.tally();this.s.till=0;return n;}
   setFee(f){if(!FEES.includes(f))return false;this.tally();this.s.fee=f;return true;}
   // ---- a song
