@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),NX=9,NY=14,RX=33,N=NX*NY,H=1/100,FOLDS=5,CARRY=.82,SEWN=3;
 const WIDE=[[0,.19],[.185,.25],[.435,.30],[1,.37]],half=v=>{for(let i=1;i<WIDE.length;i++)if(v<=WIDE[i][0]){const [a,p]=WIDE[i-1],[b,q]=WIDE[i];return p+(q-p)*(v-a)/(b-a);}return .37;};
 // what it lies on: bone to bone, how thick, how far back of the bone (the back of a suit is thicker than the front of a spine)
-const LIMB=[['pelvis','spine_02',.150,.035],['spine_02','spine_03',.160,.035],['spine_03','neck_01',.135,.045],['neck_01','Head',.085,0],['Head',null,.125,0],['upperarm_l','lowerarm_l',.078,0],['upperarm_r','lowerarm_r',.078,0],['lowerarm_l','hand_l',.06,0],['lowerarm_r','hand_r',.06,0],
+const LIMB=[['pelvis','spine_02',.155,.05],['spine_02','spine_03',.160,.035],['spine_03','neck_01',.135,.045],['neck_01','Head',.085,0],['Head',null,.125,0],['upperarm_l','lowerarm_l',.078,0],['upperarm_r','lowerarm_r',.078,0],['lowerarm_l','hand_l',.06,0],['lowerarm_r','hand_r',.06,0],
   ['pelvis','thigh_l',.135,.02],['pelvis','thigh_r',.135,.02],['thigh_l','calf_l',.108,.01],['thigh_r','calf_r',.108,.01],['calf_l','foot_l',.082,0],['calf_r','foot_r',.082,0],['foot_l','ball_l',.06,0],['foot_r','ball_r',.06,0]];
 const at=(o,v)=>v.setFromMatrixPosition(o.matrixWorld);
 const bones=root=>root.userData.capeLimbs||(root.userData.capeLimbs=LIMB.map(([a,b,r,k])=>({a:root.getObjectByName(a),b:b&&root.getObjectByName(b),r,k})).filter(l=>l.a));
@@ -33,7 +33,7 @@ export class SoftCape{
     const e=M.elements,up=e[5]/s,bl=Math.hypot(e[8],e[10])||1;this.bx=-e[8]/bl;this.bz=-e[10]/bl;this.up=Math.max(0,Math.min(1,(up-.55)*4));let mx=0,mz=0,jump=0;for(let i=0;i<NX;i++){mx+=now[i*3]/NX;mz+=now[i*3+2]/NX;jump=Math.max(jump,Math.hypot(now[i*3]-pin[i*3],now[i*3+1]-pin[i*3+1],now[i*3+2]-pin[i*3+2]));}this.mx=mx-this.bx*.13*s;this.mz=mz-this.bz*.13*s;
     let front=0;if(this.up>.9)for(let i=NX*5;i<N;i++)if((p[i*3]-this.mx)*this.bx+(p[i*3+2]-this.mz)*this.bz<-.10*s)front++;this.ahead=front>(N-NX*5)*.45?(this.ahead||0)+dt:0;if(jump>.45*s||this.ahead>.12){this.ahead=0;this.fresh=true;this.show(true);return this.step(0,fig,root,other);}
     // the bodies it can touch
-    const C=this.C||(this.C=[]);C.length=0;for(const r of [root,other])if(r){const z=r===root?s:1;for(const l of bones(r)){at(l.a,_a).sub(org);if(l.b)at(l.b,_b).sub(org);else _b.copy(_a);if(l.k){const q=l.a.getWorldQuaternion(_q),bk=this.back(l.a,r,q);_a.addScaledVector(bk,l.k*z);_b.addScaledVector(bk,l.k*z);}C.push([_a.x,_a.y,_a.z,_b.x-_a.x,_b.y-_a.y,_b.z-_a.z,(l.r+.012)*z]);}}
+    const C=this.C||(this.C=[]);C.length=0;for(const r of [root,other])if(r){const z=r===root?s:1;for(const l of bones(r)){at(l.a,_a).sub(org);if(l.b)at(l.b,_b).sub(org);else _b.copy(_a);let B=null;if(l.k){const q=l.a.getWorldQuaternion(_q),bk=this.back(l.a,r,q);_a.addScaledVector(bk,l.k*z);_b.addScaledVector(bk,l.k*z);if(r===root)B=bk;}C.push([_a.x,_a.y,_a.z,_b.x-_a.x,_b.y-_a.y,_b.z-_a.z,(l.r+.012)*z,B?B.x:0,B?B.y:0,B?B.z:0,B?1:0]);}}
     this.left=Math.min(.1,this.left+dt);const n=Math.max(1,Math.min(8,Math.round(this.left/H))),h=this.left/n;this.left=0;for(let q=1;q<=n;q++){const e=q/n;for(let i=0;i<NX*3;i++)p[i]=o[i]=pin[i]+(now[i]-pin[i])*e;this.sub(h,s,C);}
     this.lay(s,org);_i.copy(g.matrix);this.mesh.matrix.copy(g.parent.matrixWorld).multiply(_i).invert().multiply(_m.makeTranslation(org.x,org.y,org.z));this.mesh.matrixWorldNeedsUpdate=true;}
   // which way is backward of a trunk bone, from the pose the body was made in
@@ -46,7 +46,10 @@ export class SoftCape{
     for(let it=0;it<5;it++){for(let j=0;j<NY;j++){const wd=2*half(j/(NY-1))*s/(NX-1);for(let i=0;i<NX;i++){const a=j*NX+i;if(j){link(a-NX,a,L,j===1?0:.42,1);if(i<NX-1)link(a,a+1,wd,.5,.55);}if(j>1)link(a-2*NX,a,2*L*.97,j===2?0:.4,.30);if(j>3)link(a-4*NX,a,4*L*.9,j===4?0:.4,.12);if(j&&i>1)link(a-2,a,2*wd*.92,.5,.12);
           if(j&&i<NX-1){const D=Math.hypot(L,wd);link(a-NX,a+1,D*1.02,j===1?0:.5,.25);link(a-NX+1,a,D*1.02,j===1?0:.5,.25);}}}
       if(it>1)this.hit(C,s);}}
-  hit(C,s){const p=this.p,o=this.o;for(let i=NX;i<N;i++){const k=i*3;for(const c of C){let x=p[k]-c[0],y=p[k+1]-c[1],z=p[k+2]-c[2];const l=c[3]*c[3]+c[4]*c[4]+c[5]*c[5],t=l>0?Math.max(0,Math.min(1,(x*c[3]+y*c[4]+z*c[5])/l)):0;x-=c[3]*t;y-=c[4]*t;z-=c[5]*t;const d=x*x+y*y+z*z;if(d>=c[6]*c[6]||d<1e-9)continue;const f=c[6]/Math.sqrt(d)-1;p[k]+=x*f;p[k+1]+=y*f;p[k+2]+=z*f;o[k]+=(p[k]-o[k])*.2;o[k+1]+=(p[k+1]-o[k+1])*.2;o[k+2]+=(p[k+2]-o[k+2])*.2;}
+  hit(C,s){const p=this.p,o=this.o;for(let i=NX;i<N;i++){const k=i*3;for(const c of C){let x=p[k]-c[0],y=p[k+1]-c[1],z=p[k+2]-c[2];const l=c[3]*c[3]+c[4]*c[4]+c[5]*c[5],t=l>0?Math.max(0,Math.min(1,(x*c[3]+y*c[4]+z*c[5])/l)):0;x-=c[3]*t;y-=c[4]*t;z-=c[5]*t;const d=x*x+y*y+z*z;
+      // his own back is one side only: cloth that a hard turn has carried into him, or through to his front, goes back the way it came, never out at the belly
+      if(c[10]&&t>0&&t<1){const n=x*c[7]+y*c[8]+z*c[9],w=d-n*n,r2=c[6]*c[6];if(n<0&&w<r2*.8&&n>-.5*s){const f=(Math.sqrt(r2-w)-n)*.4;p[k]+=c[7]*f;p[k+1]+=c[8]*f;p[k+2]+=c[9]*f;o[k]+=c[7]*f;o[k+1]+=c[8]*f;o[k+2]+=c[9]*f;continue;}}
+      if(d>=c[6]*c[6]||d<1e-9)continue;const f=c[6]/Math.sqrt(d)-1;p[k]+=x*f;p[k+1]+=y*f;p[k+2]+=z*f;o[k]+=(p[k]-o[k])*.2;o[k+1]+=(p[k+1]-o[k+1])*.2;o[k+2]+=(p[k+2]-o[k+2])*.2;}
       if(p[k+1]<.02){p[k+1]=.02;o[k]+=(p[k]-o[k])*.5;o[k+1]=.02;o[k+2]+=(p[k+2]-o[k+2])*.5;}}}
   // the drawn cloth: smooth across, with its gathers
   lay(s){const p=this.p,P=this.pos.array,Q=this.nor.array,R=RX*NY,W=this.w||(this.w=new Float32Array(R*3)),F=this.f||(this.f=new Float32Array(R*3));
