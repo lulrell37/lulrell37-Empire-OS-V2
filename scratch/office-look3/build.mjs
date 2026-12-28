@@ -27,10 +27,13 @@ fs.mkdirSync('dist',{recursive:true});
 if(SINGLE){const pack={};for(const [k,f] of Object.entries(files))pack[k]=`data:${f.mime};base64,${f.buf.toString('base64')}`;
   const html=page.replace(SRC,()=>'<script>window.__PACK='+JSON.stringify(pack)+';</script><script type="module">'+code.replace(/<\/script/g,'<\\/script')+'</script>');
   fs.writeFileSync('dist/empire-look3.html',html);console.log('dist/empire-look3.html',(html.length/1024|0)+' KB',`(office assets: ${nOffice} files, ${(bytes/1024|0)} KB before base64)`);}
-else{const out='dist/city',A=out+'/a';fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(A,{recursive:true});
+else{const out='dist/city',A=out+'/a',was='dist/city.was';
+  // the build before is kept beside it until this one is whole: a file with the same content is the same file (named by its hash), linked, not written again (the workspace has little room)
+  if(fs.existsSync(out)){fs.rmSync(was,{recursive:true,force:true});fs.renameSync(out,was);}fs.mkdirSync(A,{recursive:true});
+  const same=(name,buf)=>{const o=was+'/a/'+name;try{if(fs.statSync(o).size!==buf.length||!fs.readFileSync(o).equals(buf))return false;fs.linkSync(o,A+'/'+name);return true;}catch{return false;}};
   // __PACK: path -> a/<hash>.<ext>; __PACKINFO: path -> [bytes, mean colour of a photo material] (progress + streamed stand-ins)
   const pack={},info={};let total=0;
-  for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;const p=A+'/'+name;if(!fs.existsSync(p))fs.writeFileSync(p,f.buf);pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];total+=f.buf.length;}
+  for(const [k,f] of Object.entries(files)){const name=hash(f.buf)+f.ext;const p=A+'/'+name;if(!fs.existsSync(p)&&!same(name,f.buf))fs.writeFileSync(p,f.buf);pack[k]='a/'+name;info[k]=f.avg?[f.buf.length,f.avg]:[f.buf.length];total+=f.buf.length;}
   const js='a/'+hash(code)+'.js';fs.writeFileSync(out+'/'+js,code);
   const html=page.replace(SRC,()=>'<script>window.__PACK='+JSON.stringify(pack)+';window.__PACKINFO='+JSON.stringify(info)+';</script><script type="module" src="'+js+'"></script>');
   fs.writeFileSync(out+'/index.html',html);
