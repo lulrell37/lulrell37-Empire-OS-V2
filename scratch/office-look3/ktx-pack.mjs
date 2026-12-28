@@ -10,6 +10,8 @@ const ONLY=process.env.ONLY||'';   // ONLY=impostor/palm: just those pictures ag
 const SIM=/^assets\/sim\/(skin_|own_\w+_outfit|wear\/)/;   // people's skin and clothes (src/simTex.js); see-through ones stay plain
 const MIN=512,JOBS=+(process.env.KTX_JOBS||4);
 const jsonOf=b=>b.readUInt32LE(0)===0x46546c67?JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8')):JSON.parse(b.toString('utf8'));
+// the build before this one (build.mjs keeps it as dist/city.was): the same picture is linked from it, not written again
+const same=(name,b)=>{const o='dist/city.was/a/'+name;try{if(fs.statSync(o).size!==b.length||!fs.readFileSync(o).equals(b))return false;fs.linkSync(o,'dist/city/a/'+name);return true;}catch{return false;}};
 export async function ktxPack(dir='dist/city'){
   if(!fs.existsSync(TOOL))throw new Error('ktx-pack: no compressor at '+TOOL+' (Khronos KTX-Software 4.4.2); publishing without it brings back the out-of-memory crash');
   const sharp=createRequire(import.meta.url)(ROOT+'/.tools/gltf/node_modules/sharp');sharp.concurrency(1);
@@ -34,7 +36,7 @@ export async function ktxPack(dir='dist/city'){
         await new Promise((r,j)=>execFile(TOOL,['--t2','--threads','1','--genmipmap','--filter','box','--assign_oetf',t.srgb?'srgb':'linear','--assign_primaries','bt709','--encode','uastc','--uastc_quality','1','--zcmp','10',tmp,png],(e,o,s)=>e?j(new Error(s||e.message)):r()));
         fs.unlinkSync(png);fs.renameSync(tmp,out);made++;if(made%50===0)console.log(`  ${made} pictures compressed, ${q.length} to go`);}}
     if(!fs.existsSync(out)){small++;continue;}
-    const b=fs.readFileSync(out),name=crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+'.ktx2';if(!fs.existsSync(dir+'/a/'+name))fs.writeFileSync(dir+'/a/'+name,b);bytes+=b.length;
+    const b=fs.readFileSync(out),name=crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+'.ktx2';if(!fs.existsSync(dir+'/a/'+name)&&!same(name,b))fs.writeFileSync(dir+'/a/'+name,b);bytes+=b.length;
     for(const x of g){pack[x.k+'@ktx']='a/'+name;info[x.k+'@ktx']=[b.length];}
     if(t.sim&&t.srgb){const s=await sharp(t.src).resize(512,512,{fit:'fill'}).png().toBuffer(),sn='a/'+crypto.createHash('sha256').update(s).digest('hex').slice(0,16)+'.png';fs.writeFileSync(dir+'/'+sn,s);for(const x of g){pack[x.k+'@small']=sn;info[x.k+'@small']=[s.length];}}}catch(e){fail.push(t.k+': '+e.message.slice(0,160));}}}));
   // the transcoder (three.js's copy of Basis Universal)
