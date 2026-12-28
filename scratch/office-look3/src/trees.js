@@ -4,7 +4,7 @@
 // two nearest), so walking round a tree turns it the way the real one would. One draw call per species (instanced), shadows included.
 // world.js / kit.js call plant() where they used to build a cone tree; plant() returns false when the bake isn't in this build,
 // and the caller draws the old cone tree instead. buildTrees(scene) adds them all once the world is built.
-import {hasKtx,loadKtx,wear,photo} from './ktx.js';
+import {hasKtx,loadKtx,wear,photo} from './ktx.js';import {picCap} from './matCache.js';
 import {isDrawn} from './areas.js';
 import * as THREE from 'three';
 import {url,manager,fetchBuf,track} from './stream.js';import {loadParts,unloadParts} from './homeModels.js';import {CIRCLE,HIM} from './centre.js';import {full,leave,stay,waited} from './levels.js';
@@ -129,7 +129,7 @@ function patch(m,isDepth,meta){m.onBeforeCompile=s=>{Object.assign(s.uniforms,{u
 const REF=(name,meta)=>SHRUBS.includes(name)?meta.width:meta.height;
 
 // a species' picture, in the graphics chip's own form where the build has one (2026-12-25): a quarter of the 22 MB each took, and no decoded copy beside it
-async function picture(p){const d=hasKtx(p)?await loadKtx(p):null;if(!d)return new THREE.TextureLoader(manager).loadAsync(p);const t=new THREE.Texture(photo(d));wear(t,d);t.needsUpdate=true;return t;}
+async function picture(p){const d=hasKtx(p)?await loadKtx(p):null;if(!d)return picCap(await new THREE.TextureLoader(manager).loadAsync(p));const t=new THREE.Texture(photo(d));wear(t,d);t.needsUpdate=true;return t;}
 const NEAR={};   // species -> {u: how near its cards stop (0 = no whole tree on screen yet)}
 // how a card is brightened to match its whole tree in the same light. One boost for all turned grey palm trunks tan and street trees mustard.
 const CARD=n=>n==='street_pear'?[[.70,.80,.86],.5]:/^palm_/.test(n)?[[1.28,1.36,1.5],.62]:/^street_/.test(n)?[[1.22,1.48,1.55],.5]:[[1.7,1.7,1.6],.5];

@@ -45,6 +45,7 @@ const PIC=LOW&&+new URLSearchParams(location.search).get('pic')||512;
 function lowCap(t){const im=t.image;if(!LOW||t.isCompressedTexture||!im||SHRUNK.has(t.source)||!(im.width>PIC)||typeof document==='undefined')return;
   const k=PIC/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   try{c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;SHRUNK.add(t.source);t.needsUpdate=true;}catch(e){}}
+export const picCap=t=>{if(PIC<512)lowCap(t);return t;};   // the same for a picture that isn't in a model file (the trees': 18 of them, 2048 each)
 export function shareTextures(root){if(!root)return root;
   const fix=m=>{for(const k of Object.keys(m)){const v=m[k];if(v&&v.isTexture&&!(HIRS&&/^rs_/.test(m.name)))lowCap(v);if(v&&v.isTexture){const s=shareTex(v);if(s!==v){
       // a shared texture may carry another file's offset/repeat; keep this material's own transform by cloning only when it differs

@@ -33,7 +33,7 @@ const verts=(g)=>g.attributes.position.count,idx=(g)=>g.index?g.index.count:vert
 // list of draws; the shader finds the copy's matrix in a texture by gl_DrawID, and its colour in the matrix's spare bottom row. A copy
 // that is hidden or out of view is a draw of 0 triangles.
 let patched=false;
-export function canMerge(renderer){const gl=renderer.getContext();if(!gl.getExtension('WEBGL_multi_draw'))return false;if(patched)return true;patched=true;
+export function canMerge(renderer){const gl=renderer.getContext();if(!gl.getExtension('WEBGL_multi_draw'))return false;if(gl.copyBufferSubData)GL=gl;if(patched)return true;patched=true;
   // a batch of which this camera (or the sun) sees nothing: no draw, no shader or picture switched for it. 720 draws in a look across the campus
   // had some 200 of them, the office's and the penthouse's furniture across town, once for the picture and once for its shadows (2026-12-25)
   const draw=renderer.renderBufferDirect;renderer.renderBufferDirect=function(cam,sc,geo,mat,o,gr){if(o.isBatchedMesh&&o._multiDrawCount===0&&o.n!==undefined&&o.on)return;return draw.call(this,cam,sc,geo,mat,o,gr);};
@@ -62,20 +62,34 @@ ${C.color_vertex}
   const put=gl.shaderSource.bind(gl);gl.shaderSource=(sh,t)=>put(sh,/gl_DrawID/.test(t)&&/USE_BATCHING\b/.test(t)&&/#define USE_BATCHING/.test(t)?t.replace(/^(#version 300 es\s*\n)?/,'$1#extension GL_ANGLE_multi_draw : require\n'):t);
   return true;}
 
+// ---- a shape lives in one place. A batch's points are written straight into the graphics chip's memory, piece by piece (no second copy of the whole batch in the page on the way), and a kit piece
+// marked mgGo (its simple shop fronts, the far cars: nobody reads their points again) then lets the page's copy go. A batch that is made again copies such a shape from the old one, chip to
+// chip; if the last batch that holds it goes while the piece still stands, its points are read back first. (2026-12-28: the page held some 350 MB of shapes the chip had as well)
+let GL=null,lost=false;const TYPE=new Map([[Float32Array,5126],[Int16Array,5122],[Uint16Array,5123],[Int8Array,5120],[Uint8Array,5121],[Uint32Array,5125],[Int32Array,5124]]);const R_=36662,W_=36663;   // COPY_READ_BUFFER, COPY_WRITE_BUFFER: three keeps no note of those two
+export const gone={bytes:0,shapes:0,back:0};
+function letGo(g,e,mesh,id){const own={};for(const k of attrs(e)){const a=e.attributes[k],s=new THREE.BufferAttribute(new a.array.constructor(0),a.itemSize,a.normalized);s.count=a.count;own[k]=s;gone.bytes+=a.array.byteLength;}
+  g.index=e.index;for(const k of attrs(g))g.deleteAttribute(k);for(const k in own)g.setAttribute(k,own[k]);if(!g.boundingSphere)g.boundingSphere=e.boundingSphere.clone();if(!g.boundingBox){const s=g.boundingSphere;g.boundingBox=new THREE.Box3().setFromCenterAndSize(s.center,new THREE.Vector3().setScalar(s.radius*2));}
+  g.userData.at=new Map([[mesh,id]]);gone.shapes++;}
+// the points of a shape that was let go, in the page again (it stays there from now on)
+export function back(g){const at=g.userData.at;if(!at)return true;const it=at.entries().next().value;if(!it||!GL||lost)return false;const [m,id]=it,s=m.shapes[id];for(const k of attrs(g)){const b=m.geometry.attributes[k],a=g.attributes[k],z=b.elementSize*b.itemSize,arr=new a.array.constructor(s.nv*a.itemSize);
+    GL.bindBuffer(R_,b.buffer);GL.getBufferSubData(R_,s.v*z,arr);const n=new THREE.BufferAttribute(arr,a.itemSize,a.normalized);g.setAttribute(k,n);gone.bytes-=arr.byteLength;}
+  GL.bindBuffer(R_,null);for(const q of at.keys())q.held.delete(g);g.userData.at=null;g.userData.mgStay=true;gone.shapes--;gone.back++;return true;}
+
 const _f=new THREE.Frustum(),_pm=new THREE.Matrix4(),_s=new THREE.Sphere();
 const LOW_Y=-12;   // below the lowest ground (the river beds)
 export class Many extends THREE.Mesh{
   constructor(maxN,maxV,maxI,mat){super(new THREE.BufferGeometry(),mat);this.isBatchedMesh=true;this.frustumCulled=false;this.maxN=maxN;this.maxV=maxV;this.maxI=maxI;this.n=this.v=this.i=0;
     const w=Math.max(4,Math.ceil(Math.sqrt(maxN*4)/4)*4);this.data=new Float32Array(w*w*4);this._matricesTexture=new THREE.DataTexture(this.data,w,w,THREE.RGBAFormat,THREE.FloatType);
-    this._multiDrawStarts=new Int32Array(maxN);this._multiDrawCounts=new Int32Array(maxN);this._multiDrawCount=0;this.on=new Uint8Array(maxN);this.of=new Int32Array(maxN);this.ball=new Float32Array(maxN*4);this.shapes=[];this.pm=new Float64Array(16);this.asked=false;this.nr=-1;}
-  addShape(g){if(!this.n&&!this.shapes.length){for(const k of Object.keys(g.attributes)){const a=g.attributes[k];this.geometry.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(this.maxV*a.itemSize),a.itemSize,a.normalized));}
+    this._multiDrawStarts=new Int32Array(maxN);this._multiDrawCounts=new Int32Array(maxN);this._multiDrawCount=0;this.on=new Uint8Array(maxN);this.of=new Int32Array(maxN);this.ball=new Float32Array(maxN*4);this.shapes=[];this.held=new Set();this.pm=new Float64Array(16);this.asked=false;this.nr=-1;}
+  addShape(g){if(!this.n&&!this.shapes.length){for(const k of attrs(g)){const a=g.attributes[k];if(GL){const B=a.array.BYTES_PER_ELEMENT,b=GL.createBuffer();GL.bindBuffer(W_,b);GL.bufferData(W_,this.maxV*a.itemSize*B,GL.STATIC_DRAW);const t=new THREE.GLBufferAttribute(b,TYPE.get(a.array.constructor),a.itemSize,B,this.maxV);t.normalized=a.normalized;this.geometry.setAttribute(k,t);continue;}this.geometry.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(this.maxV*a.itemSize),a.itemSize,a.normalized));}
       this.geometry.setIndex(new THREE.BufferAttribute(this.maxV>65535?new Uint32Array(this.maxI):new Uint16Array(this.maxI),1));this.bytes=this.geometry.index.array.BYTES_PER_ELEMENT;}
     const nv=verts(g),ni=idx(g);if(this.v+nv>this.maxV||this.i+ni>this.maxI)throw new Error('no room');
-    if(this.lean)throw new Error('lean');for(const k of Object.keys(g.attributes)){const t=this.geometry.attributes[k];t.array.set(g.attributes[k].array,this.v*t.itemSize);t.needsUpdate=true;}
+    if(this.lean)throw new Error('lean');const at=g.userData.at,from=at&&at.entries().next().value;if(at&&!from)throw new Error('shape lost');
+    for(const k of attrs(g)){const t=this.geometry.attributes[k];if(t.isGLBufferAttribute){const z=t.elementSize*t.itemSize;GL.bindBuffer(W_,t.buffer);if(from){const [m,id]=from,s=m.shapes[id];GL.bindBuffer(R_,m.geometry.attributes[k].buffer);GL.copyBufferSubData(R_,W_,s.v*z,this.v*z,nv*z);}else GL.bufferSubData(W_,this.v*z,g.attributes[k].array);continue;}t.array.set(g.attributes[k].array,this.v*t.itemSize);t.needsUpdate=true;}if(GL){GL.bindBuffer(W_,null);GL.bindBuffer(R_,null);}
     const t=this.geometry.index,a=g.index.array;for(let i=0;i<ni;i++)t.array[this.i+i]=a[i]+this.v;t.needsUpdate=true;
     if(!g.boundingSphere)ballOf(g);this.shapes.push({v:this.v,i:this.i,nv,ni,ball:g.boundingSphere.clone()});this.v+=nv;this.i+=ni;return this.shapes.length-1;}
   // the graphics card has every shape now: our own copy of them goes (the kits still hold theirs; Batch.make builds it again if needed)
-  slim(){this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);const L=[...Object.values(this.geometry.attributes),this.geometry.index];for(const a of L)a.onUpload(function(){this.array=new this.array.constructor(0);});this.lean=true;}
+  slim(){this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6);const L=[...Object.values(this.geometry.attributes),this.geometry.index];for(const a of L)if(!a.isGLBufferAttribute)a.onUpload(function(){this.array=new this.array.constructor(0);});this.lean=true;}
   addCopy(shape){const q=this.n++;if(q>=this.maxN)throw new Error('no room');this.setShape(q,shape);for(let c=0;c<4;c++)this.data[q*16+c*5]=1;this.setTint(q,1,1,1);return q;}
   setShape(q,s){this.asked=false;this.of[q]=s;this._multiDrawStarts[q]=this.shapes[s].i*this.bytes;}
   show(q,v){this.on[q]=v;this.asked=false;}
@@ -109,7 +123,9 @@ export class Many extends THREE.Mesh{
       if(!out&&!(Many.skip&4)&&r<.5){const t=Math.max(0,Math.min(T,(cx-x)*lx+(cy-y)*ly+(cz-z)*lz)),D=Math.hypot(x+lx*t-cx,y+ly*t-cy,z+lz*t-cz);if(r<D*.0016)out=true;}
       if(out)this._multiDrawCounts[q]=0;else last=q+1;}this._multiDrawCount=last;}
   raycast(){}
-  dispose(){this.geometry.dispose();this._matricesTexture.dispose();}}
+  // the shapes only this batch has, while their pieces still stand: read back before it goes
+  dispose(){for(const g of [...this.held]){const at=g.userData.at;if(!at)continue;if(at.size===1&&!g.userData.dead&&!lost)back(g);else at.delete(this);}this.held.clear();const A=this.geometry.attributes;
+    for(const k in A)if(A[k].isGLBufferAttribute)GL.deleteBuffer(A[k].buffer);this.geometry.dispose();this._matricesTexture.dispose();}}
 // speck: a copy smaller than about a dot and a half on a 1000-line screen isn't drawn. rooms: furnished floors high in a building; from 120 m off, behind
 // their glass, nobody can make out a chair (on campus the office's desks, books and lamps downtown were a third of the picture, 2026-12-25)
 Many.speck=.0015;Many.rooms=[];Many.sweep=true;Many.skip=0;Many.inside=null;   // inside: a furnished floor high in a building; seen from below it, its furniture casts no shadow anyone sees
@@ -143,15 +159,15 @@ class Batch{
   // room for everything in it now plus a quarter, so a building coming into range usually fits without starting over
   drop(){this.off=0;this.end();this.gone=true;for(const s of this.src)this.hold(s);}
   hold(s){s.userData.mg={b:this,slots:[],on:0,mv:-1,cv:-1,rv:-1};s.layers.mask=0;}
-  make(){this.gone=false;this.makes=(this.makes||0)+1;this.end();const geos=new Set();let n=0,v=0,i=0;for(const s of this.src){n+=need(s);if(!geos.has(s.geometry)){geos.add(s.geometry);v+=verts(s.geometry);i+=idx(s.geometry);}}
+  make(){this.gone=false;this.makes=(this.makes||0)+1;const old=this.mesh;this.mesh=null;const geos=new Set();let n=0,v=0,i=0;for(const s of this.src){n+=need(s);if(!geos.has(s.geometry)){geos.add(s.geometry);v+=verts(s.geometry);i+=idx(s.geometry);}}
     this.geo=new Map();this.used=new Map();this.dead=0;this.free=[];const b=this.mesh=new Many(Math.ceil(n*1.4)+8,v,i,this.mat);b.name='merged-'+(this.mat.name||this.mat.type);b.castShadow=this.cast;b.receiveShadow=this.recv;
     b.matrixAutoUpdate=false;b.userData.areaShared=true;b.visible=false;this.scene.add(b);
-    for(const s of this.src)this.put(s);this.sent=b.v*28+b.i*b.bytes;b.slim();}
+    try{for(const s of this.src)this.put(s);}finally{if(old){old.removeFromParent();old.dispose();}}this.sent=b.v*28+b.i*b.bytes;b.slim();}
   // the slow part of make(), its shapes put in one form and measured, done beforehand a few milliseconds a picture: what it draws now stays up until then (2026-12-27, the hitches)
-  *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g))continue;const e=even(g);if(!e.boundingSphere)ballOf(e);EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
+  *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g)||g.userData.at)continue;const e=even(g);if(!e.boundingSphere)ballOf(e);EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
   end(){this.geo=new Map();if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
   fits(s){const g=s.geometry,b=this.mesh,nw=!this.geo.has(g);return b.n-this.free.length+need(s)<=b.maxN&&!nw;}
-  put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(EVEN.get(g)||even(g));EVEN.delete(g);this.geo.set(g,id);}
+  put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){const e=g.userData.at?g:EVEN.get(g)||even(g);id=b.addShape(e);EVEN.delete(g);this.geo.set(g,id);if(GL&&!g.userData.at&&s.userData.mgGo&&!g.userData.mgStay)letGo(g,e,b,id);if(g.userData.at){g.userData.at.set(b,id);b.held.add(g);}}
     this.used.set(id,(this.used.get(id)||0)+1);const u=s.userData.mg={b:this,id,g,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
   // places for n copies of this piece; false = the batch is full
   room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.show(q,0);u.slots.push(q);}return true;}
@@ -172,7 +188,7 @@ class Batch{
       const ro=s.userData.roll;if(ro&&u.rv!==ro.version){u.rv=ro.version;for(let k=0;k<n;k++)b.setRoll(u.slots[k],ro.getX(k),ro.getY(k));}}
     // nothing of it shown: not drawn, and after KEEP seconds of that its memory goes back. It used to go back at once: the batch of all far cars (176,000 points) was thrown away
     // whenever no far car happened to be in view and built and sent again a picture later, a freeze every time he looked away from the traffic and back (2026-12-27, the lag)
-    if(!any){b.visible=false;if(!this.off)this.off=now;else if(now-this.off>KEEP)this.drop();return;}this.off=0;
+    if(!any){b.visible=false;if(!this.off)this.off=now;else if(now-this.off>KEEP&&!this.mesh.held.size)this.drop();return;}this.off=0;
     // behind the camera (and nothing of it casts a shadow): not drawn, and its pictures aren't loaded until he turns round
     b.visible=!this.warming&&(b.castShadow||!cam||(b.cull(cam),b._multiDrawCount>0));}   // warming: its shader is still being built (Merge.warm)
 }
@@ -236,10 +252,11 @@ export class Merge{
     for(const b of grow)this.todo.add(b);
     for(const [k,b] of this.by)if(!b.src.size){b.end();this.by.delete(k);const C=(this.row.get(b.key)||[]).filter(q=>q!==b);if(C.length)this.row.set(b.key,C);else this.row.delete(b.key);}}
   // a batch that can't be made leaves its pieces drawing themselves, and says so
-  safe(b,f){try{f();}catch(e){console.warn('merge',b.mat.name,e&&e.message);for(const s of [...b.src]){this.failed.add(s);b.src.delete(s);s.userData.mg=null;s.layers.mask=1;}b.end();}}
-  bytes(){const L=[];for(const b of this.by.values())if(b.mesh){const m=b.mesh;let n=m.data.byteLength+(m.geometry.index?m.geometry.index.array.byteLength:0);for(const k in m.geometry.attributes)n+=m.geometry.attributes[k].array.byteLength;L.push([b.mat.name,+(n/1e6).toFixed(1),b.src.size,b.makes]);}return L.sort((x,y)=>y[1]-x[1]);}
+  safe(b,f){try{f();}catch(e){console.warn('merge',b.mat.name,e&&e.message);for(const s of [...b.src]){back(s.geometry);this.failed.add(s);b.src.delete(s);s.userData.mg=null;s.layers.mask=1;}b.end();}}
+  bytes(){const L=[];for(const b of this.by.values())if(b.mesh){const m=b.mesh;let n=m.data.byteLength+(m.geometry.index?m.geometry.index.array.byteLength:0);for(const k in m.geometry.attributes)n+=(m.geometry.attributes[k].array||{byteLength:0}).byteLength;L.push([b.mat.name,+(n/1e6).toFixed(1),b.src.size,b.makes]);}return L.sort((x,y)=>y[1]-x[1]);}
   // the phone took the graphics away (another app) and gave them back: everything is built again from the kits
-  restored(){for(const b of this.by.values())if(b.mesh)b.drop();}
+  // (the pieces whose points were let go have to be read in again from their files: again() does that)
+  restored(again){lost=true;for(const b of this.by.values()){for(const s of [...b.src])if(s.geometry.userData.at){b.take(s);s.geometry.userData.dead=true;}if(b.mesh)b.drop();}lost=false;if(again)again();}
   stats(){let pieces=0,drawn=0;for(const b of this.by.values()){pieces+=b.src.size;if(b.mesh&&b.mesh.visible)drawn++;}return {on:this.on,batches:this.by.size,drawn,pieces,failed:this.failed.size};}
 }
 const I=new THREE.Matrix4();

@@ -78,6 +78,10 @@ const SIT_FWD=.27;
 // One Sims-style person. Same interface as people.js makeFigure (group + userData.setPose) so offices / city code keeps working.
 export const mine={fig:null};   // whoever he plays is always worked out in full
 let URO=0;   // so they don't all move on the same picture
+// Full bodies come one at a time, the nearest to him first: three of them read in the same second was 18 MB of files and several times that unpacked at once (the office, 2026-12-28).
+// Everybody asks on every picture, so whoever is still nearest when the last one is there goes next
+const waitHi=new Map();let hiNow=null;
+function myTurn(b,dist){if(b.hiLoading)return false;const t=nowMs();waitHi.set(b,[dist,t]);if(hiNow&&hiNow.hiLoading)return false;for(const [o,[d,at]] of waitHi){if(o.dead||t-at>600)waitHi.delete(o);else if(o!==b&&d<dist)return false;}waitHi.delete(b);hiNow=b;return true;}
 export class RiggedBody{
   constructor(id,anims,opts={}){this.id=id;this.anims=anims;this.group=new THREE.Group();this.casual=!!opts.casual;
     this.models={};this.active=null;this.state={sit:false,phase:'stand',clip:null,hold:0};this.wantHi=false;this.hiLoading=false;this.ready=false;this.face=new Face();}
@@ -156,7 +160,7 @@ export class RiggedBody{
   async _loadHi(){if(this.hiLoading||this.models.hi)return;this.hiLoading=true;let done;track(new Promise(r=>done=r));try{const m=await full(()=>this.dead?Infinity:this.lastDist,()=>this._load(false));if(m){if(this.dead)this._free(m);else{this.models.hi=m;if(this.wantHi)this._show('hi');}}}catch(e){console.warn('hi-res body failed',this.id,e&&e.message);}this.hiLoading=false;done();}
   // metres from him -> which model shows
   lod(dist){if(!this.ready)return;this.lastDist=dist;this.lastSeen=nowMs();this.group.visible=true;if(this.lodOnly){this.wantHi=false;return;}this.wantHi=inCircle(dist,this.wantHi);waited(this,this.wantHi,this.activeKey==='hi','person',this.id);
-    if(this.wantHi){this.gone=0;if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else this._loadHi();}
+    if(this.wantHi){this.gone=0;if(this.models.hi){if(this.activeKey!=='hi')this._show('hi');}else if(myTurn(this,dist))this._loadHi();}
     else if(this.models.hi&&!this.hiLoading){if(!this.gone)this.gone=this.lastSeen;else if(this.lastSeen-this.gone>3000){this.gone=0;this._dropHi();const h=this.models.hi;if(h&&this.activeKey!=='hi'){delete this.models.hi;try{h.mixer.stopAllAction();}catch(e){}this._free(h);}}}
     if(this.activeKey==='hi'){hiShown.add(this);this._maps(budget.claim(this,h=>h._maps(false)));}else{hiShown.delete(this);budget.release(this);}}
   // relief maps on / off for this body only; off frees their GPU copies unless another body of the same person still wears them

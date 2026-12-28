@@ -3,10 +3,10 @@
 // close and light copy at distance, swapped by the same lod() — so it never looks simpler than any other character.
 // Each detail level is built from that level's own files: the base body, plus the bodies it borrows a face, hair or layers from.
 // Materials (and pushed-out layers) are cloned per sim, so tinting one never recolours A.R.A. in the office or another sim.
-import * as THREE from 'three';
+import {HIM} from './centre.js';import * as THREE from 'three';
 import {clone as cloneSkel} from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {ready} from './simTex.js';
-import {CLIP,RiggedBody,loadGLB,simPath,LOD_NEAR,LOD_FAR_HIDE,RES_LOAD} from './rigged.js';
+import {CLIP,RiggedBody,loadGLB,simPath,holdGLB,dropGLB} from './rigged.js';
 import {normalizeSpec,boneScales,figureScale,SHAPE_SLIDERS} from './simSpec.js';
 import {shapeRoot} from './simShape.js';
 import {human,slow,tempo} from './human.js';import {Stance} from './stance.js';import {dressed} from './simLook.js';
@@ -118,9 +118,9 @@ export class SimBody extends RiggedBody{
   // another outfit (gym, sleep…) without building a new person
   async wear(outfit){this.outfit=outfit;for(const m of Object.values(this.models))if(m.human){m.human.look.clothes=dressed(this.spec.look,null,outfit).clothes;await m.human.dress();m.human.softPlaces();}}
   async _load(lod){if(this.spec.look)return this._loadHuman(lod);const ids=needs(this.spec);const gl={};await Promise.all(ids.map(async id=>{gl[id]=await loadGLB(simPath(id,lod));if(!lod)this._detail(gl[id],id);}));
-    const key=meshKey(this.spec);const root=buildSimRoot(this.spec,gl);root.userData.meshKey=key;if(!lod&&this.models.lod&&this.models.lod.root.userData.meshKey!==key)this.stale=true;this.built=this.built||key;const m=this._wrap(root,r=>applyShape(r,this.spec));this._hips(m);return m;}
+    const key=meshKey(this.spec);const root=buildSimRoot(this.spec,gl);root.userData.meshKey=key;if(!lod&&this.models.lod&&this.models.lod.root.userData.meshKey!==key)this.stale=true;this.built=this.built||key;const m=this._wrap(root,r=>applyShape(r,this.spec));this._hips(m);return holdGLB(m,...ids.map(id=>simPath(id,lod)));}
   async init(){const m=await this._load(true);if(this.dead){this._free(m);return this;}this.models.lod=m;this._show('lod');this.ready=true;return this;}
-  _free(m){if(m&&m.human)m.human.dispose();else if(m&&m.root)freeSimRoot(m.root);}
+  _free(m){if(m&&m.human)m.human.dispose();else if(m&&m.root)freeSimRoot(m.root);dropGLB(m);}
   // Legs longer or shorter: the clips key the hip height from the library's mannequin, so it is scaled by the legs right after
   // the mixer writes it (before the relaxed stand, which then sets the feet on the floor as for any body). Walking, jogging and
   // sitting keep the feet on the floor the same way.
@@ -134,9 +134,8 @@ export class SimBody extends RiggedBody{
 }
 
 // ---- the sims he placed in the world. GTA style, like the residents: only the ones in the area he's in (and the same building)
-// are drawn; a body is built only once the camera is within RES_LOAD and thrown away again (materials and fitted layers freed)
-// past UNLOAD, when he leaves the area or goes inside somewhere else.
-export const UNLOAD=RES_LOAD*1.3;
+// are drawn; a body is thrown away again (materials and fitted layers freed)
+// when he leaves the area or goes inside somewhere else.
 export class SimPeople{
   constructor(scene,anims,{labelSprite,yFor,areaOf}={}){this.scene=scene;this.anims=anims;this.labelSprite=labelSprite;this.yFor=yFor||(()=>0);this.areaOf=areaOf||(()=>'city');this.list=new Map();}
   // the save's sims ({id: spec}); a changed spec (new edit time) is rebuilt, a deleted or unplaced one leaves the world
@@ -153,9 +152,8 @@ export class SimPeople{
   update(dt,camera,at){for(const e of this.list.values()){const p=e.spec.placed,vis=this.visibleAt(e.spec,at);e.fig.visible=vis;
       if(!vis){if(e.body||e.loading)this._drop(e);continue;}
       e.fig.position.set(p.x,this.yFor(p.mode,p.x,p.z),p.z);e.fig.rotation.y=p.yaw||0;
-      const d=camera.position.distanceTo(e.fig.position);
-      if(!e.body){if(!e.loading&&d<RES_LOAD)this._load(e);continue;}
-      if(d>UNLOAD){this._drop(e);continue;}
+      const d=HIM.distanceTo(e.fig.position);
+      if(!e.body){if(!e.loading)this._load(e);continue;}
       e.body.lod(d);e.body.setPose({moving:false},dt);}}
   // a tap: the nearest placed sim whose body box the ray passes through
   pick(ray){let best=null,bd=Infinity;const box=new THREE.Box3(),hit=new THREE.Vector3();
@@ -164,4 +162,4 @@ export class SimPeople{
     return best;}
   loaded(){return [...this.list.values()].filter(e=>e.body).map(e=>e.spec.id);}
 }
-export {LOD_NEAR,LOD_FAR_HIDE,RES_LOAD};
+

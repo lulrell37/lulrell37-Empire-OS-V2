@@ -108,9 +108,9 @@ export class FrontsKit{
         if(/canvas_|dune_blade|leaf|petal|frond/.test(n)&&p.mat.side!==THREE.DoubleSide){p.mat.side=THREE.DoubleSide;p.mat.needsUpdate=true;}   // a leaf is seen from both sides
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!GLOW[n]&&n!=='clear_pane'&&n!=='rs_glass'&&!/^hill_(water|fall)/.test(n)&&!(thin&&kind!=='near');m.receiveShadow=true;m.frustumCulled=false;
         if(PAINT.test(n)&&this.items[id].some(it=>it.tint))m.setColorAt(0,white);
-        m.userData.local=p.local;m.name=`front-${id}-${kind}-${n}`;this.group.add(m);
+        m.userData.local=p.local;m.userData.mgGo=true;m.name=`front-${id}-${kind}-${n}`;this.group.add(m);
         if(SIGN_MATS.has(n)&&this.items[id].some(it=>it.noSign)){const a=new THREE.InstancedMesh(withoutSign(p.geo,p.local),p.mat,cap);a.count=0;a.castShadow=m.castShadow;a.receiveShadow=true;a.frustumCulled=false;
-          a.userData.local=p.local;a.name=m.name+'-nosign';this.group.add(a);m.userData.alt=a;}
+          a.userData.local=p.local;a.userData.mgGo=m.userData.mgGo;a.name=m.name+'-nosign';this.group.add(a);m.userData.alt=a;}
         return m;});this.redo.add(id);})
       .catch(e=>{d[kind+'P']=null;console.warn('front model',id,kind,e&&e.message);}).finally(()=>{this.flying--;});}
   // a piece that hasn't moved keeps its place worked out (all of the city's, again on every change, was a good part of a picture; 2026-12-27)
@@ -122,6 +122,8 @@ export class FrontsKit{
     return this.M.multiply(this.O);}
   // everything asked for round him is loaded and on screen (the loading screen waits on it: he used to land in an empty field, 2026-12-23)
   // is anything still being fetched, made or gone over?
+  // the graphics were taken away and given back: the simple versions, whose points only the chip had, are read in again
+  reload(){for(const id in this.models)for(const k of ['near','far','imp'])if(this.models[id][k])this.free(id,k);this.dirty=true;}
   busy(){return this.dirty||this.moved||!!this.line||this.redo.size>0||this.wait.size>0||this.flying>0;}
   async settled(x,z){this.cam=[x,z];this.dirty=true;this.update();let n=-1;const t0=performance.now();const L=()=>Object.values(this.models).flatMap(d=>[d.nearP,d.farP,d.impP]).filter(Boolean);
     while(L().length!==n){n=L().length;await Promise.all(L());this.update();}

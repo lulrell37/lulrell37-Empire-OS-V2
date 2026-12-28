@@ -1,6 +1,6 @@
 // node test-shadows.mjs : leaving out the shadows nobody can see changes nothing in the picture (owner, 2026-12-27: 60 pictures a second, and never a lower picture)
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};fs.mkdirSync('out/shadows',{recursive:true});
-const b=await launch({w:480,h:270,port:9626});ok(await b.open(pageUrl()+'?q=low&shadows=1&stream=1&t=16&people=0'),'page loads');await b.ev('__game.pause(true);1');
+const b=await launch({w:480,h:270,port:9626});ok(await b.open(pageUrl()+'?q=low&shadows=1&stream=1&t=16&people=0&pic=128&ktx=sim'),'page loads');await b.ev('__game.pause(true);1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=__game,W=ms=>new Promise(r=>setTimeout(r,ms));${js}})()`));
 for(const [n,x,z,yaw,h] of [['tower',25,14,0,16],['east',104,-20,1.57,16],['south',0,60,3.14,8.5]]){
  const r=await J(`g.P.x=${x};g.P.z=${z};g.P.path=null;g.cam.yaw=${yaw};g.cam.pitch=.16;g.cam.dist=6;g.sky.auto=false;g.sky.set(${h});for(let i=0;i<50;i++){g.step(.05);await W(80);}

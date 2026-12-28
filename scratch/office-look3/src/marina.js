@@ -34,6 +34,8 @@ export class Marina{
     for(const it of marinaLayout())(this.items[it.id]||(this.items[it.id]=[])).push(it);
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.E=new THREE.Euler();this.P=new THREE.Vector3();this.S=new THREE.Vector3(1,1,1);this.T=new THREE.Matrix4();}
+  // the graphics were taken away and given back: every model is read in again (merge.js, restored)
+  reload(){for(const [id,d] of Object.entries(this.models))for(const k of ['near','far'])letGo(d,MARINE_GLB[id],k);this.dirty=true;}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>1||this.sunN!==sunStamp()){this.sunN=sunStamp();this.cam=[x,z];this.dirty=true;}}
   setArea(a){this.area=a;this.dirty=true;if(a)freeGone(this.items,this.models,MARINE_GLB,it=>!this.areaOf||isDrawn(this.areaOf(it.x,it.z)));}
@@ -41,7 +43,7 @@ export class Marina{
     d[kind+'P']=(kind==='near'?full(()=>nearest(this.items[id],gl),()=>loadParts(gl.url)):loadParts(simpler(gl))).then(parts=>{if(!parts){d.nearP=null;this.dirty=true;return;}d[kind]=parts.map(p=>{
         if(/windscreen/.test(p.mat.name)){p.mat.transparent=true;p.mat.opacity=.45;p.mat.depthWrite=false;}
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS;m.receiveShadow=true;m.frustumCulled=false;
-        m.userData.local=p.local;m.name=`marina-${id}-${kind}-${p.mat.name}`;this.group.add(m);return m;});this.dirty=true;})
+        m.userData.local=p.local;m.userData.mgGo=true;m.name=`marina-${id}-${kind}-${p.mat.name}`;this.group.add(m);return m;});this.dirty=true;})
       .catch(e=>console.warn('marina model',id,kind,e&&e.message));}
   pose(it,t){const b=it.bob,w=t*it.sp+it.ph;this.E.set(Math.sin(w*.8)*.012*b,it.yaw,Math.sin(w*.63+1)*.02*b);this.Q.setFromEuler(this.E);
     this.P.set(it.x,it.y+Math.sin(w)*.05*b,it.z);return this.M.compose(this.P,this.Q,this.S);}

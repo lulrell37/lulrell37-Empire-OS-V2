@@ -1,5 +1,5 @@
 import {sunFirst} from './shadowCull.js';import * as THREE from 'three';
-import {simpler,full,leave,stay,waited} from './levels.js';import {CIRCLE,edgeOf,inCircle} from './centre.js';
+import {simpler,full,leave,stay,waited} from './levels.js';import {CIRCLE,edgeOf,inCircle,gapY} from './centre.js';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
@@ -146,7 +146,7 @@ export class Crowd{
 // Every car keeps its own paint (taxis yellow, police black-and-white, ambulances white from the catalog).
 const SIM_DT=.045;
 // how far off him a car's own nearest side is (centre.js: the one circle)
-const sideOf=(c,cam)=>{const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6];return edgeOf(cam[0],cam[1],c.x,c.z,c.yaw||0,s[0],s[2]);};
+const sideOf=(c,cam)=>{const g=VEH_GLB[c.type],s=g?g.size:[1.9,1.5,4.6];return Math.hypot(edgeOf(cam[0],cam[1],c.x,c.z,c.yaw||0,s[0],s[2]),gapY(c.y,s[1]));};
 // a car out of the camera's view isn't placed or drawn (main.js sets frustum each picture); CAR_VIEW_R is generous so a car just
 // outside the edge still throws its shadow into the picture and one picture of camera lag never shows a gap
 const CAR_VIEW_R=14;
@@ -221,6 +221,8 @@ export class Cars{
     this.syncPool();}
   syncPool(){for(const t of this.pool)if(!this.types[t.id]){this.types[t.id]={};this.build(t.id,'far');}
     this.sim.setTypes(this.pool.map(t=>({...t,weight:t.id==='bus'?2:Math.sqrt(t.weight*carMix(this.area,t))})));}
+  // the graphics were taken away and given back: the far cars, whose points only the chip had, are read in again
+  reload(){for(const [t,d] of Object.entries(this.types))if(d.far){for(const m of d.far){m.removeFromParent();m.dispose();m.geometry.userData.dead=true;m.geometry.dispose();}d.far=d.farP=null;this.build(t,'far');}}
   rotate(){const out=this.pool.filter(t=>t.id!=='bus');if(!out.length||this.all.length<=this.POOL)return;
     const gone=out[Math.floor(this.R()*out.length)];this.pool=this.pool.filter(t=>t!==gone);
     const t=this.drawOne(new Set([...this.pool.map(t=>t.id),gone.id]));if(t)this.pool.push(t);this.swaps++;this.syncPool();}
@@ -241,13 +243,13 @@ export class Cars{
         const t=like[Math.floor(hash01(c.id)*like.length)%like.length];c.type=t.id;c.len=t.len;c.pal=null;}}
     const used=new Set(this.cars.map(c=>c.type));
     for(const [id,d] of Object.entries(this.types)){if(inPool.has(id)||used.has(id))continue;
-      stay(d);for(const k of ['near','far','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far')m.geometry.dispose();}d.nearWait=null;
+      stay(d);for(const k of ['near','far','nearWait'])if(d[k])for(const m of d[k]){m.removeFromParent();m.dispose();if(k==='far'){m.geometry.userData.dead=true;m.geometry.dispose();}}d.nearWait=null;
       const gl=VEH_GLB[id];if(gl){if(d.nearP)unloadParts(gl.url);unloadParts(simpler(gl));}delete this.types[id];this.freed++;}}
   build(t,kind){const d=this.types[t],gl=VEH_GLB[t];if(!d||!gl||d[kind+'P'])return;const cap=this.cap;
     d[kind+'P']=(kind==='near'?full(()=>this.nearestOf(t),()=>loadParts(gl.url)):loadParts(simpler(gl))).then(parts=>{if(this.types[t]!==d)return;if(!parts){d.nearP=null;return;}
       if(kind!=='near'){const geo=mergeFar(parts,gl.axles,/bike/.test(gl.family));if(!geo)return;const roll=rollAttr(geo,cap);unloadParts(simpler(gl));   // merged: the file's own geometry isn't needed
         const m=new THREE.InstancedMesh(geo,farMat,cap);m.count=0;m.castShadow=this.shadows;m.receiveShadow=true;m.userData.paint='body';m.userData.local=new THREE.Matrix4();
-        m.userData.roll=roll;m.userData.areaShared=true;m.name=`car-${t}-${kind}`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
+        m.userData.roll=roll;m.userData.mgGo=true;m.userData.areaShared=true;m.name=`car-${t}-${kind}`;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);
         this.group.add(m);d[kind]=[m];return;}
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")

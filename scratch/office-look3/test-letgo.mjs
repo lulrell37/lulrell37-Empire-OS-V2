@@ -1,0 +1,25 @@
+// node test-letgo.mjs : merge.js with a stand-in for the graphics chip's memory. Shapes whose points the page let go are the same, number for number, on the chip: after a batch grows and is made
+// again, after a piece leaves, when the last batch that has it goes, when somebody asks for the points again, and after the graphics are taken away and given back.
+import * as THREE from 'three';import {Merge,canMerge,gone,back,batchTwin} from './src/merge.js';let bad=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)bad++;};
+const at={},live=new Set(),gl={STATIC_DRAW:1,getExtension:()=>({}),shaderSource(){},createBuffer(){const b={d:null};live.add(b);return b;},deleteBuffer(b){live.delete(b);b.d=null;},bindBuffer(t,b){at[t]=b;},bufferData(t,n){at[t].d=new Uint8Array(n);},
+  bufferSubData(t,o,a){at[t].d.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),o);},copyBufferSubData(r,w,f,t,n){if(f+n>at[r].d.length||t+n>at[w].d.length)throw new Error('copy past the end');at[w].d.set(at[r].d.subarray(f,f+n),t);},
+  getBufferSubData(t,o,a){new Uint8Array(a.buffer).set(at[t].d.subarray(o,o+a.byteLength));}};
+canMerge({getContext:()=>gl,renderBufferDirect(){}});
+const geo=(n,seed)=>{const g=new THREE.BufferGeometry(),p=new THREE.InterleavedBuffer(new Int16Array(n*4).map((_,i)=>((i*7919+seed*31)%65000)-32000),4);g.setAttribute('position',new THREE.InterleavedBufferAttribute(p,3,0,true));
+  g.setAttribute('normal',new THREE.BufferAttribute(new Int16Array(n*3).map((_,i)=>(i*131+seed)%30000),3,true));g.setAttribute('uv',seed%2?new THREE.BufferAttribute(new Uint16Array(n*2).map((_,i)=>(i*97+seed)%65000),2,true):new THREE.BufferAttribute(new Float32Array(n*2).map((_,i)=>i/7+seed),2));
+  g.setIndex(Array.from({length:n*3},(_,i)=>(i*5)%n));return g;};
+const scene=new THREE.Scene(),G=new THREE.Group();scene.add(G);const mt=['a','b'].map(name=>new THREE.MeshStandardMaterial({name})),S=[],WAS=new Map();
+const put=(g,m,go=true,shadow=false)=>{const s=new THREE.InstancedMesh(g,m,3);for(let i=0;i<3;i++)s.setMatrixAt(i,new THREE.Matrix4().setPosition(i,0,0));s.castShadow=shadow;s.userData.mgGo=go;if(!WAS.has(g))WAS.set(g,Object.fromEntries(['position','normal','uv'].map(k=>[k,Array.from({length:g.attributes[k].count},(_,i)=>[g.attributes[k].getX(i),g.attributes[k].getY(i)])])));G.add(s);S.push(s);return s;};
+const m=new Merge(scene),tick=(dt=.016)=>{m.tick(dt);for(let i=0;i<500&&(m.look0||m.todo.size);i++)m.tick(0);};m.watch(G);
+const same=name=>{let e='';for(const s of S){const u=s.userData.mg;if(!u||!u.b.mesh){e+='not in a batch;';continue;}const M=u.b.mesh,sh=M.shapes[u.id],W=WAS.get(s.geometry);if(sh.nv!==W.position.length)e+='size;';
+    for(const k in W){const a=M.geometry.attributes[k],T={5122:Int16Array,5126:Float32Array}[a.type],d=new T(a.buffer.d.buffer),q=a.normalized?32767:1;for(let i=0;i<sh.nv;i++)for(let c=0;c<2;c++)if(Math.abs(Math.max(-1e9,d[(sh.v+i)*a.itemSize+c]/q)-W[k][i][c])>1e-4&&!(a.normalized&&W[k][i][c]===-1)){e+=k+i+';';i=1e9;break;}}}ok(!e,name+(e?' '+e.slice(0,200):''));};
+const w0=console.warn,warn=[];console.warn=(...a)=>warn.push(a.join(' '));
+const shared=geo(50,3);put(geo(30,1),mt[0]);put(geo(40,2),mt[0]);put(shared,mt[0]);put(shared,mt[0],true,true);put(geo(20,5),mt[1],false);tick();same('in the first batches');
+ok(S[0].geometry.attributes.position.array.length===0&&S[0].geometry.attributes.position.count===30&&S[4].geometry.attributes.position.count===20&&!S[4].geometry.userData.at,'the page let go of the marked ones only '+JSON.stringify(gone));
+for(let i=0;i<14;i++)put(geo(60+i,10+i),mt[0]);tick();for(let i=0;i<14;i++){put(geo(80+i,30+i),mt[0]);tick(1);}same('new shapes came, batches were made again');
+{const s=S.shift();s.geometry.userData.dead=true;s.removeFromParent();tick(1);for(let i=0;i<20;i++)m.tick(1);tick(1);same('one kind left for good');}
+{const s=S[1];ok(back(s.geometry)&&s.geometry.attributes.uv.array.length===100&&WAS.get(s.geometry).position.every((p,i)=>Math.abs(s.geometry.attributes.position.getX(i)-p[0])<1e-4),'asked for again: the same points are in the page');same('and still drawn from the batch');}
+{const s=S[4],b=s.userData.mg.b,g=s.geometry;m.todo.add(b);tick();same('a batch made again from the old one');b.end();ok(!g.userData.at&&g.attributes.position.array.length===g.attributes.position.count*3,'the last batch that had it went: its points came back first');b.make();same('and made once more');}
+batchTwin(S[6]);const n0=live.size;for(let i=0;i<5;i++){for(const b of m.by.values())if(b.mesh)m.todo.add(b);tick();}ok(live.size===n0,'made again five times: nothing is left behind on the chip ('+n0+' lists)');same('and all of it is right');
+{let called=0;m.restored(()=>{called++;for(const s of [...S])if(s.geometry.userData.dead){s.removeFromParent();S.splice(S.indexOf(s),1);}for(let i=0;i<4;i++)put(geo(33+i,70+i),mt[0]);});tick(1);tick(1);ok(called===1&&S.length>4,'the graphics were taken away and given back ('+S.length+' pieces)');same('everything is there again');}
+console.warn=w0;ok(!warn.length&&!m.failed.size,'nothing failed '+warn.slice(0,2).join(' | '));console.log(bad?bad+' FAILED':'ALL PASS');process.exit(bad?1:0);

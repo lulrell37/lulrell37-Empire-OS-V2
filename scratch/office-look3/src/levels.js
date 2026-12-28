@@ -23,8 +23,10 @@ export const queued=()=>Q.length+on+FAR.length;
 export const nearest=(items,gl)=>{let m=Infinity;const o=gl.anchors&&gl.anchors.origin;for(const it of items){const s=it.s||1,sx=s*(it.sx||1),e=edgeOf(HIM.x,HIM.z,it.x,it.z,it.yaw,gl.size[0]*Math.abs(sx),gl.size[2]*s,o?-o[0]*sx:0,o?-o[2]*s:0);if(e<m)m=e;}return m;};
 // ---- nobody is inside any more: the full one leaves memory a moment later, so turning round on the spot doesn't fetch it again
 const going=new Map();
-export function leave(d,fn,ms=3000){if(!going.has(d))going.set(d,setTimeout(()=>{going.delete(d);fn();},ms));}
-export function stay(d){const t=going.get(d);if(t!==undefined){clearTimeout(t);going.delete(d);}}
+export function leave(d,fn,ms=3000){if(!going.has(d)){const e=[setTimeout(()=>{going.delete(d);fn();},ms),fn];going.set(d,e);}}
+// everything on its way out goes now (the lift's doors have closed on the street: it is gone before the floor comes)
+export function dropNow(){for(const [d,[t,fn]] of [...going]){clearTimeout(t);going.delete(d);fn();}}
+export function stay(d){const t=going.get(d);if(t!==undefined){clearTimeout(t[0]);going.delete(d);}}
 export function letGo(d,gl,k='near'){if(!d[k])return;for(const m of d[k]){m.count=0;m.visible=false;m.removeFromParent();m.dispose();}d[k]=null;d[k+'P']=null;unloadParts(k==='near'?gl.url:simpler(gl));}
 // one kind of model, every time its copies are sorted: load the full one, or let it go
 export function keep(d,want,load,free){if(want){stay(d);load();}else if(d.near)leave(d,free);}

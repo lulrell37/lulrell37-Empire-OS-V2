@@ -6,7 +6,7 @@
 // Per-home colours: the design's paintable materials (paint_wall_*, paint_trim, paint_door, paint_shutter, paint_accent,
 // tint_roof_*) carry near-white photo textures, and each copy multiplies them by its own palette through instanceColor.
 import {sunFirst,sunStamp} from './shadowCull.js';import * as THREE from 'three';
-import {batchReady} from './merge.js';import {isDrawn} from './areas.js';
+import {batchReady,back} from './merge.js';import {isDrawn} from './areas.js';
 import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {HOME_GLB} from './homeCatalog.js';
@@ -20,8 +20,8 @@ export function paintKey(name){const n=(name||'').toLowerCase();
 const cache={};
 // url -> Promise<[{geo, mat, key}]>: every primitive of the model, its transform baked in
 // forget a model's file (traffic's rotating pool): its geometry leaves memory; shared materials and textures stay
-export function unloadParts(url){const pr=cache[url];if(!pr)return;delete cache[url];pr.then(parts=>{for(const p of parts)p.geo.dispose();}).catch(()=>{});}
-export function loadParts(url){if(cache[url])return cache[url];
+export function unloadParts(url){const pr=cache[url];if(!pr)return;delete cache[url];pr.then(parts=>{for(const p of parts){p.geo.userData.dead=true;p.geo.dispose();}}).catch(()=>{});}
+export function loadParts(url){if(cache[url])return cache[url].then(ps=>{for(const p of ps)back(p.geo);return ps;});   // (someone else wants it too: its points are in the page for them)
   const get=()=>gltfLoader(mgr).loadAsync(url);
   return cache[url]=(/_(lod|tiny|imp)\.glb$/.test(url)?further(get):get()).then(g=>{const parts=[];g.scene.updateMatrixWorld(true);shareTextures(g.scene);
     g.scene.traverse(o=>{if(!o.isMesh)return;const geo=o.geometry,local=o.matrixWorld.clone();   // kept quantized (compact): the node's matrix goes into each instance's
@@ -42,7 +42,7 @@ const WHITE=new THREE.Color(1,1,1);
 export class HomeInstances{
   constructor(parent,{shadows=true,area='suburbs',name='homes-glb',thin=false}={}){this.thin=thin;this.area=area;this.group=new THREE.Group();this.group.name=name;this.group.userData.areaFixed=area;parent.add(this.group);
     this.shadows=shadows;this.items=[];this.byDesign={};this.ready={};this.cam=null;}
-  set(items){this.items=items;for(const it of items){if(it.near===undefined)it.near=false;const e=it.m.elements;it.yaw=Math.atan2(e[8],e[10]);it.sx=Math.hypot(e[0],e[1],e[2]);}
+  set(items){this.items=items;for(const it of items){if(it.near===undefined)it.near=false;const e=it.m.elements;it.yaw=Math.atan2(e[8],e[10]);it.sx=Math.hypot(e[0],e[1],e[2]);it.y=e[13];}
     const ids=new Set(items.map(i=>i.id));
     for(const id of Object.keys(this.byDesign))if(!ids.has(id))this.drop(id);
     for(const id of ids){const d=this.byDesign[id]||(this.byDesign[id]={near:null,far:null,cap:0});const n=items.filter(i=>i.id===id).length;
@@ -55,11 +55,12 @@ export class HomeInstances{
   build(id,kind){const c=HOME_GLB[id],d=this.byDesign[id];if(!c||!d||d[kind+'P'])return;
     const cap=d.cap;d[kind+'P']=(kind==='near'?full(()=>nearest(this.items.filter(i=>i.id===id),c),()=>loadParts(c.url)):loadParts(simple(c))).then(parts=>{if(!parts){d.nearP=null;return;}const dd=this.byDesign[id];if(!dd||dd!==d||d.cap!==cap||d[kind]||this.asleep)return;
       const ms=parts.map(p=>{const leafy=this.thin&&kind==='far'&&!(LEAST&&c.tiny)&&/leaf|blade|petal|flower/.test(p.mat.name);const m=new THREE.InstancedMesh(leafy?fewer(p.geo,6):p.geo,p.mat,d.cap);m.count=0;m.castShadow=this.shadows&&!leafy;m.receiveShadow=true;
-        m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed=this.area;
+        m.frustumCulled=true;m.userData.paint=p.key;m.userData.local=p.local;m.userData.mgGo=!leafy;m.name=`home-${id}-${kind}-${p.mat.name}`;m.userData.areaFixed=this.area;
         m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(d.cap*3).fill(1),3);this.group.add(m);return m;});
       d[kind]=ms;this.layout();}).catch(e=>{console.warn('home model',id,kind,e&&e.message);});}
   // camera moved: switch homes between near and far, load near models on demand
   // the place these homes stand in isn't drawn: their models leave memory; on his way back the far ones come first (owner, 2026-12-27: "Nothing should be in memeory unless im there")
+  reload(){for(const [id,d] of Object.entries(this.byDesign)){const c=HOME_GLB[id];if(!c)continue;for(const k of ['near','far'])if(d[k]){this.free(d[k]);d[k]=null;d[k+'P']=null;unloadParts(k==='near'?c.url:simple(c));}if(!this.asleep)this.build(id,'far');}}
   rest(){const off=!isDrawn(this.area);if(off===!!this.asleep)return off;this.asleep=off;for(const [id,d] of Object.entries(this.byDesign)){const c=HOME_GLB[id];if(!c)continue;if(!off){this.build(id,'far');continue;}
       for(const k of ['near','far'])if(d[k]||d[k+'P']){if(d[k])this.free(d[k]);d[k]=null;d[k+'P']=null;unloadParts(k==='near'?c.url:simple(c));}}return off;}
   update(cx,cz){this.cam=[cx,cz];if(this.rest())return;let ch=false;const want=new Set();

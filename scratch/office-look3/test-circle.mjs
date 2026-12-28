@@ -2,7 +2,7 @@
 // card's shapes and pictures, what one picture draws, the game's own time a picture, and how much of the shapes are full models and how much simpler versions, all places together.
 import {launch,pageUrl} from './lib.mjs';const W=ms=>new Promise(r=>setTimeout(r,ms));
 const SPOT={city:[60,6],suburbs:null,trail:null,empirewood:null};
-const b=await launch({w:480,h:270,port:9621});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&people='+(process.env.PEOPLE||0)+(process.env.EXTRA||'')))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');
+const b=await launch({w:480,h:270,port:9621});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&pic=128&ktx=sim&people='+(process.env.PEOPLE||0)+(process.env.EXTRA||'')))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');
 const mem=async()=>{for(let i=0;i<3;i++){await b.send('HeapProfiler.collectGarbage');await W(200);}const h=(await b.send('Runtime.getHeapUsage')).result||{};return Math.round((h.usedSize+(h.backingStorageSize||0))/1e6);};
 const LOOK=`(()=>{const g=__game,had=new Set(),K={};const one=x=>{if(!x||had.has(x.buffer))return 0;had.add(x.buffer);return x.buffer.byteLength;},size=q=>{let n=0;for(const k in q.attributes){const v=q.attributes[k];n+=one(v.data?v.data.array:v.array);}if(q.index)n+=one(q.index.array);return n;};
  const T=new Map();const pic=t=>{const m=t.mipmaps;if(m&&m.length&&m[0].width)return m.reduce((a,x)=>a+(x.data?x.data.byteLength:Math.ceil(x.width/4)*Math.ceil(x.height/4)*16),0);const i=t.image;return i&&i.width?i.width*i.height*4*(t.generateMipmaps!==false?1.33:1):0;};

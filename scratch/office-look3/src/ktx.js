@@ -3,7 +3,7 @@
 // (ktx-pack.mjs) adds a .ktx2 next to each big photo; here it becomes ASTC / BC7 / ETC2, a quarter of the memory with no decoded copy.
 // ?q=low (the build machine's checks) and a device whose chip reads none of the three keep the ordinary pictures; ?ktx=0 / ?ktx=1 forces it.
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
-import {url,manager} from './stream.js';
+import {url,manager,track} from './stream.js';
 const q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
 const ONLY=q.get('ktx')==='sim';   // the test page: only what people wear, so the build machine can hold it
 const WANT=ONLY||q.get('ktx')==='1'||(q.get('ktx')!=='0'&&q.get('q')!=='low');
@@ -12,6 +12,25 @@ export function startKtx(renderer,force=false){chip=renderer;if(loader||!(WANT||
   const l=new KTX2Loader(manager).setTranscoderPath('assets/basis/').detectSupport(renderer),c=l.workerConfig;
   if(!(c.astcSupported||c.bptcSupported||c.etc2Supported)){l.dispose();return false;}
   l.setWorkerLimit(Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)>>1)));loader=l;return ktxStats.on=true;}
+// The unpacking is done by up to four helpers beside the page, and each keeps the most memory it ever needed for as long as it lives: with a 4096 skin that was some hundreds of MB for good
+// (the ride up to the office, 2026-12-28). Nothing asked for in 5 s: they are sent home, and start again with the next picture. What people wear comes one picture after the other, never several at once
+let asked=0,rest=0,skins=0;const line=[];
+// A .ktx2 holds its picture in every size, the small ones first. What somebody wears is read only as far as the size he can see: a 4096 skin seen from across the room is the first tenth of the
+// file, unpacked at 1024, and the other nine tenths never come into memory (A.R.A.'s six were 45 MB on disk and several times that unpacked, all at once: the ride up, 2026-12-28)
+async function part(u,want){const r=await fetch(u);if(!r.ok)throw new Error(r.status+' '+u);const R=r.body&&r.body.getReader();if(!R){const b=await r.arrayBuffer();return cutTo(new Uint8Array(b),want);}
+  let b=new Uint8Array(65536),n=0,end=Infinity,all=false;while(n<end){const {done,value}=await R.read();if(done){all=true;break;}if(n+value.length>b.length){const c=new Uint8Array(Math.max(n+value.length,end<Infinity?end:b.length*2));c.set(b.subarray(0,n));b=c;}b.set(value,n);n+=value.length;
+    if(end===Infinity&&n>=80){const v=new DataView(b.buffer),L=v.getUint32(40,true);if(n>=80+24*L)end=reach(v,L,skipOf(v,want));}}
+  // the rest of the file is read on and dropped piece by piece, nobody waits for it: a download stopped half way leaves the file open on his server for good, and read to its end it is in
+  // the device's own store for the bigger size (keep.js)
+  if(!all)(async()=>{try{while(!(await R.read()).done);}catch(e){}})();return cutTo(b.slice(0,Math.min(n,end)),want);}
+const skipOf=(v,want)=>{const m=Math.max(v.getUint32(20,true),v.getUint32(24,true)),L=v.getUint32(40,true);if(want<1)return Math.min(-want,L-1);let k=0;while(m>>k>want&&k<L-1)k++;return k;};
+const reach=(v,L,k)=>{let e=80+24*L;for(let i=k;i<L;i++)e=Math.max(e,Number(v.getBigUint64(80+24*i,true))+Number(v.getBigUint64(88+24*i,true)));for(const o of [48,56])e=Math.max(e,v.getUint32(o,true)+v.getUint32(o+4,true));return e;};
+// the same file with its biggest sizes left out: only the head and the list of sizes change, every size stays where it lies
+function cutTo(b,want){const v=new DataView(b.buffer,b.byteOffset),L=v.getUint32(40,true),k=skipOf(v,want);b.skip=k;if(!k)return b;v.setUint32(20,Math.max(1,v.getUint32(20,true)>>k),true);v.setUint32(24,Math.max(1,v.getUint32(24,true)>>k),true);v.setUint32(40,L-k,true);b.copyWithin(80,80+24*k,80+24*L);return b;}
+// want: the biggest side to unpack, or 0, -1, -2… = leave out that many of the biggest sizes
+const read=(u,want)=>{if(want===0)return loader.loadAsync(u);const p=part(u,want).then(async b=>{const t=await loader._createTexture(b.buffer);t.skip=b.skip||0;return t;});track(p.then(()=>{},()=>{}));return p;};
+async function get(u,skin,want=0){if(skin&&skins>0)await new Promise(r=>line.push(r));if(skin)skins++;asked++;clearTimeout(rest);
+  try{return await read(u,want);}finally{if(skin){skins--;const n=line.shift();if(n)n();}if(!--asked)rest=setTimeout(()=>{if(!asked)loader.workerPool.dispose();},5000);}}
 const path=k=>k&&(!ONLY||k.startsWith('assets/sim'))&&url(k+'@ktx');
 // put a picture on the graphics chip now, before what wears it is shown. The page's copy of a photo is let go 12 s after nobody drew it, and fetching it back takes a moment: a wall can
 // be dull grey that long, a person can't (2026-12-26: A.R.A. stood there pale for a blink)
@@ -23,7 +42,7 @@ export const hasKtx=k=>!!(loader&&path(k));
 // the chip; a photo that was let go answers no, is fetched again from the browser's own cache, and goes up a moment later.
 export const lean={dropped:0,back:0,mb:0};
 class Photo{constructor(w,h,ask){this.width=w;this.height=h;this.ask=ask;}get complete(){const ok=this.ask();owed=!ok;return ok;}}
-function need(d){if(!d.gone)return true;if(!d.busy)d.busy=loader.loadAsync(d.u).then(t=>{d.mipmaps.forEach((m,i)=>{m.data=t.mipmaps[i+(d.skip||0)].data;});d.gone=false;d.at=0;lean.back++;}).catch(e=>{console.warn('photo did not come back',d.u,e&&e.message);}).finally(()=>{d.busy=null;});return false;}
+function need(d){if(!d.gone)return true;if(!d.busy)d.busy=get(d.u,d.skin,-(d.skip||0)).then(t=>{d.mipmaps.forEach((m,i)=>{m.data=t.mipmaps[i].data;});d.gone=false;d.at=0;lean.back++;}).catch(e=>{console.warn('photo did not come back',d.u,e&&e.message);}).finally(()=>{d.busy=null;});return false;}
 // ...and what is drawn for that moment. A picture that isn't on the chip yet is read as plain black: black colour and roughness 0, a black mirror (seen on the clubs' walls).
 // It reads as a dull mid grey instead (see-through where the material is), until the real one is up. `complete` is asked right before the empty slot is bound.
 let owed=false;
@@ -50,11 +69,11 @@ export function sweepPhotos(renderer,scene,now=performance.now(),ms=1){const P=r
 export function photosReady(root){let ok=true;root.traverse(o=>{const M=o.material;if(M)for(const m of Array.isArray(M)?M:[M])for(const k in m){const t=m[k];if(t&&t.isTexture&&t.image instanceof Photo&&!t.image.complete)ok=false;}});owed=false;return ok;}
 if(typeof window!=='undefined'){window.__lean=lean;const w=console.warn;console.warn=function(m,...a){if(typeof m==='string'&&m.endsWith('but image is incomplete'))return;return w.call(console,m,...a);};}   // three says so on every frame meanwhile
 // {mipmaps,format,type,width,height} of a photo, or null (then the caller loads the ordinary picture)
-export async function loadKtx(k){const u=loader&&path(k);if(!u)return null;ktxStats.loads++;
-  try{const t=await loader.loadAsync(u);return {mipmaps:t.mipmaps,format:t.format,type:t.type,width:t.image.width,height:t.image.height,u};}
+export async function loadKtx(k,want=0){const u=loader&&path(k);if(!u)return null;ktxStats.loads++;
+  const skin=k.startsWith('assets/sim');try{const t=await get(u,skin,want);return {mipmaps:t.mipmaps,format:t.format,type:t.type,width:t.image.width,height:t.image.height,u,skin,skip:t.skip||0};}
   catch(e){ktxStats.failed++;console.warn('compressed picture failed, using the ordinary one:',k,e&&e.message);return null;}}
 // put a compressed photo on an existing texture (its wrap, colour and filter settings stay), and take it off again
 export function wear(t,d){t.photo=d;t.isCompressedTexture=true;t.mipmaps=d.mipmaps;t.format=d.format;t.type=d.type;t.generateMipmaps=false;t.unpackAlignment=4;t.flipY=false;
   t.clone=function(){return wear(Object.getPrototypeOf(this).clone.call(this),d);};return t;}   // three's own copy forgets it is compressed
 export function unwear(t,o){if(!t.isCompressedTexture)return;t.isCompressedTexture=false;t.photo=null;delete t.clone;t.mipmaps=[];Object.assign(t,o);}
-if(typeof window!=='undefined')window.__ktx=ktxStats;
+if(typeof window!=='undefined'){window.__ktx=ktxStats;ktxStats.part=part;}   // keep-part.mjs

@@ -37,12 +37,14 @@ class SharedPictures{constructor(parser){this.parser=parser;this.name='EMPIRE_sh
 // 1,082. Here it becomes ordinary see-through glass: same tint, gloss and reflections, no second drawing.
 export function plainGlass(m){if(!m||!(m.transmission>0))return m;const rough=m.roughness||0,frosted=rough>.2;m.transmission=0;m.transparent=true;
   m.opacity=/water/i.test(m.name)?.5:frosted?.72:.26;m.depthWrite=false;if(!frosted)m.roughness=Math.min(rough,.08);m.envMapIntensity=Math.max(m.envMapIntensity||1,1.3);m.needsUpdate=true;return m;}
+// a file's bytes are copied out as it is read; what is left of them goes at once (58 MB of files already read were still in the page on the street, 2026-12-28)
+const empty=b=>{try{if(b instanceof ArrayBuffer&&b.byteLength)b.transfer?b.transfer(0):structuredClone(b,{transfer:[b]});}catch(e){}};
 class PlainGlass{constructor(){this.name='EMPIRE_plain_glass';}
-  afterRoot(g){setTimeout(()=>{const p=g.parser;if(p){p.cache.removeAll();p.extensions={};p.sourceCache={};p.textureCache={};p.nodeCache={};g.parser=null;}},0);   // the whole file was kept beside the model made from it
+  afterRoot(g){setTimeout(()=>{const p=g.parser;if(p){const x=p.extensions&&p.extensions.KHR_binary_glTF;if(x){empty(x.body);x.body=null;}p.cache.removeAll();p.extensions={};p.sourceCache={};p.textureCache={};p.nodeCache={};g.parser=null;}},0);   // the whole file was kept beside the model made from it
     for(const s of g.scenes||[])s.traverse(o=>{if(o.material)[].concat(o.material).forEach(plainGlass);});}}
 // the file is fetched and laid out on another thread (unpack.js); where that can't be, three's own way
 class ModelLoader extends GLTFLoader{
   load(u,then,step,no){const ok=g=>{plainMarks(g.scene,u);then(g);},M=this.manager,at=M.resolveURL(u),p=this.path||this.resourcePath?null:fetchModel(at);if(!p)return super.load(u,ok,step,no);const fail=e=>{(no||console.error)(e);M.itemError(at);M.itemEnd(at);};M.itemStart(at);
-    p.then(b=>this.parse(b,THREE.LoaderUtils.extractUrlBase(u),g=>{ok(g);M.itemEnd(at);},fail),()=>{super.load(u,ok,step,no);M.itemEnd(at);}).catch(fail);}}
+    p.then(b=>{this.parse(b,THREE.LoaderUtils.extractUrlBase(u),g=>{ok(g);M.itemEnd(at);},fail);empty(b);},()=>{super.load(u,ok,step,no);M.itemEnd(at);}).catch(fail);}}
 export const gltfLoader=(mgr=manager)=>new ModelLoader(mgr).register(p=>new SharedPictures(p)).register(()=>new PlainGlass());
 if(typeof window!=='undefined')window.__pictures=pictureStats;

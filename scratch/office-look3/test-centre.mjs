@@ -1,7 +1,7 @@
 // node test-centre.mjs : what loads and what is in full detail is a circle round his character, never the camera (owner, 2026-12-27: "the distance sgould be based on my vharcter and alaways
 // moving wth my charcater"). The camera all the way round, in and out: nothing loads, nothing leaves, nothing changes copy. He walks and drives: the circle is where he is.
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/centre',{recursive:true});let bad=0;const ok=(c,m)=>{if(!c)bad++;console.log((c?'PASS ':'FAIL ')+m);};
-const b=await launch({w:800,h:450,port:9627});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&people=0'))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');
+const b=await launch({w:800,h:450,port:9627});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&people=0&pic=128&ktx=sim'))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');
 const J=async js=>JSON.parse(await b.ev(`(async()=>{const g=__game,W=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.05)=>{for(let i=0;i<n;i++){g.step(dt);if(i%2===0)g.render(dt,true);await W(12);}};
  const c=k=>{const o=typeof g[k]==='function'?g[k]():g[k],q=o&&o.stats?o.stats():o;if(!q||!q.loaded)throw new Error(k+' has no numbers to compare');return q.loaded;},state=()=>JSON.stringify({zones:g.stream.loadedZones(),drawn:[...g.DRAWN].sort(),fronts:c('fronts'),street:c('street'),neon:c('neon'),marina:c('marina'),homes:g.world.homes.glb.stats(),props:g.propStats?g.propStats().full:0});${js}})().then(JSON.stringify)`));
 await J(`g.P.x=60;g.P.z=6;g.P.path=null;g.follow&&g.follow();g.cam.dist=12;await run(260);return 1`);

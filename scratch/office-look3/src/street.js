@@ -65,6 +65,8 @@ export class StreetKit{
       for(const it of this.items.bus_shelter||[])world.nav.solid(it.x-Math.sin(it.yaw)*.62,it.z-Math.cos(it.yaw)*.62,2.05,.1,it.yaw);}
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.R=new THREE.Matrix4();this.S=new THREE.Matrix4();this.O=new THREE.Matrix4();this.Tm=new THREE.Matrix4();}
+  // the graphics were taken away and given back: every model is read in again (merge.js, restored)
+  reload(){for(const [id,d] of Object.entries(this.models))for(const k of ['near','far'])letGo(d,STREET_GLB[id],k);this.dirty=true;}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>1||this.sunN!==sunStamp()){this.sunN=sunStamp();this.cam=[x,z];this.dirty=true;}}
   setArea(a){this.area=a;this.dirty=true;if(a)freeGone(this.items,this.models,STREET_GLB,it=>!this.areaOf||isDrawn(this.areaOf(it.x,it.z)));}
@@ -75,7 +77,7 @@ export class StreetKit{
         if(p.mat.name==='galvanised'&&!p.mat.userData.zinc){p.mat.userData.zinc=1;p.mat.metalness*=.3;p.mat.roughness=Math.min(1,p.mat.roughness*1.35);p.mat.color.multiply(new THREE.Color('#c9c3b8'));}
         if(p.mat.name==='clear_pane'){p.mat.transparent=true;p.mat.opacity=.25;p.mat.depthWrite=false;p.mat.envMapIntensity=.4;}else if(!lens&&p.mat.name!=='lamp_glow')rsLight(p.mat);
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!lens&&p.mat.name!=='clear_pane';m.receiveShadow=true;
-        m.userData.local=p.local;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
+        m.userData.local=p.local;m.userData.mgGo=true;m.userData.lens=lens||null;m.name=`street-${id}-${kind}-${p.mat.name}`;m.frustumCulled=false;
         if(lens)m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});
         // shaders built in the background before the model is used (this.warm, main.js): building them on first sight froze the picture
         const show=()=>{d[kind]=ms;this.dirty=true;};if(this.warm)Promise.resolve(this.warm(ms)).then(show,show);else show();})

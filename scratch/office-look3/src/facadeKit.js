@@ -8,7 +8,7 @@ import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {share} from './matCache.js';
 import {Batch} from './util.js';
-import {behindFront} from './realStreet.js';import {edgeOf,inCircle} from './centre.js';import {leave,stay,waited} from './levels.js';
+import {behindFront} from './realStreet.js';import {edgeOf,inCircle,gapY} from './centre.js';import {leave,stay,waited} from './levels.js';
 import {shopOf,shopsOn,signAt,signGeo,signMat} from './shopSigns.js';
 import {LAYER,skin,setNear,roomPane,coatPane,shopPane,wallNo} from './windows.js';
 export const KIT_URL='assets/models/city/facade_kit2.glb';
@@ -107,11 +107,11 @@ export class FacadeKit{
   constructor(parent,jobs,{shadows=true,area='city'}={}){this.group=new THREE.Group();this.group.name='facade-kit';this.group.userData.areaFixed=area;parent.add(this.group);
     this.jobs=jobs;this.shadows=shadows;this.kit=null;this.built=new Map();this.cam=null;
     for(const j of jobs){let x=0,z=0,n=0;for(const [a0,b0,a1,b1] of j.tiers.slice(0,1)){for(const [px,pz] of [[a0,b0],[a1,b1]]){const w=j.xf(px,pz);x+=w[0];z+=w[1];n++;}}
-      j.cx=x/n;j.cz=z/n;const t=j.tiers[0];j.w=t[2]-t[0];j.d=t[3]-t[1];j.yaw=turn(j);}
+      j.cx=x/n;j.cz=z/n;const t=j.tiers[0];j.w=t[2]-t[0];j.d=t[3]-t[1];j.yaw=turn(j);j.top=Math.max(...j.tiers.map(t=>t[4]||0));}
     this.ready=loadKit().then(k=>{this.kit=k;if(this.cam)this.update(...this.cam,true);}).catch(e=>{console.warn('facade kit',e&&e.message);});}
   // nearest to him first, for as long as a picture can spare (called every picture): standing a building's pieces up takes a few milliseconds
   update(cx,cz,force){this.cam=[cx,cz];if(!this.kit)return;const L=[];
-    for(const j of this.jobs){const e=edgeOf(cx,cz,j.cx,j.cz,j.yaw,j.w,j.d),on=this.built.get(j),i=inCircle(e,!!on);waited(j,i,!!on,'facade',j.style);if(i){if(on)stay(j);else L.push([e,j]);}else if(on)leave(j,()=>this.drop(j));}
+    for(const j of this.jobs){const e=edgeOf(cx,cz,j.cx,j.cz,j.yaw,j.w,j.d),on=this.built.get(j),i=inCircle(Math.hypot(e,gapY(null,j.top)),!!on);waited(j,i,!!on,'facade',j.style);if(i){if(on)stay(j);else L.push([e,j]);}else if(on)leave(j,()=>this.drop(j));}
     if(!L.length)return;L.sort((a,b)=>a[0]-b[0]);const t0=performance.now();for(const [,j] of L){this.build(j,true);if(!force&&performance.now()-t0>3)break;}}
   build(j,fine){const old=this.built.get(j);const g=new THREE.Group();g.name='kit-building';g.userData.areaFixed=this.group.userData.areaFixed;const L=layout(j,fine);
     for(const [piece,ms] of Object.entries(L)){const parts=this.kit[piece];if(!parts)continue;

@@ -1,7 +1,7 @@
 // LOOK3_DIR=… node test-jump.mjs latveria,beach,… : a place picked (owner, 2026-12-27: no loading screen, no waiting, nothing loaded before he is there). How long until the ground, the things nearest him and
 // everything in the circle are there, the longest picture, the page's memory, and pictures at 0, 1, 3 and 6 seconds -> out/jump/<place>-<s>.png . The game runs by itself, as on his phone.
 import {launch,pageUrl} from './lib.mjs';import fs from 'fs';fs.mkdirSync('out/jump',{recursive:true});const W=ms=>new Promise(r=>setTimeout(r,ms));let bad=0;const ok=(c,m)=>{if(!c)bad++;console.log((c?'PASS ':'FAIL ')+m);};
-const b=await launch({w:640,h:360,port:9624});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13'))throw new Error(b.errors.join('|'));await W(9000);
+const b=await launch({w:640,h:360,port:9624});if(!await b.open(pageUrl()+'?q=low&stream=1&t=13&pic=256&ktx=sim'))throw new Error(b.errors.join('|'));await W(9000);
 const mem=async gc=>{if(gc)for(let i=0;i<2;i++){await b.send('HeapProfiler.collectGarbage');await W(150);}const h=(await b.send('Runtime.getHeapUsage')).result||{};return Math.round((h.usedSize+(h.backingStorageSize||0))/1e6);};
 console.log('downtown, page',await mem(true),'MB');
 for(const to of (process.argv[2]||'latveria').split(',')){const m0=await mem(true);

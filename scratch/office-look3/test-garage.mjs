@@ -16,7 +16,7 @@ const nav=await J(`await go('tower');const G=g.GARAGE,n=g.world.nav;return {pave
 ok(nav.pave&&nav.road,'the pavement and road in front of the garage door are drivable ('+JSON.stringify(nav)+')');
 const r=await J(`const d=g.drive,G=g.GARAGE;g.P.x=99;g.P.z=-60;await steps(2);{const go_=()=>{const c_=d.parked();if(c_&&!d.driving){g.P.x=c_.x+2;g.P.z=c_.z;g.P.path=null;}};d.toggle();go_();d.toggle();if(!d.driving&&d.coming){d.coming=null;d.toggle();}}for(let i=0;i<600&&!d.driving;i++){g.step(.05);if(i%20===19)await wait(5);}if(!d.driving)return {err:'no car'};   // he walks to it (one car: it waits in front of the tower)
   d.car.x=101;d.car.z=-75;d.car.yaw=-Math.PI/2;d.car.v=0;g.P.x=101;g.P.z=-75;d.keys.w=true;
-  for(let i=0;i<200&&d.driving;i++){g.step(1/30);await wait(8);}d.keys.w=false;await settle();await steps(6);
+  for(let i=0;i<200&&d.driving;i++){g.step(1/30);await wait(8);}d.keys.w=false;await settle();for(let i=0;i<400&&(g.garageRun.on||d.brd.busy||g.busy||g.P.act);i++){g.step(1/30);await wait(8);}await steps(6);   // the door, the lane, the bay, and out of the car
   const c=d.garaged(),m=d.meshes.tarell;return {mode:g.P.mode,home:g.P.home,driving:d.driving,garaged:!!c,slot:c&&c.slot,shown:m.visible,mx:m.position.x,mz:m.position.z,px:g.P.x,pz:g.P.z,
     nav:g.home.nav.at(g.P.x,g.P.z),items:g.interactables().map(i=>i.k)}`);
 ok(r.mode==='home'&&r.home==='garage'&&!r.driving,'driving up to the door, he parks inside his garage ('+JSON.stringify(r)+')');
@@ -30,7 +30,7 @@ const up=await J(`g.enterHome('garage');await settle();g.act('gelev',g.interacta
   return {...a,opts}`);
 ok(up.mode==='home'&&up.home==='tarell','the garage elevator takes him up to the penthouse ('+JSON.stringify(up)+')');
 ok(up.opts.some(t=>/garage/i.test(t)),"the penthouse elevator offers 'Down to the garage'");
-const out=await J(`g.enterHome('garage');await settle();const d=g.drive;d.toggle();await settle();await steps(3,1/30);
+const out=await J(`g.enterHome('garage');await settle();const d=g.drive;d.toggle();for(let i=0;i<900&&!(d.driving&&!g.garageRun.on);i++){g.step(1/30);await wait(8);}await settle();await steps(3,1/30);
   const a={mode:g.P.mode,driving:d.driving,garaged:d.inGarage(),x:d.car&&d.car.x,z:d.car&&d.car.z,area:g.area};
   d.keys.w=true;await steps(30,1/30);d.keys.w=false;a.moved=d.car&&d.car.x-a.x;a.stillOut=g.P.mode==='city'&&d.driving;return a;`);
 ok(out.mode==='city'&&out.driving&&!out.garaged&&out.area==='city','🚗 in the garage drives the car out onto the street ('+JSON.stringify(out)+')');

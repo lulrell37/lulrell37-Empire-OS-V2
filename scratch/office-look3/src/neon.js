@@ -39,6 +39,8 @@ export class NeonKit{
     for(const it of neonLayout(world.kitJobs||[]))(this.items[it.id]||(this.items[it.id]=[])).push(it);
     for(const id of Object.keys(this.items))this.models[id]={near:null,far:null};
     this.M=new THREE.Matrix4();this.Q=new THREE.Quaternion();this.P=new THREE.Vector3();this.S=new THREE.Vector3(1,1,1);this.T=new THREE.Matrix4();this.O=new THREE.Matrix4();}
+  // the graphics were taken away and given back: every model is read in again (merge.js, restored)
+  reload(){for(const [id,d] of Object.entries(this.models))for(const k of ['near','far'])letGo(d,NEON_GLB[id],k);this.dirty=true;}
   counts(){const o={};for(const [k,v] of Object.entries(this.items))o[k]=v.length;return o;}
   view(x,z){if(!this.cam||Math.hypot(x-this.cam[0],z-this.cam[1])>1||this.sunN!==sunStamp()){this.sunN=sunStamp();this.cam=[x,z];this.dirty=true;}}
   setArea(a){this.area=a;this.dirty=true;if(a)freeGone(this.items,this.models,NEON_GLB,it=>!this.areaOf||isDrawn(this.areaOf(it.x,it.z)));}
@@ -47,7 +49,7 @@ export class NeonKit{
         if(/^neon_|marquee_bulb/.test(p.mat.name)){this.glow.add(p.mat);p.mat.toneMapped=false;this.night(this.k);}
         if(p.mat.name==='tube_support'){p.mat.transparent=true;p.mat.opacity=.35;p.mat.depthWrite=false;}
         const m=new THREE.InstancedMesh(p.geo,p.mat,cap);m.count=0;m.castShadow=SHADOWS&&!/^neon_/.test(p.mat.name);m.receiveShadow=true;
-        m.frustumCulled=false;m.userData.local=p.local;m.name=`neon-${id}-${kind}-${p.mat.name}`;this.group.add(m);return m;});this.dirty=true;})
+        m.frustumCulled=false;m.userData.local=p.local;m.userData.mgGo=true;m.name=`neon-${id}-${kind}-${p.mat.name}`;this.group.add(m);return m;});this.dirty=true;})
       .catch(e=>console.warn('neon model',id,kind,e&&e.message));}
   matrixOf(id,it){const a=NEON_GLB[id].anchors.origin||[0,0,0];this.O.makeTranslation(-a[0],-a[1],-a[2]);
     this.Q.setFromAxisAngle(this.P.set(0,1,0),it.yaw);this.P.set(it.x,it.y,it.z);return this.M.compose(this.P,this.Q,this.S).multiply(this.O);}

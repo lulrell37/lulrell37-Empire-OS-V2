@@ -36,16 +36,12 @@ const entries=await J(`const n=g.world.nav;return Object.entries(g.AREAS).map(([
 for(const [k,v] of entries)if(!OWN.includes(k))ok(v,`${k}: its entrance is on open ground`);
 const exits=await J(`const n=g.world.nav;return g.TRAVEL&&window.__game.interactables?null:null`);
 // ---- 3 travel to every area alone, and round trip
-const go=async id=>{await JA(`const t0=performance.now(),p=g.travel('${id}');for(let i=0;i<700&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return Math.round(performance.now()-t0)`).then(ms=>console.log(`  ${id}: ${ms} ms on the loading screen`));};
+const go=async id=>{await JA(`const t0=performance.now(),p=g.travel('${id}');for(let i=0;i<700&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return Math.round(performance.now()-t0)`).then(ms=>console.log(`  ${id}: there ${ms} ms after the tap`));};
 const at=()=>J(`return {area:g.area,mode:g.P.mode,x:g.P.x,z:g.P.z,busy:g.busy,where:document.getElementById('where').textContent,overlay:getComputedStyle(document.getElementById('areaLoad')).display}`);
 const visArea=()=>J(`const v=[];for(const gr of g.split.groups())if(gr.visible&&!v.includes(gr.userData.area))v.push(gr.userData.area);return v`);
 const zonesLoaded=a=>E(`window.__stream.areaZones('${a}').filter(z=>z.loaded).length`);
-// the loading screen shows the destination's name while it loads
-await E(`document.getElementById('areaLoad').style.transition='none';if(${!!process.env.SHOTS})window.__areaWait=()=>new Promise(r=>window.__areaGo=r);1`);await E(`(()=>{window.__game.travel('suburbs');window.__game.step(.1);return 1})()`);
-const mid=await J(`const e=document.getElementById('areaLoad');return {shown:getComputedStyle(e).display!=='none',name:e.querySelector('.an').textContent}`);
-ok(mid.shown&&/Suburbs/.test(mid.name),'travel shows the loading screen with the destination name: '+mid.name);
-if(process.env.SHOTS)await b.shot('out/areas-loading.png');await E(`document.getElementById('areaLoad').style.transition='';window.__areaWait=null;window.__areaGo&&window.__areaGo();1`);
-for(let i=0;i<700&&(await E('window.__game.busy'));i++){await adv(1);await new Promise(r=>setTimeout(r,60));}
+// no loading screen, no waiting: he is there at once (owner, 2026-12-27)
+{const mid=await J(`g.travel('suburbs');return {cover:getComputedStyle(document.getElementById('areaLoad')).display!=='none',here:g.area,busy:g.busy}`);ok(!mid.cover&&!mid.busy&&mid.here==='suburbs','a place picked: he is there at once, nothing covers the game '+JSON.stringify(mid));}
 const SPOTS={suburbs:[64,142.6],empirewood:[-1026,-761],chapel:[-560,-449],gotham:[2260,-148],airport:[-515,265.2],westgate:[-1030,9],eastside:[492.6,-243.8],trail:[-1141,-296],university:[-425,-119.4],port:[1070,239.8],lakeside:[-689.5,535.5],fort:[1192,-1233.6],beach:[236,1549],latveria:[940,-2178],city:[25,-9]};
 for(const id of TRIP){if(id!=='suburbs')await go(id);await adv(5);const p=await at(),v=await visArea();
   ok(p.area===id&&!p.busy&&p.overlay==='none','travel to '+id+': arrives, loading screen gone ('+p.where+')');
@@ -88,11 +84,9 @@ ok((await at()).area===was&&await E(`!!(window.__game.miniMap.way&&/Latveria/i.t
 ok(await J(`return g.crowd.list.every(p=>g.world.nav.at(p.x,p.z)||!!g.world.nav.nearest(p.x,p.z,2))`),'everyone in the street crowd starts on open ground');
 }
 if(on('twice')){
-// travel can't start twice at once, and a failure never leaves the game locked
-const twice=await JA(`const a=g.travel('chapel'),b2=g.travel('suburbs');for(let i=0;i<340&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return {area:g.area,b2,busy:g.busy}`);
-ok(twice.area==='chapel'&&twice.b2===false&&!twice.busy,'a second travel while one is loading is ignored '+JSON.stringify(twice));
-const bad=await JA(`window.__areaWait=()=>{throw new Error('test: area load failed')};let r;try{r=g.travel('cave');for(let i=0;i<400&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,40));}r=await r;}catch(e){r='threw';}finally{window.__areaWait=null;}return {busy:g.busy,r:String(r),load:getComputedStyle(document.getElementById('areaLoad')).opacity}`);
-ok(!bad.busy&&bad.r==='false'&&bad.load==='0','a travel that fails part-way never leaves the game stuck behind the loading screen '+JSON.stringify(bad));
+// two places picked one after the other: the second is where he is
+const twice=await JA(`const a=g.travel('chapel'),b2=g.travel('suburbs');for(let i=0;i<340&&g.busy;i++){g.step(.1);await new Promise(r=>setTimeout(r,60));}return {area:g.area,first:await a,second:await b2,busy:g.busy}`);
+ok(twice.area==='suburbs'&&!twice.busy,'two places one after the other: he is at the second '+JSON.stringify(twice));
 }
 if(on('memory')){
 // going back and forth doesn't keep adding memory (the area left is freed)

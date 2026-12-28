@@ -1,0 +1,12 @@
+// LOOK3_DIR=… node keep-part.mjs : a skin's small size read off the front of its file with the device's own store on (keep.js, as on his phone): the right size the first time and from the store, the
+// whole file in the store afterwards, no download stopped half way, and the page not holding the file.
+import {launch,pageUrl} from './lib.mjs';const W=ms=>new Promise(r=>setTimeout(r,ms));let bad=0;const ok=(v,t)=>{console.log((v?'PASS ':'FAIL ')+t);if(!v)bad++;};
+const b=await launch({w:320,h:180,port:9635});if(!await b.open(pageUrl()+'?q=low&t=13&stream=1&people=0&pic=128&ktx=sim&keep=1'))throw new Error(b.errors.join('|'));await b.ev('__game.pause(true);1');await W(3000);
+const arr=async()=>{await b.send('HeapProfiler.collectGarbage');await W(300);return (await b.send('Runtime.getHeapUsage')).result.backingStorageSize/1e6;};
+const key=await b.ev(`Object.keys(__PACK).find(k=>/^assets\\/sim\\/skin_.*_head_n\\.png@ktx$/.test(k)&&!/ara/.test(k))||'none'`);console.log('file',key);
+await b.ev(`performance.setResourceTimingBufferSize(9000);window.__u=new URL(__PACK[${JSON.stringify(key)}],location.href).href;caches.open('ec-files').then(c=>c.delete(__u)).then(()=>1)`);
+const a0=await arr();const go=async(n,want)=>{const r=JSON.parse(await b.ev(`(async()=>{const h=__keep.hit,t=performance.now(),q=await __ktx.part(__u,${want}),v=new DataView(q.buffer,q.byteOffset);const r={w:v.getUint32(20,true),levels:v.getUint32(40,true),mb:q.length/1e6,ms:performance.now()-t|0,store:__keep.hit-h};return JSON.stringify(r);})()`));console.log(n,JSON.stringify(r));return r;};
+let r=await go('first time',1024);ok(r.w===1024&&!r.store,'1024 the first time, from the net');ok(r.mb<3,'only the front of the file is held: '+r.mb.toFixed(1)+' MB');
+let size=0;for(let i=0;i<40&&!size;i++){await W(250);size=+await b.ev(`caches.open('ec-files').then(c=>c.match(__u)).then(async r=>r?(await r.arrayBuffer()).byteLength:0)`);}const real=+await b.ev(`fetch(__u+'?x').then(r=>r.arrayBuffer()).then(x=>x.byteLength)`);ok(size===real&&size>3e6,'the whole file is in the store: '+(size/1e6).toFixed(1)+' of '+(real/1e6).toFixed(1)+' MB');
+r=await go('from the store',1024);ok(r.w===1024&&r.store===1,'1024 again, from the store');r=await go('bigger, from the store',-1);ok(r.store===1&&r.w>=2048,'the bigger size from the store: '+r.w);
+await W(2000);const a1=await arr();ok(a1-a0<3,'nothing of it stays in the page: '+(a1-a0).toFixed(1)+' MB more than before');console.log(b.errors.slice(0,4).join('\n')||'no page errors');await b.close();process.exit(bad?1:0);
