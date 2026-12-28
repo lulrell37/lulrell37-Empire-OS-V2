@@ -1,13 +1,13 @@
 // node test-car-drive.mjs : his car as he plays it (2026-12-23 list): parked with room, low camera that never looks down or swings round,
 // every control, a motorbike rider knocked off, the west side of the Ring Road open, W A S D walking, out of the sea. SHOTS=dir for pictures.
 // PART=walk,car,ring,ctl,bike: any of them in a fresh browser (all of it in one go outgrows this machine's memory)
-import {launch,pageUrl} from './lib.mjs';import fs from 'fs';const PART=process.env.PART||'all',on=p=>PART==='all'||PART.split(',').includes(p);
+import {launch,pageUrl} from './lib.mjs';import {smallPhotos,nearOnly,drawLater,CLOSE} from './small-photos.mjs';import fs from 'fs';const PART=process.env.PART||'all',on=p=>PART==='all'||PART.split(',').includes(p);
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const b=await launch({w:480,h:270,port:9576}),E=b.ev;
 const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__game,P=g.P,D=g.drive,T=g.cars.sim,C=g.crash(),W=g.wrecks(),wait=ms=>new Promise(r=>setTimeout(r,ms)),run=async(n,dt=.04,ev=15)=>{for(let i=0;i<n;i++){g.step(dt);const q=window.__n=(window.__n||0)+1;if(ev<5||q%ev===0){g.render(dt,true);await wait(12);}else if(q%4===0)await wait(2);}};return JSON.stringify(await(async()=>{${js}})()??null);})()`));
-const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS,{recursive:true});await b.shot(process.env.SHOTS+'/'+n+'.png');};
+const shot=async n=>{if(!process.env.SHOTS)return;fs.mkdirSync(process.env.SHOTS,{recursive:true});await b.ev(`(async()=>{const g=window.__game,c=window.__shotCam||[0,0,0,g.P.x,0,g.P.z];window.__draw=true;${CLOSE(26)}(c[3],c[5]);for(let i=0;i<3;i++){g.render(.02,true);await new Promise(r=>setTimeout(r,50));}return 1})()`);await b.shot(process.env.SHOTS+'/'+n+'.png');await b.ev('window.__draw=false;1');};
 const key=(k,on)=>`window.dispatchEvent(new KeyboardEvent('${on?'keydown':'keyup'}',{key:'${k}',code:'${k.length===1?'Key'+k.toUpperCase():k}',bubbles:true}));`;
-try{ok(await b.open(pageUrl()+'?q=low&t=10&capture=1&stream=1'),'page loads '+b.errors.slice(0,2).join(' | '));await E('window.__game.pause(true);1');let r;
+try{const SH=!!process.env.SHOTS;await smallPhotos(b,256);if(SH){await nearOnly(b,60);await drawLater(b);}ok(await b.open(pageUrl()+'?q=low&t=10&capture=1&stream=1'+(SH?'&people=0&circle=20&merge=0':'')),'page loads '+b.errors.slice(0,2).join(' | '));await E('window.__game.pause(true);1');let r;
 if(on('walk')){  // on foot
 r=await J(`P.path=null;P.x=0;P.z=-20;await run(4);const a=[P.x,P.z];${key('w',1)}await run(50);${key('w',0)}const d=Math.hypot(P.x-a[0],P.z-a[1]);${key('a',1)}await run(20);${key('a',0)}await run(5);const s=[P.x,P.z];await run(10);return {d,still:Math.hypot(P.x-s[0],P.z-s[1])}`);ok(r.d>5&&r.still<.05,'W A S D walks him '+JSON.stringify(r));
 r=await J(`const N=g.world.nav,n=[];for(const z of [-120,-80,-40,0,27,37,54,70])for(const x of [-190,-185,-180])n.push(N.free(x,z)?1:0);return n`);ok(r.reduce((a,v)=>a+v,0)>=20,'the west side of the Ring Road is open '+r.join(''));
