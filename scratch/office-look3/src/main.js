@@ -296,6 +296,8 @@ const posFor=id=>{const c=life.s.chars[id];{const s=madeSim(id);if(s&&s.placed&&
 // everyone in the game (cast.js; made below with the life sim): their body as the world has it, until he gives them another look in Create-A-SIM
 let cast=null;const ownFig=id=>places.own&&places.own[id]?places.own[id]():null;
 const castBody=(id,p)=>{const own=madeSim(id);if(own)return new SimBody(own,anims);const e=!p.look&&cast&&cast.get(id);if(e&&e.nb)return new SimBody(bodySpec(e.nb),anims);if(e&&e.look)return new SimBody(npcSpec(id,{gender:e.gender,...e.look}),anims);return new SimBody(lookSpec(p),anims);};
+// his own body on its way: the title waits for it (notYet), whether it comes or fails
+const bodyOn=(f,p)=>{f.userData.bodyOn=true;const off=()=>{f.userData.bodyOn=false;};p.then(off,off);return p;};
 function figFor(id){if(figs[id])return figs[id];const p=(play&&play.sim.person(id))||{},st=!madeSim(id)&&STAGES.find(x=>x.id===p.stage)||STAGES[4];
   // no block figure (owner, 2026-12-17): an empty figure with their name, which gets their photo body, or a Create-A-SIM body of the
   // right kind with their own look, as soon as it's built
@@ -303,7 +305,7 @@ function figFor(id){if(figs[id])return figs[id];const p=(play&&play.sim.person(i
   f.userData.setPose=()=>{};f.scale.setScalar(st.scale);scene.add(f);figs[id]=f;
   {const own=!p.look&&ownFig(id);if(own){f.add(own);f.userData.setPose=(q,dt)=>own.userData.setPose(q,dt);f.remove(lab);return f;}}
   if(anims){const body=!p.look&&CHAR_IDS.includes(id)?null:castBody(id,p);
-    (body?body.init().then(b=>{b.lodOnly=mobile;attachBody(f,b);if(suitUp&&SUIT_OF[id])suitUp.add(f,SUIT_OF[id],{auto:()=>area==='gothcity'||P.mode==='cave'||sky.hour>=21||sky.hour<5});return b;}):upgradeFigure(f,id,anims)).then(b=>{if(b&&b.setLook&&!madeSim(id))b.setLook({head:STAGE_HEAD[p.stage]||1});}).catch(e=>console.warn('body failed',id,e&&e.message));}
+    bodyOn(f,body?body.init().then(b=>{b.lodOnly=mobile;attachBody(f,b);if(suitUp&&SUIT_OF[id])suitUp.add(f,SUIT_OF[id],{auto:()=>area==='gothcity'||P.mode==='cave'||sky.hour>=21||sky.hour<5});return b;}):upgradeFigure(f,id,anims)).then(b=>{if(b&&b.setLook&&!madeSim(id))b.setLook({head:STAGE_HEAD[p.stage]||1});}).catch(e=>console.warn('body failed',id,e&&e.message));}
   return f;}
 // ---- portraits for the Households panel (owner, 2026-12-17: "the households should show the characters that are in that
 // household like sims"): each person's own body (their photo body or Create-A-SIM look, at their life stage) built once off
@@ -1783,7 +1785,7 @@ play=new LifePlay({living:m=>m.kind!=='baby'&&hlHere()&&m.home===P.home&&m.insid
 // real bodies for Mr. Burrus and Dion (owner, 2026-12-22: "the rigged ones are fine… me as well for now"): the same Create-A-SIM body
 // now the new people's body, laid out after his photo (ownLook.js, 2026-12-26)
 if(anims)for(const id of ['tarell','dion']){const p=play.sim.person(id),f=figs[id];if(!p||!f||f.userData.rigged)continue;
-  new SimBody({id:'sim-life-'+id,name:p.name,base:'deandre',look:OWN_LOOK[id],shape:OWN_SHAPE[id]},anims).init().then(b=>{b.lodOnly=mobile;return attachBody(f,b);})   /* ?q=low (tests on this 8 GB machine) keeps the light copy */.catch(e=>console.warn('body failed',id,e&&e.message));}
+  bodyOn(f,new SimBody({id:'sim-life-'+id,name:p.name,base:'deandre',look:OWN_LOOK[id],shape:OWN_SHAPE[id]},anims).init().then(b=>{b.lodOnly=mobile;return attachBody(f,b);}))   /* ?q=low (tests on this 8 GB machine) keeps the light copy */.catch(e=>console.warn('body failed',id,e&&e.message));}
 // build mode: the homes are rebuilt inside the world group, so a rebuilt lot lands in the Suburbs' area group
 // build mode inside a home (homeLive.js, houseBuild.js): each home with what he changed in it, and the tools
 for(const [id,h] of Object.entries(homes))if(h.items||h.plan)try{new HomeLive({key:id,id,home:h,plan:h.plan||PENTHOUSE,items:h.items||h.plan.floors.map(f=>f.items),name:h.title||(id==='tarell'?'The penthouse':''),amen,sim:play.sim});}catch(e){console.error('home edits',id,e);}
@@ -2085,7 +2087,7 @@ let inPlay=false;   // true once the first loading screen is gone
 // inside the circle round him is there in full, batched, its shaders built and drawn once in every direction, and the simpler versions beyond it are in. The clock and everybody stand still meanwhile and
 // nothing is drawn behind the title. A file that never comes can't hold him: nothing new for 15 s, or 75 s in all, and the game opens (logged).
 const veil={hold:false,dark:false,ms:0,left:null};
-function notYet(){const o={inCircle:notFull(),loading:queued(),files:stream.onWay,rooms:stream.lacking(HIM.x,HIM.z,CIRCLE),fronts:fronts.busy()?1:0,people:crowdBodies&&P.mode==='city'?crowdBodies.lacking(HIM.x,HIM.z):0,fresh:merge.fresh.length,batches:merge.todo.size,shaders:warmQ.length};
+function notYet(){const o={inCircle:notFull(),loading:queued(),files:stream.onWay,rooms:stream.lacking(HIM.x,HIM.z,CIRCLE),fronts:fronts.busy()?1:0,people:crowdBodies&&P.mode==='city'?crowdBodies.lacking(HIM.x,HIM.z):0,fresh:merge.fresh.length,batches:merge.todo.size,shaders:warmQ.length,body:player&&player.userData.bodyOn&&!player.userData.rigged?1:0};
   for(const b of merge.by.values())if(b.warming&&!b.gone)o.shaders++;o.all=Object.values(o).reduce((a,b)=>a+b,0);return o;}
 async function opening(){const t0=performance.now(),el=()=>performance.now()-t0,rest=n=>new Promise(r=>setTimeout(r,n)),cap=mobile&&q.get('open')!=='full'?9000:75000;let most=1,shown=70,sig='',moved=t0,calm=0,n=null;
   const say=()=>{shown=Math.max(shown,Math.min(99,70+Math.floor(29*(1-n.all/most))));if(stream.STREAMED)$('loadMsg').textContent=`Loading the city… ${shown}%`;};
