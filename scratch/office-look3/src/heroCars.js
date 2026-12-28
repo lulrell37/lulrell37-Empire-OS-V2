@@ -25,10 +25,9 @@ function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const 
 const WHOLE=/^(tyre|whitewall|rim|brake|caliper|bike)/,ofWheel=(nm,k)=>WHOLE.test(nm)?k<1.012:nm==='paint_body'?k<.64:nm==='underbody'?k>.88&&k<1.004:k<.84;
 const inWheel=(W,x,y,z,nm='tyre')=>{for(const w of W)if(ofWheel(nm,Math.hypot(y-w.y,z-w.z)/w.r)&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
 // a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
-// a plain cap over the middle of the wheel, or the raised piece left out, where a model came with a real maker's mark on its steering wheel (our own cars only): [x, y, z, radius, how far it leans]
-const HUB={h_senator:[.36,.869,.4425,.034,.51],h_mako:[.427,.773,.2235,.033,.34]},NOMARK={h_aurel:{chrome:[.32,.89,.40,.44,.95,.445]}};
-function plainHub(root,id,list){const h=HUB[id];if(h){const o=list.find(o=>/^cabin_dark/.test(o.material.name||''));if(o){const [x,y,z,r,t]=h,g=new THREE.CylinderGeometry(r*.93,r,.004,40);g.rotateX(-Math.PI/2+t);const q=new THREE.Mesh(g,o.material);q.position.set(x,y,z);q.name='cabin_hub';q.receiveShadow=true;root.add(q);}}
-  const n=NOMARK[id];if(n)for(const o of list){const b=n[o.material.name];if(!b)continue;const g=o.geometry,P=g.attributes.position,I=g.index,K=[],v=new THREE.Vector3(),N=(I||P).count;for(let i=0;i<N;i+=3){let inn=true;const t=[0,1,2].map(j=>I?I.getX(i+j):i+j);for(const k of t){v.fromBufferAttribute(P,k).applyMatrix4(o.matrixWorld);if(v.x<b[0]||v.y<b[1]||v.z<b[2]||v.x>b[3]||v.y>b[4]||v.z>b[5]){inn=false;break;}}if(!inn)K.push(...t);}g.setIndex(K);}}
+// a plain cap over the middle of the wheel where a model came with a real maker's mark on its steering wheel (our own cars only): [x, y, z, radius, how far it leans]
+const HUB={h_senator:[.36,.869,.4425,.034,.51],h_mako:[.427,.773,.2235,.033,.34]};   // (the raised marks go in plainMarks.js)
+function plainHub(root,id,list){const h=HUB[id];if(h){const o=list.find(o=>/^cabin_dark/.test(o.material.name||''));if(o){const [x,y,z,r,t]=h,g=new THREE.CylinderGeometry(r*.93,r,.004,40);g.rotateX(-Math.PI/2+t);const q=new THREE.Mesh(g,o.material);q.position.set(x,y,z);q.name='cabin_hub';q.receiveShadow=true;root.add(q);}}}
 const BIKE_ROLL=/^(tyre|bike_rim|brake_disc|whitewall)$/;   // on a bike only these turn: fork, chain and calipers sit inside the same circle
 export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}).bike,root=new THREE.Group();scene.updateMatrixWorld(true);
   const W=d.axles.map(([y,z,r,x,hw],i)=>({n:i?'WheelRear':'WheelFront',y,z,r,x,hw:hw+.05})),wheel={};

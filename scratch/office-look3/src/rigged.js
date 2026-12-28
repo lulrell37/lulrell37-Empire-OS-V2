@@ -1,6 +1,7 @@
 // Sims-style rigged people (tools/characters builds them from his photos with MakeHuman). Every body shares the
 // 65-bone Quaternius skeleton, so one animation library (assets/models/officeWorker.glb) drives all of them.
 // Two detail levels per person: full (close up) and a lighter copy (far away), swapped by camera distance.
+import {plainMarks} from './plainMarks.js';
 import {CIRCLE,HIM,inCircle} from './centre.js';import {full,waited} from './levels.js';import {Settle} from './settle.js';import {cullBody,onePass} from './bodyCull.js';
 import {unturn} from './contact.js';import {Stance,stanceOf} from './stance.js';import {Gait,gaitOf} from './gait.js';import {standBody,walkBody} from './standBody.js';
 import {BASES} from './simSpec.js';
@@ -39,7 +40,7 @@ const cache=new Map();
 export async function loadGLB(path){
   if(cache.has(path))return cache.get(path);
   const p=(async()=>{const buf=await fetchBuf(path);
-    const g=await new Promise((res,rej)=>gltfLoader().parse(buf,'',res,rej));shareTextures(g.scene);return g;})();
+    const g=await new Promise((res,rej)=>gltfLoader().parse(buf,'',res,rej));plainMarks(g.scene,path);shareTextures(g.scene);return g;})();
   cache.set(path,p);p.catch(()=>cache.delete(path));return p;
 }
 // Who still wears a model file: the last body built from it gone, the file's shapes leave too (owner, 2026-12-27: "Nothing should be in memeory unless im there"). Read in again when needed.
