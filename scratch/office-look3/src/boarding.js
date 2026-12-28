@@ -57,7 +57,7 @@ export class Move{
     for(const [s,L] of [['l',k.handL],['r',k.handR]]){if(!L&&!(this.h0&&this.h0[s]))continue;const b=B['hand_'+s];if(!b)continue;f.updateMatrixWorld(true);const nat=b.getWorldPosition(V());let p=nat.clone(),w=0;const o=this.h0&&this.h0[s];if(o){const u=1-sm(t/.25);p.lerp(R.at(...o.p),u*o.w);w=o.w*u;}for(const [a,e,to] of L||[]){if(t<=a)break;const u=sm((t-a)/Math.max(1e-3,e-a)),q=to?to():null;p.lerp(q||nat,u);w=q?w+(1-w)*u:w*(1-u);}(this.hold||(this.hold={}))[s]={p:R.local(p).toArray(),w};if(w>.01)reachTo(f,p,cl(w*1.6,0,1),s);}}
 }
 // ---- the moves themselves. s = side, D = the door, S = the seat, H = how high his hips are when he stands
-const need=D=>D.open?.2:cl((1.92-D.yt)/.6,0,1),stand=(D,s)=>[s*(D.xb+.44),D.zb-.10],by=(D,S,s)=>[s*(D.xb+.17),S.z+.10];
+const need=D=>D.open?.2:cl((2.04-D.yt)/.66,0,1),stand=(D,s)=>[s*(D.xb+.44),D.zb-.10],by=(D,S,s)=>[s*(D.xb+.17),S.z+.10];
 export function parts(R,s,seat){const D=R.D,S=seatOf(D),g=(x,z)=>{const p=R.at(x,0,z);p.y=R.gy(p.x,p.z);return R.local(p).y;},d=()=>R.door(s),hinge=()=>d()&&d().group,rear=D.r[Math.max(1,(D.n||3)-2)],handle=()=>{const h=hinge(),q=V(s*(D.xb+.035),D.yb-.13,rear[1]+.14);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());},
     edge=()=>{const h=hinge(),q=V(s*(D.xb-.03),D.yb-.03,rear[1]+.05);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());},pull=()=>{const h=hinge(),q=V(s*(D.xb-.13),D.yb-.2,(D.za+D.zb)/2-.05);return h&&!d().own?h.localToWorld(q.sub(V(s*(D.xb-.03),0,D.za-.015))):swung(R,D,s,q,d());};
   return {D,S,g,handle,edge,pull,x:seat==null?S.x*s:seat};}
