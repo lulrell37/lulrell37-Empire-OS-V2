@@ -3,7 +3,7 @@ import {tinyUrl} from './levels.js';
 const ZERO=new THREE.Vector3(0,0,0);   // a hidden instance (another area's person or car)
 import {Batch,rng,clamp,lerp,col} from './util.js';
 import {groundY,NET} from './world.js';
-import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';import {wearMat} from './carWear.js';
+import {VEH_GLB} from './vehicleCatalog.js';import {rsLight} from './rsLight.js';import {wearMat,darkInside} from './carWear.js';
 import {Traffic} from './traffic.js';import {APART} from './areas.js';import {carMix} from './carPlaces.js';
 import {SHADOWS} from './quality.js';
 import {tagWheels,rollAttr,wheelShader,wheelMat,isWheelMat,rollCar} from './wheels.js';
@@ -157,7 +157,7 @@ const PAINTS=['#b8322a','#1f4f99','#e6e6e6','#1a1a1c','#b8b9bc','#6c7279','#0f3b
 const ROTATE=12,FREE_EVERY=5;
 const hash01=k=>{let h=2166136261;for(let i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;return (h>>>0)/4294967296;};
 // the far LOD's one material: vertex colours from each part's material, paint parts (aPaint 1) take the car's own colour
-const farMat=(()=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.25,envMapIntensity:.8});m.name='car-far';
+const farMat=(()=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.25,envMapIntensity:.8,side:THREE.DoubleSide,shadowSide:THREE.BackSide});m.name='car-far';
   m.onBeforeCompile=s=>{wheelShader(s);s.vertexShader='attribute float aPaint;\n'+s.vertexShader.replace('#include <color_vertex>',`#ifdef USE_COLOR
       vColor=vec3(1.0);vColor*=color.xyz;
       #ifdef USE_INSTANCING_COLOR
@@ -250,7 +250,7 @@ export class Cars{
         this.group.add(m);d[kind]=[m];return;}
       // the close-up model's shaders are built in the background first (this.warm, main.js) and the car keeps its far model until
       // they're ready: building them on first sight froze the picture for a moment on a phone (owner, 2026-12-19: "still laggy")
-      const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:/bike/.test(gl.family)})>0;
+      const ms=d.nearWait=parts.map(p=>{const lamp=LAMP[p.mat.name];if(!/^(glass|lens)/.test(p.mat.name)){p.mat.side=THREE.DoubleSide;p.mat.shadowSide=THREE.BackSide;}if(p.mat.name==='paint_body'&&t!=='r_eldora')darkInside(p.mat);const turns=isWheelMat(p.mat.name)&&tagWheels(p.geo,p.local,gl.axles,{name:p.mat.name,bike:/bike/.test(gl.family)})>0;
         const m=new THREE.InstancedMesh(p.geo,lamp?lampMat(p.mat):rsLight(turns?wheelMat(p.mat):p.key==='body'?wearMat(p.mat,t,gl.axles,p.local):p.mat),cap);if(turns)m.userData.roll=rollAttr(p.geo,cap);m.count=0;
         m.castShadow=this.shadows&&!lamp;m.receiveShadow=true;m.userData.paint=lamp||p.key;m.userData.local=p.local;m.userData.rider=RIDER.test(p.mat.name);m.userData.areaShared=true;m.name=`car-${t}-near-${p.mat.name}`;
         m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3).fill(1),3);this.group.add(m);return m;});

@@ -16,10 +16,8 @@ export const NAMES=['Crown Heavy','Harbor Lights Out','East Avenue','Nobody Told
 export class NightAct{
   constructor(h){this.h=h;this.t=0;this.bills=null;this.old=[];this.floor=new ClubFloor({...h,use:(it,k)=>this.use(it,k),seats:()=>this.seats(crownPlan(),x=>x,z=>z,0)});}
   // who is on the stages right now (clubFloor.js)
-  get cast(){return this.old.length?this.old:this.floor.stage;}
+  get cast(){return LIVE.club?this.floor.stage:this.old;}
   isUp(){return clubOf(this.h.sim()).open(this.h.hour());}
-  // the owner's staff are in the room; when the room could not be set up, or fell over, the old five dance and the evening goes on
-  get on2(){return LIVE.club&&!this.floor.bad.has('room');}
   get sim(){return clubOf(this.h.sim()).night;}
   say(who,text,label='Step back'){this.h.dialog({who,text,options:[{label,end:true}]},()=>({text:''}));}
   // ---- the room goes up (venues.js plan.moves): the lights and the cast; gives back what moves them
@@ -31,7 +29,7 @@ export class NightAct{
     const cp=new THREE.Mesh(new THREE.PlaneGeometry(28.6,14.1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:carpetMap(28.6/1.7,14.1/1.7),roughness:1}));cp.position.set(X(-4),y+.004,Z(.75));cp.receiveShadow=true;g.add(cp);
     // the room's guests: round the stages, at the bar, in the booths, a few on their feet by the tables. Two chairs at the big stage, one at the round one, a booth and the middle of the bar stay his
     const L=this.seats(plan,X,Z,y);this.crowd=new Guests(g,this.h.anims,L,9,'crownIn');
-    this.on={home,X,Z,y,g,cones,pool};if(LIVE.club){try{this.floor.open(this.on,this.crowd);}catch(e){this.floor.fail('room',e);this.floor.close();}}this.tried=!this.on2;if(!this.on2)this.raise();return dt=>this.show(dt);}
+    this.on={home,X,Z,y,g,cones,pool};if(LIVE.club)this.floor.open(this.on,this.crowd);else this.raise();return dt=>this.show(dt);}
   // the chairs that are taken on a night, the same every night
   seats(plan,X,Z,y){const own=[[-1.5,4.7],[-6.5,4.7],[-7.5,2.2],[6.7,3.6],[-15.8,-1.2],[-15.8,1.2]],f=plan.floors[0],L=seated(f.items,X,Z,y,{fill:.93,seed:17,act:'watch',keep:(x,z,t)=>z<-7||z>8.5||(t.key==='nlBooth'&&Math.abs(t.z-2.7)<.1)||own.some(q=>Math.hypot(q[0]-x,q[1]-z)<.7)});
     for(const [x,z,w] of [[-12.7,-3.75,PI],[-11.6,-5.4,-1.9],[-13.8,-5.4,1.9],[-13.75,6.8,1.9],[-12.4,7.4,PI],[1.0,5.6,-2.3],[1.5,6.4,-2.2],[-10.2,.6,1.4],[13.1,5.4,2.2],[-2.6,7.4,PI],[-5.0,7.6,PI]])L.push({x:X(x),y,z:Z(z),yaw:w,do:'stand'});return L;}
@@ -41,18 +39,17 @@ export class NightAct{
   show(dt){const o=this.on;if(!o)return;this.t+=Math.min(dt,.1);const t=this.t,up=this.isUp();CLOCK.value=t;
     for(const m of o.cones){m.visible=up;m.rotation.x=.34*Math.sin(t*.55+m.userData.p);m.rotation.z=.42*Math.sin(t*.41+m.userData.p*2);}
     for(const m of o.pool){const i=m.userData.i,a=t*(.35+i*.07)+i*1.6;m.visible=up;m.position.x=o.X(i<2?-4+2.2*Math.sin(a):4.9+.7*Math.sin(a));m.position.z=o.Z(i<2?-.8+3*Math.cos(a*.8):1.6+.7*Math.cos(a*.9));m.material.opacity=.24+.10*Math.sin(t*4.2+i);}
-    if(this.on2)this.floor.tick(dt);if(!this.on2&&!this.old.length&&!this.tried){this.tried=true;try{this.raise();}catch(e){console.warn('club: the show',(e&&e.stack)||e);}}this.old.forEach((c,i)=>{c.fig.visible=up;if(!up)return;const far=Math.hypot(this.h.P.x-c.fig.position.x,this.h.P.z-c.fig.position.z)>26;const a=t*.16+i*2.1;c.fig.position.x=o.X(c.x+.5*Math.sin(a));c.fig.position.z=o.Z(c.z+.35*Math.cos(a*1.3));c.fig.rotation.y=.8*Math.sin(t*.23+i*1.9);if(!far)c.fig.userData.setPose({moving:false,emote:'dance'},dt);});
-    if(this.crowd)this.floor.guard('guests',()=>{this.crowd.up=up;this.crowd.tick(dt);},()=>{const c=this.crowd;this.crowd=null;c.close();});this.rain(dt);}
+    if(LIVE.club)this.floor.tick(dt);else this.old.forEach((c,i)=>{c.fig.visible=up;if(!up)return;const far=Math.hypot(P.x-c.fig.position.x,P.z-c.fig.position.z)>26;const a=t*.16+i*2.1;c.fig.position.x=o.X(c.x+.5*Math.sin(a));c.fig.position.z=o.Z(c.z+.35*Math.cos(a*1.3));c.fig.rotation.y=.8*Math.sin(t*.23+i*1.9);if(!far)c.fig.userData.setPose({moving:false,emote:'dance'},dt);});
+    if(this.crowd){this.crowd.up=up;this.crowd.tick(dt);}this.rain(dt);}
   // money in the air: paper that tumbles, slides sideways and settles
   rain(dt){const b=this.bills;if(!b)return;b.t+=dt;const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();let live=0;
     b.p.forEach((p,i)=>{const s=b.t-p.d;if(s<0){M.makeScale(0,0,0);live++;}else{const y=s<.9?p.y+1.9*s-1.05*s*s:Math.max(p.y1,p.y+.86-(s-.9)*.85);const down=y<=p.y1+.001;if(!down)live++;else p.s=p.s??s;const k=p.s??s;v.set(p.x+p.vx*Math.min(k,1.4)+.13*Math.sin(k*5+p.a),y+.004*(i%5),p.z+p.vz*Math.min(k,1.4)+.10*Math.cos(k*4+p.a));E.set(down?0:k*p.a,p.a*3+k,down?0:k*2.1);Q.setFromEuler(E);M.compose(v,Q,one);}b.m.setMatrixAt(i,M);});
     b.m.instanceMatrix.needsUpdate=true;if(!live&&b.t>14){b.m.removeFromParent();b.m.dispose();this.bills=null;}}
   throwMoney(n){const o=this.on;if(!o)return;if(this.bills)this.bills.m.removeFromParent();const N=Math.min(90,14+Math.round(n/6)),m=new THREE.InstancedMesh(new THREE.PlaneGeometry(.155,.066,3,1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:billMap(),roughness:.8,side:THREE.DoubleSide}),N);m.frustumCulled=false;m.userData.noMerge=true;o.g.add(m);
     const P=this.h.P,to=this.cast.reduce((a,c)=>{const d=Math.hypot(P.x-c.fig.position.x,P.z-c.fig.position.z);return d<a[1]?[c,d]:a;},[null,1e9])[0],dx=(to?to.fig.position.x:o.X(-4))-P.x,dz=(to?to.fig.position.z:o.Z(2))-P.z,L=Math.hypot(dx,dz)||1;
-    this.bills={m,t:0,p:Array.from({length:N},(_,i)=>{const s=(Math.random()-.5)*1.3,v=.55+Math.random()*1.25;return {d:.35+i*.045,x:P.x+dx/L*.4,z:P.z+dz/L*.4,y:o.y+1.45,y1:o.y+(to?to.staff?to.y-o.y:to.y:0)+.012,vx:dx/L*v*Math.min(1.5,L/2)+dz/L*s,vz:dz/L*v*Math.min(1.5,L/2)-dx/L*s,a:1+Math.random()*4};})};this.rain(0);return to;}
+    this.bills={m,t:0,p:Array.from({length:N},(_,i)=>{const s=(Math.random()-.5)*1.3,v=.55+Math.random()*1.25;return {d:.35+i*.045,x:P.x+dx/L*.4,z:P.z+dz/L*.4,y:o.y+1.45,y1:o.y+(to?to.y:0)+.012,vx:dx/L*v*Math.min(1.5,L/2)+dz/L*s,vz:dz/L*v*Math.min(1.5,L/2)-dx/L*s,a:1+Math.random()*4};})};this.rain(0);return to;}
   // ---- taps
-  use(it,key){return this.floor.guard('bar',()=>this.used(it,key));}
-  used(it,key){const h=this.h,s=h.sim(),me=s.me,N=this.sim,bye=[{label:'Nice',end:true}],up=this.isUp(),mine=me==='dion',buy=(c,fill,mood)=>{if(!s.spend(me,c))return false;h.life.fill(fill,mood);h.life.save();return true;};h.face(it);
+  use(it,key){const h=this.h,s=h.sim(),me=s.me,N=this.sim,bye=[{label:'Nice',end:true}],up=this.isUp(),mine=me==='dion',buy=(c,fill,mood)=>{if(!s.spend(me,c))return false;h.life.fill(fill,mood);h.life.save();return true;};h.face(it);
     if(key==='nltip'||key==='nlseat'||key==='nlstage'||key==='nlpodium'){if(!up)return this.say('The stage','House lights on, chairs up. The show runs from seven at night to four in the morning.');
       const who=this.cast.length?this.cast.reduce((a,c)=>{const d=Math.hypot(h.P.x-c.fig.position.x,h.P.z-c.fig.position.z);return d<a[1]?[c,d]:a;},[null,1e9])[0]:null;
       return h.dialog({who:who?who.name:'The stage',text:'Lights down, bass up, sequins everywhere. The house rule is on a brass plate: look, clap, tip, hands to yourself.',options:[...TIPS.map(n=>({label:n>=100?`💸 Make it rain, ${usd(n)}`:`💵 Tip ${usd(n)}`,k:n})),{label:'👏 Clap',k:'clap'},{label:'Enjoy the show',end:true}]},op=>{

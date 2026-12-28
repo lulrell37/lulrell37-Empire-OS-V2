@@ -351,6 +351,15 @@ export const HERO_GLB={
    [0.4127,-1.3636,0.412,0.7856,0.1637]
   ]
  },
+ "h_supercar": {
+  "url": "assets/models/vehicles/h_supercar.glb",
+  "lod": "assets/models/vehicles/h_supercar_lod.glb",
+  "size": [2.151,1.25,4.547],
+  "axles": [
+   [0.341,1.203,0.34,0.8194,0.1375],
+   [0.361,-1.4523,0.36,0.8145,0.1521]
+  ]
+ },
  "h_tempesta": {
   "url": "assets/models/vehicles/h_tempesta.glb",
   "lod": "assets/models/vehicles/h_tempesta_lod.glb",

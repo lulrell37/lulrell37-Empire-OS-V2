@@ -27,12 +27,7 @@ export const grown=p=>!!p&&(p.age!=null?p.age>=18:!['baby','toddler','child','te
 export class ClubStaff{
   constructor(sim){this.sim=sim;this.on=new Set();}
   // ---- the save's corner: beside what nightSim.js keeps for the club
-  get n(){const S=this.sim.s;let n=S.night;if(!n||typeof n!=='object'||Array.isArray(n))n=S.night={};if(!n.staff||this._ok!==n.staff)this.tidy(n);return n;}
-  // a save that does not read right is put right, once, piece by piece: it never stops the game from opening, and what does read is kept
-  tidy(n){const O=v=>!!v&&typeof v==='object'&&!Array.isArray(v),num=(v,d)=>Number.isFinite(v)?v:d,hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d,now=this.sim.now();n.till=Math.max(0,num(n.till,0));n.since=Math.min(now,num(n.since,now));if(!O(n.songs))n.songs={};n.out=Array.isArray(n.out)?n.out.filter(r=>O(r)&&r.who):[];
-    let s=n.staff;try{if(!O(s)||!Array.isArray(s.list))throw 0;const had=s.list.length,seen=new Set();s.list=s.list.filter(p=>{if(!O(p)||typeof p.id!=='string'||seen.has(p.id)||!Object.hasOwn(ROLES,p.role)||typeof p.name!=='string'||!p.name)return false;seen.add(p.id);p.g=p.g==='m'?'m':'f';p.age=Math.max(ADULT,num(p.age,ADULT));p.i=num(p.i,9300);if(p.job!=='off'&&!ROLES[p.role].jobs.includes(p.job))p.job=ROLES[p.role].jobs[0];p.skin=hex(p.skin,'#8d5637');if(!O(p.hair))p.hair={id:p.g==='f'?'bob':'short',color:'#17100b'};if(p.did&&!O(p.did))delete p.did;let w=null;try{w=O(p.wear)&&Object.keys(p.wear).length?decent(p.wear,p.g):null;}catch(e){}p.wear=w||decent(p.role==='dancer'?FIT.dancer[0]:FIT[p.g][p.role],p.g);return true;});if(had&&!s.list.length)throw 0;
-      s.seq=Math.max(num(s.seq,0),...s.list.map(p=>(parseInt(p.id.slice(1),10)||0)+1));s.shut=s.shut===true;s.cut=CUTS.includes(s.cut)?s.cut:30;s.out=Array.isArray(s.out)?s.out.filter(O):[];s.news=Array.isArray(s.news)?s.news.filter(x=>O(x)&&typeof x.text==='string'&&Number.isFinite(x.t)):[];const led=O(s.led)?s.led:{};s.led={};for(const d in led)if(Number.isFinite(+d)&&O(led[d])){const q=s.led[d]={};for(const k in led[d])if(Number.isFinite(led[d][k]))q[k]=led[d][k];}
-    }catch(e){s=this.fresh();}n.staff=this._ok=s;}
+  get n(){const S=this.sim.s,n=S.night||(S.night={});if(!n.staff||!Array.isArray(n.staff.list))n.staff=this.fresh();return n;}
   get s(){const s=this.n.staff;if(!LIVE.club)s.shut=false;return s;}
   // people on a night
   heads(){return LIVE.club?this.lines().heads:Math.round(crowdFor(this.night.s.fee));}

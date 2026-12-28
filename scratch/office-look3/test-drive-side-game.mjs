@@ -10,27 +10,27 @@ const E=b.ev;const J=async js=>JSON.parse(await E(`(async()=>{const g=window.__g
   const dl=()=>{const d=document.getElementById('dlg');return d.style.display==='block'?[...d.querySelectorAll('.opts button')].map(b=>b.textContent):null;};
   const click=t=>{const b=[...document.querySelectorAll('#dlg .opts button')].find(b=>b.textContent.includes(t));if(b)b.click();return !!b;};
   const out=await (async()=>{${js}})();return JSON.stringify(out);})()`));
-ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=21&capture=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
+ok(await b.open(pageUrl().replace(/\?.*$/,'')+'?q=low&t=21&capture=1&newcars=1'),'page loads (q=low, 640x360), no errors'+(b.errors.length?': '+b.errors.join(' | '):''));
 await E('window.__game.pause(true);localStorage.clear();1');
 // taps here are taps on the world: the bars that cover half of this small window are put out of the way (a tap on them is theirs, main.js onScreen)
 await E(`document.head.insertAdjacentHTML('beforeend','<style>#lifePill,#dock,#side,#levels,#top .pill{visibility:hidden!important}</style>');1`);
 
 // ---- the car
-{const r=await J(`await go('tower');const btn=document.getElementById('bCar');btn.click();const d=g.drive;for(let i=0;i<400&&(d.coming||!d.parked());i++){g.step(.05);if(i%20===19)await wait(5);}   // it is brought to the kerb; he walks over and gets in
+{const r=await J(`await go('tower');const d=g.drive,btn={click:()=>d.toggle()};btn.click();for(let i=0;i<400&&(d.coming||!d.parked());i++){g.step(.05);if(i%20===19)await wait(5);}   // it is brought to the kerb; he walks over and gets in
     const c_=d.parked();if(!c_)return {none:document.body.innerText.slice(-300)};{const n=g.world.nav.nearest(c_.x+1.8,c_.z,4)||[c_.x+1.8,c_.z];g.P.x=n[0];g.P.z=n[1];g.P.path=null;}for(let i=0;i<10&&!d.driving;i++){btn.click();await steps(3);}if(!d.driving)return {c_,P:[g.P.x,g.P.z]};
-    const in1={driving:d.driving,hidden:!g.figs.tarell.visible||(g.P.act&&g.P.act.hide),btn:btn.textContent,pad:document.getElementById('drivePad').style.display};
+    const in1={driving:d.driving,hidden:!g.figs.tarell.visible||(g.P.act&&g.P.act.hide),top:!!document.getElementById('bCar'),pad:document.getElementById('drivePad').style.display};
     await steps(2);in1.hidden=!g.figs.tarell.visible;const c0={x:d.car.x,z:d.car.z};d.keys.w=true;await steps(30,1/30);d.keys.w=false;
     const moved=Math.hypot(d.car.x-c0.x,d.car.z-c0.z),onP=g.P.x===d.car.x&&g.P.z===d.car.z;const m=d.meshes.tarell;
     const okNav=g.world.nav.at(d.car.x,d.car.z);const mesh={vis:m.visible,at:Math.hypot(m.position.x-d.car.x,m.position.z-d.car.z)};
     const spd=document.getElementById('driveSpd').textContent;return {in1,moved,onP,okNav,mesh,spd}`);if(!r.in1){ok(false,'he gets in his car '+JSON.stringify(r));b.close();process.exit(1);}
-  ok(r.in1.driving&&r.in1.btn.includes('Get out')&&r.in1.pad==='flex','🚗 Car on the street: he gets in, the pedals show, the button says Get out');
+  ok(r.in1.driving&&!r.in1.top&&r.in1.pad==='flex','🚗 Car on the street: he gets in, the speed shows, no Car button on the top bar');
   ok(r.in1.hidden,'his figure is inside the car (hidden)');
   ok(r.moved>2&&r.onP&&r.okNav,`W drives it (${r.moved.toFixed(1)} m), he goes with it, it stays on drivable ground`);
   ok(r.mesh.vis&&r.mesh.at<.01,'the car is drawn where it is');ok(/mph/.test(r.spd),'the speedometer shows ('+r.spd+')');}
 {const r=await J(`const d=g.drive;g.render(0);const v=g.project(d.car.x+Math.sin(d.car.yaw)*25,0,d.car.z+Math.cos(d.car.yaw)*25);g.tap(v.x,v.y);const set=!!d.path;await steps(120,1/15);
     return {set,driving:d.driving,walked:!!g.P.path,dlg:g.dlg}`);
   ok(r.set&&r.driving&&!r.walked&&!r.dlg,'a tap on the road ahead while driving drives there (no walking, no dialogue)');}
-{const r=await J(`const d=g.drive;document.getElementById('bCar').click();await steps(3);const pk=g.sim.car('tarell').parked;   // one car: saved in the life sim's car record
+{const r=await J(`const d=g.drive;g.drive.toggle();await steps(3);const pk=g.sim.car('tarell').parked;   // one car: saved in the life sim's car record
     return {driving:d.driving,pk,shown:g.figs.tarell.visible,mesh:d.meshes.tarell.visible,dist:Math.hypot(g.P.x-pk.x,g.P.z-pk.z),pad:document.getElementById('drivePad').style.display}`);
   ok(!r.driving&&r.shown&&r.mesh&&r.dist<4&&r.pad==='none','Get out: parked where it is, he is beside it, the pedals go');}
 {const r=await J(`await go('suburbs');const vis=g.drive.meshes.tarell.visible;return {vis,area:g.area,drawn:[...g.DRAWN]}`);ok(r.area==='suburbs'&&(!r.vis||r.drawn.includes('city')),'his parked car is drawn only while its part of the map is '+JSON.stringify(r));}

@@ -4,7 +4,7 @@
 // main.js passes in what it owns (scene, player state, fades, travel); the rules are sim.js, the panel simui.js.
 import * as Things from './things.js';
 import { APTS } from './aptSites.js'; import { FACELESS } from './sim.js';
-import {AREAS} from './areas.js';import {repairCost} from './crashCore.js';import {SHOPS as MODSHOPS,BAY,spot as shopSpot} from './modPlan.js';import {holdDock} from './lakePlan.js';
+import {NEW_CARS} from './carSwitch.js';import {AREAS} from './areas.js';import {repairCost} from './crashCore.js';import {SHOPS as MODSHOPS,BAY,spot as shopSpot} from './modPlan.js';import {holdDock} from './lakePlan.js';
 import * as THREE from 'three';
 import {HomeDays} from './homeDays.js';import {Pets} from './pets.js';import {Occasions} from './occasions.js';import {Standing} from './standing.js';import {MoreLife} from './moreLife.js';import {calendarOn} from './seasons.js';
 import {PROPERTY, CARS, Sim, STAGES, mergeSim, ensureSim, WORKPLACES, STREET_SPOTS, CAREERS, lookSpec } from './sim.js';
@@ -154,13 +154,14 @@ export class LifePlay {
     const D = () => this.car.D, fix = () => D() ? repairCost(D().damage(owner), (CARS[(this.sim.car(owner) || {}).model] || {}).price) : 0;
     const near = () => { const a = this.area(), d = (s) => Math.hypot(s.x - this.P.x, s.z - this.P.z) - (s.area === a ? 1e5 : 0); return [...MODSHOPS].sort((p, q) => d(p) - d(q))[0]; };   // cars are mended in the mod shops (modPlay.js), no longer by hand
     const view = (line) => { const lk = Locks.carLocked(st, owner);
-      return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.') + (fix() ? `<br>🔧 Condition ${Math.round(D().damage(owner).hp)}%. A mod shop will fix it for about $${fix().toLocaleString()}.` : ''),
-        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: '🎒 Open the trunk', k: 'trunk' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [{ label: '🔧 Where can it be fixed?', k: 'shop' }] : []), { label: 'Leave it', end: true }] }; };
+      return { text: (line ? line + '<br>' : '') + (lk ? '🔒 Locked.' : '🔓 Unlocked. Parked out here, an unlocked car can be broken into.') + (fix() ? `<br>🔧 Condition ${Math.round(D().damage(owner).hp)}%.${NEW_CARS ? ` A mod shop will fix it for about $${fix().toLocaleString()}.` : ''}` : ''),
+        opts: [{ label: '🚗 Get in and drive', k: 'drive' }, { label: '🎒 Open the trunk', k: 'trunk' }, { label: lk ? '🔓 Unlock' : '🔒 Lock it', k: 'lock' }, ...(fix() ? [NEW_CARS ? { label: '🔧 Where can it be fixed?', k: 'shop' } : { label: `🔧 Repair it ($${fix().toLocaleString()})`, k: 'fix' }] : []), { label: 'Leave it', end: true }] }; };
     const v = view('');
     this.dialog({ who: 'Your car', text: v.text, options: v.opts }, (op) => {
       if (op.k === 'drive') { if (Locks.carLocked(st, owner)) Locks.setCar(st, owner, false); this.life.save(); this.closeDialog && this.closeDialog(); this.later(() => this.car.enter(), 10); return { text: '', opts: [] }; }
       if (op.k === 'trunk') { this.closeDialog && this.closeDialog(); this.later(() => this.toTrunk(), 10); return { text: '', opts: [] }; }
       if (op.k === 'lock') { const on = Locks.toggleCar(st, owner); this.life.save(); this.act && this.act('use', .8); return view(on ? '*beep beep* The lights flash.' : '*chirp* Unlocked.'); }
+      if (op.k === 'fix') { const $ = fix(); if (!$) return view(''); if (!this.sim.spend(owner, $)) return view(`The repair is $${$.toLocaleString()} and you have $${Math.max(0, this.sim.cash(owner)).toLocaleString()}.`); D().setDamage(null, owner); this.sim.save(); this.act && this.act('use', 2); return view('Good as new.'); }
       if (op.k === 'shop') { const w = near(); if (w && w.area === this.area() && D().h.way) { const [x, z] = shopSpot(w, BAY.x, BAY.apron); D().h.way({ x, z, name: w.name }); return view(`${w.name} is marked on your map. Drive straight in.`); } return view(w ? `${w.name}, in ${(AREAS[w.area] || {}).name || w.area}. Drive straight in.` : ''); }
       return { text: '' };
     });

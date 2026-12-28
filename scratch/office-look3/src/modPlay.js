@@ -1,6 +1,6 @@
 // Inside a mod shop (owner, 2026-12-27: "add the mod shops around the map. once you do remove the self repair feature"). He drives at the open bay and is waved in on to the lift; the panel shows
 // what can be done, each choice is on the car at once to look at, and is paid for when it is fitted. The numbers are mods.js, where the shops stand modPlan.js, how the car wears it drive.js trim().
-import {SHOPS,BAY,spot,local} from './modPlan.js';import {UP,COLORS,FINISH,RIMS,GLOW,TINT,HORN,BIKE_NO,SLOTS,HUES,PLATES,BUILDS,plateText,buildMods,buildPrice,clean,price} from './mods.js';import {takes} from './modParts.js';import {second} from './modPaint.js';import {repairCost} from './crashCore.js';import {CARS} from './sim.js';import {ctxOf,honk,carClick} from './horns.js';
+import {NEW_CARS} from './carSwitch.js';import {SHOPS,BAY,spot,local} from './modPlan.js';import {UP,COLORS,FINISH,RIMS,GLOW,TINT,HORN,BIKE_NO,SLOTS,HUES,PLATES,BUILDS,plateText,buildMods,buildPrice,clean,price} from './mods.js';import {takes} from './modParts.js';import {second} from './modPaint.js';import {repairCost} from './crashCore.js';import {CARS} from './sim.js';import {ctxOf,honk,carClick} from './horns.js';
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US'),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=t=>t*t*(3-2*t);
 const CSS=`#mod{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:34;display:none;flex-direction:column;gap:10px;width:min(620px,calc(100vw - 20px));box-sizing:border-box;padding:12px 14px;border-radius:18px;background:rgba(9,11,16,.86);border:1px solid rgba(255,255,255,.14);color:#fff;font:600 13px system-ui,-apple-system,sans-serif;touch-action:manipulation;user-select:none}
 #mod .h{display:flex;justify-content:space-between;gap:12px;align-items:baseline}#mod .h b{font-size:15px}#mod .h span{color:#b9c3d0;text-align:right}#mod .r{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none}#mod .r::-webkit-scrollbar{display:none}
@@ -25,7 +25,7 @@ export class ModPlay{
   priceOf(){return (CARS[(this.rec()||{}).model]||{}).price||14000;}
   name(){return (CARS[(this.rec()||{}).model]||{}).name||'Your car';}
   // waved in: a slow car at the end of the apron with its nose at the bay
-  update(dt){const h=this.h,D=h.drive();if(this.s)return this.run(dt);if(!D||!D.driving||!D.car||h.P.mode!=='city'||D.crossing){return;}
+  update(dt){const h=this.h,D=h.drive();if(this.s)return this.run(dt);if(!NEW_CARS||!D||!D.driving||!D.car||h.P.mode!=='city'||D.crossing){return;}
     const c=D.car,a=h.area();for(const s of SHOPS){if(s.area!==a)continue;const [x,z]=local(s,c.x,c.z);if(this.away===s.id){if(Math.hypot(x-BAY.x,z-BAY.front)>12.5)this.away=null;continue;}
       if(z>BAY.lift+1&&z<BAY.apron&&Math.abs(x-BAY.x)<2.1&&Math.abs(c.v)<9&&Math.cos(wrap(c.yaw-s.yaw-Math.PI))>.8){this.start(s);return;}}}
   start(s){const D=this.h.drive(),c=D.car;D.path=null;D.keys={};D.pad={throttle:0,steer:0};this.s=s;this.mode='in';this.t=0;const [x,z]=local(s,c.x,c.z);this.from=[x,z,c.yaw];this.len=Math.max(1.6,Math.abs(z-BAY.lift)/3.4);this.cat=null;this.try=null;document.body.classList.add('modding');this.camWas=[this.h.cam.dist,this.h.cam.pitch];this.h.status(`${s.name}. “${s.hi}”`,3200);
