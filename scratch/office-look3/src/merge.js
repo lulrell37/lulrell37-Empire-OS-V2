@@ -136,6 +136,7 @@ const white=(m)=>{const w=m.clone();w.onBeforeCompile=m.onBeforeCompile;w.custom
 // can be built in the background before the batch is first drawn (Merge.warm)
 export function batchTwin(s){const p=s.isInstancedMesh?null:look(s.material);const m=p?white(s.material):s.instanceColor?tinted(s.material):s.material;
   const t=new THREE.Mesh(s.geometry,m);t.isBatchedMesh=true;t.castShadow=s.castShadow;t.receiveShadow=s.receiveShadow;return t;}
+const FULL=/-near-|-near$/;   // what is in full only while he is near goes into batches of its own, so they end when he leaves (owner, 2026-12-27: "Nothing should be in memeory unless im there")
 const EVEN=new Map();   // shapes ready for the next make()
 class Batch{
   constructor(scene,key,like){this.scene=scene;this.key=key;this.src=new Set();this.mesh=null;this.look=!!like.userData.mgP;this.mat=this.look?white(like.material):like.instanceColor?tinted(like.material):like.material;this.cast=like.castShadow;this.recv=like.receiveShadow;}
@@ -143,18 +144,19 @@ class Batch{
   drop(){this.off=0;this.end();this.gone=true;for(const s of this.src)this.hold(s);}
   hold(s){s.userData.mg={b:this,slots:[],on:0,mv:-1,cv:-1,rv:-1};s.layers.mask=0;}
   make(){this.gone=false;this.makes=(this.makes||0)+1;this.end();const geos=new Set();let n=0,v=0,i=0;for(const s of this.src){n+=need(s);if(!geos.has(s.geometry)){geos.add(s.geometry);v+=verts(s.geometry);i+=idx(s.geometry);}}
-    this.geo=new Map();this.free=[];const b=this.mesh=new Many(Math.ceil(n*1.4)+8,v,i,this.mat);b.name='merged-'+(this.mat.name||this.mat.type);b.castShadow=this.cast;b.receiveShadow=this.recv;
+    this.geo=new Map();this.used=new Map();this.dead=0;this.free=[];const b=this.mesh=new Many(Math.ceil(n*1.4)+8,v,i,this.mat);b.name='merged-'+(this.mat.name||this.mat.type);b.castShadow=this.cast;b.receiveShadow=this.recv;
     b.matrixAutoUpdate=false;b.userData.areaShared=true;b.visible=false;this.scene.add(b);
     for(const s of this.src)this.put(s);this.sent=b.v*28+b.i*b.bytes;b.slim();}
   // the slow part of make(), its shapes put in one form and measured, done beforehand a few milliseconds a picture: what it draws now stays up until then (2026-12-27, the hitches)
   *prepare(){const geos=new Set();for(const s of this.src)geos.add(s.geometry);let n=0;for(const g of geos){if(EVEN.has(g))continue;const e=even(g);if(!e.boundingSphere)ballOf(e);EVEN.set(g,e);n+=verts(g);if(n>1500){n=0;yield;}}}
-  end(){if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
+  end(){this.geo=new Map();if(this.mesh){this.mesh.removeFromParent();this.mesh.dispose();this.mesh=null;}}
   fits(s){const g=s.geometry,b=this.mesh,nw=!this.geo.has(g);return b.n-this.free.length+need(s)<=b.maxN&&!nw;}
   put(s){const g=s.geometry,b=this.mesh;let id=this.geo.get(g);if(id===undefined){id=b.addShape(EVEN.get(g)||even(g));EVEN.delete(g);this.geo.set(g,id);}
-    const u=s.userData.mg={b:this,id,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
+    this.used.set(id,(this.used.get(id)||0)+1);const u=s.userData.mg={b:this,id,g,slots:[],on:0,mv:-1,cv:-1,rv:-1};this.room(u,need(s));s.layers.mask=0;g.dispose();}   // its own copy on the graphics card isn't needed any more (the arrays stay)
   // places for n copies of this piece; false = the batch is full
   room(u,n){const b=this.mesh;while(u.slots.length<n){let q=this.free.pop();if(q===undefined){if(b.n>=b.maxN)return false;q=b.addCopy(u.id);}else{b.setShape(q,u.id);b.setTint(q,1,1,1);}b.show(q,0);u.slots.push(q);}return true;}
-  take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.show(q,0);this.free.push(q);}s.userData.mg=null;s.layers.mask=1;}}
+  take(s){const u=s.userData.mg;this.src.delete(s);if(u&&u.b===this){if(this.mesh)for(const q of u.slots){this.mesh.show(q,0);this.free.push(q);}if(this.mesh&&u.g&&this.geo.get(u.g)===u.id){const n=this.used.get(u.id)-1;this.used.set(u.id,n);if(n<=0){this.geo.delete(u.g);this.dead+=this.mesh.shapes[u.id].nv;}}   // nobody wears this shape any more: it isn't held on to, and a batch that is half such shapes is made again without them (Merge.tick)
+    s.userData.mg=null;s.layers.mask=1;}}
   sync(cam,again){let b=this.mesh;if(!b&&!this.gone)return;let any=false;
     if(this.gone){let some=false;for(const s of this.src)if((!s.isInstancedMesh||s.count>0)&&shown(s)){some=true;break;}if(!some)return;this.make();b=this.mesh;}   // back in an area it was dropped from
     // once over its pieces, the cheap questions first (it went over all 4,300 of them twice a picture; 2026-12-27, the lag)
@@ -179,13 +181,15 @@ class Batch{
 // for its near one keeps the far one up until then (2026-12-22: Latveria's cathedral vanished for a moment when he came near it)
 export const batchReady=ms=>ms.every(m=>m.userData.mg?!m.userData.mg.b.warming:m.layers.mask!==0);
 // everything under g, top down, as it is when each is reached
-function* walk(g){const L=[g];while(L.length){const o=L.pop();yield o;for(let i=o.children.length-1;i>=0;i--)L.push(o.children[i]);}}
+function* walk(g){const L=[g];while(L.length){const o=L.pop();yield o;if(o.userData.parked)continue;for(let i=o.children.length-1;i>=0;i--)L.push(o.children[i]);}}
 export class Merge{
-  constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();this.todo=new Set();this.row=new Map();this.uid=0;}
+  constructor(scene,{on=true}={}){this.scene=scene;this.on=on;this.groups=[];this.loose=[];this.by=new Map();this.wait=new Set();this.t=0;this.failed=new Set();this.todo=new Set();this.row=new Map();this.uid=0;this.fresh=[];this.look1=0;}
   // a piece added to a watched group doesn't draw itself in the meantime: before the next scan (up to a quarter second) it would, and
   // the phone would build a shader for it alone, then another for its batch, each a freeze (owner, 2026-12-19: "still laggy")
   watch(...gs){for(const g of gs)if(g&&!this.groups.includes(g)){this.groups.push(g);const add=g.add.bind(g),me=this;
-    g.add=function(...os){for(const o of os)if(me.on&&o&&me.ok(o)&&!o.userData.mg)o.layers.mask=0;return add(...os);};}}
+    g.add=function(...os){if(me.on)for(const o of os)if(o)o.traverse(m=>{if(me.ok(m)&&!m.userData.mg){m.layers.mask=0;me.fresh.push(m);}});return add(...os);};}}
+  // what has just been put up goes into its batch on the next picture; it waited for the next look round (up to a second at speed; owner, 2026-12-27: "In the circle no matter how fats i needs to eb at full")
+  newcomers(){const L=this.fresh,grow=new Set();this.fresh=[];for(const s of L)if(!s.userData.mg&&s.parent&&this.ok(s))this.place(s,grow);for(const b of grow)this.todo.add(b);}
   // places whose furniture is ordinary meshes (the office, Wayne Manor…): pieces of one material are drawn together when there are 2 or more
   watchLoose(...gs){for(const g of gs)if(g&&!this.loose.includes(g))this.loose.push(g);}
   okLoose(m){const t=m.material,g=m.geometry;if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||m.isBatchedMesh||Array.isArray(t)||t.transparent||!t.visible||this.failed.has(m))return false;
@@ -193,14 +197,14 @@ export class Merge{
     if(!m.userData.mg&&t.side===THREE.FrontSide&&m.matrixWorld.determinant()<0)return false;   // a mirrored piece: drawn with others, its faces would point inward
     return !!(m.layers.mask===1||m.userData.mg);}
   // pieces painted with several materials, not cut yet (or painted again since)
-  split(g){const L=[];g.traverse(m=>{if(m.isMesh&&Array.isArray(m.material)&&!m.isInstancedMesh&&!m.isSkinnedMesh&&m.geometry.groups.length&&!m.userData.noMerge&&!m.customDepthMaterial&&m.renderOrder===0&&m.userData.mgCut!==m.material)L.push(m);});return L;}
+  split(g){const L=[];const go=o=>{if(o.userData.parked)return;see(o);for(const c of o.children)go(c);},see=m=>{if(m.isMesh&&Array.isArray(m.material)&&!m.isInstancedMesh&&!m.isSkinnedMesh&&m.geometry.groups.length&&!m.userData.noMerge&&!m.customDepthMaterial&&m.renderOrder===0&&m.userData.mgCut!==m.material)L.push(m);};go(g);return L;}
   parts(m){if(m.userData.mgKids)for(const k of m.userData.mgKids)k.removeFromParent();
     m.userData.mgKids=cuts(m.geometry).filter(c=>m.material[c.mi]).map(c=>{const k=new THREE.Mesh(c.g,m.material[c.mi]);k.name=m.name;k.castShadow=m.castShadow;k.receiveShadow=m.receiveShadow;k.raycast=()=>{};k.userData.mgPart=true;m.add(k);k.updateMatrixWorld(true);return k;});
     m.userData.mgCut=m.material;m.layers.mask=0;}
-  key(s){const p=s.isInstancedMesh?null:look(s.material);s.userData.mgP=!!p;return [p||s.material.uuid,!!s.instanceColor,s.castShadow,s.receiveShadow,s.userData.areaFixed||'',s.geometry.userData.mgL||(s.geometry.userData.mgL=layout(s.geometry))].join('|');}
+  key(s){const p=s.isInstancedMesh?null:look(s.material);s.userData.mgP=!!p;return [p||s.material.uuid,!!s.instanceColor,s.castShadow,s.receiveShadow,s.userData.areaFixed||'',FULL.test(s.name)?'full':'',s.geometry.userData.mgL||(s.geometry.userData.mgL=layout(s.geometry))].join('|');}
   ok(m){return m.isInstancedMesh&&m.geometry.index&&!m.userData.noMerge&&!Array.isArray(m.material)&&!m.customDepthMaterial&&!m.morphTexture&&m.renderOrder===0&&!this.failed.has(m);}
   // look for pieces that have come or gone (4 times a second), then keep every batch in step with its pieces (each frame)
-  tick(dt=.016,cam=null){ask++;now+=dt;if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.look0){const t0=performance.now();let q;do q=this.look0.next();while(!q.done&&performance.now()-t0<Math.max(2,dt*120));if(q.done){this.look0=null;this.t=this.new0?.25:.7;}}else if(this.t<=0)this.look0=this.scanG();if(this.todo.size)this.build(false,Math.max(3,dt*180));
+  tick(dt=.016,cam=null){ask++;now+=dt;if(cam)cam.updateMatrixWorld();if(!this.on)return;this.t-=dt;if(this.look0){const t0=performance.now();let q;do q=this.look0.next();while(!q.done&&performance.now()-t0<Math.max(2,dt*120));if(q.done){this.look0=null;this.t=this.new0?.25:.7;}}else if(this.t<=0)this.look0=this.scanG();if(!this.todo.size)for(const b of this.by.values())if(b.mesh&&b.dead>3000&&b.dead*2>b.mesh.v){this.todo.add(b);break;}if(this.fresh.length)this.newcomers();if(this.todo.size)this.build(false,Math.max(3,dt*180));
     for(const b of this.by.values())this.safe(b,()=>b.sync(cam));}
   // a batch is sent to the graphics card whole, up to tens of MB; when a block came into range they all went in one picture, a freeze (2026-12-27: 34 MB in one). Now some 4 MB a picture;
   // until its turn a batch draws what it had. all = behind a loading screen
@@ -209,13 +213,8 @@ export class Merge{
   // (a slow device, few pictures a second, does more in each: it is through as soon as ever)
   // the search goes a couple of milliseconds a picture until it is through (every piece of furniture and street kit was looked at in one picture, twice a second; 2026-12-27); scan() = all at once
   scan(){this.look0=null;for(const _ of this.scanG());}
-  *scanG(){const seen=new Set();let n=0;for(const g of this.groups)for(const m of walk(g)){if(++n%300===0)yield;if(this.ok(m))seen.add(m);}yield;
-    const lots=new Map();for(const g of this.loose){for(const m of this.split(g)){this.parts(m);yield;}yield;}
-    for(const g of this.loose)for(const m of walk(g)){if(++n%150===0)yield;if(!this.okLoose(m))continue;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;continue;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);}   // one whose material was swapped starts again
-    for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
-    yield;for(const b of [...this.by.values()])for(const s of b.src){if(++n%400===0)yield;if(!seen.has(s))b.take(s);}
-    const grow=new Set();this.new0=false;
-    for(const s of seen){if(++n%400===0)yield;if(s.userData.mg||!s.parent)continue;if(n%16===0)yield;this.new0=true;const key=this.key(s);
+  // one piece into the batch that draws it
+  place(s,grow){const key=this.key(s);s.userData.mgAt=this.look1;
       // a batch already on the graphics card stays as it is: a shape it hasn't got goes into a small batch beside it (up to PARTS). Adding one planter used to copy and send all the
       // planters again, 129 times in a two-block walk (2026-12-27, the lag)
       const C=this.row.get(key)||[];let b=C.find(q=>q.gone||!q.mesh||grow.has(q)||this.todo.has(q)||q.fits(s));
@@ -227,6 +226,13 @@ export class Merge{
         if(this.warm){const w=this.warm([batchTwin(s)]);if(w){b.warming=true;const done=()=>{b.warming=false;for(const k of b.kin||[])k.warming=false;};Promise.resolve(w).then(done,done);}}}
       s.updateWorldMatrix(true,false);if(s.isInstancedMesh)s.userData.mgW=!s.matrixWorld.equals(I);
       b.src.add(s);if(b.gone)b.hold(s);else if(b.mesh&&!grow.has(b)&&b.fits(s))this.safe(b,()=>b.put(s));else grow.add(b);}
+  *scanG(){this.look1++;const seen=new Set();let n=0;for(const g of this.groups)for(const m of walk(g)){if(++n%300===0)yield;if(this.ok(m))seen.add(m);}yield;
+    const lots=new Map();for(const g of this.loose){for(const m of this.split(g)){this.parts(m);yield;}yield;}
+    for(const g of this.loose)for(const m of walk(g)){if(++n%150===0)yield;if(!this.okLoose(m))continue;const k=this.key(m);if(m.userData.mg&&m.userData.mg.b.key!==k){m.userData.mg.b.take(m);if((m.userData.mgN=(m.userData.mgN||0)+1)>3){m.userData.noMerge=true;continue;}}let l=lots.get(k);if(!l)lots.set(k,l=[]);l.push(m);}   // one whose material was swapped starts again
+    for(const l of lots.values())if(l.length>1)for(const m of l)seen.add(m);
+    yield;for(const b of [...this.by.values()])for(const s of b.src){if(++n%400===0)yield;if(!seen.has(s)&&s.userData.mgAt!==this.look1)b.take(s);}   // (one put up since this look round began stays)
+    const grow=new Set();this.new0=false;
+    for(const s of seen){if(++n%400===0)yield;if(s.userData.mg||!s.parent)continue;if(n%16===0)yield;this.new0=true;this.place(s,grow);}
     for(const b of grow)this.todo.add(b);
     for(const [k,b] of this.by)if(!b.src.size){b.end();this.by.delete(k);const C=(this.row.get(b.key)||[]).filter(q=>q!==b);if(C.length)this.row.set(b.key,C);else this.row.delete(b.key);}}
   // a batch that can't be made leaves its pieces drawing themselves, and says so

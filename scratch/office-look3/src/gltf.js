@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {manager,url} from './stream.js';
+import {fetchModel} from './unpack.js';
 import {hasKtx,loadKtx,wear,photo,leanSource} from './ktx.js';
 const FILTER={9728:THREE.NearestFilter,9729:THREE.LinearFilter,9984:THREE.NearestMipmapNearestFilter,9985:THREE.LinearMipmapNearestFilter,9986:THREE.NearestMipmapLinearFilter,9987:THREE.LinearMipmapLinearFilter};
 const WRAP={33071:THREE.ClampToEdgeWrapping,33648:THREE.MirroredRepeatWrapping,10497:THREE.RepeatWrapping};
@@ -17,7 +18,7 @@ function source(u,key){const have=sources.get(u),alive=have&&(have.p||have.ref.d
   pictureStats.loads++;const e={ref:null,p:null};sources.set(u,e);
   const L=bitmaps?new THREE.ImageBitmapLoader(manager):new THREE.ImageLoader(manager);   // the same decode settings GLTFLoader uses
   const plain=()=>L.loadAsync(u).then(img=>{const s=new THREE.Source(img);if(bitmaps)leanSource(s,()=>new THREE.ImageBitmapLoader(manager).loadAsync(u));return s;});
-  e.p=(hasKtx(key)?loadKtx(key).then(d=>{if(!d)return plain();const s=new THREE.Source(photo(d));s.ktx=d;return s;}):plain()).then(s=>{s.needsUpdate=true;s.shared=true;e.ref=new WeakRef(s);e.p=null;return s;});
+  e.p=(hasKtx(key)?loadKtx(key).then(d=>{if(!d)return plain();const s=new THREE.Source(photo(d));s.ktx=d;return s;}):plain()).then(s=>{s.needsUpdate=true;s.shared=true;s.at=u;e.ref=new WeakRef(s);e.p=null;return s;});
   e.p.catch(()=>sources.delete(u));return e.p;}
 class SharedPictures{constructor(parser){this.parser=parser;this.name='EMPIRE_shared_pictures';}
   loadTexture(i){const P=this.parser,J=P.json,def=J.textures[i],im=def.source!=null&&J.images[def.source];
@@ -38,5 +39,9 @@ export function plainGlass(m){if(!m||!(m.transmission>0))return m;const rough=m.
 class PlainGlass{constructor(){this.name='EMPIRE_plain_glass';}
   afterRoot(g){setTimeout(()=>{const p=g.parser;if(p){p.cache.removeAll();p.extensions={};p.sourceCache={};p.textureCache={};p.nodeCache={};g.parser=null;}},0);   // the whole file was kept beside the model made from it
     for(const s of g.scenes||[])s.traverse(o=>{if(o.material)[].concat(o.material).forEach(plainGlass);});}}
-export const gltfLoader=(mgr=manager)=>new GLTFLoader(mgr).register(p=>new SharedPictures(p)).register(()=>new PlainGlass());
+// the file is fetched and laid out on another thread (unpack.js); where that can't be, three's own way
+class ModelLoader extends GLTFLoader{
+  load(u,ok,step,no){const M=this.manager,at=M.resolveURL(u),p=this.path||this.resourcePath?null:fetchModel(at);if(!p)return super.load(u,ok,step,no);const fail=e=>{(no||console.error)(e);M.itemError(at);M.itemEnd(at);};M.itemStart(at);
+    p.then(b=>this.parse(b,THREE.LoaderUtils.extractUrlBase(u),g=>{ok(g);M.itemEnd(at);},fail),()=>{super.load(u,ok,step,no);M.itemEnd(at);}).catch(fail);}}
+export const gltfLoader=(mgr=manager)=>new ModelLoader(mgr).register(p=>new SharedPictures(p)).register(()=>new PlainGlass());
 if(typeof window!=='undefined')window.__pictures=pictureStats;
