@@ -18,6 +18,7 @@ export function splitGlb(buf,put){if(buf.readUInt32LE(0)!==0x46546c67)return nul
   j.bufferViews=keep;j.buffers[0].byteLength=at;let js=Buffer.from(JSON.stringify(j));if(js.length%4)js=Buffer.concat([js,Buffer.alloc(4-js.length%4,32)]);
   const head=Buffer.alloc(20);head.writeUInt32LE(0x46546c67,0);head.writeUInt32LE(2,4);head.writeUInt32LE(28+js.length+at,8);head.writeUInt32LE(js.length,12);head.writeUInt32LE(0x4e4f534a,16);
   const bh=Buffer.alloc(8);bh.writeUInt32LE(at,0);bh.writeUInt32LE(0x004e4942,4);return Buffer.concat([head,js,bh,...parts]);}
-export function splitGlbs(files){const r={models:0,pictures:0,unique:0,before:0,after:0};
-  const put=(b,ext,mime)=>{r.pictures++;const k='assets/tex/'+crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+ext;if(!files[k]){files[k]={buf:b,ext,mime};r.unique++;r.after+=b.length;}return k;};
-  for(const [k,f] of Object.entries(files)){if(f.ext!=='.glb')continue;r.before+=f.buf.length;const b=splitGlb(f.buf,put);if(b){f.buf=b;r.models++;}r.after+=f.buf.length;}return r;}
+// store (build.mjs): writes the bytes where they belong at once and gives back the entry that names them, so nothing waits in memory
+export function splitGlbs(files,store=(b,o)=>({buf:b,...o})){const r={models:0,pictures:0,unique:0,before:0,after:0};
+  const put=(b,ext,mime)=>{r.pictures++;const k='assets/tex/'+crypto.createHash('sha256').update(b).digest('hex').slice(0,16)+ext;if(!files[k]){files[k]=store(b,{ext,mime});r.unique++;r.after+=b.length;}return k;};
+  for(const [k,f] of Object.entries(files)){if(f.ext!=='.glb')continue;const was=f.buf;r.before+=was.length;const b=splitGlb(was,put);if(b){const {ext,mime}=f;files[k]=store(b,{ext,mime});r.models++;}r.after+=(b||was).length;}return r;}

@@ -2,7 +2,7 @@
 // plain stand-in a streamed material shows until its photo arrives). Run `node fetch-city-assets.mjs` first.
 // Sizes (owner, 2026-12-18: "make everything look 4k"; were colour 1024, the rest 512, model textures 512): colour and normal maps 2048
 // (the surface's look and its relief), roughness / metal / night window emission 1024, the models' own textures 1024. LEAN=1: all 512.
-import {INTERIOR,ECAT} from './src/estateCatalog.js';import {photoCaps} from './sizes.mjs';
+import {onDisk} from './pack-lazy.mjs';import {INTERIOR,ECAT} from './src/estateCatalog.js';import {photoCaps} from './sizes.mjs';
 import {HOME_GLB} from './src/homeCatalog.js';
 import {VEH_GLB} from './src/vehicleCatalog.js';import {HERO_GLB} from './src/heroCatalog.js';
 import {STREET_GLB} from './src/streetCatalog.js';
@@ -64,9 +64,9 @@ export function packCity(){const files=[];
       const bl=fs.readFileSync(pl);bytes+=bl.length;n++;pack[f+'@lo']={buf:bl,ext:'.jpg',mime:'image/jpeg',avg};}}
   // Create-A-Sim's man and woman, the wardrobe, its pictures and the inventory's: at their full size (base_bake.py, pack-shapes / pack-wear / sim-thumbs / goods-sheet .mjs)
   for(const d of ['assets/sim','assets/sim/wear','assets/sim/thumbs']){if(!fs.existsSync(d)){if(d!=='assets/sim/thumbs')throw new Error('missing '+d+' (tools/characters/ara_hq, pack-shapes.mjs, pack-wear.mjs)');continue;}
-    for(const q of fs.readdirSync(d)){const f=d+'/'+q;if(fs.statSync(f).isDirectory())continue;const b=fs.readFileSync(f);bytes+=b.length;n++;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}}
-  for(const f of kitPics){const b=fs.readFileSync(f);bytes+=b.length;n++;pack[f]={buf:b,ext:'.jpg',mime:'image/jpeg'};}
+    for(const q of fs.readdirSync(d)){const f=d+'/'+q;if(fs.statSync(f).isDirectory())continue;pack[f]=onDisk(f,{ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'});bytes+=pack[f].size;n++;}}
+  for(const f of kitPics){pack[f]=onDisk(f,{ext:'.jpg',mime:'image/jpeg'});bytes+=pack[f].size;n++;}
   const CAPS=photoCaps();   // small things need small photos (sizes.mjs)
   for(const f of models){let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const mp=process.env.LEAN?512:CAPS[f]||1024;execFileSync('magick',[f,'-resize',`${mp}x${mp}>`,'-quality','88',p]);}
-    const b=fs.readFileSync(p);bytes+=b.length;n++;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}
+    const o={ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};if(p===f)pack[f]=onDisk(p,o);else{const b=fs.readFileSync(p);fs.rmSync(p);pack[f]={buf:b,size:b.length,...o};}bytes+=pack[f].size;n++;}
   fs.rmSync(tmp,{recursive:true,force:true});return{pack,files:n,bytes};}

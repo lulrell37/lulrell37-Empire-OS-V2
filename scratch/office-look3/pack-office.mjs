@@ -2,7 +2,7 @@
 // Textures (owner 2026-12-12: 415's office looked flat and blurry next to look test 2's): the room surfaces (floor, walls,
 // carpet) and the big pieces you see up close stay at look test 2's full 1024 px; small props go to 512. Run
 // `node fetch-office-assets.mjs` first. The two photo skies (assets/ph/hdri) light the office the way look test 2 did (sky.js).
-import {ANY_IDS} from './src/simSpec.js';
+import {onDisk} from './pack-lazy.mjs';import {ANY_IDS} from './src/simSpec.js';
 import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
 import {CAT} from './src/officeCatalog.js';
 // Full size (look test 2's 1024 px) for the room surfaces and the big furniture; everything else 512.
@@ -25,5 +25,5 @@ export function packOffice(){
   const tmp=fs.mkdtempSync('/tmp/pack-office-');const pack={};let bytes=0;
   for(const f of files){if(!fs.existsSync(f))throw new Error('missing asset '+f+' (run node fetch-office-assets.mjs)');
     let p=f;if(/\.(jpg|png)$/.test(f)){p=path.join(tmp,f.replace(/[\/]/g,'_'));const px=texSize(f);execFileSync('convert',[f,'-resize',`${px}x${px}>`,'-quality','85',p]);}
-    const b=fs.readFileSync(p);bytes+=b.length;pack[f]={buf:b,ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};}
+    const o={ext:path.extname(f),mime:MIME[path.extname(f)]||'application/octet-stream'};if(p===f)pack[f]=onDisk(p,o);else{const b=fs.readFileSync(p);fs.rmSync(p);pack[f]={buf:b,size:b.length,...o};}bytes+=pack[f].size;}
   fs.rmSync(tmp,{recursive:true,force:true});return{pack,files:files.size,bytes};}
