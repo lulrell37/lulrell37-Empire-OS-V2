@@ -7,10 +7,13 @@ const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t)
 function way(P,back=false){const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const len=L[L.length-1];let y0=null;const Y=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],y=Math.atan2(b[0]-a[0],b[1]-a[1])+(back?PI:0);return y0=y0==null?y:y0+Math.atan2(Math.sin(y-y0),Math.cos(y-y0));});
   return {len,at(s){s=cl(s,0,len);let i=1;while(i<L.length-1&&L[i]<s)i++;const u=(s-L[i-1])/(L[i]-L[i-1]||1),l=(a,b)=>a+(b-a)*u;return {x:l(P[i-1][0],P[i][0]),z:l(P[i-1][1],P[i][1]),yaw:l(Y[i-1],Y[i])};}};}
 const arc=(cx,cz,R,a0,a1,n=18)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return [cx+Math.cos(a)*R,cz+Math.sin(a)*R];});
-// in the garage's own metres: from the door (x 14, z 0) down the lane and round into the bay, nose to the wall
-export function inWay([bx,bz]){const R=5.4,zc=bz+1.9,zl=zc+R,xc=bx+R,x0=10.2,P=[];for(let i=0;i<=16;i++){const x=x0+(xc-x0)*i/16;P.push([x,zl*sm((x0-x)/Math.min(8,x0-xc))]);}P.push(...arc(xc,zc,R,PI/2,PI).slice(1),[bx,bz]);return way(P);}
+// in the garage's own metres, how each bay is driven so the car clears the two columns, the benches and the cars beside it by a foot or more (measured with the car's own outline):
+// in: turning circle, how far the middle of it is off the bay, where the lane is picked up, over how many metres it swings across; out: circle, the lane's z, metres
+const FIT={'-7.6':[3.6,3.7,12.2,5,3.6,.6,3],'-4.4':[4.8,.9,12.2,3,3.6,.4,3],'-1.2':[3.6,1.7,10.2,3,3.6,.9,5],'2':[3.6,3.7,12.2,5,3.6,.6,3],'7.4':[3.6,.9,14.3,3,3.6,-.4,3]},fit=x=>FIT[x]||FIT['-1.2'];
+// from the door (x 14, z 0) down the lane and round into the bay, nose to the wall
+export function inWay([bx,bz]){const [R,dz,x0,run]=fit(bx),zc=bz+dz,zl=zc+R,xc=bx+R,P=[],L=Math.min(run,Math.max(.2,x0-xc));for(let i=0;i<=24;i++){const x=x0+(xc-x0)*i/24;P.push([x,zl*sm((x0-x)/L)]);}P.push(...arc(xc,zc,R,PI/2,PI,36).slice(1),[bx,bz]);return way(P);}
 // back out of the bay, straight; then round to the door and through it
-export function outWays([bx,bz]){const R=3.9,z0=R+.35,back=way([[bx,bz],[bx,(bz+z0)/2],[bx,z0]],true),P=[[bx,z0+.02],...arc(bx+R,z0,R,PI,PI*1.5)];for(let i=1;i<=12;i++){const x=bx+R+(14.6-bx-R)*i/12;P.push([x,(z0-R)*(1-sm(i/5))]);}return [back,way(P)];}
+export function outWays([bx,bz]){const [,,,,R,l,run]=fit(bx),z0=R+l,back=way([[bx,bz],[bx,(bz+z0)/2],[bx,z0]],true),P=arc(bx+R,z0,R,PI,PI*1.5,36),a=bx+R,L=Math.min(run,14.2-a);for(let i=1;i<=24;i++){const x=a+(14.6-a)*i/24;P.push([x,l*(1-sm((x-14.2+L)/L))]);}return [back,way(P)];}
 // how far along he is: away gently, a steady pace, brought to a stop
 const pace=(u,a=.25,b=.35)=>{u=cl(u,0,1);const v=1/(1-a/2-b/2);return u<a?v*u*u/(2*a):u<1-b?v*(u-a/2):1-v*(1-u)*(1-u)/(2*b);};
 export class GarageRun{
