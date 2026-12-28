@@ -20,7 +20,7 @@ export class HumanMesh{
     const body=out.subarray(0,NB*3);if(this.mend){for(let i=0;i<body.length;i++)body[i]+=this.mend[i];return out;}this.kit.unfold(body,60);return out;}
   // while a hand pulls (touchBody.js): where the folds of the shape he took hold of were smoothed out, that same smoothing is kept all the way, or the skin there would settle anew every frame and shiver
   mending(W){return all(this.mendingG(W));}
-  *mendingG(W){const b=this.A.rest.subarray(0,NB*3),a=this.kit.apply(b,W||{},new Float32Array(NB*3)),o=Float32Array.from(a);for(let r=0;r<20&&this.kit.folded(o).length;r++){this.kit.unfold(o,3);yield;}for(let i=0;i<o.length;i++)o[i]-=a[i];return o;}
+  *mendingG(W){const b=this.A.rest.subarray(0,NB*3),a=this.kit.apply(b,W||{},new Float32Array(NB*3)),o=Float32Array.from(a);yield;for(let r=0;r<20&&this.kit.folded(o).length;r++){yield;this.kit.unfold(o,3);yield;}for(let i=0;i<o.length;i++)o[i]-=a[i];return o;}
   addPerson(buf){const k=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,k))),d=new Int16Array(buf.slice(4+k)),R=this.A.rest;if(M.n!==this.n||M.sex!==this.sex)throw new Error('person '+M.id+' is not on this body');const ps=this.people||(this.people={});for(const [k,at] of [[M.id,0],...(M.heels?[[M.id+'+heels',R.length]]:[])]){const o=ps[k]=new Float32Array(R.length);for(let i=0;i<o.length;i++)o[i]=R[i]+d[at+i]/32767*M.scale;}return ps[M.id];}
   mean(X,I){let x=0,y=0,z=0;for(const i of I){x+=X[i*3];y+=X[i*3+1];z+=X[i*3+2];}const n=I.length;return[x/n,y/n,z/n];}
   // its joints, and the turn of each of its bones to the game's stance -> a 3x4 matrix per bone; the game's joints on this very body
