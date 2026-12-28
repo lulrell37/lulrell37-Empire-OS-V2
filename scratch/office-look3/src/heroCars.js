@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {HERO_GLB as SHOW_GLB} from './heroCatalog.js';import {VEH_GLB} from './vehicleCatalog.js';
 import {HERO_CARS,WORK_CARS} from './heroList.js';
-import {wearMat} from './carWear.js';import {MOVES,rigSusp} from './crawler.js';
+import {wearMat,darkInside} from './carWear.js';import {MOVES,rigSusp} from './crawler.js';
 export {HERO_CARS};
 const HERO_GLB={...SHOW_GLB};for(const id of Object.keys(WORK_CARS))if(VEH_GLB[id])HERO_GLB[id]=VEH_GLB[id];   // a cab or a van he took off the street is drawn with its street model
 const LAMPS={lamp_head:'Headlight',lamp_tail:'Brakelight',lamp_amber:'Signallight'};
@@ -21,7 +21,9 @@ function cut(o,idx,at){const g=o.geometry,map=new Map(),order=[],I=[];for(const 
     order.forEach((q,i)=>{if(name==='position'){v.fromBufferAttribute(a,q).applyMatrix4(o.matrixWorld);if(at)v.sub(at);v.toArray(arr,i*3);}else if(name==='normal'){v.fromBufferAttribute(a,q).applyMatrix3(N).normalize();v.toArray(arr,i*3);}else for(let c=0;c<s;c++)arr[i*s+c]=a.getComponent(q,c);});
     out.setAttribute(name,new THREE.BufferAttribute(arr,s));}
   out.setIndex(I);return out;}
-const inWheel=(W,x,y,z)=>{for(const w of W)if(Math.hypot(y-w.y,z-w.z)<w.r*1.012&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
+// what turns with the wheel: tyre, rim and brake whole; of the paint only a painted wheel (the fender's skin beside the tyre is body), of chrome and rubber what lies inside the tyre, of the black parts only the tread's blocks
+const WHOLE=/^(tyre|whitewall|rim|brake|caliper|bike)/,ofWheel=(nm,k)=>WHOLE.test(nm)?k<1.012:nm==='paint_body'?k<.64:nm==='underbody'?k>.88&&k<1.004:k<.84;
+const inWheel=(W,x,y,z,nm='tyre')=>{for(const w of W)if(ofWheel(nm,Math.hypot(y-w.y,z-w.z)/w.r)&&Math.abs(Math.abs(x)-w.x)<w.hw)return w.n+(x>0?'L':'R');return '';};
 // a loaded car, ready to draw: {root}. Nose +z, wheels on the ground, its real size
 const BIKE_ROLL=/^(tyre|bike_rim|brake_disc|whitewall)$/;   // on a bike only these turn: fork, chain and calipers sit inside the same circle
 export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}).bike,root=new THREE.Group();scene.updateMatrixWorld(true);
@@ -34,9 +36,11 @@ export function fitHero(scene,id){const d=HERO_GLB[id],bike=!!(HERO_CARS[id]||{}
   for(const o of list){if(o.userData.hung){o.geometry.dispose();continue;}const nm=o.material.name||'',m=nm==='paint_body'?wearMat(o.material,id,d.axles):o.material,lamp=LAMPS[nm];
     if(susp&&MOVES.test(nm)){const at=new Map();for(const [n,idx] of split(o,(x,y,z)=>{const g=susp(nm,x,y,z);at.set(g.name,g);return g.name;})){const g=at.get(n),q=new THREE.Mesh(cut(o,idx,g.position),m);q.name=nm;q.castShadow=q.receiveShadow=true;g.add(q);}o.geometry.dispose();continue;}
     if(lamp)m.name=lamp;if(nm==='paint_body')m.name='Paint';
+    // both faces are drawn: a wheel arch, the inside of a rim or a tail pipe is only its back from outside, and one-sided it was a hole you saw the road through
+    if(!/^(glass|lens)/.test(nm)){m.side=THREE.DoubleSide;m.shadowSide=THREE.BackSide;}if(nm==='paint_body'||nm==='paint_lid')darkInside(m);
     if(nm==='glass_hero'){m.transparent=true;m.depthWrite=false;m.side=THREE.DoubleSide;}
     const add=(to,geo,name)=>{const q=new THREE.Mesh(geo,m);q.name=name;q.castShadow=nm!=='glass_hero';q.receiveShadow=true;to.add(q);};
-    for(const [k,idx] of split(o,(x,y,z)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(paint_body|glass|underbody|lens|lamp)/.test(nm)&&nm!=='paint_body'?'':inWheel(W,x,y,z)))
+    for(const [k,idx] of split(o,(x,y,z)=>bike?(BIKE_ROLL.test(nm)?inWheel(W,x,y,z):''):/^(glass|lens|lamp)/.test(nm)?'':inWheel(W,x,y,z,nm)))
       if(k)add(wheel[k],cut(o,idx,wheel[k].position),nm==='caliper'?'BrakePad-'+nm:nm);else add(root,cut(o,idx,null),nm);
     o.geometry.dispose();}
   root.updateMatrixWorld(true);return root;}

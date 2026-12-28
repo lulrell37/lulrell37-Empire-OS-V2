@@ -32,3 +32,5 @@ export function wearMat(src,id,axles,local){const w=wearOf(id);if(!w||!axles||ax
   m.customProgramCacheKey=()=>'wear|'+key;return m;}
 // a copy that keeps the wear (three's own clone() leaves a material's shader changes behind)
 export function copyMat(m){const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;return c;}
+// paint is on the outside only: through a window the inside of a door, a pillar or the roof is dark trim, not the body's colour
+export function darkInside(m){if(m.userData.darkIn)return m;m.userData.darkIn=true;const old=m.onBeforeCompile,key=m.customProgramCacheKey.call(m);m.onBeforeCompile=function(s,r){if(old)old.call(m,s,r);s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n  if(!gl_FrontFacing)diffuseColor.rgb=vec3(.018,.018,.02);');};m.customProgramCacheKey=()=>key+'|in';return m;}
