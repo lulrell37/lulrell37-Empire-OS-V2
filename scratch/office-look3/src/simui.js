@@ -5,7 +5,7 @@ import {BREEDS,FEES} from './pets.js';import {PARTY,MEDAL} from './occasions.js'
 import { MAJORS } from './degrees.js';
 import {PRODUCTS, SMOKES} from './gangs.js';
 import {START_MONEY, STAGES, PROPERTY, CARS, ASPIRATIONS, STREET, isAdult, LOANS} from './sim.js';
-import {moreView,moreAct} from './moreUI.js';import {bizView,careerView,fameView,bizAct,owns,CSS as BIZCSS} from './bizTab.js';import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
+import {moreView,moreAct} from './moreUI.js';import {ON} from './pageSwitch.js';import {bizView,careerView,fameView,bizAct,owns,CSS as BIZCSS} from './bizTab.js';import {calendarOn} from './seasons.js';import {CROPS, PLOTS} from './homeDays.js';
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -54,8 +54,8 @@ export class SimUI {
   toggle() { this.open ? this.close() : this.show(); }
   close() { this.$.style.display = 'none'; this.sel = this.pick = this.more = null; }
   draw() {
-    if (this.tab === 'biz' && !owns(this.sim)) this.tab = 'job';
-    this.$.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === this.tab); if (b.dataset.t === 'biz') b.hidden = !owns(this.sim); });
+    if (this.tab === 'biz' && !(ON.biz && owns(this.sim)) || this.tab === 'fame' && !ON.fame) this.tab = 'job';
+    this.$.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === this.tab); if (b.dataset.t === 'biz') b.hidden = !(ON.biz && owns(this.sim)); if (b.dataset.t === 'fame') b.hidden = !ON.fame; if (b.dataset.t === 'job') b.textContent = ON.career ? '💼 Career' : '💼 Job'; });
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
     { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));

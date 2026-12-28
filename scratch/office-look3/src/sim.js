@@ -9,7 +9,7 @@
 // household he makes shares one purse (acct). life.s.money (the real-life numbers he typed before) moved in once and isn't used again.
 
 import {PROPERTIES} from './eastsidePlan.js';
-import { hasDegreeFor, DEGREE_PAY } from './degrees.js';import {canGoUp,dayWorked,homeFrom,goUp,mark,ladder,offToday,careerTick,next as nextStep} from './career.js';
+import { hasDegreeFor, DEGREE_PAY } from './degrees.js';import {canGoUp,dayWorked,homeFrom,goUp,mark,howOf,ladder,offToday,careerTick,next as nextStep} from './career.js';
 import { tiesOf } from './families.js';
 import { HERO_CARS,WORK_CARS, okPaint } from './heroList.js';
 import {normalizeSpec} from './simSpec.js';import {skillRate,appealFrom} from './simWho.js';
@@ -768,7 +768,7 @@ export class Sim {
     const gain = clamp(18 + sk * 3 + (mood.score > 0 ? 8 : mood.score < -3 ? -10 : 0), 4, 45) * (done ? done.part * (.3 + .9 * done.score) : 1);
     j.perf = clamp(j.perf + gain + dayWorked(this, c, who), 0, 100); j.shifts++; j.lastDay = day; mark(j, day, 'w');
     const L = ladder(c, j), pay = Math.round(L[j.level][1] * (this.has(who, 'career') ? 1.25 : 1) * (hasDegreeFor(this, j.career, who) ? DEGREE_PAY : 1) * (done ? done.part : 1)); this.pay(who, pay, 'bank'); if (this.more) this.more.earned(who, pay); this.skill(who, c.skill, 0.35);
-    this.life.fill(done ? { social: 8 } : (() => { const f = { energy: -30, hunger: -25, fun: -15, social: 8 }, h = homeFrom(j); for (const k in h) f[k] += h[k]; if (j.how === 'people') this.skill(who, 'charisma', .15); return f; })(), 'work');
+    this.life.fill(done ? { social: 8 } : (() => { const f = { energy: -30, hunger: -25, fun: -15, social: 8 }, h = homeFrom(j); for (const k in h) f[k] += h[k]; if (howOf(j) === 'people') this.skill(who, 'charisma', .15); return f; })(), 'work');
     let text = `Shift done at ${c.name}: +$${pay}. Performance ${Math.round(j.perf)}%.`;
     const up = j.perf >= 100 && nextStep(this, c, who);
     if (up && canGoUp(this, c, who)) text += goUp(this, c, who);
