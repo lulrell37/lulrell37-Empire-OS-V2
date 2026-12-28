@@ -47,16 +47,18 @@ export class SimUI {
     this.$.innerHTML = `<div class="tabs">${TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('')}<button class="x" data-x>✕</button></div><div class="bd"></div>`;
     this.$.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { this.tab = b.dataset.t; this.sel = this.pick = null; this.draw(); });
     this.$.querySelector('[data-x]').onclick = () => this.close();
-    this.sim.on(() => { if (this.open) this.draw(); });
+    this.sim.on(() => { if (this.open) this.draw(); }); addEventListener('resize', () => this.inSight());
   }
   get open() { return this.$.style.display === 'flex'; }
   show(tab) { if (tab) this.tab = tab; this.$.style.display = 'flex'; this.draw(); }
   toggle() { this.open ? this.close() : this.show(); }
   close() { this.$.style.display = 'none'; this._at = null; this.sel = this.pick = this.more = null; }
+  // the page he is on is always in sight, clear of the ✕
+  inSight() { const T = this.$.querySelector('.tabs'), on = T.querySelector('.on'); if (on && this.open && this._at !== this.tab + innerWidth) { this._at = this.tab + innerWidth; const R = T.getBoundingClientRect(), q = on.getBoundingClientRect(); if (q.left < R.left + 10) T.scrollLeft -= R.left + 10 - q.left; else if (q.right > R.right - 76) T.scrollLeft += q.right - R.right + 76; } }
   draw() {
     if (this.tab === 'biz' && !owns(this.sim)) this.tab = 'job';
     this.$.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === this.tab); if (b.dataset.t === 'biz') b.hidden = !owns(this.sim); });
-    { const T = this.$.querySelector('.tabs'), on = T.querySelector('.on'); if (on && this.open && this._at !== this.tab) { this._at = this.tab; const R = T.getBoundingClientRect(), q = on.getBoundingClientRect(); if (q.left < R.left + 10) T.scrollLeft -= R.left + 10 - q.left; else if (q.right > R.right - 76) T.scrollLeft += q.right - R.right + 76; } } // the page he is on is always in sight, clear of the ✕
+    this.inSight();
     const bd = this.$.querySelector('.bd'); const fn = this['t_' + this.tab]; bd.innerHTML = fn ? fn.call(this) : '';
     { const q = bd.querySelector('#castQ'); if (q) q.oninput = () => this.castFind(q.value); }
     bd.querySelectorAll('[data-do]').forEach((b) => b.onclick = () => this.act(b.dataset.do, b.dataset.v, b));
