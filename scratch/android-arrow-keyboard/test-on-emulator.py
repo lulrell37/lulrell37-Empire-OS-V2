@@ -307,14 +307,18 @@ def fields():
 
     # ---- the phone around it ----
     for rot in (1, 0):
-        sh('settings put system user_rotation %d' % rot); time.sleep(2.5)
-        show('multi', 'hello there', 5)
+        if rot: show('multi', 'hello there', 5)          # turned with the keyboard open
+        sh('settings put system accelerometer_rotation 0; settings put system user_rotation %d' % rot); time.sleep(2.5)
         for _ in range(15):                              # a slow emulator turns late
             w, h = map(int, re.search(r'cur=(\d+)x(\d+)', sh('dumpsys window displays')).groups())
             if (w > h) == bool(rot): break
             time.sleep(1)
-        time.sleep(2); tap(LEFT)
-        cursor('sideways: Left' if rot else 'upright again: Left', 4)
+        check('screen is turned' if rot else 'screen is upright', (w > h) == bool(rot))
+        time.sleep(2)
+        f = field()
+        if f['at'] != 5: burst([RIGHT] * (5 - f['at']))  # turning opens the test screen anew, with its first cursor
+        tap(LEFT)
+        cursor('sideways: Left' if rot else 'upright again: Left', 4, 'hello there')
         out = sh('dumpsys activity service ' + IME); m = re.search(r'KEYBOARD (\d+) (\d+)x(\d+)', out)
         size = list(map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]))
         tall = size[0] if rot else size[1]
