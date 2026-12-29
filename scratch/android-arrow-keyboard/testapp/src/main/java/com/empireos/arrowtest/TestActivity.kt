@@ -55,6 +55,7 @@ class TestActivity : ComponentActivity() {
     private var page: WebView? = null
     /** Where each text box is on screen, for the forms. */
     private var boxes: () -> List<Pair<Int, Int>> = { emptyList() }
+    private var webValues = "[]"
     private var webBoxes = listOf<Pair<Int, Int>>()
 
     override fun onCreate(state: Bundle?) {
@@ -188,6 +189,7 @@ class TestActivity : ComponentActivity() {
         val t = first.replace("\n", "\\n")
         addJavascriptInterface(object {
             @JavascriptInterface fun state(s: String, a: Int, b: Int, f: Boolean) { text = s; start = a; end = b; focused = f }
+            @JavascriptInterface fun values(s: String) { webValues = s }
             @JavascriptInterface fun boxes(s: String) { webBoxes = s.split(' ').map { it.split(',').let { p -> p[0].toInt() to p[1].toInt() } } }
         }, "app")
         boxes = { IntArray(2).let { a -> getLocationOnScreen(a); webBoxes.map { a[0] + it.first to a[1] + it.second } } }
@@ -210,6 +212,7 @@ class TestActivity : ComponentActivity() {
               e.preventDefault()}};setInterval(()=>app.state(h,0,0,document.activeElement===f),50)}
             setInterval(()=>app.boxes([...document.querySelectorAll('input')].map(e=>{const r=e.getBoundingClientRect(),d=devicePixelRatio;
               return Math.round((r.x+r.width/2)*d)+','+Math.round((r.y+r.height/2)*d)}).join(' ')||'0,0'),300);
+            setInterval(()=>app.values(JSON.stringify([...document.querySelectorAll('input')].map(e=>e.value))),300);
             window.put=put;</script>""", "text/html", "utf-8", null)
         postDelayed({
             requestFocus()
@@ -231,6 +234,7 @@ class TestActivity : ComponentActivity() {
         if (boxes().isEmpty()) edit?.let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); out.println("BOX\t${a[0] + v.width / 2}\t${a[1] + v.height / 2}") } }
         boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
         second?.let { out.println("SECOND\t" + it.text) }
+        out.println("VALUES\t" + webValues)
         out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + (focused && page?.isFocused != false) + "\t" + actions)
     }
 }

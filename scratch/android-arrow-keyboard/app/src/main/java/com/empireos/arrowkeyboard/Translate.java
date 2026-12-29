@@ -12,13 +12,15 @@ import com.google.mlkit.nl.translate.Translator;
 import com.google.mlkit.nl.translate.TranslatorOptions;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Google's translator, running on the phone. A language is downloaded once (about 30 MB); the words never leave the phone. */
 final class Translate {
-    private Translator now;
-    private String pair = "";
+    /** One for each pair he uses: the last words in one language still finish after he picks another. */
+    private final Map<String, Translator> open = new HashMap<>();
 
     Translate(Context c) { start(c); }
 
@@ -53,11 +55,8 @@ final class Translate {
     /** The translation, or null and the reason. */
     void translate(String from, String to, String text, java.util.function.BiConsumer<String, String> then) {
         if (text.trim().isEmpty() || from.equals(to)) { then.accept(text.trim().isEmpty() ? "" : text, null); return; }
-        if (now == null || !pair.equals(from + to)) {
-            close();
-            pair = from + to;
-            now = Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build());
-        }
+        Translator now = open.get(from + ">" + to);
+        if (now == null) open.put(from + ">" + to, now = Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build()));
         now.translate(text).addOnCompleteListener(t -> {
             if (t.isSuccessful()) then.accept(t.getResult(), null);
             else then.accept(null, why(t.getException()));
@@ -65,8 +64,8 @@ final class Translate {
     }
 
     void close() {
-        if (now != null) now.close();
-        now = null;
+        for (Translator t : open.values()) t.close();
+        open.clear();
     }
 
     static String why(Exception e) {

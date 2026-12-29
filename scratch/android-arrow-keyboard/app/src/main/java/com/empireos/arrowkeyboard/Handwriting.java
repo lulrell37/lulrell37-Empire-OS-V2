@@ -106,7 +106,7 @@ final class Handwriting {
     static final class Sheet extends View {
         private static final int PAUSE_MS = 700;
         private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint();
-        private final Path path = new Path();
+        private final Path path = new Path(), before = new Path();
         private final Runnable stopped;
         private final boolean ruled;
         private Ink.Builder ink = Ink.builder();
@@ -151,6 +151,7 @@ final class Handwriting {
                 removeCallbacks(stopped);
                 finger = e.getPointerId(0);
                 stroke = Ink.Stroke.builder();
+                before.set(path);
                 path.moveTo(e.getX(), e.getY());
                 path.lineTo(e.getX() + 0.1f, e.getY());         // a dot shows too
                 add(e.getX(), e.getY(), e.getEventTime());
@@ -162,7 +163,12 @@ final class Handwriting {
                     to(e.getX(p), e.getY(p), e.getEventTime());
                 }
             }
-            if (stroke != null && (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL
+            if (stroke != null && a == MotionEvent.ACTION_CANCEL) {         // a palm, says Android: it was never writing
+                stroke = null;
+                path.set(before);
+                if (--strokes > 0) postDelayed(stopped, PAUSE_MS);
+            }
+            if (stroke != null && (a == MotionEvent.ACTION_UP
                     || a == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.getActionIndex()) == finger)) {
                 ink.addStroke(stroke.build());
                 stroke = null;

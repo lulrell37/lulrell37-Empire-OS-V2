@@ -47,7 +47,8 @@ final class AiPanel {
     private void pick(Ai.Job j) {
         if (j == Ai.Job.COMPOSE) { k.compose(); return; }
         Source s = k.source();
-        if (s == null || s.text.trim().isEmpty()) k.say("Type something first, then pick a tool.");
+        if (s == null) k.say("This app isn't answering right now. Try again in a moment.");
+        else if (s.text.trim().isEmpty()) k.say("Type something first, then pick a tool.");
         else if (s.text.length() > Ai.MOST) k.say("That is too much text at once. Select a part of it.");
         else run(j, s, s.text);
     }

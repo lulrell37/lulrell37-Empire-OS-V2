@@ -5,6 +5,7 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
@@ -131,8 +132,16 @@ final class Clips implements ClipboardManager.OnPrimaryClipChangedListener {
         save();
     }
 
+    /** The key he just pasted: out of the panel, and off the phone's own clipboard. */
     void forget(String text) {
-        for (Clip c : new ArrayList<>(all())) if (text.equals(c.text)) remove(c);
+        ClipboardManager m = context.getSystemService(ClipboardManager.class);
+        try {
+            ClipData d = m.getPrimaryClip();
+            if (d != null && d.getItemCount() > 0 && text.contentEquals(String.valueOf(d.getItemAt(0).getText()).trim())) {
+                if (Build.VERSION.SDK_INT >= 28) m.clearPrimaryClip(); else m.setPrimaryClip(ClipData.newPlainText("", ""));
+            }
+        } catch (RuntimeException e) { /* the phone won't say what is on it */ }
+        for (Clip c : new ArrayList<>(all())) if (c.text != null && text.equals(c.text.trim())) remove(c);
     }
 
     static boolean secret(ClipDescription d) {
@@ -147,22 +156,24 @@ final class Clips implements ClipboardManager.OnPrimaryClipChangedListener {
         try {
             d = context.getSystemService(ClipboardManager.class).getPrimaryClip();
         } catch (RuntimeException e) { return; }        // some phones refuse instead of answering "nothing"
-        if (d == null || d.getItemCount() == 0 || secret(d.getDescription())) return;
+        if (d == null || d.getItemCount() == 0) return;
         CharSequence t = d.getItemAt(0).getText();
         Uri u = d.getItemAt(0).getUri();
+        // Every copy once: what he deleted from the panel is still on the phone's clipboard, and must not come back from there.
+        String copy = d.getDescription().getTimestamp() + "/" + String.valueOf(t == null ? u : t).hashCode();
+        if (copy.equals(prefs.get("last_copy", ""))) return;
+        prefs.set("last_copy", copy);
+        if (secret(d.getDescription())) return;
         if (t != null) {
             String s = t.toString();
-            if (s.trim().isEmpty() || s.length() > LONGEST || !all().isEmpty() && s.equals(all().get(0).text)) return;
-            keep(new Clip(s, null, null, false));
-        } else if (u != null && !u.toString().equals(prefs.get("last_picture", ""))) {
-            String mime = context.getContentResolver().getType(u);
-            if (mime == null || !mime.startsWith("image/")) return;
-            prefs.set("last_picture", u.toString());
-            new Thread(() -> picture(u, mime), "clip").start();
-        }
+            if (!s.trim().isEmpty() && s.length() <= LONGEST) keep(new Clip(s, null, null, false));
+        } else if (u != null) new Thread(() -> picture(u), "clip").start();
     }
 
-    private void picture(Uri u, String mime) {
+    private void picture(Uri u) {
+        String mime;
+        try { mime = context.getContentResolver().getType(u); } catch (RuntimeException e) { return; }
+        if (mime == null || !mime.startsWith("image/")) return;
         String end = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
         File dir = folder(context), f = new File(dir, System.currentTimeMillis() + "." + (end == null ? "img" : end));
         dir.mkdirs();

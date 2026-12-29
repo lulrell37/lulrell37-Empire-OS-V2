@@ -189,9 +189,11 @@ final class Panel {
 
     static View logins(ArrowKeyboardService k, Context c) {
         String from = Logins.source(c);
-        LinearLayout l = Ui.column(c, note(c, (from == null ? "Saved logins come from the password app this phone is set to use."
+        TextView about = note(c, (from == null ? "Saved logins come from the password app this phone is set to use."
                 : from.isEmpty() ? "No password app is turned on for this phone yet. Choose Samsung Pass below."
-                : "Saved logins come from " + from + ".") + " Tap a sign-in box and they show in the row above the keys."));
+                : "Saved logins come from " + from + ".") + " Tap a sign-in box and they show in the row above the keys.");
+        about.setContentDescription("Logins from " + from);
+        LinearLayout l = Ui.column(c, about);
         List<View> buttons = new ArrayList<>();
         if (from == null || !from.isEmpty()) buttons.add(Ui.button(c, "Fill this box", true, v -> k.fillLogin()));
         if (Logins.samsung(c) != null) buttons.add(Ui.button(c, "Open Samsung Pass", false, v -> k.leave(Logins.samsung(c))));
@@ -208,7 +210,7 @@ final class Panel {
         LinearLayout grid = Ui.column(c);
         grid.setPadding(Ui.px(c, 4), 0, Ui.px(c, 4), 0);
         if (!prefs.on(Prefs.CLIPS, true)) grid.addView(note(c, "Keeping what you copy is turned off in the keyboard's settings."));
-        else if (all.isEmpty()) grid.addView(note(c, "Nothing copied yet. What you copy in any app shows up here. Passwords copied from a password app are never kept."));
+        else if (all.isEmpty()) grid.addView(note(c, "Nothing copied yet. What you copy in any app shows up here. What a password app marks as secret is never kept."));
         List<Clips.Clip> sorted = new ArrayList<>();
         for (Clips.Clip x : all) if (x.pinned) sorted.add(x);
         for (Clips.Clip x : all) if (!x.pinned) sorted.add(x);
@@ -225,17 +227,30 @@ final class Panel {
         return with(Ui.scroll(c, grid), any ? bottom(k, c, Ui.margin(Ui.grow(clear, false), 2)) : bottom(k, c));
     }
 
+    private static final android.util.LruCache<String, android.graphics.Bitmap> THUMBS = new android.util.LruCache<>(Clips.MOST);
+
+    /** Read off to the side, once: forty camera pictures would freeze the keyboard. */
+    private static void thumb(android.widget.ImageView v, String file) {
+        android.graphics.Bitmap b = THUMBS.get(file);
+        if (b != null) { v.setImageBitmap(b); return; }
+        new Thread(() -> {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(file, o);
+            o.inSampleSize = Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / 400));
+            o.inJustDecodeBounds = false;
+            android.graphics.Bitmap got = android.graphics.BitmapFactory.decodeFile(file, o);
+            if (got == null) return;
+            THUMBS.put(file, got);
+            v.post(() -> v.setImageBitmap(got));
+        }, "thumb").start();
+    }
+
     private static View clip(ArrowKeyboardService k, Context c, Clips clips, Clips.Clip x, int n) {
         View what;
         if (x.picture()) {
             android.widget.ImageView v = new android.widget.ImageView(c);
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            String f = new java.io.File(Clips.folder(c), x.file).getPath();
-            o.inJustDecodeBounds = true;
-            android.graphics.BitmapFactory.decodeFile(f, o);
-            o.inSampleSize = Integer.highestOneBit(Math.max(1, Math.max(o.outWidth, o.outHeight) / 400));
-            o.inJustDecodeBounds = false;
-            v.setImageBitmap(android.graphics.BitmapFactory.decodeFile(f, o));
+            thumb(v, new java.io.File(Clips.folder(c), x.file).getPath());
             v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             what = v;
         } else {

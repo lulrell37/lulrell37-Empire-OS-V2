@@ -60,6 +60,7 @@ final class Board extends FrameLayout {
         message.setMaxLines(2);
         message.setPadding(Ui.px(c, 12), 0, Ui.px(c, 12), 0);
         message.setBackgroundColor(Ui.BG);
+        message.setContentDescription("Message");
         message.setOnClickListener(v -> hideMessage());
 
         card.addView(strip = new FrameLayout(c));
@@ -146,21 +147,27 @@ final class Board extends FrameLayout {
         return w;
     }
 
+    /** Heights of the tool row and the keys, in pixels. */
+    private static float[] heights(Context c, Prefs prefs) {
+        float dp = c.getResources().getDisplayMetrics().density, screen = c.getResources().getConfiguration().screenHeightDp * dp;
+        boolean floats = prefs.get(Prefs.STYLE, Prefs.STANDARD) == Prefs.FLOATING;
+        int size = prefs.get(Prefs.SIZE, 1);
+        float s = (size == 0 ? 0.88f : size == 2 ? 1.14f : 1) * (floats ? 0.86f : 1);
+        float strip = STRIP_DP * dp * Math.min(1, s), keys = KeyboardView.ROWS_DP * dp * s;
+        // Sideways there is little height: never cover more than about half of the screen (a floating one covers less of its width).
+        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f)), k = Math.min(1, most / (strip + keys));
+        return new float[]{strip * k, keys * k};
+    }
+
+    static int stripHeight(Context c, Prefs prefs) { return Math.round(heights(c, prefs)[0]); }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         float dp = getResources().getDisplayMetrics().density, screen = getResources().getConfiguration().screenHeightDp * dp;
         boolean floats = floating();
         int width = MeasureSpec.getSize(widthSpec), room = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
                 ? Math.round(screen) : MeasureSpec.getSize(heightSpec);
-        int size = prefs.get(Prefs.SIZE, 1);
-        float s = (size == 0 ? 0.88f : size == 2 ? 1.14f : 1) * (floats ? 0.86f : 1);
-        float stripH = STRIP_DP * dp * Math.min(1, s), bodyH = KeyboardView.ROWS_DP * dp * s;
-        // Sideways there is little height: never cover more than about half of the screen (a floating one covers less of its width).
-        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f));
-        if (stripH + bodyH > most) {
-            float k = most / (stripH + bodyH);
-            stripH *= k;
-            bodyH *= k;
-        }
+        float[] h = heights(getContext(), prefs);
+        float stripH = h[0], bodyH = h[1];
         int left = floats ? 0 : l, right = floats ? 0 : r, bottom = floats ? 0 : b;
         size(strip, Math.round(stripH));
         size(boxRow, Math.round(stripH));

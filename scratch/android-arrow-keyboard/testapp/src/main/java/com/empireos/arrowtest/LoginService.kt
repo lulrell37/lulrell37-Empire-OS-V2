@@ -12,7 +12,7 @@ import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.autofill.inline.v1.InlineSuggestionUi
 
-/** Stands in for Samsung Pass: a password app with two saved logins, offered the way Android asks every one of them to. */
+/** Stands in for Samsung Pass: a password app with a few saved logins, offered the way Android asks every one of them to. */
 class LoginService : AutofillService() {
     override fun onFillRequest(q: FillRequest, cancel: CancellationSignal, back: FillCallback) {
         val at = mutableMapOf<String, AutofillId>()
@@ -24,7 +24,7 @@ class LoginService : AutofillService() {
         val name = at[View.AUTOFILL_HINT_USERNAME]; val pass = at[View.AUTOFILL_HINT_PASSWORD]
         if (name == null || pass == null) return back.onSuccess(null)
         val r = FillResponse.Builder()
-        for ((i, who) in listOf("demo.user", "second.user").withIndex()) {
+        for ((i, who) in listOf("demo.user", "second.user", "third.user", "fourth.user", "fifth.user").withIndex()) {
             val menu = RemoteViews(packageName, android.R.layout.simple_list_item_1).apply { setTextViewText(android.R.id.text1, who) }
             val d = Dataset.Builder()
             val specs = if (Build.VERSION.SDK_INT >= 30) q.inlineSuggestionsRequest?.inlinePresentationSpecs else null

@@ -49,8 +49,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Runnable boxEnter;
     /** The field tells keyboards where its cursor is (games and terminals often don't). */
     private boolean cursorKnown;
-    /** Goes up with every other text box he moves to: a late answer (a word being read) never lands in the wrong one. */
-    private int boxNumber;
+    /** Counts text boxes, times the app started typing anew, and what this keyboard put in: see Mark. */
+    private int boxNumber, starts, puts, lastType, lastField;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -86,7 +86,11 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
         cursorKnown = info.initialSelStart >= 0;
-        if (!restarting) boxNumber++;
+        // A web page or Compose screen says "the same box again" for every box on it; another kind of box is another box.
+        if (!restarting || info.inputType != lastType || info.fieldId != lastField) boxNumber++;
+        starts++;
+        lastType = info.inputType;
+        lastField = info.fieldId;
         // Saved logins for the new box can arrive before its keyboard is on screen, so the last box's go now, not then.
         if (!restarting && board != null && tool == null) board.setTop(null);
     }
@@ -163,7 +167,20 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     Board board() { return board; }
 
-    int boxNumber() { return boxNumber; }
+    /**
+     * Where his cursor was when something slow began (a word being read, a last translation). still() says whether the answer
+     * may go in now: never in a password box, never in another box. An app that starts typing anew without this keyboard having
+     * put anything in has most likely moved to another box of the same kind on the same page.
+     */
+    static final class Mark { int box, starts, puts; }
+
+    Mark mark() {
+        Mark m = new Mark();
+        m.box = boxNumber; m.starts = starts; m.puts = puts;
+        return m;
+    }
+
+    boolean still(Mark m) { return !secretField() && m.box == boxNumber && (m.starts == starts || m.puts != puts); }
 
     boolean isOpen(Tool t) { return tool == t; }
 
@@ -315,6 +332,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** Types into his text box, whatever box of the keyboard's own is open. */
     void put(String text) {
         InputConnection ic = getCurrentInputConnection();
+        puts++;
         if (ic != null) ic.commitText(text, 1);
         updateCaps();
     }
@@ -335,6 +353,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null) return false;
         if (!old.isEmpty() && !before(old.length()).equals(old)) return false;
         int same = same(old, next);
+        puts++;
         ic.beginBatchEdit();
         if (old.length() > same) ic.deleteSurroundingText(old.length() - same, 0);
         if (next.length() > same) ic.commitText(next.substring(same), 1);
@@ -371,11 +390,14 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         AiPanel.Source now = source();
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || now == null || now.selected != s.selected || !now.text.equals(s.text)) return false;
-        ic.beginBatchEdit();
-        boolean ok = s.selected || ic.setSelection(0, s.text.length());
-        if (ok) ic.commitText(edges(s.text, next), 1);
-        ic.endBatchEdit();
-        return ok;
+        if (!s.selected) {
+            // Some editors only know the paragraph he is in: make sure that what got selected is the text that was rewritten.
+            if (!ic.setSelection(0, s.text.length())) return false;
+            CharSequence got = frozen() ? null : ic.getSelectedText(0);
+            if (got == null || !s.text.contentEquals(got)) return false;
+        }
+        ic.commitText(edges(s.text, next), 1);
+        return true;
     }
 
     /** The spaces and empty lines around what he selected stay as they were. */
@@ -406,12 +428,16 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         InputConnection ic = getCurrentInputConnection();
         close();
         if (ic != null) ic.performContextMenuAction(android.R.id.autofill);
+        // Web pages and some apps don't listen to that; there, touching the box is what brings the logins.
+        if (Build.VERSION.SDK_INT >= 30) board.postDelayed(() -> {
+            if (tool == null && board.showsTools()) say("No logins came back. Tap the sign-in box itself, they show up here.");
+        }, 2500);
     }
 
     // ---- saved logins in the top row (Android 11 and up) ----
 
     @Override public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(Bundle extras) {
-        return Build.VERSION.SDK_INT >= 30 ? Logins.request(this) : null;
+        return Build.VERSION.SDK_INT >= 30 ? Logins.request(this, Board.stripHeight(this, prefs)) : null;
     }
 
     @Override public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse r) {

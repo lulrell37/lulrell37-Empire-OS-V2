@@ -25,8 +25,17 @@ final class TranslateBar {
     private String put = "";
     /** What stood before it. */
     private String before = "";
-    private int turn;
-    private boolean waiting, endAfter;
+    private int turn, opened;
+    /** The bar holds something newer than his text box. */
+    private boolean waiting;
+    /** Finished pieces whose last translation is still on its way in, in order. */
+    private final java.util.ArrayDeque<Piece> last = new java.util.ArrayDeque<>();
+
+    private static final class Piece {
+        final String from, to, text;
+        final ArrowKeyboardService.Mark at;
+        Piece(String from, String to, String text, ArrowKeyboardService.Mark at) { this.from = from; this.to = to; this.text = text; this.at = at; }
+    }
 
     TranslateBar(ArrowKeyboardService k, Context c, Prefs prefs, Translate engine) { this.k = k; this.c = c; this.prefs = prefs; this.engine = engine; }
 
@@ -34,7 +43,9 @@ final class TranslateBar {
     private String to() { return prefs.get(Prefs.TO, "es"); }
 
     void open() {
-        end();
+        finish();
+        int mine = ++opened;
+        box = null;
         TextView google = Ui.text(c, "by Google", 11, Ui.MUTED);
         google.setPadding(Ui.px(c, 4), 0, Ui.px(c, 10), 0);
         k.board().setTop(Ui.row(c, Ui.size(Ui.icon(c, R.drawable.ic_close, "Close translate", v -> k.close()), 44, -1),
@@ -43,7 +54,7 @@ final class TranslateBar {
                 Ui.grow(language("To", to(), code -> choose(from().equals(code) ? to() : from(), code)), false), google));
         k.board().setPanel(null);
         k.box(null, note("One moment…"));
-        engine.missing(from(), to(), need -> { if (k.isOpen(Tool.TRANSLATE)) { if (need.isEmpty()) ready(); else ask(need, null); } });
+        engine.missing(from(), to(), need -> { if (mine == opened) { if (need.isEmpty()) ready(); else ask(need, null); } });
     }
 
     private void choose(String from, String to) {
@@ -68,13 +79,14 @@ final class TranslateBar {
     }
 
     private void ask(List<String> need, String wrong) {
+        int mine = opened;
         List<String> names = new ArrayList<>();
         for (String l : need) names.add(Lang.name(l));
         String all = String.join(" and ", names);
         k.box(null, Ui.margin(Ui.button(c, wrong == null ? "Download " + all + ", about " + 30 * need.size() + " MB, once" : "It didn't download. Try again", true, v -> {
             k.box(null, note("Downloading " + all + "…"));
             engine.download(need, bad -> {
-                if (!k.isOpen(Tool.TRANSLATE)) return;
+                if (mine != opened) return;
                 if (bad == null) ready(); else { k.say("The download didn't work: " + bad); ask(need, bad); }
             });
         }), 2));
@@ -87,48 +99,84 @@ final class TranslateBar {
 
     private void translate() {
         if (box == null) return;
-        if (k.frozen()) { later.postDelayed(go, 1000); return; }        // his app hangs: when it is back
+        if (!last.isEmpty() || k.frozen()) { later.postDelayed(go, k.frozen() ? 1000 : 100); return; }     // his app hangs: when it is back
         int mine = ++turn;
         String text = box.getText().toString();
-        engine.translate(from(), to(), text, (said, wrong) -> {
-            String out = said;
+        engine.translate(from(), to(), text, (out, wrong) -> {
             if (mine != turn) return;
-            waiting = false;
-            if (out == null) { k.say("Couldn't translate: " + wrong); endAfter = false; return; }
-            // Gone from where it was put: he moved on, or the app changed it. What is there stays.
-            if (put.isEmpty()) before = k.before(20);
-            out = Handwriting.joined(before, out);
-            if (!out.equals(put)) { if (k.swap(put, out)) put = out; else { end(); return; } }
-            if (endAfter) end();
+            waiting = box != null && !box.getText().toString().equals(text);       // he typed on meanwhile
+            if (out == null) k.say("Couldn't translate: " + wrong);
+            else if (!into(out)) drop();
         });
+    }
+
+    /** Puts it where the last version of it stands. False: that is gone, he moved on or the app changed it. What is there stays. */
+    private boolean into(String out) {
+        if (put.isEmpty()) before = k.before(20);
+        out = Handwriting.joined(before, out);
+        if (!out.equals(put) && !k.swap(put, out)) return false;
+        put = out;
+        return true;
     }
 
     /** Enter with something in the bar finishes that piece; with nothing in it, it is his text box's own Enter. */
     boolean enter() {
         if (box == null || box.length() == 0 && put.isEmpty()) return false;
-        if (waiting) endAfter = true; else end();
+        finish();
         return true;
     }
 
     /** The cursor moved. Not right behind the translation any more means he is done with that piece. */
     void moved() {
         if (put.isEmpty() || k.frozen()) return;
-        String b = k.before(put.length());
-        if (!b.equals(put)) end();
+        if (!k.before(put.length()).equals(put)) drop();
     }
 
-    /** What is in his text box stays there; the bar is clean for the next piece. */
-    void end() {
+    /** This piece is done. Words typed a moment ago still get in, also when the bar closes or the language changes; the bar is clean at once. */
+    private void finish() {
+        later.removeCallbacks(go);
+        if (box != null && waiting) {
+            turn++;
+            last.add(new Piece(from(), to(), box.getText().toString(), k.mark()));
+            if (last.size() == 1) next();
+        } else if (last.isEmpty()) {
+            turn++;
+            put = "";
+        }
+        waiting = false;
+        clean();
+    }
+
+    private void next() {
+        Piece p = last.peek();
+        if (p == null) return;
+        engine.translate(p.from, p.to, p.text, (out, wrong) -> {
+            if (last.peek() != p) return;                   // dropped
+            if (out != null && k.still(p.at)) into(out);
+            put = "";
+            last.remove();
+            next();
+        });
+    }
+
+    /** What is in his text box stays there, and nothing on its way goes in. */
+    private void drop() {
         turn++;
         later.removeCallbacks(go);
-        waiting = endAfter = false;
+        waiting = false;
+        last.clear();
         put = "";
+        clean();
+    }
+
+    private void clean() {
         if (box != null) box.empty();
         k.updateCaps();
     }
 
     void close() {
-        end();
+        opened++;
+        finish();
         box = null;
     }
 }

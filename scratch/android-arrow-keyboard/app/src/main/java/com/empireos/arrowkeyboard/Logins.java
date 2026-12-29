@@ -38,8 +38,8 @@ final class Logins {
     private Logins() {}
 
     @TargetApi(30)
-    static InlineSuggestionsRequest request(Context c) {
-        int h = Ui.px(c, 36), pad = Ui.px(c, 12);
+    static InlineSuggestionsRequest request(Context c, int row) {
+        int h = Math.min(Ui.px(c, 36), row - Ui.px(c, 6)), pad = Ui.px(c, 12);
         Icon chip = Icon.createWithResource(c, R.drawable.chip).setTint(Ui.KEY);
         UiVersions.StylesBuilder styles = UiVersions.newStylesBuilder();
         styles.addStyle(InlineSuggestionUi.newStyleBuilder()
@@ -63,18 +63,21 @@ final class Logins {
         // Android draws each chip on a surface of its own, over everything: cut off what is scrolled out of the row.
         Runnable cut = () -> {
             for (int i = 0; i < in.getChildCount(); i++) {
-                View v = in.getChildAt(i);
-                int left = s.getScrollX() - v.getLeft(), right = left + s.getWidth();
+                ViewGroup place = (ViewGroup) in.getChildAt(i);
+                View v = place.getChildAt(0);
+                if (v == null) continue;
+                int left = s.getScrollX() - place.getLeft() - v.getLeft(), right = left + s.getWidth();
                 v.setClipBounds(new Rect(Math.max(0, left), 0, Math.max(0, Math.min(v.getWidth(), right)), v.getHeight()));
             }
         };
         s.setOnScrollChangeListener((v, x, y, ox, oy) -> cut.run());
         in.addOnLayoutChangeListener((v, a, b, d, e, f, g, h, i) -> cut.run());
         for (InlineSuggestion x : all) {
-            LinearLayout place = Ui.margin(Ui.row(c), 3);         // each keeps its place, whichever is drawn first
+            LinearLayout place = Ui.row(c);
+            place.setPadding(Ui.px(c, 3), 0, Ui.px(c, 3), 0);         // each keeps its place, whichever is drawn first
             in.addView(place);
             x.inflate(c, new Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), c.getMainExecutor(),
-                    v -> { if (v != null) { place.addView(v); place.setContentDescription("Saved login"); } });
+                    v -> { if (v != null) { place.addView(v); v.addOnLayoutChangeListener((w, a, b, d, e, f, g, h, i) -> cut.run()); place.setContentDescription("Saved login"); } });
         }
         return Ui.row(c, Ui.size(Ui.icon(c, R.drawable.ic_tools, "Show tools", v -> tools.run()), 44, -1), Ui.grow(s, false));
     }

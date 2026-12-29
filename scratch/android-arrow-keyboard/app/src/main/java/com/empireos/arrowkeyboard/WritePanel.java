@@ -18,7 +18,8 @@ final class WritePanel {
     private Handwriting.Sheet sheet;
     /** What this panel typed last and is still right before the cursor: what another reading takes the place of. */
     private String last = "";
-    private int reading;
+    private int reading, opened;
+    private boolean closed;
     /** Space or Enter tapped while a word was still being read: it goes in after the word, not before it. */
     private Runnable next;
 
@@ -27,16 +28,21 @@ final class WritePanel {
     private String language() { return prefs.get(Prefs.WRITE, "en-US"); }
 
     void open() {
+        int mine = ++opened;
         k.board().setPanel(Panel.with(Panel.note(c, "One moment…"), Panel.bottom(k, c)));
-        ink.ready(language(), yes -> { if (k.isOpen(Tool.WRITE)) { if (yes) show(); else ask(null); } });
+        ink.ready(language(), yes -> { if (here(mine)) { if (yes) show(); else ask(null); } });
     }
 
+    /** Not closed, and no other language picked, since a slow answer was asked for. */
+    private boolean here(int mine) { return !closed && mine == opened; }
+
     private void ask(String wrong) {
+        int mine = opened;
         k.board().setPanel(Panel.with(Ui.scroll(c, Ui.column(c, Panel.note(c, (wrong == null ? "" : "The download didn't work: " + wrong + ". ")
                         + "Handwriting is read on your phone, not on the internet. It needs one download first."),
                 Ui.margin(Ui.size(Ui.button(c, "Download " + Lang.name(language()) + ", about 20 MB", true, v -> {
                     k.board().setPanel(Panel.with(Panel.note(c, "Downloading " + Lang.name(language()) + "…"), bottom()));
-                    ink.download(language(), bad -> { if (k.isOpen(Tool.WRITE)) { if (bad == null) show(); else ask(bad); } });
+                    ink.download(language(), bad -> { if (here(mine)) { if (bad == null) show(); else ask(bad); } });
                 }), -1, 44), 8))), bottom()));
     }
 
@@ -84,18 +90,21 @@ final class WritePanel {
     }
 
     /** The panel closes with a word still on the sheet: it is typed all the same. */
-    void close() { read(); }
+    void close() {
+        closed = true;
+        read();
+    }
 
     private void read() {
         if (sheet == null || sheet.empty()) return;
         int w = sheet.getWidth(), h = sheet.getHeight();
-        int box = k.boxNumber();
+        ArrowKeyboardService.Mark at = k.mark();
         reading++;
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
             reading--;
-            if (box != k.boxNumber()) return;           // another text box by now
-            if (all.isEmpty()) hint("Couldn't read that. Try again");
-            else {
+            if (!k.still(at)) { next = null; return; }              // another text box by now
+            if (all.isEmpty() && !closed) hint("Couldn't read that. Try again");
+            else if (!all.isEmpty()) {
                 last = Handwriting.joined(k.before(20), all.get(0));
                 k.put(last);
                 offer(all);
