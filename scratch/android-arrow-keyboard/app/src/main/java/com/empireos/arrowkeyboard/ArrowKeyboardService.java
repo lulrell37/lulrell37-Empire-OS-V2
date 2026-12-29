@@ -1,13 +1,29 @@
 package com.empireos.arrowkeyboard;
 
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
+import android.view.inputmethod.InlineSuggestionsRequest;
+import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputContentInfo;
 import android.view.inputmethod.InputMethodManager;
 
 import java.io.FileDescriptor;
@@ -16,11 +32,50 @@ import java.io.PrintWriter;
 /** The keyboard itself: Android binds to this and it types into whatever field is focused, in any app. */
 public class ArrowKeyboardService extends InputMethodService implements KeyboardView.Listener {
     private KeyboardView view;
+    private Board board;
+    private Prefs prefs;
+    private Clips clips;
+    private Context look;
+    private TranslateBar translate;
+    private AiPanel aiPanel;
+    private WritePanel write;
+    private final Ai ai = new Ai();
+    private Translate translator;
+    private Handwriting ink;
+    private PenWriting pen;
+    /** The tool he has open, if any, and the text box inside the keyboard it is using. */
+    private Tool tool;
+    private Box box;
+    private Runnable boxEnter;
     /** The field tells keyboards where its cursor is (games and terminals often don't). */
     private boolean cursorKnown;
 
+    @Override public void onCreate() {
+        super.onCreate();
+        prefs = new Prefs(this);
+        clips = Clips.get(this);
+        clips.changed = () -> { if (tool == Tool.CLIPBOARD && board != null) board.setPanel(Panel.clipboard(this, look, clips, prefs)); };
+        new Thread(() -> EmojiPanel.all(this), "emoji").start();
+        if (Build.VERSION.SDK_INT >= 33) pen = new PenWriting(this, prefs, this::ink);
+    }
+
+    @Override public void onDestroy() {
+        ai.stop();
+        clips.changed = null;
+        if (translator != null) translator.close();
+        if (ink != null) ink.close();
+        super.onDestroy();
+    }
+
+    /** Also called when the phone turns: what was open in the old one is finished first. */
     @Override public View onCreateInputView() {
-        return view = new KeyboardView(this, this);
+        closeTool();
+        look = new ContextThemeWrapper(this, R.style.Setup);
+        view = new KeyboardView(this, this);
+        board = new Board(look, prefs, view, this::open, () -> style(Prefs.STANDARD));
+        aiPanel = new AiPanel(this, look, prefs, ai);
+        settingsChanged();
+        return board;
     }
 
     /** Sideways, keep the real field on screen: Android's full-screen copy of it would get the arrows instead. */
@@ -33,14 +88,31 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
-        if (getWindow() != null && getWindow().getWindow() != null) getWindow().getWindow().setNavigationBarColor(0xFF000000);
-        view.show(Field.page(info.inputType), Field.kind(info.inputType), enterIcon(info), Field.secret(info.inputType), !restarting);
+        bars();
+        // Another text box: whatever tool was open belonged to the last one. The same box again (many apps do that after a message) keeps it.
+        if (!restarting || tool != null && !allowed(tool)) closeTool();
+        if (!restarting) { board.setTop(null); board.hideMessage(); }
+        keysFor(info, !restarting);
+        clips.onPrimaryClipChanged();
         updateCaps();
+    }
+
+    /** The keys the text box asks for; plain letters while a text box of the keyboard's own is open. */
+    private void keysFor(EditorInfo info, boolean fresh) {
+        if (info == null) return;
+        if (box != null) view.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_done, false, fresh);
+        else view.show(Field.page(info.inputType), Field.kind(info.inputType), enterIcon(info), Field.secret(info.inputType), fresh);
+    }
+
+    private void bars() {
+        if (getWindow() != null && getWindow().getWindow() != null)
+            getWindow().getWindow().setNavigationBarColor(board != null && board.floating() ? 0 : 0xFF000000);
     }
 
     @Override public void onFinishInputView(boolean finishing) {
         super.onFinishInputView(finishing);
         if (view != null) view.stopTimers();
+        closeTool();
     }
 
     @Override public void onWindowHidden() {
@@ -51,12 +123,312 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int start, int end, int compStart, int compEnd) {
         super.onUpdateSelection(oldStart, oldEnd, start, end, compStart, compEnd);
         cursorKnown = start >= 0;
+        if (tool == Tool.TRANSLATE && translate != null) translate.moved();
         updateCaps();
+    }
+
+    /** Floating: the app keeps its whole screen, and touches beside the keyboard are the app's. */
+    @Override public void onComputeInsets(Insets out) {
+        super.onComputeInsets(out);
+        if (board == null || !board.floating() || !isInputViewShown() || getWindow() == null || getWindow().getWindow() == null) return;
+        int[] at = new int[2];
+        board.getLocationInWindow(at);
+        out.contentTopInsets = out.visibleTopInsets = getWindow().getWindow().getDecorView().getHeight();
+        out.touchableInsets = Insets.TOUCHABLE_INSETS_REGION;
+        Rect r = new Rect();
+        board.place(r);
+        r.offset(at[0], at[1]);
+        out.touchableRegion.set(r);
+    }
+
+    /** Back closes the open tool first, then the keyboard. */
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        return code == KeyEvent.KEYCODE_BACK && tool != null && isInputViewShown() || super.onKeyDown(code, e);
+    }
+
+    @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_BACK && tool != null && isInputViewShown()) {
+            close();
+            return true;
+        }
+        return super.onKeyUp(code, e);
+    }
+
+    // ---- the tools ----
+
+    Board board() { return board; }
+
+    boolean isOpen(Tool t) { return tool == t; }
+
+    void say(String s) { if (board != null) board.say(s); }
+
+    private boolean secretField() {
+        EditorInfo i = getCurrentInputEditorInfo();
+        return i != null && Field.secret(i.inputType);
+    }
+
+    private boolean allowed(Tool t) { return why(t) == null; }
+
+    /** Why a tool stays shut here, or null. */
+    private String why(Tool t) {
+        if (t != Tool.EMOJI && t != Tool.STYLE && t != Tool.TRANSLATE && t != Tool.WRITE && Prefs.locked(this)) return "Unlock the phone first.";
+        if ((t == Tool.TRANSLATE || t == Tool.WRITE) && !Prefs.unlockedOnce(this)) return "Unlock the phone first.";
+        if ((t == Tool.AI || t == Tool.TRANSLATE || t == Tool.WRITE) && secretField()) return "Not in a password box.";
+        return null;
+    }
+
+    /** A tap on the tool row. The open one again = back to the keys. */
+    void open(Tool t) {
+        if (t == tool) { close(); return; }
+        String no = why(t);
+        if (no != null) { say(no); return; }
+        close();
+        tool = t;
+        board.light(t);
+        switch (t) {
+            case AI: board.setPanel(aiPanel.menu()); break;
+            case EMOJI: board.setPanel(new EmojiPanel(this, look, prefs).view(board.keys.getWidth())); break;
+            case TRANSLATE:
+                if (translator == null) translator = new Translate(this);
+                translate = new TranslateBar(this, look, prefs, translator);
+                translate.open();
+                break;
+            case CLIPBOARD:
+                clips.onPrimaryClipChanged();
+                board.setPanel(Panel.clipboard(this, look, clips, prefs));
+                break;
+            case STYLE: board.setPanel(Panel.style(this, look, prefs)); break;
+            case WRITE:
+                write = new WritePanel(this, look, prefs, ink());
+                write.open();
+                break;
+            case PASS: board.setPanel(Panel.logins(this, look)); break;
+            case SETTINGS: board.setPanel(Panel.settings(this, look, prefs)); break;
+        }
+    }
+
+    private Handwriting ink() {
+        if (ink == null) ink = new Handwriting(this);
+        return ink;
+    }
+
+    /** Back to the keys. */
+    void close() {
+        closeTool();
+        if (board != null) keysFor(getCurrentInputEditorInfo(), false);
+        updateCaps();
+    }
+
+    private void closeTool() {
+        if (tool == null) return;
+        tool = null;
+        ai.stop();
+        if (translate != null) translate.close();
+        translate = null;
+        if (write != null && Build.VERSION.SDK_INT >= 33) pen.check();
+        write = null;
+        box = null;
+        boxEnter = null;
+        if (board == null) return;
+        board.setBox(null);
+        board.setPanel(null);
+        board.setTop(null);
+        board.light(null);
+    }
+
+    void showTools() { board.setTop(null); }
+
+    /** Opens (or with a null box closes) the text box inside the keyboard; `row` is what its line shows. */
+    void box(Box b, View row) {
+        box = b;
+        boxEnter = null;
+        board.setPanel(null);
+        board.setBox(row);
+        keysFor(getCurrentInputEditorInfo(), true);
+        updateCaps();
+    }
+
+    void style(int s) {
+        prefs.set(Prefs.STYLE, s);
+        close();
+        bars();
+        board.requestLayout();
+    }
+
+    void settingsChanged() {
+        view.vibrate = prefs.on(Prefs.VIBRATE, true);
+        view.sound = prefs.on(Prefs.SOUND, false);
+        view.bubble = prefs.on(Prefs.BUBBLE, true);
+        board.requestLayout();
+        updateCaps();
+    }
+
+    void searchEmoji() {
+        Box b = new Box(look, "Search emoji", s -> board.setTop(EmojiPanel.strip(this, look,
+                s.trim().isEmpty() ? java.util.Arrays.asList(prefs.get(Prefs.RECENT_EMOJI, "😀 ❤️ 👍 😂 🙏 🔥 🎉").split(" ")) : EmojiPanel.all(this).find(s), this::close)));
+        box(b, Ui.margin(Ui.grow(b, false), 2));
+        boxEnter = this::close;
+        b.empty();
+        board.setTop(EmojiPanel.strip(this, look, java.util.Arrays.asList(prefs.get(Prefs.RECENT_EMOJI, "😀 ❤️ 👍 😂 🙏 🔥 🎉").split(" ")), this::close));
+    }
+
+    void emoji(String e) {
+        put(e);
+        prefs.set(Prefs.RECENT_EMOJI, Emojis.recent(prefs.get(Prefs.RECENT_EMOJI, ""), e, 40));
+    }
+
+    /** Write it for me: he says what, Enter sends it off. */
+    void compose() {
+        Box b = new Box(look, "What should it say?", s -> { });
+        Runnable go = () -> {
+            String s = b.getText().toString().trim();
+            if (s.isEmpty()) return;
+            box(null, null);
+            aiPanel.run(Ai.Job.COMPOSE, null, s);
+        };
+        box(b, Ui.row(look, Ui.margin(Ui.grow(b, false), 2), Ui.size(Ui.icon(look, R.drawable.ic_send, "Write it", v -> go.run()), 48, -1)));
+        boxEnter = go;
+    }
+
+    void setup() { leave(new Intent(this, SetupActivity.class).putExtra("ai", true)); }
+
+    /** Opens a screen outside the keyboard: the first of these the phone has. */
+    void leave(Intent... any) {
+        for (Intent i : any) try {
+            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            requestHideSelf(0);
+            return;
+        } catch (ActivityNotFoundException | SecurityException e) { /* the next one */ }
+        say("This phone doesn't have that screen.");
+    }
+
+    // ---- his text ----
+
+    /** Types into his text box, whatever box of the keyboard's own is open. */
+    void put(String text) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.commitText(text, 1);
+        updateCaps();
+    }
+
+    /** What stands before the cursor; empty when there is nothing or the app doesn't say. */
+    String before(int length) {
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence c = ic == null ? null : near(ic, true, length);
+        return c == null ? "" : c.toString();
+    }
+
+    /**
+     * Puts `next` in the place of `old`, which this keyboard typed last and which should be right before the cursor. False, and
+     * nothing touched, when it isn't: he moved the cursor, or the app changed the text.
+     */
+    boolean swap(String old, String next) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return false;
+        if (!old.isEmpty() && !before(old.length()).equals(old)) return false;
+        int same = same(old, next);
+        ic.beginBatchEdit();
+        if (old.length() > same) ic.deleteSurroundingText(old.length() - same, 0);
+        if (next.length() > same) ic.commitText(next.substring(same), 1);
+        ic.endBatchEdit();
+        return true;
+    }
+
+    /** How much of the start is the same: that part is left alone, so the text box doesn't flicker. Never cuts an emoji in two. */
+    static int same(String a, String b) {
+        int i = 0;
+        while (i < a.length() && i < b.length() && a.charAt(i) == b.charAt(i)) i++;
+        return i > 0 && Character.isHighSurrogate(a.charAt(i - 1)) ? i - 1 : i;
+    }
+
+    /** The words he selected, else everything in the text box; null when the app doesn't say. */
+    AiPanel.Source source() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || frozen()) return null;
+        long asked = SystemClock.uptimeMillis();
+        CharSequence s = ic.getSelectedText(0);
+        answered(asked);
+        if (!TextUtils.isEmpty(s)) return new AiPanel.Source(s.toString(), true);
+        if (frozen()) return null;
+        asked = SystemClock.uptimeMillis();
+        ExtractedText e = ic.getExtractedText(new ExtractedTextRequest(), 0);
+        answered(asked);
+        if (e != null && e.text != null && e.partialStartOffset < 0 && e.startOffset == 0) return new AiPanel.Source(e.text.toString(), false);
+        CharSequence a = near(ic, true, 2 * Ai.MOST), b = near(ic, false, 2 * Ai.MOST);
+        return a == null || b == null ? null : new AiPanel.Source(a.toString() + b, false);
+    }
+
+    /** Swaps the text the AI worked on for what it wrote. False, and nothing touched, when that text is not there any more. */
+    boolean replace(AiPanel.Source s, String next) {
+        AiPanel.Source now = source();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || now == null || now.selected != s.selected || !now.text.equals(s.text)) return false;
+        ic.beginBatchEdit();
+        boolean ok = s.selected || ic.setSelection(0, s.text.length());
+        if (ok) ic.commitText(next, 1);
+        ic.endBatchEdit();
+        return ok;
+    }
+
+    void copy(String s) {
+        ClipboardManager m = getSystemService(ClipboardManager.class);
+        if (m != null) m.setPrimaryClip(ClipData.newPlainText("text", s));
+    }
+
+    void paste(Clips.Clip c) {
+        if (!c.picture()) { put(c.text); return; }
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo i = getCurrentInputEditorInfo();
+        boolean takes = false;
+        if (i != null && i.contentMimeTypes != null) for (String m : i.contentMimeTypes) takes |= ClipDescription.compareMimeTypes(c.mime, m);
+        if (ic == null || !takes || !ic.commitContent(new InputContentInfo(ClipProvider.uri(getPackageName(), c.file), new ClipDescription("picture",
+                new String[]{c.mime}), null), InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) say("This text box doesn't take pictures.");
+    }
+
+    /** Asks his password app (Samsung Pass) to fill the box he is in, as Android's own long-press menu does. */
+    void fillLogin() {
+        InputConnection ic = getCurrentInputConnection();
+        close();
+        if (ic != null) ic.performContextMenuAction(android.R.id.autofill);
+    }
+
+    // ---- saved logins in the top row (Android 11 and up) ----
+
+    @Override public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(Bundle extras) {
+        return Build.VERSION.SDK_INT >= 30 ? Logins.request(this) : null;
+    }
+
+    @Override public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse r) {
+        if (Build.VERSION.SDK_INT < 30 || board == null) return false;
+        if (tool != null && tool != Tool.PASS) return true;                 // he is in the middle of something else in that row
+        board.setTop(r.getInlineSuggestions().isEmpty() ? null : Logins.row(look, r.getInlineSuggestions(), this::showTools));
+        return true;
+    }
+
+    // ---- the pen, straight on a text box (Android 13 and up) ----
+
+    @Override public void onPrepareStylusHandwriting() { if (Build.VERSION.SDK_INT >= 33 && Prefs.unlockedOnce(this)) pen.check(); }
+
+    @Override public boolean onStartStylusHandwriting() {
+        if (Build.VERSION.SDK_INT < 33 || secretField() || !Prefs.unlockedOnce(this)) return false;
+        return pen.start();
+    }
+
+    @Override public void onStylusHandwritingMotionEvent(MotionEvent e) { if (Build.VERSION.SDK_INT >= 33) pen.motion(e); }
+
+    @Override public void onFinishStylusHandwriting() {
+        if (Build.VERSION.SDK_INT >= 33) pen.finish();
+        super.onFinishStylusHandwriting();
     }
 
     // ---- keys ----
 
     @Override public void onText(String text) {
+        if (box != null) {
+            box.type(text);
+            updateCaps();
+            return;
+        }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         ic.commitText(text, 1);
@@ -67,12 +439,12 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         // The app hangs: a held key would pile up presses that all land, unseen, when it wakes up.
         if (again && frozen()) return;
         switch (code) {
-            case Key.LEFT: arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
-            case Key.UP: arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
-            case Key.RIGHT: arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
-            case Key.DOWN: arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
+            case Key.LEFT: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_LEFT); else arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
+            case Key.UP: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_UP); else arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
+            case Key.RIGHT: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_RIGHT); else arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
+            case Key.DOWN: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
-                press(KeyEvent.KEYCODE_DEL);
+                if (box != null) box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;
@@ -85,6 +457,12 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case Key.SYMBOLS2: view.setPage(Layouts.SYMBOLS2); break;
             case Key.LETTERS: view.setPage(Layouts.LETTERS); break;
         }
+    }
+
+    /** A panel's backspace. */
+    void delete(boolean again) {
+        if (write != null) write.done();
+        onKey(Key.DELETE, again);
     }
 
     /**
@@ -146,7 +524,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     // unanswered one the keyboard asks nothing for a while and just sends the keys.
     private long quietUntil;
 
-    private boolean frozen() { return SystemClock.uptimeMillis() < quietUntil; }
+    boolean frozen() { return SystemClock.uptimeMillis() < quietUntil; }
 
     private void answered(long asked) {
         long now = SystemClock.uptimeMillis();
@@ -154,6 +532,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     private void enter() {
+        if (tool == Tool.TRANSLATE && translate != null && translate.enter()) return;
+        if (boxEnter != null) { boxEnter.run(); return; }
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
@@ -170,8 +550,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void updateCaps() {
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
+        if (box != null) {
+            view.shift.auto(prefs.on(Prefs.CAPS, true) && box.wantsCapital());
+            view.invalidate();
+            return;
+        }
         if (view == null || ic == null || info == null) return;
-        boolean wants = Field.isText(info) && (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        boolean wants = prefs.on(Prefs.CAPS, true) && Field.isText(info) && (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)) != 0;
         if (wants && frozen()) return;
         long asked = SystemClock.uptimeMillis();
@@ -196,7 +581,15 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (view == null || !isInputViewShown()) { out.println("KEYBOARD HIDDEN"); return; }
         int[] at = new int[2];
         view.getLocationOnScreen(at);
-        out.println("KEYBOARD " + at[1] + " " + view.getWidth() + "x" + view.getHeight() + (view.secret() ? " SECRET" : ""));
+        Rect r = new Rect();
+        board.place(r);
+        int[] b = new int[2];
+        board.getLocationOnScreen(b);
+        r.offset(b[0], b[1]);
+        out.println("KEYBOARD " + r.top + " " + r.width() + "x" + r.height() + (view.secret() ? " SECRET" : ""));
+        out.println("CARD " + r.left + " " + r.top + " " + r.right + " " + r.bottom + "\tTOOL " + tool);
+        Board.dump(board, out);
+        if (!board.showsKeys()) return;
         for (Key k : view.keys()) out.println("KEY\t" + k.code + "\t" + k.text + "\t"
                 + Math.round(at[0] + (k.left + k.right) / 2) + "\t" + Math.round(at[1] + (k.top + k.bottom) / 2));
     }

@@ -87,10 +87,22 @@ def keys():
     return k
 
 
+ARROWS = (LEFT, UP, DOWN, RIGHT)
+
+
+def reach(k):
+    """The key's place, going to the page it is on first, as he would: arrows and symbols are behind !#1, letters behind ABC."""
+    at = keys()
+    if k not in at:
+        sh('input tap %d %d' % at[ABC if ABC in at else SYM]); time.sleep(.35)
+        at = keys()
+    return at[k]
+
+
 def tap(*ks, wait=.35):
-    """Taps each key; a page or shift key is looked up fresh, since the keys move."""
+    """Taps each key; it is looked up fresh, since the keys move from page to page."""
     for k in ks:
-        sh('input tap %d %d' % keys()[k])
+        sh('input tap %d %d' % reach(k))
         time.sleep(.05)
     time.sleep(wait)
 
@@ -98,17 +110,39 @@ def tap(*ks, wait=.35):
 slow = False
 
 
+def pages():
+    """The places of the keys on the page showing, and on the page behind !#1 or ABC."""
+    here = keys(); door = ABC if ABC in here and SYM not in here else SYM
+    if door not in here: return here, here, door
+    sh('input tap %d %d' % here[door]); time.sleep(.35)
+    there = keys(); back = ABC if door == SYM else SYM
+    sh('input tap %d %d' % there[back]); time.sleep(.35)
+    return here, there, door
+
+
+def plan(ks):
+    """Every tap for these keys, page changes included, worked out before the first one."""
+    here, there, door = pages()
+    out = []
+    for k in ks:
+        if k not in here:
+            out.append(here[door])
+            here, there, door = there, here, ABC if door == SYM else SYM
+        out.append(here[k])
+    return out
+
+
 def burst(ks):
-    """Taps quickly from one lookup (no page change in between)."""
-    at = keys()
+    """Taps quickly, one after another."""
     # Compose boxes lose arrow presses that come faster than the app draws, from a physical keyboard too (checked with
     # `input keyevent`), and an emulator draws slowly: people-speed taps there.
-    sh(('; sleep .2; ' if slow else '; ').join('input tap %d %d' % at[k] for k in ks))
+    ks = list(ks)
+    sh(('; sleep .2; ' if slow else '; ').join('input tap %d %d' % at for at in plan(ks)))
     time.sleep(.35)
 
 
 def hold(k, ms):
-    x, y = keys()[k]
+    x, y = reach(k)
     sh('input swipe %d %d %d %d %d' % (x, y, x, y, ms)); time.sleep(.4)
 
 
@@ -252,9 +286,9 @@ def fields():
     cursor('frozen app: Backspace, arrows and letters stay in order', 2, 'awy')
 
     show('frozen', 'ab', 2)
-    at = keys()
+    taps = plan([LEFT, 'x', DEL, RIGHT, 'y', LEFT, DEL, 'z'] * 2)
     sh('logcat -c -b events; input tap %d %d' % box(0)); time.sleep(1.5)      # the app now hangs for 12 seconds
-    sh('; '.join('input tap %d %d' % at[k] for k in [LEFT, 'x', DEL, RIGHT, 'y', LEFT, DEL, 'z'] * 2)); time.sleep(15)
+    sh('; '.join('input tap %d %d' % t for t in taps)); time.sleep(15)
     anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
     check('hung app: the keyboard does not hang with it', not anr and bool(keys()), anr)
     tap('q'); f = field(); check('hung app: typing goes on after it', 'q' in f['text'] and f['in'], f)
@@ -306,7 +340,7 @@ def fields():
     tap(SYM); a = ''.join(k for k in keys() if isinstance(k, str) and k != ' ')
     burst([k for k in keys() if isinstance(k, str)]); f = field()
     check('every symbol on page 1', sorted(f['text'].replace(' ', '')) == sorted(a) and len(a) > 35, f)
-    tap(SYM2); check('symbols page 2', '€' in keys()); tap('€'); tap(ABC, 'k')
+    tap(SYM2); check('symbols page 2', '€' in keys()); tap('€', ABC, 'k')
     f = field(); check('back to letters', f['text'].endswith('€k'), f)
     show('multi')
     hold('e', 700); hold('q', 700); hold('.', 700); hold('p', 700)
@@ -380,7 +414,7 @@ def box(i):
     return [tuple(map(int, m)) for m in re.findall(r'BOX\t(\d+)\t(\d+)', sh('dumpsys activity com.empireos.arrowtest/.TestActivity'))][i]
 
 
-def arrows(): return (LEFT, UP, DOWN, RIGHT)
+def arrows(): return ARROWS
 
 
 def near(name, lo, hi):

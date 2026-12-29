@@ -1,19 +1,16 @@
 package com.empireos.arrowkeyboard;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
+import android.media.AudioManager;
 import android.util.SparseArray;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.WindowInsets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +26,10 @@ final class KeyboardView extends View {
 
     private static final int BG = 0xFF000000, KEY = 0xFF231F18, KEY_SPECIAL = 0xFF14110C, KEY_ARROW = 0xFF2E2718,
             PRESSED = 0xFF5E4F35, GOLD = 0xFFE8C98A, TEXT = 0xFFF2ECDE, MUTED = 0xFFA99E88, POPUP = 0xFF3A3222;
+    /** Standard height of the keys: five 48dp rows and a small margin. */
+    static final int ROWS_DP = 248;
+    /** How far a bubble may reach over the top of the keys. */
+    private static final int ABOVE_DP = 32;
     private static final long REPEAT_START_MS = 400, REPEAT_MS = 50;
 
     /** One finger on the keyboard. */
@@ -56,7 +57,10 @@ final class KeyboardView extends View {
     private int page = Layouts.LETTERS, wantedPage = Layouts.LETTERS, field = Layouts.PLAIN, enterIcon = R.drawable.ic_enter;
     private boolean secret;
     private int insetLeft, insetRight, insetBottom;
-    private float arrowH, rowH, pad;
+    private float rowH, gap;
+    private final float pad;
+    /** His own settings (the gear in the tool row). */
+    boolean vibrate = true, sound, bubble = true;
 
     private Touch repeating, pressing;
     private final Runnable repeat = new Runnable() {
@@ -71,7 +75,7 @@ final class KeyboardView extends View {
     KeyboardView(Context context, Listener listener) {
         super(context);
         this.listener = listener;
-        setBackgroundColor(BG);
+        pad = 4 * dp;
     }
 
     /**
@@ -114,45 +118,31 @@ final class KeyboardView extends View {
 
     // ---- size ----
 
-    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        int l, r, b;
-        if (Build.VERSION.SDK_INT >= 30) {
-            Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            l = i.left; r = i.right; b = i.bottom;
-        } else {
-            l = insets.getSystemWindowInsetLeft();
-            r = insets.getSystemWindowInsetRight();
-            b = insets.getSystemWindowInsetBottom();
-        }
-        if (l != insetLeft || r != insetRight || b != insetBottom) {
-            insetLeft = l; insetRight = r; insetBottom = b;
-            requestLayout();
-            if (getWidth() > 0) rebuild();
-        }
-        return insets;
+    /** Room the phone's own bars take. The keys keep clear of it, but a tap there still goes to the nearest key. */
+    void insets(int left, int right, int bottom) {
+        if (left == insetLeft && right == insetRight && bottom == insetBottom) return;
+        insetLeft = left; insetRight = right; insetBottom = bottom;
+        rebuild();
+    }
+
+    /** The empty middle of the split keyboard; 0 = not split. */
+    void split(float gap) {
+        if (gap == this.gap) return;
+        this.gap = gap;
+        rebuild();
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        Configuration c = getResources().getConfiguration();
-        arrowH = 44 * dp;
-        rowH = 48 * dp;
-        pad = 4 * dp;
-        // Sideways there is little height: never cover more than about half of the screen.
-        float most = Math.max(170 * dp, c.screenHeightDp * dp * 0.52f), full = Layouts.height(pad, arrowH, rowH);
-        if (full > most) {
-            float s = (most - 2 * pad) / (full - 2 * pad);
-            arrowH *= s;
-            rowH *= s;
-        }
-        setMeasuredDimension(MeasureSpec.getSize(widthSpec),
-                Math.round(Layouts.height(pad, arrowH, rowH)) + insetBottom);
+        int h = Math.round(ROWS_DP * dp) + insetBottom;
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(heightSpec) : h);
         rebuild();
     }
 
     private void rebuild() {
-        float width = getMeasuredWidth() - insetLeft - insetRight;
-        if (width <= 0) return;
-        keys = Layouts.build(page, field, width, pad, arrowH, rowH);
+        float width = getMeasuredWidth() - insetLeft - insetRight, height = getMeasuredHeight() - insetBottom;
+        if (width <= 0 || height <= 0) return;
+        rowH = (height - 2 * pad) / Layouts.ROWS;
+        keys = Layouts.build(page, field, width, height, pad, gap);
         for (Key k : keys) { k.left += insetLeft; k.right += insetLeft; }
         invalidate();
     }
@@ -202,7 +192,8 @@ final class KeyboardView extends View {
         t.key = Layouts.at(keys, x, y);
         if (t.key == null) return;
         touches.put(id, t);
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (sound) click(t.key);
 
         if (t.key.code == Key.SHIFT) {
             shift.down();
@@ -222,6 +213,12 @@ final class KeyboardView extends View {
                 postDelayed(longPress, longPressMs);
             }
         }
+    }
+
+    private void click(Key k) {
+        AudioManager a = getContext().getSystemService(AudioManager.class);
+        if (a != null) a.playSoundEffect(k.code == Key.DELETE ? AudioManager.FX_KEYPRESS_DELETE : k.code == Key.ENTER
+                ? AudioManager.FX_KEYPRESS_RETURN : k.text.equals(" ") ? AudioManager.FX_KEYPRESS_SPACEBAR : AudioManager.FX_KEYPRESS_STANDARD);
     }
 
     private void move(Touch t, float x, float y) {
@@ -308,7 +305,7 @@ final class KeyboardView extends View {
         }
         t.popup = more;
         pick(t);
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (vibrate) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         invalidate();
     }
 
@@ -324,7 +321,7 @@ final class KeyboardView extends View {
         for (int i = 0; i < touches.size(); i++) {
             Touch t = touches.valueAt(i);
             if (t.popup != null) drawPopup(c, t);
-            else if (!t.done && !secret && t.key.code == Key.TEXT && !t.key.text.equals(" ")) drawPreview(c, t);
+            else if (!t.done && !secret && bubble && t.key.code == Key.TEXT && !t.key.text.equals(" ")) drawPreview(c, t);
         }
     }
 
@@ -382,17 +379,17 @@ final class KeyboardView extends View {
         c.drawText(s, cx, cy - (paint.ascent() + paint.descent()) / 2, paint);
     }
 
-    /** The bubble above a pressed key, kept inside the keyboard. */
+    /** The bubble above a pressed key. On the top row it hangs over the tool row (Board lets it draw there). */
     private void drawPreview(Canvas c, Touch t) {
         Key k = t.key;
-        float h = Math.min(52 * dp, rowH * 1.1f), top = Math.max(0, k.top - h);
+        float h = Math.min(52 * dp, rowH * 1.1f), top = k.top - Math.min(h, k.top + ABOVE_DP * dp);
         paint.setColor(POPUP);
         c.drawRoundRect(k.left, top, k.right, top + h, 8 * dp, 8 * dp, paint);
         text(c, cased(k, t.upper), (k.left + k.right) / 2, top + h / 2, h * 0.55f, TEXT);
     }
 
     private void drawPopup(Canvas c, Touch t) {
-        float h = Math.min(52 * dp, rowH * 1.1f), top = Math.max(0, t.key.top - h);
+        float h = Math.min(52 * dp, rowH * 1.1f), top = t.key.top - Math.min(h, t.key.top + ABOVE_DP * dp);
         paint.setColor(POPUP);
         c.drawRoundRect(t.popupLeft, top, t.popupLeft + t.cell * t.popup.length, top + h, 8 * dp, 8 * dp, paint);
         for (int i = 0; i < t.popup.length; i++) {

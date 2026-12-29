@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions on purpose: without INTERNET nothing typed can ever leave the phone. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Internet is for two things: the AI tools (text goes out only when he taps one) and downloading a language once. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <package android:name="com.samsung.android.samsungpass" />
+        <package android:name="com.samsung.android.spay" />
+        <!-- To show the name of the password app in use. -->
+        <intent><action android:name="android.service.autofill.AutofillService" /></intent>
+    </queries>
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
         android:theme="@style/Setup">
-        <!-- directBootAware: usable at the first unlock after a restart (it stores nothing, so nothing is locked away). -->
+        <!-- directBootAware: usable at the first unlock after a restart (the clipboard and the AI key stay locked away until then). -->
         <service
             android:name=".ArrowKeyboardService"
             android:directBootAware="true"
@@ -15,6 +23,11 @@
             <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method" />
         </service>
+        <provider
+            android:name=".ClipProvider"
+            android:authorities="${applicationId}.clips"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name=".SetupActivity"
             android:exported="true"

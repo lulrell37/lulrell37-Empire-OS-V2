@@ -9,21 +9,22 @@ final class Layouts {
     /** Field kinds that change the key left of the space bar. */
     static final int PLAIN = 0, EMAIL = 1, URL = 2;
 
-    /** Rows under the arrow row; every page has the same number, so the keyboard never changes height. */
+    /** Rows of the letters page. The number and symbol pages fit their arrow row into the same height. */
     static final int ROWS = 5;
 
     private Layouts() {}
 
-    static List<Key> build(int page, int field, float width, float pad, float arrowH, float rowH) {
+    /** `gap` = the empty middle of the split keyboard, 0 for none. The number and phone pads never split. */
+    static List<Key> build(int page, int field, float width, float height, float pad, float gap) {
         List<List<Key>> rows = new ArrayList<>();
-        rows.add(row(new Key(Key.LEFT, "Left", 1), new Key(Key.UP, "Up", 1),
-                new Key(Key.DOWN, "Down", 1), new Key(Key.RIGHT, "Right", 1)));
+        int units = page >= NUMBER ? 4 : 10;
         switch (page) {
             case NUMBER:
                 rows.add(pad("1", "2", "3", null));
                 rows.add(pad("4", "5", "6", "-"));
                 rows.add(pad("7", "8", "9", "."));
                 rows.add(pad(",", "0", ":", "/"));
+                rows.add(arrows(units));
                 rows.add(padBottom());
                 break;
             case PHONE:
@@ -31,6 +32,7 @@ final class Layouts {
                 rows.add(pad("4", "5", "6", "+"));
                 rows.add(pad("7", "8", "9", "-"));
                 rows.add(pad("*", "0", "#", "."));
+                rows.add(arrows(units));
                 rows.add(padBottom());
                 break;
             case SYMBOLS:
@@ -38,6 +40,7 @@ final class Layouts {
                 rows.add(chars("+×÷=/_<>[]"));
                 rows.add(chars("!@#$%^&*()"));
                 rows.add(shiftRow(new Key(Key.SYMBOLS2, "1/2", 1.5f), "-'\":;,?"));
+                rows.add(arrows(units));
                 rows.add(bottom(Key.LETTERS, "ABC", field));
                 break;
             case SYMBOLS2:
@@ -45,6 +48,7 @@ final class Layouts {
                 rows.add(chars("`~\\|{}€£¥¢"));
                 rows.add(chars("°•©®™✓§¶…—"));
                 rows.add(shiftRow(new Key(Key.SYMBOLS, "2/2", 1.5f), "¡¿«»±≠≈"));
+                rows.add(arrows(units));
                 rows.add(bottom(Key.LETTERS, "ABC", field));
                 break;
             default:
@@ -60,17 +64,25 @@ final class Layouts {
                 rows.add(bottom(Key.SYMBOLS, "!#1", field));
         }
         List<Key> all = new ArrayList<>();
-        float y = pad;
-        for (int i = 0; i < rows.size(); i++) {
-            float h = i == 0 ? arrowH : rowH;
-            place(rows.get(i), i == 0 || page >= NUMBER ? 4 : 10, width, y, h);
-            all.addAll(rows.get(i));
+        float y = pad, h = (height - 2 * pad) / rows.size();
+        for (List<Key> row : rows) {
+            if (gap > 0 && units == 10) halves(row, width, gap);
+            else place(row, units, width);
+            for (Key k : row) {
+                k.top = y;
+                k.bottom = y + h;
+            }
+            all.addAll(row);
             y += h;
         }
         return all;
     }
 
-    static float height(float pad, float arrowH, float rowH) { return pad * 2 + arrowH + rowH * ROWS; }
+    /** The arrow keys: only on the number and symbol pages, right over the space bar. */
+    private static List<Key> arrows(int units) {
+        float w = units / 4f;
+        return row(new Key(Key.LEFT, "Left", w), new Key(Key.UP, "Up", w), new Key(Key.DOWN, "Down", w), new Key(Key.RIGHT, "Right", w));
+    }
 
     /** The key a touch belongs to: gaps and margins go to the nearest key, so no tap is lost. */
     static Key at(List<Key> keys, float x, float y) {
@@ -83,15 +95,33 @@ final class Layouts {
         return best;
     }
 
-    private static void place(List<Key> row, float units, float width, float y, float h) {
+    private static void place(List<Key> row, float units, float width) {
         float used = 0;
         for (Key k : row) used += k.weight;
         float unit = width / units, x = (units - used) / 2 * unit;
         for (Key k : row) {
             k.left = x;
             k.right = x += k.weight * unit;
-            k.top = y;
-            k.bottom = y + h;
+        }
+    }
+
+    /** Split: one half of the row at each side, a space bar for each thumb, the gap between them. */
+    private static void halves(List<Key> row, float width, float gap) {
+        place(row, 10, 10);
+        for (int i = 0; i < row.size(); i++) {
+            Key k = row.get(i);
+            if (!k.text.equals(" ") || k.left >= 5 || k.right <= 5) continue;
+            Key second = new Key(k.code, k.text, k.weight, k.more);
+            second.left = 5;
+            second.right = k.right;
+            k.right = 5;
+            row.add(++i, second);
+        }
+        float unit = (width - gap) / 10;
+        for (Key k : row) {
+            float push = k.left + k.right > 10.01f ? gap : 0;
+            k.left = k.left * unit + push;
+            k.right = k.right * unit + push;
         }
     }
 
