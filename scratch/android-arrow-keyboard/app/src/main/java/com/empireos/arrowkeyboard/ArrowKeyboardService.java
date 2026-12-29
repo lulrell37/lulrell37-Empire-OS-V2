@@ -49,6 +49,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Runnable boxEnter;
     /** The field tells keyboards where its cursor is (games and terminals often don't). */
     private boolean cursorKnown;
+    /** Goes up with every other text box he moves to: a late answer (a word being read) never lands in the wrong one. */
+    private int boxNumber;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -84,6 +86,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
         cursorKnown = info.initialSelStart >= 0;
+        if (!restarting) boxNumber++;
+        // Saved logins for the new box can arrive before its keyboard is on screen, so the last box's go now, not then.
+        if (!restarting && board != null && tool == null) board.setTop(null);
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
@@ -91,7 +96,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         bars();
         // Another text box: whatever tool was open belonged to the last one. The same box again (many apps do that after a message) keeps it.
         if (!restarting || tool != null && !allowed(tool)) closeTool();
-        if (!restarting) { board.setTop(null); board.hideMessage(); }
+        if (!restarting) board.hideMessage();
         keysFor(info, !restarting);
         clips.onPrimaryClipChanged();
         updateCaps();
@@ -157,6 +162,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     // ---- the tools ----
 
     Board board() { return board; }
+
+    int boxNumber() { return boxNumber; }
 
     boolean isOpen(Tool t) { return tool == t; }
 
@@ -225,6 +232,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         ai.stop();
         if (translate != null) translate.close();
         translate = null;
+        if (write != null) write.close();
         if (write != null && Build.VERSION.SDK_INT >= 33) pen.check();
         write = null;
         box = null;
@@ -365,9 +373,17 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null || now == null || now.selected != s.selected || !now.text.equals(s.text)) return false;
         ic.beginBatchEdit();
         boolean ok = s.selected || ic.setSelection(0, s.text.length());
-        if (ok) ic.commitText(next, 1);
+        if (ok) ic.commitText(edges(s.text, next), 1);
         ic.endBatchEdit();
         return ok;
+    }
+
+    /** The spaces and empty lines around what he selected stay as they were. */
+    static String edges(String old, String next) {
+        int a = 0, b = old.length();
+        while (a < b && Character.isWhitespace(old.charAt(a))) a++;
+        while (b > a && Character.isWhitespace(old.charAt(b - 1))) b--;
+        return old.substring(0, a) + next + old.substring(b);
     }
 
     void copy(String s) {
@@ -461,7 +477,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     /** A panel's backspace. */
     void delete(boolean again) {
-        if (write != null) write.done();
+        if (write != null && write.rubOut()) return;
         onKey(Key.DELETE, again);
     }
 
@@ -547,7 +563,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         updateCaps();
     }
 
-    private void updateCaps() {
+    void updateCaps() {
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (box != null) {

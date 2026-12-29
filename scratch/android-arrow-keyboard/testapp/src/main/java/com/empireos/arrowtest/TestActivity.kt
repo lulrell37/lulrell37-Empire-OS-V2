@@ -1,12 +1,18 @@
 package com.empireos.arrowtest
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.text.InputType as T
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -28,6 +34,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import java.io.File
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
@@ -49,6 +59,7 @@ class TestActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (intent.getBooleanExtra("overlock", false)) setShowWhenLocked(true)     // like answering a message at the lock screen
         val kind = intent.getStringExtra("field") ?: "multi"
         val first = (intent.getStringExtra("text") ?: "").replace("|", "\n")
         val at = intent.getIntExtra("at", 0)
@@ -65,6 +76,7 @@ class TestActivity : ComponentActivity() {
             kind.startsWith("compose") -> compose(kind, first, at)
             kind == "raw" -> Raw(this)
             kind == "form" -> form()
+            kind == "signin" -> signin()
             else -> plain(kind, first, at)
         }, LinearLayout.LayoutParams(0, if (kind.startsWith("web")) 500 else if (kind == "raw") 300 else -2, 1f))
         if (sides) row.addView(other("r"))
@@ -88,7 +100,46 @@ class TestActivity : ComponentActivity() {
         boxes = { (0 until childCount).map { getChildAt(it).let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); a[0] + v.width / 2 to a[1] + v.height / 2 } } } }
     }
 
-    private fun plain(kind: String, first: String, at: Int, front: Boolean = true): View = EditText(this).apply {
+    /** A sign-in page: name and password, for the password app (LoginService) to fill. The first keeps the cursor. */
+    private fun signin(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        for ((t, hint) in listOf("single" to View.AUTOFILL_HINT_USERNAME, "password" to View.AUTOFILL_HINT_PASSWORD))
+            addView(plain(t, "", 0, t == "single").apply { setAutofillHints(hint); importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES })
+        boxes = { (0 until childCount).map { getChildAt(it).let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); a[0] + v.width / 2 to a[1] + v.height / 2 } } } }
+        second = getChildAt(1) as EditText
+    }
+    private var second: EditText? = null
+
+    /** `--es copy <text>` / `--es copysecret <text>` / `--ez copypicture true`: what another app would put on the clipboard. */
+    private fun copy() {
+        val m = getSystemService(ClipboardManager::class.java)
+        intent.getStringExtra("copy")?.let { m.setPrimaryClip(ClipData.newPlainText("x", it.replace("|", "\n"))) }
+        intent.getStringExtra("copysecret")?.let { m.setPrimaryClip(ClipData.newPlainText("x", it).apply {
+            description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } }) }
+        if (intent.getBooleanExtra("copypicture", false)) {
+            val f = File(File(filesDir, "pictures").apply { mkdirs() }, "red.png")
+            f.outputStream().use { Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(-0x340000) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            m.setPrimaryClip(ClipData.newUri(contentResolver, "x", FileProvider.getUriForFile(this, "com.empireos.arrowtest.files", f)))
+        }
+    }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has && !copied) { copied = true; copy() } }
+    private var copied = false
+
+    /** A chat box that takes pictures, like a messages app's. */
+    private inner class Chat(c: Context) : EditText(c) {
+        override fun onCreateInputConnection(i: EditorInfo): InputConnection {
+            val ic = super.onCreateInputConnection(i)!!
+            EditorInfoCompat.setContentMimeTypes(i, arrayOf("image/*"))
+            return InputConnectionCompat.createWrapper(ic, i) { info, flags, _ ->
+                if (flags and InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION != 0) info.requestPermission()
+                val b = contentResolver.openInputStream(info.contentUri).use { BitmapFactory.decodeStream(it) }
+                append("[picture ${b.width}x${b.height}]")
+                true
+            }
+        }
+    }
+
+    private fun plain(kind: String, first: String, at: Int, front: Boolean = true): View = (if (kind == "chat") Chat(this) else EditText(this)).apply {
         if (front) edit = this
         inputType = when (kind) {
             "single" -> T.TYPE_CLASS_TEXT
@@ -179,6 +230,7 @@ class TestActivity : ComponentActivity() {
         edit?.let { text = it.text.toString(); start = it.selectionStart; end = it.selectionEnd; focused = it.isFocused }
         if (boxes().isEmpty()) edit?.let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); out.println("BOX\t${a[0] + v.width / 2}\t${a[1] + v.height / 2}") } }
         boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
+        second?.let { out.println("SECOND\t" + it.text) }
         out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + (focused && page?.isFocused != false) + "\t" + actions)
     }
 }

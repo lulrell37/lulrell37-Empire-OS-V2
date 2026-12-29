@@ -14,14 +14,31 @@ import java.util.Set;
 public class KeyboardTest {
     private static final int[] PAGES = {Layouts.LETTERS, Layouts.SYMBOLS, Layouts.SYMBOLS2, Layouts.NUMBER, Layouts.PHONE};
 
-    private static List<Key> page(int p) { return Layouts.build(p, Layouts.PLAIN, 1080, 10, 115, 126); }
+    private static List<Key> page(int p) { return Layouts.build(p, Layouts.PLAIN, 1080, 650, 10, 0); }
+    private static List<Key> split(int p) { return Layouts.build(p, Layouts.PLAIN, 1080, 650, 10, 216); }
 
-    @Test public void everyPageHasArrowsBackspaceEnterSpaceAndGlobe() {
+    /** He wants them behind the numbers key, not on top and not with the letters. */
+    @Test public void arrowsAreOnTheNumberScreensOnlyRightOverTheSpaceBar() {
+        int[] arrows = {Key.LEFT, Key.UP, Key.DOWN, Key.RIGHT};
+        for (int p : PAGES) for (List<Key> keys : List.of(page(p), split(p))) {
+            Set<Integer> codes = new HashSet<>();
+            for (Key k : keys) codes.add(k.code);
+            for (int a : arrows) assertEquals("page " + p, p != Layouts.LETTERS, codes.contains(a));
+            float rowOfSpace = 0;
+            for (Key k : keys) if (k.text.equals(" ")) rowOfSpace = k.top;
+            for (Key k : keys) if (k.isArrow()) {
+                assertEquals(rowOfSpace, k.bottom, 0.01);
+                assertTrue("never the top row", k.top > 300);
+            }
+        }
+    }
+
+    @Test public void everyPageHasBackspaceEnterSpaceAndGlobe() {
         for (int p : PAGES) {
             Set<Integer> codes = new HashSet<>();
             boolean space = false;
             for (Key k : page(p)) { codes.add(k.code); space |= k.text.equals(" "); }
-            for (int c : new int[]{Key.LEFT, Key.RIGHT, Key.UP, Key.DOWN, Key.DELETE, Key.ENTER, Key.GLOBE})
+            for (int c : new int[]{Key.DELETE, Key.ENTER, Key.GLOBE})
                 assertTrue("page " + p + " code " + c, codes.contains(c));
             assertTrue(space);
         }
@@ -44,8 +61,7 @@ public class KeyboardTest {
     }
 
     @Test public void keysFillTheWidthWithoutOverlapAndHeightNeverChanges() {
-        for (int p : PAGES) {
-            List<Key> keys = page(p);
+        for (int p : PAGES) for (List<Key> keys : List.of(page(p), split(p))) {
             float bottom = 0;
             for (Key a : keys) {
                 assertTrue(a.left >= -0.01 && a.right <= 1080.01 && a.right > a.left);
@@ -53,8 +69,128 @@ public class KeyboardTest {
                 for (Key b : keys) if (a != b) assertFalse(p + a.text + b.text,
                         a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01);
             }
-            assertEquals(Layouts.height(10, 115, 126) - 10, bottom, 0.01);
+            assertEquals(640, bottom, 0.01);
         }
+    }
+
+    @Test public void splitKeepsEveryKeyAndLeavesTheMiddleEmpty() {
+        for (int p : new int[]{Layouts.LETTERS, Layouts.SYMBOLS, Layouts.SYMBOLS2}) {
+            StringBuilder a = new StringBuilder(), b = new StringBuilder();
+            for (Key k : page(p)) if (!k.text.equals(" ")) a.append(k.text).append(k.code);
+            int spaces = 0;
+            for (Key k : split(p)) {
+                if (k.text.equals(" ")) spaces++; else b.append(k.text).append(k.code);
+                assertFalse(k.text, k.left < 540 && k.right > 540);
+            }
+            assertEquals(a.toString(), b.toString());
+            assertEquals("a space bar for each thumb", 2, spaces);
+        }
+        assertEquals("number pads stay whole", page(Layouts.NUMBER).size(), split(Layouts.NUMBER).size());
+        assertEquals(page(Layouts.PHONE).get(1).left, split(Layouts.PHONE).get(1).left, 0);
+    }
+
+    private static Emojis emojis() throws Exception {
+        try (java.io.BufferedReader in = java.nio.file.Files.newBufferedReader(java.nio.file.Paths.get("src/main/assets/emoji.txt"))) {
+            return Emojis.read(in, e -> !e.equals("\uD83E\uDEE0"));
+        }
+    }
+
+    @Test public void emojiComeInNineKindsAndOnesThePhoneCannotDrawAreLeftOut() throws Exception {
+        Emojis e = emojis();
+        assertEquals(9, e.groups.size());
+        int n = 0, toned = 0;
+        for (List<Emojis.One> g : e.groups) for (Emojis.One o : g) {
+            n++;
+            assertNotEquals("\uD83E\uDEE0", o.emoji);
+            if (o.tones.length > 0) { toned++; assertEquals(5, o.tones.length); }
+        }
+        assertTrue(n > 1800 && toned > 250);
+    }
+
+    @Test public void emojiSearch() throws Exception {
+        Emojis e = emojis();
+        assertEquals("\uD83C\uDF2E", e.find("taco").get(0));
+        assertTrue(e.find("lol").contains("\uD83D\uDE02"));
+        assertEquals("\uD83D\uDC4D", e.find("Thumbs up").get(0));
+        assertTrue(e.find("united st").contains("\uD83C\uDDFA\uD83C\uDDF8"));
+        assertTrue(e.find("").isEmpty() && e.find("  ").isEmpty() && e.find("zzzzq").isEmpty());
+        assertTrue(e.find("a").size() <= 60);
+    }
+
+    @Test public void lastUsedEmojiFirstAndOnce() {
+        assertEquals("a", Emojis.recent("", "a", 3));
+        assertEquals("b a", Emojis.recent("a", "b", 3));
+        assertEquals("a b", Emojis.recent("b a", "a", 3));
+        assertEquals("d a b", Emojis.recent("a b c", "d", 3));
+    }
+
+    private static Clips.Clip clip(String t, boolean pinned) { return new Clips.Clip(t, null, null, pinned); }
+
+    @Test public void clipboardKeepsFortyAndEveryPinnedOne() {
+        List<Clips.Clip> l = new java.util.ArrayList<>();
+        Clips.add(l, clip("keep", true));
+        for (int i = 0; i < 60; i++) Clips.add(l, clip("n" + i, false));
+        assertEquals(Clips.MOST, l.size());
+        assertEquals("n59", l.get(0).text);
+        assertEquals("keep", l.get(l.size() - 1).text);
+        Clips.add(l, clip("keep", false));                          // copied again: moves up, still pinned, not twice
+        assertEquals("keep", l.get(0).text);
+        assertTrue(l.get(0).pinned);
+        assertEquals(Clips.MOST, l.size());
+        List<Clips.Clip> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 45; i++) Clips.add(all, clip("p" + i, true));
+        assertEquals("nothing pinned is ever dropped", 45, all.size());
+        assertEquals("what was just copied is kept too", 1, Clips.add(all, clip("new", false)).size() + all.size() - 45);
+    }
+
+    @Test public void clipboardIsReadBackAsItWasSaved() throws Exception {
+        List<Clips.Clip> l = List.of(clip("a \"quote\"\n\uD83D\uDE00", true), new Clips.Clip(null, "123.png", "image/png", false));
+        List<Clips.Clip> b = Clips.parse(Clips.write(l));
+        assertEquals(l.get(0).text, b.get(0).text);
+        assertTrue(b.get(0).pinned && !b.get(0).picture());
+        assertTrue(b.get(1).picture() && b.get(1).text == null && b.get(1).mime.equals("image/png"));
+    }
+
+    @Test public void aiAnswersAreReadAndErrorsAreNot() throws Exception {
+        assertEquals("Hi.", Ai.claude("    {\"content\":[{\"type\":\"text\",\"text\":\"Hi.\"}]}"));
+        for (String bad : new String[]{"  {\"type\":\"error\",\"error\":{\"message\":\"no\"}}", "{\"content\":[]}", "{\"content\":[{\"text\":\"  \"}]}"})
+            try { Ai.claude(bad); fail(bad); } catch (Ai.Refused e) { assertFalse(e.key); }
+        assertEquals("Yo", Ai.grok("{\"choices\":[{\"message\":{\"content\":\"Yo\"}}]}"));
+        try { Ai.grok("{\"error\":\"x\"}"); fail(); } catch (Ai.Refused e) { assertFalse(e.key); }
+        assertEquals("a\nb", Ai.clean(" <text>\na\nb\n</text> "));
+        assertEquals("the <text> tag", Ai.clean("the <text> tag"));
+    }
+
+    @Test public void theKeyOnlyEverGoesOutOverHttps() {
+        assertEquals("https://a-b.replit.app", Ai.address(" https://a-b.replit.app/ "));
+        assertEquals("https://a-b.replit.app", Ai.address("a-b.replit.app"));
+        assertNull(Ai.address("http://a-b.replit.app"));
+        assertNull(Ai.address("http://127.0.0.1.evil.com:80"));
+        assertNull(Ai.address("ftp://x"));
+        assertNull(Ai.address(""));
+        assertEquals("http://127.0.0.1:8099", Ai.address("http://127.0.0.1:8099"));
+        assertTrue(Prefs.DEFAULT_SERVER.equals(Ai.address(Prefs.DEFAULT_SERVER)));
+    }
+
+    @Test public void writtenWordsGetASpaceOnlyWhereOneBelongs() {
+        assertEquals("HI", Handwriting.joined("", "HI"));
+        assertEquals(" HI", Handwriting.joined("ok", "HI"));
+        assertEquals(" HI", Handwriting.joined("ok.", "HI"));
+        assertEquals("HI", Handwriting.joined("ok ", "HI"));
+        assertEquals("HI", Handwriting.joined("ok\n", "HI"));
+        assertEquals("HI", Handwriting.joined("(", "HI"));
+        assertEquals(" \u00a1Hola!", Handwriting.joined("ok", "\u00a1Hola!"));
+        assertEquals(", yes", Handwriting.joined("ok", ", yes"));
+        assertEquals("\u4f60", Handwriting.joined("\u597d", "\u4f60"));
+        assertEquals("", Handwriting.joined("ok", ""));
+    }
+
+    @Test public void onlyWhatChangedIsRetypedAndNoEmojiIsCut() {
+        assertEquals(5, ArrowKeyboardService.same("hola amigo", "hola todos"));
+        assertEquals(0, ArrowKeyboardService.same("", "x"));
+        assertEquals(1, ArrowKeyboardService.same("a\uD83D\uDE00", "a\uD83D\uDE01"));       // same first half, another face
+        assertEquals(" new \n", ArrowKeyboardService.edges(" old \n", "new"));
+        assertEquals("new", ArrowKeyboardService.edges("old", "new"));
     }
 
     @Test public void aTapInTheMarginGoesToTheNearestKey() {

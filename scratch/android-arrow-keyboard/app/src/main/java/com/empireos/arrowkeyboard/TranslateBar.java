@@ -23,6 +23,8 @@ final class TranslateBar {
     private Box box;
     /** The translation standing right before the cursor in his text box. */
     private String put = "";
+    /** What stood before it. */
+    private String before = "";
     private int turn;
     private boolean waiting, endAfter;
 
@@ -88,11 +90,14 @@ final class TranslateBar {
         if (k.frozen()) { later.postDelayed(go, 1000); return; }        // his app hangs: when it is back
         int mine = ++turn;
         String text = box.getText().toString();
-        engine.translate(from(), to(), text, (out, wrong) -> {
+        engine.translate(from(), to(), text, (said, wrong) -> {
+            String out = said;
             if (mine != turn) return;
             waiting = false;
             if (out == null) { k.say("Couldn't translate: " + wrong); endAfter = false; return; }
             // Gone from where it was put: he moved on, or the app changed it. What is there stays.
+            if (put.isEmpty()) before = k.before(20);
+            out = Handwriting.joined(before, out);
             if (!out.equals(put)) { if (k.swap(put, out)) put = out; else { end(); return; } }
             if (endAfter) end();
         });
@@ -119,6 +124,7 @@ final class TranslateBar {
         waiting = endAfter = false;
         put = "";
         if (box != null) box.empty();
+        k.updateCaps();
     }
 
     void close() {

@@ -76,7 +76,7 @@ final class Handwriting {
         RecognitionContext c = RecognitionContext.builder().setPreContext(before).setWritingArea(new WritingArea(width, height)).build();
         now.recognize(ink, c).addOnCompleteListener(t -> {
             List<String> l = new ArrayList<>();
-            if (t.isSuccessful()) for (RecognitionCandidate r : t.getResult().getCandidates()) if (!r.getText().trim().isEmpty()) l.add(r.getText());
+            if (t.isSuccessful()) for (RecognitionCandidate r : t.getResult().getCandidates()) if (!r.getText().trim().isEmpty() && !l.contains(r.getText().trim())) l.add(r.getText().trim());
             then.accept(l);
         });
     }
@@ -92,7 +92,7 @@ final class Handwriting {
         int last = before.codePointBefore(before.length()), first = written.codePointAt(0);
         boolean wordBefore = Character.isLetterOrDigit(last) || ".,!?;:)…".indexOf(last) >= 0;
         // Chinese, Japanese and Thai run on without gaps.
-        return wordBefore && Character.isLetterOrDigit(first) && !runsOn(last) && !runsOn(first) ? " " + written : written;
+        return wordBefore && (Character.isLetterOrDigit(first) || "¡¿“«(".indexOf(first) >= 0) && !runsOn(last) && !runsOn(first) ? " " + written : written;
     }
 
     private static boolean runsOn(int c) {

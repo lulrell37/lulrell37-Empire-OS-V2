@@ -21,7 +21,7 @@ public class SetupActivity extends Activity {
     private static final int GOLD = 0xFFE8C98A, TEXT = 0xFFF2ECDE, MUTED = 0xFFA99E88, CARD = 0xFF14110C;
     private Button enable, choose, connect;
     private EditText server, key;
-    private TextView told;
+    private TextView told, title;
     private Prefs prefs;
     private final Ai ai = new Ai();
 
@@ -49,8 +49,7 @@ public class SetupActivity extends Activity {
         tryIt.setHint("Type a few lines, then use the arrow keys");
         box.addView(tryIt, wide());
         prefs = new Prefs(this);
-        TextView title = label("AI writing tools", 20, GOLD);
-        box.addView(title);
+        box.addView(title = label("AI writing tools", 20, GOLD));
         box.addView(told = label("", 16, MUTED));
         box.addView(server = field("Server address", InputType.TYPE_TEXT_VARIATION_URI, prefs.server()), wide());
         box.addView(key = field("Server key", InputType.TYPE_TEXT_VARIATION_PASSWORD, ""), wide());
@@ -64,13 +63,25 @@ public class SetupActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
         setContentView(scroll);
-        if (getIntent().getBooleanExtra("ai", false) && state == null) scroll.post(() -> { scroll.scrollTo(0, title.getTop()); key.requestFocus(); });
+        if (state == null) toAi(getIntent());
+    }
+
+    /** "Connect the AI" on the keyboard, with this screen still open from before. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        toAi(i);
+    }
+
+    private void toAi(Intent i) {
+        if (i.getBooleanExtra("ai", false)) title.postDelayed(() -> {
+            key.requestFocus();
+            ((ScrollView) title.getParent().getParent()).smoothScrollTo(0, title.getTop());
+        }, 300);
     }
 
     private EditText field(String hint, int kind, String text) {
         EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_CLASS_TEXT | kind);
-        e.setSingleLine();
         e.setHint(hint);
         e.setText(text);
         e.setTextColor(TEXT);
@@ -83,7 +94,7 @@ public class SetupActivity extends Activity {
 
     private void tellConnection() {
         boolean on = !prefs.key().isEmpty();
-        told.setText(on ? "Connected  ✓" : "They run on your Empire OS server. Paste the same key you use in the Empire OS app (Settings › Backend › Sync token).");
+        told.setText(on ? "Connected  ✓" : "They run on your Empire OS server. Paste its key once: the SYNC_TOKEN from your Replit secrets, the same one the Empire OS app was given.");
         connect.setText(on ? "Connect again" : "Connect");
     }
 

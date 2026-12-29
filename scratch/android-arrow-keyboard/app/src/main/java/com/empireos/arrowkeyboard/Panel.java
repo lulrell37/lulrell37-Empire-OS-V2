@@ -23,7 +23,7 @@ final class Panel {
 
     /** ABC on the left, whatever the panel wants in the middle, backspace on the right. */
     static LinearLayout bottom(ArrowKeyboardService k, Context c, View... middle) {
-        LinearLayout l = Ui.row(c, Ui.size(Ui.margin(Ui.button(c, "ABC", false, v -> k.close()), 2), 60, 38));
+        LinearLayout l = Ui.row(c, Ui.margin(Ui.size(Ui.button(c, "ABC", false, v -> k.close()), 60, 36), 3));
         if (middle.length == 0) l.addView(Ui.grow(new View(c), false));
         for (View v : middle) l.addView(v);
         l.addView(Ui.size(backspace(k, c), 56, -1));

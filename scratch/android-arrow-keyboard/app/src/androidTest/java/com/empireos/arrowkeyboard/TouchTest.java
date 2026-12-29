@@ -121,10 +121,12 @@ public class TouchTest implements KeyboardView.Listener {
         typed("ABc");
     }
 
-    @Test public void shiftHeldWithAnArrowOrBackspaceIsNotLeftOn() {
-        down(0, Key.SHIFT); down(1, Key.LEFT); up(1); up(0); tap("a");
+    /** To the numbers screen, where the arrows are. */
+    private void numbers() { tap(Key.SYMBOLS); out.setLength(0); }
+
+    @Test public void shiftHeldWithBackspaceIsNotLeftOn() {
         down(0, Key.SHIFT); down(1, Key.DELETE); up(1); up(0); tap("b");
-        typed("<8>a<2>b");
+        typed("<2>b");
     }
 
     @Test public void shiftHeldWithEnterIsNotLeftOnAndKeepsTheNextCapital() {
@@ -192,6 +194,7 @@ public class TouchTest implements KeyboardView.Listener {
     }
 
     @Test public void heldArrowRepeatsAndStopsTheMomentItIsLetGo() {
+        numbers();
         down(0, Key.LEFT); SystemClock.sleep(1000); up(0);
         int n = out.length();
         assertTrue(out.toString(), n >= 5 * 3 && out.toString().replace("<8>", "").isEmpty());
@@ -200,19 +203,22 @@ public class TouchTest implements KeyboardView.Listener {
     }
 
     @Test public void aQuickArrowTapMovesExactlyOnce() {
+        numbers();
         tap(Key.LEFT); tap(Key.UP); tap(Key.DOWN); tap(Key.RIGHT); SystemClock.sleep(600);
         typed("<8><9><10><11>");
     }
 
     @Test public void repeatStopsWhenTheFingerSlidesOffOrAnotherLands() {
+        numbers();
         down(0, Key.LEFT); slide(0, 0, 400); SystemClock.sleep(700); up(0);
         typed("<8>");
         out.setLength(0);
-        down(0, Key.DELETE); down(1, "a"); up(1); SystemClock.sleep(700); up(0);
-        typed("<2>a");
+        down(0, Key.DELETE); down(1, "@"); up(1); SystemClock.sleep(700); up(0);
+        typed("<2>@");
     }
 
     @Test public void repeatStopsWhenTheKeyboardGoesAway() {
+        numbers();
         down(0, Key.LEFT);
         ins.runOnMainSync(v::cancelAll);
         SystemClock.sleep(700);
@@ -250,6 +256,17 @@ public class TouchTest implements KeyboardView.Listener {
         ins.runOnMainSync(() -> v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false, false));
         tap("a");
         typed("<6>@<5>A");
+    }
+
+    @Test public void splitKeyboardTypesOnBothSidesAndBothSpaceBars() {
+        ins.runOnMainSync(() -> v.split(v.getWidth() * .2f));
+        tap("t"); tap(" "); tap("y");
+        Key second = null;
+        for (Key k : v.keys()) if (k.text.equals(" ")) second = k;
+        at[0] = new float[]{(second.left + second.right) / 2, (second.top + second.bottom) / 2};
+        down = 1; start = clock; send(MotionEvent.ACTION_DOWN, 0); up(0);
+        down(0, "g"); down(1, "h"); up(0); up(1);
+        typed("t y gh");
     }
 
     @Test public void slidingOffEnterOrAPageKeyChangesNothing() {

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|edges|restart|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|locked|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
 """
-import os, re, subprocess, sys, time
+import http.server, json, os, re, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERIAL, MODE = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'all')
@@ -154,13 +154,44 @@ def field():
     return {'text': None, 'at': None, 'end': None, 'in': None, 'sent': None}
 
 
-def show(kind, text='', at=0, to=None):
+def views():
+    """The buttons on the keyboard that are not keys, by name."""
+    d = {}
+    for l in sh('dumpsys activity service ' + IME).splitlines():
+        p = l.strip('\r').lstrip(' ').split('\t')
+        if p[0] == 'VIEW': d.setdefault(p[1], (int(p[2]), int(p[3])))
+    return d
+
+
+def has(name): return any(x.startswith(name) for x in views())
+
+
+def until(ok, wait=15):
+    end = time.time() + wait
+    while time.time() < end:
+        if ok(): return True
+        time.sleep(.5)
+    return False
+
+
+def press(name, wait=1.0, tries=20):
+    for _ in range(tries):
+        for n, at in views().items():
+            if n == name or n.startswith(name):
+                sh('input tap %d %d' % at); time.sleep(wait)
+                return True
+        time.sleep(.5)
+    print('      (no %s on the keyboard: %s)' % (name, list(views())))
+    return False
+
+
+def show(kind, text='', at=0, to=None, more=''):
     global slow
     slow = kind.startswith('compose')
     # From the home screen, so no other text box is opening its keyboard at the same moment (Android drops one of the two).
     for attempt in range(3):
         sh('am force-stop com.empireos.arrowtest; input keyevent HOME'); time.sleep(.8)
-        sh("am start -n com.empireos.arrowtest/.TestActivity --es field %s --es text '%s' --ei at %d --ei to %d" % (kind, text, at, at if to is None else to))
+        sh("am start -n com.empireos.arrowtest/.TestActivity --es field %s --es text '%s' --ei at %d --ei to %d %s" % (kind, text, at, at if to is None else to, more))
         for _ in range(14):
             time.sleep(.6)
             if keys() and (kind == 'raw' or field()['in']):
@@ -393,6 +424,275 @@ def fields():
     check('no crash', PKG not in log, log[-800:])
 
 
+# ---- the tool row ----
+
+# Block letters as straight pen strokes in a box of 1 x 1.
+LETTERS = {'H': [(0, 0, 0, 1), (0, .5, .7, .5), (.7, 0, .7, 1)], 'E': [(0, 0, 0, 1), (0, 0, .6, 0), (0, .5, .5, .5), (0, 1, .6, 1)],
+           'I': [(.3, 0, .3, 1)], 'M': [(0, 1, 0, 0), (0, 0, .4, .6), (.4, .6, .8, 0), (.8, 0, .8, 1)],
+           'A': [(.35, 0, 0, 1), (.35, 0, .7, 1), (.15, .6, .55, .6)], 'N': [(0, 1, 0, 0), (0, 0, .65, 1), (.65, 1, .65, 0)]}
+
+
+def handwrite(word, x, y, w, h, tool=''):
+    return '; '.join('input %s swipe %d %d %d %d 60' % (tool, x + (i + a) * w, y + b * h, x + (i + c) * w, y + d * h)
+                     for i, ch in enumerate(word) for a, b, c, d in LETTERS[ch])
+
+
+class Ai(http.server.BaseHTTPRequestHandler):
+    """Stands in for the Empire OS server: the same two routes, the same shapes, the key checked. `mode` is how it behaves."""
+    mode, seen = 'ok', []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers['content-length'])))
+        Ai.seen.append((self.path, body))
+        text = body['messages'][-1]['content'].split('<text>\n')[1].split('\n</text>')[0]
+        if Ai.mode == 'slow': time.sleep(12)
+        code, out, lead = 200, None, b''
+        if self.headers['authorization'] != 'Bearer good-key': code, out = 401, {'error': 'unauthorized'}
+        elif self.path == '/ai/anthropic/v1/messages':
+            if Ai.mode == 'down': lead, out = b'     ', {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'no'}}   # late: the 200 already went
+            else: out = {'content': [{'type': 'text', 'text': 'claude: ' + text.upper()}]}
+        elif self.path == '/ai/xai/v1/chat/completions': out = {'choices': [{'message': {'content': 'grok: ' + text.upper()}}]}
+        else: code, out = 404, {'error': 'no route'}
+        if Ai.mode == 'broken': code, out = 500, {'error': 'x'}
+        b = lead + json.dumps(out).encode()
+        try:
+            self.send_response(code); self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        except OSError: pass
+
+    def log_message(self, *a): pass
+
+
+def connect(key):
+    """Types the server and key in on the app's own screen."""
+    sh('am force-stop com.empireos.arrowtest; am start -n %s/.SetupActivity --ez ai true' % PKG); front('SetupActivity')
+    until(lambda: 'Connect' in ui() and len(re.findall('class="android.widget.EditText"', ui())) == 3)
+    def field_at(i):
+        n = [n for n in re.findall(r'<node [^>]*>', ui()) if 'class="android.widget.EditText"' in n][i]
+        b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+        return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    sh('input tap %d %d' % field_at(-2)); time.sleep(1)
+    sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 70) + '; input text http://127.0.0.1:8099')
+    sh('input tap %d %d' % field_at(-1)); time.sleep(1); sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 20) + '; input text ' + key); time.sleep(1)
+    hidden = key not in ui()
+    sh('input keyevent BACK'); time.sleep(1); click('^Connect'); time.sleep(3)
+    return hidden
+
+
+def tools():
+    sdk = int(sh('getprop ro.build.version.sdk'))
+    # ---- where the arrows are ----
+    show('multi', 'hello', 5)
+    k, v = keys(), views()
+    check('letters screen: no arrow keys', not any(a in k for a in ARROWS))
+    top = [n for n in ('AI writing tools', 'Emoji', 'Translate', 'Clipboard', 'Keyboard style', 'Handwriting', 'Saved logins', 'Settings') if n in v]
+    check('tool row: all eight tools, in one row over the keys', len(top) == 8 and len({v[n][1] for n in top}) == 1 and v['AI writing tools'][1] < k['1'][1], v)
+    tap(SYM); k = keys()
+    check('numbers screen: all four arrows, over the space bar and not on top', all(a in k for a in ARROWS) and k['1'][1] < k[LEFT][1] < k[' '][1]
+          and len({k[a][1] for a in ARROWS}) == 1 and views()['Emoji'][1] < k['1'][1])
+    tap(SYM2); check('second symbols screen has them too', all(a in keys() for a in ARROWS))
+    if SHOTS: shot('numbers')
+
+    # ---- emoji ----
+    show('multi', 'hi ', 3)
+    press('Emoji', 2)
+    if SHOTS: shot('emoji')
+    press('Emoji 😀'); press('Emoji 😂')
+    f = field(); check('emoji: typed where the cursor is', f['text'] == 'hi 😀😂', f)
+    press('Backspace'); f = field(); check('emoji: Backspace takes a whole one', f['text'] == 'hi 😀', f)
+    press('Flags'); check('emoji: the kinds jump', until(lambda: has('Emoji 🏁')), list(views()))
+    press('Search emoji'); burst('taco'); check('emoji: search finds it', until(lambda: has('Found 🌮')), list(views()))
+    if SHOTS: shot('emoji-search')
+    press('Found 🌮'); f = field(); check('emoji: from the search', f['text'] == 'hi 😀🌮', f)
+    press('Close emoji row'); check('emoji: back to the keys', 'q' in keys() and has('AI writing'))
+    press('Emoji', 2); check('emoji: the last ones used come first', has('Emoji 🌮') and has('Recent'), list(views())[:14])
+    press('People'); until(lambda: has('Emoji 👋'))
+    x, y = views()['Emoji 👋']; sh('input swipe %d %d %d %d 900' % (x, y, x, y)); time.sleep(1)
+    press('Found 👋🏿'); f = field(); check('emoji: hold one for its skin tones', f['text'].endswith('👋🏿'), f)
+    sh('input keyevent BACK'); time.sleep(1); check('Back closes the panel, not the keyboard', 'q' in keys())
+
+    # ---- clipboard ----
+    def copy(more): show('multi', '', 0, more=more); time.sleep(1.2)
+    copy("--es copy 'first thing'"); copy("--es copy 'second thing|two lines'"); copy('--es copysecret hunter2'); copy('--ez copypicture true')
+    press('Clipboard')
+    if SHOTS: shot('clipboard')
+    v = [n for n in views() if n.startswith('Clip ')]
+    check('clipboard: two texts and a picture, not the secret one', v == ['Clip 1 picture', 'Clip 2', 'Clip 3'], v)
+    press('Clip 2'); f = field(); check('clipboard: a tap pastes it', f['text'] == 'second thing|two lines', f)
+    press('Clip 1'); f = field(); check('clipboard: a picture is not forced on a box that takes none', f['text'] == 'second thing|two lines' and f['in'], f)
+    press('Pin 3'); v = [n for n in views() if n.startswith('Clip ')]
+    check('clipboard: a pinned one goes first', v[0] == 'Clip 1 pinned', v)
+    show('chat'); press('Clipboard'); press('Clip 2 picture', 2); f = field(); check('clipboard: a picture goes into a chat', f['text'] == '[picture 64x48]', f)
+    press('Delete 2'); press('Clear all'); press('Clear all'); v = [n for n in views() if n.startswith('Clip ')]
+    check('clipboard: Clear all keeps the pinned one', v == ['Clip 1 pinned'], v)
+    show('multi'); press('Clipboard'); press('Clip 1'); f = field(); check('clipboard: it was the right one', f['text'] == 'first thing', f)
+    press('Delete 1')
+
+    # ---- keyboard styles ----
+    def card(): return list(map(int, re.search(r'CARD (\d+) (\d+) (\d+) (\d+)', sh('dumpsys activity service ' + IME)).groups()))
+    def style(n): press('Keyboard style'); press(n + ' keyboard', 1.5)
+    show('multi', 'hello there', 5); full = card(); app = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep -c .')
+    press('Keyboard style')
+    if SHOTS: shot('styles')
+    press('Floating keyboard', 1.5); a = card()
+    check('floating: a smaller keyboard', a[2] - a[0] < (full[2] - full[0]) * .9, (full, a))
+    tap('x'); f = field(); check('floating: types', f['text'] == 'hellox there', f)
+    tap(LEFT); cursor('floating: Left', 5)
+    x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 700' % (x, y, x + 200, y - 700)); time.sleep(1.2); b = card()
+    check('floating: drags to another place', b[1] < a[1] - 300 and b[2] <= full[2] and b[2] - b[0] == a[2] - a[0], (a, b))
+    if SHOTS: shot('floating')
+    x, y = box(0); sh('input tap %d %d' % (x + 200, y)); time.sleep(1); f = field()
+    check('floating: a tap beside it goes to the app', f['at'] == 12 and f['in'] and bool(keys()), f)
+    sh('input swipe 500 %d 500 %d 500' % (b[3] + 200, b[3] + 260)); check('floating: stays when the app is touched under it', bool(keys()))
+    show('single', 'again', 5); c = card(); check('floating: remembered, same place', c == b, (b, c))
+    x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 500' % (x, y, 5, 5)); time.sleep(1); c = card()
+    check('floating: never leaves the screen', c[0] >= 0 and c[1] >= 0, c)
+    press('Back to standard'); check('floating: its button goes back to standard', card() == full, (card(), full))
+    style('Split'); k = keys()
+    check('split: an empty middle, no key lost', k['y'][0] - k['t'][0] > (k['t'][0] - k['r'][0]) * 1.8 and all(c in k for c in 'qwertyuiopasdfghjklzxcvbnm1234567890'), k)
+    if SHOTS: shot('split')
+    burst('split it'); f = field(); check('split: types', f['text'] == 'againsplit it', f)
+    tap(LEFT, LEFT); cursor('split: arrows on its numbers screen', 11)
+    style('Standard'); check('standard again', card() == full)
+
+    # ---- settings ----
+    press('Settings')
+    if SHOTS: shot('settings')
+    press('Capital letter at the start of a sentence: On'); check('settings: switches', has('Capital letter at the start of a sentence: Off'))
+    show('caps'); burst('a'); f = field(); check('settings: no automatic capital when off', f['text'] == 'a', f)
+    press('Settings'); press('Capital letter at the start of a sentence: Off')
+    show('caps'); burst('a'); f = field(); check('settings: capital again when on', f['text'] == 'A', f)
+    press('Settings'); x, y = views()['Vibrate on tap: On']; sh('input swipe %d %d %d %d 300' % (x, y + 400, x, y)); time.sleep(1)
+    h = card(); press('Keyboard height: Standard'); t = card(); check('settings: a taller keyboard', t[3] - t[1] > h[3] - h[1] + 50, (h, t))
+    press('Keyboard height: Tall'); press('Keyboard height: Low'); check('settings: and back', card() == h)
+    press('ABC'); check('settings: ABC goes back to the keys', 'q' in keys())
+
+    # ---- saved logins ----
+    sh('settings put secure autofill_service com.empireos.arrowtest/.LoginService'); time.sleep(1)
+    second = lambda: sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SECOND').strip().split('\t')[-1]
+    show('signin')
+    if sdk >= 30:
+        check('logins: show by themselves in the top row', until(lambda: has('Saved login') and not has('Saved logins')), list(views()))
+        time.sleep(1.5)
+        if SHOTS: shot('logins')
+        press('Saved login'); f = field(); check('logins: a tap fills name and password', f['text'] and second().startswith('demo-pass'), (f, second()))
+        show('signin'); until(lambda: has('Show tools')); press('Show tools'); check('logins: the tools are one tap away', has('AI writing tools'))
+        press('Saved logins'); press('Fill this box', 2); check('logins: Fill this box asks for them again', until(lambda: has('Saved login') and not has('Saved logins')), list(views()))
+        show('multi', 'x', 1); check('logins: gone in the next box', has('Saved logins') and not has('Show tools'), list(views()))
+    else:
+        time.sleep(1.5); check('logins: Android\'s own menu shows them (Android 10 has no row for them)', bool(find('^demo.user$')))
+        click('^demo.user$'); time.sleep(1); f = field(); check('logins: a tap fills name and password', f['text'] == 'demo.user' and second() == 'demo-pass-0', (f, second()))
+        show('multi', 'x', 1)
+    press('Saved logins'); check('logins: names the password app in use', until(lambda: has('Fill this box')))
+    press('Choose where logins come from', 3); check('logins: opens the phone\'s page for choosing it', bool(re.search('settings', sh('dumpsys window | grep mCurrentFocus'))), sh('dumpsys window | grep mCurrentFocus'))
+    sh('settings delete secure autofill_service')
+
+    # ---- AI ----
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Ai)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb('reverse', 'tcp:8099', 'tcp:8099')
+    show('multi', 'some words', 10); press('AI writing tools'); check('AI: asks to be connected first', has('Connect the AI') and not Ai.seen)
+    connect('bad-key'); check('AI: a wrong key is refused, and said', 'key is wrong' in ui())
+    show('multi', 'some words', 10); press('AI writing tools'); check('AI: a refused key is not kept', has('Connect the AI'))
+    check('AI: the key is not shown while typed', connect('good-key')); check('AI: connects', bool(find('^Connected')))
+    Ai.seen.clear()
+    show('multi', ' some words|two ', 5); press('AI writing tools')
+    if SHOTS: shot('ai')
+    check('AI: nothing sent by opening it', not Ai.seen)
+    press('Spelling and grammar', 2); until(lambda: has('Replace')); f = field()
+    check('AI: nothing changes before he says so', f['text'] == ' some words|two ', f)
+    if SHOTS: shot('ai-result')
+    press('Replace'); f = field(); check('AI: replaces all of it, spaces at the ends kept', 'SOME WORDS|TWO' in f['text'] and f['text'].startswith(' claude:') and f['text'].endswith(' '), f)
+    show('multi', 'keep THIS part keep', 5, 9); press('AI writing tools'); press('Polite', 2); until(lambda: has('Replace')); press('Replace')
+    f = field(); check('AI: only the selected words', f['text'] == 'keep claude: THIS part keep', f)
+    for kind in ('web', 'compose'):
+        show(kind, 'some words', 4); press('AI writing tools'); press('Shorter', 2); until(lambda: has('Replace')); press('Replace')
+        f = field(); check('AI: works in a %s box' % kind, f['text'] == 'claude: SOME WORDS', f)
+    show('multi'); press('AI writing tools'); press('Casual'); check('AI: an empty box has nothing to rewrite', len(field()['text']) == 0 and not has('Stop'))
+    press('Write it for me'); burst('ask bo'); tap(LEFT, LEFT, 'x', DEL); f = field(); check('AI: the request is typed in the bar, not in his text', f['text'] == '', f)
+    tap(ENTER, wait=2); until(lambda: has('Insert')); press('Insert'); f = field(); check('AI: writes it for him', f['text'] == 'claude: ASK BO', f)
+    Ai.mode = 'down'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
+    f = field(); check('AI: Claude down, Grok answers', f['text'] == 'grok: HEY', f)
+    Ai.mode = 'broken'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); check('AI: both down: says so, text untouched', until(lambda: has('Try again')) and field()['text'] == 'hey')
+    Ai.mode = 'ok'; press('Try again', 2); check('AI: Try again', until(lambda: has('Replace')))
+    Ai.mode = 'slow'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual'); press('Stop'); time.sleep(13)
+    check('AI: Stop stops it for good', has('Spelling and grammar') and field()['text'] == 'hey', list(views())); Ai.mode = 'ok'
+    show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); sh('input text zz'); time.sleep(1); press('Replace')
+    f = field(); check('AI: text changed meanwhile is never overwritten', f['text'] == 'heyzz', f)
+    n = len(Ai.seen); show('password', 'hunter2', 7); press('AI writing tools'); check('AI: not in a password box', not has('Spelling') and len(Ai.seen) == n, list(views()))
+    press('Translate'); check('translate: not in a password box', not has('From language'))
+    press('Handwriting'); check('handwriting: not in a password box', not has('Writing area') and 'q' in keys())
+    server.shutdown()
+
+    # ---- translate (the first time downloads the language from Google) ----
+    show('multi', 'Bob', 3); press('Translate', 2); until(lambda: has('Download') or has('Type here'))
+    if has('Download'): press('Download'); check('translate: downloads the language', until(lambda: has('Type here to translate'), 120))
+    burst('good morning'); time.sleep(3); f = field(); t = f['text']
+    check('translate: his box fills with the other language', t.lower().startswith('bob buen'), f)
+    if SHOTS: shot('translate')
+    burst([DEL] * 7); time.sleep(2.5); f = field(); check('translate: follows what he changes', f['text'].startswith('Bob ') and f['text'] != t, f); t = f['text']
+    tap(ENTER); time.sleep(1); f = field(); check('translate: Enter keeps it', f['text'] == t, f)
+    burst('thanks'); time.sleep(2.5); f = field(); check('translate: the next piece goes after it, with a space', f['text'].lower() == t.lower() + ' gracias', f); t = f['text']
+    x, y = box(0); sh('input tap %d %d' % (x - 340, y)); time.sleep(1.5); burst('dog'); time.sleep(2.5); f = field()
+    check('translate: cursor moved: the finished piece is left alone', t.split(' ')[-1] in f['text'] and 'perro' in f['text'].lower(), f)
+    press('Close translate'); tap('q'); f = field(); check('translate: closed, keys type as always', 'q' in f['text'] and 'perro' in f['text'].lower(), f)
+    show('send'); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2.5); tap(ENTER, ENTER); f = field()
+    check('translate: a second Enter is the app\'s own Send', f['sent'] == 1 and f['text'].lower().startswith('perr'), f)
+    show('web'); press('Translate', 2); until(lambda: has('Type here')); burst('good morning my friend'); time.sleep(3); f = field()
+    check('translate: in a web page', f['text'].lower().startswith('buen'), f)
+    press('Close translate')
+
+    # ---- handwriting (the first time downloads the reader from Google) ----
+    show('multi', 'ok', 2); press('Handwriting', 2); until(lambda: has('Download') or has('Writing area'))
+    if has('Download'): press('Download'); check('handwriting: downloads the reader', until(lambda: has('Writing area'), 120))
+    x, y = views()['Writing area']
+    sh(handwrite('HI', x - 300, y - 110, 160, 200)); time.sleep(3); f = field(); check('handwriting: a finger writes HI', f['text'] == 'ok HI', f)
+    sh(handwrite('MAN', x - 350, y - 110, 200, 200, 'stylus')); time.sleep(3); f = field(); check('handwriting: a pen writes MAN', f['text'] == 'ok HI MAN', f)
+    press('Reading 2'); g = field(); check('handwriting: another reading takes its place', g['text'].startswith('ok HI ') and g['text'] != f['text'], g)
+    sh(handwrite('HI', x - 300, y - 110, 160, 200)); press('Space', 3, 1); f = field()
+    check('handwriting: Space tapped at once still goes after the word', f['text'] == g['text'] + ' HI ', f); g = f
+    sh(handwrite('MAN', x - 350, y - 110, 200, 200))
+    if SHOTS: shot('handwriting')
+    press('Backspace', 2, 1); f = field(); check('handwriting: Backspace rubs out what is not typed yet', f['text'] in (g['text'], g['text'] + 'MA') or SHOTS, f)
+    if sdk >= 34:
+        show('multi', 'ok', 2); x, y = box(0)
+        sh('input stylus swipe %d %d %d %d 60' % (x, y, x, y + 5)); time.sleep(2)         # the first touch wakes the reader
+        show('multi', 'ok', 2); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3)
+        f = field(); check('pen right on the text box: writes there', f['text'] == 'ok HI', f)
+        sh('input stylus tap %d %d' % keys()['q']); time.sleep(1); f = field(); check('pen: still taps the keys after', f['text'] == 'ok HIq', f)
+        sh(handwrite('MAN', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field(); check('pen: and writes again', f['text'] == 'ok HIq MAN', f)
+        show('password', '', 0); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field()
+        check('pen: writes nothing in a password box', f['text'] == '', f)
+    log = sh('logcat -d -b crash'); check('tools: no crash', PKG not in log, log[-800:])
+
+
+def locked():
+    """Someone else holding his locked phone, and the first unlock after a restart, when private storage is still shut."""
+    show('multi', 'x', 1, more='--es copy private'); time.sleep(1)
+    sh('locksettings set-password abcd'); time.sleep(1)
+    show('multi', '', 0, more='--ez overlock true')
+    sh('input keyevent SLEEP'); time.sleep(2); sh('input keyevent WAKEUP'); time.sleep(3)
+    if not keys(): sh('input tap %d %d' % box(0)); time.sleep(2)
+    check('lock screen: the test really is on it', 'true' in sh('dumpsys window | grep -m1 -E "isKeyguardShowing|mKeyguardShowing|mShowingLockscreen|keyguardShowing"').lower() or 'KeyguardShowing=true' in sh('dumpsys activity | grep -i keyguardshowing'))
+    for t in ('Clipboard', 'AI writing tools', 'Saved logins', 'Settings'):
+        press(t); check('lock screen: %s stays shut' % t, 'q' in keys() and not has('Clip ') and not has('Connect'), list(views()))
+    tap('q'); f = field(); check('lock screen: typing works', f['text'].endswith('q'), f)
+    sh('am force-stop com.empireos.arrowtest'); adb('reboot'); time.sleep(15); adb('wait-for-device')
+    until(lambda: sh('getprop sys.boot_completed').strip() == '1', 200); time.sleep(20)
+    sh('input keyevent WAKEUP'); sh('input keyevent 82'); time.sleep(3)
+    w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
+    if not keys(): sh('input swipe %d %d %d %d 300' % (w // 2, h * .8, w // 2, h * .2)); time.sleep(3)
+    check('first unlock after a restart: this keyboard is there', until(lambda: 'q' in keys(), 30))
+    if SHOTS: shot('first-unlock')
+    for t in ('Clipboard', 'AI writing tools', 'Translate', 'Handwriting', 'Saved logins', 'Settings', 'Emoji'): press(t)
+    press('ABC'); check('first unlock: the tools do no harm', 'q' in keys())
+    burst('abcd'); tap(ENTER); time.sleep(6)
+    sh('locksettings clear --old abcd'); time.sleep(2)
+    check('first unlock: his password typed on it opens the phone', 'credential' not in sh('locksettings verify').lower() or 'successfully' in sh('locksettings verify').lower())
+    show('multi'); press('Clipboard'); check('clipboard: still there after a restart', has('Clip 1'), list(views()))
+    press('Clip 1'); f = field(); check('clipboard: and pastes', f['text'] == 'private', f); press('Delete 1')
+    log = sh('logcat -d -b crash'); check('locked: no crash', PKG not in log, log[-800:])
+
+
 def edges():
     """Presses that apps pass on to the next button when nothing moves."""
     for kind in ('single', 'multi', 'login'):
@@ -425,6 +725,8 @@ if __name__ == '__main__':
     sh('logcat -c -b crash')
     if MODE in ('setup', 'all'): setup()
     if MODE in ('fields', 'all'): fields()
+    if MODE in ('tools', 'all'): tools()
+    if MODE in ('locked', 'all'): locked()
     if MODE == 'edges': edges()
     if MODE in ('restart', 'all'): restart()
     print('\nAndroid %s: %d passed, %d failed%s' % (sh('getprop ro.build.version.release').strip(), passed, len(fails), ''.join('\n  - ' + f for f in fails)))

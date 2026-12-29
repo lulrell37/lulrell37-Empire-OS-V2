@@ -26,6 +26,7 @@ final class Box extends EditText {
         setShowSoftInputOnFocus(false);
         setSingleLine();
         setHint(hint);
+        setContentDescription(hint);
         setTextSize(16);
         setTextColor(Ui.TEXT);
         setHintTextColor(Ui.MUTED);

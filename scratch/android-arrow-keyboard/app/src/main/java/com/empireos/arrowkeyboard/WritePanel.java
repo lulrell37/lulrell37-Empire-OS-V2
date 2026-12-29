@@ -18,7 +18,9 @@ final class WritePanel {
     private Handwriting.Sheet sheet;
     /** What this panel typed last and is still right before the cursor: what another reading takes the place of. */
     private String last = "";
-    private int turn;
+    private int reading;
+    /** Space or Enter tapped while a word was still being read: it goes in after the word, not before it. */
+    private Runnable next;
 
     WritePanel(ArrowKeyboardService k, Context c, Prefs prefs, Handwriting ink) { this.k = k; this.c = c; this.prefs = prefs; this.ink = ink; }
 
@@ -55,34 +57,62 @@ final class WritePanel {
     }
 
     private LinearLayout bottom() {
-        TextView space = Ui.button(c, "Space", false, v -> { done(); k.onText(" "); });
+        TextView space = Ui.button(c, "Space", false, v -> after(() -> k.onText(" ")));
         TextView lang = Ui.button(c, language().split("-")[0].toUpperCase(java.util.Locale.ROOT), false, v ->
                 k.board().setPanel(Panel.with(Panel.languages(k, c, Handwriting.languages(), language(), code -> { prefs.set(Prefs.WRITE, code); open(); }), Panel.bottom(k, c))));
         lang.setContentDescription("Handwriting language");
-        View enter = Ui.size(Ui.icon(c, R.drawable.ic_enter, "Enter", v -> { done(); k.onKey(Key.ENTER, false); }), 48, -1);
-        return Panel.bottom(k, c, Ui.size(Ui.margin(lang, 2), 56, 38), Ui.margin(Ui.grow(space, false), 2), enter);
+        View enter = Ui.size(Ui.icon(c, R.drawable.ic_enter, "Enter", v -> after(() -> k.onKey(Key.ENTER, false))), 48, -1);
+        return Panel.bottom(k, c, Ui.margin(Ui.size(lang, 56, 36), 3), Ui.margin(Ui.grow(space, false), 3), enter);
     }
 
     /** The next piece starts fresh. */
-    void done() { last = ""; if (choices != null) choices.removeAllViews(); }
+    private void done() { last = ""; if (choices != null) choices.removeAllViews(); }
+
+    private void after(Runnable r) {
+        read();
+        if (reading > 0) { next = r; return; }
+        done();
+        r.run();
+    }
+
+    /** Backspace: rubs out what is on the sheet and not typed yet, if anything. True when that was it. */
+    boolean rubOut() {
+        done();
+        if (sheet == null || sheet.empty()) return false;
+        sheet.clear();
+        return true;
+    }
+
+    /** The panel closes with a word still on the sheet: it is typed all the same. */
+    void close() { read(); }
 
     private void read() {
-        if (sheet.empty()) return;
-        int w = sheet.getWidth(), h = sheet.getHeight(), mine = ++turn;
-        String before = k.before(20);
-        ink.read(language(), sheet.take(), w, h, before, all -> {
-            if (mine != turn && all.isEmpty() || !k.isOpen(Tool.WRITE)) return;
-            if (all.isEmpty()) { hint("Couldn't read that. Try again"); return; }
-            last = Handwriting.joined(k.before(20), all.get(0).trim());
-            k.put(last);
-            offer(all);
+        if (sheet == null || sheet.empty()) return;
+        int w = sheet.getWidth(), h = sheet.getHeight();
+        int box = k.boxNumber();
+        reading++;
+        ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
+            reading--;
+            if (box != k.boxNumber()) return;           // another text box by now
+            if (all.isEmpty()) hint("Couldn't read that. Try again");
+            else {
+                last = Handwriting.joined(k.before(20), all.get(0));
+                k.put(last);
+                offer(all);
+            }
+            if (next != null && reading == 0) {
+                Runnable r = next;
+                next = null;
+                done();
+                r.run();
+            }
         });
     }
 
     private void offer(List<String> all) {
         choices.removeAllViews();
         for (int i = 0; i < all.size(); i++) {
-            String s = all.get(i).trim();
+            String s = all.get(i);
             TextView b = Ui.button(c, s, false, v -> {
                 String next = (last.startsWith(" ") ? " " : "") + s;
                 if (!last.isEmpty() && k.swap(last, next)) last = next;
