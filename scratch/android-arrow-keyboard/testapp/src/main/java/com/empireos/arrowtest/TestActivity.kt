@@ -1,0 +1,139 @@
+package com.empireos.arrowtest
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Bundle
+import android.text.InputType as T
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
+import java.io.FileDescriptor
+import java.io.PrintWriter
+
+/**
+ * `am start -n …/.TestActivity --es field <kind> --es text <text> --ei at <cursor>` shows one field of that kind between
+ * two buttons (so a cursor that escapes the field is seen), and `dumpsys activity` prints its text and cursor.
+ */
+class TestActivity : ComponentActivity() {
+    private var text = ""
+    private var start = -1
+    private var end = -1
+    private var focused = false
+    private var actions = 0
+    private var edit: EditText? = null
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val kind = intent.getStringExtra("field") ?: "multi"
+        val first = (intent.getStringExtra("text") ?: "").replace("|", "\n")
+        val at = intent.getIntExtra("at", 0)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 80, 0, 0) }
+        box.addView(Button(this).apply { text = "above" })
+        box.addView(when {
+            kind.startsWith("web") -> web(kind, first, at)
+            kind.startsWith("compose") -> compose(kind, first, at)
+            kind == "raw" -> Raw(this)
+            else -> plain(kind, first, at)
+        })
+        box.addView(Button(this).apply { text = "below" })
+        setContentView(box)
+    }
+
+    private fun keyboard(v: View) = v.postDelayed({
+        v.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(v, 0)
+    }, 600)
+
+    private fun plain(kind: String, first: String, at: Int): View = EditText(this).apply {
+        edit = this
+        inputType = when (kind) {
+            "single" -> T.TYPE_CLASS_TEXT
+            "caps" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_CAP_SENTENCES
+            "send" -> T.TYPE_CLASS_TEXT
+            "email" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            "password" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD
+            "number" -> T.TYPE_CLASS_NUMBER
+            "phone" -> T.TYPE_CLASS_PHONE
+            else -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        if (kind == "send") imeOptions = EditorInfo.IME_ACTION_SEND
+        setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { actions++; true } else false }
+        setText(first)
+        setSelection(at)
+        keyboard(this)
+    }
+
+    private fun compose(kind: String, first: String, at: Int): View = ComposeView(this).apply {
+        setContent {
+            var v by remember { mutableStateOf(TextFieldValue(first, TextRange(at))) }
+            val focus = remember { FocusRequester() }
+            text = v.text; start = v.selection.start; end = v.selection.end
+            TextField(v, { v = it }, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                singleLine = kind == "compose1")
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(600); focus.requestFocus() }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun web(kind: String, first: String, at: Int): View = WebView(this).apply {
+        settings.javaScriptEnabled = true
+        val t = first.replace("\n", "\\n")
+        addJavascriptInterface(object {
+            @JavascriptInterface fun state(s: String, a: Int, b: Int, f: Boolean) { text = s; start = a; end = b; focused = f }
+        }, "app")
+        val field = when (kind) {
+            "webinput" -> "<input id=f>"
+            "webedit" -> "<div id=f contenteditable style='white-space:pre-wrap;border:1px solid'></div>"
+            else -> "<textarea id=f rows=5 cols=30></textarea>"
+        }
+        layoutParams = LinearLayout.LayoutParams(-1, 500)
+        loadDataWithBaseURL("https://x.test/", """<button>before</button><br>$field<br><button>after</button><script>
+            const f=document.getElementById('f'),v='value' in f;
+            if(v){f.value="$t"}else{f.textContent="$t"}
+            function put(){f.focus();if(v)f.setSelectionRange($at,$at);else getSelection().collapse(f.firstChild||f,$at)}
+            setInterval(()=>{const s=getSelection();let a,b;if(v){a=f.selectionStart;b=f.selectionEnd}else{
+              const r=document.createRange();r.selectNodeContents(f);r.setEnd(s.anchorNode||f,s.anchorOffset);a=r.toString().length;b=a}
+              app.state(v?f.value:f.innerText,a,b,document.activeElement===f)},60);
+            f.onclick=null;window.put=put;</script>""", "text/html", "utf-8", null)
+        postDelayed({
+            requestFocus()
+            evaluateJavascript("put()", null)
+            getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
+        }, 1200)
+    }
+
+    /** A game or terminal: takes keys but says nothing about any text. */
+    private inner class Raw(c: Context) : View(c) {
+        init { isFocusableInTouchMode = true; layoutParams = LinearLayout.LayoutParams(-1, 300); keyboard(this) }
+        override fun onCheckIsTextEditor() = true
+        override fun onCreateInputConnection(i: EditorInfo) = android.view.inputmethod.BaseInputConnection(this, false).also { i.inputType = T.TYPE_NULL }
+        override fun onKeyDown(code: Int, e: KeyEvent): Boolean { text += KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_") + " "; focused = true; return true }
+    }
+
+    override fun dump(prefix: String, fd: FileDescriptor?, out: PrintWriter, args: Array<out String>?) {
+        edit?.let { text = it.text.toString(); start = it.selectionStart; end = it.selectionEnd; focused = it.isFocused }
+        out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + focused + "\t" + actions)
+    }
+}

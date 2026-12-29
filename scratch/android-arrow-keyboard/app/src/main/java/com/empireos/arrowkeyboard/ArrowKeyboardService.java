@@ -1,0 +1,142 @@
+package com.empireos.arrowkeyboard;
+
+import android.inputmethodservice.InputMethodService;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+
+import java.io.FileDescriptor;
+import java.io.PrintWriter;
+
+/** The keyboard itself: Android binds to this and it types into whatever field is focused, in any app. */
+public class ArrowKeyboardService extends InputMethodService implements KeyboardView.Listener {
+    private KeyboardView view;
+    /** The field tells keyboards where its cursor is (games and terminals often don't). */
+    private boolean cursorKnown;
+
+    @Override public View onCreateInputView() {
+        return view = new KeyboardView(this, this);
+    }
+
+    /** Sideways, keep the real field on screen: Android's full-screen copy of it would get the arrows instead. */
+    @Override public boolean onEvaluateFullscreenMode() { return false; }
+
+    @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        super.onStartInput(info, restarting);
+        cursorKnown = info.initialSelStart >= 0;
+    }
+
+    @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        super.onStartInputView(info, restarting);
+        if (getWindow() != null && getWindow().getWindow() != null) getWindow().getWindow().setNavigationBarColor(0xFF000000);
+        if (!restarting) {
+            view.shift.reset();
+            view.show(Field.page(info.inputType), Field.kind(info.inputType), enterIcon(info), Field.secret(info.inputType));
+        }
+        updateCaps();
+    }
+
+    @Override public void onFinishInputView(boolean finishing) {
+        super.onFinishInputView(finishing);
+        if (view != null) view.cancelAll();
+    }
+
+    @Override public void onUpdateSelection(int oldStart, int oldEnd, int start, int end, int compStart, int compEnd) {
+        super.onUpdateSelection(oldStart, oldEnd, start, end, compStart, compEnd);
+        cursorKnown = start >= 0;
+        updateCaps();
+    }
+
+    // ---- keys ----
+
+    @Override public void onText(String text) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        ic.commitText(text, 1);
+        updateCaps();
+    }
+
+    @Override public void onKey(int code) {
+        switch (code) {
+            case Key.LEFT: arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
+            case Key.UP: arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
+            case Key.RIGHT: arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
+            case Key.DOWN: arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
+            case Key.DELETE:
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                updateCaps();
+                break;
+            case Key.ENTER: enter(); break;
+            case Key.GLOBE:
+                InputMethodManager imm = getSystemService(InputMethodManager.class);
+                if (imm != null) imm.showInputMethodPicker();
+                break;
+            case Key.SYMBOLS: view.setPage(Layouts.SYMBOLS); break;
+            case Key.SYMBOLS2: view.setPage(Layouts.SYMBOLS2); break;
+            case Key.LETTERS: view.setPage(Layouts.LETTERS); break;
+        }
+    }
+
+    /**
+     * Moves the cursor in the focused field through its InputConnection, the way a real arrow key does, so wrapped
+     * lines, emoji and right-to-left text all move properly. At the very start or end of the text the press is
+     * dropped: an app would otherwise read it as "leave this field" and jump to a button or close the keyboard.
+     */
+    private void arrow(int keyCode, boolean back) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (cursorKnown && Field.isText(getCurrentInputEditorInfo())) {
+            CharSequence next = back ? ic.getTextBeforeCursor(1, 0) : ic.getTextAfterCursor(1, 0);
+            if (next != null && next.length() == 0 && TextUtils.isEmpty(ic.getSelectedText(0))) return;
+        }
+        sendDownUpKeyEvents(keyCode);
+    }
+
+    private void enter() {
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo info = getCurrentInputEditorInfo();
+        if (ic == null || info == null) return;
+        int action = Field.enterAction(info.imeOptions);
+        if (info.actionLabel != null && info.actionId != 0) ic.performEditorAction(info.actionId);
+        else if (action != EditorInfo.IME_ACTION_NONE) ic.performEditorAction(action);
+        // A new line goes in as text: some chat apps send the message on an enter key press.
+        else if (Field.multiLine(info.inputType)) ic.commitText("\n", 1);
+        else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+        updateCaps();
+    }
+
+    private void updateCaps() {
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo info = getCurrentInputEditorInfo();
+        if (view == null || ic == null || info == null) return;
+        boolean wants = Field.isText(info) && (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)) != 0;
+        view.shift.auto(wants && ic.getCursorCapsMode(info.inputType) != 0);
+        view.invalidate();
+    }
+
+    private static int enterIcon(EditorInfo info) {
+        switch (Field.enterAction(info.imeOptions)) {
+            case EditorInfo.IME_ACTION_SEARCH: return R.drawable.ic_search;
+            case EditorInfo.IME_ACTION_SEND: return R.drawable.ic_send;
+            case EditorInfo.IME_ACTION_GO:
+            case EditorInfo.IME_ACTION_NEXT: return R.drawable.ic_next;
+            case EditorInfo.IME_ACTION_DONE: return R.drawable.ic_done;
+            default: return R.drawable.ic_enter;
+        }
+    }
+
+    /** `dumpsys activity service`: where each key is on screen (for the test script). Never anything typed. */
+    @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
+        if (view == null || !isInputViewShown()) { out.println("KEYBOARD HIDDEN"); return; }
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        out.println("KEYBOARD " + at[1] + " " + view.getWidth() + "x" + view.getHeight());
+        for (Key k : view.keys()) out.println("KEY\t" + k.code + "\t" + k.text + "\t"
+                + Math.round(at[0] + (k.left + k.right) / 2) + "\t" + Math.round(at[1] + (k.top + k.bottom) / 2));
+    }
+}

@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+// The signing key is never in the repo: point ARROW_KEYSTORE_PROPS at a file with
+// storeFile / storePassword / keyAlias / keyPassword (or drop keystore.properties next to settings.gradle).
+def propsFile = file(System.getenv('ARROW_KEYSTORE_PROPS') ?: rootProject.file('keystore.properties'))
+def signing = new Properties()
+if (propsFile.exists()) propsFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.empireos.arrowkeyboard'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.empireos.arrowkeyboard'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            if (propsFile.exists()) {
+                storeFile file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig propsFile.exists() ? signingConfigs.release : null }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }

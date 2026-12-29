@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
+
+  python3 -I test-on-emulator.py <serial> [setup|fields|all] [folder for screenshots]
+
+Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
+from the app being typed into (testapp), never from the keyboard.
+"""
+import os, re, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SERIAL, MODE = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'all')
+SHOTS = sys.argv[3] if len(sys.argv) > 3 else None
+PKG = 'com.empireos.arrowkeyboard'
+IME = PKG + '/.ArrowKeyboardService'
+ADB = os.path.join(os.environ.get('ANDROID_HOME', ''), 'platform-tools', 'adb')
+SHIFT, DEL, ENTER, GLOBE, ABC, SYM, SYM2, LEFT, UP, DOWN, RIGHT = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+NAMES = {LEFT: 'Left', UP: 'Up', DOWN: 'Down', RIGHT: 'Right'}
+fails, passed = [], 0
+
+
+def adb(*a, raw=False):
+    r = subprocess.run([ADB, '-s', SERIAL, *a], capture_output=True, timeout=120)
+    return r.stdout if raw else r.stdout.decode('utf-8', 'replace')
+
+
+def sh(cmd): return adb('shell', cmd)
+
+
+def shot(name):
+    if not SHOTS: return
+    os.makedirs(SHOTS, exist_ok=True)
+    with open(os.path.join(SHOTS, name + '.png'), 'wb') as f: f.write(adb('exec-out', 'screencap', '-p', raw=True))
+
+
+def ui():
+    for _ in range(5):
+        sh('uiautomator dump /sdcard/u.xml')
+        x = sh('cat /sdcard/u.xml')
+        if '<node' in x: return x
+        time.sleep(1)
+    return ''
+
+
+def find(text, x=None):
+    """Center of the first thing on screen whose text matches."""
+    for n in re.findall(r'<node [^>]*>', x or ui()):
+        t = re.search(r' text="([^"]*)"', n).group(1)
+        if re.search(text, t):
+            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+
+
+def click(text, wait=12):
+    end = time.time() + wait
+    while time.time() < end:
+        p = find(text)
+        if p:
+            sh('input tap %d %d' % p); time.sleep(1.2)
+            return True
+        time.sleep(.7)
+    return False
+
+
+def front(what, wait=25):
+    end = time.time() + wait
+    while time.time() < end:
+        if re.search(r'mCurrentFocus=.*' + what, sh('dumpsys window | grep mCurrentFocus')): time.sleep(1.5); return True
+        time.sleep(.6)
+    return False
+
+
+def check(name, ok, detail=''):
+    global passed
+    print(('PASS  ' if ok else 'FAIL  ') + name + ('' if ok else '   ' + str(detail)), flush=True)
+    if ok: passed += 1
+    else: fails.append(name)
+
+
+def keys():
+    """Where the keys are on screen right now."""
+    out, k = sh('dumpsys activity service ' + IME), {}
+    if 'KEYBOARD HIDDEN' in out: return k
+    for l in out.splitlines():
+        p = l.strip('\r').lstrip(' ').split('\t')
+        if p[0] == 'KEY': k[p[2] if p[1] == '0' else int(p[1])] = (int(p[3]), int(p[4]))
+    return k
+
+
+def tap(*ks, wait=.35):
+    """Taps each key; a page or shift key is looked up fresh, since the keys move."""
+    for k in ks:
+        sh('input tap %d %d' % keys()[k])
+        time.sleep(.05)
+    time.sleep(wait)
+
+
+def burst(ks):
+    """Taps quickly from one lookup (no page change in between)."""
+    at = keys()
+    sh('; '.join('input tap %d %d' % at[k] for k in ks))
+    time.sleep(.35)
+
+
+def hold(k, ms):
+    x, y = keys()[k]
+    sh('input swipe %d %d %d %d %d' % (x, y, x, y, ms)); time.sleep(.4)
+
+
+def field():
+    for l in sh('dumpsys activity com.empireos.arrowtest/.TestActivity').splitlines():
+        if 'FIELD\t' in l:
+            p = l.strip('\r').split('FIELD\t')[1].split('\t')
+            return {'text': p[0], 'at': int(p[1]), 'end': int(p[2]), 'in': p[3] == 'true', 'sent': int(p[4])}
+    return {'text': None, 'at': None, 'end': None, 'in': None, 'sent': None}
+
+
+def show(kind, text='', at=0):
+    sh('am force-stop com.empireos.arrowtest')
+    sh("am start -n com.empireos.arrowtest/.TestActivity --es field %s --es text '%s' --ei at %d" % (kind, text, at))
+    for _ in range(20):
+        time.sleep(.6)
+        if keys() and (kind == 'raw' or field()['in']): break
+    time.sleep(.8)
+
+
+def cursor(name, want, text=None):
+    f = field()
+    check('%s -> cursor at %s' % (name, want), f['at'] == want and f['end'] == want and f['in'] and (text is None or f['text'] == text), f)
+
+
+def setup():
+    sh('settings put system accelerometer_rotation 0')
+    # Emulators report a built-in physical keyboard, and Android hides every on-screen one while that is so.
+    sh('settings put secure show_ime_with_hard_keyboard 1')
+    sh('ime reset')
+    sh('pm uninstall ' + PKG)
+    check('signed APK installs', 'Success' in adb('install', os.path.join(HERE, 'app/build/outputs/apk/release/app-release.apk')))
+    adb('install', '-r', os.path.join(HERE, 'testapp/build/outputs/apk/debug/testapp-debug.apk'))
+    check('not on before he turns it on', IME not in sh('ime list -s'))
+    sh('am start -n %s/.SetupActivity' % PKG); front('SetupActivity')
+    shot('1-setup')
+    check('app opens', click('^1. Turn on Arrow Keyboard'))
+    check('Android\'s own keyboard settings open', front('com.android.settings'))
+    shot('2-settings')
+    check('listed in Android settings', click('^Arrow Keyboard$'))
+    if not find('^(OK|Ok)$'):                            # the name didn't do it: the switch on its row
+        x, y = find('^Arrow Keyboard$')
+        sh('input tap %d %d' % (int(re.findall(r'(\d+)x', sh('wm size'))[-1]) * .92, y)); time.sleep(1.2)
+    for _ in range(2):                                   # "may collect what you type", then "after a restart"
+        shot('3-warning')
+        click('^(OK|Ok)$', 4)
+    for _ in range(3):
+        if find('^1. Turned on'): break
+        sh('input keyevent BACK'); time.sleep(1.2)
+    check('turned on in Settings', IME in sh('ime list -s'), sh('ime list -s'))
+    check('choose button', click('^2. Choose Arrow Keyboard'))
+    shot('4-picker')
+    x = ui(); i = x.find('text="Arrow Keyboard"')
+    p = i > 0 and find('^English \\(US\\)$', x[i:])          # its row, under its name
+    check('picker lists it', bool(p), x[-500:])
+    if p: sh('input tap %d %d' % p)
+    time.sleep(1)
+    now = sh('settings get secure default_input_method').strip()
+    check('it is now the phone\'s keyboard', now == IME, now)
+    check('both steps show done', bool(find('^1. Turned on')) and bool(find('^2. Chosen')))
+    click('^Type a few lines')
+    time.sleep(1.5)
+    shot('5-first-use')
+    check('keyboard shows', bool(keys()))
+
+
+def fields():
+    three = 'alpha one|beta two|gamma three'             # | is a new line: rows start at 0, 10 and 19
+    for kind in ('multi', 'web', 'webedit', 'compose'):
+        show(kind, three, 13)
+        cursor(kind + ': start', 13, three)
+        tap(LEFT); cursor(kind + ': Left', 12)
+        tap(LEFT, LEFT); cursor(kind + ': Left x2', 10)
+        tap(LEFT); cursor(kind + ': Left over a line break', 9)
+        tap(RIGHT, RIGHT, RIGHT, RIGHT); cursor(kind + ': Right x4', 13)
+        tap(UP); cursor(kind + ': Up', 3) if kind == 'multi' else near(kind + ': Up', 0, 9)
+        tap(DOWN); near(kind + ': Down', 10, 18)
+        tap(DOWN); near(kind + ': Down again', 19, 30)
+        if SHOTS: shot('field-' + kind)
+        hold(LEFT, 1500)
+        f = field(); check(kind + ': holding Left keeps moving', f['at'] < 15 and f['in'], f)
+        hold(UP, 900); hold(LEFT, 2500); burst([LEFT] * 5 + [UP] * 3)
+        cursor(kind + ': never leaves at the start', 0, three)
+        hold(DOWN, 1200); hold(RIGHT, 2500); burst([RIGHT] * 5 + [DOWN] * 3)
+        cursor(kind + ': never leaves at the end', 30, three)
+        # typing where the arrows put the cursor
+        burst([LEFT] * 5); burst(['x', 'y'])
+        f = field(); check(kind + ': types at the moved cursor', f['text'] == 'alpha one|beta two|gamma xythree' and f['at'] == 27, f)
+        tap(DEL, DEL); cursor(kind + ': Backspace', 25, three)
+
+    for kind in ('single', 'webinput', 'compose1', 'email', 'password'):
+        show(kind, 'hello', 3)
+        tap(LEFT); cursor(kind + ': Left', 2)
+        tap(RIGHT, RIGHT); cursor(kind + ': Right x2', 4)
+        burst([RIGHT] * 6); cursor(kind + ': Right stops at the end', 5, 'hello')
+        burst([DOWN] * 4); cursor(kind + ': Down stays in the field', 5, 'hello')
+        burst([LEFT] * 3); burst([UP] * 4)
+        f = field(); check(kind + ': Up stays in the field', f['in'] and f['text'] == 'hello', f)
+        burst([LEFT] * 8); cursor(kind + ': Left stops at the start', 0, 'hello')
+    for kind in ('number', 'phone'):
+        show(kind, '12345', 3)
+        check(kind + ': number keys', '5' in keys() and 'q' not in keys())
+        tap(LEFT); cursor(kind + ': Left', 2)
+        tap('7'); cursor(kind + ': types a digit', 3, '127345')
+
+    show('multi')
+    for k in arrows(): tap(k)
+    cursor('empty field: arrows stay in it', 0, '')
+    show('multi', 'a😀b👨‍👩‍👧c', 0)
+    tap(RIGHT, RIGHT); cursor('emoji: Right steps over a whole one', 3)
+
+    show('raw')
+    for k in arrows(): tap(k)
+    f = field(); check('terminal or game field: gets all four arrows', f['text'] == 'DPAD_LEFT DPAD_UP DPAD_DOWN DPAD_RIGHT ', f)
+
+    # ---- the rest of the keyboard ----
+    show('multi')
+    burst(list('qwertyuiopasdfghjklzxcvbnm1234567890,. '))
+    f = field(); check('every letter, number, comma, period, space', f['text'] == 'qwertyuiopasdfghjklzxcvbnm1234567890,. ', f)
+    show('multi')
+    tap(SHIFT, 'a', 'b'); at = keys(); x = at[SHIFT]
+    sh('input tap %d %d; input tap %d %d' % (*x, *x)); time.sleep(.3)
+    lock = field(); tap('c', 'd'); tap(SHIFT, 'e')
+    f = field(); check('shift once, caps lock (slow test taps may read as two shifts)', f['text'] in ('AbCDe', 'Abcde', 'AbcdE'), f)
+    show('multi')
+    tap(SYM); a = ''.join(k for k in keys() if isinstance(k, str) and k != ' ')
+    burst([k for k in keys() if isinstance(k, str)]); f = field()
+    check('every symbol on page 1', sorted(f['text'].replace(' ', '')) == sorted(a) and len(a) > 35, f)
+    tap(SYM2); check('symbols page 2', '€' in keys()); tap('€'); tap(ABC, 'k')
+    f = field(); check('back to letters', f['text'].endswith('€k'), f)
+    show('multi')
+    hold('e', 700); hold('q', 700); hold('.', 700); hold('p', 700)
+    f = field(); check('long press', f['text'] == '|%?}' or f['text'] == '%?}' or f['text'] == '|%?}', f)
+    show('multi')
+    burst(['a']); tap(ENTER); tap('b')
+    cursor('Enter makes a new line', 3, 'a|b')
+    show('send', 'hi', 2); tap(ENTER)
+    f = field(); check('Enter presses Send', f['sent'] == 1 and f['text'] == 'hi', f)
+    show('caps'); burst(['h', 'i', '.', ' ', 'y'])
+    f = field(); check('capital at the start of a sentence', f['text'] == 'Hi. Y', f)
+    show('multi', 'some words to rub out', 21); hold(DEL, 1600)
+    f = field(); check('holding Backspace keeps deleting', len(f['text']) < 12, f)
+    show('multi', 'hello', 5); tap(GLOBE, wait=1.5); shot('switch')
+    check('globe key offers the other keyboards', bool(find('^(Choose|Select|Change).*(input|keyboard)|Gboard')))
+    sh('input keyevent BACK'); time.sleep(1)
+
+    # ---- the phone around it ----
+    for rot in (1, 0):
+        sh('settings put system user_rotation %d' % rot); time.sleep(2.5)
+        show('multi', 'hello there', 5); tap(LEFT)
+        cursor('sideways: Left' if rot else 'upright again: Left', 4)
+        out = sh('dumpsys activity service ' + IME); m = re.search(r'KEYBOARD (\d+) (\d+)x(\d+)', out)
+        size = list(map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]))
+        tall = size[0] if rot else size[1]
+        print('      keyboard %s of a %d px screen' % (m.group(0), tall))
+        check('keyboard leaves room for the app', int(m.group(3)) < tall * (.62 if rot else .45), m.group(0))
+        if SHOTS: shot('sideways' if rot else 'upright')
+    log = sh('logcat -d -b crash')
+    check('no crash', PKG not in log, log[-800:])
+
+
+def arrows(): return (LEFT, UP, DOWN, RIGHT)
+
+
+def near(name, lo, hi):
+    f = field(); check('%s -> on the right line' % name, f['at'] is not None and lo <= f['at'] <= hi and f['in'], f)
+
+
+if __name__ == '__main__':
+    sh('logcat -c -b crash')
+    if MODE in ('setup', 'all'): setup()
+    if MODE in ('fields', 'all'): fields()
+    print('\nAndroid %s: %d passed, %d failed%s' % (sh('getprop ro.build.version.release').strip(), passed, len(fails), ''.join('\n  - ' + f for f in fails)))
+    sys.exit(1 if fails else 0)

@@ -1,0 +1,51 @@
+package com.empireos.arrowkeyboard;
+
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
+
+/** What a text field asks for, read from its EditorInfo numbers. */
+final class Field {
+    private Field() {}
+
+    static boolean isText(EditorInfo info) {
+        return info != null && (info.inputType & InputType.TYPE_MASK_CLASS) != 0;
+    }
+
+    static int page(int type) {
+        switch (type & InputType.TYPE_MASK_CLASS) {
+            case InputType.TYPE_CLASS_NUMBER:
+            case InputType.TYPE_CLASS_DATETIME: return Layouts.NUMBER;
+            case InputType.TYPE_CLASS_PHONE: return Layouts.PHONE;
+            default: return Layouts.LETTERS;
+        }
+    }
+
+    static int kind(int type) {
+        if ((type & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return Layouts.PLAIN;
+        switch (type & InputType.TYPE_MASK_VARIATION) {
+            case InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:
+            case InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS: return Layouts.EMAIL;
+            case InputType.TYPE_TEXT_VARIATION_URI: return Layouts.URL;
+            default: return Layouts.PLAIN;
+        }
+    }
+
+    static boolean secret(int type) {
+        int c = type & InputType.TYPE_MASK_CLASS, v = type & InputType.TYPE_MASK_VARIATION;
+        if (c == InputType.TYPE_CLASS_NUMBER) return v == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        return c == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
+    }
+
+    static boolean multiLine(int type) {
+        return (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && (type & (InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE)) != 0;
+    }
+
+    /** The field's own enter button (Send, Search, Next…), or NONE when enter is just enter. */
+    static int enterAction(int imeOptions) {
+        int a = imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean plain = (imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 || a == EditorInfo.IME_ACTION_UNSPECIFIED;
+        return plain ? EditorInfo.IME_ACTION_NONE : a;
+    }
+}
