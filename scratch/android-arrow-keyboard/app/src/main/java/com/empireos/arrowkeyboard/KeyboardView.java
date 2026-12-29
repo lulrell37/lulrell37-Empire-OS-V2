@@ -23,7 +23,8 @@ import java.util.Locale;
 final class KeyboardView extends View {
     interface Listener {
         void onText(String text);
-        void onKey(int code);
+        /** `again` = the key is being held and this is a repeat. */
+        void onKey(int code, boolean again);
     }
 
     private static final int BG = 0xFF000000, KEY = 0xFF231F18, KEY_SPECIAL = 0xFF14110C, KEY_ARROW = 0xFF2E2718,
@@ -61,7 +62,7 @@ final class KeyboardView extends View {
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
             if (repeating == null) return;
-            listener.onKey(repeating.key.code);
+            listener.onKey(repeating.key.code, true);
             postDelayed(this, REPEAT_MS);
         }
     };
@@ -205,15 +206,16 @@ final class KeyboardView extends View {
 
         if (t.key.code == Key.SHIFT) {
             shift.down();
-        } else if (t.key.repeats()) {
-            shift.keyDown();                        // shift held with an arrow is not a tap on shift
+            return;
+        }
+        shift.keyDown();                            // held together with any key, shift was not just tapped
+        if (t.key.repeats()) {
             t.done = true;
             repeating = t;
-            listener.onKey(t.key.code);
+            listener.onKey(t.key.code, false);
             // The press can end the field (and this keyboard with it): only then is there nothing to repeat.
             if (repeating == t) postDelayed(repeat, REPEAT_START_MS);
         } else if (t.key.code == Key.TEXT) {
-            shift.keyDown();
             t.upper = shift.upper();
             if (t.key.more.length > 0) {
                 pressing = t;
@@ -251,8 +253,8 @@ final class KeyboardView extends View {
     /** Timed by when the finger lifted, not when a busy phone got round to it. */
     private void release(Touch t, long when) {
         if (t == repeating || t == pressing) stopTimers();
-        if (t.key.code == Key.SHIFT) shift.up(when);
-        else finish(t);
+        if (t.key.code != Key.SHIFT) finish(t);
+        else if (shift.up(when)) listener.onKey(Key.SHIFT, false);
     }
 
     /** Does what the key does, once. */
@@ -266,7 +268,7 @@ final class KeyboardView extends View {
             shift.typed();
             listener.onText(s);
         } else if (t.key.distance(t.x, t.y) <= 144 * dp * dp) {   // slid away = changed his mind
-            listener.onKey(t.key.code);
+            listener.onKey(t.key.code, false);
         }
     }
 

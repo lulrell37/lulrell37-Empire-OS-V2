@@ -35,7 +35,10 @@ public class TouchTest implements KeyboardView.Listener {
         if (nextBox) v.show(Layouts.NUMBER, Layouts.PLAIN, R.drawable.ic_enter, false, true);
     }
 
-    @Override public void onKey(int c) {
+    private boolean sentenceStart;  // the field wants a capital
+
+    @Override public void onKey(int c, boolean again) {
+        if (c == Key.SHIFT) { v.shift.auto(sentenceStart); return; }
         out.append('<').append(c).append('>');
         if (c == Key.SYMBOLS) v.setPage(Layouts.SYMBOLS);
         if (c == Key.LETTERS) v.setPage(Layouts.LETTERS);
@@ -122,6 +125,13 @@ public class TouchTest implements KeyboardView.Listener {
         down(0, Key.SHIFT); down(1, Key.LEFT); up(1); up(0); tap("a");
         down(0, Key.SHIFT); down(1, Key.DELETE); up(1); up(0); tap("b");
         typed("<8>a<2>b");
+    }
+
+    @Test public void shiftHeldWithEnterIsNotLeftOnAndKeepsTheNextCapital() {
+        down(0, Key.SHIFT); down(1, Key.ENTER); up(1); up(0); tap("a");
+        sentenceStart = true;
+        down(0, Key.SHIFT); down(1, Key.ENTER); up(1); up(0); tap("b");
+        typed("<3>a<3>B");
     }
 
     @Test public void shiftLetGoBeforeTheLetterStillCounts() {

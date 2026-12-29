@@ -106,8 +106,10 @@ public class KeyboardTest {
         s.down();
         s.keyDown(); assertTrue(s.upper()); s.typed();
         s.keyDown(); assertTrue(s.upper()); s.typed();
-        s.up(1000);
+        assertTrue(s.up(1000));
         assertFalse(s.upper());
+        s.down();
+        assertFalse(s.up(5000));
     }
 
     @Test public void automaticCapitalNeverOverridesHisShift() {

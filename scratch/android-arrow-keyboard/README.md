@@ -26,7 +26,7 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 
 **The signing key is not in the repo.** It is in the owner's Drive (Empire OS Job Files › this job's folder:
 `arrow-keyboard-signing.jks` and `keystore.properties`; fix `storeFile` to where you put it). An update must be signed with
-that same key and have a higher `versionCode`, or the phone refuses to install it over the old one.
+that same key and must not have a lower `versionCode`, or the phone refuses to install it over the old one.
 
 ## Test
 

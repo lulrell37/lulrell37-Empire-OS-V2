@@ -256,6 +256,10 @@ def fields():
     anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
     check('hung app: the keyboard does not hang with it', not anr and bool(keys()), anr)
     tap('q'); f = field(); check('hung app: typing goes on after it', 'q' in f['text'] and f['in'], f)
+    show('frozen', 'some words that must not all be rubbed out by a key held in a hung app', 60)
+    at = keys(); sh('input tap %d %d' % box(0)); time.sleep(1.5)
+    sh('input swipe %d %d %d %d 7000' % (at[DEL] * 2)); time.sleep(9)
+    f = field(); check('hung app: a held Backspace does not pile up', len(f['text']) > 35, f)
     show('label', 'hi', 2); tap(ENTER); f = field()
     check('Enter is a new line where the box asks for one', f['text'] == 'hi|' and f['sent'] == 0, f)
     for k, to in ((RIGHT, 2), (LEFT, 3)):                  # three Hebrew letters, cursor at their end (the left side)

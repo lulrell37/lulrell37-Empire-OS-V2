@@ -13,21 +13,23 @@ final class Shift {
 
     void down() { held = true; used = false; }
 
-    void up(long now) {
-        if (!held) return;
+    /** True when it was held for another key, so what the field wants has to be asked again. */
+    boolean up(long now) {
+        if (!held) return false;
         held = false;
         if (used) {                       // it was held while typing: back to small letters
             if (state != LOCK) state = OFF;
-            return;
+            return true;
         }
         if (now - lastTap < DOUBLE_TAP_MS) state = LOCK;
         else state = state == OFF ? ON : OFF;
         lastTap = now;
+        return false;
     }
 
     void cancel() { held = false; }
 
-    /** A character key went down while shift may be held. */
+    /** Another key went down while shift may be held. */
     void keyDown() { if (held) used = true; }
 
     /** A character was typed: a one-time shift is spent. */

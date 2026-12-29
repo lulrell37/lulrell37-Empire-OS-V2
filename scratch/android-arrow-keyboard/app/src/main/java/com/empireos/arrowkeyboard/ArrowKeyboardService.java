@@ -63,7 +63,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         updateCaps();
     }
 
-    @Override public void onKey(int code) {
+    @Override public void onKey(int code, boolean again) {
+        // The app hangs: a held key would pile up presses that all land, unseen, when it wakes up.
+        if (again && frozen()) return;
         switch (code) {
             case Key.LEFT: arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
             case Key.UP: arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
@@ -74,6 +76,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;
+            case Key.SHIFT: updateCaps(); break;
             case Key.GLOBE:
                 InputMethodManager imm = getSystemService(InputMethodManager.class);
                 if (imm != null) imm.showInputMethodPicker();
@@ -121,14 +124,14 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     // Every question to an app that hangs costs 2 seconds, and a few in a row would hang the keyboard with it. After one
-    // slow answer the keyboard asks nothing for a while and just sends the keys.
+    // unanswered one the keyboard asks nothing for a while and just sends the keys.
     private long quietUntil;
 
     private boolean frozen() { return SystemClock.uptimeMillis() < quietUntil; }
 
     private void answered(long asked) {
         long now = SystemClock.uptimeMillis();
-        if (now - asked > 1000) quietUntil = now + 3000;
+        if (now - asked > 1900) quietUntil = now + 3000;
     }
 
     private void enter() {
