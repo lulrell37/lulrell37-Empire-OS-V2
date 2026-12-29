@@ -106,10 +106,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
                 // In a Hebrew or Arabic line left goes forward.
                 if (!upOrDown && Field.rightToLeft(near(ic, true, 1000), near(ic, false, 1000))) back = !back;
                 if ((back ? before : after).length() == 0) {
+                    boolean nothingAround = before.length() == 0 && after.length() == 0;
                     CharSequence selected = ic.getSelectedText(0);
-                    if (TextUtils.isEmpty(selected)) return;
-                    // All of it selected: on Up and Down Android moves the cursor and still passes the press on.
-                    if (upOrDown && before.length() == 0 && after.length() == 0) {
+                    if (TextUtils.isEmpty(selected)) {
+                        // A web terminal's box always looks empty, and Up is its last command.
+                        if (!(nothingAround && Field.web(info.inputType))) return;
+                    } else if (upOrDown && nothingAround) {
+                        // All of it selected: on Up and Down Android moves the cursor and still passes the press on.
                         int to = leftOrUp ? 0 : selected.length();
                         ic.setSelection(to, to);
                         return;

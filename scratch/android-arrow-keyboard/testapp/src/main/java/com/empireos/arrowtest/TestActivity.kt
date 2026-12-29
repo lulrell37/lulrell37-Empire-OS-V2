@@ -42,6 +42,7 @@ class TestActivity : ComponentActivity() {
     private var focused = false
     private var actions = 0
     private var edit: EditText? = null
+    private var page: WebView? = null
     /** Where each text box is on screen, for the forms. */
     private var boxes: () -> List<Pair<Int, Int>> = { emptyList() }
     private var webBoxes = listOf<Pair<Int, Int>>()
@@ -57,7 +58,8 @@ class TestActivity : ComponentActivity() {
         val row = LinearLayout(this)
         box.addView(other("above"))
         box.addView(row)
-        row.addView(other("l"))
+        val sides = !kind.startsWith("web")         // a web page fills the width
+        if (sides) row.addView(other("l"))
         row.addView(when {
             kind.startsWith("web") -> web(kind, first, at)
             kind.startsWith("compose") -> compose(kind, first, at)
@@ -65,7 +67,7 @@ class TestActivity : ComponentActivity() {
             kind == "form" -> form()
             else -> plain(kind, first, at)
         }, LinearLayout.LayoutParams(0, if (kind.startsWith("web")) 500 else if (kind == "raw") 300 else -2, 1f))
-        row.addView(other("r"))
+        if (sides) row.addView(other("r"))
         box.addView(other("below"))
         setContentView(box)
     }
@@ -94,6 +96,8 @@ class TestActivity : ComponentActivity() {
             "send" -> T.TYPE_CLASS_TEXT
             "email" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             "password" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD
+            "name" -> T.TYPE_TEXT_VARIATION_PERSON_NAME or T.TYPE_TEXT_FLAG_CAP_WORDS       // no class, like Contacts
+            "shell" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or T.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             "number" -> T.TYPE_CLASS_NUMBER
             "phone" -> T.TYPE_CLASS_PHONE
             else -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE
@@ -103,6 +107,10 @@ class TestActivity : ComponentActivity() {
         setText(first)
         setSelection(at, intent.getIntExtra("to", at))
         if (front) keyboard(this)
+        // A terminal app with a pretend box: two spaces, the cursor at their end, and every arrow is for the shell.
+        if (kind == "shell") setOnKeyListener { _, code, e ->
+            (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT).also { if (it && e.action == KeyEvent.ACTION_DOWN) actions++ }
+        }
         if (kind == "busy") busy(this)
         if (kind == "frozen") setOnClickListener { postDelayed({ Thread.sleep(12000) }, 1000) }     // a tap freezes the app
         if (kind == "label") { imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION; setImeActionLabel("Post", EditorInfo.IME_ACTION_SEND) }
@@ -124,6 +132,7 @@ class TestActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun web(kind: String, first: String, at: Int): View = WebView(this).apply {
+        page = this
         settings.javaScriptEnabled = true
         val t = first.replace("\n", "\\n")
         addJavascriptInterface(object {
@@ -170,6 +179,6 @@ class TestActivity : ComponentActivity() {
         edit?.let { text = it.text.toString(); start = it.selectionStart; end = it.selectionEnd; focused = it.isFocused }
         if (boxes().isEmpty()) edit?.let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); out.println("BOX\t${a[0] + v.width / 2}\t${a[1] + v.height / 2}") } }
         boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
-        out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + focused + "\t" + actions)
+        out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + (focused && page?.isFocused != false) + "\t" + actions)
     }
 }

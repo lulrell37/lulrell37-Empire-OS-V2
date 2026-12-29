@@ -223,7 +223,7 @@ def fields():
         f = field(); check(kind + ': types at the moved cursor', f['text'] == 'alpha one|beta two|gamma xythree' and f['at'] == 27, f)
         tap(DEL, DEL); cursor(kind + ': Backspace', 25, three)
 
-    for kind in ('single', 'webinput', 'compose1', 'email', 'password'):
+    for kind in ('single', 'webinput', 'compose1', 'email', 'password', 'name'):
         show(kind, 'hello', 3)
         tap(LEFT); cursor(kind + ': Left', 2)
         tap(RIGHT, RIGHT); cursor(kind + ': Right x2', 4)
@@ -241,9 +241,11 @@ def fields():
     show('webterm')
     for k in arrows(): tap(k)
     tap('l'); tap(UP)
-    f = field(); check('web terminal inside an app: arrows reach its empty box', f['text'] == 'Left Right ' and f['in'], f)
-    show('web'); burst([UP, DOWN, LEFT, RIGHT] * 2); tap('a')
-    cursor('empty web box: arrows stay in it', 1, 'A')
+    f = field(); check('web terminal inside an app: arrows reach its empty box', f['text'] == 'Left Up Down Right Up ' and f['in'], f)
+
+    show('shell', '  ', 2)
+    for i, k in enumerate(arrows()):
+        tap(k); f = field(); check('terminal app with a pretend box: gets ' + NAMES[k], f['sent'] == i + 1, f)
 
     show('busy', 'ab', 2)
     burst([DEL, 'x', DEL, 'y', LEFT, 'z', DEL, 'w']); time.sleep(4)

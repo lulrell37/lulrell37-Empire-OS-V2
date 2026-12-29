@@ -149,7 +149,31 @@ public class KeyboardTest {
         assertTrue(Field.leaves(web, null, true));
         assertFalse(Field.leaves(web, "com.some.app", false));
         assertTrue(Field.leaves(plain, "com.android.chrome", true));      // the address bar
+        assertFalse(Field.leaves(plain, "com.android.chrome", false));    // Right takes the suggested address
+        for (int box : new int[]{InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE}) {     // web number boxes
+            assertFalse(Field.leaves(box, "com.android.chrome", true));
+            assertFalse(Field.leaves(box, "com.android.chrome", false));
+            assertTrue(Field.leaves(box, "com.some.app", true));
+        }
+        assertTrue(Field.leaves(plain, "com.some.app", true));
+        int shown = plain | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, terminal = shown | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        for (boolean v : new boolean[]{true, false}) {
+            assertFalse(Field.leaves(terminal, "com.some.app", v));
+            assertFalse(Field.leaves(terminal | InputType.TYPE_TEXT_FLAG_MULTI_LINE, "com.some.app", v));
+            assertTrue(Field.leaves(shown, "com.some.app", v));           // a password he chose to see
+            assertTrue(Field.leaves(plain | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, "com.some.app", v));
+        }
         assertTrue(Field.leaves(plain, "com.some.app", false));
+    }
+
+    @Test public void onlyAFieldThatAsksForNothingIsATerminal() {
+        EditorInfo i = new EditorInfo();
+        assertFalse(Field.isText(null));
+        assertFalse(Field.isText(i));
+        i.inputType = InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS;
+        assertTrue(Field.isText(i));
+        i.inputType = InputType.TYPE_CLASS_NUMBER;
+        assertTrue(Field.isText(i));
     }
 
     @Test public void theFirstLetterOfTheLineSaysWhichWayItRuns() {

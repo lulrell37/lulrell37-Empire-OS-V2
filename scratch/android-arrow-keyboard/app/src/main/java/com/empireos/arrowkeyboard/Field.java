@@ -7,8 +7,9 @@ import android.view.inputmethod.EditorInfo;
 final class Field {
     private Field() {}
 
+    /** Not a terminal or a game, which ask for nothing at all. Contacts' name boxes ask for capitals but forget to say "text". */
     static boolean isText(EditorInfo info) {
-        return info != null && (info.inputType & InputType.TYPE_MASK_CLASS) != 0;
+        return info != null && info.inputType != InputType.TYPE_NULL;
     }
 
     static int page(int type) {
@@ -43,13 +44,23 @@ final class Field {
             + " com.sec.android.app.sbrowser com.sec.android.app.sbrowser.beta com.microsoft.emmx com.brave.browser"
             + " com.vivaldi.browser com.opera.browser ";
 
+    /** Plain letters, nothing corrected: what terminal apps ask for. */
+    private static final int TERMINAL = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+
     /**
-     * Can an arrow press at the edge of the text jump out of this field? Tried on Android 14: in a browser never; in a web
-     * page inside another app only Up and Down; anywhere else yes. A web terminal or editor uses arrows in a box that
-     * looks empty, so they are only held back where they would really leave.
+     * Can an arrow press at the edge of the text jump out of this field? Only there is it held back: a web terminal, a
+     * number box or a page of one-digit boxes uses arrows that move no cursor.
+     * Browsers: only Up and Down in the address bar (Right there takes the address Chrome suggests). A web page inside
+     * another app: Up and Down, to the app's own boxes over and under it. Terminal apps with a pretend text box ask for
+     * TERMINAL: never. Anywhere else: all four.
      */
     static boolean leaves(int type, String app, boolean upOrDown) {
-        return !web(type) || (upOrDown && !BROWSERS.contains(" " + app + " "));
+        if ((type & (InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) == TERMINAL)
+            return false;
+        if (BROWSERS.contains(" " + app + " "))
+            return upOrDown && (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && !web(type);
+        return upOrDown || !web(type);
     }
 
     /** Does the cursor's line run right to left? Its first real letter decides, as in Android's own text boxes. */
