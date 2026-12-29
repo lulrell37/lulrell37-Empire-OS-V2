@@ -10,10 +10,12 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 - **Arrow row**: tap = one step, hold = keeps going. Sent as arrow key events through the field's `InputConnection`, so
   wrapped lines, emoji and web pages work like they do with a real keyboard. At the very start or end of the text the press
   is dropped (`ArrowKeyboardService.arrow`): many apps would otherwise jump to another button and close the keyboard.
+  Browsers (Chrome, Samsung Internet, Edge…) get every press, so web terminals work there. A web terminal inside another
+  app doesn't get Up / Down while its box is empty (`Field.leaves`). Firefox counts as "another app".
 - Number row, QWERTY, long press for symbols and accents (corner hints), two symbol pages, number and phone pads, `@` / `/`
   key in email / web address fields, shift, double tap = caps lock, hold shift, automatic capitals where the field asks.
 - Enter does the field's own action (Send, Search, Next…) or a new line. Globe = Android's keyboard picker.
-- Not in it: autocorrect, suggestions, swipe typing, emoji page, voice typing.
+- Not in it: autocorrect, suggestions, double space for a period, swipe typing, emoji page, voice typing.
 - With a physical (Bluetooth) keyboard connected, Android hides on-screen keyboards unless its "Show on-screen keyboard"
   setting is on. That is Android, not this app.
 
@@ -28,7 +30,8 @@ that same key and have a higher `versionCode`, or the phone refuses to install i
 
 ## Test
 
-    ./gradlew :testapp:assembleDebug :app:assembleDebug :app:assembleDebugAndroidTest
+    ./gradlew :app:assembleRelease :testapp:assembleDebug        # the signed APK is the one tested
+    ./gradlew :app:connectedDebugAndroidTest                     # TouchTest, on the running emulator
     python3 -I test-on-emulator.py emulator-5554 all <screenshot folder>
 
 `test-on-emulator.py` installs the signed APK, turns it on through the real Settings screens, taps keys on screen and reads

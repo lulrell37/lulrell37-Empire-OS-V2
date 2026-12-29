@@ -52,7 +52,7 @@ final class KeyboardView extends View {
     final Shift shift = new Shift();
 
     private List<Key> keys = new ArrayList<>();
-    private int page = Layouts.LETTERS, field = Layouts.PLAIN, enterIcon = R.drawable.ic_enter;
+    private int page = Layouts.LETTERS, wantedPage = Layouts.LETTERS, field = Layouts.PLAIN, enterIcon = R.drawable.ic_enter;
     private boolean secret;
     private int insetLeft, insetRight, insetBottom;
     private float arrowH, rowH, pad;
@@ -73,15 +73,26 @@ final class KeyboardView extends View {
         setBackgroundColor(BG);
     }
 
-    /** A new text field: which page, what the enter key shows, whether what is typed is secret. */
-    void show(int page, int field, int enterIcon, boolean secret) {
-        cancelAll();
-        this.page = page;
-        this.field = field;
+    /**
+     * What the focused text field wants. A web page or Compose screen counts as one field to Android however many boxes
+     * it has, so moving between them only shows up as a different kind of field; the same kind again (many apps do that
+     * after every message) leaves his page and shift alone. A finger already on a key still types it: in one-box-per-digit
+     * code screens the next digit is often down before the box moves on.
+     */
+    void show(int page, int field, int enterIcon, boolean secret, boolean fresh) {
+        boolean other = fresh || page != wantedPage || field != this.field || secret != this.secret;
         this.enterIcon = enterIcon;
-        this.secret = secret;
+        if (other) {
+            stopTimers();
+            shift.reset();
+            wantedPage = this.page = page;
+            this.field = field;
+            this.secret = secret;
+        }
         rebuild();
     }
+
+    boolean secret() { return secret; }
 
     void setPage(int page) {
         this.page = page;
@@ -258,7 +269,8 @@ final class KeyboardView extends View {
         }
     }
 
-    private void stopTimers() {
+    /** Nothing repeats and no long press opens any more; a finger that is down still types its key. */
+    void stopTimers() {
         repeating = pressing = null;
         removeCallbacks(repeat);
         removeCallbacks(longPress);

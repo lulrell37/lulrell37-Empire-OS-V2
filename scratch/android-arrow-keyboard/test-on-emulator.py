@@ -95,10 +95,15 @@ def tap(*ks, wait=.35):
     time.sleep(wait)
 
 
+slow = False
+
+
 def burst(ks):
     """Taps quickly from one lookup (no page change in between)."""
     at = keys()
-    sh('; '.join('input tap %d %d' % at[k] for k in ks))
+    # Compose boxes lose arrow presses that come faster than the app draws, from a physical keyboard too (checked with
+    # `input keyevent`), and an emulator draws slowly: people-speed taps there.
+    sh(('; sleep .2; ' if slow else '; ').join('input tap %d %d' % at[k] for k in ks))
     time.sleep(.35)
 
 
@@ -116,6 +121,8 @@ def field():
 
 
 def show(kind, text='', at=0, to=None):
+    global slow
+    slow = kind.startswith('compose')
     # From the home screen, so no other text box is opening its keyboard at the same moment (Android drops one of the two).
     for attempt in range(3):
         sh('am force-stop com.empireos.arrowtest; input keyevent HOME'); time.sleep(.8)
@@ -231,6 +238,29 @@ def fields():
         tap(LEFT); cursor(kind + ': Left', 2)
         tap('7'); cursor(kind + ': types a digit', 3, '127345')
 
+    show('webterm')
+    for k in arrows(): tap(k)
+    tap('l'); tap(UP)
+    f = field(); check('web terminal inside an app: arrows reach its empty box', f['text'] == 'Left Right ' and f['in'], f)
+    show('web'); burst([UP, DOWN, LEFT, RIGHT] * 2); tap('a')
+    cursor('empty web box: arrows stay in it', 1, 'A')
+
+    show('busy', 'ab', 2)
+    burst([DEL, 'x', DEL, 'y', LEFT, 'z', DEL, 'w']); time.sleep(4)
+    cursor('frozen app: Backspace, arrows and letters stay in order', 2, 'awy')
+
+    # ---- from one box to the next ----
+    show('webform')
+    for y, name, want in ((0, 'email', '@'), (1, 'password', 'q'), (2, 'phone', '+'), (3, 'plain', 'q'), (1, 'password again', 'q')):
+        sh('input tap %d %d' % box(y)); time.sleep(2.2)
+        k, secret = keys(), ' SECRET' in sh('dumpsys activity service ' + IME)
+        check('web form, %s box: right keys%s' % (name, ', letters not shown big' if 'pass' in name else ''),
+              want in k and secret == ('pass' in name) and (want != 'q' or '+' not in k), (secret, [i for i in k if isinstance(i, str)]))
+    show('form')
+    for i, want, no in ((1, '+', 'q'), (2, 'q', '+'), (0, 'q', '+')):
+        sh('input tap %d %d' % box(i)); time.sleep(1.5)
+        check('native form, box %d: right keys' % (i + 1), want in keys() and no not in keys())
+
     show('multi')
     for k in arrows(): tap(k)
     cursor('empty field: arrows stay in it', 0, '')
@@ -278,7 +308,12 @@ def fields():
     # ---- the phone around it ----
     for rot in (1, 0):
         sh('settings put system user_rotation %d' % rot); time.sleep(2.5)
-        show('multi', 'hello there', 5); tap(LEFT)
+        show('multi', 'hello there', 5)
+        for _ in range(15):                              # a slow emulator turns late
+            w, h = map(int, re.search(r'cur=(\d+)x(\d+)', sh('dumpsys window displays')).groups())
+            if (w > h) == bool(rot): break
+            time.sleep(1)
+        time.sleep(2); tap(LEFT)
         cursor('sideways: Left' if rot else 'upright again: Left', 4)
         out = sh('dumpsys activity service ' + IME); m = re.search(r'KEYBOARD (\d+) (\d+)x(\d+)', out)
         size = list(map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]))
@@ -299,6 +334,11 @@ def fields():
             tap(LEFT, ' '); cursor(m + ' navigation: Left, then Space', 5, 'hell o there')
     log = sh('logcat -d -b crash')
     check('no crash', PKG not in log, log[-800:])
+
+
+def box(i):
+    """The i-th text box of a form, as the test app reports it."""
+    return [tuple(map(int, m)) for m in re.findall(r'BOX\t(\d+)\t(\d+)', sh('dumpsys activity com.empireos.arrowtest/.TestActivity'))][i]
 
 
 def arrows(): return (LEFT, UP, DOWN, RIGHT)

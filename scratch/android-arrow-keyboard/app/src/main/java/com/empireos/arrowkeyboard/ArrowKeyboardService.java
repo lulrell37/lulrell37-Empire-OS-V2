@@ -33,15 +33,17 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         if (getWindow() != null && getWindow().getWindow() != null) getWindow().getWindow().setNavigationBarColor(0xFF000000);
-        if (!restarting) {
-            view.shift.reset();
-            view.show(Field.page(info.inputType), Field.kind(info.inputType), enterIcon(info), Field.secret(info.inputType));
-        }
+        view.show(Field.page(info.inputType), Field.kind(info.inputType), enterIcon(info), Field.secret(info.inputType), !restarting);
         updateCaps();
     }
 
     @Override public void onFinishInputView(boolean finishing) {
         super.onFinishInputView(finishing);
+        if (view != null) view.stopTimers();
+    }
+
+    @Override public void onWindowHidden() {
+        super.onWindowHidden();
         if (view != null) view.cancelAll();
     }
 
@@ -67,7 +69,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case Key.RIGHT: arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
             case Key.DOWN: arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
-                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+                press(KeyEvent.KEYCODE_DEL);
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;
@@ -85,15 +87,28 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
      * Moves the cursor in the focused field through its InputConnection, the way a real arrow key does, so wrapped
      * lines, emoji and right-to-left text all move properly. At the very start or end of the text the press is
      * dropped: an app would otherwise read it as "leave this field" and jump to a button or close the keyboard.
+     * Field.leaves says where that can happen.
      */
     private void arrow(int keyCode, boolean back) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
-        if (cursorKnown && Field.isText(getCurrentInputEditorInfo())) {
+        EditorInfo info = getCurrentInputEditorInfo();
+        if (cursorKnown && Field.isText(info) && Field.leaves(info.inputType, info.packageName,
+                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
             CharSequence next = back ? ic.getTextBeforeCursor(1, 0) : ic.getTextAfterCursor(1, 0);
             if (next != null && next.length() == 0 && TextUtils.isEmpty(ic.getSelectedText(0))) return;
         }
+        press(keyCode);
+    }
+
+    /**
+     * A key press, then a read that waits for it: the app handles key presses in its own time but typed text at once, so
+     * on a busy phone "backspace, b" could otherwise type the b first and delete it.
+     */
+    private void press(int keyCode) {
         sendDownUpKeyEvents(keyCode);
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.getTextBeforeCursor(1, 0);
     }
 
     private void enter() {
@@ -105,7 +120,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         else if (action != EditorInfo.IME_ACTION_NONE) ic.performEditorAction(action);
         // A new line goes in as text: some chat apps send the message on an enter key press.
         else if (Field.multiLine(info.inputType)) ic.commitText("\n", 1);
-        else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+        else press(KeyEvent.KEYCODE_ENTER);
         updateCaps();
     }
 
@@ -135,7 +150,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (view == null || !isInputViewShown()) { out.println("KEYBOARD HIDDEN"); return; }
         int[] at = new int[2];
         view.getLocationOnScreen(at);
-        out.println("KEYBOARD " + at[1] + " " + view.getWidth() + "x" + view.getHeight());
+        out.println("KEYBOARD " + at[1] + " " + view.getWidth() + "x" + view.getHeight() + (view.secret() ? " SECRET" : ""));
         for (Key k : view.keys()) out.println("KEY\t" + k.code + "\t" + k.text + "\t"
                 + Math.round(at[0] + (k.left + k.right) / 2) + "\t" + Math.round(at[1] + (k.top + k.bottom) / 2));
     }

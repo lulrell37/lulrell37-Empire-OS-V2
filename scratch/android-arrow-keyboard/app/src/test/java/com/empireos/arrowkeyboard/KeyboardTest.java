@@ -130,8 +130,24 @@ public class KeyboardTest {
         assertTrue(Field.secret(text | InputType.TYPE_TEXT_VARIATION_PASSWORD));
         assertTrue(Field.secret(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD));
         assertFalse(Field.secret(text));
+        assertTrue(Field.web(text | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT));
+        assertTrue(Field.web(text | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD));
+        assertFalse(Field.web(text));
+        assertFalse(Field.web(text | InputType.TYPE_TEXT_VARIATION_PASSWORD));
         assertTrue(Field.multiLine(text | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
         assertFalse(Field.multiLine(text));
+    }
+
+    @Test public void arrowsAreHeldBackOnlyWhereTheyWouldLeaveTheField() {
+        int web = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, plain = InputType.TYPE_CLASS_TEXT;
+        assertFalse(Field.leaves(web, "com.android.chrome", true));
+        assertFalse(Field.leaves(web, "com.sec.android.app.sbrowser", true));
+        assertTrue(Field.leaves(web, "com.some.app", true));
+        assertTrue(Field.leaves(web, "com.android", true));
+        assertTrue(Field.leaves(web, null, true));
+        assertFalse(Field.leaves(web, "com.some.app", false));
+        assertTrue(Field.leaves(plain, "com.android.chrome", true));      // the address bar
+        assertTrue(Field.leaves(plain, "com.some.app", false));
     }
 
     @Test public void enterIsANewLineUnlessTheFieldHasItsOwnButton() {

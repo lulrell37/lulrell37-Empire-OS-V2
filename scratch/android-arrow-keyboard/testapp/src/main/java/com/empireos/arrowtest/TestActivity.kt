@@ -43,6 +43,9 @@ class TestActivity : ComponentActivity() {
     private var focused = false
     private var actions = 0
     private var edit: EditText? = null
+    /** Where each text box is on screen, for the forms. */
+    private var boxes: () -> List<Pair<Int, Int>> = { emptyList() }
+    private var webBoxes = listOf<Pair<Int, Int>>()
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -55,6 +58,7 @@ class TestActivity : ComponentActivity() {
             kind.startsWith("web") -> web(kind, first, at)
             kind.startsWith("compose") -> compose(kind, first, at)
             kind == "raw" -> Raw(this)
+            kind == "form" -> form()
             else -> plain(kind, first, at)
         })
         box.addView(Button(this).apply { text = "below" })
@@ -70,8 +74,15 @@ class TestActivity : ComponentActivity() {
         }, 500)
     }
 
-    private fun plain(kind: String, first: String, at: Int): View = EditText(this).apply {
-        edit = this
+    /** Three native boxes: the first keeps the cursor. */
+    private fun form(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        for (t in listOf("send", "phone", "password")) addView(plain(t, "", 0, t == "send"))
+        boxes = { (0 until childCount).map { getChildAt(it).let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); a[0] + v.width / 2 to a[1] + v.height / 2 } } } }
+    }
+
+    private fun plain(kind: String, first: String, at: Int, front: Boolean = true): View = EditText(this).apply {
+        if (front) edit = this
         inputType = when (kind) {
             "single" -> T.TYPE_CLASS_TEXT
             "caps" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -86,8 +97,12 @@ class TestActivity : ComponentActivity() {
         setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { actions++; true } else false }
         setText(first)
         setSelection(at, intent.getIntExtra("to", at))
-        keyboard(this)
+        if (front) keyboard(this)
+        if (kind == "busy") busy(this)
     }
+
+    /** An app that keeps freezing for a moment, like a phone doing too much. */
+    private fun busy(v: View) { v.postDelayed({ Thread.sleep(400); busy(v) }, 30) }
 
     private fun compose(kind: String, first: String, at: Int): View = ComposeView(this).apply {
         setContent {
@@ -106,8 +121,13 @@ class TestActivity : ComponentActivity() {
         val t = first.replace("\n", "\\n")
         addJavascriptInterface(object {
             @JavascriptInterface fun state(s: String, a: Int, b: Int, f: Boolean) { text = s; start = a; end = b; focused = f }
+            @JavascriptInterface fun boxes(s: String) { webBoxes = s.split(' ').map { it.split(',').let { p -> p[0].toInt() to p[1].toInt() } } }
         }, "app")
+        boxes = { IntArray(2).let { a -> getLocationOnScreen(a); webBoxes.map { a[0] + it.first to a[1] + it.second } } }
         val field = when (kind) {
+            // Like a web terminal: a hidden box that empties itself, and arrows handled by the page.
+            "webterm" -> "<textarea id=f></textarea>"
+            "webform" -> "<input id=f type=email><br><input id=p type=password><br><input type=tel><br><input>"
             "webinput" -> "<input id=f>"
             "webedit" -> "<div id=f contenteditable style='white-space:pre-wrap;border:1px solid'></div>"
             else -> "<textarea id=f rows=5 cols=30></textarea>"
@@ -117,10 +137,14 @@ class TestActivity : ComponentActivity() {
             const f=document.getElementById('f'),v='value' in f;
             if(v){f.value="$t"}else{f.textContent="$t"}
             function put(){f.focus();if(v)f.setSelectionRange($at,$at);else getSelection().collapse(f.firstChild||f,$at)}
-            setInterval(()=>{const s=getSelection();let a,b;if(v){a=f.selectionStart;b=f.selectionEnd}else{
+            if("$kind"!="webterm")setInterval(()=>{const s=getSelection();let a,b;if(v){a=f.selectionStart;b=f.selectionEnd}else{
               const r=document.createRange();r.selectNodeContents(f);r.setEnd(s.anchorNode||f,s.anchorOffset);a=r.toString().length;b=a}
               app.state(v?f.value:f.innerText,a,b,document.activeElement===f)},60);
-            f.onclick=null;window.put=put;</script>""", "text/html", "utf-8", null)
+            if("$kind"=="webterm"){let h='';f.oninput=()=>{f.value=''};onkeydown=e=>{if(e.key.startsWith('Arrow')){h+=e.key.slice(5)+' ';
+              e.preventDefault()}};setInterval(()=>app.state(h,0,0,document.activeElement===f),50)}
+            setInterval(()=>app.boxes([...document.querySelectorAll('input')].map(e=>{const r=e.getBoundingClientRect(),d=devicePixelRatio;
+              return Math.round((r.x+r.width/2)*d)+','+Math.round((r.y+r.height/2)*d)}).join(' ')||'0,0'),300);
+            window.put=put;</script>""", "text/html", "utf-8", null)
         postDelayed({
             requestFocus()
             evaluateJavascript("put()", null)
@@ -138,6 +162,7 @@ class TestActivity : ComponentActivity() {
 
     override fun dump(prefix: String, fd: FileDescriptor?, out: PrintWriter, args: Array<out String>?) {
         edit?.let { text = it.text.toString(); start = it.selectionStart; end = it.selectionEnd; focused = it.isFocused }
+        boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
         out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + focused + "\t" + actions)
     }
 }

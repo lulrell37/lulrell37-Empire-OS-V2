@@ -28,7 +28,12 @@ public class TouchTest implements KeyboardView.Listener {
     /** Finger times, 40 ms apart however slow the machine is. */
     private long clock = SystemClock.uptimeMillis();
 
-    @Override public void onText(String t) { out.append(t); }
+    private boolean nextBox;        // a code screen: every digit moves on to a new field
+
+    @Override public void onText(String t) {
+        out.append(t);
+        if (nextBox) v.show(Layouts.NUMBER, Layouts.PLAIN, R.drawable.ic_enter, false, true);
+    }
 
     @Override public void onKey(int c) {
         out.append('<').append(c).append('>');
@@ -41,7 +46,7 @@ public class TouchTest implements KeyboardView.Listener {
         ins.runOnMainSync(() -> {
             v = new KeyboardView(activity, this);
             activity.addContentView(v, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-            v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false);
+            v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false, true);
         });
         ins.waitForIdleSync();
     }
@@ -206,6 +211,29 @@ public class TouchTest implements KeyboardView.Listener {
         down(0, Key.SHIFT); send(MotionEvent.ACTION_CANCEL, 0); down = 0; at[0] = null;
         tap("a");
         typed("a");
+    }
+
+    @Test public void noDigitIsLostWhenEachOneMovesToTheNextBox() {
+        nextBox = true;
+        ins.runOnMainSync(() -> v.show(Layouts.NUMBER, Layouts.PLAIN, R.drawable.ic_enter, false, true));
+        down(0, "4"); down(1, "8"); up(0); down(0, "2"); up(1); up(0); down(1, "9"); up(1);
+        typed("4829");
+    }
+
+    @Test public void aHeldBackspaceStopsWhenTheFieldChanges() {
+        down(0, Key.DELETE);
+        ins.runOnMainSync(() -> v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false, true));
+        SystemClock.sleep(700); up(0);
+        typed("<2>");
+    }
+
+    @Test public void theSameKindOfFieldAgainLeavesPageAndShiftAlone() {
+        tap(Key.SYMBOLS);
+        ins.runOnMainSync(() -> v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_send, false, false));
+        tap("@"); tap(Key.LETTERS); tap(Key.SHIFT);
+        ins.runOnMainSync(() -> v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false, false));
+        tap("a");
+        typed("<6>@<5>A");
     }
 
     @Test public void slidingOffEnterOrAPageKeyChangesNothing() {

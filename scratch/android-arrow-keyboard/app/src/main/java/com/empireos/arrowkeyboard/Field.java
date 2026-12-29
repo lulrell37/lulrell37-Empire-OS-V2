@@ -30,6 +30,28 @@ final class Field {
         }
     }
 
+    /** A text box in a web page (or web editor), as browsers mark them. */
+    static boolean web(int type) {
+        if ((type & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false;
+        int v = type & InputType.TYPE_MASK_VARIATION;
+        return v == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+                || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+    }
+
+    /** Browsers built on Chromium. */
+    private static final String BROWSERS = " com.android.chrome com.chrome.beta com.chrome.dev com.chrome.canary"
+            + " com.sec.android.app.sbrowser com.sec.android.app.sbrowser.beta com.microsoft.emmx com.brave.browser"
+            + " com.vivaldi.browser com.opera.browser ";
+
+    /**
+     * Can an arrow press at the edge of the text jump out of this field? Tried on Android 14: in a browser never; in a web
+     * page inside another app only Up and Down; anywhere else yes. A web terminal or editor uses arrows in a box that
+     * looks empty, so they are only held back where they would really leave.
+     */
+    static boolean leaves(int type, String app, boolean upOrDown) {
+        return !web(type) || (upOrDown && !BROWSERS.contains(" " + app + " "));
+    }
+
     static boolean secret(int type) {
         int c = type & InputType.TYPE_MASK_CLASS, v = type & InputType.TYPE_MASK_VARIATION;
         if (c == InputType.TYPE_CLASS_NUMBER) return v == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
