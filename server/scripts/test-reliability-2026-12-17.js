@@ -156,7 +156,7 @@ const llm = require('../llm');
   assert.ok(!ft.scheduleFollowUp('jarvis', 'x', sent[0].m, { doIt: true, delayMs: 5, run: () => {} }), 'a follow-up never schedules another');
   assert.ok(cc.CAN_FOLLOW_UP('prompt') && cc.CAN_FOLLOW_UP('bug') && !cc.CAN_FOLLOW_UP('capability'));
   const rt = fs.readFileSync(path.join(__dirname, '..', 'personaRuntime.js'), 'utf8');
-  assert.match(rt, /cc\.CAN_FOLLOW_UP\(dx\.cause\) && ft\.scheduleFollowUp\(persona, aud\.empty\[0\]\.said, userText, \{ doIt: true \}\)/);
+  assert.match(rt, /cc\.CAN_FOLLOW_UP\(dx\.cause\) && !\(persona === 'ara' && await CG\.justTalking\(userText\)\) && ft\.scheduleFollowUp\(persona, aud\.empty\[0\]\.said, userText, \{ doIt: true \}\)/);
 
   // ---------------- 6. J.A.R.V.I.S. ----------------
   const E = require('../jarvisEngine');
