@@ -28,13 +28,14 @@ final class TranslateBar {
     private int turn, opened;
     /** The bar holds something newer than his text box. */
     private boolean waiting;
-    private boolean enterAfter;
     /** Finished pieces whose last translation is still on its way in, in order. */
     private final java.util.ArrayDeque<Piece> last = new java.util.ArrayDeque<>();
 
     private static final class Piece {
         final String from, to, text;
         final ArrowKeyboardService.Mark at;
+        /** His text box's own Enter, tapped while this was on its way: pressed once it is in. */
+        int enters;
         Piece(String from, String to, String text, ArrowKeyboardService.Mark at) { this.from = from; this.to = to; this.text = text; this.at = at; }
     }
 
@@ -124,8 +125,9 @@ final class TranslateBar {
     boolean enter() {
         if (box == null) return false;
         if (box.length() == 0 && (put.isEmpty() || !last.isEmpty())) {
-            enterAfter = !last.isEmpty();                   // a second Enter at once: Send waits for the words still on their way
-            return enterAfter;
+            if (last.isEmpty()) return false;
+            last.peekLast().enters++;                       // a second Enter at once: Send waits for the words still on their way
+            return true;
         }
         finish();
         return true;
@@ -160,10 +162,12 @@ final class TranslateBar {
             boolean there = out != null && k.still(p.at) && into(out);
             put = "";
             last.remove();
-            if (last.isEmpty() && enterAfter) {
-                enterAfter = false;
-                if (there) k.fieldEnter();              // only with the words in, and in the box they were meant for
+            if (out == null) {
+                k.say("Couldn't translate: " + wrong);
+                if (box != null && box.length() == 0) box.type(p.text);         // his words back, not gone
             }
+            if (there) for (int i = 0; i < p.enters; i++) k.fieldEnter();       // only with the words in, and in the box they were meant for
+            else for (Piece x : last) x.enters = 0;                             // a piece is missing: he decides about sending the rest
             next();
         });
     }
@@ -174,7 +178,6 @@ final class TranslateBar {
         later.removeCallbacks(go);
         waiting = false;
         last.clear();
-        enterAfter = false;
         put = "";
         clean();
     }
