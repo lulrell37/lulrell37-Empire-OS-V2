@@ -223,7 +223,7 @@ def fields():
         f = field(); check(kind + ': types at the moved cursor', f['text'] == 'alpha one|beta two|gamma xythree' and f['at'] == 27, f)
         tap(DEL, DEL); cursor(kind + ': Backspace', 25, three)
 
-    for kind in ('single', 'webinput', 'compose1', 'email', 'password', 'name'):
+    for kind in ('single', 'webinput', 'compose1', 'email', 'password', 'name', 'login'):
         show(kind, 'hello', 3)
         tap(LEFT); cursor(kind + ': Left', 2)
         tap(RIGHT, RIGHT); cursor(kind + ': Right x2', 4)
@@ -361,7 +361,7 @@ def fields():
 
 def edges():
     """Presses that apps pass on to the next button when nothing moves."""
-    for kind in ('single', 'multi'):
+    for kind in ('single', 'multi', 'login'):
         for k, want in ((UP, 0), (DOWN, 5), (LEFT, 0), (RIGHT, 5)):
             show(kind, 'hello', 0, 5); tap(k); cursor('all of a %s box selected: %s stays in it' % (kind, NAMES[k]), want, 'hello')
     show('multi', 'hello|there', 0, 8); tap(UP); cursor('part of it selected: Up', 0)

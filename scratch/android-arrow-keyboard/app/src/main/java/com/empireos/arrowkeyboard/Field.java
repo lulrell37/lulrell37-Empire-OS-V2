@@ -44,23 +44,27 @@ final class Field {
             + " com.sec.android.app.sbrowser com.sec.android.app.sbrowser.beta com.microsoft.emmx com.brave.browser"
             + " com.vivaldi.browser com.opera.browser ";
 
-    /** Plain letters, nothing corrected: what terminal apps ask for. */
-    private static final int TERMINAL = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-
     /**
      * Can an arrow press at the edge of the text jump out of this field? Only there is it held back: a web terminal, a
      * number box or a page of one-digit boxes uses arrows that move no cursor.
      * Browsers: only Up and Down in the address bar (Right there takes the address Chrome suggests). A web page inside
-     * another app: Up and Down, to the app's own boxes over and under it. Terminal apps with a pretend text box ask for
-     * TERMINAL: never. Anywhere else: all four.
+     * another app: Up and Down, to the app's own boxes over and under it. Anywhere else: all four.
      */
     static boolean leaves(int type, String app, boolean upOrDown) {
-        if ((type & (InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) == TERMINAL)
-            return false;
         if (BROWSERS.contains(" " + app + " "))
             return upOrDown && (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && !web(type);
         return upOrDown || !web(type);
+    }
+
+    /**
+     * A pretend box, where arrows are for a terminal: a web one looks empty, an app's own holds nothing but spaces. Login
+     * boxes are often marked the same way as the app's, so with anything typed in it, it is a normal box.
+     */
+    static boolean pretend(int type, CharSequence before, CharSequence after) {
+        if (web(type)) return before.length() + after.length() == 0;
+        int marks = InputType.TYPE_MASK_CLASS | InputType.TYPE_MASK_VARIATION | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        return (type & marks) == (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) && (before.toString() + after).trim().isEmpty();
     }
 
     /** Does the cursor's line run right to left? Its first real letter decides, as in Android's own text boxes. */

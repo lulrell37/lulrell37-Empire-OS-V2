@@ -109,8 +109,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
                     boolean nothingAround = before.length() == 0 && after.length() == 0;
                     CharSequence selected = ic.getSelectedText(0);
                     if (TextUtils.isEmpty(selected)) {
-                        // A web terminal's box always looks empty, and Up is its last command.
-                        if (!(nothingAround && Field.web(info.inputType))) return;
+                        CharSequence start = near(ic, true, 1000), end = near(ic, false, 1000);
+                        if (start == null || end == null || !Field.pretend(info.inputType, start, end)) return;
                     } else if (upOrDown && nothingAround) {
                         // All of it selected: on Up and Down Android moves the cursor and still passes the press on.
                         int to = leftOrUp ? 0 : selected.length();

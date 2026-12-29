@@ -97,7 +97,7 @@ class TestActivity : ComponentActivity() {
             "email" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             "password" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD
             "name" -> T.TYPE_TEXT_VARIATION_PERSON_NAME or T.TYPE_TEXT_FLAG_CAP_WORDS       // no class, like Contacts
-            "shell" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or T.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            "shell", "login" -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or T.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             "number" -> T.TYPE_CLASS_NUMBER
             "phone" -> T.TYPE_CLASS_PHONE
             else -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE
