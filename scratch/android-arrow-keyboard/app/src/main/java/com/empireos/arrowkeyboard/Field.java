@@ -52,17 +52,16 @@ final class Field {
         return !web(type) || (upOrDown && !BROWSERS.contains(" " + app + " "));
     }
 
-    /**
-     * Is there nothing further that way? Left and right are read off the letters next to the cursor: in Hebrew or Arabic
-     * left goes forward. Null = the app didn't say, so no.
-     */
-    static boolean atEdge(CharSequence before, CharSequence after, boolean leftOrUp, boolean upOrDown) {
+    /** Does the cursor's line run right to left? Its first real letter decides, as in Android's own text boxes. */
+    static boolean rightToLeft(CharSequence before, CharSequence after) {
         if (before == null || after == null) return false;
-        CharSequence near = before.length() > 0 ? before : after;
-        if (near.length() == 0) return true;
-        byte d = Character.getDirectionality(Character.codePointAt(near, 0));
-        boolean rtl = !upOrDown && (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC);
-        return (leftOrUp != rtl ? before : after).length() == 0;
+        String line = before.toString().substring(before.toString().lastIndexOf('\n') + 1) + after;
+        for (int i = 0, c; i < line.length() && (c = line.codePointAt(i)) != '\n'; i += Character.charCount(c)) {
+            byte d = Character.getDirectionality(c);
+            if (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return true;
+            if (d == Character.DIRECTIONALITY_LEFT_TO_RIGHT && !(c <= 0xFFFF && Character.isSurrogate((char) c))) return false;
+        }
+        return false;
     }
 
     static boolean secret(int type) {

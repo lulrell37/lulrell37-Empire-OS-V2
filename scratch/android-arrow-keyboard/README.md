@@ -24,8 +24,8 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
     export JAVA_HOME=<JDK 17> ANDROID_HOME=<sdk> ARROW_KEYSTORE_PROPS=<path>/keystore.properties
     ./gradlew :app:testReleaseUnitTest :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk
 
-**The signing key is not in the repo.** It is in the owner's Drive (Empire OS Job Files › this job's folder:
-`arrow-keyboard-signing.jks` and `keystore.properties`; fix `storeFile` to where you put it). An update must be signed with
+**The signing key is not in the repo.** The owner keeps it privately, with its
+`keystore.properties` (fix `storeFile` in it to where you put the key). An update must be signed with
 that same key and must not have a lower `versionCode`, or the phone refuses to install it over the old one.
 
 ## Test

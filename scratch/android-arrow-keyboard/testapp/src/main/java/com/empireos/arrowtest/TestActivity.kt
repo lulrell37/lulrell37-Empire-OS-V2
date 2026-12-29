@@ -10,7 +10,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
@@ -33,8 +32,8 @@ import java.io.FileDescriptor
 import java.io.PrintWriter
 
 /**
- * `am start -n …/.TestActivity --es field <kind> --es text <text> --ei at <cursor> [--ei to <end of selection>]` shows one field of that kind between
- * two buttons (so a cursor that escapes the field is seen), and `dumpsys activity` prints its text and cursor.
+ * `am start -n …/.TestActivity --es field <kind> --es text <text> --ei at <cursor> [--ei to <end of selection>]` shows one field of that kind with
+ * a text box on every side (so a cursor that escapes the field is seen), and `dumpsys activity` prints its text and cursor.
  */
 class TestActivity : ComponentActivity() {
     private var text = ""
@@ -53,15 +52,21 @@ class TestActivity : ComponentActivity() {
         val first = (intent.getStringExtra("text") ?: "").replace("|", "\n")
         val at = intent.getIntExtra("at", 0)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 80, 0, 0) }
-        box.addView(Button(this).apply { text = "above" })
-        box.addView(when {
+        // Another text box on every side: a button can't take the cursor while he is touching the screen, a text box can.
+        fun other(name: String) = EditText(this).apply { hint = name; inputType = T.TYPE_CLASS_TEXT }
+        val row = LinearLayout(this)
+        box.addView(other("above"))
+        box.addView(row)
+        row.addView(other("l"))
+        row.addView(when {
             kind.startsWith("web") -> web(kind, first, at)
             kind.startsWith("compose") -> compose(kind, first, at)
             kind == "raw" -> Raw(this)
             kind == "form" -> form()
             else -> plain(kind, first, at)
-        })
-        box.addView(Button(this).apply { text = "below" })
+        }, LinearLayout.LayoutParams(0, if (kind.startsWith("web")) 500 else if (kind == "raw") 300 else -2, 1f))
+        row.addView(other("r"))
+        box.addView(other("below"))
         setContentView(box)
     }
 
@@ -134,7 +139,6 @@ class TestActivity : ComponentActivity() {
             "webedit" -> "<div id=f contenteditable style='white-space:pre-wrap;border:1px solid'></div>"
             else -> "<textarea id=f rows=5 cols=30></textarea>"
         }
-        layoutParams = LinearLayout.LayoutParams(-1, 500)
         loadDataWithBaseURL("https://x.test/", """<button>before</button><br>$field<br><button>after</button><script>
             const f=document.getElementById('f'),v='value' in f;
             if(v){f.value="$t"}else{f.textContent="$t"}
@@ -156,7 +160,7 @@ class TestActivity : ComponentActivity() {
 
     /** A game or terminal: takes keys but says nothing about any text. */
     private inner class Raw(c: Context) : View(c) {
-        init { isFocusableInTouchMode = true; layoutParams = LinearLayout.LayoutParams(-1, 300); keyboard(this) }
+        init { isFocusableInTouchMode = true; keyboard(this) }
         override fun onCheckIsTextEditor() = true
         override fun onCreateInputConnection(i: EditorInfo) = android.view.inputmethod.BaseInputConnection(this, false).also { i.inputType = T.TYPE_NULL }
         override fun onKeyDown(code: Int, e: KeyEvent): Boolean { text += KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_") + " "; focused = true; return true }

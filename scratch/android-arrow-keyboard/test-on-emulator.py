@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|restart|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|edges|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
@@ -285,6 +285,7 @@ def fields():
 
     for k, want in ((LEFT, 0), (RIGHT, 5)):             # everything selected: the cursor goes to that side of it
         show('single', 'hello', 0, 5); tap(k); cursor('selected text: ' + NAMES[k], want, 'hello')
+    edges()
     show('single', 'hello', 1, 4); tap(DEL); cursor('selected text: Backspace removes it', 1, 'ho')
     show('single', 'hello', 1, 4); tap('x'); cursor('selected text: typing replaces it', 2, 'hxo')
 
@@ -356,6 +357,22 @@ def fields():
     check('no crash', PKG not in log, log[-800:])
 
 
+def edges():
+    """Presses that apps pass on to the next button when nothing moves."""
+    for kind in ('single', 'multi'):
+        for k, want in ((UP, 0), (DOWN, 5), (LEFT, 0), (RIGHT, 5)):
+            show(kind, 'hello', 0, 5); tap(k); cursor('all of a %s box selected: %s stays in it' % (kind, NAMES[k]), want, 'hello')
+    show('multi', 'hello|there', 0, 8); tap(UP); cursor('part of it selected: Up', 0)
+    # A Hebrew word and a space, a period, a number: the line still runs right to left.
+    word = '\u05e9\u05dc\u05d5\u05dd'
+    for text in (word + ' ', word + '.', '1. ' + word):
+        n = len(text)
+        show('single', text, n); burst([RIGHT]); cursor('right-to-left line, at its end: Right goes back (%d)' % n, n - 1)
+        show('single', text, n); burst([LEFT] * 3); cursor('right-to-left line, at its end: Left stays (%d)' % n, n)
+    show('single', 'call ' + word, 9); burst([RIGHT] * 3); cursor('English line ending in Hebrew: Right stays', 9)
+    show('single', 'call ' + word, 0); burst([LEFT] * 3); cursor('English line ending in Hebrew: Left stays at the start', 0)
+
+
 def box(i):
     """The i-th text box of a form, as the test app reports it."""
     return [tuple(map(int, m)) for m in re.findall(r'BOX\t(\d+)\t(\d+)', sh('dumpsys activity com.empireos.arrowtest/.TestActivity'))][i]
@@ -372,6 +389,7 @@ if __name__ == '__main__':
     sh('logcat -c -b crash')
     if MODE in ('setup', 'all'): setup()
     if MODE in ('fields', 'all'): fields()
+    if MODE == 'edges': edges()
     if MODE in ('restart', 'all'): restart()
     print('\nAndroid %s: %d passed, %d failed%s' % (sh('getprop ro.build.version.release').strip(), passed, len(fails), ''.join('\n  - ' + f for f in fails)))
     sys.exit(1 if fails else 0)

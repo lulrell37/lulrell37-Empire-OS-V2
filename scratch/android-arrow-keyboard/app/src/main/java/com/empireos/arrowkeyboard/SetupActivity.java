@@ -33,6 +33,7 @@ public class SetupActivity extends Activity {
         box.addView(label("Try it here", 16, MUTED));
 
         EditText tryIt = new EditText(this);
+        tryIt.setId(android.R.id.edit);             // with a name, Android keeps what he typed when the phone turns
         tryIt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         tryIt.setMinLines(4);
         tryIt.setGravity(Gravity.TOP);

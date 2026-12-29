@@ -98,9 +98,25 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null) return;
         boolean upOrDown = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
-        if (cursorKnown && Field.isText(info) && Field.leaves(info.inputType, info.packageName, upOrDown)
-                && Field.atEdge(near(ic, true), near(ic, false), leftOrUp, upOrDown)
-                && TextUtils.isEmpty(ic.getSelectedText(0))) return;
+        if (cursorKnown && Field.isText(info) && Field.leaves(info.inputType, info.packageName, upOrDown)) {
+            CharSequence before = near(ic, true, 1), after = near(ic, false, 1);
+            // In the middle of the text, or the app doesn't answer: just a key press.
+            if (before != null && after != null && (before.length() == 0 || after.length() == 0)) {
+                boolean back = leftOrUp;
+                // In a Hebrew or Arabic line left goes forward.
+                if (!upOrDown && Field.rightToLeft(near(ic, true, 1000), near(ic, false, 1000))) back = !back;
+                if ((back ? before : after).length() == 0) {
+                    CharSequence selected = ic.getSelectedText(0);
+                    if (TextUtils.isEmpty(selected)) return;
+                    // All of it selected: on Up and Down Android moves the cursor and still passes the press on.
+                    if (upOrDown && before.length() == 0 && after.length() == 0) {
+                        int to = leftOrUp ? 0 : selected.length();
+                        ic.setSelection(to, to);
+                        return;
+                    }
+                }
+            }
+        }
         press(keyCode);
     }
 
@@ -111,14 +127,14 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void press(int keyCode) {
         sendDownUpKeyEvents(keyCode);
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) near(ic, true);
+        if (ic != null) near(ic, true, 1);
     }
 
-    /** The character on one side of the cursor; null if the app doesn't answer. */
-    private CharSequence near(InputConnection ic, boolean before) {
+    /** The text on one side of the cursor; null if the app doesn't answer. */
+    private CharSequence near(InputConnection ic, boolean before, int length) {
         if (frozen()) return null;
         long asked = SystemClock.uptimeMillis();
-        CharSequence c = before ? ic.getTextBeforeCursor(1, 0) : ic.getTextAfterCursor(1, 0);
+        CharSequence c = before ? ic.getTextBeforeCursor(length, 0) : ic.getTextAfterCursor(length, 0);
         answered(asked);
         return c;
     }

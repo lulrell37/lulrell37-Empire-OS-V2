@@ -152,28 +152,16 @@ public class KeyboardTest {
         assertTrue(Field.leaves(plain, "com.some.app", false));
     }
 
-    @Test public void edgesOfTheText() {
-        assertTrue(Field.atEdge("", "a", true, false));       // Left at the start
-        assertFalse(Field.atEdge("", "a", false, false));
-        assertTrue(Field.atEdge("a", "", false, false));      // Right at the end
-        assertFalse(Field.atEdge("a", "", true, false));
-        assertFalse(Field.atEdge("a", "b", true, false));
-        assertTrue(Field.atEdge("a", "", false, true));       // Down at the end
-        for (boolean l : new boolean[]{true, false}) for (boolean v : new boolean[]{true, false}) {
-            assertTrue(Field.atEdge("", "", l, v));
-            assertFalse(Field.atEdge(null, "", l, v));        // the app didn't answer: the key goes through
-            assertFalse(Field.atEdge("", null, l, v));
-        }
-    }
-
-    @Test public void edgesInHebrewAndArabicAreTheOtherWayRound() {
+    @Test public void theFirstLetterOfTheLineSaysWhichWayItRuns() {
         for (String c : new String[]{"\u05d0", "\u0627"}) {
-            assertTrue(Field.atEdge(c, "", true, false));     // Left at the end leaves
-            assertFalse(Field.atEdge(c, "", false, false));   // Right goes back into the text
-            assertTrue(Field.atEdge("", c, false, false));
-            assertFalse(Field.atEdge("", c, true, false));
-            assertTrue(Field.atEdge("", c, true, true));      // Up and Down don't turn round
-            assertTrue(Field.atEdge(c, "", false, true));
+            for (String t : new String[]{c, c + " ", c + ".", "1. " + c, c + " abc", "\uD83D\uDE00" + c, "abc\n" + c, "\uDE00" + c})
+                assertTrue(t, Field.rightToLeft(t, ""));
+            assertTrue(Field.rightToLeft("", c + " abc"));
+            for (String t : new String[]{"", " ", "12.", "call " + c, c + "\n", c + "\nabc"}) assertFalse(t, Field.rightToLeft(t, ""));
+            assertFalse(Field.rightToLeft("", "\n" + c));             // the next line doesn't count
+            assertFalse(Field.rightToLeft("abc", c));
+            assertFalse(Field.rightToLeft(null, c));                  // the app didn't answer
+            assertFalse(Field.rightToLeft(c, null));
         }
     }
 
