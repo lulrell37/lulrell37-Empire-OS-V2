@@ -581,6 +581,11 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void enter() {
         if (tool == Tool.TRANSLATE && translate != null && translate.enter()) return;
         if (boxEnter != null) { boxEnter.run(); return; }
+        fieldEnter();
+    }
+
+    /** His own text box's Enter. */
+    void fieldEnter() {
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;

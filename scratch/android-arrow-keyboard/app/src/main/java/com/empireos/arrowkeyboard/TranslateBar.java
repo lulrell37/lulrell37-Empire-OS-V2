@@ -123,7 +123,7 @@ final class TranslateBar {
     /** Enter with something in the bar finishes that piece; with nothing in it, it is his text box's own Enter. */
     boolean enter() {
         if (box == null) return false;
-        if (box.length() == 0 && put.isEmpty()) {
+        if (box.length() == 0 && (put.isEmpty() || !last.isEmpty())) {
             enterAfter = !last.isEmpty();                   // a second Enter at once: Send waits for the words still on their way
             return enterAfter;
         }
@@ -157,12 +157,12 @@ final class TranslateBar {
         if (p == null) return;
         engine.translate(p.from, p.to, p.text, (out, wrong) -> {
             if (last.peek() != p) return;                   // dropped
-            if (out != null && k.still(p.at)) into(out);
+            boolean there = out != null && k.still(p.at) && into(out);
             put = "";
             last.remove();
             if (last.isEmpty() && enterAfter) {
                 enterAfter = false;
-                if (box == null || box.length() == 0) k.onKey(Key.ENTER, false);
+                if (there) k.fieldEnter();              // only with the words in, and in the box they were meant for
             }
             next();
         });
