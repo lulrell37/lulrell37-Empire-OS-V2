@@ -136,7 +136,13 @@ async function nextId() {
   return id;
 }
 const running = () => Object.values(list).filter((w) => w.status === 'running');
-const queued = () => Object.values(list).filter((w) => w.status === 'queued').sort((a, b) => a.createdAt - b.createdAt);
+// His jobs first, in the order he gave them (theLead.js `prio`), then what J.A.R.V.I.S. started by himself (rebuild plan, 2026-12-23:
+// "your jobs always go first. His own jobs only run when nothing of yours is waiting, and pause when you ask for something").
+const SELF = new Set(['review', 'gapaudit', 'claimfix', 'annoyance', 'autofix', 'fixverify']);
+const selfMade = (w) => SELF.has(w.purpose);
+const prioOf = (w) => (w.prio == null ? (w.purpose ? 0 : Infinity) : w.prio); // what his push needs (rebase, integration) never waits behind the list
+const queued = () => Object.values(list).filter((w) => w.status === 'queued')
+  .sort((a, b) => selfMade(a) - selfMade(b) || (prioOf(a) === prioOf(b) ? 0 : prioOf(a) - prioOf(b)) || a.createdAt - b.createdAt);
 
 
 // [WORKER_START: kind | title | task | note]. The task is free text and often holds pipes of its own
@@ -182,7 +188,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '' }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0 }) {
   // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
   if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
   if (askedBy === 'jarvis') askedBy = '';
@@ -208,8 +214,9 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   await load();
   if (kind === 'code' && !purpose && !branch) task = `${task}${buildsOn(task, title)}`;
   const id = await nextId();
-  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy ? { askedBy } : {}) };
+  list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy ? { askedBy } : {}), ...(lead ? { lead } : {}) };
   await save();
+  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
@@ -220,7 +227,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
 // report to him is that brief, not a build report. No branch, commit or issue is ever made for it.
 async function runResearch(w, signal) {
   update(w, { progress: 'S.A.G.E. is researching it', step: 1 });
-  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '') + (w.rerunKind === 'grade' && w.rerunReason ? `\n\nThis is a second go. ${w.rerunReason}` : '');
+  const task = String(w.task || '').replace(/\n*\[HIS EXACT WORDS[\s\S]*$/, '') + (['grade', 'check'].includes(w.rerunKind) && w.rerunReason ? `\n\nThis is a second go. ${w.rerunReason}` : '');
   const aborted = new Promise((_, rej) => signal && signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true }));
   const { brief, title, link } = await Promise.race([d().research(task, 'sage'), aborted]);
   return { status: 'done', result: String(brief || ''), note: { title, link: link || '' } };
@@ -245,13 +252,65 @@ function pump() {
   if (!list) return;
   for (;;) {
     const run = running();
-    if (run.length >= MAX()) return;
     const browsing = run.filter((w) => w.kind === 'browse').length;
+    if (run.length >= MAX()) {
+      // Every place taken and one of his is waiting: the newest job J.A.R.V.I.S. started by himself is saved and makes room.
+      const his = queued().find((w) => !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+      const mineToo = his && !run.some((w) => w.holdAsk) && run.filter((w) => selfMade(w) && w.kind === 'code').sort((a, b) => b.startedAt - a.startedAt)[0];
+      if (mineToo) askHold(mineToo, { auto: true }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
+      return;
+    }
     const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
 }
+
+// ── On hold (rebuild plan number 12): saved first, picked back up later ─────────────────────────────────────────────────────────────
+// A running code job is told to commit and write down what is left (it ends with CONTINUE, which worker.yml already understands). If it
+// doesn't within HOLD_WAIT the run is cancelled, and worker.yml's last step still commits and pushes what was there. What is said about it
+// comes from the push itself: not confirmed = he is told it isn't confirmed. Status 'held' keeps no place and is never dropped from the list.
+const lead_ = () => (deps && deps.lead) || require('./theLead');
+const HOLD_WAIT_MS = () => Number(process.env.WORKER_HOLD_WAIT_MS) || 10 * 60e3;
+const HOLD_GIVE_UP_MS = () => HOLD_WAIT_MS() + (Number(process.env.WORKER_HOLD_GRACE_MS) || 8 * 60e3);
+const HOLD_SAY = 'PUT ON HOLD. Stop the work now, at the first clean point: commit everything you have on this branch, even half-finished, and end this run. The FIRST line of your report is CONTINUE, then exactly what is done and what is left, so it can be picked back up later. Start nothing new.';
+async function askHold(w, { auto = false } = {}) {
+  update(w, { holdAsk: Date.now(), holdAuto: auto, progress: 'Saving its work so it can be put on hold' });
+  await (deps && deps.say ? deps.say(w.id, HOLD_SAY) : require('./workerTools').sendToWorker(w.id, HOLD_SAY)).catch((e) => console.error(`workers failed: asking #${w.id} to save its work: ${e.message}`));
+}
+// { ok, held, text }: held = it is on hold now; ok without held = it is saving first and the list hears when it is.
+async function hold(id) {
+  await load();
+  const w = list[String(id)];
+  if (!w) return { ok: false, text: 'its job is no longer in the job list, nothing changed.' };
+  if (w.status === 'held') return { ok: true, held: true, text: 'already on hold.' };
+  if (w.status === 'queued') { update(w, { status: 'held', left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
+  if (w.status !== 'running') return { ok: false, text: `its job already ended (${w.status}), nothing to hold.` };
+  if (w.kind === 'browse') return { ok: false, text: 'NOT on hold: a browser job can\'t be saved halfway. It either finishes or is stopped; ask him which.' };
+  if (w.kind === 'research') { update(w, { holdAsk: Date.now() }); const c = ctrls.get(w.id); if (c) c.abort(); return { ok: true, held: true, text: 'on hold. Research can\'t be saved halfway, so it starts over when he picks it back up.' }; }
+  if (w.holdAsk && !w.holdAuto) return { ok: true, held: false, text: 'already saving its work; it goes on hold when that is done.' };
+  await askHold(w);
+  return { ok: true, held: false, text: `saving its work first, up to about ${Math.round(HOLD_GIVE_UP_MS() / 60e3)} minutes. It is NOT on hold yet: he hears it here when it is.` };
+}
+async function resume(id) {
+  await load();
+  const w = list[String(id)];
+  if (!w || w.status !== 'held') return { ok: false, text: w ? `its job is not on hold (${w.status})` : 'its job is no longer in the job list' };
+  if (w.kind === 'code' && w.issue) await queueRerun(w, { kind: 'resume', at: Date.now(), reason: w.left || '' });
+  else update(w, { status: 'queued', progress: 'Waiting for a free slot' });
+  pump();
+  return { ok: true };
+}
+async function nowHeld(w, out) {
+  const auto = w.holdAuto, saved = out.saved !== false;
+  update(w, { status: 'held', holdAsk: null, holdAuto: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
+  if (auto) { await resume(w.id); return; } // it only made room: back in line behind his
+  await lead_().held(w);
+  await tellFor(w, `⏸ On hold: "${w.title}". ${saved ? `Its work is saved.${w.left ? ` Left to do: ${oneLine(w.left, 500)}` : ''}` : "It stopped, but I couldn't confirm its last changes were saved."} Say pick it back up when you want it.`)
+    .catch((e) => { console.error(`workers failed: saying #${w.id} is on hold: ${e.message}`); require('./loud').tellAra(`hold:${w.id}`, `"${w.title}" is on hold.${saved ? '' : ' Its last changes may not be saved.'}`); });
+}
+// His new order, for the ones still waiting.
+async function setPrio(map) { await load(); for (const [id, prio] of Object.entries(map || {})) if (list[id]) list[id].prio = prio; await save(); pump(); }
 
 function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); save(); boardKick(); mirror(w); }
 
@@ -283,7 +342,7 @@ function mirror(w) {
       if (w.jobId && w.progress) J.note(w.jobId, w.progress);
     } else if (w.jobId && live && live.status === 'running') {
       if (w.status === 'done') J.done(w.jobId, 'finished');
-      else if (w.status === 'stopped') J.cancel(w.jobId, 'owner');
+      else if (['stopped', 'held'].includes(w.status)) J.cancel(w.jobId, 'owner');
       else J.fail(w.jobId, String(w.result || w.progress || w.status).slice(0, 200));
     }
   } catch (e) { console.error(`workers failed: mirroring #${w.id} to ${who}'s board: ${e.message}`); }
@@ -365,11 +424,15 @@ async function launch(w) {
   release();
   ctrls.delete(w.id);
   require('./workerTools').revoke(w.id).catch(() => {}); // its tool token ends with it
+  if (w.holdAsk && out.status === 'stopped' && w.kind === 'research') out = { status: 'held', left: 'all of it: research starts over' };
+  if (out.status === 'held') { await nowHeld(w, out); pump(); return; }
+  if (w.holdAsk) update(w, { holdAsk: null, holdAuto: null }); // it finished (or he stopped it) before it could be put on hold
   if (w.kind === 'code') out = codeStatus(out);
   if (w.kind === 'code' && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
   update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, progress: out.status === 'done' ? 'Finished' : out.partial ? 'Partly done — needs Mr. Burrus' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
+  if (out.status === 'stopped') lead_().landed(w);
   pump();
 }
 
@@ -387,7 +450,7 @@ function armRerun(w) {
 }
 // He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
 async function rerunSwitchedOff(w) {
-  if (w.kind !== 'code' || !w.rerunAt || w.rerunKind === 'grade') return false; // that one finished; it is only being made better
+  if (w.kind !== 'code' || !w.rerunAt || ['grade', 'check', 'resume'].includes(w.rerunKind)) return false; // that one finished; it is only being made better
   if (await require('./switches').isOn('worker_auto_rerun').catch(() => true)) return false;
   update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
@@ -409,9 +472,9 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
   update(w, {
     status: 'queued', rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
-    rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
+    rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, holdCut: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
-    progress: dec.kind === 'grade' ? 'A.R.A. sent it back: doing it over' : dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
+    progress: dec.kind === 'resume' ? 'Picking it back up where it was left' : dec.kind === 'check' ? 'I checked it and sent it back: fixing what I found' : dec.kind === 'grade' ? 'A.R.A. sent it back: doing it over' : dec.kind === 'limit' ? `Waiting for the usage limit to reset (${fmtAt(dec.at)}), then running again` : `Run ${leg - 1} didn't finish: running again with a different approach`,
   });
   armRerun(w);
   if (dec.kind === 'failure' && failStreak >= R.NOTIFY_AFTER && !w.streakNoticed) {
@@ -421,7 +484,7 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
       require('./loud').tellAra(`rerun:${w.id}`, `"${w.title}" has failed ${R.NOTIFY_AFTER} runs in a row and keeps going; the notice couldn't be sent (${String(e.message).slice(0, 100)}).`);
     });
   }
-  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'grade' ? 'after A.R.A. graded it' : dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
+  console.log(`workers: #${w.id} ${w.title}: rerun ${dec.kind === 'resume' ? 'picked back up from hold' : dec.kind === 'check' ? 'after J.A.R.V.I.S. checked it' : dec.kind === 'grade' ? 'after A.R.A. graded it' : dec.kind === 'limit' ? `after the usage limit at ${new Date(dec.at).toISOString()}${dec.parsed ? '' : ' (backoff)'}` : 'after a failed run'}${adopted ? ' (picked up)' : ''}`);
 }
 // true = the run was turned into a rerun (no report to him now).
 async function autoRerun(w, out, aborted) {
@@ -778,6 +841,16 @@ async function runCode(w, signal) {
     const comments = await d().gh(`${base}/issues/${w.issue}/comments?per_page=100`).catch(() => null);
     const leg = w.leg || 1;
     const done = (comments || []).find((c) => /<!-- worker-result/.test(c.body || '') && ((/leg=(\d+)/.exec(c.body) || [0, '1'])[1] === String(leg)));
+    if (w.holdAsk) {
+      const said = done ? verdictOf(String(done.body).replace(/<!--[^>]*-->\n?/, '')) : null;
+      if (done && said.verdict !== 'DONE') { // DONE = it finished first, so it is reported like any other
+        const pushed = ((/branch: ([^·\n]+)/.exec(done.body) || [])[1] || '').trim();
+        return { status: 'held', branch, pushed: /^pushed/.test(pushed) ? pushed : w.pushed || '', saved: /^pushed|^no commits/.test(pushed), left: said.verdict === 'CONTINUE' ? said.body : '' };
+      }
+      const waited = Date.now() - w.holdAsk;
+      if (!done && waited > HOLD_WAIT_MS() && w.runId && !w.holdCut) { update(w, { holdCut: true, progress: 'Stopping it; its last step saves what is there' }); await d().gh(`${base}/actions/runs/${w.runId}/cancel`, { method: 'POST' }).catch((e) => console.error(`workers failed: stopping #${w.id} to hold it: ${e.message}`)); }
+      if (!done && waited > HOLD_GIVE_UP_MS()) return { status: 'held', branch, saved: false, left: '' };
+    }
     if (done && /status=continue/.test(done.body) && leg < legCap(w)) {
       // Too big for one run: the next run picks up on the same branch and issue.
       update(w, { leg: leg + 1, runId: null, runUrl: null, completedSeen: null, failStreak: 0, progress: `Continuing — run ${leg + 1} of up to ${legCap(w)}` });
@@ -802,6 +875,7 @@ async function runCode(w, signal) {
       if (run && run.status === 'completed') {
         // Give the report comment a minute to land, then call it.
         if (!w.completedSeen) update(w, { completedSeen: Date.now() });
+        else if (Date.now() - w.completedSeen > 90e3 && w.holdAsk) return { status: 'held', branch, saved: false, left: '' };
         else if (Date.now() - w.completedSeen > 90e3) throw new Error(`its GitHub run ended (${run.conclusion}) without a report — ${run.html_url}`);
       } else if (run) {
         const mins = Math.round((Date.now() - (w.startedAt || Date.now())) / 60000);
@@ -837,6 +911,7 @@ function report(w) {
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
     if (!sent) return realReport(w);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
+    lead_().landed(w);
   });
 }
 function realReport(w) {
@@ -851,11 +926,28 @@ function realReport(w) {
   });
   Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
     if (handled) return;
-    return gradedBack(w).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full))));
+    return checkedBack(w).then((again) => again || gradedBack(w)).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w))));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
   });
+}
+// He opens every finished job himself first (server/leadCheck.js). true = it went back in line on the same branch and issue.
+async function checkedBack(w) {
+  if (w.purpose || w.status !== 'done' || isAra(w) || (deps && !deps.checkJob)) return false;
+  update(w, { grading: true, progress: 'Checking the work myself' });
+  try {
+    const mayRedo = await require('./switches').isOn('worker_auto_rerun').catch(() => true);
+    const c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo });
+    if (w.status !== 'done') return true; // he started it again or stopped it meanwhile
+    if (!c) return false;
+    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note });
+    if (!c.redo) return false;
+    await queueRerun(w, { kind: 'check', at: Date.now(), reason: c.redo });
+    pump();
+    return true;
+  } catch (e) { console.error(`jarvis check failed: job #${w.id}: ${e.message}`); return false; }
+  finally { update(w, { grading: false }); }
 }
 // What A.R.A. gave J.A.R.V.I.S. is graded by her before it reaches Mr. Burrus (owner, 2026-12-23: under an A "she tell them to do it over
 // again"). true = it went back in line on the same branch and issue, and nothing is reported yet. Any trouble here = the report goes out.
@@ -936,7 +1028,7 @@ async function bringBack(w, full = '') {
     const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
     const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || w.result || 'he left no words with it.').slice(0, 900)}`];
     const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...said,
-      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.gradeLine, p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
+      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.checkLine && `He checked it before handing it over: ${w.checkLine.replace(/^I checked it myself: /, '').replace(/^I couldn't check this one myself, so what's above is the job's own report\.$/, 'the check could not be done, so this is the job\'s own report.')}`, w.gradeLine, p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
     const spoken = [`J.A.R.V.I.S. ${state} what you had me give him: ${w.title}.`, ...(w.kind === 'research' ? [spokenResearch(w)] : said), w.uploads && w.uploads.files.length && `He put ${w.uploads.files.length} file${w.uploads.files.length === 1 ? '' : 's'} in your Drive, the links are in the message.`, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
     await throughHer(text, { spoken, full, to: w.askedBy });
     return true;
@@ -954,7 +1046,7 @@ async function defaultReport(w) {
   const head = w.noVerdict ? 'It stopped part-way without a final report on' : w.partial ? "I'm partly done with it and need you" : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
   if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
-    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
+    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${require('./fixVerify').keepSection(w.result || '(no report)', 3000)}${w.checkLine ? `\n\n${w.checkLine}` : ''}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.kind === 'code' && (w.status === 'done' || w.partial) && !w.noVerdict && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : w.noVerdict ? '\n\nIt was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.' : ''}`;
     return send({ ...w, spoken: spokenReport(w) }, text);
   }
   const vd = verdictOf(w.result);
@@ -964,7 +1056,7 @@ async function defaultReport(w) {
   const live = liveLine(w);
   w.sites = w.shipped ? [] : await Promise.resolve().then(() => (d().siteLinks || require('./sitePreview').linksFor)(w)).catch(() => []);
   const see = (w.sites || []).map((x) => `👀 See ${x.name} with these changes (not live yet):\n${x.url}`).join('\n\n');
-  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${see ? `\n\n${see}` : ''}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
+  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${p.text}${w.checkLine ? `\n\n${w.checkLine}` : ''}${see ? `\n\n${see}` : ''}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
   // The voice reads the same short WRONG / DID / NEEDS (owner, 2026-12-13), never the raw report.
   return send({ ...w, spoken: spokenReport(w, p.parts) }, text);
 }
@@ -1233,7 +1325,7 @@ async function stop(id, owner = '') {
   // "2" means the job in slot 2 while one is running there; otherwise its id.
   const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} matches ${id}`;
-  if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); return `#${w.id} taken out of the line`; }
+  if (['queued', 'held'].includes(w.status)) { const was = w.status; update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return was === 'held' ? `#${w.id} was on hold and is now stopped for good` : `#${w.id} taken out of the line`; }
   const c = ctrls.get(w.id);
   if (c) { c.abort(); return `#${w.id} stopping`; }
   return `#${w.id} isn't running (${w.status})`;
@@ -1357,7 +1449,7 @@ async function stopById(id) {
   await load();
   const w = list[String(id)];
   if (!w || isAra(w)) return { ok: false, text: 'That one is not on your board any more.' };
-  if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); return { ok: true, w, text: `⏹ Took "${w.title}" out of the line. Nothing else was touched.` }; }
+  if (w.status === 'queued') { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return { ok: true, w, text: `⏹ Took "${w.title}" out of the line. Nothing else was touched.` }; }
   const c = ctrls.get(w.id);
   if (w.status === 'running' && c) { c.abort(); return { ok: true, w, text: `⏹ Stopping "${w.title}"${w.slot ? ` (number ${w.slot})` : ''}. Nothing else was touched.` }; }
   return { ok: false, w, text: `"${w.title}" already ended (${BOARD_STATE[w.status] || w.status}).` };
@@ -1478,7 +1570,7 @@ async function boardTick() {
 function line(w) {
   const mins = Math.max(0, Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000));
   const now = w.percent != null ? `${w.percent}%${w.current ? ` (${w.current})` : ''}` : progressLabel(w);
-  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of ${HARD_CAP}` : w.status === 'queued' ? 'Waiting' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${w.status === 'queued' && w.rerunAt ? ` — running again ${w.rerunKind === 'limit' ? `after the usage limit resets (${fmtAt(w.rerunAt)})` : 'with a different approach'}; last reason: ${String(w.rerunReason || '').slice(0, 160)}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
+  return `${w.slot && w.status === 'running' ? `Slot ${w.slot} of ${HARD_CAP}` : w.status === 'queued' ? 'Waiting' : w.status === 'held' ? 'On hold' : 'Done'} (id ${w.id}) ${w.kind} "${w.title}" — ${w.status}${w.status === 'running' ? `, ${mins} min, ${now}: ${w.progress}` : w.percent != null ? `, ${w.percent}%` : ''}${w.branch ? ` (branch ${w.branch})` : ''}${w.issueUrl ? ` ${w.issueUrl}` : ''}${w.status === 'queued' && w.rerunAt ? ` — running again ${w.rerunKind === 'limit' ? `after the usage limit resets (${fmtAt(w.rerunAt)})` : 'with a different approach'}; last reason: ${String(w.rerunReason || '').slice(0, 160)}` : ''}${['failed', 'stopped', 'needs_you'].includes(w.status) ? ` — ${w.status === 'failed' ? 'reason' : 'note'}: ${String(w.result || '').trim().slice(0, 200) || 'no reason recorded'}` : ''}`;
 }
 
 // Is a finished worker's branch already in main? Worked out from GitHub, never from
@@ -1562,7 +1654,7 @@ async function jobRecord({ now = Date.now(), max = 6000 } = {}) {
   let all;
   try { await load(); if (loadError && !Object.keys(list || {}).length) throw new Error(loadError); all = Object.values(list || {}); }
   catch (e) { return `[THE JOB RECORD couldn't be read (${e.message}). You do NOT know what was or wasn't started, built or finished: say that, emit [ARA_JOB_STATUS] and answer from its result.]`; }
-  const recent = all.filter((w) => ['running', 'queued'].includes(w.status) || (w.endedAt && now - w.endedAt < KEEP_MS))
+  const recent = all.filter((w) => ['running', 'queued', 'held'].includes(w.status) || (w.endedAt && now - w.endedAt < KEEP_MS))
     .sort((a, b) => (b.endedAt || b.createdAt || 0) - (a.endedAt || a.createdAt || 0));
   const head = `[THE JOB RECORD — live from the job list, every background job of yours and J.A.R.V.I.S.'s in the last day, running AND finished. This is the truth about what was started, built or done; your memory, your old replies and [JOBS] are not. [JOBS] shows only what is running this second: a job that just finished is not in it, so "nothing running" never means "nothing ran". Before you say anything was or wasn't started, built, finished or running, or who did it, check this record. Never take back something you told him without checking it here first, and never state as fact what this record and your receipts don't show: say you're not sure and check. Where J.A.R.V.I.S. is at, how far along something is, what is left: a running line carries his real percent, the steps done, the one he is on and what is still to do. Tell him those; never say you can't see how far along it is, and never go ask J.A.R.V.I.S. for it. "Done" here means finished on its branch; it is live only when the line says shipped.]`;
   if (!recent.length) return `${head}\nNothing started or finished in the last day.`;
@@ -2460,4 +2552,4 @@ async function kick() { await load(); boardKick(); }
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-module.exports.holdJob = holdJob;
+Object.assign(module.exports, { holdJob, hold, resume, setPrio, hisWordsFor, selfMade, _queued: () => queued() });

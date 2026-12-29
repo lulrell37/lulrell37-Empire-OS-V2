@@ -88,7 +88,7 @@ const SLACK = "All right, I know I've been slacking lately, but I'm back now.";
   ok(CG.hisNow(`${ft.FOLLOW_PREFIX}. A little while ago you told him: "x", but nothing ran, and he was told so. He asked: "${SLACK}". His words there are his order: do it now]`) === SLACK, 'a follow-up is judged on what he really said');
   // the reply check sees her whole list
   const list = `Your grocery list is done.\n${'- something else he needs from the store\n'.repeat(18)}- Toothpaste: Tom's of Maine SLS Free`;
-  S.chat = [{ persona: 'ara', role: 'assistant', content: list, ts: Date.now() }];
+  S.chat = [{ id: 1, persona: 'ara', role: 'user', content: 'Make my grocery list', ts: Date.now() - 1000 }, { id: 2, persona: 'ara', role: 'assistant', content: list, ts: Date.now() }];
   await turn('Last time I checked, fluoride was not good for the human body.', ["Fair. The Tom's on your list has it."]);
   ok(/Tom's of Maine SLS Free/.test(recs[0].split('THE RECORD')[0]), 'what was on the list she sent is in front of the check');
   // the calendar list says when it stops

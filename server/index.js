@@ -251,6 +251,7 @@ db.init()
     startChatLogsCron();
     startNightlyReviewCron();
     startJarvisNightlyCron();
+    startLeadCron();
     startGapAuditCron();
     startMemoryMirrorCron();
     startDayNudgeCron();
@@ -359,6 +360,13 @@ function startJarvisNightlyCron() {
   if (!jn.enabled()) return console.log('jarvis nightly report disabled (JARVIS_NIGHTLY=off)');
   timed('jarvis_nightly', 'times_jarvis_nightly', () => jn.tick().catch((e) => console.error('jarvis nightly failed:', e.message)));
   console.log('jarvis nightly report scheduled (9:00 PM ET)');
+}
+
+// J.A.R.V.I.S. looks in on everything on his list every half hour and starts the next one (server/theLead.js).
+function startLeadCron() {
+  const L = require('./theLead');
+  if (!L.enabled()) return console.log('jarvis lead disabled (JARVIS_LEAD=off)');
+  schedule('jarvis_lead', '12,42 * * * *', () => L.tick().then((r) => { if (r && (r.started || r.told)) console.log('jarvis lead:', JSON.stringify(r)); }).catch((e) => console.error('jarvis lead failed:', e.message)));
 }
 
 // Weekly code gap audit: Sundays 12-5 AM ET, four code workers, nothing ships on its own (server/gapAudit.js).

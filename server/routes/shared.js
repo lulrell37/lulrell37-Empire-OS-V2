@@ -62,6 +62,7 @@ async function context(persona, asked = '', { says = false } = {}) {
   }
   // A.R.A.'s own background jobs (server/araDesk.js): same machinery and cap as J.A.R.V.I.S.'s, reports from her bot.
   if (persona === 'ara') parts.push(await require('../workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)); // same record as Telegram
+  if (['ara', 'jarvis'].includes(persona)) { const l = await require('../theLead').block(); if (l) parts.push(l); } // his one list, same as Telegram
   if (persona === 'ara') parts.push(require('../delegation').HIM_HER);
   if (persona === 'ara') parts.push(require('../workers').ARA_JOB_TOOLS + '\n - If a job tag in the app gets no receipt back, it did NOT start: say so plainly and offer to start it from Telegram.');
   if (persona === 'ara') parts.push(await require('../araNotes').block());

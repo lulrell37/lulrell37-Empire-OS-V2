@@ -1,0 +1,43 @@
+// node server/scripts/test-lead-check.js — J.A.R.V.I.S. opens a finished job before Mr. Burrus hears "done" (server/leadCheck.js): what he
+// opens, A+ or back it goes, at most twice, never a made-up grade, and "built" is not "seen working".
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x:x@127.0.0.1:1/x';
+process.env.WORKER_POLL_MS = '5';
+const assert = require('assert');
+const C = require('../leadCheck');
+let seen = '', answer = '', boom = {}, pics = 0;
+const ok = (o) => JSON.stringify({ judged: ['x'], why: 'w', fix: [], not_seen: [], ...o });
+const set = () => C._set({ on: async () => true, repo: () => ({ owner: 'o', repo: 'r' }),
+  gh: async (p) => { if (boom.gh) throw new Error('502'); assert.match(p, /compare\/main\.\.\.worker%2F1-map/); return { files: [{ filename: 'server/site-empire/index.html', status: 'modified', additions: 2, deletions: 1, patch: '+<div id="map">' }, { filename: 'big.js', additions: 9, deletions: 0 }] }; },
+  look: async ({ work }) => ({ text: /pic\.png/.test(work) ? 'PICTURE "pic.png", LOOKED AT:\nNO FAULTS' : '', unopened: boom.file ? ['"clip.mp4"'] : [] }),
+  sites: async () => [{ name: 'tarellbempire.com', url: 'https://x.replit.app/preview/empire/1/' }], page: async () => ({ text: 'OPENS: yes', media: [{ buffer: Buffer.from('x') }] }), see: async () => { pics++; return 'a map. NO FAULTS'; },
+  rules: async () => 'RULE: no gradients', ask: async (s, u) => { seen = u; if (boom.ask) throw new Error('limit'); return answer; } });
+const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map\n\nWHAT CAN GO WRONG (Mr. Burrus…', said: 'make the map 3D', status: 'done', result: 'DONE\nall good', branch: 'worker/1-map', pushed: 'pushed `x`', uploads: { files: [{ name: 'pic.png', link: 'https://drive.google.com/file/d/aaaaaaaaaaaaaaaaaaaaaaa' }] }, ...o });
+(async () => {
+  set(); answer = ok({ grade: 'A+' }); let r = await C.check(w());
+  for (const t of ['make the map 3D', '<div id="map">', 'big.js', 'pic.png', 'WEBSITE tarellbempire.com', 'a map. NO FAULTS', 'no gradients']) assert.ok(seen.includes(t), t);
+  assert.ok(!seen.includes('WHAT CAN GO WRONG (Mr'), 'only the order, not the standing instructions'); assert.strictEqual(pics, 1);
+  assert.deepStrictEqual([r.redo, r.line], ['', 'I checked it myself: A+.']);
+  // built is not works
+  answer = ok({ grade: 'A+', not_seen: ['the map on a phone'] }); r = await C.check(w()); assert.match(r.line, /nobody has seen it work yet: the map on a phone\./); assert.strictEqual(r.redo, '');
+  // under an A+ goes back, an A too; the third time he hears what is still wrong
+  answer = ok({ grade: 'A', fix: ['Make it turn.'] }); r = await C.check(w()); assert.match(r.redo, /is A, not an A\+ yet.*1\) Make it turn\./);
+  r = await C.check(w({ checks: ['B', 'A'] })); assert.strictEqual(r.redo, ''); assert.match(r.line, /B, sent back → A, sent back → A\. Still not right: Make it turn\./);
+  for (const x of [w({ kind: 'browse' }), w({ shipped: 1 })]) assert.strictEqual((await C.check(x)).redo, ''); assert.strictEqual((await C.check(w(), { mayRedo: false })).redo, '');
+  for (const x of [w({ purpose: 'review' }), w({ status: 'needs_you' })]) assert.strictEqual(await C.check(x), null);
+  // never made up: model out, unreadable, or a low grade with no reason = "couldn't check", said out loud, nothing sent back
+  for (const a of ['great job', ok({ grade: 'B' }), ok({ grade: 'S' })]) { answer = a; r = await C.check(w()); assert.match(r.line, /couldn't check this one myself/); assert.strictEqual(r.redo, ''); }
+  boom = { ask: 1 }; assert.match((await C.check(w())).line, /couldn't check/); boom = { gh: 1, file: 1 }; answer = ok({ grade: 'A+' }); r = await C.check(w());
+  assert.match(seen, /COULD NOT OPEN: .*the changed code/); assert.match(r.line, /I couldn't open .*the changed code/);
+
+  // in the job machinery: nothing is reported until it passes, the redo is the same branch and issue, and the report carries the check
+  const Module = require('module'), load = Module._load, settings = {};
+  Module._load = function (q, p, ...x) { return q === './syncStore' ? { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } } : load.call(this, q, p, ...x); };
+  const W = require('../workers'), told = [], issue = [], sent = [], grades = ['B', 'A+'];
+  W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), tell: async (t) => { told.push(t); }, voice: null, onDone: () => null, siteLinks: async () => [], checkJob: async (x) => { const g = grades.shift(); return { grade: g, grades: [...(x.checks || []), g], note: '', line: `I checked it myself: ${g}.`, redo: g === 'B' ? 'It is B. 1) Turn it.' : '' }; },
+    gh: async (p, o = {}) => { if (/\/issues$/.test(p)) return { number: 5, html_url: 'u' }; if (/comments/.test(p)) { if (o.method === 'POST') issue.push(o.body); return issue; }
+      if (/dispatches/.test(p)) { const c = o.body.client_payload; sent.push(c); issue.push({ body: `<!-- worker-result status=done leg=${c.leg} -->\n**Worker #${c.worker} — done** · branch: pushed \`${c.branch}\`\n\nDONE\nrun ${c.leg}` }); return {}; } return { workflow_runs: [] }; } });
+  await W.start({ kind: 'code', title: 'Map', task: 'fix the server map' }); for (let i = 0; i < 300 && !told.length; i++) await new Promise((r2) => setTimeout(r2, 5));
+  assert.strictEqual(told.length, 1, 'one message, only after it passed'); assert.match(told[0], /run 2[\s\S]*I checked it myself: A\+\./); assert.strictEqual(sent.length, 2); assert.strictEqual(sent[0].branch, sent[1].branch);
+  assert.ok(issue.some((c) => /it was opened and checked, and sent back\. It is B\. 1\) Turn it\./.test(c.body)));
+  console.log('lead check: all passed'); process.exit(0);
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });

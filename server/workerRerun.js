@@ -120,6 +120,8 @@ function decide(w, out, ctx = {}) {
 function issueNote(w, d, leg) {
   const head = `<!-- worker-result status=rerun-note leg=${leg} -->`;
   if (d.kind === 'limit') return `${head}\nRun ${leg} stopped on a usage limit before it could finish: "${d.reason}". That says nothing about the approach: carry on from the earlier reports and the commits on this branch.`;
+  if (d.kind === 'resume') return `${head}\nRun ${leg} was put on hold and is being picked back up now. Its work is on this branch: start by reading the earlier reports and the commits, keep all of it, and carry on from what was left until it is DONE.`;
+  if (d.kind === 'check') return `${head}\nRun ${leg} finished, but it was opened and checked, and sent back. ${d.reason}\nThe work is on this branch: keep everything that is right, change only what is named, prove it (paste the test output; upload a picture of anything that can be seen), and report DONE again with the whole result, not only the change.`;
   if (d.kind === 'grade') return `${head}\nRun ${leg} finished, but A.R.A. sent it back. ${d.reason}\nThe work is on this branch: keep everything that is right, change only what she named, test it, and report DONE again with the whole result, not only the change.`;
   return `${head}\nRun ${leg} did not finish (${(w.failStreak || 0) + 1} failed run(s) in a row). Reason: ${d.reason}\nThis run must try a genuinely different approach from the ones in the earlier reports: don't repeat what already failed. Read each earlier report's reason, find the root cause, and keep going until it is DONE.`;
 }

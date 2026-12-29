@@ -70,6 +70,8 @@ const SWITCHES = {
 
   integration_check: ['the integration check before a ship (a worker tests the combined branches)', 'integration check integration ship check combined check'],
   ara_grade: ['A.R.A. grading the team\'s work and sending back anything under an A', 'grading grades ara grade graded work do it over'],
+  jarvis_lead: ['J.A.R.V.I.S. working down your list by himself (starting the next one, looking in every half hour)', 'jarvis lead the lead working down the list my list next one keep going'],
+  jarvis_check: ['J.A.R.V.I.S. opening and checking every finished job before you hear done', 'jarvis check checking his work check finished jobs before done'],
   job_lessons: ['J.A.R.V.I.S. learning from his mistakes (every job gets them)', 'job lessons lessons learned learning from mistakes'],
   worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
