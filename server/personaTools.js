@@ -472,7 +472,8 @@ async function writeTag({ name, arg }, persona, { ask = '' } = {}) {
       if (p[2] && /(:\d{2}|\b\d{1,2}\s*(am|pm)\b|\bnoon\b|^\d{1,2}$)/i.test(p[2]) && !/^\d{2,3}$/.test(p[2])) { when = `${p[1]} ${p[2]}`; i = 3; }
       const minutes = parseInt(String(p[i] || '').replace(/[^\d]/g, ''), 10) || 60;
       const hrs = /h(ou)?r/i.test(p[i] || '') ? minutes * 60 : minutes;
-      return { ok: await g.calendarCreate({ title: p[0], startISO: when, minutes: hrs, location: p[i + 1] || undefined, notes: p[i + 2] || undefined }) };
+      return { ok: await g.calendarCreate({ title: p[0], startISO: when, minutes: hrs, location: p[i + 1] || undefined, notes: p[i + 2] || undefined,
+        onMade: (ev) => require('./calendarGate').made(ev, p[0]) }) }; // hers: she can take it back off herself
     }
     case 'REDEPLOY':
       return propose(persona, 'redeploy', 'Redeploy the server onto the latest main', 'Restarts the backend (about 1-2 minutes): Telegram bots, T.A.L.O.N. and the crons pause and come back on the newest merged code. If it fails to start, it falls back to the current version. A.R.A. confirms when it\'s live.', {});
@@ -539,7 +540,11 @@ async function writeTag({ name, arg }, persona, { ask = '' } = {}) {
     }
     case 'DELETE_EVENT':
       if (!arg) return null;
-      return propose(persona, 'delete_event', 'Delete calendar event', `Event id: ${arg}`, { id: arg });
+      { // one she added by mistake comes off now; any other is asked about by name (server/calendarGate.js)
+        const u = await require('./calendarGate').undo(arg, { said: ask });
+        if (u.ok || u.warn) return u;
+        return propose(persona, 'delete_event', u.label, `Event id: ${u.id}`, { id: u.id });
+      }
     case 'DELETE_FILE':
       if (!arg) return null;
       return propose(persona, 'delete_file', 'Move Drive file to trash', `File id: ${arg}`, { id: arg });

@@ -302,23 +302,25 @@ async function gmailRead(id) {
 }
 
 // --- Calendar ---
-async function calendarList({ startISO, days = 7 } = {}) {
+const eventWhen = (e) => (!(e.start && e.start.dateTime)
+  ? `${new Date(`${e.start.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })} (all day)`
+  : fmtWhen(new Date(e.start.dateTime), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
+// max: how many events are listed. A list that had to stop says so and through which day it is whole: the 25-event cap used to cut a
+// full calendar short without a word, and she told him things weren't on it (2026-12-29).
+async function calendarList({ startISO, days = 7, max = 100 } = {}) {
   const start = startISO ? zonedDate(startISO) : new Date();
   if (isNaN(start)) throw new Error(`bad start date: ${startISO}`);
   const end = new Date(start.getTime() + days * 86400000);
   const data = await gapi('/calendar/v3/calendars/primary/events', {
-    query: { timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: 25 },
+    query: { timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: max + 1 },
   });
-  const items = (data && data.items) || [];
+  const got = (data && data.items) || [], items = got.slice(0, max);
   if (!items.length) return `Calendar: nothing scheduled in the next ${days} days.`;
-  return `Calendar (next ${days} days):\n` + items.map((e) => {
-    const allDay = !(e.start && e.start.dateTime);
-    const when = allDay
-      ? `${new Date(`${e.start.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })} (all day)`
-      : fmtWhen(new Date(e.start.dateTime), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    return `• ${when} — ${e.summary || '(no title)'}${e.location ? ` @ ${e.location}` : ''}  [id:${e.id}]`;
-  }).join('\n');
+  const more = got.length > max || (data && data.nextPageToken);
+  return `Calendar (next ${days} days):\n` + items.map((e) => `• ${eventWhen(e)} — ${e.summary || '(no title)'}${e.location ? ` @ ${e.location}` : ''}  [id:${e.id}]`).join('\n')
+    + (more ? `\n(THE LIST STOPS HERE, there is more on his calendar: it is only complete up to ${eventWhen(items[items.length - 1])}. For anything later, [READ_CALENDAR: YYYY-MM-DD | days].)` : '');
 }
+const calendarGet = (id) => gapi(`/calendar/v3/calendars/primary/events/${encodeURIComponent(id)}`);
 
 // His "today" in Eastern time, for parseWhen.
 function todayParts() {
@@ -339,7 +341,7 @@ function resolveWhen(text) {
   return { start: zonedDate(`${date}T${pad2(w.hh)}:${pad2(w.mm)}`), allDay: false, date };
 }
 
-async function calendarCreate({ title, startISO, minutes = 60, location, notes }) {
+async function calendarCreate({ title, startISO, minutes = 60, location, notes, onMade }) {
   if (!title || !startISO) throw new Error('need a title and a start time');
   const w = resolveWhen(startISO);
   if (isNaN(w.start)) throw new Error(`bad start time: ${startISO}`);
@@ -356,6 +358,7 @@ async function calendarCreate({ title, startISO, minutes = 60, location, notes }
     ev.end = { dateTime: end.toISOString(), timeZone: TZ };
   }
   const made = await gapi('/calendar/v3/calendars/primary/events', { method: 'POST', json: ev });
+  if (onMade) await onMade(made);
   const when = w.allDay
     ? `${new Date(`${w.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })} (all day)`
     : fmtWhen(w.start, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -703,7 +706,7 @@ module.exports = {
   driveUploadFile, driveDownloadTo, driveStream, driveFolderAudio,
   calendarFind, calendarUpdate, driveMoveNote,
   accessToken, googleLinked, googleStatus, readDriveNote, saveDriveNote, gmailSend,
-  gmailList, gmailRead, gmailReadParsed, gmailBodyText, calendarList, calendarCreate, calendarDelete,
+  gmailList, gmailRead, gmailReadParsed, gmailBodyText, calendarList, calendarGet, eventWhen, calendarCreate, calendarDelete,
   driveList, driveSearch, driveRead, driveFindByName, driveFindExact, driveFile, driveRawText, driveUpdate, driveTrash, sheetCreate,
   gTasksList, gTaskCreate, gTaskComplete, gTaskDelete, zonedDate, gapi,
 };

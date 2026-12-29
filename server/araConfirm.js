@@ -103,7 +103,7 @@ const receiptOf = (c, r) => (r.ok ? { note: `${r.text}` } : { warn: `${clip(c.la
 //   ctx: { persona, userText, voice, replay, queue, group, given }
 // Returns { notes, warnings, confirms (the ones left as cards), ask (string, '' when none), ran: [ids] }.
 async function settle(confirms, ctx = {}) {
-  const out = { notes: [], warnings: [], confirms: [], ask: '', ran: [] };
+  const out = { notes: [], warnings: [], confirms: [], ask: '', ran: [], held: [] };
   const list = confirms || [];
   if (!enabled() || ctx.persona !== 'ara' || ctx.replay) { out.confirms = list.slice(); return out; }
   const isDirect = direct(ctx.userText, ctx) && !ctx.group;
@@ -126,6 +126,7 @@ async function settle(confirms, ctx = {}) {
     if (old) await cancelRows(old.ids);
     await save({ at: Date.now(), ids: toAsk.map((c) => c.id), labels: toAsk.map((c) => c.label), asked: clip(ctx.userText, 300) });
     out.ask = questionFor(toAsk);
+    out.held = toAsk.map((c) => clip(c.label, 140)); // the reply is checked against this: held by her, never refused by a service
   }
   return out;
 }
@@ -137,15 +138,14 @@ const isYes = (t) => { const s = String(t || '').trim(); return s.length > 0 && 
 // Called at the start of every turn with his message. Returns { notes, warnings, ran } when a yes ran the waiting
 // action(s); clears the wait on anything else from him (a no, a new subject, or expiry). A bot-sent turn does neither.
 async function takeYes(userText, ctx = {}) {
-  const out = { notes: [], warnings: [], ran: [] };
+  const out = { notes: [], warnings: [], ran: [], dropped: [] };
   if (!enabled() || ctx.persona !== 'ara' || ctx.replay || ctx.group) return out;
   const p = await load();
   if (!p) return out;
   if (!direct(userText, ctx)) return out; // bot-sent / relay / replay: leaves it waiting, runs nothing
   if (clip(userText, 300) === p.asked) return out; // the very words that raised the question (a repeat call on the same call line)
   await save(null); // taken first: a double message can't run it twice
-  if (Date.now() - Number(p.at) > PENDING_MS) { await cancelRows(p.ids); return out; }
-  if (!isYes(userText)) { await cancelRows(p.ids); return out; }
+  if (Date.now() - Number(p.at) > PENDING_MS || !isYes(userText)) { await cancelRows(p.ids); out.dropped = (p.labels || []).map((l) => clip(l, 140)); return out; }
   for (let i = 0; i < p.ids.length; i++) {
     const c = { id: p.ids[i], label: (p.labels || [])[i] || 'the action' };
     let r;

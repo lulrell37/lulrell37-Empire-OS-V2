@@ -156,11 +156,16 @@ async function seeMedia(bot, msgs) {
 
 // A finished turn out to the chat: voice note, text + receipts, media, then any
 // Confirm cards (so the buttons land last).
-async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media, passed }, userText, deliver, { voice = true, words = true } = {}) {
+async function sendTurnResult(personaId, bot, chatId, { text: reply, spoken, footer, confirms, media, passed, pin }, userText, deliver, { voice = true, words = true } = {}) {
   // words: false = only the pictures, files and Confirm cards (a talk in the game, which he heard there)
   const muted = voice ? await sendSpoken(personaId, bot, chatId, spoken || reply, userText, { scripted: !!passed }) : ''; // passed: her "I'm on it", said as it is (no rewrite call)
   const tail = [footer, muted].filter(Boolean).join('\n\n');
-  if (words) await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false, ...(voice ? {} : { voice: false }) }); // the turn saved it
+  const sent = !words ? null : await deliver(tail ? `${reply}\n\n${tail}` : reply, { log: false, ...(voice ? {} : { voice: false }) }); // the turn saved it
+  // "Make a list and pin it": this message is the list (server/pinTags.js). A pin that fails is said, never assumed.
+  if (pin && sent && sent.ids && sent.ids[0]) {
+    try { await bot.pinChatMessage(chatId, sent.ids[0]); }
+    catch (e) { console.error(`pin failed: ${personaId}: ${e.message}`); await deliver(`That one isn't pinned: Telegram refused it (${String(e.message).slice(0, 160)}).`); }
+  }
   // Generated images, diagrams, charts, photos and files — after the text.
   // (These were built every turn but never sent, so [GENERATE_IMAGE] did nothing.)
   if (media && media.length) {

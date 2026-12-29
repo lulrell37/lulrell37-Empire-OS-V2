@@ -79,8 +79,9 @@ async function runTalk(persona, text, { call = false, onLate = null } = {}) {
   // game has no screen for still goes there: a picture or file they made, and a card that needs his Confirm tap.
   const extras = (result) => {
     const extra = { media: (result && result.media) || [], confirms: (result && result.confirms) || [] };
-    if (live && (extra.media.length || extra.confirms.length)) {
-      d().sendTurnResult(persona, bot, chatId, { text: '', footer: '', ...extra }, text, deliver, { voice: false, words: false })
+    const pin = !!(result && result.pin); // he asked for it pinned in the chat, so it has to be in the chat
+    if (live && (pin || extra.media.length || extra.confirms.length)) {
+      d().sendTurnResult(persona, bot, chatId, { text: pin ? String(result.text || '') : '', footer: '', ...extra, ...(pin ? { pin } : {}) }, text, deliver, { voice: false, words: pin })
         .catch((e) => console.error(`game failed: telegram extras: ${e.message}`));
     }
   };

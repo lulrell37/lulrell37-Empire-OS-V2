@@ -88,4 +88,10 @@ function onlyQuestion(text) {
   });
 }
 
-module.exports = { own, says, onlyQuestion, BOT, MAX };
+// His own order thrown back at them: "If I said build it, why are you not building it?" (J.A.R.V.I.S., 2026-12-29: refused as a question, and
+// he had to say it a third time). He quotes his order AND asks why it isn't happening; "did you do what I told you?" stays a question.
+const SAID_SO = /\bI(?:'ve| have)?\s+(?:just\s+|already\s+)?(?:said|told (?:you|him|her)|asked (?:you|him|her)|ordered)\s+(?:to\s+|that\s+)?(?:go ahead and\s+|please\s+)?(?:build|make|create|fix|start|do|finish|add|change)\b/i;
+const WHY_NOT = /\b(?:why|how come)\b[^?]*?(?:\bnot\b|n't\b|\bstill\b)/i;
+function orderAgain(text) { const t = own(text); return !!t && SAID_SO.test(t) && WHY_NOT.test(t); }
+
+module.exports = { own, says, onlyQuestion, orderAgain, BOT, MAX };

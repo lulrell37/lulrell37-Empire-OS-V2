@@ -738,6 +738,8 @@ async function meanwhile(persona, sink) {
   return `[You told him you were on this and the two of you kept talking, so your reply arrives by itself: open with what it's about in a few words, then the answer. Don't greet him or say you're back. HIS NEWEST WORD WINS: if anything he said since changes or takes back what this was about, your answer follows that, and if you already passed the old version on or started it, send the correction now with its tag.${added.length ? `\nHE ADDED THIS SINCE, it is part of the job:\n${added.map((a) => `"${a}"`).join('\n')}` : ''}${said ? `\nSaid since (already answered, don't answer it again):\n${said}` : ''}]`;
 }
 
+// "If I said build it, why are you not building it?" is his order again (2026-12-29). Only for starting a build, which startGate still reads by meaning.
+const BUILD_STARTS = new Set(['WORKER_START', 'ARA_JOB_START', 'BUILD_REQUEST']);
 const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'PAPER_TEST_END', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   const autos = require('./autos'); asked = autos.hisOrder(asked); // one of his standing orders going off: its words are his
@@ -759,7 +761,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
-      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked)) {
+      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked) && !(BUILD_STARTS.has(name) && require('./ownerWords').orderAgain(asked))) {
         return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
       }
       const off = autos.blocked(name, arg); if (off) return off;
@@ -992,7 +994,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         catch (e) { console.error(`city game failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (require('./pinTags').NAMES.has(name)) {
-        try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona }); }
+        try { return await require('./pinTags').tag(name, arg, { asked: depth > 1 ? '' : asked, persona, sink }); }
         catch (e) { console.error(`pin failed: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (['SWITCH_OFF', 'SWITCH_ON', 'SWITCHES'].includes(name)) {
@@ -1209,7 +1211,9 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
   }
   if (sink && sink.onDoing && depth === 0 && tags.length) {
     if (!tags.every((t) => t.name === 'TOOLS' || require('./araDesk').LIGHT.test(t.name))) sink.rounds = (sink.rounds || 0) + 1;
-    if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1)) await sink.onDoing();
+    // He is only talking to her: looking something up to answer him isn't "On it now" (2026-12-29).
+    const onlyLooks = persona === 'ara' && tags.every((t) => tools.READ_TAGS.has(t.name) || t.name === 'TOOLS' || require('./calendarGate').WRITES.has(t.name));
+    if (!sink.passed && require('./araDesk').needsDoing(tags.map((t) => t.name), sink.rounds || 1) && !(onlyLooks && await require('./calendarGate').justTalking(asked))) await sink.onDoing();
   }
   // His newest word wins, for every persona and every teammate on the job (server/newestWord.js): what he said while this was going on
   // counts BEFORE anything runs.
@@ -1315,17 +1319,19 @@ async function newestBeforeWrites(sink, persona, replies, again) {
   replies.splice(0, replies.length, ...old.filter(Boolean), ...fresh);
   return fresh[fresh.length - 1];
 }
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '' } = {}) {
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '', asked = '', held = null } = {}) {
   const autos = require('./autos'); ownerText = autos.hisOrder(ownerText);
   const notes = [];
   const warnings = [];
   const confirms = [];
   const now = Date.now();
-  const done = new Set();
+  const CG = require('./calendarGate');
+  const done = new Set(held || []); // held: calendar changes he never asked for, already dropped from this turn
   for (const { name, arg } of findTags(text)) {
     const key = `${name}:${arg}`;
     if (done.has(key)) continue;
     done.add(key);
+    let calWhy = '';
     const off = autos.blocked(name, arg); if (off) { warnings.push(off); continue; }
     if (name === 'BUILD_REQUEST' && ['jarvis', 'ara'].includes(persona) && require('./workers').codeReady()) continue; // ran as a job in runInjections
     try {
@@ -1425,6 +1431,8 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('A.R.A. only uses her ElevenLabs voice now — there is no Grok voice to switch to');
       } else if (ARA_ONLY_WRITES.has(name) && persona !== 'ara') {
         warnings.push(`${name} not run — calendar and email are A.R.A.'s (hand it to her)`);
+      } else if (CG.WRITES.has(name) && (calWhy = await CG.why({ name, arg }, { said: ownerText || autos.hisOrder(asked), order: orderText }))) {
+        warnings.push(calWhy);
       } else if (BUSINESS_WRITES.has(name) && !['ara', 'atlas', 'jarvis'].includes(persona)) {
         warnings.push(`${name} not run — the business list is A.R.A.'s, A.T.L.A.S.'s and J.A.R.V.I.S.'s ([RELAY_TO: atlas | …])`);
       } else if (BUSINESS_WRITES.has(name)) {
@@ -1644,7 +1652,7 @@ async function relayToPersonaRun(id, message, { from = 'ara', convo = '', depth 
   // "done" that didn't happen.
   if (T) T.check(); // he stopped this hand-off: its writes never run
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
-  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, to: chain[0] || require('./jobProgress').boss() || from })
+  const fx = await applyEffects(replies.join('\n'), (sink && sink.deliver) || (async () => {}), id, { full: true, orderText: message, asked, to: chain[0] || require('./jobProgress').boss() || from })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Images / diagrams / files the relayed persona made go out on the asking bot.
   if (T) T.step('Answering');
@@ -1919,10 +1927,10 @@ async function runDeepResearch(topic, deliver, persona = 'ara', to = '') { // to
 // His calendar, live, for A.R.A.'s prompt: today plus the next 14 days, cached a
 // minute so a burst of messages is one Google call. Fresh after any calendar write.
 let calCache = { at: 0, text: '' };
-const CAL_RULE = 'Questions about when, what time, where or whether something is happening (a party, a meeting, an appointment, "what do I have today", "am I free Friday") are answered from THIS list first, never from the chat or memory: name the event and its time exactly as listed. Not on it? Say it isn\'t on his calendar for the next two weeks, then check tasks, dates and reminders, or [READ_CALENDAR: YYYY-MM-DD | 30] further out.';
+const CAL_RULE = 'Questions about when, what time, where or whether something is happening (a party, a meeting, an appointment, "what do I have today", "am I free Friday") are answered from THIS list first, never from the chat or memory: name the event and its time exactly as listed. Not on it? Say it isn\'t on his calendar for the next two weeks, then check tasks, dates and reminders, or [READ_CALENDAR: YYYY-MM-DD | 30] further out. If the list says it stops early, never call something past that day missing: read those days first. When he is only talking ("I\'ve been slacking, but I\'m back"), talk back; this list is for asking how something on it went ("you had Lower body at 5:30, did you get it in?"), one question. Never add or change an event he didn\'t ask for; you may suggest one in a line.';
 async function calendarBlock() {
   if (Date.now() - calCache.at > 60000) {
-    try { calCache = { at: Date.now(), text: await require('./google').calendarList({ startISO: todayET(), days: 15 }) }; }
+    try { calCache = { at: Date.now(), text: await require('./google').calendarList({ startISO: todayET(), days: 15, max: 80 }) }; }
     catch (e) { return `[HIS CALENDAR: couldn't be read this turn (${e.message}). For any when/what-time question, emit [READ_CALENDAR] before answering.]`; }
   }
   return `[HIS GOOGLE CALENDAR — live, read this turn, ${momentET()}:\n${calCache.text}\n${CAL_RULE}]`;
@@ -2000,6 +2008,12 @@ function convoLines(history, userText, persona) {
   return [...history.slice(-8), { role: 'user', content: userText }]
     .map((m) => `${m.role === 'user' ? 'Mr. Burrus' : who}: ${String(m.content).replace(/\s+/g, ' ').slice(0, 500)}`)
     .join('\n');
+}
+// What the reply check reads: the last messages whole. At 500 characters each, her grocery list was cut off before the toothpaste, so
+// the check took the toothpaste for a guess and she told him she couldn't tell which one was on her own list (2026-12-29, 9:54 AM).
+function convoForCheck(history, persona) {
+  const who = (ROSTER[persona] && ROSTER[persona].name) || persona, last = history.slice(-10);
+  return last.map((m, i) => `${m.role === 'user' ? 'Mr. Burrus' : who}: ${String(m.content).replace(/\s+/g, ' ').slice(0, i >= last.length - 6 ? 3000 : 700)}`).join('\n').slice(-14000);
 }
 async function saveMessage(persona, role, content) {
   content = require('./botToken').scrub(content); // a BotFather token he pastes is never stored in the chat history
@@ -2184,6 +2198,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     sys = `${sys}\n\n${AC.ARA_NO_CARDS}`;
     araPre = await AC.takeYes(userText, acx).catch((e) => { console.error(`ara confirm failed: yes: ${e.message}`); return araPre; });
     if (araPre.ran.length) sys = `${sys}\n\n[HE JUST SAID YES to the question you asked, and it ran. Results (authoritative, the receipt lines under your reply repeat them): ${[...araPre.notes, ...araPre.warnings].join(' | ')}. Report them as they are; do not run it again.]`;
+    else if (araPre.dropped && araPre.dropped.length) sys = `${sys}\n\n[THE QUESTION YOU ASKED HIM LAST (${araPre.dropped.join('; ')}): he didn't say yes, so it was dropped and has NOT run. You held it yourself to ask him; it was never sent, so nothing failed and no service refused it. Never tell him it was tried or that Google gave no reason. If it is still right to do, emit its tag again.]`;
   }
   const replayActs = [];
   { // he wrote to them: a per-persona pause ends (he's back); anything still in force is told to the persona
@@ -2243,6 +2258,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !sceneNow) sys = `${sys}\n\n${require('./araEscalate').ONE_MESSAGE}`;
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
+  const convoSeen = convoForCheck(history, persona);
   const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, turn, meant: meantSoon };
   // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
   // in order, and this same turn carries on. Its answer is saved when it's ready.
@@ -2403,13 +2419,32 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // His two follow-through rules (server/followThrough.js): a persona that says it'll
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
+  // A calendar change he never asked for is dropped before he reads anything, and she answers what he really said (server/calendarGate.js).
+  const CG = require('./calendarGate'), held = new Set(), keyOf = (t) => `${t.name}:${t.arg}`;
+  const liveTags = () => findTags(replies.join('\n')).filter((t) => !held.has(keyOf(t)));
+  const dropUnasked = async () => {
+    if (persona !== 'ara' || replay || inScene()) return;
+    const bad = []; let unknown = false;
+    for (const t of liveTags().filter((x) => CG.WRITES.has(x.name))) {
+      const v = await CG.asked(t, { said: require('./autos').hisOrder(userText) });
+      if (v !== 'ASKED') { held.add(keyOf(t)); bad.push(t); if (v === 'UNKNOWN') unknown = true; }
+    }
+    if (!bad.length) return;
+    console.log(`calendar gate: ${bad.map((t) => t.name).join(', ')} dropped, ${unknown ? 'the check did not answer' : 'he had not asked for it'}`);
+    messages.push({ role: 'assistant', content: reply }, { role: 'user', content: `${asking(userText)}${CG.ROUND(bad, unknown)}` });
+    try { const next = await brain(messages); if (stripTags(next).trim()) reply = next; replies.push(next); }
+    catch (e) { console.error(`calendar gate failed: her new reply: ${e.message}`); reply = `${CG.refusal(unknown ? 'UNKNOWN' : 'NOT')}.`; }
+    for (const t of liveTags().filter((x) => CG.WRITES.has(x.name))) if ((await CG.asked(t, { said: require('./autos').hisOrder(userText) })) !== 'ASKED') held.add(keyOf(t));
+  };
+  await dropUnasked();
   let needTruth = null, comingBack = false, onItSaid = ''; // still untrue after its chances: rewritten to the truth before he sees it
+  let notDone = ''; // the part of his order that is still open
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
-    tags: findTags(replies.join('\n')), results: [courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
+    tags: liveTags(), results: [courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
-    confirms: done ? done.confirms : sink.confirms, engineLooks, after: !!done,
+    confirms: done ? [...done.confirms, ...(done.asking || []).map((l) => `${l} (she held it herself to ask him first. It was never sent, so nothing failed and no service refused it)`)] : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
   }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'GRADES', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
@@ -2581,7 +2616,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
         // Truth and thinking, judged by meaning against the record (server/replyCheck.js); the word lists only when it can't answer.
         const AN = require('./araNotes'), noted = persona === 'ara' ? await AN.open() : [];
         const look = async () => {
-          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo, reply: plainReply(), rec: await recordNow(), notes: noted });
+          const v = replay ? null : await RC.judge({ persona, name: p.name, asked: userText, convo: convoSeen, reply: plainReply(), rec: await recordNow(), notes: noted });
           judged = v;
           if (v && v.settled && require('./ownerWords').own(userText)) await AN.settle(v.settled); // his words dealt with it: never again
           if (!v) return cc.audit(plainReply(), receiptsNow(), { jobs: persona === 'jarvis' || persona === 'ara' });
@@ -2597,6 +2632,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
           if (reply === before) break;
           aud = await look();
         }
+        // Part of his order is still not done after both tries: he is told which part, never left to find out (2026-12-29: a materials
+        // list he asked for with pictures came without them, and nothing said so).
+        if (aud.v && aud.v.verdict === 'UNDONE' && aud.v.left && cantEligible) notDone = aud.v.left;
         for (let n = 0; n < 2 && aud.empty.length; n++) {
           if (n && !(aud.v && cantEligible && budget.allow())) break;
           const said0 = aud.empty[0];
@@ -2620,7 +2658,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
             // NOBODY LEAVES HIM HANGING (owner, 2026-12-17: "if they say they will do something or check something I should
             // not have to guess if they are coming back"): the persona comes back on its own in 2 minutes and does it, or
             // says plainly what's stopping it. Its own follow-ups never schedule another (FOLLOW_PREFIX).
-            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) comingBack = true;
+            if (!replay && cantEligible && cc.CAN_FOLLOW_UP(dx.cause) && !(persona === 'ara' && await CG.justTalking(userText)) && ft.scheduleFollowUp(persona, aud.empty[0].said, userText, { doIt: true })) comingBack = true;
           }
         }
       } catch (e) { console.error(`claim check failed: ${e.message}`); }
@@ -2644,7 +2682,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   // A fix-verify replay never acts: the write tags it emitted are listed, not run.
-  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText })
+  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText, held })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Something he asked for failed on a thing it can fix (a wrong title, a missing field): one corrected go before he hears about it.
   if (!replay && !inScene() && cantEligible && RC.enabled() && fx.warnings.length) {
@@ -2654,7 +2692,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const body = findTags(redo).filter((t) => RC.REDO.has(t.name)).map((t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`).filter((t) => !replies.join('\n').includes(t)).join('\n');
       if (body) {
         if (T) T.step('Trying again', 'fixing what failed');
-        const again = await applyEffects(body, deliver, persona, { ownerText: userText });
+        const again = await applyEffects(body, deliver, persona, { ownerText: userText, held });
         replies.push(body);
         // Every failure fixed = the failures are history; otherwise they all stay in the record.
         if (again.notes.length >= fx.warnings.length && !again.warnings.length) fx.warnings = [];
@@ -2672,7 +2710,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (persona === 'ara' && !replay && AC.enabled()) {
     try {
       const st = await AC.settle(fx.confirms, acx);
-      fx.confirms = st.confirms; fx.notes.push(...st.notes); fx.warnings.push(...st.warnings); araAsk = st.ask;
+      fx.confirms = st.confirms; fx.notes.push(...st.notes); fx.warnings.push(...st.warnings); araAsk = st.ask; fx.asking = st.held || [];
     } catch (e) { console.error(`ara confirm failed: settle: ${e.message}`); fx.warnings.push(`couldn't settle her actions: ${e.message.slice(0, 120)}`); }
   }
   // The reply was written before its writes ran. Whatever isn't true by now never reaches him: not the text, not the voice, and not
@@ -2681,7 +2719,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     const rec = await recordNow(fx);
     const was = plainOnly; plainOnly = !!engine;
     try {
-      reply = await RC.makeTrue({ asked: userText, reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(t)), rec })),
+      reply = await RC.makeTrue({ asked: userText, reply: stripTags(reply), v, rec, again: comingBack, look: look || ((t) => RC.judge({ persona, name: p.name, asked: userText, convo: convoSeen, reply: stripCues(stripTags(t)), rec })),
         write: async (note, cur) => stripTags(await brain([...messages, { role: 'assistant', content: cur }, { role: 'user', content: note }])) });
     } finally { plainOnly = was; }
     judged = { verdict: 'OK' };
@@ -2696,9 +2734,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       needTruth = needTruth || { verdict: 'UNTRUE', quote: dead[0].url, why: `that link ${dead[0].why}`, truth: `The link I had for you doesn't open: ${dead[0].why}, so I don't have a working link yet.` };
     }
   }
-  if (!replay && !inScene() && (needTruth || (RC.enabled() && fx.warnings.length))) {
+  if (!replay && !inScene() && (needTruth || (RC.enabled() && (fx.warnings.length || araAsk)))) {
     try {
-      const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
+      const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo: convoSeen, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
     } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
   }
@@ -2713,6 +2751,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!replay && !inScene() && LC.linksIn(reply).length) {
     try { const still = await LC.deadLinks(reply); if (still.length) reply = LC.removeDead(reply, still); } catch (e) { console.error(`link check failed: ${e.message}`); }
   }
+  if (notDone && !onItSaid) reply = `${String(reply).trim()}\n\nNot done yet: ${notDone}`;
   if (onItSaid) reply = require('./followThrough').onItNow(reply, onItSaid);
   const all = replies.join('\n');
   // Recording a scene: what she wrote was held, never run; he sees that in one line (never silent).
@@ -2761,7 +2800,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     wrong.push('T.A.L.O.N.\'s account has not changed.');
   }
   // Same for the calendar: "it's on your calendar" with no event tag behind it.
-  const calRan = findTags(all).some((t) => /^(CREATE_EVENT|ADD_EVENT|EDIT_EVENT|UPDATE_EVENT|MOVE_EVENT)$/.test(t.name)) || fx.notes.some((n) => /^Calendar:|Calendar:/.test(n));
+  const calRan = findTags(all).filter((t) => !held.has(keyOf(t))).some((t) => /^(CREATE_EVENT|ADD_EVENT|EDIT_EVENT|UPDATE_EVENT|MOVE_EVENT)$/.test(t.name)) || fx.notes.some((n) => /^Calendar:|Calendar:/.test(n));
   if (!trueAlready && !calRan && /\b(added|put|set|scheduled|booked|moved|updated|blocked)\b[^.\n]{0,50}\b(calendar|schedule)\b|\b(calendar|schedule)\b[^.\n]{0,30}\b(added|updated|set)\b/i.test(clean)) {
     wrong.push('Nothing was put on your calendar.');
   }
@@ -2827,7 +2866,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }).catch(() => {});
   memRemember(persona, `YOU: ${userText}\n${p.name}: ${clean}`, { source: 'telegram' });
 
-  return { text: clean, spoken, footer, confirms: fx.confirms, media };
+  return { text: clean, spoken, footer, confirms: fx.confirms, media, ...(sink.pinReply ? { pin: true } : {}) };
 }
 
 // Back-compat: A.R.A.'s turn.
