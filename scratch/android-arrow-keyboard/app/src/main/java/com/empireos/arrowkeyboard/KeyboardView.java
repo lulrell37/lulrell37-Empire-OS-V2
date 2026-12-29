@@ -13,6 +13,7 @@ import android.util.SparseArray;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 
 import java.util.ArrayList;
@@ -28,7 +29,7 @@ final class KeyboardView extends View {
 
     private static final int BG = 0xFF000000, KEY = 0xFF231F18, KEY_SPECIAL = 0xFF14110C, KEY_ARROW = 0xFF2E2718,
             PRESSED = 0xFF5E4F35, GOLD = 0xFFE8C98A, TEXT = 0xFFF2ECDE, MUTED = 0xFFA99E88, POPUP = 0xFF3A3222;
-    private static final long LONG_PRESS_MS = 350, REPEAT_START_MS = 400, REPEAT_MS = 50;
+    private static final long REPEAT_START_MS = 400, REPEAT_MS = 50;
 
     /** One finger on the keyboard. */
     private static final class Touch {
@@ -42,6 +43,8 @@ final class KeyboardView extends View {
     }
 
     private final Listener listener;
+    /** The phone's own "touch and hold delay" setting. */
+    private final int longPressMs = ViewConfiguration.getLongPressTimeout();
     private final float dp = getResources().getDisplayMetrics().density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -203,7 +206,7 @@ final class KeyboardView extends View {
             t.upper = shift.upper();
             if (t.key.more.length > 0) {
                 pressing = t;
-                postDelayed(longPress, LONG_PRESS_MS);
+                postDelayed(longPress, longPressMs);
             }
         }
     }
@@ -229,7 +232,7 @@ final class KeyboardView extends View {
             pressing = null;
             if (k.more.length > 0) {
                 pressing = t;
-                postDelayed(longPress, LONG_PRESS_MS);
+                postDelayed(longPress, longPressMs);
             }
         }
     }

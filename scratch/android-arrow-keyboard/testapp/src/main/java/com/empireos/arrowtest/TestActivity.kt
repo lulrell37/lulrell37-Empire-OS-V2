@@ -33,7 +33,7 @@ import java.io.FileDescriptor
 import java.io.PrintWriter
 
 /**
- * `am start -n …/.TestActivity --es field <kind> --es text <text> --ei at <cursor>` shows one field of that kind between
+ * `am start -n …/.TestActivity --es field <kind> --es text <text> --ei at <cursor> [--ei to <end of selection>]` shows one field of that kind between
  * two buttons (so a cursor that escapes the field is seen), and `dumpsys activity` prints its text and cursor.
  */
 class TestActivity : ComponentActivity() {
@@ -61,10 +61,14 @@ class TestActivity : ComponentActivity() {
         setContentView(box)
     }
 
-    private fun keyboard(v: View) = v.postDelayed({
-        v.requestFocus()
-        getSystemService(InputMethodManager::class.java).showSoftInput(v, 0)
-    }, 600)
+    /** Asks until Android takes it: a window that isn't in front yet is refused. */
+    private fun keyboard(v: View, tries: Int = 10) {
+        v.postDelayed({
+            v.requestFocus()
+            val ok = hasWindowFocus() && getSystemService(InputMethodManager::class.java).showSoftInput(v, 0)
+            if (!ok && tries > 0) keyboard(v, tries - 1)
+        }, 500)
+    }
 
     private fun plain(kind: String, first: String, at: Int): View = EditText(this).apply {
         edit = this
@@ -81,7 +85,7 @@ class TestActivity : ComponentActivity() {
         if (kind == "send") imeOptions = EditorInfo.IME_ACTION_SEND
         setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { actions++; true } else false }
         setText(first)
-        setSelection(at)
+        setSelection(at, intent.getIntExtra("to", at))
         keyboard(this)
     }
 
@@ -120,7 +124,7 @@ class TestActivity : ComponentActivity() {
         postDelayed({
             requestFocus()
             evaluateJavascript("put()", null)
-            getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
+            keyboard(this)
         }, 1200)
     }
 

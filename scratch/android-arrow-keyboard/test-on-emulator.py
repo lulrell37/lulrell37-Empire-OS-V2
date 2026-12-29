@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
@@ -115,13 +115,18 @@ def field():
     return {'text': None, 'at': None, 'end': None, 'in': None, 'sent': None}
 
 
-def show(kind, text='', at=0):
-    sh('am force-stop com.empireos.arrowtest')
-    sh("am start -n com.empireos.arrowtest/.TestActivity --es field %s --es text '%s' --ei at %d" % (kind, text, at))
-    for _ in range(20):
-        time.sleep(.6)
-        if keys() and (kind == 'raw' or field()['in']): break
-    time.sleep(.8)
+def show(kind, text='', at=0, to=None):
+    # From the home screen, so no other text box is opening its keyboard at the same moment (Android drops one of the two).
+    for attempt in range(3):
+        sh('am force-stop com.empireos.arrowtest; input keyevent HOME'); time.sleep(.8)
+        sh("am start -n com.empireos.arrowtest/.TestActivity --es field %s --es text '%s' --ei at %d --ei to %d" % (kind, text, at, at if to is None else to))
+        for _ in range(14):
+            time.sleep(.6)
+            if keys() and (kind == 'raw' or field()['in']):
+                time.sleep(.8)
+                return
+        print('      (opening the %s field again: Android did not show the keyboard)' % kind)
+    raise SystemExit('the keyboard never opened in the %s field' % kind)
 
 
 def cursor(name, want, text=None):
@@ -170,6 +175,19 @@ def setup():
     check('keyboard shows', bool(keys()))
 
 
+def restart():
+    """Still his keyboard after the phone restarts and after an update is installed over it."""
+    adb('install', '-r', os.path.join(HERE, 'app/build/outputs/apk/release/app-release.apk')); time.sleep(3)
+    now = lambda: sh('settings get secure default_input_method').strip()
+    check('still chosen after an update', now() == IME, now())
+    show('multi', 'hello', 5); tap(LEFT); cursor('after an update: Left', 4)
+    adb('reboot'); time.sleep(15); adb('wait-for-device')
+    while sh('getprop sys.boot_completed').strip() != '1': time.sleep(2)
+    time.sleep(25); sh('input keyevent 82'); time.sleep(3)
+    check('still chosen after a restart', now() == IME, now())
+    show('multi', 'hello', 5); tap(LEFT); cursor('after a restart: Left', 4)
+
+
 def fields():
     three = 'alpha one|beta two|gamma three'             # | is a new line: rows start at 0, 10 and 19
     for kind in ('multi', 'web', 'webedit', 'compose'):
@@ -215,6 +233,11 @@ def fields():
     show('multi', 'a😀b👨‍👩‍👧c', 0)
     tap(RIGHT, RIGHT); cursor('emoji: Right steps over a whole one', 3)
 
+    for k, want in ((LEFT, 0), (RIGHT, 5)):             # everything selected: the cursor goes to that side of it
+        show('single', 'hello', 0, 5); tap(k); cursor('selected text: ' + NAMES[k], want, 'hello')
+    show('single', 'hello', 1, 4); tap(DEL); cursor('selected text: Backspace removes it', 1, 'ho')
+    show('single', 'hello', 1, 4); tap('x'); cursor('selected text: typing replaces it', 2, 'hxo')
+
     show('raw')
     for k in arrows(): tap(k)
     f = field(); check('terminal or game field: gets all four arrows', f['text'] == 'DPAD_LEFT DPAD_UP DPAD_DOWN DPAD_RIGHT ', f)
@@ -224,10 +247,8 @@ def fields():
     burst(list('qwertyuiopasdfghjklzxcvbnm1234567890,. '))
     f = field(); check('every letter, number, comma, period, space', f['text'] == 'qwertyuiopasdfghjklzxcvbnm1234567890,. ', f)
     show('multi')
-    tap(SHIFT, 'a', 'b'); at = keys(); x = at[SHIFT]
-    sh('input tap %d %d; input tap %d %d' % (*x, *x)); time.sleep(.3)
-    lock = field(); tap('c', 'd'); tap(SHIFT, 'e')
-    f = field(); check('shift once, caps lock (slow test taps may read as two shifts)', f['text'] in ('AbCDe', 'Abcde', 'AbcdE'), f)
+    tap(SHIFT, 'a', 'b')
+    f = field(); check('shift gives one capital', f['text'] == 'Ab', f)
     show('multi')
     tap(SYM); a = ''.join(k for k in keys() if isinstance(k, str) and k != ' ')
     burst([k for k in keys() if isinstance(k, str)]); f = field()
@@ -236,7 +257,7 @@ def fields():
     f = field(); check('back to letters', f['text'].endswith('€k'), f)
     show('multi')
     hold('e', 700); hold('q', 700); hold('.', 700); hold('p', 700)
-    f = field(); check('long press', f['text'] == '|%?}' or f['text'] == '%?}' or f['text'] == '|%?}', f)
+    f = field(); check('long press', f['text'] == '|%?}', f)
     show('multi')
     burst(['a']); tap(ENTER); tap('b')
     cursor('Enter makes a new line', 3, 'a|b')
@@ -261,6 +282,17 @@ def fields():
         print('      keyboard %s of a %d px screen' % (m.group(0), tall))
         check('keyboard leaves room for the app', int(m.group(3)) < tall * (.62 if rot else .45), m.group(0))
         if SHOTS: shot('sideways' if rot else 'upright')
+    was = sh('wm density').split()[-1]
+    sh('wm density %d' % (int(was) * 1.35)); time.sleep(5)
+    show('multi', 'hello there', 5); tap(LEFT); cursor('biggest display size: Left', 4); shot('big')
+    sh('wm density reset'); time.sleep(4)
+    if int(sh('getprop ro.build.version.sdk')) >= 29:
+        mode = lambda m: (sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.' + m), time.sleep(5))
+        for m in ('threebutton', 'gestural'):
+            mode(m); show('multi', 'hello there', 5); shot(m)
+            at, h = keys()[' '], int(re.findall(r'x(\d+)', sh('wm size'))[-1])
+            check(m + ' navigation: bottom row clear of the bar', at[1] < h - 100, at)
+            tap(LEFT, ' '); cursor(m + ' navigation: Left, then Space', 5, 'hell o there')
     log = sh('logcat -d -b crash')
     check('no crash', PKG not in log, log[-800:])
 
@@ -276,5 +308,6 @@ if __name__ == '__main__':
     sh('logcat -c -b crash')
     if MODE in ('setup', 'all'): setup()
     if MODE in ('fields', 'all'): fields()
+    if MODE in ('restart', 'all'): restart()
     print('\nAndroid %s: %d passed, %d failed%s' % (sh('getprop ro.build.version.release').strip(), passed, len(fails), ''.join('\n  - ' + f for f in fails)))
     sys.exit(1 if fails else 0)
