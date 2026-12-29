@@ -114,10 +114,16 @@ def pages():
     """The places of the keys on the page showing, and on the page behind !#1 or ABC."""
     here = keys(); door = ABC if ABC in here and SYM not in here else SYM
     if door not in here: return here, here, door
+    seen = tuple(sorted(here.items(), key=str))         # the same page in the same place has the same page behind it
+    if seen in behind: return here, behind[seen], door
     sh('input tap %d %d' % here[door]); time.sleep(.35)
     there = keys(); back = ABC if door == SYM else SYM
     sh('input tap %d %d' % there[back]); time.sleep(.35)
+    behind[seen] = there
     return here, there, door
+
+
+behind = {}
 
 
 def plan(ks):
@@ -648,13 +654,13 @@ def tools():
     show('multi', 'Bob', 3); press('Translate', 2); until(lambda: has('Download') or has('Type here'))
     if has('Download'): press('Download'); check('translate: downloads the language', until(lambda: has('Type here to translate'), 120))
     burst('good morning'); time.sleep(3); f = field(); t = f['text']
-    check('translate: his box fills with the other language', t.lower().startswith('bob buen'), f)
+    check('translate: his box fills with the other language', t.lower().replace('¡', '').startswith('bob buen'), f)
     if SHOTS: shot('translate')
     burst([DEL] * 7); time.sleep(2.5); f = field(); check('translate: follows what he changes', f['text'].startswith('Bob ') and f['text'] != t, f); t = f['text']
     tap(ENTER); time.sleep(1); f = field(); check('translate: Enter keeps it', f['text'] == t, f)
     burst('thanks'); time.sleep(2.5); f = field(); check('translate: the next piece goes after it, with a space', f['text'].lower() == t.lower() + ' gracias', f); t = f['text']
-    burst('good night'); tap(ENTER); burst('dog'); time.sleep(3); f = field()
-    check('translate: words typed right after Enter are not lost', f['text'].lower().startswith(t.lower() + ' buenas noches') and 'perro' in f['text'].lower(), f)
+    tap(ENTER); burst('good night'); tap(ENTER, wait=0); burst('dog'); time.sleep(3); f = field()
+    check('translate: words typed right after Enter are not lost', f['text'].lower().replace('¡', '').startswith(t.lower() + ' buenas noches') and 'perro' in f['text'].lower(), f)
     tap(ENTER); t = f['text']; at = plan('cat') + [views()['Close translate']]
     sh('; '.join('input tap %d %d' % p for p in at)); time.sleep(2.5); f = field()
     check('translate: closed right after the last letter, it still goes in', f['text'].lower().startswith(t.lower() + ' gat'), f); t = f['text']

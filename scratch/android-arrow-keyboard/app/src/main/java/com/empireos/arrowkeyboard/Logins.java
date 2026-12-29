@@ -60,6 +60,7 @@ final class Logins {
     static View row(Context c, List<InlineSuggestion> all, Runnable tools) {
         LinearLayout in = Ui.row(c);
         HorizontalScrollView s = Ui.sideways(c, in);
+        in.setTag(all);             // Android only remembers weakly whom to hand the drawn chips to: let go of these and none show up
         // Android draws each chip on a surface of its own, over everything: cut off what is scrolled out of the row.
         Runnable cut = () -> {
             for (int i = 0; i < in.getChildCount(); i++) {
@@ -67,6 +68,8 @@ final class Logins {
                 View v = place.getChildAt(0);
                 if (v == null) continue;
                 int left = s.getScrollX() - place.getLeft() - v.getLeft(), right = left + s.getWidth();
+                // Android takes an empty cut for no cut at all, so one that is all the way out is hidden.
+                v.setVisibility(right > 0 && (left < v.getWidth() || v.getWidth() == 0) ? View.VISIBLE : View.INVISIBLE);
                 v.setClipBounds(new Rect(Math.max(0, left), 0, Math.max(0, Math.min(v.getWidth(), right)), v.getHeight()));
             }
         };
