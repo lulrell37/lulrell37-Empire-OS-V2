@@ -82,7 +82,8 @@ class TestActivity : ComponentActivity() {
             kind == "signin" -> signin()
             else -> plain(kind, first, at)
         }, LinearLayout.LayoutParams(0, if (kind.startsWith("web")) 500 else if (kind == "raw") 300 else -2, 1f))
-        if (sides) row.addView(other("r"))
+        if (kind == "sendbutton") row.addView(android.widget.Button(this).apply { text = "GO"; setOnClickListener { edit!!.let { sent = it.text.toString(); it.setText("") } } })
+        else if (sides) row.addView(other("r"))
         box.addView(other("below"))
         setContentView(box)
     }

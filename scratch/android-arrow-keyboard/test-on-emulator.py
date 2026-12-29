@@ -679,6 +679,13 @@ def tools():
     sh('; '.join('input tap %d %d' % p for p in at)); time.sleep(3)
     s = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip(); f = field()
     check('translate: the same with half of it already in his box, and he types on', f['sent'] == 1 and s.lower().endswith('gatos') and f['text'].lower().endswith('dos'), (f, s))
+    show('sendbutton'); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); until(lambda: 'perro' in field()['text'].lower())
+    click('^GO$'); burst('two cats'); time.sleep(3); f = field(); s = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip()
+    check('translate: after the app\'s own Send button the next message starts clean, whole', s.lower().endswith('perro') and f['text'].lower() == 'dos gatos', (f, s))
+    show('multi'); press('Translate', 2); until(lambda: has('Type here')); at = plan('dog') + [views()['Swap languages']]
+    sh('; '.join('input tap %d %d' % p for p in at)); time.sleep(4); f = field()
+    check('translate: Swap right after the last letter: that word still goes the way it was typed', f['text'].lower() == 'perro', f)
+    press('Swap languages', 2)
     show('web'); press('Translate', 2); until(lambda: has('Type here')); burst('good morning my friend'); time.sleep(3); f = field()
     check('translate: in a web page', f['text'].lower().startswith('buen'), f)
     press('Close translate')

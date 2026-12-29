@@ -60,6 +60,7 @@ final class TranslateBar {
     }
 
     private void choose(String from, String to) {
+        finish();                                   // still in the language he typed it in
         prefs.set(Prefs.FROM, from);
         prefs.set(Prefs.TO, to);
         open();
