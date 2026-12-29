@@ -107,14 +107,16 @@ final class Handwriting {
         private static final int PAUSE_MS = 700;
         private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint();
         private final Path path = new Path(), before = new Path();
-        private final Runnable stopped;
+        private final Runnable started, stopped;
         private final boolean ruled;
         private Ink.Builder ink = Ink.builder();
         private Ink.Stroke.Builder stroke;
         private int strokes, finger = -1;
 
-        Sheet(Context c, boolean ruled, Runnable stopped) {
+        /** `started` = the first stroke of a clean sheet, `stopped` = no stroke for a moment. */
+        Sheet(Context c, boolean ruled, Runnable started, Runnable stopped) {
             super(c);
+            this.started = started;
             this.stopped = stopped;
             this.ruled = ruled;
             pen.setStyle(Paint.Style.STROKE);
@@ -149,6 +151,7 @@ final class Handwriting {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 removeCallbacks(stopped);
+                if (strokes == 0) started.run();
                 finger = e.getPointerId(0);
                 stroke = Ink.Stroke.builder();
                 before.set(path);

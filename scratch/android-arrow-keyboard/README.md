@@ -14,8 +14,8 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 | Translate (`TranslateBar`, `Translate`) | Type in the bar, the text box fills with the other language live; Enter ends a piece | On the phone, Google ML Kit; each language is one ~30 MB download he taps for |
 | Clipboard (`Clips`) | Last 40 copied texts and pictures, pin, delete, clear. Clips marked secret are never kept | On the phone, private storage |
 | Style | Standard, floating (drag bar, stays where he puts it), split | |
-| Handwriting (`WritePanel`, `Handwriting`) | A sheet to write on with pen or finger. `PenWriting`: on Android 13 and up the pen also writes straight on a text box | On the phone, Google ML Kit; one ~20 MB download |
-| Saved logins (`Logins`) | Logins from the phone's password app (Samsung Pass on a Galaxy) show in the row by themselves on Android 11 and up; the panel fills the box, opens Samsung Pass, opens the page to choose the password app | Android's autofill |
+| Handwriting (`WritePanel`, `Handwriting`) | A sheet to write on with pen or finger. `PenWriting`: the pen also writes straight on a text box, where the phone hands the pen to the keyboard (tested on stock Android 14 and 16; not on a Galaxy, which has its own S Pen to text) | On the phone, Google ML Kit; one ~20 MB download |
+| Saved logins (`Logins`) | Logins from the phone's password app (Samsung Pass on a Galaxy) show in the row by themselves on Android 11 and up, if that app offers them to keyboards (tested with a stand-in, not with Samsung Pass itself; otherwise Android shows them at the box); the panel fills the box, opens Samsung Pass, opens the page to choose the password app | Android's autofill |
 | Settings (`Panel.settings`) | Vibrate, sound, letter bubble, capitals, clipboard, height, style, languages, AI | |
 
 - The keyboard never sees a saved login: Android draws it and fills it in. Samsung lets only its own keyboard list Samsung Pass

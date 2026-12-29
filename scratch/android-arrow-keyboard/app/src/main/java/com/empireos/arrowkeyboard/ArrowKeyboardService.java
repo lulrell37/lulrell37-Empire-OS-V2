@@ -392,9 +392,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null || now == null || now.selected != s.selected || !now.text.equals(s.text)) return false;
         if (!s.selected) {
             // Some editors only know the paragraph he is in: make sure that what got selected is the text that was rewritten.
+            int cursor = before(2 * Ai.MOST).length();
             if (!ic.setSelection(0, s.text.length())) return false;
             CharSequence got = frozen() ? null : ic.getSelectedText(0);
-            if (got == null || !s.text.contentEquals(got)) return false;
+            if (got == null || !s.text.contentEquals(got)) {
+                ic.setSelection(cursor, cursor);        // left selected, his next letter would wipe it
+                return false;
+            }
         }
         ic.commitText(edges(s.text, next), 1);
         return true;
@@ -428,9 +432,10 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         InputConnection ic = getCurrentInputConnection();
         close();
         if (ic != null) ic.performContextMenuAction(android.R.id.autofill);
-        // Web pages and some apps don't listen to that; there, touching the box is what brings the logins.
+        // Web pages and some apps don't listen to that; there, touching the box is what brings the logins. Or they came as a menu
+        // at the box itself, which this keyboard is not told about.
         if (Build.VERSION.SDK_INT >= 30) board.postDelayed(() -> {
-            if (tool == null && board.showsTools()) say("No logins came back. Tap the sign-in box itself, they show up here.");
+            if (tool == null && board.showsTools()) say("No logins showing? Tap the sign-in box itself.");
         }, 2500);
     }
 

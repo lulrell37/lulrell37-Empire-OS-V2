@@ -19,6 +19,8 @@ final class WritePanel {
     /** What this panel typed last and is still right before the cursor: what another reading takes the place of. */
     private String last = "";
     private int reading, opened;
+    /** Where his cursor was when he began this word. */
+    private ArrowKeyboardService.Mark at;
     private boolean closed;
     /** Space or Enter tapped while a word was still being read: it goes in after the word, not before it. */
     private Runnable next;
@@ -49,7 +51,7 @@ final class WritePanel {
     private void show() {
         last = "";
         choices = Ui.row(c);
-        sheet = new Handwriting.Sheet(c, true, this::read);
+        sheet = new Handwriting.Sheet(c, true, () -> at = k.mark(), this::read);
         sheet.setContentDescription("Writing area");
         sheet.setBackground(Ui.round(c, Ui.CARD, 10));
         HorizontalScrollView s = Ui.sideways(c, choices);
@@ -98,11 +100,15 @@ final class WritePanel {
     private void read() {
         if (sheet == null || sheet.empty()) return;
         int w = sheet.getWidth(), h = sheet.getHeight();
-        ArrowKeyboardService.Mark at = k.mark();
+        ArrowKeyboardService.Mark at = this.at;
         reading++;
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
             reading--;
-            if (!k.still(at)) { next = null; return; }              // another text box by now
+            if (!k.still(at)) {                                     // another text box by now
+                next = null;
+                if (!closed) hint("You moved to another box. Write it again");
+                return;
+            }
             if (all.isEmpty() && !closed) hint("Couldn't read that. Try again");
             else if (!all.isEmpty()) {
                 last = Handwriting.joined(k.before(20), all.get(0));

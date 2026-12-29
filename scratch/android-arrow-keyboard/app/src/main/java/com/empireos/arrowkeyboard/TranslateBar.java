@@ -28,6 +28,7 @@ final class TranslateBar {
     private int turn, opened;
     /** The bar holds something newer than his text box. */
     private boolean waiting;
+    private boolean enterAfter;
     /** Finished pieces whose last translation is still on its way in, in order. */
     private final java.util.ArrayDeque<Piece> last = new java.util.ArrayDeque<>();
 
@@ -121,7 +122,11 @@ final class TranslateBar {
 
     /** Enter with something in the bar finishes that piece; with nothing in it, it is his text box's own Enter. */
     boolean enter() {
-        if (box == null || box.length() == 0 && put.isEmpty()) return false;
+        if (box == null) return false;
+        if (box.length() == 0 && put.isEmpty()) {
+            enterAfter = !last.isEmpty();                   // a second Enter at once: Send waits for the words still on their way
+            return enterAfter;
+        }
         finish();
         return true;
     }
@@ -155,6 +160,10 @@ final class TranslateBar {
             if (out != null && k.still(p.at)) into(out);
             put = "";
             last.remove();
+            if (last.isEmpty() && enterAfter) {
+                enterAfter = false;
+                if (box == null || box.length() == 0) k.onKey(Key.ENTER, false);
+            }
             next();
         });
     }
@@ -165,6 +174,7 @@ final class TranslateBar {
         later.removeCallbacks(go);
         waiting = false;
         last.clear();
+        enterAfter = false;
         put = "";
         clean();
     }

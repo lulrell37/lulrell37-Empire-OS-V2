@@ -13,6 +13,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -51,6 +52,7 @@ class TestActivity : ComponentActivity() {
     private var end = -1
     private var focused = false
     private var actions = 0
+    private var sent = ""
     private var edit: EditText? = null
     private var page: WebView? = null
     /** Where each text box is on screen, for the forms. */
@@ -140,7 +142,15 @@ class TestActivity : ComponentActivity() {
         }
     }
 
-    private fun plain(kind: String, first: String, at: Int, front: Boolean = true): View = (if (kind == "chat") Chat(this) else EditText(this)).apply {
+    /** An editor that reports something else as selected than it was asked to select. */
+    private inner class Odd(c: Context) : EditText(c) {
+        override fun onCreateInputConnection(i: EditorInfo): InputConnection =
+            object : InputConnectionWrapper(super.onCreateInputConnection(i)!!, false) {
+                override fun getSelectedText(flags: Int): CharSequence? = super.getSelectedText(flags)?.let { if (it.isEmpty()) it else "other" }
+            }
+    }
+
+    private fun plain(kind: String, first: String, at: Int, front: Boolean = true): View = (when (kind) { "chat" -> Chat(this); "odd" -> Odd(this); else -> EditText(this) }).apply {
         if (front) edit = this
         inputType = when (kind) {
             "single" -> T.TYPE_CLASS_TEXT
@@ -155,7 +165,7 @@ class TestActivity : ComponentActivity() {
             else -> T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE
         }
         if (kind == "send") imeOptions = EditorInfo.IME_ACTION_SEND
-        setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { actions++; true } else false }
+        setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { actions++; sent = this.text.toString(); true } else false }
         setText(first)
         setSelection(at, intent.getIntExtra("to", at))
         if (front) keyboard(this)
@@ -196,7 +206,7 @@ class TestActivity : ComponentActivity() {
         val field = when (kind) {
             // Like a web terminal: a hidden box that empties itself, and arrows handled by the page.
             "webterm" -> "<textarea id=f></textarea>"
-            "webform" -> "<input id=f type=email><br><input id=p type=password><br><input type=tel><br><input>"
+            "webform" -> "<input id=f type=email><br><input id=p type=password><br><input type=tel><br><input><br><input>"
             "webinput" -> "<input id=f>"
             "webedit" -> "<div id=f contenteditable style='white-space:pre-wrap;border:1px solid'></div>"
             else -> "<textarea id=f rows=5 cols=30></textarea>"
@@ -235,6 +245,7 @@ class TestActivity : ComponentActivity() {
         boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
         second?.let { out.println("SECOND\t" + it.text) }
         out.println("VALUES\t" + webValues)
+        out.println("SENT\t" + sent)
         out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + (focused && page?.isFocused != false) + "\t" + actions)
     }
 }

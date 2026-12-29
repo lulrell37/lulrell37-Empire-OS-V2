@@ -14,7 +14,9 @@ final class PenWriting {
     private final Prefs prefs;
     private final Supplier<Handwriting> ink;
     private Handwriting.Sheet sheet;
-    private boolean ready;
+    private boolean ready, told;
+    /** Where his cursor was when he began this word. */
+    private ArrowKeyboardService.Mark at;
     private String readyFor = "";
 
     PenWriting(ArrowKeyboardService k, Prefs prefs, Supplier<Handwriting> ink) { this.k = k; this.prefs = prefs; this.ink = ink; }
@@ -23,10 +25,17 @@ final class PenWriting {
 
     /** Android wants the answer at once; the check for the download runs beside it, so a yes can come one stroke late. */
     boolean start() {
-        if (!ready || !readyFor.equals(language())) { check(); return false; }
+        if (!ready || !readyFor.equals(language())) {
+            ink.get().ready(language(), yes -> {
+                if (!yes && !told) k.say("To write with the pen, tap the handwriting button once.");
+                told = true;
+            });
+            check();
+            return false;
+        }
         Window w = k.getStylusHandwritingWindow();
         if (w == null) return false;
-        sheet = new Handwriting.Sheet(k, false, this::read);
+        sheet = new Handwriting.Sheet(k, false, () -> at = k.mark(), this::read);
         w.setContentView(sheet, new FrameLayout.LayoutParams(-1, -1));
         return true;
     }
@@ -41,7 +50,7 @@ final class PenWriting {
     private void read() {
         if (sheet == null || sheet.empty()) return;
         float line = Ui.px(k, 60);
-        ArrowKeyboardService.Mark at = k.mark();
+        ArrowKeyboardService.Mark at = this.at;
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
             if (!all.isEmpty() && k.still(at)) k.put(Handwriting.joined(k.before(20), all.get(0)));
         });

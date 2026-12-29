@@ -162,8 +162,9 @@ final class Clips implements ClipboardManager.OnPrimaryClipChangedListener {
         // Every copy once: what he deleted from the panel is still on the phone's clipboard, and must not come back from there.
         String copy = d.getDescription().getTimestamp() + "/" + String.valueOf(t == null ? u : t).hashCode();
         if (copy.equals(prefs.get("last_copy", ""))) return;
-        prefs.set("last_copy", copy);
-        if (secret(d.getDescription())) return;
+        boolean secret = secret(d.getDescription());
+        prefs.set("last_copy", secret ? "" : copy);             // not even a trace of a secret one
+        if (secret) return;
         if (t != null) {
             String s = t.toString();
             if (!s.trim().isEmpty() && s.length() <= LONGEST) keep(new Clip(s, null, null, false));

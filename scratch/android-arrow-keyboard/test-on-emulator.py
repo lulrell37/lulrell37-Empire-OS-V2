@@ -641,6 +641,8 @@ def tools():
     check('AI: Stop stops it for good', has('Spelling and grammar') and field()['text'] == 'hey', list(views())); Ai.mode = 'ok'
     show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); sh('input text zz'); time.sleep(1); press('Replace')
     f = field(); check('AI: text changed meanwhile is never overwritten', f['text'] == 'heyzz', f)
+    show('odd', 'some words', 4); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
+    press('Back'); press('ABC'); tap('q'); f = field(); check('AI: an editor it cannot replace in keeps its text and cursor', f['text'] == 'someq words', f)
     n = len(Ai.seen); show('password', 'hunter2', 7); press('AI writing tools'); check('AI: not in a password box', not has('Spelling') and len(Ai.seen) == n, list(views()))
     press('Translate'); check('translate: not in a password box', not has('From language'))
     press('Handwriting'); check('handwriting: not in a password box', not has('Writing area') and 'q' in keys())
@@ -670,12 +672,15 @@ def tools():
     press('Close translate'); tap('q'); f = field(); check('translate: closed, keys type as always', 'q' in f['text'] and 'perro' in f['text'].lower(), f)
     show('send'); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2.5); tap(ENTER, ENTER); f = field()
     check('translate: a second Enter is the app\'s own Send', f['sent'] == 1 and f['text'].lower().startswith('perr'), f)
+    show('send'); press('Translate', 2); until(lambda: has('Type here')); at = plan(['c', 'a', 't', ENTER, ENTER]); sh('; '.join('input tap %d %d' % p for p in at)); time.sleep(3)
+    s = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip(); f = field()
+    check('translate: Enter twice at once sends the words, not an empty box', f['sent'] == 1 and 'gat' in s.lower(), (f, s))
     show('web'); press('Translate', 2); until(lambda: has('Type here')); burst('good morning my friend'); time.sleep(3); f = field()
     check('translate: in a web page', f['text'].lower().startswith('buen'), f)
     press('Close translate')
     show('webform'); press('Translate', 2); until(lambda: has('Type here')); at = plan('dog')
     sh('; '.join('input tap %d %d' % p for p in at) + '; input tap %d %d' % box(1)); time.sleep(3)
-    check('translate: a password box on the same page shuts it', 'q' in keys() and not has('Type here') and has('AI writing'), list(views()))
+    check('translate: a password box on the same page shuts it', 'q' in keys() and not has('Type here') and has('AI writing') and webvalues()[1] == '', (list(views()), webvalues()))
     sh('input tap %d %d' % box(0)); time.sleep(2); press('Translate', 2); check('translate: and it works in the next one', until(lambda: has('Type here')))
     for rot in (1, 0):
         show('multi', 'Bob', 3) if rot else None
@@ -701,6 +706,10 @@ def tools():
     sh(handwrite('HI', x - 300, y - 110, 160, 200) + '; input tap %d %d' % p); time.sleep(3); press('Emoji', 2); press('Emoji 😀'); press('Emoji')
     sh('input tap %d %d' % box(3)); time.sleep(1.5); f = webvalues()
     check('handwriting: a word never lands in the password box tapped after it', f[1] in ('', '😀') and 'HI' not in f[1], f)
+    show('webform'); sh('input tap %d %d' % box(3)); time.sleep(1.5); press('Handwriting', 2); until(lambda: has('Writing area')); p = box(4)
+    sh(handwrite('HI', x - 300, y - 110, 160, 200) + '; input tap %d %d' % p); time.sleep(3); f = webvalues()
+    check('handwriting: nor in another box of the same kind', f[4] == '', f)
+    sh(handwrite('HI', x - 300, y - 110, 160, 200)); time.sleep(3); f = webvalues(); check('handwriting: and the next word goes in that one', f[4] == 'HI', f)
     if sdk >= 34:
         show('multi', 'ok', 2); x, y = box(0)
         sh('input stylus swipe %d %d %d %d 60' % (x, y, x, y + 5)); time.sleep(2)         # the first touch wakes the reader
