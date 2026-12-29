@@ -10,15 +10,20 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 - **Arrow row**: tap = one step, hold = keeps going. Sent as arrow key events through the field's `InputConnection`, so
   wrapped lines, emoji and web pages work like they do with a real keyboard. At the very start or end of the text the press
   is dropped (`ArrowKeyboardService.arrow`): many apps would otherwise jump to another button and close the keyboard.
-  Browsers and web terminals get the presses they need (`Field.leaves`). Firefox isn't on the browser list: in web code
-  editors there, Up and Down can do nothing. In a web page
-  inside another app, an arrow in an empty box, or sideways at the edge, can move on to the app's next text box, as with a real keyboard.
+  Browsers and terminals get the presses they need (`Field.leaves`, `Field.pretend`). Known limits: Firefox isn't on the browser
+  list, so in web code editors there Up and Down can do nothing. Inside another app, an arrow can move on to the next text box from
+  a web page (from an empty box, or sideways at the edge) and from an empty box that is marked like a terminal's.
 - Number row, QWERTY, long press for symbols and accents (corner hints), two symbol pages, number and phone pads, `@` / `/`
   key in email / web address fields, shift, double tap = caps lock, hold shift, automatic capitals where the field asks.
 - Enter does the field's own action (Send, Search, Next…) or a new line. Globe = Android's keyboard picker.
 - Not in it: autocorrect, suggestions, double space for a period, swipe typing, emoji page, voice typing.
 - With a physical (Bluetooth) keyboard connected, Android hides on-screen keyboards unless its "Show on-screen keyboard"
   setting is on. That is Android, not this app.
+
+## Install on a Samsung
+
+Open the APK from Drive and allow the install. If the phone refuses: Settings › Security and privacy › Auto Blocker off, install, then
+turn it back on. Then open Arrow Keyboard: step 1 turns it on, step 2 picks it.
 
 ## Build
 
