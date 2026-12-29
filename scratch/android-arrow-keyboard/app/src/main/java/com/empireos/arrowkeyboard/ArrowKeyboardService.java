@@ -36,7 +36,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Prefs prefs;
     private Clips clips;
     private Context look;
-    private TranslateBar translate;
+    /** The open translate bar, and the last one: closed, it can still be putting its last words in. */
+    private TranslateBar translate, lastBar;
     private AiPanel aiPanel;
     private WritePanel write;
     private final Ai ai = new Ai();
@@ -214,7 +215,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case EMOJI: board.setPanel(new EmojiPanel(this, look, prefs).view(board.keys.getWidth())); break;
             case TRANSLATE:
                 if (translator == null) translator = new Translate(this);
-                translate = new TranslateBar(this, look, prefs, translator);
+                translate = lastBar = new TranslateBar(this, look, prefs, translator);
                 translate.open();
                 break;
             case CLIPBOARD:
@@ -579,7 +580,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     private void enter() {
-        if (tool == Tool.TRANSLATE && translate != null && translate.enter()) return;
+        if (tool == Tool.TRANSLATE && translate != null ? translate.enter() : tool == null && lastBar != null && lastBar.hold()) return;
         if (boxEnter != null) { boxEnter.run(); return; }
         fieldEnter();
     }

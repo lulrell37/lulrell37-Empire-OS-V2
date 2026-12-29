@@ -106,7 +106,7 @@ final class TranslateBar {
         String text = box.getText().toString();
         engine.translate(from(), to(), text, (out, wrong) -> {
             if (mine != turn) return;
-            waiting = box != null && !box.getText().toString().equals(text);       // he typed on meanwhile
+            waiting = out == null || box != null && !box.getText().toString().equals(text);     // or he typed on meanwhile
             if (out == null) k.say("Couldn't translate: " + wrong);
             else if (!into(out)) drop();
         });
@@ -123,13 +123,15 @@ final class TranslateBar {
 
     /** Enter with something in the bar finishes that piece; with nothing in it, it is his text box's own Enter. */
     boolean enter() {
-        if (box == null) return false;
-        if (box.length() == 0 && (put.isEmpty() || !last.isEmpty())) {
-            if (last.isEmpty()) return false;
-            last.peekLast().enters++;                       // a second Enter at once: Send waits for the words still on their way
-            return true;
-        }
+        if (box == null || box.length() == 0 && (put.isEmpty() || !last.isEmpty())) return hold();
         finish();
+        return true;
+    }
+
+    /** His text box's own Enter waits for words still on their way there. False: there are none, press it now. */
+    boolean hold() {
+        if (last.isEmpty()) return false;
+        last.peekLast().enters++;
         return true;
     }
 
@@ -159,13 +161,11 @@ final class TranslateBar {
         if (p == null) return;
         engine.translate(p.from, p.to, p.text, (out, wrong) -> {
             if (last.peek() != p) return;                   // dropped
-            boolean there = out != null && k.still(p.at) && into(out);
+            // It couldn't: his own words go in as he typed them, so nothing is lost, and nothing is sent for him.
+            boolean there = k.still(p.at) && into(out == null ? p.text : out) && out != null;
             put = "";
             last.remove();
-            if (out == null) {
-                k.say("Couldn't translate: " + wrong);
-                if (box != null && box.length() == 0) box.type(p.text);         // his words back, not gone
-            }
+            if (out == null) k.say("Couldn't translate that: " + wrong);
             if (there) for (int i = 0; i < p.enters; i++) k.fieldEnter();       // only with the words in, and in the box they were meant for
             else for (Piece x : last) x.enters = 0;                             // a piece is missing: he decides about sending the rest
             next();
