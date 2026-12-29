@@ -1,6 +1,7 @@
 package com.empireos.arrowkeyboard;
 
 import android.inputmethodservice.InputMethodService;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.KeyEvent;
@@ -89,15 +90,14 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
      * dropped: an app would otherwise read it as "leave this field" and jump to a button or close the keyboard.
      * Field.leaves says where that can happen.
      */
-    private void arrow(int keyCode, boolean back) {
+    private void arrow(int keyCode, boolean leftOrUp) {
         InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
         EditorInfo info = getCurrentInputEditorInfo();
-        if (cursorKnown && Field.isText(info) && Field.leaves(info.inputType, info.packageName,
-                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
-            CharSequence next = back ? ic.getTextBeforeCursor(1, 0) : ic.getTextAfterCursor(1, 0);
-            if (next != null && next.length() == 0 && TextUtils.isEmpty(ic.getSelectedText(0))) return;
-        }
+        if (ic == null) return;
+        boolean upOrDown = keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (cursorKnown && Field.isText(info) && Field.leaves(info.inputType, info.packageName, upOrDown)
+                && Field.atEdge(near(ic, true), near(ic, false), leftOrUp, upOrDown)
+                && TextUtils.isEmpty(ic.getSelectedText(0))) return;
         press(keyCode);
     }
 
@@ -108,7 +108,27 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void press(int keyCode) {
         sendDownUpKeyEvents(keyCode);
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.getTextBeforeCursor(1, 0);
+        if (ic != null) near(ic, true);
+    }
+
+    /** The character on one side of the cursor; null if the app doesn't answer. */
+    private CharSequence near(InputConnection ic, boolean before) {
+        if (frozen()) return null;
+        long asked = SystemClock.uptimeMillis();
+        CharSequence c = before ? ic.getTextBeforeCursor(1, 0) : ic.getTextAfterCursor(1, 0);
+        answered(asked);
+        return c;
+    }
+
+    // Every question to an app that hangs costs 2 seconds, and a few in a row would hang the keyboard with it. After one
+    // slow answer the keyboard asks nothing for a while and just sends the keys.
+    private long quietUntil;
+
+    private boolean frozen() { return SystemClock.uptimeMillis() < quietUntil; }
+
+    private void answered(long asked) {
+        long now = SystemClock.uptimeMillis();
+        if (now - asked > 1000) quietUntil = now + 3000;
     }
 
     private void enter() {
@@ -116,7 +136,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
         int action = Field.enterAction(info.imeOptions);
-        if (info.actionLabel != null && info.actionId != 0) ic.performEditorAction(info.actionId);
+        boolean newLine = (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+        if (!newLine && info.actionLabel != null && info.actionId != 0) ic.performEditorAction(info.actionId);
         else if (action != EditorInfo.IME_ACTION_NONE) ic.performEditorAction(action);
         // A new line goes in as text: some chat apps send the message on an enter key press.
         else if (Field.multiLine(info.inputType)) ic.commitText("\n", 1);
@@ -130,7 +151,10 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (view == null || ic == null || info == null) return;
         boolean wants = Field.isText(info) && (info.inputType & (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)) != 0;
+        if (wants && frozen()) return;
+        long asked = SystemClock.uptimeMillis();
         view.shift.auto(wants && ic.getCursorCapsMode(info.inputType) != 0);
+        answered(asked);
         view.invalidate();
     }
 

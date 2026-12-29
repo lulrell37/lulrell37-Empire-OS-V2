@@ -206,6 +206,7 @@ final class KeyboardView extends View {
         if (t.key.code == Key.SHIFT) {
             shift.down();
         } else if (t.key.repeats()) {
+            shift.keyDown();                        // shift held with an arrow is not a tap on shift
             t.done = true;
             repeating = t;
             listener.onKey(t.key.code);

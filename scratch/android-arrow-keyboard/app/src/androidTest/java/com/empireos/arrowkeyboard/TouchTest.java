@@ -118,6 +118,12 @@ public class TouchTest implements KeyboardView.Listener {
         typed("ABc");
     }
 
+    @Test public void shiftHeldWithAnArrowOrBackspaceIsNotLeftOn() {
+        down(0, Key.SHIFT); down(1, Key.LEFT); up(1); up(0); tap("a");
+        down(0, Key.SHIFT); down(1, Key.DELETE); up(1); up(0); tap("b");
+        typed("<8>a<2>b");
+    }
+
     @Test public void shiftLetGoBeforeTheLetterStillCounts() {
         down(0, Key.SHIFT); down(1, "a"); up(0); up(1); tap("b");
         typed("Ab");

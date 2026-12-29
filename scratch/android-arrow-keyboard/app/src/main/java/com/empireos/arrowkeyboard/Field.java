@@ -52,6 +52,19 @@ final class Field {
         return !web(type) || (upOrDown && !BROWSERS.contains(" " + app + " "));
     }
 
+    /**
+     * Is there nothing further that way? Left and right are read off the letters next to the cursor: in Hebrew or Arabic
+     * left goes forward. Null = the app didn't say, so no.
+     */
+    static boolean atEdge(CharSequence before, CharSequence after, boolean leftOrUp, boolean upOrDown) {
+        if (before == null || after == null) return false;
+        CharSequence near = before.length() > 0 ? before : after;
+        if (near.length() == 0) return true;
+        byte d = Character.getDirectionality(Character.codePointAt(near, 0));
+        boolean rtl = !upOrDown && (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC);
+        return (leftOrUp != rtl ? before : after).length() == 0;
+    }
+
     static boolean secret(int type) {
         int c = type & InputType.TYPE_MASK_CLASS, v = type & InputType.TYPE_MASK_VARIATION;
         if (c == InputType.TYPE_CLASS_NUMBER) return v == InputType.TYPE_NUMBER_VARIATION_PASSWORD;

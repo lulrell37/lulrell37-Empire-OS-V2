@@ -99,6 +99,8 @@ class TestActivity : ComponentActivity() {
         setSelection(at, intent.getIntExtra("to", at))
         if (front) keyboard(this)
         if (kind == "busy") busy(this)
+        if (kind == "frozen") setOnClickListener { postDelayed({ Thread.sleep(12000) }, 1000) }     // a tap freezes the app
+        if (kind == "label") { imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION; setImeActionLabel("Post", EditorInfo.IME_ACTION_SEND) }
     }
 
     /** An app that keeps freezing for a moment, like a phone doing too much. */
@@ -162,6 +164,7 @@ class TestActivity : ComponentActivity() {
 
     override fun dump(prefix: String, fd: FileDescriptor?, out: PrintWriter, args: Array<out String>?) {
         edit?.let { text = it.text.toString(); start = it.selectionStart; end = it.selectionEnd; focused = it.isFocused }
+        if (boxes().isEmpty()) edit?.let { v -> IntArray(2).let { a -> v.getLocationOnScreen(a); out.println("BOX\t${a[0] + v.width / 2}\t${a[1] + v.height / 2}") } }
         boxes().forEach { out.println("BOX\t${it.first}\t${it.second}") }
         out.println("FIELD\t" + text.replace("\n", "|") + "\t" + start + "\t" + end + "\t" + focused + "\t" + actions)
     }

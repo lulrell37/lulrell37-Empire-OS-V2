@@ -249,6 +249,18 @@ def fields():
     burst([DEL, 'x', DEL, 'y', LEFT, 'z', DEL, 'w']); time.sleep(4)
     cursor('frozen app: Backspace, arrows and letters stay in order', 2, 'awy')
 
+    show('frozen', 'ab', 2)
+    at = keys()
+    sh('logcat -c -b events; input tap %d %d' % box(0)); time.sleep(1.5)      # the app now hangs for 12 seconds
+    sh('; '.join('input tap %d %d' % at[k] for k in [LEFT, 'x', DEL, RIGHT, 'y', LEFT, DEL, 'z'] * 2)); time.sleep(15)
+    anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
+    check('hung app: the keyboard does not hang with it', not anr and bool(keys()), anr)
+    tap('q'); f = field(); check('hung app: typing goes on after it', 'q' in f['text'] and f['in'], f)
+    show('label', 'hi', 2); tap(ENTER); f = field()
+    check('Enter is a new line where the box asks for one', f['text'] == 'hi|' and f['sent'] == 0, f)
+    for k, to in ((RIGHT, 2), (LEFT, 3)):                  # three Hebrew letters, cursor at their end (the left side)
+        show('single', '\u05d0\u05d1\u05d2', 3); burst([k]); cursor('right-to-left text: ' + NAMES[k], to)
+
     # ---- from one box to the next ----
     show('webform')
     for y, name, want in ((0, 'email', '@'), (1, 'password', 'q'), (2, 'phone', '+'), (3, 'plain', 'q'), (1, 'password again', 'q')):
