@@ -8,7 +8,6 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
-import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -169,7 +168,7 @@ final class KeyboardView extends View {
                 if (t != null) {
                     move(t, e.getX(i), e.getY(i));
                     touches.remove(e.getPointerId(i));
-                    release(t);
+                    release(t, e.getEventTime());
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
@@ -237,9 +236,10 @@ final class KeyboardView extends View {
         }
     }
 
-    private void release(Touch t) {
+    /** Timed by when the finger lifted, not when a busy phone got round to it. */
+    private void release(Touch t, long when) {
         if (t == repeating || t == pressing) stopTimers();
-        if (t.key.code == Key.SHIFT) shift.up(SystemClock.uptimeMillis());
+        if (t.key.code == Key.SHIFT) shift.up(when);
         else finish(t);
     }
 

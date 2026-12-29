@@ -161,8 +161,12 @@ def setup():
     check('turned on in Settings', IME in sh('ime list -s'), sh('ime list -s'))
     check('choose button', click('^2. Choose Arrow Keyboard'))
     shot('4-picker')
-    x = ui(); i = x.find('text="Arrow Keyboard"')
-    p = i > 0 and find('^English \\(US\\)$', x[i:])          # its row, under its name
+    for _ in range(10):
+        x = ui()
+        if re.search('text="(Choose input method|Gboard)', x): break
+        time.sleep(1)
+    rows = [n for n in re.findall(r'<node [^>]*>', x) if 'text="Arrow Keyboard"' in n]
+    p = rows and 'package="%s"' % PKG not in rows[-1] and find('.', rows[-1])   # the last one: a heading can come first
     check('picker lists it', bool(p), x[-500:])
     if p: sh('input tap %d %d' % p)
     time.sleep(1)

@@ -53,12 +53,20 @@ public class SetupActivity extends Activity {
     /** Coming back from Settings or the picker (a window over this one): show which steps are done. */
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused) return;
+        if (focused) showSteps();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        showSteps();
+    }
+
+    private void showSteps() {
         boolean on = false;
         for (InputMethodInfo i : imm().getEnabledInputMethodList()) on |= i.getPackageName().equals(getPackageName());
         String now = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         ComponentName c = now == null ? null : ComponentName.unflattenFromString(now);
-        boolean chosen = c != null && c.getPackageName().equals(getPackageName());
+        boolean chosen = on && c != null && c.getPackageName().equals(getPackageName());
         enable.setText(on ? "1. Turned on  ✓" : "1. Turn on Arrow Keyboard");
         choose.setText(chosen ? "2. Chosen  ✓" : "2. Choose Arrow Keyboard");
         choose.setEnabled(on);

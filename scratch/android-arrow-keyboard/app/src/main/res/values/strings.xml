@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Arrow Keyboard</string>
-    <string name="subtype_en">English (US)</string>
+    <!-- Android's keyboard list shows this name, on some versions without the app's name: it has to say which one it is. -->
+    <string name="subtype_en">Arrow Keyboard</string>
 </resources>

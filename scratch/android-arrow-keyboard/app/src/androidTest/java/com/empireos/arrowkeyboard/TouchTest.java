@@ -25,6 +25,8 @@ public class TouchTest implements KeyboardView.Listener {
     private final float[][] at = new float[10][];
     private int down;
     private long start;
+    /** Finger times, 40 ms apart however slow the machine is. */
+    private long clock = SystemClock.uptimeMillis();
 
     @Override public void onText(String t) { out.append(t); }
 
@@ -64,7 +66,7 @@ public class TouchTest implements KeyboardView.Listener {
             pc[n].y = at[i][1];
             n++;
         }
-        long now = SystemClock.uptimeMillis();
+        long now = clock += 40;
         MotionEvent e = MotionEvent.obtain(start, now, action | idx << MotionEvent.ACTION_POINTER_INDEX_SHIFT, n, pp, pc, 0, 0, 1, 1, 0, 0, 0, 0);
         ins.runOnMainSync(() -> v.dispatchTouchEvent(e));
     }
@@ -72,7 +74,7 @@ public class TouchTest implements KeyboardView.Listener {
     private void down(int f, Object k) {
         Key x = key(k);
         at[f] = new float[]{(x.left + x.right) / 2, (x.top + x.bottom) / 2};
-        if (down++ == 0) { start = SystemClock.uptimeMillis(); send(MotionEvent.ACTION_DOWN, f); }
+        if (down++ == 0) { start = clock; send(MotionEvent.ACTION_DOWN, f); }
         else send(MotionEvent.ACTION_POINTER_DOWN, f);
     }
 
@@ -124,6 +126,16 @@ public class TouchTest implements KeyboardView.Listener {
     @Test public void doubleTapLocks() {
         tap(Key.SHIFT); tap(Key.SHIFT); tap("a"); tap("b"); tap("1"); tap(Key.SHIFT); tap("c");
         typed("AB1c");
+    }
+
+    @Test public void doubleTapLocksOnABusyPhone() {
+        tap(Key.SHIFT); SystemClock.sleep(600); tap(Key.SHIFT); tap("a"); tap("b");     // handled late, tapped fast
+        typed("AB");
+    }
+
+    @Test public void twoSlowTapsAreNotALock() {
+        tap(Key.SHIFT); clock += 900; tap(Key.SHIFT); tap("a");
+        typed("a");
     }
 
     @Test public void longPressTypesTheSymbolThenSlidesToAnAccent() {
