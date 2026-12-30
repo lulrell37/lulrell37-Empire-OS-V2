@@ -7,6 +7,8 @@ package com.empireos.arrowkeyboard;
 final class Kept {
     /** The turn and the closing are one event; Android tells them in either order. */
     private static final long TOGETHER = 3000, LASTS = 60 * 1000;
+    /** How long after a turn the app can still be starting its text box again; a text box after that is one he went to himself. */
+    private static final long SETTLES = 15 * 1000;
 
     final Ai.Job job;
     final AiPanel.Source source;
@@ -15,7 +17,7 @@ final class Kept {
     final boolean typing;
     String out, wrong;
     private String app;
-    private long closed = -1;
+    private long closed = -1, turnedAt;
     private boolean turned;
 
     Kept(Ai.Job job, AiPanel.Source source, String text, boolean typing) { this.job = job; this.source = source; this.text = text; this.typing = typing; }
@@ -23,6 +25,7 @@ final class Kept {
     /** The next step of the same thing: typed on, sent off, tried again. */
     Kept after(Kept before) {
         turned = before != null && before.turned;
+        if (turned) turnedAt = before.turnedAt;
         return this;
     }
 
@@ -32,7 +35,14 @@ final class Kept {
         closed = now;
     }
 
-    void turned(long now) { if (closed >= 0 && now - closed < TOGETHER) turned = true; }
+    void turned(long now) {
+        if (closed < 0 || now - closed >= TOGETHER) return;
+        turned = true;
+        turnedAt = now;
+    }
+
+    /** A text box starts. Well after the turn it is another message: what the AI had open for the last one is not for this one. */
+    void started(long now) { if (now - turnedAt > SETTLES) turned = false; }
 
     /** Only in the app it was for, and soon. */
     boolean opensAgain(String app, long now) { return turned && now - closed < LASTS && this.app != null && this.app.equals(app); }

@@ -100,6 +100,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         place.started(restarting && info.inputType == lastType && info.fieldId == lastField, SystemClock.uptimeMillis());
         lastType = info.inputType;
         lastField = info.fieldId;
+        if (!restarting && kept != null) kept.started(SystemClock.elapsedRealtime());
         // An app that empties its box after its own Send button says so only by starting the box anew.
         if (restarting && tool == Tool.TRANSLATE && translate != null) translate.moved();
         // Saved logins for the new box can arrive before its keyboard is on screen, so the last box's go now, not then.

@@ -467,6 +467,15 @@ public class KeyboardTest {
         w.closed("chat", 5000);
         assertFalse("nothing before it", new Kept(Ai.Job.COMPOSE, null, "x", true).after(null).opensAgain("chat", 1));
         assertTrue(w.typing && w.text.equals("ask bob") && w.opensAgain("chat", 6000));
+        w.started(9000);                                            // the app starts its box again after the turn
+        assertTrue(w.opensAgain("chat", 9500));
+        w = new Kept(Ai.Job.COMPOSE, null, "ask bob", false).after(w);
+        w.started(17000);                                           // another chat, long after it, with the answer still open
+        w.closed("chat", 17000);
+        assertFalse("another chat", w.opensAgain("chat", 18000));
+        w.turned(17500);                                            // or that was the app closing for the next turn
+        w.started(18000);
+        assertTrue("turned again", w.opensAgain("chat", 19000));
         Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
         k.turned(1000);                                             // never closed
         assertFalse(k.opensAgain("chat", 1000));

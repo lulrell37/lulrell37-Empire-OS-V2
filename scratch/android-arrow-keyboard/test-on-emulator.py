@@ -509,6 +509,8 @@ def turned_ai():
     check('AI, phone turned, and he typed on: starts over', ok and not has('Replace'), list(views())); press('ABC')
     show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace'))
     show('multi', 'you', 3); press('AI writing tools'); check('AI: another box, no turn: starts over', has('Casual') and not has('Replace'), list(views())); turn(0)
+    show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(1); ok = reopen('Replace'); time.sleep(15)
+    show('multi', 'you', 3); press('AI writing tools'); check('AI: turned, then another box later: starts over', ok and has('Casual') and not has('Replace'), list(views())); turn(0)
 
 
 def webvalues():
