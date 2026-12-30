@@ -6,12 +6,13 @@
 // notes it saved, and the changed website on its preview link. The job's own words are a claim, not proof: a test counts only when its output
 // is there. Two different things come back: does the work earn an A+, and has anybody SEEN it work. If not, the report says so.
 //
-// Under an A+ it goes back to the same job, branch and issue with what is wrong, up to JARVIS_CHECK_REDOS (2) times; then it reaches him with
+// Under an A+ it goes back to the same job, branch and issue with what is wrong, as often as it takes (JARVIS_CHECK_REDOS sets a limit); then it reaches him with
 // what is still not right, never called finished work. Never sent back: a browse job (it could act on a site twice) and anything shipped.
 // The check itself failing = the report goes out and says it was not checked. Never a made-up grade.
 // JARVIS_CHECK=off, spoken switch jarvis_check. Failures log `jarvis check failed: why`. node server/scripts/test-lead-check.js
 const enabled = () => process.env.JARVIS_CHECK !== 'off';
-const MAX_REDO = () => { const n = Number(process.env.JARVIS_CHECK_REDOS || 2); return Number.isFinite(n) ? Math.max(0, Math.min(4, n)) : 2; };
+// No limit (owner, 2026-12-30: "It's no up to 4 times. I need A plus, however long it takes"). The env number is only there to stop it in an emergency.
+const MAX_REDO = () => { const v = process.env.JARVIS_CHECK_REDOS, n = Number(v); return v && Number.isFinite(n) ? Math.max(0, n) : Infinity; };
 const DIFF_CHARS = 60000, FILE_CHARS = 9000;
 let deps = null;
 const D = () => deps || {

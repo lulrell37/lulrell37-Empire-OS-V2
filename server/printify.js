@@ -273,6 +273,36 @@ async function mockupsTag(arg, sink) {
   return `PRINTIFY_MOCKUPS: ${sink && sink.media ? `${urls.length} mockup photo(s) of "${p.title}" go to him right after your reply` : `${urls.length} mockups: ${urls.join(' ')}`}.`;
 }
 
+// What his real products cost and leave (owner, 2026-12-30: she stopped all the funnels to ask him for screenshots of the Pricing tab; every
+// one of these numbers was already in what Printify answers). Read only.
+async function costsText(arg) {
+  const [shopRef, find = ''] = String(arg || '').split('|').map((x) => x.trim());
+  const shop = await resolveShop(shopRef), all = [];
+  for (let page = 1; page <= 10; page++) { const r = await api('GET', `/shops/${shop.id}/products.json?limit=50&page=${page}`), l = r.data || (Array.isArray(r) ? r : []); all.push(...l); if (!l.length || !(r.last_page > page)) break; }
+  const words = find.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), hit = all.filter((p) => !words.length || String(p.id).toLowerCase() === find.toLowerCase() || words.every((w) => String(p.title).toLowerCase().includes(w)));
+  if (!hit.length) return `PRINTIFY_COSTS: nothing in ${shop.title} matches "${find}". Products there: ${all.map((p) => p.title).join('; ').slice(0, 1500) || 'none'}`;
+  const ship = {}, bps = {}, out = [];
+  for (const p of hit.slice(0, 15)) {
+    const bp = p.blueprint_id, pp = p.print_provider_id, key = `${bp}/${pp}`;
+    if (!(key in ship)) {
+      ship[key] = null;
+      try {
+        const s = await api('GET', `/catalog/blueprints/${bp}/print_providers/${pp}/shipping.json`), us = (s.profiles || []).find((f) => (f.countries || []).includes('US'));
+        if (us && us.first_item) ship[key] = { first: us.first_item.cost, more: (us.additional_items || {}).cost };
+      } catch (e) { console.error(`printify failed: shipping for ${key}: ${mask(e.message, await token().catch(() => ''))}`); }
+      try { const pr = (await api('GET', `/catalog/blueprints/${bp}/print_providers.json`)).find((x) => String(x.id) === String(pp)); const b = await api('GET', `/catalog/blueprints/${bp}.json`); bps[key] = `${b.brand || ''} ${b.model || ''} ${b.title || ''}`.trim() + `, printed by ${pr ? pr.title : `provider ${pp}`}`; } catch { bps[key] = `blank ${bp}, provider ${pp}`; }
+    }
+    const sh = ship[key], rows = {}; // colours of one size that cost and sell the same are one line
+    for (const v of (p.variants || []).filter((x) => x.is_enabled !== false)) {
+      const parts = String(v.title || '').split('/').map((x) => x.trim()), size = parts.find((x) => /^(?:X{0,4}[SML]|\dX[LS]?|\d+[TM]?|One size)$/i.test(x)) || parts.join(' / ');
+      const k = `${size}|${v.cost}|${v.price}`; rows[k] = rows[k] || { size, cost: v.cost, price: v.price, n: 0 }; rows[k].n++;
+    }
+    const line = (r) => `    ${r.size}: sells ${money(r.price)}, costs ${r.cost != null ? money(r.cost) : 'NOT GIVEN'}${r.cost != null ? `, leaves ${sh ? `${money(r.price - r.cost - sh.first)} if we pay shipping, ` : ''}${money(r.price - r.cost)} if the buyer pays it` : ''}`;
+    out.push(`- ${p.title} (${p.id}${p.visible === false ? ', not visible' : ''})\n    ${bps[key]}\n    US shipping: ${sh ? `${money(sh.first)} first item, ${money(sh.more)} each extra` : 'not given by Printify for this one'}\n${Object.values(rows).slice(0, 14).map(line).join('\n') || '    no option is switched on'}`);
+  }
+  return `PRINTIFY COSTS in ${shop.title}, read live just now (${hit.length} product${hit.length === 1 ? '' : 's'}${hit.length > 15 ? ', first 15; name one to see the rest' : ''}):\n${out.join('\n')}\n"Leaves" is before the payment fee, ads and tax. These are the real numbers: never ask him for them or for a screenshot.`;
+}
+
 async function ordersText(shopRef) {
   const shop = await resolveShop(shopRef);
   const r = await api('GET', `/shops/${shop.id}/orders.json?limit=20`);
@@ -434,6 +464,7 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
       case 'PRINTIFY_PROVIDERS': return await providersText(arg);
       case 'PRINTIFY_MOCKUPS': return await mockupsTag(arg, sink);
       case 'PRINTIFY_PRODUCTS': return await productsText(arg);
+      case 'PRINTIFY_COSTS': return await costsText(arg);
       case 'PRINTIFY_ORDERS': return await ordersText(arg);
       case 'PRINTIFY_PRODUCT': return await createDraft(arg);
       case 'PRINTIFY_WEBHOOKS': return await registerWebhooks(arg);
@@ -450,11 +481,12 @@ async function tag(name, arg, { persona = 'jarvis', sink } = {}) {
     return `${name} failed: ${msg}`;
   }
 }
-const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS', 'PRINTIFY_SAMPLES', 'PRINTIFY_PROVIDERS', 'PRINTIFY_MOCKUPS']);
+const NAMES = new Set(['PRINTIFY_KEY', 'PRINTIFY_SHOPS', 'PRINTIFY_CATALOG', 'PRINTIFY_PRODUCTS', 'PRINTIFY_COSTS', 'PRINTIFY_ORDERS', 'PRINTIFY_PRODUCT', 'PRINTIFY_PUBLISH', 'PRINTIFY_WEBHOOKS', 'PRINTIFY_SAMPLES', 'PRINTIFY_PROVIDERS', 'PRINTIFY_MOCKUPS']);
 
 const PRINTIFY_TOOLS = ` PRINT ON DEMAND (Printify, for Blessed Visionary Clothing shirts and Noir Zodiac Co. phone cases):
  - [PRINTIFY_SHOPS] — his Printify shops. [PRINTIFY_CATALOG: search] — blueprints (before saying a search found nothing, try several terms: e.g. "iPhone case", "iphone", "phone case", "tough case", "snap case", "clear case"; one empty search proves nothing) (products Printify can print); [PRINTIFY_CATALOG: blueprint id] — its print providers; [PRINTIFY_CATALOG: blueprint id | provider id] — variants and shipping.
  - WHEN HE ASKS TO SEE, COMPARE OR CHOOSE cases or products: send the PHOTOS, never just a list of names. [PRINTIFY_SAMPLES: search words or blueprint ids, up to 10] sends Printify's real sample photos on Telegram, each numbered with its blueprint id and name, and remembers the numbers for the day. When he picks a number ("number 3"), run [PRINTIFY_PROVIDERS: pick 3] (or a blueprint id): each provider's price, shipping and the phone models it covers, then tell him the cost in plain words. If a search finds nothing, try other words before saying so. If you truly can't show something, say so once and emit [NEED_FEATURE: …]; never answer "here you go" with nothing attached, and never resend a list of names after he asked for pictures.
+ - [PRINTIFY_COSTS: shop] or [PRINTIFY_COSTS: shop | product name] — what each of his products really costs, sells for, ships for and leaves per size, with the blank and the print provider, read live. Any question about a margin, price or cost of his own products is answered with this, never an estimate and never a screenshot from him.
  - [PRINTIFY_PRODUCTS: shop] — lists products with their mockup image links; [PRINTIFY_MOCKUPS: shop | product id] sends a product's mockups as photos. [PRINTIFY_PRODUCTS: shop] and [PRINTIFY_ORDERS: shop] — what's in the shop and its orders (read only; orders come from a connected sales channel and Printify fulfils them, you place none).
  - [PRINTIFY_PRODUCT: shop | blueprint id | provider id | title | design image URL | description | optional colors/sizes filter] — uploads the design and creates a DRAFT (priced from the base cost × his markup). Never published by this. DESIGN IMAGE: a photo he sent shows a SAVED FILE path in his message: pass that path as the design image (a server file works, no URL needed). Look up the shop, blueprint and provider ids yourself with [PRINTIFY_SHOPS] / [PRINTIFY_CATALOG] (several lookups in one reply are fine); never answer "no URL" or "ids aren't in context", and never write "pulling it now" without the tag in the same reply.
  - [PRINTIFY_PUBLISH: shop | product id] — puts a draft live; he confirms with a tap first. [PRINTIFY_WEBHOOKS: shop] — has Printify tell A.R.A. about new and shipped orders.

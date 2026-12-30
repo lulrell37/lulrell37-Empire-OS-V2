@@ -305,19 +305,30 @@ async function makeEach(each, room, settled) {
     }));
   };
   const all = each.items.map((_, k) => k), missing = () => all.filter((k) => !ok(got[k]));
-  await pass('selene', all, 'Write it for each one.');
-  for (let i = 0; i < 2 && missing().length; i++) await pass('selene', missing(), 'These were left out or only half done. Do each one whole.');
+  // On her board with a Stop button: it runs until every one is an A+ (owner, 2026-12-30: "however long it takes"). The model being down
+  // MISSES times in a row is the only other thing that ends it.
+  const JP = require('./jobProgress'), job = JP.start('ara', `${each.what} (${n})`.slice(0, 80), ['Write them', 'Test them', 'Until every one is an A+']), MISSES = 5; let stopped = '', misses = 0;
+  const rest = () => (D().wait ? D().wait(misses) : new Promise((q) => setTimeout(q, 30e3 * misses)));
+  try {
+  JP.step(job, 'Write them'); await pass('selene', all, 'Write it for each one.');
+  while (missing().length) { JP.checkpoint(job); const had = missing().length; await pass('selene', missing(), 'These were left out or only half done. Do each one whole.'); if (missing().length < had) misses = 0; else if (++misses >= MISSES) { stopped = 'they could not get an answer for some of them'; break; } else await rest(); }
+  misses = 0; JP.step(job, 'Test them');
   await pass('atlas', all.filter((k) => ok(got[k])), 'S.E.L.E.N.E. wrote these. Test each: does money really come out at the end, does the price make sense, is it something he can do? Give each one back whole, corrected where it fails and word for word where it holds.');
-  // A.R.A. reads them all before he does: whatever isn't an A+ is done over with what is wrong, twice at most.
-  for (let i = 0; i < 2; i++) {
+  // A.R.A. reads them all before he does: whatever isn't an A+ is done over with what is wrong, until none is left.
+  for (let i = 0; ; i++) {
+    JP.step(job, 'Until every one is an A+'); JP.checkpoint(job);
     const v = json(await D().think(system('ara', true), `${room}\n\nHE WANTS THIS FOR EVERY ITEM ON HIS LIST: ${each.what}\n${eachText({ ...each, got, missing: [] })}\n\nJUDGE THE LIST before he sees it. Name only the ones that are not an A+: vague, no real place, product or price, the same answer pasted again, something said to exist that the facts don't show, or a day he didn't name. JSON only: {"weak":[{"n":1,"fix":"what to change, short"}]} and an empty list when all of them are right.`, 2500).catch(() => ''));
-    const weak = (v && Array.isArray(v.weak) ? v.weak : []).filter((x) => x && got[Number(x.n) - 1] && x.fix); if (!weak.length) break;
-    await pass(i ? 'atlas' : 'selene', weak.map((x) => Number(x.n) - 1), `A.R.A. sent these back. Do each one over:\n${weak.map((x) => `${x.n}: ${String(x.fix).slice(0, 200)}`).join('\n')}`);
+    if (!v || !Array.isArray(v.weak)) { if (++misses >= MISSES) { stopped = 'A.R.A. could not finish checking them'; break; } await rest(); continue; }
+    misses = 0; const weak = v.weak.filter((x) => x && got[Number(x.n) - 1] && x.fix); if (!weak.length) break;
+    JP.note(job, `Round ${i + 1}: ${weak.length} of ${n} sent back`); await publish({ speaking: i % 2 ? 'atlas' : 'selene', doing: `Doing ${weak.length} of ${n} over, round ${i + 1}` });
+    await pass(i % 2 ? 'atlas' : 'selene', weak.map((x) => Number(x.n) - 1), `A.R.A. sent these back. Do each one over:\n${weak.map((x) => `${x.n}: ${String(x.fix).slice(0, 200)}`).join('\n')}`);
   }
+  if (stopped) JP.fail(job, stopped); else JP.done(job);
+  } catch (e) { if (!JP.isCancel(e)) { JP.fail(job, e.message); throw e; } stopped = 'you stopped it'; }
   if (missing().length) console.error(`exec team failed: ${missing().length} of ${n} items on his list have no answer`);
-  return { ...each, got, missing: missing().map((k) => each.items[k]) };
+  return { ...each, got, missing: missing().map((k) => each.items[k]), stopped };
 }
-const eachText = (e) => `📋 **${e.what[0].toUpperCase()}${e.what.slice(1)}: ${e.items.length - e.missing.length} of ${e.items.length}**\n\n${e.items.map((x, k) => (e.got[k] ? `**${k + 1}. ${x}**\n${e.parts.map((p, i) => `- ${p}: ${e.got[k][i]}`).join('\n')}` : `**${k + 1}. ${x}**\n- Not done. They left it out twice.`)).join('\n\n')}`;
+const eachText = (e) => `📋 **${e.what[0].toUpperCase()}${e.what.slice(1)}: ${e.items.length - e.missing.length} of ${e.items.length}**\n\n${e.items.map((x, k) => (e.got[k] ? `**${k + 1}. ${x}**\n${e.parts.map((p, i) => `- ${p}: ${e.got[k][i]}`).join('\n')}` : `**${k + 1}. ${x}**\n- Not done.`)).join('\n\n')}`;
 const breakText = (b) => b.points.map((p, i) => `**${i + 1}. ${p}**\n${b.by.map((x) => `- ${EXECS[x.id].name}: ${x.missing.includes(i + 1) ? 'did not answer this one.' : PARTS.map(([k, l]) => `${l}: ${x.got[i + 1][k]}`).join(' ')}`).join('\n')}`).join('\n\n');
 const firstWords = (t) => { const p = String(t || '').replace(/\b([A-Z])\.(?=[A-Z]\.)/g, '$1\u0001').match(/[^.!?]+[.!?]+(?=\s|$)/g) || [String(t || '')]; return p.slice(0, 2).join(' ').replace(/\u0001/g, '.').replace(/\s+/g, ' ').trim().slice(0, 400); };
 
@@ -378,7 +389,7 @@ async function meet({ direction = '', all = false } = {}) {
       await publish({ speaking: 'selene', doing: `Writing all ${each.items.length} on his list` });
       made = await makeEach(each, room(), book.settled);
       // He gets it the moment it exists; the talk about what goes first comes after.
-      const whole = eachText(made); let link = '';
+      const whole = `${made.stopped ? `⚠️ Not finished: ${made.stopped}, so not every one of these is an A+ yet.\n\n` : ''}${eachText(made)}`; let link = '';
       try { link = (await D().drive(`${each.what[0].toUpperCase()}${each.what.slice(1)}`.replace(/[^\w &'-]+/g, ' ').trim().slice(0, 80), whole.replace(/\*\*/g, ''))) || ''; } catch (e) { console.error(`exec team failed: his list in Drive: ${e.message}`); }
       await D().send(`${whole}${link ? `\n\nAlso in Drive: ${link}` : ''}`);
     }

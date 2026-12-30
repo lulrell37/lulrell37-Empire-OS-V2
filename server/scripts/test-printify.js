@@ -119,6 +119,11 @@ P._setFetch(async (url, opt) => {
   assert.strictEqual((await P.checkExpiry(now)).length, 0);
   settings.printify_token = mk(Math.floor((now - day) / 1000));
   assert.ok(/expired/.test((await P.checkExpiry(now))[0].msg));
+  { // his real costs, never a screenshot from him
+    routes = { 'GET /shops.json': [{ id: 7, title: 'Blessed' }], 'GET /shops/7/products.json': { last_page: 1, data: [{ id: 'p1', title: 'Doves Fly White Tee', blueprint_id: 12, print_provider_id: 29, variants: [{ title: 'White / S', cost: 1100, price: 2999, is_enabled: true }, { title: 'Black / S', cost: 1100, price: 2999, is_enabled: true }, { title: 'White / 2XL', cost: 1350, price: 2999, is_enabled: true }, { title: 'Red / S', cost: 1, price: 2, is_enabled: false }] }, { id: 'p2', title: 'Dove Logo', blueprint_id: 12, print_provider_id: 29, variants: [] }] },
+      'GET /catalog/blueprints/12/print_providers/29/shipping.json': { profiles: [{ countries: ['US'], first_item: { cost: 475 }, additional_items: { cost: 240 } }] }, 'GET /catalog/blueprints/12/print_providers.json': [{ id: 29, title: 'Monster Digital' }], 'GET /catalog/blueprints/12.json': { brand: 'Bella+Canvas', model: '3001', title: 'Tee' } };
+    let o = await P.tag('PRINTIFY_COSTS', 'blessed | doves fly', { persona: 'atlas' }); assert.ok(/Bella\+Canvas 3001 Tee, printed by Monster Digital/.test(o) && /\$4\.75 first item, \$2\.40 each extra/.test(o) && /S: sells \$29\.99, costs \$11\.00, leaves \$14\.24 if we pay shipping, \$18\.99/.test(o) && /2XL: sells \$29\.99, costs \$13\.50/.test(o) && !/Dove Logo/.test(o) && !/\$0\.01/.test(o), o); assert.strictEqual(o.match(/ S: sells/g).length, 1);
+    o = await P.tag('PRINTIFY_COSTS', 'blessed | hoodie', { persona: 'ara' }); assert.ok(/nothing in Blessed matches[\s\S]*Doves Fly White Tee/.test(o)); assert.ok(P.NAMES.has('PRINTIFY_COSTS') && /PRINTIFY_COSTS/.test(P.PRINTIFY_TOOLS)); }
   process.env.PRINTIFY_TOKEN = 'envtoken'; assert.strictEqual(await P.token(), 'envtoken');
   console.log('printify: all checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

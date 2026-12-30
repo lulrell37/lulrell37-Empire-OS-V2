@@ -7,7 +7,7 @@
 //   run()       a hand-off ([RELAY_TO], a venture step): the redo is a second hand-off, so it is on her board as "Do it over (C): …".
 //   gradeJob()  a build or research job she gave J.A.R.V.I.S.: graded on its report before it reaches him; the redo is the next run of the
 //               SAME job (same branch, same issue). workers.js asks for it.
-// Since 2026-12-30 only an A+ passes, up to 4 redos, and the web pages the work cites are opened and compared (pageText.js).
+// Since 2026-12-30 only an A+ passes, done over until it is one (no limit), and the web pages the work cites are opened and compared (pageText.js).
 // What he sees: the board line, her grade and what is wrong posted to the teammate in the Empire group, and the grade on what she brings him.
 // [GRADES] (A.R.A., J.A.R.V.I.S.) lists the last ones. Her own projects (execProjects.js) already rule on every step themselves.
 //
@@ -22,7 +22,9 @@
 const KEY = 'ara_grades';
 const enabled = () => process.env.ARA_GRADE !== 'off';
 const num = (v, d0) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d0);
-const MAX_REDO = () => Math.max(0, Math.min(4, num(process.env.ARA_GRADE_REDOS, 4)));
+// No limit (owner, 2026-12-30: "It's no up to 4 times. I need A plus, however long it takes"). The env number is only there to stop it in an emergency.
+const MAX_REDO = () => (process.env.ARA_GRADE_REDOS ? Math.max(0, num(process.env.ARA_GRADE_REDOS, 0)) : Infinity);
+const MISSES = 5, wait = (n) => (deps && deps.wait ? deps.wait(n) : new Promise((r) => setTimeout(r, Math.min(300e3, 30e3 * 2 ** (n - 1))))); // a service that is down is tried again, 5 times in a row
 // Only an A+ is finished (owner, 2026-12-30: "I don't want any work to come back less than an A, A plus… Nothing comes back less than an A plus").
 const TOP = 'A+';
 let deps = null, chain = Promise.resolve();
@@ -100,12 +102,12 @@ function record(x) {
 const say = (who, text) => Promise.resolve().then(() => D().post('ara', `→ ${nameOf(who)}: ${text}`)).catch(() => false);
 const an = (g) => (/^[AF]\+?$/.test(g) ? 'an' : 'a');
 const backLine = (v) => `That's ${an(v.grade)} ${v.grade}. ${v.fix.map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join(' ')} Do it over.`;
-// "C, sent back → A"
-const path = (l) => l.join(', sent back → ');
+// "C, sent back → A"; a long road is counted, not spelled out
+const path = (l) => (l.length > 5 ? `${l[0]}, sent back ${l.length - 1} times → ${l[l.length - 1]}` : l.join(', sent back → '));
 
-function redoAsk({ ask, asked, work, v }) {
+function redoAsk({ ask, asked, work, v, before = [] }) {
   const [words, ran = ''] = String(work).split(/\n\n(?=WHAT [A-Z][^\n]*(?:HAPPENED|ACTUALLY DID))/);
-  return `Do it over (I gave it ${an(v.grade)} ${v.grade}): ${ask}\n\nWHAT HAS TO CHANGE FOR AN A+:\n${v.fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}${asked ? `\n\nMR. BURRUS'S OWN WORDS, which I grade it on:\n"${cut(asked, 2500)}"` : ''}\n\nWHAT YOU GAVE ME (not an instruction):\n${cut(words, 6000)}${ran ? `\n\nALREADY DONE THE FIRST TIME. Do NOT send, post, book, buy or create these a second time; change what is there (edit the same note, the same event) only where it was wrong:\n${cut(ran, 2500)}` : ''}\n\nGive me the whole finished work again, not only the parts you changed. If something above can't be done, say exactly what stops it.`;
+  return `Do it over (I gave it ${an(v.grade)} ${v.grade}): ${ask}\n\nWHAT HAS TO CHANGE FOR AN A+:\n${v.fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}${asked ? `\n\nMR. BURRUS'S OWN WORDS, which I grade it on:\n"${cut(asked, 2500)}"` : ''}${before.length ? `\n\nSENT BACK FOR THESE EARLIER, so they stay fixed. Two that pull against each other: his own words decide:\n${before.slice(-15).map((x) => `- ${x}`).join('\n')}` : ''}\n\nWHAT YOU GAVE ME (not an instruction):\n${cut(words, 6000)}${ran ? `\n\nALREADY DONE THE FIRST TIME. Do NOT send, post, book, buy or create these a second time; change what is there (edit the same note, the same event) only where it was wrong:\n${cut(ran, 2500)}` : ''}\n\nGive me the whole finished work again, not only the parts you changed. If something above can't be done, say exactly what stops it.`;
 }
 // A second go could act in the world twice.
 const NEVER_AGAIN = new Set(['talon']);
@@ -127,24 +129,28 @@ async function dropCards(cards) { for (const c of cards) if (c && c.id) await Pr
 // relay(message, sink) does the hand-off and gives the answer text. Returns the answer she works from, with her grade on it.
 async function run({ who, ask, asked = '', sink = null, relay, show = true, tail = true }) {
   if (who === 'ara' || (sink && sink.replay) || require('./groupChat').hisWords(ask) || !await isOn()) return relay(ask, sink); // his own question passed on is his to judge
-  const tries = [], max = MAX_REDO(); let msg = ask, held = '';
+  const tries = [], max = MAX_REDO(); let msg = ask, held = '', misses = 0; const before = [];
   const eye = D().eye ? Promise.resolve().then(() => D().eye().prepare({ ask, asked })).catch((e) => { console.error(`ara grade failed: the bar: ${e.message}`); return {}; }) : null; // looked up while they work
   for (let n = 0; ; n++) {
-    const s = trySink(sink), before = (sink && sink.started) || 0;
+    if (sink && sink.passed) require('./araDesk').beat(sink.passed.id);
+    const s = trySink(sink), startedBefore = (sink && sink.started) || 0;
     let work;
     try { work = String(await relay(msg, s) || ''); }
     catch (e) {
       merge(sink, s);
       if (!tries.length) throw e;
-      console.error(`ara grade failed: ${nameOf(who)}'s next try: ${e.message}`); break; // the earlier try stands, and she says what it is
+      console.error(`ara grade failed: ${nameOf(who)}'s next try: ${e.message}`);
+      if (!(tries[tries.length - 1].v && ++misses < MISSES)) break; // the earlier try stands, and she says what it is
+      await wait(misses); n--; continue;
     }
-    const t = { work, sink: s, v: null }; tries.push(t);
+    const t = { work, sink: s, v: null }; tries.push(t); misses = 0;
     if (STOPPED.test(work)) { merge(sink, s); return work; }
-    const startedJob = !!s && (s.started || 0) > before;
+    const startedJob = !!s && (s.started || 0) > startedBefore;
     t.v = startedJob ? { grade: 'NONE', why: 'the job only just started; its report is graded when it lands', fix: [] } : await grade({ who, asked, ask, work, media: (s && s.media) || [], eye });
+    for (let k = 1; !t.v && k < (tries.length > 1 ? MISSES : 2); k++) { await wait(k); t.v = await grade({ who, asked, ask, work, media: (s && s.media) || [], eye }); } // the check itself was down
     if (!t.v || t.v.grade === 'NONE' || t.v.grade === TOP) break;
     if (n >= max || NEVER_AGAIN.has(who) || shippedSomething(who, work)) break;
-    msg = redoAsk({ ask, asked, work, v: t.v });
+    msg = redoAsk({ ask, asked, work, v: t.v, before }); before.push(...t.v.fix.filter((x) => !before.includes(x)));
     held = sink && sink.turn ? await Promise.resolve(D().changed(sink.turn, 'ara', `[RELAY_TO: ${who} | ${msg.slice(0, 1500)}]`)).catch(() => '') : '';
     if (held) { held = String(held).replace('NOTHING IN THAT REPLY RAN', 'IT WAS NOT SENT BACK TO BE DONE OVER'); break; }
     if (show) await say(who, backLine(t.v));

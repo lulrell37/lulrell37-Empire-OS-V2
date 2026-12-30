@@ -7,7 +7,7 @@ let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, 
 const deps = {
   store: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } }, on: async () => on,
   ask: async (s, u) => { asks.push(u); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); },
-  post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null,
+  post: async (from, t) => { posts.push([from, t]); }, wait: async () => {}, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null,
 };
 const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
 process.env.ARA_GRADE_REDOS = '2';
@@ -53,7 +53,7 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     let s = fresh([]); on = false; await go(s, async () => 'x'); s = fresh([]); await go(s, async () => 'x', { ask: 'Mr. Burrus asks you: what do you think?' }); s = fresh([]); s.replay = true; await go(s, async () => 'x'); assert.equal(asks.length, 0); ok('left alone when it should be');
   }
   { // the second try dies: the first stands; the first dying is still an error
-    let s = fresh([C]), i = 0; const out = await go(s, async () => { if (++i === 2) throw new Error('model down'); return 'five'; }); assert.ok(out.startsWith('five') && /NOT an A\+/.test(out));
+    let s = fresh([C]), i = 0; const out = await go(s, async () => { if (++i >= 2) throw new Error('model down'); return 'five'; }); assert.ok(out.startsWith('five') && /NOT an A\+/.test(out));
     s = fresh([]); await assert.rejects(go(s, async () => { throw new Error('boom'); }), /boom/); ok('a failed redo never loses the work');
   }
   { // J.A.R.V.I.S.'s jobs: graded on the report before he gets it
@@ -84,9 +84,12 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     let s = fresh([A]), whose = ''; G._set({ ...deps, rules: async (w) => { whose = w; return '- [scribe] Nothing soft or generic.'; } }); await go(s, async () => 'seven');
     assert.ok(/HIS STANDING RULES[^]*Nothing soft or generic/.test(asks[0])); assert.ok(whose);
     s = fresh([A]); G._set({ ...deps, rules: async () => { throw new Error('db'); } }); assert.ok((await go(s, async () => 'seven')).startsWith('seven')); assert.ok(!/HIS STANDING RULES \(/.test(asks[0])); ok('grades on his own rules'); }
-  { // an A is not an A+: done over; 4 redos unless told otherwise; an honest no is finished
+  { // an A is not an A+: done over until it is one, no limit; an honest no is finished
     let s = fresh([{ grade: 'A', why: 'one gap', fix: ['Add the price'] }, A]), i = 0; await go(s, async () => `t${++i}`); assert.equal(i, 2); assert.deepEqual(JSON.parse(store.ara_grades)[0].grades, ['A', 'A+']);
-    delete process.env.ARA_GRADE_REDOS; s = fresh([C, C, C, C, C, C]); i = 0; const out = await go(s, async () => `t${++i}`); assert.equal(i, 5); assert.ok(/does not get it as his answer[\s\S]*ONE plain line/.test(out)); ok('only an A+ is finished'); }
+    delete process.env.ARA_GRADE_REDOS; s = fresh([...Array(80).fill(0).map((_, k) => ({ ...C, fix: [`fault ${k}`] })), A]); i = 0; const said = []; const out = await go(s, async (m) => { said.push(m); return `t${++i}`; }); assert.equal(i, 81); assert.ok(out.startsWith('t81') && /finished work/.test(out)); assert.ok(/sent back \d+ times → A\+/.test(s.notes[0])); assert.ok(/EARLIER, so they stay fixed[\s\S]*fault 1\n/.test(said[3]));
+    // a service that is down is tried again; down for good ends it with the truth
+    const waits = []; s = fresh([C, A]); G._set({ ...deps, wait: async (k) => { waits.push(k); } }); i = 0; assert.ok((await go(s, async () => { if ([2, 3].includes(++i)) throw new Error('down'); return `t${i}`; })).startsWith('t4')); assert.deepEqual(waits, [1, 2]);
+    s = fresh([C]); G._set({ ...deps, wait: async () => {} }); i = 0; const o3 = await go(s, async () => { if (++i > 1) throw new Error('down'); return 't1'; }); assert.equal(i, 6); assert.ok(/does not get it as his answer[\s\S]*ONE plain line/.test(o3)); ok('only an A+ is finished'); }
   { // the page a number came from is opened and shown to her
     const E = require('../gradeEyes'), P = require('../pageText'), got = []; E._set({ file: async () => ({ name: 'Pairs', mimeType: 'text/plain' }), text: async () => 'USDJPY: Bollinger. Source: https://ex.com/a.', page: async (u) => { got.push(u); if (/bad/.test(u)) throw new Error('it answered 403'); return 'Bollinger lost on every pair.'; } });
     const o = await E.open({ work: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUv/edit and [x](https://ex.com/bad)' }); assert.deepEqual(got.sort(), ['https://ex.com/a', 'https://ex.com/bad']); assert.ok(/WEB PAGE https:\/\/ex.com\/a, OPENED:\nBollinger lost/.test(o.text)); assert.deepEqual(o.unopened, ['the page https://ex.com/bad']);

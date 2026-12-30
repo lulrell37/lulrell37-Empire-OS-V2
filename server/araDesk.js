@@ -48,7 +48,7 @@ const STALE_MS = 30 * 60e3;
 function current(now = Date.now()) {
   let best = null;
   for (const [id, t] of turns) {
-    if (now - t.startedAt > STALE_MS) { turns.delete(id); continue; }
+    if (now - (t.beat || t.startedAt) > STALE_MS) { turns.delete(id); continue; }
     if (!best || t.startedAt < best.startedAt) best = t;
   }
   return best;
@@ -58,7 +58,9 @@ function short(t, n = 90) {
   return w.length > n ? `${w.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : w;
 }
 
-const others = (not) => [...turns.values()].filter((t) => t.id !== not && Date.now() - t.startedAt <= STALE_MS);
+const others = (not) => [...turns.values()].filter((t) => t.id !== not && Date.now() - (t.beat || t.startedAt) <= STALE_MS);
+// Still at it: work that is being done over until it's an A+ can run for hours and is never taken for a hung turn (araGrade.js).
+const beat = (id) => { const t = turns.get(id); if (t) t.beat = Date.now(); };
 
 // The block a turn carries while other things of hers are running.
 function frontDeskBlock(onJob, now = Date.now()) {
@@ -181,4 +183,4 @@ async function sheBuilds(asked) {
 // Her tag names → workers.tag with owner 'ara'.
 const NAMES = new Set(['ARA_JOB_START', 'ARA_JOB_STATUS', 'ARA_JOB_STOP', 'ARA_JOB_MESSAGE', 'ARA_JOB_SHIP']);
 
-module.exports = { held, LIGHT, did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };
+module.exports = { beat, held, LIGHT, did, knows, STALE_MS, enabled, begin, end, current, frontDeskBlock, converse, needsDoing, DOING, onIt, note, takeNotes, recover, KEY, _saved: () => chain, sheBuilds, short, NAMES, _reset: () => { turns.clear(); recent.length = 0; }, _setDeps: (d) => { deps = d; } };

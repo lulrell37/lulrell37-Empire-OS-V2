@@ -19,9 +19,9 @@ const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map
   assert.deepStrictEqual([r.redo, r.line], ['', 'I checked it myself: A+.']);
   // built is not works
   answer = ok({ grade: 'A+', not_seen: ['the map on a phone'] }); r = await C.check(w()); assert.match(r.line, /nobody has seen it work yet: the map on a phone\./); assert.strictEqual(r.redo, '');
-  // under an A+ goes back, an A too; the third time he hears what is still wrong
+  // under an A+ goes back, an A too; and again, with no limit (owner, 2026-12-30)
   answer = ok({ grade: 'A', fix: ['Make it turn.'] }); r = await C.check(w()); assert.match(r.redo, /is A, not an A\+ yet.*1\) Make it turn\./);
-  r = await C.check(w({ checks: ['B', 'A'] })); assert.strictEqual(r.redo, ''); assert.match(r.line, /B, sent back → A, sent back → A\. Still not right: Make it turn\./);
+  assert.ok((await C.check(w({ checks: Array(30).fill('A') }))).redo); process.env.JARVIS_CHECK_REDOS = '2'; r = await C.check(w({ checks: ['B', 'A'] })); delete process.env.JARVIS_CHECK_REDOS; assert.strictEqual(r.redo, ''); assert.match(r.line, /B, sent back → A, sent back → A\. Still not right: Make it turn\./);
   for (const x of [w({ kind: 'browse' }), w({ shipped: 1 })]) assert.strictEqual((await C.check(x)).redo, ''); assert.strictEqual((await C.check(w(), { mayRedo: false })).redo, '');
   for (const x of [w({ purpose: 'review' }), w({ status: 'needs_you' })]) assert.strictEqual(await C.check(x), null);
   // never made up: model out, unreadable, or a low grade with no reason = "couldn't check", said out loud, nothing sent back
