@@ -499,10 +499,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (box != null) { key.run(); return; }
         if (again && words.busy()) return;
         int at = boxNumber;
-        words.run(() -> {
-            if (pen != null) pen.read();
-            if (write != null) write.read();
-        }, () -> {
+        words.run(() -> { if (write != null) write.read(); }, () -> {
             if (at != boxNumber) return;
             if (write != null) write.done();
             key.run();

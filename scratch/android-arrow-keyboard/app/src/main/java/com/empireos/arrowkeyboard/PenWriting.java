@@ -15,6 +15,8 @@ final class PenWriting {
     private final Supplier<Handwriting> ink;
     private Handwriting.Sheet sheet;
     private boolean ready, told;
+    /** From the first stroke of a word: strokes can reach the keyboard later than a key tapped after them, so the keys wait from here on. */
+    private boolean writing;
     /** Where his cursor was when he began this word. */
     private ArrowKeyboardService.Mark at;
     private String readyFor = "";
@@ -35,7 +37,8 @@ final class PenWriting {
         }
         Window w = k.getStylusHandwritingWindow();
         if (w == null) return false;
-        sheet = new Handwriting.Sheet(k, false, () -> at = k.mark(), this::read);
+        written(false);
+        sheet = new Handwriting.Sheet(k, false, this::begun, this::read);
         w.setContentView(sheet, new FrameLayout.LayoutParams(-1, -1));
         return true;
     }
@@ -47,11 +50,25 @@ final class PenWriting {
 
     void motion(MotionEvent e) { if (sheet != null) sheet.onTouchEvent(e); }
 
-    void read() {
-        if (sheet == null || sheet.empty()) return;
+    private void begun() {
+        at = k.mark();
+        if (writing) return;
+        writing = true;
+        k.words.begin();
+    }
+
+    private void written(boolean good) {
+        boolean was = writing;
+        writing = false;
+        if (was) k.words.end(good);
+    }
+
+    private void read() {
+        if (sheet == null) return;
+        if (sheet.empty()) { written(true); return; }           // only a palm: no word, nothing to wait for
         float line = Ui.px(k, 60);
         ArrowKeyboardService.Mark at = this.at;
-        k.words.begin();
+        writing = false;                        // the next stroke is the next word; this one ends when it is read
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
             boolean here = k.still(at), good = here && !all.isEmpty();
             if (good) k.put(Handwriting.joined(k.before(20), all.get(0)));

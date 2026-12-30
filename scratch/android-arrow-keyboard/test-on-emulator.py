@@ -765,9 +765,9 @@ def tools():
         f = field(); check('pen right on the text box: writes there', f['text'] == 'ok HI', f)
         sh('input stylus tap %d %d' % keys()['q']); time.sleep(1); f = field(); check('pen: still taps the keys after', f['text'] == 'ok HIq', f)
         sh(handwrite('MAN', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field(); check('pen: and writes again', f['text'] == 'ok HIq MAN', f)
-        show('multi', 'ok', 2); q, w = keys()['q'], keys()['w']; sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; input tap %d %d; input tap %d %d' % (q + w)); time.sleep(3); f = field()
+        show('multi', 'ok', 2); q, w = keys()['q'], keys()['w']; sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d; input tap %d %d' % (q + w)); time.sleep(3); f = field()
         check('pen: keys tapped right behind a word never get in front of it', f['text'] in ('ok HI', 'ok HIw', 'ok HIqw'), f)      # Android holds taps back while the pen writes
-        show('send'); x2, y2 = box(0); e = keys()[ENTER]; sh(handwrite('HI', x2 - 300, y2 - 40, 160, 180, 'stylus') + '; input tap %d %d' % e); time.sleep(3)
+        show('send'); x2, y2 = box(0); e = keys()[ENTER]; sh(handwrite('HI', x2 - 300, y2 - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d' % e); time.sleep(3)
         s = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip(); f = field(); check('pen: Enter right behind a word never sends without it', f['text'] == 'HI' and (f['sent'] == 0 or s.endswith('HI')), (f, s))
         n = f['sent']; tap(ENTER); f = field(); check('pen: and the next Enter sends', f['sent'] == n + 1, f)
         show('password', '', 0); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field()

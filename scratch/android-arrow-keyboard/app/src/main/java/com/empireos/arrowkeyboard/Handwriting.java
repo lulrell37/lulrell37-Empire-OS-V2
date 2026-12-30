@@ -172,7 +172,8 @@ final class Handwriting {
             if (stroke != null && a == MotionEvent.ACTION_CANCEL) {         // a palm, says Android: it was never writing
                 stroke = null;
                 path.set(before);
-                if (--strokes > 0) postDelayed(stopped, PAUSE_MS);
+                strokes--;
+                postDelayed(stopped, PAUSE_MS);
             }
             if (stroke != null && (a == MotionEvent.ACTION_UP
                     || a == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.getActionIndex()) == finger)) {
