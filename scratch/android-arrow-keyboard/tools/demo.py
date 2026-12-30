@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Records a short video of the tools on a running emulator that has passed test-on-emulator.py (keyboard on, languages downloaded).
+"""Records a short video of the tools on a running emulator, Android 14 or later, after `test-on-emulator.py <serial> setup`.
 
   python3 -I tools/demo.py emulator-5554 demo.mp4
 
-The AI part: `node tools/ai-forward.mjs &`, `adb -s emulator-5554 reverse tcp:8099 tcp:8099`, and the keyboard connected to it (the test script leaves it so).
+The AI part: `node tools/ai-forward.mjs &` first. Languages and the AI connection are seen to before the recording starts.
 """
 import os, runpy, subprocess, sys, time
 
@@ -12,6 +12,11 @@ SERIAL_, OUT = sys.argv[1:3]
 sys.argv = [SCRIPT, SERIAL_, 'none']
 globals().update({k: v for k, v in runpy.run_path(SCRIPT).items() if not k.startswith('__')})
 
+adb('reverse', 'tcp:8099', 'tcp:8099'); connect('any'); show('multi')
+for tool, ready, shut in (('Translate', 'Type here', 'Close translate'), ('Handwriting', 'Writing area', 'ABC')):
+    press(tool, 2); until(lambda: has(ready) or has('Download'))
+    if has('Download'): press('Download'); until(lambda: has(ready), 180)
+    press(shut)
 sh('settings put secure autofill_service com.empireos.arrowtest/.LoginService; am force-stop com.empireos.arrowtest; am force-stop com.google.android.apps.messaging')
 sh('am start -n %s/.SetupActivity' % PKG); front('SetupActivity'); click('^Type a few lines'); time.sleep(1.5)
 r = subprocess.Popen([ADB, '-s', SERIAL, 'shell', 'screenrecord --bit-rate 5000000 --size 720x1600 --time-limit 175 /sdcard/d.mp4'])
