@@ -9,7 +9,7 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 
 | Button | What it does | Where it runs |
 | --- | --- | --- |
-| ✦ AI (`AiPanel`, `Ai`) | Spelling and grammar, writing styles, shorter / longer / summarize, Write it for me. Works on the selection or the whole box; shows the result, changes nothing until Replace | His Empire OS server: `/ai/anthropic/v1/messages` (Haiku, his Claude subscription), then `/ai/xai` (Grok) when that is down. No server change. Needs the server key once (setup screen) |
+| ✦ AI (`AiPanel`, `Ai`) | Spelling and grammar, writing styles, shorter / longer / summarize, Write it for me. Works on the selection or the whole box; shows the result, changes nothing until Replace. If the phone turns meanwhile, tapping ✦ again brings it back (`Kept`) | His Empire OS server: `/ai/anthropic/v1/messages` (Haiku, his Claude subscription), then `/ai/xai` (Grok) when that is down. No server change. Needs the server key once (setup screen) |
 | Emoji (`EmojiPanel`, `Emojis`) | Every emoji the phone can draw, last used, search, hold for skin tones | On the phone (`assets/emoji.txt`, made by `tools/make-emoji.py`) |
 | Translate (`TranslateBar`, `Translate`) | Type or paste in the bar, the text box fills with the other language live; Enter ends a piece, then Backspace and the arrows work on the text box | On the phone, Google ML Kit; each language is one ~30 MB download he taps for |
 | Clipboard (`Clips`) | Last 40 copied texts and pictures, pin, delete, clear. Clips marked secret are never kept | On the phone, private storage |

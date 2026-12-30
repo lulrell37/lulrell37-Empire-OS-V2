@@ -75,7 +75,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** The phone turns: the keyboard is built anew. */
     @Override public void onConfigurationChanged(Configuration c) {
         if (tool == Tool.AI) closeTool();
-        if (kept != null) kept.turned(SystemClock.uptimeMillis());
+        if (kept != null) kept.turned(SystemClock.elapsedRealtime());
         super.onConfigurationChanged(c);
     }
 
@@ -214,7 +214,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         board.light(t);
         switch (t) {
             case AI:
-                if (was != null && was.opensAgain(app(), SystemClock.uptimeMillis())) aiPanel.again(was);
+                if (was != null && was.opensAgain(app(), SystemClock.elapsedRealtime())) aiPanel.again(was);
                 else board.setPanel(aiPanel.menu());
                 break;
             case EMOJI: board.setPanel(new EmojiPanel(this, look, prefs).view(board.keys.getWidth())); break;
@@ -262,7 +262,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (tool == null) return;
         if (tool == Tool.AI) {
             if (box != null) kept = box.length() == 0 ? null : new Kept(Ai.Job.COMPOSE, null, box.getText().toString(), true);
-            if (kept != null) kept.closed(app(), SystemClock.uptimeMillis());
+            if (kept != null) kept.closed(app(), SystemClock.elapsedRealtime());
         }
         tool = null;
         if (view != null) view.stopTimers();            // a key still held was for the tool, not for his text
@@ -351,10 +351,16 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     // ---- his text ----
 
+    /** Something goes into his text box now. */
+    private void typed() {
+        place.typed(SystemClock.uptimeMillis());
+        if (tool == null) kept = null;              // he went on without it: a next message is not what the AI had open
+    }
+
     /** Types into his text box, whatever box of the keyboard's own is open. */
     void put(String text) {
         InputConnection ic = getCurrentInputConnection();
-        place.typed(SystemClock.uptimeMillis());
+        typed();
         if (ic != null) ic.commitText(text, 1);
         updateCaps();
     }
@@ -381,7 +387,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null) return false;
         if (!old.isEmpty() && !before(old.length()).equals(old)) return false;
         int same = same(old, next);
-        place.typed(SystemClock.uptimeMillis());
+        typed();
         ic.beginBatchEdit();
         if (old.length() > same) ic.deleteSurroundingText(old.length() - same, 0);
         if (next.length() > same) ic.commitText(next.substring(same), 1);
@@ -563,7 +569,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
-        place.typed(SystemClock.uptimeMillis());
+        typed();
         ic.commitText(text, 1);
         updateCaps();
     }
@@ -690,7 +696,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
-        place.typed(SystemClock.uptimeMillis());
+        typed();
         int action = Field.enterAction(info.imeOptions);
         boolean newLine = (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         if (!newLine && info.actionLabel != null && info.actionId != 0) ic.performEditorAction(info.actionId);

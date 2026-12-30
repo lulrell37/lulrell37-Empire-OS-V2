@@ -451,13 +451,13 @@ public class KeyboardTest {
             Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
             k.closed("chat", 1000);
             k.turned(1000 + order * 800);
-            k.turned(60000);                                        // turned back
-            assertTrue(k.opensAgain("chat", 61000));
-            assertFalse("another app", k.opensAgain("bank", 61000));
-            assertFalse(k.opensAgain(null, 61000));
-            assertFalse("long ago", k.opensAgain("chat", 500000));
-            k.closed("chat", 61000);
-            assertFalse("closed again, no turn", k.opensAgain("chat", 61500));
+            k.turned(30000);                                        // turned back
+            assertTrue(k.opensAgain("chat", 31000));
+            assertFalse("another app", k.opensAgain("bank", 31000));
+            assertFalse(k.opensAgain(null, 31000));
+            assertFalse("long ago", k.opensAgain("chat", 62000));
+            k.closed("chat", 31000);
+            assertFalse("closed again, no turn", k.opensAgain("chat", 31500));
         }
         Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
         k.turned(1000);                                             // never closed

@@ -2,11 +2,11 @@ package com.empireos.arrowkeyboard;
 
 /**
  * What the AI tools had open: a request being typed, or one sent off and what came back. Turning the phone builds the keyboard
- * anew; this is how AI opens again where he was. Any other way of closing it is his, and starts over.
+ * anew; this is how AI opens again where he was, for a minute. Closed by him, or once he types on in his own text, it starts over.
  */
 final class Kept {
     /** The turn and the closing are one event; Android tells them in either order. */
-    private static final long TOGETHER = 3000, LASTS = 2 * 60 * 1000;
+    private static final long TOGETHER = 3000, LASTS = 60 * 1000;
 
     final Ai.Job job;
     final AiPanel.Source source;

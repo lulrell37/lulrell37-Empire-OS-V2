@@ -504,6 +504,8 @@ def turned_ai():
     press('Try again', 2); check('AI, turned before the answer: Try again', until(lambda: has('Replace')))
     press('ABC') if has('ABC') else press('AI writing tools'); check('AI: closed by him', 'q' in keys())
     turn(1); press('AI writing tools'); check('AI: what he closed himself stays closed when the phone turns', has('Casual') and not has('Replace'), list(views())); press('ABC')
+    press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(0); tap('q'); press('AI writing tools')
+    check('AI, phone turned, and he typed on: starts over', has('Casual') and not has('Replace'), list(views())); press('ABC')
     show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace'))
     show('multi', 'you', 3); press('AI writing tools'); check('AI: another box, no turn: starts over', has('Casual') and not has('Replace'), list(views())); turn(0)
 
