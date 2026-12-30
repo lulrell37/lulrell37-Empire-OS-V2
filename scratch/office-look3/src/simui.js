@@ -110,7 +110,7 @@ export class SimUI {
   }
   member(id) { const s = this.sim, me = s.me, p = s.person(id), st = STAGES.find((x) => x.id === p.stage), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null, made = this.made && this.made(id), at = this.whereIs ? this.whereIs(id) : '';
     return `<div class="mem"><span class="por">${pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`}</span><div class="nm"><b>${esc(p.name)}</b><small>${esc(st ? st.label : '')}, ${s.years(id)}${id !== me && s.relation(id, me) ? ' · your ' + esc(s.relation(id, me)) : ''}</small>${at ? `<small class="at">📍 ${esc(at)}</small>` : ''}</div>` +
-      (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + (made ? `<button class="a" data-do="more" data-v="${esc(id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${this.more === id}">⋯</button>` : '') + '</div>' +
+      (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + (s.guest || !this.giveMoney || ['baby', 'toddler'].includes(p.stage) ? '' : `<button class="a" data-do="give" data-v="${esc(id)}" aria-label="Give ${esc(p.name)} money">💵</button>`) + (made ? `<button class="a" data-do="more" data-v="${esc(id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${this.more === id}">⋯</button>` : '') + '</div>' +
       (made && this.more === id ? `<div class="acts sub"><button class="a" data-do="edit" data-v="${esc(id)}">✏️ Edit</button>${id === me ? '' : `<button class="a" data-do="near" data-v="${esc(id)}">📍 Next to me</button>`}${id !== me && this.placed(id) ? `<button class="a" data-do="away" data-v="${esc(id)}">Send home</button>` : ''}<button class="a" data-do="copy" data-v="${esc(id)}">Copy</button><button class="a" data-do="del" data-v="${esc(id)}">🗑 Delete</button></div>` : ''); }
   // somewhere to live: every house for sale, by area, what it costs and what they can afford
   homePick(h) {
@@ -314,6 +314,7 @@ export class SimUI {
       case 'more': this.more = this.more === v ? null : v; return this.draw();
       case 'edit': return this.edit(v);
       case 'crewback': if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Lose your changes?'; return; } this.crewBack(v); return this.draw();
+      case 'give': this.close(); return this.giveMoney && this.giveMoney(v);
       case 'near': return this.say({ text: this.near(v) });
       case 'away': return this.say({ text: this.away(v) });
       case 'copy': { const h = (s.person(v) || {}).home; return this.copy(v, (p) => { s.join(h, p); this.show('house'); }); }

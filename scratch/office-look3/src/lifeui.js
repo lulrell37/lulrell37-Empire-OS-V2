@@ -736,12 +736,16 @@ export class LifeUI {
     const s = this.bank && this.bank(); if (!s) { scr.innerHTML = this.head('Money') + '<div class="note">One moment.</div>'; this.wire(scr); return; }
     const log = s.s.log.filter((l) => /\$/.test(l.text) && (!l.who || l.who === s.me)).slice(-30).reverse();
     const nums = s.guest ? `<div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>👛 Pocket</span><b>${money(s.pocket())}</b></div><div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>🏦 Bank</span><b>${money(s.bank())}</b></div>`
-      : `<div class="note"><b>${esc(s.name(s.me))}</b>'s money. Type any amount and press Save.</div><div class="fld">👛 Pocket<input id="mP" inputmode="decimal" value="${s.pocket()}"></div><div class="fld">🏦 Bank<input id="mB" inputmode="decimal" value="${s.bank()}"></div><button id="mS">Save</button>`;
-    scr.innerHTML = this.head('Money') + nums + `
+      : `<h4 style="margin:14px 0 4px;font-size:15px">${esc(s.name(s.me))}'s money</h4><div class="note">Type any amount and press Save.</div><div class="fld">👛 Pocket<input id="mP" inputmode="decimal" value="${s.pocket()}"></div><div class="fld">🏦 Bank<input id="mB" inputmode="decimal" value="${s.bank()}"></div><button id="mS">Save</button>`;
+    const all = s.giveTo(), pick = this.giveId; this.giveId = null; const sel = all.some((q) => q.id === pick) ? pick : s.me, box = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px';
+    const has = (id) => `👛 ${money(s.pocket(id))} · 🏦 ${money(s.bank(id))}`, give = all.length ? `<h4 style="margin:6px 0 4px;font-size:15px">🎁 Give money</h4><div class="fld">Who<select id="gW" style="${box}">${[...new Set(all.map((q) => q.house))].map((h) => `<optgroup label="${esc(h)}">${all.filter((q) => q.house === h).map((q) => `<option value="${esc(q.id)}"${q.id === sel ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</optgroup>`).join('')}</select></div><div class="note" id="gH">${has(sel)}</div><div class="fld">How much<input id="gA" inputmode="decimal" placeholder="10,000"></div><button id="gG">Give</button>` : '';
+    scr.innerHTML = this.head('Money') + give + nums + `
       <div class="note">Shops take your pocket cash first, then your bank card. Wages go to the bank.</div><div class="fld">Amount<input id="mA" inputmode="decimal" placeholder="100"></div>
       <div style="display:flex;gap:8px"><button id="mI" style="flex:1">Put in the bank</button><button id="mO" style="flex:1">Take out</button></div>
       <h4 style="margin:14px 0 4px;font-size:13px">Lately</h4>` + (log.map((l) => `<div class="li">${esc(l.text)}<small>${ago(l.t)}</small></div>`).join('') || '<div class="note">Nothing yet.</div>');
     this.wire(scr); const go = (d) => { const r = s.moveMoney(d, String(scr.querySelector('#mA').value).replace(/[$,]/g, '')); this.toast(r.text); if (r.ok) this.show('money'); };
+    const gG = scr.querySelector('#gG'); if (gG) { const w = scr.querySelector('#gW'), hs = scr.querySelector('#gH'); w.onchange = () => { hs.textContent = has(w.value); };
+      gG.onclick = () => { const r = s.giveMoney(w.value, scr.querySelector('#gA').value); this.toast(r.text); if (r.ok) { this.giveId = w.value; this.show('money'); } }; }
     const sv = scr.querySelector('#mS'); if (sv) sv.onclick = () => { const r = s.setPurse(scr.querySelector('#mP').value, scr.querySelector('#mB').value); this.toast(r.text); if (r.ok) this.show('money'); };
     scr.querySelector('#mI').onclick = () => go('in'); scr.querySelector('#mO').onclick = () => go('out');
   }
