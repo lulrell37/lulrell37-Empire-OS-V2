@@ -9,14 +9,14 @@
 // Under an A+ it goes back to the same job, branch and issue with what is wrong, as often as it takes (JARVIS_CHECK_REDOS sets a limit); then it reaches him with
 // what is still not right, never called finished work. Never sent back: a browse job (it could act on a site twice) and anything shipped.
 // The check itself failing = the report goes out and says it was not checked. Never a made-up grade.
-// JARVIS_CHECK=off, spoken switch jarvis_check. Failures log `jarvis check failed: why`. node server/scripts/test-lead-check.js
+// JARVIS_CHECK=off. Failures log `jarvis check failed: why`. node server/scripts/test-lead-check.js
 const enabled = () => process.env.JARVIS_CHECK !== 'off';
 // No limit (owner, 2026-12-30: "It's no up to 4 times. I need A plus, however long it takes"). The env number is only there to stop it in an emergency.
 const MAX_REDO = () => { const v = process.env.JARVIS_CHECK_REDOS, n = Number(v); return v && Number.isFinite(n) ? Math.max(0, n) : Infinity; };
 const DIFF_CHARS = 60000, FILE_CHARS = 9000;
 let deps = null;
 const D = () => deps || {
-  on: () => require('./switches').isOn('jarvis_check'), gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
+  gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
   look: (x) => require('./gradeEyes').open(x), sites: (w) => require('./sitePreview').linksFor(w), page: (u) => require('./openSite').open(`${u} | show`, 'jarvis'),
   see: (buf, ask, what) => require('./vision').lookAtImages([{ data: buf, mime: 'image/png' }], `This is ${what}, just changed for this order: ${String(ask).slice(0, 1200)}\nSay what is really on it, copy the text you can read, and list real faults only (wrong or missing against the order, broken layout, unreadable text, missing pictures). None = NO FAULTS. Never a grade.`),
   rules: () => require('./ownerProfile').profileBlock('jarvis'),
@@ -78,7 +78,7 @@ async function evidence(w) {
 
 // null = not checked. Else { grade, grades, line, note, redo }.
 async function check(w, { mayRedo = true } = {}) {
-  if (!enabled() || !w || w.purpose || w.status !== 'done' || await Promise.resolve(D().on()).catch(() => true) === false) return null;
+  if (!enabled() || !w || w.purpose || w.status !== 'done') return null;
   let v = null, seen = { text: '', unopened: [] };
   try {
     seen = await evidence(w);

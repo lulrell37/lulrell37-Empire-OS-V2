@@ -20,5 +20,7 @@ shared._setDeps({ ft: {}, runtime: {
   assert(/waiting on his Confirm tap on Telegram: Send the email to Bob/.test(r));
   assert(sentTg.some((m) => /Send the email to Bob\?/.test(m.t) && m.o.reply_markup), 'the Confirm card went to Telegram');
   assert(/No command tag/.test(await shared.runLive('ara', 'just talk', '')));
+  // his call with J.A.R.V.I.S. runs what he says too: the route took only A.R.A. (2026-12-30)
+  { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'routes', 'shared.js'), 'utf8'); assert(/\['ara', 'jarvis'\]\.includes\(persona\)\) return res\.status\(400\)/.test(src)); }
   console.log('live commands ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -3,14 +3,17 @@
 //
 //   8  ONE LIST   what he wants finished, by project, kept in app_settings.jarvis_lead: working on, next, on hold, waiting on him, built,
 //                 live. A job he orders that isn't on it is put on it by itself, so the list is never behind what is really going on.
-//   9  HIS ORDER  every item has a number that never changes and a place in line that does. [LEAD_ORDER: 3, 7, 6, 9] = those first, then
+//   9  HIS ORDER  every item has a number that never changes and a place in line that does. [WORK_ORDER: 3, 7, 6, 9] = those first, then
 //                 the rest as they were. Waiting jobs are started in that order (workers.pump reads `prio`).
 //   12 HOLD       the work is saved first (workers.hold), what is left is written down, and it is picked back up on the same branch.
-//   14 KEEPS GOING [LEAD_GO: all | 1-4]: when something finishes he starts the next one, and every half hour he looks in on everything.
+//   14 KEEPS GOING whatever he gives is worked on, right away, with no "go" and no switch ("He needs to work on whatever I give him",
+//                 2026-12-30). When something finishes the next one starts, and every half hour he looks in on everything.
+//   ONLY THIS     [WORK_ONLY: 4] = that and nothing else: the rest saves its work and waits until he says keep going ([WORK_GO]).
+//                 Something new he gives meanwhile is worked on too: it is his newest word. `only` = the numbers; null = everything.
 //
-// What it never does: push, ship or redeploy (that stays his own word), start anything he didn't put on the list, or start anything while
-// "auto builds" is switched off. "Built" and "live" are two different things here: live is read from GitHub, never assumed.
-// JARVIS_LEAD=off, spoken switch jarvis_lead. Failures log `jarvis lead failed: why`. node server/scripts/test-the-lead.js
+// What it never does: push, ship or redeploy (that stays his own word), or start anything he didn't give. "Built" and "live" are two
+// different things here: live is read from GitHub, never assumed.
+// JARVIS_LEAD=off. Failures log `jarvis lead failed: why`. node server/scripts/test-the-lead.js
 const KEY = 'jarvis_lead';
 const enabled = () => process.env.JARVIS_LEAD !== 'off';
 const KEEP_CLOSED_MS = 14 * 24 * 3600e3; // live and dropped ones leave the list after two weeks
@@ -19,9 +22,9 @@ const TELL_MS = 2 * 60 * 60e3; // still nothing by then: he hears about it, once
 
 let deps = null, chain = Promise.resolve();
 const D = () => deps || {
-  store: require('./syncStore'), W: require('./workers'), on: (k) => require('./switches').isOn(k),
+  store: require('./syncStore'), W: require('./workers'),
   own: (t) => require('./ownerWords').own(t), question: (t) => require('./ownerWords').onlyQuestion(t),
-  orders: (...a) => require('./intentJudge').orders(...a), atOnce: () => require('./workers').maxAtOnce() /* every place there is, no smaller limit (owner, 2026-12-30) */, now: () => Date.now(),
+  atOnce: () => require('./workers').maxAtOnce() /* every place there is, no smaller limit (owner, 2026-12-30) */, now: () => Date.now(),
   ask: (id, text) => require('./workerTools').sendToWorker(id, text),
 };
 
@@ -41,7 +44,7 @@ function change(fn) {
 }
 async function read() {
   const raw = await D().store.getSetting(KEY, '');
-  if (!raw) return { seq: 0, items: [], go: null };
+  if (!raw) return { seq: 0, items: [], only: null };
   const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (!st || !Array.isArray(st.items)) throw new Error('the saved list is damaged, so it was left alone');
   return st;
@@ -76,9 +79,10 @@ function numbers(arg) {
 
 // ---- what he reads --------------------------------------------------------------------------------------------------------------------
 const GROUPS = [['working', 'WORKING ON'], ['next', 'NEXT, in your order'], ['needs_you', 'WAITING ON YOU'], ['stuck', 'STOPPED, not moving'], ['hold', 'ON HOLD'], ['built', 'BUILT, NOT LIVE (say push)'], ['live', 'LIVE'], ['finished', 'FINISHED (nothing to push)']];
-function lineOf(i, jobs) {
+function lineOf(i, jobs, only) {
+  const rest = !!only && !only.includes(i.n);
   const j = jobs && jobs[i.jobs[i.jobs.length - 1]];
-  const far = i.status === 'working' && j ? (j.status === 'queued' ? ' (waiting for a free place)' : j.percent != null ? ` (${j.percent}%${j.current ? `, on: ${short(j.current, 60)}` : ''})` : '') : '';
+  const far = i.status === 'working' && j ? (j.status === 'queued' ? (rest ? ' (saved, waiting for you to say keep going)' : ' (waiting for a free place)') : j.percent != null ? ` (${j.percent}%${j.current ? `, on: ${short(j.current, 60)}` : ''})` : '') : '';
   const note = i.status === 'hold' ? (i.left ? ` — left to do: ${short(i.left)}` : i.note ? ` — ${short(i.note)}` : '') : i.status !== 'working' && i.note ? ` — ${short(i.note)}` : '';
   return `#${i.n} ${i.title}${far}${note}`;
 }
@@ -90,12 +94,15 @@ function render(st, jobs, { project = '', live = 5 } = {}) {
   const block = (list) => GROUPS.map(([k, head]) => {
     let l = list.filter((i) => i.status === k).sort(CLOSED.includes(k) ? (a, b) => (b.closedAt || 0) - (a.closedAt || 0) : byPos);
     if (CLOSED.includes(k)) l = l.slice(0, live);
-    return l.length ? `${head}:\n${l.map((i) => `- ${lineOf(i, jobs)}`).join('\n')}` : '';
+    return l.length ? `${head}:\n${l.map((i) => `- ${lineOf(i, jobs, st.only)}`).join('\n')}` : '';
   }).filter(Boolean).join('\n');
   const body = names.map((p) => { const b = block(items.filter((i) => i.project === p)); return b && (names.length > 1 || p) ? `${(p || 'Everything else').toUpperCase()}\n${b}` : b; }).filter(Boolean).join('\n\n');
   return `${body}\n\n${goLine(st)}`;
 }
-const goLine = (st) => (st.go ? `Working down the list by myself: ON (${st.go.nums ? `only ${st.go.nums.map((n) => `#${n}`).join(', ')}` : 'everything on it'}). Nothing is pushed without your word.` : 'Working down the list by myself: OFF. Each one starts when you say so.');
+const nums = (l) => l.map((n) => `#${n}`).join(', ');
+const goLine = (st) => `${!st.only ? 'I work on everything on this list, in this order.' : st.only.length ? `HE SAID TO WORK ON ${nums(st.only)} AND NOTHING ELSE. Everything else waits until he says keep going.` : 'He said stop: nothing new starts until he says keep going.'} Nothing is pushed without his word.`;
+// Something he gives or picks up himself is his newest word, so it joins the ones being worked on.
+const join = (st, n) => { if (st.only && !st.only.includes(n)) st.only.push(n); if (D().W.allow) D().W.allow(st.only); };
 
 async function jobsNow() { try { return await D().W.list() || {}; } catch (e) { console.error(`jarvis lead failed: reading the jobs: ${e.message}`); return {}; } }
 
@@ -136,6 +143,7 @@ async function started(w) {
     if (!i) i = put(st, { title: w.title, kind: w.kind, task: '' });
     Object.assign(i, { status: 'working', startedAt: D().now(), endedAt: null, note: '', left: '', asked: 0, told: 0, steps: '' });
     if (!i.jobs.includes(w.id)) i.jobs.push(w.id);
+    join(st, i.n);
     return { n: i.n, prio: i.pos };
   }).catch((e) => { console.error(`jarvis lead failed: putting #${w.id} on the list: ${e.message}`); return null; });
 }
@@ -144,6 +152,18 @@ async function landed(w) {
   await change((st) => { const i = st.items.find((x) => x.jobs.includes(w.id) && x.jobs[x.jobs.length - 1] === w.id); if (i && i.status !== 'dropped') settle(i, w, D().now()); })
     .catch((e) => console.error(`jarvis lead failed: #${w.id} ended: ${e.message}`));
   await work();
+  await onlyDone(w);
+}
+// What he named is finished: the rest stays put, and he hears once that it is waiting for him.
+async function onlyDone(w) {
+  const did = await change((st) => {
+    if (!st.only || !st.only.length || st.onlyTold) return null;
+    const its = st.items.filter((i) => st.only.includes(i.n));
+    if (its.some((i) => ['working', 'next'].includes(i.status))) return null;
+    if (!st.items.some((i) => ['working', 'next'].includes(i.status))) return null; // nothing is waiting
+    st.onlyTold = true; return its;
+  }).catch((e) => { console.error(`jarvis lead failed: what he named is through: ${e.message}`); return null; });
+  if (did) await D().W.tellFor(w, `I'm through with what you had me on: ${did.map((i) => `#${i.n} "${i.title}" (${{ built: 'built, not live', live: 'live', finished: 'finished', needs_you: 'needs you', stuck: 'stopped', hold: 'on hold' }[i.status] || i.status})`).join(', ')}. Everything else is waiting. Say keep going and I'm back on it.`).catch((e) => console.error(`jarvis lead failed: telling him the rest is waiting: ${e.message}`));
 }
 async function held(w) {
   if (!enabled() || !w || w.purpose || w.owner === 'ara') return;
@@ -156,19 +176,13 @@ async function held(w) {
 let working = null;
 function work() { if (!working) working = workNow().catch((e) => { console.error(`jarvis lead failed: starting the next one: ${e.message}`); return { started: [] }; }).finally(() => { working = null; }); return working; }
 async function workNow() {
-  if (!enabled() || !await D().on('jarvis_lead')) return { started: [], why: 'off' };
+  if (!enabled()) return { started: [], why: 'off' };
   const out = [];
   for (let k = 0; k < 20; k++) {
-    const st = await read();
-    if (!st.go) return { started: out, why: 'not told to' };
-    if (!await D().on('auto_builds')) return { started: out, why: 'builds are on hold' };
-    if (st.items.filter((i) => i.status === 'working').length >= D().atOnce()) return { started: out, why: 'full' };
-    const next = st.items.filter((i) => i.status === 'next' && (!st.go.nums || st.go.nums.includes(i.n))).sort(byPos)[0];
-    if (!next) {
-      // His numbers are all through: he asked for those, so it stops there by itself.
-      if (st.go.nums && !st.items.some((i) => st.go.nums.includes(i.n) && ['working', 'next'].includes(i.status))) await change((s) => { s.go = null; });
-      return { started: out, why: 'nothing next' };
-    }
+    const st = await read(), mine = (i) => !st.only || st.only.includes(i.n);
+    if (st.items.filter((i) => i.status === 'working' && mine(i)).length >= D().atOnce()) return { started: out, why: 'every worker is busy' };
+    const next = st.items.filter((i) => i.status === 'next' && mine(i)).sort(byPos)[0];
+    if (!next) return { started: out, why: 'nothing is waiting to start' };
     const r = await begin(next.n);
     if (r.ok) out.push(next.n);
   }
@@ -215,32 +229,40 @@ async function tick() {
 }
 
 // ---- tags ----------------------------------------------------------------------------------------------------------------------------------
-const NAMES = new Set(['LEAD_LIST', 'LEAD_ADD', 'LEAD_ORDER', 'LEAD_GO', 'LEAD_HOLD', 'LEAD_RESUME', 'LEAD_DONE', 'LEAD_DROP']);
+const NAMES = new Set(['WORK_LIST', 'WORK_ADD', 'WORK_LATER', 'WORK_ONLY', 'WORK_ORDER', 'WORK_GO', 'WORK_HOLD', 'WORK_RESUME', 'WORK_DONE', 'WORK_DROP']);
 const shown = async (project = '') => render(await sync(), await jobsNow(), { project });
 async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
   if (!enabled()) return `${name}: the list is switched off.`;
   arg = String(arg || '').trim();
-  if (name === 'LEAD_LIST') return `HIS LIST (the real one, read just now):\n${await shown(arg)}`;
+  if (name === 'WORK_LIST') return `HIS LIST (the real one, read just now):\n${await shown(arg)}`;
   if (!D().own(asked)) return `${name}: NOTHING changed — only his own message changes his list.`;
 
-  if (name === 'LEAD_ADD') {
+  const give = async (later) => { // project | kind | title | everything he asked for -> its number
     const p = arg.split('|').map((x) => x.trim());
     let kind = 'code'; if (/^(code|browse|research)$/i.test(p[1] || '')) kind = p.splice(1, 1)[0].toLowerCase();
-    if (p.length < 2 || !p[1]) return 'LEAD_ADD: nothing added. Use [LEAD_ADD: project | short title | everything he asked for].';
+    if (p.length < 2 || !p[1]) return null;
     const [project, title] = p, task = p.slice(2).join(' | ') || title;
     const said = await Promise.resolve().then(() => (D().words || D().W.hisWordsFor)(asked)).catch(() => D().own(asked));
-    const r = await change((st) => {
+    return change((st) => {
       const dup = st.items.find((i) => isOpen(i) && norm(i.title) === norm(title)); // only the very same title: two alike things are two things
-      if (dup) return { same: dup };
-      return { it: put(st, { project: short(project, 60), title: short(title, 80), kind, task, said, askedBy }), go: !!st.go && !st.go.nums };
+      const it = dup || put(st, { project: short(project, 60), title: short(title, 80), kind, task, said, askedBy, ...(later ? { status: 'hold', note: 'for later' } : {}) });
+      if (!later) join(st, it.n);
+      return { it: { ...it }, dup: !!dup };
     });
-    if (r.same) return `LEAD_ADD: already on the list as #${r.same.n} "${r.same.title}" (${r.same.status}). Not added twice.`;
-    if (r.go) await work();
-    return `LEAD_ADD: ✓ on the list as #${r.it.n} "${r.it.title}". ${r.go ? 'I am working down the list, so it starts in its turn.' : 'It has NOT started: it starts when he says go on it.'}`;
+  };
+  const how = (n, st, r) => { const i = st.items.find((x) => x.n === n); return i.status === 'working' ? 'he is on it now' : i.status === 'next' ? `it starts by itself as soon as a worker is free (${r.why})` : `it did NOT start: ${i.note || i.status}`; };
+  if (name === 'WORK_ADD' || name === 'WORK_LATER') {
+    const later = name === 'WORK_LATER', g = await give(later);
+    if (!g) return `${name}: nothing added. Use [${name}: project | short title | everything he asked for].`;
+    if (later) return g.dup ? `WORK_LATER: already on the list as #${g.it.n} "${g.it.title}" (${g.it.status}). Nothing changed.` : `WORK_LATER: ✓ saved for later as #${g.it.n} "${g.it.title}". It has NOT started, because he said later.`;
+    if (g.dup && !['working', 'next'].includes(g.it.status)) await begin(g.it.n);
+    await D().W.setPrio({}); // one that was waiting behind "only this" goes too
+    const r = await work();
+    return `WORK_ADD: ✓ #${g.it.n} "${g.it.title}"${g.dup ? ' was already on the list' : ''}: ${how(g.it.n, await read(), r)}.`;
   }
-  if (name === 'LEAD_ORDER') {
+  if (name === 'WORK_ORDER') {
     const ns = numbers(arg);
-    if (!ns) return 'LEAD_ORDER: nothing moved. Give the numbers in his order: [LEAD_ORDER: 3, 7, 6, 9].';
+    if (!ns) return 'WORK_ORDER: nothing moved. Give the numbers in his order: [WORK_ORDER: 3, 7, 6, 9].';
     const r = await change((st) => {
       const missing = ns.filter((n) => !st.items.some((i) => i.n === n && isOpen(i)));
       if (missing.length) return { missing };
@@ -248,22 +270,30 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
       [...first, ...rest].forEach((i, k) => { i.pos = k + 1; });
       return { prio: Object.fromEntries(st.items.flatMap((i) => i.jobs.map((id) => [id, i.pos]))) };
     });
-    if (r.missing) return `LEAD_ORDER: nothing moved. ${r.missing.map((n) => `#${n}`).join(', ')} ${r.missing.length > 1 ? 'are' : 'is'} not open on the list. Ask him which one he means:\n${await shown()}`;
+    if (r.missing) return `WORK_ORDER: nothing moved. ${r.missing.map((n) => `#${n}`).join(', ')} ${r.missing.length > 1 ? 'are' : 'is'} not open on the list. Ask him which one he means:\n${await shown()}`;
     await D().W.setPrio(r.prio);
-    return `LEAD_ORDER: ✓ ${ns.map((n) => `#${n}`).join(', ')} first, then the rest as they were. What is already running keeps running; the line follows this order.\n${await shown()}`;
+    return `WORK_ORDER: ✓ ${ns.map((n) => `#${n}`).join(', ')} first, then the rest as they were. What is already running keeps running; the line follows this order.\n${await shown()}`;
   }
-  if (name === 'LEAD_GO') {
-    if (/^(off|stop|pause|no)$/i.test(arg)) { await change((st) => { st.go = null; }); return 'LEAD_GO: ✓ off. What is running finishes; nothing new starts by itself.'; }
-    const all = !arg || /^(all|everything|the list|on)$/i.test(arg), ns = all ? null : numbers(arg);
-    if (!all && !ns) return 'LEAD_GO: nothing started. Use [LEAD_GO: all], [LEAD_GO: 1-4] or [LEAD_GO: off].';
-    if (!await D().orders('work the list', asked, 'start working on his list, on a named part of it, or keep going with it')) return 'LEAD_GO: NOT started, his message is not a go. Tell him what is next on the list and ask once.';
-    const st0 = await read(), gone = (ns || []).filter((n) => !st0.items.some((i) => i.n === n && isOpen(i)));
-    if (gone.length) return `LEAD_GO: nothing started. ${gone.map((n) => `#${n}`).join(', ')} ${gone.length > 1 ? 'are' : 'is'} not open on the list. Ask him which one he means.`;
-    await change((st) => { st.go = { nums: ns, at: D().now() }; });
-    if (!await D().on('jarvis_lead')) return 'LEAD_GO: saved, but working down the list is switched off (jarvis_lead), so nothing starts until he switches it on.';
-    if (!await D().on('auto_builds')) return 'LEAD_GO: NOTHING started. He put a hold on builds that start by themselves ("auto builds" is off). Tell him that hold is still on and ask if he wants it lifted; his yes is [SWITCH_ON: auto builds].';
+  // "Work on this and nothing else." By number, or something that isn't on the list yet. No judge in between: what he says happens.
+  const all = !arg || /^(all|everything|the list|on|keep going)$/i.test(arg);
+  if (name === 'WORK_ONLY' || (name === 'WORK_GO' && !all && !/^(off|stop|pause|no)$/i.test(arg))) {
+    let ns = numbers(arg);
+    if (!ns && arg.includes('|')) { const g = await give(false); ns = g && [g.it.n]; }
+    if (!ns) return `${name}: nothing changed. Use the numbers, [WORK_ONLY: 4], or for something new [WORK_ONLY: project | short title | everything he asked for].`;
+    const st0 = await read(), gone = ns.filter((n) => !st0.items.some((i) => i.n === n && isOpen(i)));
+    if (gone.length) return `${name}: nothing changed. ${nums(gone)} ${gone.length > 1 ? 'are' : 'is'} not open on the list. Ask him which one he means:\n${await shown()}`;
+    await change((st) => { st.only = ns; st.onlyTold = false; });
+    const p = await D().W.workOnly(ns);
+    for (const n of ns) if (['hold', 'stuck', 'needs_you'].includes(st0.items.find((i) => i.n === n).status)) await begin(n);
+    const r = await work(), st = await read();
+    return `${name}: ✓ only ${nums(ns)}, nothing else until he says keep going. ${ns.map((n) => `#${n} "${st.items.find((i) => i.n === n).title}": ${how(n, st, r)}`).join('; ')}.${p.saving.length ? ` Saving their work first, then they wait: ${p.saving.map((w) => `"${w.title}"`).join(', ')}.` : ''}${p.left.length ? ` Can't be saved halfway, so it finishes first: ${p.left.map((w) => `"${w.title}"`).join(', ')}.` : ''}`;
+  }
+  if (name === 'WORK_GO') {
+    if (!all) { const jobs = await jobsNow(), on = await change((st) => { st.onlyTold = false; st.only = st.items.filter((i) => i.status === 'working' && (jobs[i.jobs[i.jobs.length - 1]] || {}).status === 'running').map((i) => i.n); return st.only; }); await D().W.workOnly(on, { pause: false }); return 'WORK_GO: ✓ nothing new starts until he says keep going. What is running finishes.'; }
+    await change((st) => { st.only = null; st.onlyTold = false; });
+    await D().W.workOnly(null);
     const r = await work();
-    return `LEAD_GO: ✓ on, ${ns ? `for ${ns.map((n) => `#${n}`).join(', ')}` : 'for everything on the list'}, up to ${D().atOnce()} at a time. ${r.started.length ? `Started now: ${r.started.map((n) => `#${n}`).join(', ')}.` : `Nothing new started this second (${r.why}).`} Each next one starts when one finishes. Nothing is pushed: that stays his word.`;
+    return `WORK_GO: ✓ back on everything, all ${D().atOnce()} workers. ${r.started.length ? `Started now: ${nums(r.started)}.` : `Nothing new to start (${r.why}).`}\n${await shown()}`;
   }
 
   const ns = numbers(arg.split('|')[0]);
@@ -272,10 +302,10 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
   for (const n of ns) {
     const i = st.items.find((x) => x.n === n), id = i && i.jobs[i.jobs.length - 1];
     if (!i || i.status === 'dropped') { out.push(`#${n}: not on the list, nothing changed.`); continue; }
-    if (name === 'LEAD_HOLD') out.push(`#${n}: ${await holdOne(i, id)}`);
-    else if (name === 'LEAD_RESUME') { if (i.status === 'working') out.push(`#${n}: already under way.`); else if (['built', 'live', 'finished'].includes(i.status)) out.push(`#${n}: already finished, there is nothing to pick back up.`); else { const r = await begin(n); out.push(r.ok ? `#${n}: ✓ ${r.resumed ? 'picked back up where it was left' : 'started'}.` : r.text); } }
-    else if (name === 'LEAD_DONE') { if (i.status === 'working') out.push(`#${n}: its job is still running; stop or hold it first.`); else { await close(n, 'finished', 'you marked it finished'); out.push(`#${n}: ✓ marked finished.`); } }
-    else if (name === 'LEAD_DROP') { if (i.status === 'working' && id) out.push(`#${n}: its job is still running, so it stays on the list. Stop or hold it first.`); else { await close(n, 'dropped', ''); out.push(`#${n}: ✓ off the list.${i.branch ? ` Its unfinished work is kept on ${i.branch}.` : ''}`); } }
+    if (name === 'WORK_HOLD') out.push(`#${n}: ${await holdOne(i, id)}`);
+    else if (name === 'WORK_RESUME') { if (i.status === 'working') { await change((s) => join(s, n)); await D().W.setPrio({}); out.push(`#${n}: already under way.`); } else if (['built', 'live', 'finished'].includes(i.status)) out.push(`#${n}: already finished, there is nothing to pick back up.`); else { await change((s) => join(s, n)); const r = await begin(n); out.push(r.ok ? `#${n}: ✓ ${r.resumed ? 'picked back up where it was left' : 'started'}.` : r.text); } }
+    else if (name === 'WORK_DONE') { if (i.status === 'working') out.push(`#${n}: its job is still running; stop or hold it first.`); else { await close(n, 'finished', 'you marked it finished'); out.push(`#${n}: ✓ marked finished.`); } }
+    else if (name === 'WORK_DROP') { if (i.status === 'working' && id) out.push(`#${n}: its job is still running, so it stays on the list. Stop or hold it first.`); else { await close(n, 'dropped', ''); out.push(`#${n}: ✓ off the list.${i.branch ? ` Its unfinished work is kept on ${i.branch}.` : ''}`); } }
   }
   return `${name}:\n${out.join('\n')}`;
 }
@@ -293,14 +323,14 @@ async function block() {
   if (!enabled()) return '';
   try {
     const st = await read();
-    if (!st.items.some((i) => i.status !== 'dropped')) return '[HIS LIST (what he wants finished) is empty. When he names things he wants done, put them on it with [LEAD_ADD].]';
+    if (!st.items.some((i) => i.status !== 'dropped')) return '[HIS LIST (what he wants finished) is empty. Whatever he gives you to do, [WORK_ADD] puts it on and starts it.]';
     const t = render(st, await jobsNow(), { live: 3 });
-    return `[HIS LIST — what he wants finished, kept by J.A.R.V.I.S. This is the truth about what is being worked on, next, on hold and built; your memory is not. "Built" is not live, and "live" only means it shipped.\n${t.length > 5000 ? `${t.slice(0, 5000)}\n(more: [LEAD_LIST])` : t}]`;
-  } catch (e) { console.error(`jarvis lead failed: reading the list: ${e.message}`); return `[HIS LIST couldn't be read (${e.message}). Do not guess what is on it: say so and try [LEAD_LIST].]`; }
+    return `[HIS LIST — what he wants finished, kept by J.A.R.V.I.S. This is the truth about what is being worked on, next, on hold and built; your memory is not. "Built" is not live, and "live" only means it shipped.\n${t.length > 5000 ? `${t.slice(0, 5000)}\n(more: [WORK_LIST])` : t}]`;
+  } catch (e) { console.error(`jarvis lead failed: reading the list: ${e.message}`); return `[HIS LIST couldn't be read (${e.message}). Do not guess what is on it: say so and try [WORK_LIST].]`; }
 }
 const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he keeps it, runs the jobs, checks each one himself and brings back the result. Every item has a number that never changes.
-   [LEAD_LIST] or [LEAD_LIST: project] shows it. [LEAD_ADD: project | code|browse|research | short title | everything he asked for on it, in his words] puts something on it WITHOUT starting it (several things in one message = one tag each); a job started with a start tag goes on it by itself, so never do both. [LEAD_ORDER: 3, 7, 6, 9] = those first, then the rest. [LEAD_GO: all] or [LEAD_GO: 1-4] = work down it without him, the next one starting when one finishes; [LEAD_GO: off] stops that. [LEAD_HOLD: 4] ("drop 4 for now", "put 4 on hold") saves the work and what is left; [LEAD_RESUME: 4] picks it back up. [LEAD_DONE: 4], [LEAD_DROP: 4] (off the list for good).
-   "Finish 1 to 4, push, then keep going" = [LEAD_GO: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
+   [WORK_LIST] or [WORK_LIST: project] shows it. [WORK_ADD: project | code|browse|research | short title | everything he asked for on it, in his words] = he gave you something to do: it goes on the list AND starts, no "go" needed, never ask him for one (several things in one message = one tag each). An older hold on builds never stops something he gives you himself now: his newest word wins. A job started with a start tag goes on it by itself, so never do both. [WORK_LATER: same fields] only when he says it is for later: saved, not started. [WORK_ONLY: 4], or [WORK_ONLY: project | code|browse|research | short title | everything he asked for] when it isn't on the list yet = "work on this and nothing else", "just the map", "only do 1 to 4": it starts now, everything else saves its work and waits. [WORK_GO] = "keep going", "go back to the rest", "work on everything". [WORK_ORDER: 3, 7, 6, 9] = those first, then the rest. [WORK_GO: off] = he says start nothing new; what runs finishes. [WORK_HOLD: 4] ("drop 4 for now", "put 4 on hold") saves the work and what is left; [WORK_RESUME: 4] picks it back up. [WORK_DONE: 4], [WORK_DROP: 4] (off the list for good).
+   "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
 module.exports = { tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

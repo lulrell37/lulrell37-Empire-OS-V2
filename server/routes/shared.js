@@ -251,7 +251,7 @@ r.get('/grok-live', async (req, res) => {
 });
 r.post('/run', async (req, res) => {
   const { persona = 'ara', command, asked } = req.body || {};
-  if (persona !== 'ara') return res.status(400).json({ error: 'live commands are A.R.A.\'s' });
+  if (!['ara', 'jarvis'].includes(persona)) return res.status(400).json({ error: 'live commands are A.R.A.\'s and J.A.R.V.I.S.\'s' }); // his own calls were refused, so nothing he was told on one ever ran (2026-12-30)
   try { res.json({ result: await runLive(persona, command, asked) }); }
   catch (e) { console.error('shared failed: live command:', e.message); res.status(500).json({ error: e.message }); }
 });

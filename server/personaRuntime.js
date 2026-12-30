@@ -718,7 +718,7 @@ function stepFor(track, { name, arg }) {
     else if (LOOK_STEPS.has(name) || tools.READ_TAGS.has(name)) track.step(`Lookup: ${name}`.slice(0, 60), arg ? `${name} ${String(arg).slice(0, 60)}` : undefined);
   } catch { /* progress is never allowed to break a turn */ }
 }
-const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'LEAD_LIST', 'GRADES', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
+const REPLAY_SAFE = (name) => tools.READ_TAGS.has(name) || ['TOOLS', 'WEATHER', 'TRADE_SCAN', 'SEARCH_WEB', 'MEMORY_QUERY', 'READ_HUD', 'BUILD_STATUS', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WORK_LIST', 'GRADES', 'WORKER_USAGE', 'GROK_STATUS', 'VOICE_PROFILE', 'STYLE_HISTORY'].includes(name);
 // Start a build as J.A.R.V.I.S.'s own job, whoever wrote the tag. The gate reads Mr. Burrus's own words; nothing starts without them.
 async function buildAsJarvis(arg, { asked = '', depth = 0, sink = null, as = 'WORKER_START', askedBy = '' } = {}) {
   const W = require('./workers');
@@ -741,7 +741,7 @@ async function meanwhile(persona, sink) {
 
 // "If I said build it, why are you not building it?" is his order again (2026-12-29). Only for starting a build, which startGate still reads by meaning.
 const BUILD_STARTS = new Set(['WORKER_START', 'ARA_JOB_START', 'BUILD_REQUEST']);
-const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'PAPER_TEST_END', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN', 'LEAD_ADD', 'LEAD_ORDER', 'LEAD_GO', 'LEAD_HOLD', 'LEAD_RESUME', 'LEAD_DONE', 'LEAD_DROP']);
+const QUESTION_BLOCKS = new Set(['WORKER_START', 'WORKER_SHIP', 'WORKER_STOP', 'ARA_JOB_START', 'ARA_JOB_STOP', 'ARA_JOB_SHIP', 'BUILD_REQUEST', 'BUILD_MERGE', 'REDEPLOY', 'NEED_FEATURE', 'BROWSE', 'SWITCH_ON', 'SWITCH_OFF', 'STOP_JOBS', 'JOB_CANCEL', 'TRADE_ENTER', 'TRADE_CLOSE', 'MOVE_STOP', 'MOVE_TP', 'TRADE_ACCOUNT', 'PAPER_TEST_END', 'BLESSED_SHOP', 'SET_RULE', 'AUTO_SET', 'AUTO_CHANGE', 'AUTO_STOP', 'AUTO_RUN', 'WORK_ADD', 'WORK_LATER', 'WORK_ONLY', 'WORK_ORDER', 'WORK_GO', 'WORK_HOLD', 'WORK_RESUME', 'WORK_DONE', 'WORK_DROP']);
 async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sink = null, asked = '', chain = [], track = null, worker = false } = {}) {
   const autos = require('./autos'); asked = autos.hisOrder(asked); // one of his standing orders going off: its words are his
   // Run in parallel — "weather, my calendar and my email" is three lookups, and
@@ -2456,7 +2456,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? [...done.confirms, ...(done.asking || []).map((l) => `${l} (she held it herself to ask him first. It was never sent, so nothing failed and no service refused it)`)] : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),
-  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'LEAD_LIST', 'GRADES', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
+  }, (n) => tools.READ_TAGS.has(n) || ['JOBS', 'SWITCHES', 'WORKER_STATUS', 'ARA_JOB_STATUS', 'MEMORY_QUERY', 'SEARCH_WEB', 'OPEN_SITE', 'DOMAIN_LOOKUP', 'JOB_LESSONS', 'WORK_LIST', 'GRADES', 'WEATHER', 'READ_HUD', 'COURSE_STATUS', 'LESSON_SECTIONS', 'BOOK_IDEAS'].includes(n));
   let laneNotice = '';
   const ft = require('./followThrough');
   if (ft.enabled() && !inScene()) {

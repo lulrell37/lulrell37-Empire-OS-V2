@@ -6,7 +6,7 @@ const assert = require('assert');
 const C = require('../leadCheck');
 let seen = '', answer = '', boom = {}, pics = 0;
 const ok = (o) => JSON.stringify({ judged: ['x'], why: 'w', fix: [], not_seen: [], ...o });
-const set = () => C._set({ on: async () => true, repo: () => ({ owner: 'o', repo: 'r' }),
+const set = () => C._set({ repo: () => ({ owner: 'o', repo: 'r' }),
   gh: async (p) => { if (boom.gh) throw new Error('502'); assert.match(p, /compare\/main\.\.\.worker%2F1-map/); return { files: [{ filename: 'server/site-empire/index.html', status: 'modified', additions: 2, deletions: 1, patch: '+<div id="map">' }, { filename: 'big.js', additions: 9, deletions: 0 }] }; },
   look: async ({ work }) => ({ text: /pic\.png/.test(work) ? 'PICTURE "pic.png", LOOKED AT:\nNO FAULTS' : '', unopened: boom.file ? ['"clip.mp4"'] : [] }),
   sites: async () => [{ name: 'tarellbempire.com', url: 'https://x.replit.app/preview/empire/1/' }], page: async () => ({ text: 'OPENS: yes', media: [{ buffer: Buffer.from('x') }] }), see: async () => { pics++; return 'a map. NO FAULTS'; },

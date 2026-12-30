@@ -112,8 +112,10 @@ function d() {
 async function load() {
   if (list) return list;
   try { list = JSON.parse(await getSetting(KEY, '{}')) || {}; loadError = ''; } catch (e) { list = {}; loadError = e.message; }
+  only = await Promise.resolve().then(() => lead_().read()).then((s) => (s && s.only) || null).catch(() => null); // a restart never forgets "only this one"
   return list;
 }
+let only = null; // his list's numbers he said to work on and nothing else (theLead.js); null = everything
 let loadError = ''; // jobRecord: an unreadable list must never read as "nothing ran"
 let saving = Promise.resolve();
 function save() {
@@ -247,6 +249,21 @@ async function holdJob(id, at) {
   if (at) armHold(w); else pump();
   return true;
 }
+// "He works on that specifically, and then nothing else until I tell him to keep going" (owner, 2026-12-30). What is running and isn't
+// it saves its work and goes back in line, where it waits. Never held back: A.R.A.'s own jobs, and what a push of his needs.
+const may = (w) => !only || isAra(w) || ['rebase', 'integration'].includes(w.purpose) || (!!w.lead && only.includes(w.lead));
+function allow(nums) { only = nums || null; }
+async function workOnly(nums, { pause = true } = {}) {
+  await load(); allow(nums);
+  const saving = [], left = [];
+  if (only && pause) for (const w of running().filter((x) => !may(x) && !x.holdAsk)) {
+    if (w.kind === 'browse') { left.push(w); continue; } // can't be saved halfway: it finishes
+    saving.push(w);
+    if (w.kind === 'research') { update(w, { holdAsk: Date.now(), holdAuto: true }); const c = ctrls.get(w.id); if (c) c.abort(); } else await askHold(w, { auto: true });
+  }
+  pump();
+  return { saving, left };
+}
 // Next in line that may start: total under HARD_CAP (8), and browse only while no other browse runs.
 function pump() {
   if (!list) return;
@@ -255,12 +272,12 @@ function pump() {
     const browsing = run.filter((w) => w.kind === 'browse').length;
     if (run.length >= MAX()) {
       // Every place taken and one of his is waiting: the newest job J.A.R.V.I.S. started by himself is saved and makes room.
-      const his = queued().find((w) => !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+      const his = queued().find((w) => may(w) && !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
       const mineToo = his && !run.some((w) => w.holdAsk) && run.filter((w) => selfMade(w) && w.kind === 'code').sort((a, b) => b.startedAt - a.startedAt)[0];
       if (mineToo) askHold(mineToo, { auto: true }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
       return;
     }
-    const next = queued().find((w) => (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+    const next = queued().find((w) => may(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -2562,4 +2579,4 @@ async function kick() { await load(); boardKick(); }
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
