@@ -18,8 +18,8 @@ export class FightBody{
   // f = the fighter (combatSim), idle = {clip} something he is doing out of a fight ('sit' at a brazier, 'pick' something up)
   pose(f,dt,over=null){const m=this.model;if(!m)return false;if(m.cur){m.cur.stop();m.cur=null;m.curName=null;}if(m.upperA){m.upperA.stop();m.upperA=null;}this.t+=dt;const A=this.anims,C=n=>clipNamed(A,n);
     if(over){const c=C(over.clip);if(c)this.set(m,'a',c,over.loop?this.t%c.duration:Math.min(over.t||0,c.duration-.001),over.fade??.25);this.set(m,'u',null,0,.2);}
-    else if(f.m){const M=MOVES[f.m],[n,t]=clipAt(M,f.t/(M.hit?f.w.heft:1)),c=C(n);const fresh=this.last!==f.m+f.n0;if(c)this.set(m,'a',c,t,f.m==='hit'||f.m==='hithead'?.05:.11);this.set(m,'u',null,0,.1);
-      if(f.m==='drink'){}}
+    else if(f.m){const M=MOVES[f.m==='die'&&f.lay&&MOVES[f.lay]?f.lay:f.m],[n,t]=clipAt(M,f.t/(M.hit?f.w.heft:1)),c=C(n);const fresh=this.last!==f.m+f.n0;if(c)this.set(m,'a',c,t,f.m==='hit'||f.m==='hithead'?.05:.11);this.set(m,'u',null,0,.1);
+      if(f.m==='drink'){}}   // knocked out in one of the family's falls (f.lay): the clip under batPose's lying pose is that fall's own, not Death01, whose tilt came on top and put his chest and head in the ground
     // nothing near to be afraid of: he walks like anyone
     else if(this.easy){const v=f.walk||0,astern=v>=.25&&Math.abs(wrap(Math.atan2(f.vx,f.vz)-f.yaw))>2,n=v<.25?'Idle_Loop':astern?(v>2.6?'Jog_Bwd_Loop':'Walk_Bwd_Loop'):v>4.9?'Sprint_Loop':v>2.6?'Jog_Fwd_Loop':'Walk_Loop',c=C(n);if(v>.25)this.ph=((this.ph||0)+dt*cl(v/PACE[n.slice(0,4)],.5,1.7))%1e6;if(c)this.set(m,'a',c,(v>.25?this.ph:this.t)%c.duration,.2);this.set(m,'u',null,0,.2);}
     else{const v=f.walk||0,br=this.kind==='brawl'&&!f.guard,uT=c=>br?.60+.055*Math.sin(this.t*2.6):this.t%c.duration,husk=this.kind==='husk',guard=f.guard,up=C(guard?'Idle_Shield_Loop':this.kind==='brawl'?'PunchKick_Enter':husk?'Zombie_Idle_Loop':this.kind==='hexer'?'Spell_Simple_Idle_Loop':'Sword_Idle');

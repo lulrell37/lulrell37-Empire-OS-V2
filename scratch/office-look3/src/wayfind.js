@@ -4,10 +4,12 @@
 //   grid = {x0, z0, c, w, h, road: Uint8Array (1 = asphalt), walk: Uint8Array (1 = a person can stand there)}
 const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
 
+// open ground is only for the last steps between a road and a door (owner, 2026-12-30: "make the waypoints use actual roads"): at 4.2 a long way round by road lost to a cut across the grass
+const OFFROAD = 40;
 // how much each cell costs to cross: the middle of the road least, its edge more, off the road far more, a wall never
 export function costs(g) { if (g.cost) return g.cost; const k = new Float32Array(g.w * g.h); for (let j = 0; j < g.h; j++) costRow(g, k, j); return g.cost = k; }
 export function costRow(g, k, j) { const W = g.w;
-  for (let i = 0; i < W; i++) { const q = j * W + i; if (g.road[q]) { let e = 0; for (let r = 1; r <= 2; r++) for (const [a, b] of D8) { const x = i + a * r, z = j + b * r; if (x < 0 || z < 0 || x >= W || z >= g.h || !g.road[z * W + x]) e += 1 / r; } k[q] = 1 + e * .14; } else k[q] = g.walk[q] ? 4.2 : Infinity; } }
+  for (let i = 0; i < W; i++) { const q = j * W + i; if (g.road[q]) { let e = 0; for (let r = 1; r <= 2; r++) for (const [a, b] of D8) { const x = i + a * r, z = j + b * r; if (x < 0 || z < 0 || x >= W || z >= g.h || !g.road[z * W + x]) e += 1 / r; } k[q] = 1 + e * .14; } else k[q] = g.walk[q] ? OFFROAD : Infinity; } }
 export const cellAt = (g, x, z) => { const i = Math.floor((x - g.x0) / g.c), j = Math.floor((z - g.z0) / g.c); return i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i; };
 // the nearest cell he can be on, asphalt first when it is close
 export function snap(g, x, z, R = 30) { const k = costs(g), i0 = Math.max(0, Math.min(g.w - 1, Math.floor((x - g.x0) / g.c))), j0 = Math.max(0, Math.min(g.h - 1, Math.floor((z - g.z0) / g.c))); let best = -1, bd = 1e9;

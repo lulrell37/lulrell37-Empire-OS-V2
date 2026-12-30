@@ -1,4 +1,26 @@
+# WHERE IT STANDS (2026-12-28, evening) — read this first
+- **LIVE 20:30 UTC Dec 28: version 20261228200243, js 272e3f944cdf4bde** (lag + body sliders + lanyard/shoes; his yes to the full list). Old live copy: out/rollback/live228-build, its pieces are still in the release. Publishing needs `PUBLISH_TMP=<dir on /tmp>`: the workspace disk quota is full. Everything below marked waiting for his yes on these is done.
+- Now: Gotham fight pictures, then second car.
+**Lag work, on his words: "lower my thing to 30 meters, lower the traffic all around, only draw thing sin the area im in. cut the waste".** NOT live, NOT pushed. Needs the live-vs-new list and his yes before publishing.
+- Standing things stop at 30 m (`REACH`, src/reach.js; was 100). Kerbs / lane paint / park paving stop at 100 m. Moving traffic halved (`SPACING`, src/traffic.js); parked cars unchanged.
+- A next place: made ready from 300 m as before, nothing of it drawn till 120 m (`SEEN`, src/areas.js), then only roads and ground.
+- Waste: 69 cars had no `_tiny.glb` (14-55k triangles each when far): made with `node bake-tiny.mjs vehicles <ids>` (in assets/models/vehicles, not in git). Signals and lamps use their `_lod` up close (src/street.js). Empire Hills' fine grass is its own sheet, a plain one stands in past 500 m (src/hillGrass.js).
+- Eastside 492.6,-243.8 at ?q=low: live 1.07-1.37 M triangles, this build 0.49-0.63 M. His tablet can't be measured here; pixel cost (glass, shadows, glow, sharpness) is NOT looked at yet.
+- Build: `bash out/soft/mk.sh` = live build's files + this code + the 69 cars into dist/city. Live copy to go back to: out/rollback/live228-build (js 73e81eee9682e2dd).
+- **READY, waiting for his yes to the list:** dist/city, js d68f4bfaf1dc7dee. The missing road lines were a bug in reach.js (fixed); lamps were only late loading. test-drive-across ALL PASS on this build.
+- Checked: traffic-sim, go-round, garage-clear, tiles pass; test-street crashes at the same line on the live build.
+**Body sliders: DONE, in the same build, waiting for his yes** (dist/city js 272e3f944cdf4bde; lag update alone = out/rollback/lag-build). Tests: slider-zones / shape-kit fail only where live fails; stack passes; clothes numbers same as live. Suggestion only: smallest butt has a hard corner at the low end of Butt size (live too).
+Also waiting on him: lanyard / shoe fixes (cd5a51cf, in this build), push of the live code to main.
+
 # Next steps (Empire City). Keep this file true: change it whenever a step is finished or he gives a new order. Newest first.
+- **LIVE since 14:26 UTC, Dec 28:** a/8bf896af40ecc5c6.js, version 20261228140101 (page identical to the build, 60 random files checked on his server). Driving, inside the mod shops and the club were NOT tested in the game; he will say if something is wrong.
+- **After that, "continue with the rest of the stuff":** clothes on the very biggest custom bodies: repair is in `src/clothFit.js`, uncommitted, unpublished (`out/wearfit/NOTES.md`, last block). His word: "if it only tears on biggest leav it in", so the leftovers stay (he said "Thats fne"); seen with the game's own people code. Heels (22) and necklaces (52) seen on people; lanyard strap fixed (`src/wearExtra.js` `layBand`). Next: the new wardrobe. Needs a new list and a new yes before it goes out.
+
+## NOT LIVE YET, WAITING FOR HIS YES (saved 2026-12-28, evening; newest)
+- Built in dist/city: a/196086e70b9c10f1.js (live is a/272e3f944cdf4bde.js = cb7b9147). In it: 01fcaffe (under-the-butt slider all the way to no crease), ec851f8e (less drawing work), 562c62b9 (Gotham: knocked-out men lie on the ground).
+- Lag, measured here: glass was set up again about 26 times a picture (src/twoSides.js: 36 -> 8 in all), game side of drawing 15.4 -> 13.7 ms on the same page turn about; his and the crowd's shadow 551k -> 199k triangles on Eastside (crowd differs a little between runs). Tests: test-two-sides, test-hair-shadow, test-body-cull (city), test-sim-look pass. The hair itself is untouched (still ON HOLD), only its shadow drawing.
+- NOT known: what is slow on HIS tablet. Ask for Phone > Settings > "Test how smooth it runs" (game / sending / chip). smooth.js accepts 40 pictures a second while moving (MOVE_MS 25): aiming for 60 means a softer picture while moving, HIS choice.
+- passes.mjs: every pass, what is drawn, what is thrown away or worked out again (WHAT, HEAP, PROF, REDO, AB).
 
 ## BEFORE ANYTHING GOES OUT (saved 2026-12-28, 13:55 UTC; newest)
 - **New standing rule, top of AGENTS.md:** nobody changes what he did not say to change (suggestions only), and before EVERY push or publish: compare live code with new code, give him the list (asked / not asked / not sure), wait for his yes.

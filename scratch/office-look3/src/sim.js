@@ -166,6 +166,8 @@ export const CAREERS = {
 };
 export const SKILLS = ['logic', 'charisma', 'fitness', 'science', 'cooking', 'mechanical', 'street', 'painting', 'music', 'craft'];
 // ---- property for sale (Empire City dollars). Owned houses can be moved into; homes 'tarell' and 'dion' already exist.
+// an amount he typed: "$1,000" -> 1000, anything else -> NaN
+const typed = (v) => { const t = String(v == null ? '' : v).replace(/[$,\s]/g, ''); return /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : NaN; };
 export const START_MONEY = 20000;   // what a household he makes starts with
 export const PROPERTY = {
   // Eastside's rows with a sign in front (eastsidePlan.js): walk up to one, or buy it here by phone. Rented out, they pay by the day
@@ -380,6 +382,7 @@ export class Sim {
   }
   // Who he can play: everyone (owner, 2026-12-24: "every character should be playable"). inGame (cast.js) knows the ones with no record yet.
   canPlay(id) {
+    if (this.guest && id === 'tarell') return false;   // a visitor is never him (guest.js)
     if ((this.person(id) || {}).gone) return false;
     return !!(this.person(id) || this.inGame && this.inGame(id));
   }
@@ -465,6 +468,16 @@ export class Sim {
     const p = Math.max(0, Math.round(c[a] || 0)), out = -amount, fromP = Math.min(p, out), rest = out - fromP, fromB = Math.min(Math.max(0, Math.round(b[a] || 0)), rest);
     c[a] = Math.round((c[a] || 0) - fromP - (rest - fromB)); if (fromB) b[a] = Math.round(b[a] - fromB); }
   spend(who, amount) { if (this.cash(who) < amount) return false; this.pay(who, -amount); return true; }
+  // he gives whoever he is playing money by typing it in (owner, 2026-12-30: "i need to be able to give my charceter moeny"): the numbers become exactly these. Never for a visitor
+  setPurse(pocket, bank, who = this.me) { if (this.guest) return { ok: false, text: '' };
+    const p = typed(pocket), b = typed(bank);
+    if (!(p <= 1e12 && b <= 1e12)) return { ok: false, text: 'Enter numbers.' };
+    const a = this.acct(who); this.s.cash[a] = p; this.s.bank[a] = b; this.save(); return { ok: true, text: `💵 ${this.name(who)} has $${(p + b).toLocaleString()} now.` }; }
+  // give any of his characters money, whoever he is playing (owner, 2026-12-30: "give everyone a give money feature, all my characters not visitors"); into their bank, on top of what they have
+  giveTo() { return this.guest ? [] : this.households().flatMap((h) => h.members.filter((id) => !['baby', 'toddler'].includes(this.person(id).stage)).map((id) => ({ id, name: this.name(id), house: h.name }))); }
+  giveMoney(who, amount) { if (!this.giveTo().some((q) => q.id === who)) return { ok: false, text: '' };
+    const n = typed(amount); if (!(n > 0 && this.cash(who) + n <= 1e12)) return { ok: false, text: 'Enter an amount.' };
+    this.pay(who, n, 'bank'); const t = this.note(`🎁 ${this.name(who)} was given $${n.toLocaleString()}.`, who); this.save(); return { ok: true, text: t }; }
   // between the two: 'in' = pocket to bank, 'out' = bank to pocket
   moveMoney(dir, amount, who = this.me) { const a = this.acct(who), have = Math.max(0, dir === 'in' ? this.pocket(who) : this.bank(who)), n = amount === 'all' ? have : Math.round(Number(amount) || 0);
     if (n <= 0) return { ok: false, text: have ? 'Enter an amount.' : dir === 'in' ? 'Your pocket is empty.' : 'Nothing in the bank.' }; if (n > have) return { ok: false, text: `You have $${have.toLocaleString()} ${dir === 'in' ? 'on you' : 'in the bank'}.` };

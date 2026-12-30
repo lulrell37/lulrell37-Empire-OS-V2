@@ -3,7 +3,7 @@
 //   Blades   real blades round him wherever such ground shows, in every place that has it, swaying a little. No list of lawns: a small picture is taken
 //            straight down on the ground near him (what is grass, how high, what colour) and the blades stand where it says grass, so paths, beds, floors,
 //            parked cars and anything built later stay clear by themselves. The picture is retaken when he has walked a few metres; nothing per frame.
-import {CIRCLE} from './centre.js';import * as THREE from 'three';
+import {GROW as CIRCLE} from './centre.js';import * as THREE from 'three';
 const GL=`float tH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float tN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(tH(i),tH(i+vec2(1.,0.)),f.x),mix(tH(i+vec2(0.,1.)),tH(i+vec2(1.,1.)),f.x),f.y);}
 vec3 turf(vec3 c,vec2 p){float l=dot(c,vec3(.25,.6,.15)),n1=tN(p*.061),n2=tN(p*.37+9.),n3=tN(p*1.9+4.);c=mix(l*vec3(1.02,1.,.60),c,.55);

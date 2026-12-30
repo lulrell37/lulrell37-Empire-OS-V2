@@ -354,6 +354,8 @@ export const FRONTS_GLB={
  "bc_ball": {
   "url": "assets/models/fronts/bc_ball.glb",
   "lod": "assets/models/fronts/bc_ball_lod.glb",
+  "imp": "assets/models/fronts/bc_ball_tiny.glb",
+  "tiny": 1,
   "size": [
    0.21,
    0.21,
@@ -407,6 +409,8 @@ export const FRONTS_GLB={
  "bc_board": {
   "url": "assets/models/fronts/bc_board.glb",
   "lod": "assets/models/fronts/bc_board_lod.glb",
+  "imp": "assets/models/fronts/bc_board_tiny.glb",
+  "tiny": 1,
   "size": [
    0.557,
    0.33,
@@ -551,6 +555,8 @@ export const FRONTS_GLB={
  "bc_castle2": {
   "url": "assets/models/fronts/bc_castle2.glb",
   "lod": "assets/models/fronts/bc_castle2_lod.glb",
+  "imp": "assets/models/fronts/bc_castle2_tiny.glb",
+  "tiny": 1,
   "size": [
    1.9,
    0.613,
@@ -625,6 +631,8 @@ export const FRONTS_GLB={
  "bc_cooler": {
   "url": "assets/models/fronts/bc_cooler.glb",
   "lod": "assets/models/fronts/bc_cooler_lod.glb",
+  "imp": "assets/models/fronts/bc_cooler_tiny.glb",
+  "tiny": 1,
   "size": [
    0.702,
    0.451,
@@ -642,6 +650,8 @@ export const FRONTS_GLB={
  "bc_dog": {
   "url": "assets/models/fronts/bc_dog.glb",
   "lod": "assets/models/fronts/bc_dog_lod.glb",
+  "imp": "assets/models/fronts/bc_dog_tiny.glb",
+  "tiny": 1,
   "size": [
    0.111,
    0.081,
@@ -659,6 +669,8 @@ export const FRONTS_GLB={
  "bc_drink": {
   "url": "assets/models/fronts/bc_drink.glb",
   "lod": "assets/models/fronts/bc_drink_lod.glb",
+  "imp": "assets/models/fronts/bc_drink_tiny.glb",
+  "tiny": 1,
   "size": [
    0.097,
    0.242,
@@ -676,6 +688,8 @@ export const FRONTS_GLB={
  "bc_floss": {
   "url": "assets/models/fronts/bc_floss.glb",
   "lod": "assets/models/fronts/bc_floss_lod.glb",
+  "imp": "assets/models/fronts/bc_floss_tiny.glb",
+  "tiny": 1,
   "size": [
    0.197,
    0.415,
@@ -788,6 +802,8 @@ export const FRONTS_GLB={
  "bc_lamp": {
   "url": "assets/models/fronts/bc_lamp.glb",
   "lod": "assets/models/fronts/bc_lamp_lod.glb",
+  "imp": "assets/models/fronts/bc_lamp_tiny.glb",
+  "tiny": 1,
   "size": [
    2.06,
    3.97,
@@ -805,6 +821,8 @@ export const FRONTS_GLB={
  "bc_parasol_a": {
   "url": "assets/models/fronts/bc_parasol_a.glb",
   "lod": "assets/models/fronts/bc_parasol_a_lod.glb",
+  "imp": "assets/models/fronts/bc_parasol_a_tiny.glb",
+  "tiny": 1,
   "size": [
    2.811,
    2.691,
@@ -822,6 +840,8 @@ export const FRONTS_GLB={
  "bc_parasol_b": {
   "url": "assets/models/fronts/bc_parasol_b.glb",
   "lod": "assets/models/fronts/bc_parasol_b_lod.glb",
+  "imp": "assets/models/fronts/bc_parasol_b_tiny.glb",
+  "tiny": 1,
   "size": [
    2.811,
    2.691,
@@ -839,6 +859,8 @@ export const FRONTS_GLB={
  "bc_parasol_c": {
   "url": "assets/models/fronts/bc_parasol_c.glb",
   "lod": "assets/models/fronts/bc_parasol_c_lod.glb",
+  "imp": "assets/models/fronts/bc_parasol_c_tiny.glb",
+  "tiny": 1,
   "size": [
    2.811,
    2.691,
@@ -856,6 +878,8 @@ export const FRONTS_GLB={
  "bc_pier": {
   "url": "assets/models/fronts/bc_pier.glb",
   "lod": "assets/models/fronts/bc_pier_lod.glb",
+  "imp": "assets/models/fronts/bc_pier_tiny.glb",
+  "tiny": 1,
   "size": [
    14.04,
    9.5,
@@ -928,6 +952,8 @@ export const FRONTS_GLB={
  "bc_rail": {
   "url": "assets/models/fronts/bc_rail.glb",
   "lod": "assets/models/fronts/bc_rail_lod.glb",
+  "imp": "assets/models/fronts/bc_rail_tiny.glb",
+  "tiny": 1,
   "size": [
    3.15,
    1.245,
@@ -962,6 +988,8 @@ export const FRONTS_GLB={
  "bc_scope": {
   "url": "assets/models/fronts/bc_scope.glb",
   "lod": "assets/models/fronts/bc_scope_lod.glb",
+  "imp": "assets/models/fronts/bc_scope_tiny.glb",
+  "tiny": 1,
   "size": [
    0.533,
    1.435,
@@ -979,6 +1007,8 @@ export const FRONTS_GLB={
  "bc_shower": {
   "url": "assets/models/fronts/bc_shower.glb",
   "lod": "assets/models/fronts/bc_shower_lod.glb",
+  "imp": "assets/models/fronts/bc_shower_tiny.glb",
+  "tiny": 1,
   "size": [
    1.3,
    2.52,
@@ -1070,6 +1100,8 @@ export const FRONTS_GLB={
  "bc_steps": {
   "url": "assets/models/fronts/bc_steps.glb",
   "lod": "assets/models/fronts/bc_steps_lod.glb",
+  "imp": "assets/models/fronts/bc_steps_tiny.glb",
+  "tiny": 1,
   "size": [
    5.9,
    1.823,
@@ -1087,6 +1119,8 @@ export const FRONTS_GLB={
  "bc_table": {
   "url": "assets/models/fronts/bc_table.glb",
   "lod": "assets/models/fronts/bc_table_lod.glb",
+  "imp": "assets/models/fronts/bc_table_tiny.glb",
+  "tiny": 1,
   "size": [
    2.61,
    2.45,
@@ -1104,6 +1138,8 @@ export const FRONTS_GLB={
  "bc_ticket": {
   "url": "assets/models/fronts/bc_ticket.glb",
   "lod": "assets/models/fronts/bc_ticket_lod.glb",
+  "imp": "assets/models/fronts/bc_ticket_tiny.glb",
+  "tiny": 1,
   "size": [
    2.54,
    4.18,
@@ -1121,6 +1157,8 @@ export const FRONTS_GLB={
  "bc_towel_a": {
   "url": "assets/models/fronts/bc_towel_a.glb",
   "lod": "assets/models/fronts/bc_towel_a_lod.glb",
+  "imp": "assets/models/fronts/bc_towel_a_tiny.glb",
+  "tiny": 1,
   "size": [
    1.738,
    0.464,
@@ -1138,6 +1176,8 @@ export const FRONTS_GLB={
  "bc_towel_b": {
   "url": "assets/models/fronts/bc_towel_b.glb",
   "lod": "assets/models/fronts/bc_towel_b_lod.glb",
+  "imp": "assets/models/fronts/bc_towel_b_tiny.glb",
+  "tiny": 1,
   "size": [
    1.738,
    0.464,
@@ -1155,6 +1195,8 @@ export const FRONTS_GLB={
  "bc_volley": {
   "url": "assets/models/fronts/bc_volley.glb",
   "lod": "assets/models/fronts/bc_volley_lod.glb",
+  "imp": "assets/models/fronts/bc_volley_tiny.glb",
+  "tiny": 1,
   "size": [
    12.314,
    3,
@@ -1191,6 +1233,8 @@ export const FRONTS_GLB={
  "bc_wheelbase": {
   "url": "assets/models/fronts/bc_wheelbase.glb",
   "lod": "assets/models/fronts/bc_wheelbase_lod.glb",
+  "imp": "assets/models/fronts/bc_wheelbase_tiny.glb",
+  "tiny": 1,
   "size": [
    14.1,
    16.1,
@@ -1208,6 +1252,8 @@ export const FRONTS_GLB={
  "bd_albatross": {
   "url": "assets/models/fronts/bd_albatross.glb",
   "lod": "assets/models/fronts/bd_albatross_lod.glb",
+  "imp": "assets/models/fronts/bd_albatross_tiny.glb",
+  "tiny": 1,
   "size": [
    20.039,
    32.65,
@@ -1263,6 +1309,8 @@ export const FRONTS_GLB={
  "bd_lagoon": {
   "url": "assets/models/fronts/bd_lagoon.glb",
   "lod": "assets/models/fronts/bd_lagoon_lod.glb",
+  "imp": "assets/models/fronts/bd_lagoon_tiny.glb",
+  "tiny": 1,
   "size": [
    19.239,
    17.6,
@@ -1299,6 +1347,8 @@ export const FRONTS_GLB={
  "bd_meridian": {
   "url": "assets/models/fronts/bd_meridian.glb",
   "lod": "assets/models/fronts/bd_meridian_lod.glb",
+  "imp": "assets/models/fronts/bd_meridian_tiny.glb",
+  "tiny": 1,
   "size": [
    25.239,
    29.3,
@@ -1373,6 +1423,8 @@ export const FRONTS_GLB={
  "bd_scoops": {
   "url": "assets/models/fronts/bd_scoops.glb",
   "lod": "assets/models/fronts/bd_scoops_lod.glb",
+  "imp": "assets/models/fronts/bd_scoops_tiny.glb",
+  "tiny": 1,
   "size": [
    15.239,
    11.25,
@@ -1390,6 +1442,8 @@ export const FRONTS_GLB={
  "bd_seaglass": {
   "url": "assets/models/fronts/bd_seaglass.glb",
   "lod": "assets/models/fronts/bd_seaglass_lod.glb",
+  "imp": "assets/models/fronts/bd_seaglass_tiny.glb",
+  "tiny": 1,
   "size": [
    20.039,
    21.65,
@@ -1407,6 +1461,8 @@ export const FRONTS_GLB={
  "bd_starfish": {
   "url": "assets/models/fronts/bd_starfish.glb",
   "lod": "assets/models/fronts/bd_starfish_lod.glb",
+  "imp": "assets/models/fronts/bd_starfish_tiny.glb",
+  "tiny": 1,
   "size": [
    19.239,
    18.3,
@@ -1443,6 +1499,8 @@ export const FRONTS_GLB={
  "bd_tangerine": {
   "url": "assets/models/fronts/bd_tangerine.glb",
   "lod": "assets/models/fronts/bd_tangerine_lod.glb",
+  "imp": "assets/models/fronts/bd_tangerine_tiny.glb",
+  "tiny": 1,
   "size": [
    19.239,
    18.3,
@@ -1511,6 +1569,8 @@ export const FRONTS_GLB={
  "beach_lounger": {
   "url": "assets/models/fronts/beach_lounger.glb",
   "lod": "assets/models/fronts/beach_lounger_lod.glb",
+  "imp": "assets/models/fronts/beach_lounger_tiny.glb",
+  "tiny": 1,
   "size": [
    0.73,
    0.89,
@@ -1528,6 +1588,8 @@ export const FRONTS_GLB={
  "beach_umbrella": {
   "url": "assets/models/fronts/beach_umbrella.glb",
   "lod": "assets/models/fronts/beach_umbrella_lod.glb",
+  "imp": "assets/models/fronts/beach_umbrella_tiny.glb",
+  "tiny": 1,
   "size": [
    2.711,
    2.637,
@@ -1757,6 +1819,8 @@ export const FRONTS_GLB={
  "ch_bench": {
   "url": "assets/models/fronts/ch_bench.glb",
   "lod": "assets/models/fronts/ch_bench_lod.glb",
+  "imp": "assets/models/fronts/ch_bench_tiny.glb",
+  "tiny": 1,
   "size": [
    1.995,
    0.981,
@@ -1812,6 +1876,8 @@ export const FRONTS_GLB={
  "ch_candlestand": {
   "url": "assets/models/fronts/ch_candlestand.glb",
   "lod": "assets/models/fronts/ch_candlestand_lod.glb",
+  "imp": "assets/models/fronts/ch_candlestand_tiny.glb",
+  "tiny": 1,
   "size": [
    1.05,
    1.751,
@@ -1829,6 +1895,8 @@ export const FRONTS_GLB={
  "ch_corona": {
   "url": "assets/models/fronts/ch_corona.glb",
   "lod": "assets/models/fronts/ch_corona_lod.glb",
+  "imp": "assets/models/fronts/ch_corona_tiny.glb",
+  "tiny": 1,
   "size": [
    2.41,
    9.34,
@@ -1846,6 +1914,8 @@ export const FRONTS_GLB={
  "ch_font": {
   "url": "assets/models/fronts/ch_font.glb",
   "lod": "assets/models/fronts/ch_font_lod.glb",
+  "imp": "assets/models/fronts/ch_font_tiny.glb",
+  "tiny": 1,
   "size": [
    1.6,
    2.18,
@@ -1863,6 +1933,8 @@ export const FRONTS_GLB={
  "ch_grave_a": {
   "url": "assets/models/fronts/ch_grave_a.glb",
   "lod": "assets/models/fronts/ch_grave_a_lod.glb",
+  "imp": "assets/models/fronts/ch_grave_a_tiny.glb",
+  "tiny": 1,
   "size": [
    0.96,
    1.116,
@@ -1880,6 +1952,8 @@ export const FRONTS_GLB={
  "ch_grave_b": {
   "url": "assets/models/fronts/ch_grave_b.glb",
   "lod": "assets/models/fronts/ch_grave_b_lod.glb",
+  "imp": "assets/models/fronts/ch_grave_b_tiny.glb",
+  "tiny": 1,
   "size": [
    0.987,
    0.88,
@@ -1897,6 +1971,8 @@ export const FRONTS_GLB={
  "ch_grave_c": {
   "url": "assets/models/fronts/ch_grave_c.glb",
   "lod": "assets/models/fronts/ch_grave_c_lod.glb",
+  "imp": "assets/models/fronts/ch_grave_c_tiny.glb",
+  "tiny": 1,
   "size": [
    1.08,
    1,
@@ -1914,6 +1990,8 @@ export const FRONTS_GLB={
  "ch_grave_d": {
   "url": "assets/models/fronts/ch_grave_d.glb",
   "lod": "assets/models/fronts/ch_grave_d_lod.glb",
+  "imp": "assets/models/fronts/ch_grave_d_tiny.glb",
+  "tiny": 1,
   "size": [
    0.947,
    1.676,
@@ -1931,6 +2009,8 @@ export const FRONTS_GLB={
  "ch_lectern": {
   "url": "assets/models/fronts/ch_lectern.glb",
   "lod": "assets/models/fronts/ch_lectern_lod.glb",
+  "imp": "assets/models/fronts/ch_lectern_tiny.glb",
+  "tiny": 1,
   "size": [
    0.651,
    1.57,
@@ -1948,6 +2028,8 @@ export const FRONTS_GLB={
  "ch_lychgate": {
   "url": "assets/models/fronts/ch_lychgate.glb",
   "lod": "assets/models/fronts/ch_lychgate_lod.glb",
+  "imp": "assets/models/fronts/ch_lychgate_tiny.glb",
+  "tiny": 1,
   "size": [
    7.946,
    6.087,
@@ -1965,6 +2047,8 @@ export const FRONTS_GLB={
  "ch_organ": {
   "url": "assets/models/fronts/ch_organ.glb",
   "lod": "assets/models/fronts/ch_organ_lod.glb",
+  "imp": "assets/models/fronts/ch_organ_tiny.glb",
+  "tiny": 1,
   "size": [
    3.48,
    6.2,
@@ -2001,6 +2085,8 @@ export const FRONTS_GLB={
  "ch_pulpit": {
   "url": "assets/models/fronts/ch_pulpit.glb",
   "lod": "assets/models/fronts/ch_pulpit_lod.glb",
+  "imp": "assets/models/fronts/ch_pulpit_tiny.glb",
+  "tiny": 1,
   "size": [
    1.884,
    2.562,
@@ -2018,6 +2104,8 @@ export const FRONTS_GLB={
  "ch_rail": {
   "url": "assets/models/fronts/ch_rail.glb",
   "lod": "assets/models/fronts/ch_rail_lod.glb",
+  "imp": "assets/models/fronts/ch_rail_tiny.glb",
+  "tiny": 1,
   "size": [
    2,
    0.9,
@@ -2071,6 +2159,8 @@ export const FRONTS_GLB={
  "chassis": {
   "url": "assets/models/fronts/chassis.glb",
   "lod": "assets/models/fronts/chassis_lod.glb",
+  "imp": "assets/models/fronts/chassis_tiny.glb",
+  "tiny": 1,
   "size": [
    2.44,
    1.34,
@@ -2202,6 +2292,8 @@ export const FRONTS_GLB={
  "con20": {
   "url": "assets/models/fronts/con20.glb",
   "lod": "assets/models/fronts/con20_lod.glb",
+  "imp": "assets/models/fronts/con20_tiny.glb",
+  "tiny": 1,
   "size": [
    6.076,
    2.588,
@@ -2219,6 +2311,8 @@ export const FRONTS_GLB={
  "con40": {
   "url": "assets/models/fronts/con40.glb",
   "lod": "assets/models/fronts/con40_lod.glb",
+  "imp": "assets/models/fronts/con40_tiny.glb",
+  "tiny": 1,
   "size": [
    12.21,
    2.588,
@@ -2236,6 +2330,8 @@ export const FRONTS_GLB={
  "con40_b": {
   "url": "assets/models/fronts/con40_b.glb",
   "lod": "assets/models/fronts/con40_b_lod.glb",
+  "imp": "assets/models/fronts/con40_b_tiny.glb",
+  "tiny": 1,
   "size": [
    12.21,
    2.588,
@@ -2253,6 +2349,8 @@ export const FRONTS_GLB={
  "con40_c": {
   "url": "assets/models/fronts/con40_c.glb",
   "lod": "assets/models/fronts/con40_c_lod.glb",
+  "imp": "assets/models/fronts/con40_c_tiny.glb",
+  "tiny": 1,
   "size": [
    12.21,
    2.588,
@@ -2270,6 +2368,8 @@ export const FRONTS_GLB={
  "con40_r": {
   "url": "assets/models/fronts/con40_r.glb",
   "lod": "assets/models/fronts/con40_r_lod.glb",
+  "imp": "assets/models/fronts/con40_r_tiny.glb",
+  "tiny": 1,
   "size": [
    12.21,
    2.588,
@@ -2287,6 +2387,8 @@ export const FRONTS_GLB={
  "controltower": {
   "url": "assets/models/fronts/controltower.glb",
   "lod": "assets/models/fronts/controltower_lod.glb",
+  "imp": "assets/models/fronts/controltower_tiny.glb",
+  "tiny": 1,
   "size": [
    17.6,
    39.76,
@@ -2644,6 +2746,8 @@ export const FRONTS_GLB={
  "dt_grate": {
   "url": "assets/models/fronts/dt_grate.glb",
   "lod": "assets/models/fronts/dt_grate_lod.glb",
+  "imp": "assets/models/fronts/dt_grate_tiny.glb",
+  "tiny": 1,
   "size": [
    1.5,
    0.033,
@@ -2680,6 +2784,8 @@ export const FRONTS_GLB={
  "dt_parasol": {
   "url": "assets/models/fronts/dt_parasol.glb",
   "lod": "assets/models/fronts/dt_parasol_lod.glb",
+  "imp": "assets/models/fronts/dt_parasol_tiny.glb",
+  "tiny": 1,
   "size": [
    2.856,
    2.86,
@@ -2733,6 +2839,8 @@ export const FRONTS_GLB={
  "dune_grass": {
   "url": "assets/models/fronts/dune_grass.glb",
   "lod": "assets/models/fronts/dune_grass_lod.glb",
+  "imp": "assets/models/fronts/dune_grass_tiny.glb",
+  "tiny": 1,
   "size": [
    1.88,
    0.997,
@@ -2788,6 +2896,8 @@ export const FRONTS_GLB={
  "es_barber": {
   "url": "assets/models/fronts/es_barber.glb",
   "lod": "assets/models/fronts/es_barber_lod.glb",
+  "imp": "assets/models/fronts/es_barber_tiny.glb",
+  "tiny": 1,
   "size": [
    4.92,
    8.83,
@@ -2805,6 +2915,8 @@ export const FRONTS_GLB={
  "es_board_a": {
   "url": "assets/models/fronts/es_board_a.glb",
   "lod": "assets/models/fronts/es_board_a_lod.glb",
+  "imp": "assets/models/fronts/es_board_a_tiny.glb",
+  "tiny": 1,
   "size": [
    4.33,
    8.655,
@@ -2822,6 +2934,8 @@ export const FRONTS_GLB={
  "es_board_b": {
   "url": "assets/models/fronts/es_board_b.glb",
   "lod": "assets/models/fronts/es_board_b_lod.glb",
+  "imp": "assets/models/fronts/es_board_b_tiny.glb",
+  "tiny": 1,
   "size": [
    4.34,
    8.655,
@@ -2839,6 +2953,8 @@ export const FRONTS_GLB={
  "es_board_c": {
   "url": "assets/models/fronts/es_board_c.glb",
   "lod": "assets/models/fronts/es_board_c_lod.glb",
+  "imp": "assets/models/fronts/es_board_c_tiny.glb",
+  "tiny": 1,
   "size": [
    5.23,
    11.927,
@@ -2856,6 +2972,8 @@ export const FRONTS_GLB={
  "es_brick2a": {
   "url": "assets/models/fronts/es_brick2a.glb",
   "lod": "assets/models/fronts/es_brick2a_lod.glb",
+  "imp": "assets/models/fronts/es_brick2a_tiny.glb",
+  "tiny": 1,
   "size": [
    4.33,
    8.6,
@@ -2873,6 +2991,8 @@ export const FRONTS_GLB={
  "es_brick2b": {
   "url": "assets/models/fronts/es_brick2b.glb",
   "lod": "assets/models/fronts/es_brick2b_lod.glb",
+  "imp": "assets/models/fronts/es_brick2b_tiny.glb",
+  "tiny": 1,
   "size": [
    4.34,
    8.6,
@@ -2890,6 +3010,8 @@ export const FRONTS_GLB={
  "es_brick3a": {
   "url": "assets/models/fronts/es_brick3a.glb",
   "lod": "assets/models/fronts/es_brick3a_lod.glb",
+  "imp": "assets/models/fronts/es_brick3a_tiny.glb",
+  "tiny": 1,
   "size": [
    5.23,
    11.873,
@@ -2907,6 +3029,8 @@ export const FRONTS_GLB={
  "es_brick3b": {
   "url": "assets/models/fronts/es_brick3b.glb",
   "lod": "assets/models/fronts/es_brick3b_lod.glb",
+  "imp": "assets/models/fronts/es_brick3b_tiny.glb",
+  "tiny": 1,
   "size": [
    5.24,
    11.873,
@@ -2924,6 +3048,8 @@ export const FRONTS_GLB={
  "es_brick3c": {
   "url": "assets/models/fronts/es_brick3c.glb",
   "lod": "assets/models/fronts/es_brick3c_lod.glb",
+  "imp": "assets/models/fronts/es_brick3c_tiny.glb",
+  "tiny": 1,
   "size": [
    5.24,
    11.873,
@@ -2941,6 +3067,8 @@ export const FRONTS_GLB={
  "es_carryout": {
   "url": "assets/models/fronts/es_carryout.glb",
   "lod": "assets/models/fronts/es_carryout_lod.glb",
+  "imp": "assets/models/fronts/es_carryout_tiny.glb",
+  "tiny": 1,
   "size": [
    6.12,
    8.83,
@@ -2958,6 +3086,8 @@ export const FRONTS_GLB={
  "es_church": {
   "url": "assets/models/fronts/es_church.glb",
   "lod": "assets/models/fronts/es_church_lod.glb",
+  "imp": "assets/models/fronts/es_church_tiny.glb",
+  "tiny": 1,
   "size": [
    15.458,
    19.667,
@@ -2975,6 +3105,8 @@ export const FRONTS_GLB={
  "es_dumpster": {
   "url": "assets/models/fronts/es_dumpster.glb",
   "lod": "assets/models/fronts/es_dumpster_lod.glb",
+  "imp": "assets/models/fronts/es_dumpster_tiny.glb",
+  "tiny": 1,
   "size": [
    3.348,
    1.45,
@@ -2992,6 +3124,8 @@ export const FRONTS_GLB={
  "es_flats": {
   "url": "assets/models/fronts/es_flats.glb",
   "lod": "assets/models/fronts/es_flats_lod.glb",
+  "imp": "assets/models/fronts/es_flats_tiny.glb",
+  "tiny": 1,
   "size": [
    24.12,
    10.425,
@@ -3009,6 +3143,8 @@ export const FRONTS_GLB={
  "es_form2a": {
   "url": "assets/models/fronts/es_form2a.glb",
   "lod": "assets/models/fronts/es_form2a_lod.glb",
+  "imp": "assets/models/fronts/es_form2a_tiny.glb",
+  "tiny": 1,
   "size": [
    4.34,
    8.6,
@@ -3026,6 +3162,8 @@ export const FRONTS_GLB={
  "es_form2b": {
   "url": "assets/models/fronts/es_form2b.glb",
   "lod": "assets/models/fronts/es_form2b_lod.glb",
+  "imp": "assets/models/fronts/es_form2b_tiny.glb",
+  "tiny": 1,
   "size": [
    4.33,
    8.6,
@@ -3043,6 +3181,8 @@ export const FRONTS_GLB={
  "es_garden": {
   "url": "assets/models/fronts/es_garden.glb",
   "lod": "assets/models/fronts/es_garden_lod.glb",
+  "imp": "assets/models/fronts/es_garden_tiny.glb",
+  "tiny": 1,
   "size": [
    12.6,
    2.79,
@@ -3060,6 +3200,8 @@ export const FRONTS_GLB={
  "es_ghost_a": {
   "url": "assets/models/fronts/es_ghost_a.glb",
   "lod": "assets/models/fronts/es_ghost_a_lod.glb",
+  "imp": "assets/models/fronts/es_ghost_a_tiny.glb",
+  "tiny": 1,
   "size": [
    8.513,
    3.815,
@@ -3077,6 +3219,8 @@ export const FRONTS_GLB={
  "es_ghost_b": {
   "url": "assets/models/fronts/es_ghost_b.glb",
   "lod": "assets/models/fronts/es_ghost_b_lod.glb",
+  "imp": "assets/models/fronts/es_ghost_b_tiny.glb",
+  "tiny": 1,
   "size": [
    8.5,
    3.801,
@@ -3094,6 +3238,8 @@ export const FRONTS_GLB={
  "es_laundry": {
   "url": "assets/models/fronts/es_laundry.glb",
   "lod": "assets/models/fronts/es_laundry_lod.glb",
+  "imp": "assets/models/fronts/es_laundry_tiny.glb",
+  "tiny": 1,
   "size": [
    9.12,
    5.73,
@@ -3111,6 +3257,8 @@ export const FRONTS_GLB={
  "es_market": {
   "url": "assets/models/fronts/es_market.glb",
   "lod": "assets/models/fronts/es_market_lod.glb",
+  "imp": "assets/models/fronts/es_market_tiny.glb",
+  "tiny": 1,
   "size": [
    9.518,
    9.03,
@@ -3128,6 +3276,8 @@ export const FRONTS_GLB={
  "es_mattress": {
   "url": "assets/models/fronts/es_mattress.glb",
   "lod": "assets/models/fronts/es_mattress_lod.glb",
+  "imp": "assets/models/fronts/es_mattress_tiny.glb",
+  "tiny": 1,
   "size": [
    3.424,
    1.889,
@@ -3145,6 +3295,8 @@ export const FRONTS_GLB={
  "es_metro": {
   "url": "assets/models/fronts/es_metro.glb",
   "lod": "assets/models/fronts/es_metro_lod.glb",
+  "imp": "assets/models/fronts/es_metro_tiny.glb",
+  "tiny": 1,
   "size": [
    4.24,
    7.09,
@@ -3162,6 +3314,8 @@ export const FRONTS_GLB={
  "es_mural": {
   "url": "assets/models/fronts/es_mural.glb",
   "lod": "assets/models/fronts/es_mural_lod.glb",
+  "imp": "assets/models/fronts/es_mural_tiny.glb",
+  "tiny": 1,
   "size": [
    10.4,
    5.9,
@@ -3179,6 +3333,8 @@ export const FRONTS_GLB={
  "es_paint2a": {
   "url": "assets/models/fronts/es_paint2a.glb",
   "lod": "assets/models/fronts/es_paint2a_lod.glb",
+  "imp": "assets/models/fronts/es_paint2a_tiny.glb",
+  "tiny": 1,
   "size": [
    4.33,
    8.6,
@@ -3196,6 +3352,8 @@ export const FRONTS_GLB={
  "es_paint2b": {
   "url": "assets/models/fronts/es_paint2b.glb",
   "lod": "assets/models/fronts/es_paint2b_lod.glb",
+  "imp": "assets/models/fronts/es_paint2b_tiny.glb",
+  "tiny": 1,
   "size": [
    4.34,
    8.6,
@@ -3213,6 +3371,8 @@ export const FRONTS_GLB={
  "es_paint2c": {
   "url": "assets/models/fronts/es_paint2c.glb",
   "lod": "assets/models/fronts/es_paint2c_lod.glb",
+  "imp": "assets/models/fronts/es_paint2c_tiny.glb",
+  "tiny": 1,
   "size": [
    4.33,
    8.6,
@@ -3230,6 +3390,8 @@ export const FRONTS_GLB={
  "es_pawn": {
   "url": "assets/models/fronts/es_pawn.glb",
   "lod": "assets/models/fronts/es_pawn_lod.glb",
+  "imp": "assets/models/fronts/es_pawn_tiny.glb",
+  "tiny": 1,
   "size": [
    6.12,
    8.83,
@@ -3247,6 +3409,8 @@ export const FRONTS_GLB={
  "es_pole": {
   "url": "assets/models/fronts/es_pole.glb",
   "lod": "assets/models/fronts/es_pole_lod.glb",
+  "imp": "assets/models/fronts/es_pole_tiny.glb",
+  "tiny": 1,
   "size": [
    2.4,
    9.84,
@@ -3264,6 +3428,8 @@ export const FRONTS_GLB={
  "es_porch_a": {
   "url": "assets/models/fronts/es_porch_a.glb",
   "lod": "assets/models/fronts/es_porch_a_lod.glb",
+  "imp": "assets/models/fronts/es_porch_a_tiny.glb",
+  "tiny": 1,
   "size": [
    5.08,
    8.6,
@@ -3281,6 +3447,8 @@ export const FRONTS_GLB={
  "es_porch_b": {
   "url": "assets/models/fronts/es_porch_b.glb",
   "lod": "assets/models/fronts/es_porch_b_lod.glb",
+  "imp": "assets/models/fronts/es_porch_b_tiny.glb",
+  "tiny": 1,
   "size": [
    5.03,
    8.6,
@@ -3298,6 +3466,8 @@ export const FRONTS_GLB={
  "es_porch_c": {
   "url": "assets/models/fronts/es_porch_c.glb",
   "lod": "assets/models/fronts/es_porch_c_lod.glb",
+  "imp": "assets/models/fronts/es_porch_c_tiny.glb",
+  "tiny": 1,
   "size": [
    5.08,
    8.6,
@@ -3332,6 +3502,8 @@ export const FRONTS_GLB={
  "es_sale": {
   "url": "assets/models/fronts/es_sale.glb",
   "lod": "assets/models/fronts/es_sale_lod.glb",
+  "imp": "assets/models/fronts/es_sale_tiny.glb",
+  "tiny": 1,
   "size": [
    1.05,
    1.865,
@@ -3349,6 +3521,8 @@ export const FRONTS_GLB={
  "es_school": {
   "url": "assets/models/fronts/es_school.glb",
   "lod": "assets/models/fronts/es_school_lod.glb",
+  "imp": "assets/models/fronts/es_school_tiny.glb",
+  "tiny": 1,
   "size": [
    34.24,
    13.25,
@@ -3383,6 +3557,8 @@ export const FRONTS_GLB={
  "es_shoes": {
   "url": "assets/models/fronts/es_shoes.glb",
   "lod": "assets/models/fronts/es_shoes_lod.glb",
+  "imp": "assets/models/fronts/es_shoes_tiny.glb",
+  "tiny": 1,
   "size": [
    0.294,
    0.703,
@@ -3400,6 +3576,8 @@ export const FRONTS_GLB={
  "es_sofa": {
   "url": "assets/models/fronts/es_sofa.glb",
   "lod": "assets/models/fronts/es_sofa_lod.glb",
+  "imp": "assets/models/fronts/es_sofa_tiny.glb",
+  "tiny": 1,
   "size": [
    2.04,
    0.859,
@@ -3417,6 +3595,8 @@ export const FRONTS_GLB={
  "es_stoop": {
   "url": "assets/models/fronts/es_stoop.glb",
   "lod": "assets/models/fronts/es_stoop_lod.glb",
+  "imp": "assets/models/fronts/es_stoop_tiny.glb",
+  "tiny": 1,
   "size": [
    2.073,
    0.983,
@@ -3451,6 +3631,8 @@ export const FRONTS_GLB={
  "es_yard_b": {
   "url": "assets/models/fronts/es_yard_b.glb",
   "lod": "assets/models/fronts/es_yard_b_lod.glb",
+  "imp": "assets/models/fronts/es_yard_b_tiny.glb",
+  "tiny": 1,
   "size": [
    4.32,
    2.11,
@@ -3468,6 +3650,8 @@ export const FRONTS_GLB={
  "es_yard_c": {
   "url": "assets/models/fronts/es_yard_c.glb",
   "lod": "assets/models/fronts/es_yard_c_lod.glb",
+  "imp": "assets/models/fronts/es_yard_c_tiny.glb",
+  "tiny": 1,
   "size": [
    4.48,
    1.79,
@@ -3485,6 +3669,8 @@ export const FRONTS_GLB={
  "es_yard_d": {
   "url": "assets/models/fronts/es_yard_d.glb",
   "lod": "assets/models/fronts/es_yard_d_lod.glb",
+  "imp": "assets/models/fronts/es_yard_d_tiny.glb",
+  "tiny": 1,
   "size": [
    4.295,
    2.314,
@@ -3502,6 +3688,8 @@ export const FRONTS_GLB={
  "es_yard_e": {
   "url": "assets/models/fronts/es_yard_e.glb",
   "lod": "assets/models/fronts/es_yard_e_lod.glb",
+  "imp": "assets/models/fronts/es_yard_e_tiny.glb",
+  "tiny": 1,
   "size": [
    4.295,
    1.855,
@@ -3519,6 +3707,8 @@ export const FRONTS_GLB={
  "factory": {
   "url": "assets/models/fronts/factory.glb",
   "lod": "assets/models/fronts/factory_lod.glb",
+  "imp": "assets/models/fronts/factory_tiny.glb",
+  "tiny": 1,
   "size": [
    63.33,
    47.102,
@@ -3553,6 +3743,8 @@ export const FRONTS_GLB={
  "fb_helmet": {
   "url": "assets/models/fronts/fb_helmet.glb",
   "lod": "assets/models/fronts/fb_helmet_lod.glb",
+  "imp": "assets/models/fronts/fb_helmet_tiny.glb",
+  "tiny": 1,
   "size": [
    0.245,
    0.249,
@@ -3642,6 +3834,8 @@ export const FRONTS_GLB={
  "fs_arch_block": {
   "url": "assets/models/fronts/fs_arch_block.glb",
   "lod": "assets/models/fronts/fs_arch_block_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_block_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3659,6 +3853,8 @@ export const FRONTS_GLB={
  "fs_arch_blossom": {
   "url": "assets/models/fronts/fs_arch_blossom.glb",
   "lod": "assets/models/fronts/fs_arch_blossom_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_blossom_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3676,6 +3872,8 @@ export const FRONTS_GLB={
  "fs_arch_crab": {
   "url": "assets/models/fronts/fs_arch_crab.glb",
   "lod": "assets/models/fronts/fs_arch_crab_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_crab_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3693,6 +3891,8 @@ export const FRONTS_GLB={
  "fs_arch_harvest": {
   "url": "assets/models/fronts/fs_arch_harvest.glb",
   "lod": "assets/models/fronts/fs_arch_harvest_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_harvest_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3710,6 +3910,8 @@ export const FRONTS_GLB={
  "fs_arch_lantern": {
   "url": "assets/models/fronts/fs_arch_lantern.glb",
   "lod": "assets/models/fronts/fs_arch_lantern_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_lantern_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3727,6 +3929,8 @@ export const FRONTS_GLB={
  "fs_arch_taste": {
   "url": "assets/models/fronts/fs_arch_taste.glb",
   "lod": "assets/models/fronts/fs_arch_taste_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_taste_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3744,6 +3948,8 @@ export const FRONTS_GLB={
  "fs_arch_winter": {
   "url": "assets/models/fronts/fs_arch_winter.glb",
   "lod": "assets/models/fronts/fs_arch_winter_lod.glb",
+  "imp": "assets/models/fronts/fs_arch_winter_tiny.glb",
+  "tiny": 1,
   "size": [
    7.28,
    4.618,
@@ -3761,6 +3967,8 @@ export const FRONTS_GLB={
  "fs_corn": {
   "url": "assets/models/fronts/fs_corn.glb",
   "lod": "assets/models/fronts/fs_corn_lod.glb",
+  "imp": "assets/models/fronts/fs_corn_tiny.glb",
+  "tiny": 1,
   "size": [
    4.068,
    3.027,
@@ -3778,6 +3986,8 @@ export const FRONTS_GLB={
  "fs_crabs": {
   "url": "assets/models/fronts/fs_crabs.glb",
   "lod": "assets/models/fronts/fs_crabs_lod.glb",
+  "imp": "assets/models/fronts/fs_crabs_tiny.glb",
+  "tiny": 1,
   "size": [
    4.821,
    1.098,
@@ -3795,6 +4005,8 @@ export const FRONTS_GLB={
  "fs_hut_bake": {
   "url": "assets/models/fronts/fs_hut_bake.glb",
   "lod": "assets/models/fronts/fs_hut_bake_lod.glb",
+  "imp": "assets/models/fronts/fs_hut_bake_tiny.glb",
+  "tiny": 1,
   "size": [
    4.044,
    2.745,
@@ -3812,6 +4024,8 @@ export const FRONTS_GLB={
  "fs_hut_cocoa": {
   "url": "assets/models/fronts/fs_hut_cocoa.glb",
   "lod": "assets/models/fronts/fs_hut_cocoa_lod.glb",
+  "imp": "assets/models/fronts/fs_hut_cocoa_tiny.glb",
+  "tiny": 1,
   "size": [
    4.043,
    2.744,
@@ -3829,6 +4043,8 @@ export const FRONTS_GLB={
  "fs_hut_toys": {
   "url": "assets/models/fronts/fs_hut_toys.glb",
   "lod": "assets/models/fronts/fs_hut_toys_lod.glb",
+  "imp": "assets/models/fronts/fs_hut_toys_tiny.glb",
+  "tiny": 1,
   "size": [
    4.044,
    2.744,
@@ -3846,6 +4062,8 @@ export const FRONTS_GLB={
  "fs_hut_wool": {
   "url": "assets/models/fronts/fs_hut_wool.glb",
   "lod": "assets/models/fronts/fs_hut_wool_lod.glb",
+  "imp": "assets/models/fronts/fs_hut_wool_tiny.glb",
+  "tiny": 1,
   "size": [
    4.043,
    2.745,
@@ -3863,6 +4081,8 @@ export const FRONTS_GLB={
  "fs_lantern": {
   "url": "assets/models/fronts/fs_lantern.glb",
   "lod": "assets/models/fronts/fs_lantern_lod.glb",
+  "imp": "assets/models/fronts/fs_lantern_tiny.glb",
+  "tiny": 1,
   "size": [
    8.743,
    4.2,
@@ -3880,6 +4100,8 @@ export const FRONTS_GLB={
  "fs_patch": {
   "url": "assets/models/fronts/fs_patch.glb",
   "lod": "assets/models/fronts/fs_patch_lod.glb",
+  "imp": "assets/models/fronts/fs_patch_tiny.glb",
+  "tiny": 1,
   "size": [
    7.052,
    2.067,
@@ -3897,6 +4119,8 @@ export const FRONTS_GLB={
  "fs_pit": {
   "url": "assets/models/fronts/fs_pit.glb",
   "lod": "assets/models/fronts/fs_pit_lod.glb",
+  "imp": "assets/models/fronts/fs_pit_tiny.glb",
+  "tiny": 1,
   "size": [
    4.3,
    1.87,
@@ -3914,6 +4138,8 @@ export const FRONTS_GLB={
  "fs_rink": {
   "url": "assets/models/fronts/fs_rink.glb",
   "lod": "assets/models/fronts/fs_rink_lod.glb",
+  "imp": "assets/models/fronts/fs_rink_tiny.glb",
+  "tiny": 1,
   "size": [
    15.368,
    5.31,
@@ -3931,6 +4157,8 @@ export const FRONTS_GLB={
  "fs_stage": {
   "url": "assets/models/fronts/fs_stage.glb",
   "lod": "assets/models/fronts/fs_stage_lod.glb",
+  "imp": "assets/models/fronts/fs_stage_tiny.glb",
+  "tiny": 1,
   "size": [
    9.419,
    5.67,
@@ -3948,6 +4176,8 @@ export const FRONTS_GLB={
  "fs_string": {
   "url": "assets/models/fronts/fs_string.glb",
   "lod": "assets/models/fronts/fs_string_lod.glb",
+  "imp": "assets/models/fronts/fs_string_tiny.glb",
+  "tiny": 1,
   "size": [
    8.743,
    4.2,
@@ -3965,6 +4195,8 @@ export const FRONTS_GLB={
  "fs_tent_blue": {
   "url": "assets/models/fronts/fs_tent_blue.glb",
   "lod": "assets/models/fronts/fs_tent_blue_lod.glb",
+  "imp": "assets/models/fronts/fs_tent_blue_tiny.glb",
+  "tiny": 1,
   "size": [
    3.24,
    3.13,
@@ -3982,6 +4214,8 @@ export const FRONTS_GLB={
  "fs_tent_farm": {
   "url": "assets/models/fronts/fs_tent_farm.glb",
   "lod": "assets/models/fronts/fs_tent_farm_lod.glb",
+  "imp": "assets/models/fronts/fs_tent_farm_tiny.glb",
+  "tiny": 1,
   "size": [
    3.24,
    3.13,
@@ -3999,6 +4233,8 @@ export const FRONTS_GLB={
  "fs_tent_fire": {
   "url": "assets/models/fronts/fs_tent_fire.glb",
   "lod": "assets/models/fronts/fs_tent_fire_lod.glb",
+  "imp": "assets/models/fronts/fs_tent_fire_tiny.glb",
+  "tiny": 1,
   "size": [
    3.24,
    3.13,
@@ -4016,6 +4252,8 @@ export const FRONTS_GLB={
  "fs_tent_gold": {
   "url": "assets/models/fronts/fs_tent_gold.glb",
   "lod": "assets/models/fronts/fs_tent_gold_lod.glb",
+  "imp": "assets/models/fronts/fs_tent_gold_tiny.glb",
+  "tiny": 1,
   "size": [
    3.24,
    3.13,
@@ -4033,6 +4271,8 @@ export const FRONTS_GLB={
  "fs_tent_pies": {
   "url": "assets/models/fronts/fs_tent_pies.glb",
   "lod": "assets/models/fronts/fs_tent_pies_lod.glb",
+  "imp": "assets/models/fronts/fs_tent_pies_tiny.glb",
+  "tiny": 1,
   "size": [
    3.24,
    3.13,
@@ -4050,6 +4290,8 @@ export const FRONTS_GLB={
  "fs_tree": {
   "url": "assets/models/fronts/fs_tree.glb",
   "lod": "assets/models/fronts/fs_tree_lod.glb",
+  "imp": "assets/models/fronts/fs_tree_tiny.glb",
+  "tiny": 1,
   "size": [
    4.683,
    9.764,
@@ -4158,6 +4400,8 @@ export const FRONTS_GLB={
  "ft_bars": {
   "url": "assets/models/fronts/ft_bars.glb",
   "lod": "assets/models/fronts/ft_bars_lod.glb",
+  "imp": "assets/models/fronts/ft_bars_tiny.glb",
+  "tiny": 1,
   "size": [
    3.412,
    2.985,
@@ -4175,6 +4419,8 @@ export const FRONTS_GLB={
  "ft_beam": {
   "url": "assets/models/fronts/ft_beam.glb",
   "lod": "assets/models/fronts/ft_beam_lod.glb",
+  "imp": "assets/models/fronts/ft_beam_tiny.glb",
+  "tiny": 1,
   "size": [
    3.91,
    2.055,
@@ -4192,6 +4438,8 @@ export const FRONTS_GLB={
  "ft_flags": {
   "url": "assets/models/fronts/ft_flags.glb",
   "lod": "assets/models/fronts/ft_flags_lod.glb",
+  "imp": "assets/models/fronts/ft_flags_tiny.glb",
+  "tiny": 1,
   "size": [
    11.061,
    13.25,
@@ -4228,6 +4476,8 @@ export const FRONTS_GLB={
  "ft_hangar": {
   "url": "assets/models/fronts/ft_hangar.glb",
   "lod": "assets/models/fronts/ft_hangar_lod.glb",
+  "imp": "assets/models/fronts/ft_hangar_tiny.glb",
+  "tiny": 1,
   "size": [
    39,
    11.376,
@@ -4264,6 +4514,8 @@ export const FRONTS_GLB={
  "ft_hesco": {
   "url": "assets/models/fronts/ft_hesco.glb",
   "lod": "assets/models/fronts/ft_hesco_lod.glb",
+  "imp": "assets/models/fronts/ft_hesco_tiny.glb",
+  "tiny": 1,
   "size": [
    6.708,
    1.444,
@@ -4300,6 +4552,8 @@ export const FRONTS_GLB={
  "ft_hurdles": {
   "url": "assets/models/fronts/ft_hurdles.glb",
   "lod": "assets/models/fronts/ft_hurdles_lod.glb",
+  "imp": "assets/models/fronts/ft_hurdles_tiny.glb",
+  "tiny": 1,
   "size": [
    4.107,
    2.156,
@@ -4393,6 +4647,8 @@ export const FRONTS_GLB={
  "ft_pit": {
   "url": "assets/models/fronts/ft_pit.glb",
   "lod": "assets/models/fronts/ft_pit_lod.glb",
+  "imp": "assets/models/fronts/ft_pit_tiny.glb",
+  "tiny": 1,
   "size": [
    5.224,
    2.05,
@@ -4594,6 +4850,8 @@ export const FRONTS_GLB={
  "ft_watch": {
   "url": "assets/models/fronts/ft_watch.glb",
   "lod": "assets/models/fronts/ft_watch_lod.glb",
+  "imp": "assets/models/fronts/ft_watch_tiny.glb",
+  "tiny": 1,
   "size": [
    4.4,
    11.71,
@@ -4812,6 +5070,8 @@ export const FRONTS_GLB={
  "gt_bench": {
   "url": "assets/models/fronts/gt_bench.glb",
   "lod": "assets/models/fronts/gt_bench_lod.glb",
+  "imp": "assets/models/fronts/gt_bench_tiny.glb",
+  "tiny": 1,
   "size": [
    1.8,
    1.037,
@@ -5018,6 +5278,8 @@ export const FRONTS_GLB={
  "gt_crates": {
   "url": "assets/models/fronts/gt_crates.glb",
   "lod": "assets/models/fronts/gt_crates_lod.glb",
+  "imp": "assets/models/fronts/gt_crates_tiny.glb",
+  "tiny": 1,
   "size": [
    1.423,
    1.34,
@@ -5054,6 +5316,8 @@ export const FRONTS_GLB={
  "gt_drums": {
   "url": "assets/models/fronts/gt_drums.glb",
   "lod": "assets/models/fronts/gt_drums_lod.glb",
+  "imp": "assets/models/fronts/gt_drums_tiny.glb",
+  "tiny": 1,
   "size": [
    1.29,
    0.9,
@@ -5071,6 +5335,8 @@ export const FRONTS_GLB={
  "gt_dumpster": {
   "url": "assets/models/fronts/gt_dumpster.glb",
   "lod": "assets/models/fronts/gt_dumpster_lod.glb",
+  "imp": "assets/models/fronts/gt_dumpster_tiny.glb",
+  "tiny": 1,
   "size": [
    2.22,
    2.325,
@@ -5232,6 +5498,8 @@ export const FRONTS_GLB={
  "gt_fun_stall": {
   "url": "assets/models/fronts/gt_fun_stall.glb",
   "lod": "assets/models/fronts/gt_fun_stall_lod.glb",
+  "imp": "assets/models/fronts/gt_fun_stall_tiny.glb",
+  "tiny": 1,
   "size": [
    4.6,
    3.7,
@@ -5249,6 +5517,8 @@ export const FRONTS_GLB={
  "gt_fun_tent": {
   "url": "assets/models/fronts/gt_fun_tent.glb",
   "lod": "assets/models/fronts/gt_fun_tent_lod.glb",
+  "imp": "assets/models/fronts/gt_fun_tent_tiny.glb",
+  "tiny": 1,
   "size": [
    17.68,
    10.3,
@@ -5266,6 +5536,8 @@ export const FRONTS_GLB={
  "gt_fun_wheel": {
   "url": "assets/models/fronts/gt_fun_wheel.glb",
   "lod": "assets/models/fronts/gt_fun_wheel_lod.glb",
+  "imp": "assets/models/fronts/gt_fun_wheel_tiny.glb",
+  "tiny": 1,
   "size": [
    16,
    16.361,
@@ -5334,6 +5606,8 @@ export const FRONTS_GLB={
  "gt_hydrant": {
   "url": "assets/models/fronts/gt_hydrant.glb",
   "lod": "assets/models/fronts/gt_hydrant_lod.glb",
+  "imp": "assets/models/fronts/gt_hydrant_tiny.glb",
+  "tiny": 1,
   "size": [
    0.432,
    0.831,
@@ -5385,6 +5659,8 @@ export const FRONTS_GLB={
  "gt_lamp": {
   "url": "assets/models/fronts/gt_lamp.glb",
   "lod": "assets/models/fronts/gt_lamp_lod.glb",
+  "imp": "assets/models/fronts/gt_lamp_tiny.glb",
+  "tiny": 1,
   "size": [
    2.058,
    5.05,
@@ -5436,6 +5712,8 @@ export const FRONTS_GLB={
  "gt_phone": {
   "url": "assets/models/fronts/gt_phone.glb",
   "lod": "assets/models/fronts/gt_phone_lod.glb",
+  "imp": "assets/models/fronts/gt_phone_tiny.glb",
+  "tiny": 1,
   "size": [
    1.02,
    2.79,
@@ -5504,6 +5782,8 @@ export const FRONTS_GLB={
  "gt_statue": {
   "url": "assets/models/fronts/gt_statue.glb",
   "lod": "assets/models/fronts/gt_statue_lod.glb",
+  "imp": "assets/models/fronts/gt_statue_tiny.glb",
+  "tiny": 1,
   "size": [
    3.4,
    6.35,
@@ -5589,6 +5869,8 @@ export const FRONTS_GLB={
  "hangar": {
   "url": "assets/models/fronts/hangar.glb",
   "lod": "assets/models/fronts/hangar_lod.glb",
+  "imp": "assets/models/fronts/hangar_tiny.glb",
+  "tiny": 1,
   "size": [
    47.2,
    13.72,
@@ -5606,6 +5888,8 @@ export const FRONTS_GLB={
  "hc_bins": {
   "url": "assets/models/fronts/hc_bins.glb",
   "lod": "assets/models/fronts/hc_bins_lod.glb",
+  "imp": "assets/models/fronts/hc_bins_tiny.glb",
+  "tiny": 1,
   "size": [
    6.2,
    1.98,
@@ -5623,6 +5907,8 @@ export const FRONTS_GLB={
  "hc_block": {
   "url": "assets/models/fronts/hc_block.glb",
   "lod": "assets/models/fronts/hc_block_lod.glb",
+  "imp": "assets/models/fronts/hc_block_tiny.glb",
+  "tiny": 1,
   "size": [
    21.6,
    10.755,
@@ -5640,6 +5926,8 @@ export const FRONTS_GLB={
  "hc_boiler": {
   "url": "assets/models/fronts/hc_boiler.glb",
   "lod": "assets/models/fronts/hc_boiler_lod.glb",
+  "imp": "assets/models/fronts/hc_boiler_tiny.glb",
+  "tiny": 1,
   "size": [
    11.22,
    23,
@@ -5657,6 +5945,8 @@ export const FRONTS_GLB={
  "hc_center": {
   "url": "assets/models/fronts/hc_center.glb",
   "lod": "assets/models/fronts/hc_center_lod.glb",
+  "imp": "assets/models/fronts/hc_center_tiny.glb",
+  "tiny": 1,
   "size": [
    26.14,
    7.165,
@@ -5674,6 +5964,8 @@ export const FRONTS_GLB={
  "hc_line_a": {
   "url": "assets/models/fronts/hc_line_a.glb",
   "lod": "assets/models/fronts/hc_line_a_lod.glb",
+  "imp": "assets/models/fronts/hc_line_a_tiny.glb",
+  "tiny": 1,
   "size": [
    7.09,
    2.15,
@@ -5691,6 +5983,8 @@ export const FRONTS_GLB={
  "hc_line_b": {
   "url": "assets/models/fronts/hc_line_b.glb",
   "lod": "assets/models/fronts/hc_line_b_lod.glb",
+  "imp": "assets/models/fronts/hc_line_b_tiny.glb",
+  "tiny": 1,
   "size": [
    7.09,
    2.15,
@@ -5708,6 +6002,8 @@ export const FRONTS_GLB={
  "hc_mail": {
   "url": "assets/models/fronts/hc_mail.glb",
   "lod": "assets/models/fronts/hc_mail_lod.glb",
+  "imp": "assets/models/fronts/hc_mail_tiny.glb",
+  "tiny": 1,
   "size": [
    3.6,
    1.605,
@@ -5725,6 +6021,8 @@ export const FRONTS_GLB={
  "hc_pylon": {
   "url": "assets/models/fronts/hc_pylon.glb",
   "lod": "assets/models/fronts/hc_pylon_lod.glb",
+  "imp": "assets/models/fronts/hc_pylon_tiny.glb",
+  "tiny": 1,
   "size": [
    4.4,
    8.55,
@@ -5742,6 +6040,8 @@ export const FRONTS_GLB={
  "hc_row_a": {
   "url": "assets/models/fronts/hc_row_a.glb",
   "lod": "assets/models/fronts/hc_row_a_lod.glb",
+  "imp": "assets/models/fronts/hc_row_a_tiny.glb",
+  "tiny": 1,
   "size": [
    22.98,
    7.275,
@@ -5759,6 +6059,8 @@ export const FRONTS_GLB={
  "hc_row_b": {
   "url": "assets/models/fronts/hc_row_b.glb",
   "lod": "assets/models/fronts/hc_row_b_lod.glb",
+  "imp": "assets/models/fronts/hc_row_b_tiny.glb",
+  "tiny": 1,
   "size": [
    23.4,
    7.275,
@@ -5776,6 +6078,8 @@ export const FRONTS_GLB={
  "hc_row_c": {
   "url": "assets/models/fronts/hc_row_c.glb",
   "lod": "assets/models/fronts/hc_row_c_lod.glb",
+  "imp": "assets/models/fronts/hc_row_c_tiny.glb",
+  "tiny": 1,
   "size": [
    17.49,
    7.275,
@@ -5793,6 +6097,8 @@ export const FRONTS_GLB={
  "hc_sign": {
   "url": "assets/models/fronts/hc_sign.glb",
   "lod": "assets/models/fronts/hc_sign_lod.glb",
+  "imp": "assets/models/fronts/hc_sign_tiny.glb",
+  "tiny": 1,
   "size": [
    4.94,
    2.22,
@@ -5810,6 +6116,8 @@ export const FRONTS_GLB={
  "hc_strip": {
   "url": "assets/models/fronts/hc_strip.glb",
   "lod": "assets/models/fronts/hc_strip_lod.glb",
+  "imp": "assets/models/fronts/hc_strip_tiny.glb",
+  "tiny": 1,
   "size": [
    40.4,
    6.815,
@@ -5998,6 +6306,8 @@ export const FRONTS_GLB={
  "hw_arm": {
   "url": "assets/models/fronts/hw_arm.glb",
   "lod": "assets/models/fronts/hw_arm_lod.glb",
+  "imp": "assets/models/fronts/hw_arm_tiny.glb",
+  "tiny": 1,
   "size": [
    0.184,
    0.175,
@@ -6066,6 +6376,8 @@ export const FRONTS_GLB={
  "hw_b_foot": {
   "url": "assets/models/fronts/hw_b_foot.glb",
   "lod": "assets/models/fronts/hw_b_foot_lod.glb",
+  "imp": "assets/models/fronts/hw_b_foot_tiny.glb",
+  "tiny": 1,
   "size": [
    0.083,
    0.129,
@@ -6100,6 +6412,8 @@ export const FRONTS_GLB={
  "hw_b_hand": {
   "url": "assets/models/fronts/hw_b_hand.glb",
   "lod": "assets/models/fronts/hw_b_hand_lod.glb",
+  "imp": "assets/models/fronts/hw_b_hand_tiny.glb",
+  "tiny": 1,
   "size": [
    0.135,
    0.067,
@@ -6117,6 +6431,8 @@ export const FRONTS_GLB={
  "hw_b_hips": {
   "url": "assets/models/fronts/hw_b_hips.glb",
   "lod": "assets/models/fronts/hw_b_hips_lod.glb",
+  "imp": "assets/models/fronts/hw_b_hips_tiny.glb",
+  "tiny": 1,
   "size": [
    0.31,
    0.266,
@@ -6170,6 +6486,8 @@ export const FRONTS_GLB={
  "hw_b_skull": {
   "url": "assets/models/fronts/hw_b_skull.glb",
   "lod": "assets/models/fronts/hw_b_skull_lod.glb",
+  "imp": "assets/models/fronts/hw_b_skull_tiny.glb",
+  "tiny": 1,
   "size": [
    0.179,
    0.261,
@@ -6204,6 +6522,8 @@ export const FRONTS_GLB={
  "hw_bellhammer": {
   "url": "assets/models/fronts/hw_bellhammer.glb",
   "lod": "assets/models/fronts/hw_bellhammer_lod.glb",
+  "imp": "assets/models/fronts/hw_bellhammer_tiny.glb",
+  "tiny": 1,
   "size": [
    0.3,
    1.72,
@@ -6221,6 +6541,8 @@ export const FRONTS_GLB={
  "hw_bellhelm": {
   "url": "assets/models/fronts/hw_bellhelm.glb",
   "lod": "assets/models/fronts/hw_bellhelm_lod.glb",
+  "imp": "assets/models/fronts/hw_bellhelm_tiny.glb",
+  "tiny": 1,
   "size": [
    0.41,
    0.389,
@@ -6255,6 +6577,8 @@ export const FRONTS_GLB={
  "hw_bonestaff": {
   "url": "assets/models/fronts/hw_bonestaff.glb",
   "lod": "assets/models/fronts/hw_bonestaff_lod.glb",
+  "imp": "assets/models/fronts/hw_bonestaff_tiny.glb",
+  "tiny": 1,
   "size": [
    0.115,
    1.95,
@@ -6272,6 +6596,8 @@ export const FRONTS_GLB={
  "hw_bow": {
   "url": "assets/models/fronts/hw_bow.glb",
   "lod": "assets/models/fronts/hw_bow_lod.glb",
+  "imp": "assets/models/fronts/hw_bow_tiny.glb",
+  "tiny": 1,
   "size": [
    0.195,
    1.242,
@@ -6306,6 +6632,8 @@ export const FRONTS_GLB={
  "hw_censerstaff": {
   "url": "assets/models/fronts/hw_censerstaff.glb",
   "lod": "assets/models/fronts/hw_censerstaff_lod.glb",
+  "imp": "assets/models/fronts/hw_censerstaff_tiny.glb",
+  "tiny": 1,
   "size": [
    0.126,
    2.118,
@@ -6340,6 +6668,8 @@ export const FRONTS_GLB={
  "hw_club": {
   "url": "assets/models/fronts/hw_club.glb",
   "lod": "assets/models/fronts/hw_club_lod.glb",
+  "imp": "assets/models/fronts/hw_club_tiny.glb",
+  "tiny": 1,
   "size": [
    0.159,
    0.792,
@@ -6374,6 +6704,8 @@ export const FRONTS_GLB={
  "hw_eelspear": {
   "url": "assets/models/fronts/hw_eelspear.glb",
   "lod": "assets/models/fronts/hw_eelspear_lod.glb",
+  "imp": "assets/models/fronts/hw_eelspear_tiny.glb",
+  "tiny": 1,
   "size": [
    0.042,
    2.331,
@@ -6408,6 +6740,8 @@ export const FRONTS_GLB={
  "hw_firehammer": {
   "url": "assets/models/fronts/hw_firehammer.glb",
   "lod": "assets/models/fronts/hw_firehammer_lod.glb",
+  "imp": "assets/models/fronts/hw_firehammer_tiny.glb",
+  "tiny": 1,
   "size": [
    0.222,
    1.555,
@@ -6442,6 +6776,8 @@ export const FRONTS_GLB={
  "hw_flintspear": {
   "url": "assets/models/fronts/hw_flintspear.glb",
   "lod": "assets/models/fronts/hw_flintspear_lod.glb",
+  "imp": "assets/models/fronts/hw_flintspear_tiny.glb",
+  "tiny": 1,
   "size": [
    0.111,
    2.15,
@@ -6478,6 +6814,8 @@ export const FRONTS_GLB={
  "hw_g_bat": {
   "url": "assets/models/fronts/hw_g_bat.glb",
   "lod": "assets/models/fronts/hw_g_bat_lod.glb",
+  "imp": "assets/models/fronts/hw_g_bat_tiny.glb",
+  "tiny": 1,
   "size": [
    0.067,
    0.866,
@@ -6529,6 +6867,8 @@ export const FRONTS_GLB={
  "hw_g_cane": {
   "url": "assets/models/fronts/hw_g_cane.glb",
   "lod": "assets/models/fronts/hw_g_cane_lod.glb",
+  "imp": "assets/models/fronts/hw_g_cane_tiny.glb",
+  "tiny": 1,
   "size": [
    0.062,
    0.923,
@@ -6620,6 +6960,8 @@ export const FRONTS_GLB={
  "hw_g_domino": {
   "url": "assets/models/fronts/hw_g_domino.glb",
   "lod": "assets/models/fronts/hw_g_domino_lod.glb",
+  "imp": "assets/models/fronts/hw_g_domino_tiny.glb",
+  "tiny": 1,
   "size": [
    0.181,
    0.052,
@@ -6637,6 +6979,8 @@ export const FRONTS_GLB={
  "hw_g_exam": {
   "url": "assets/models/fronts/hw_g_exam.glb",
   "lod": "assets/models/fronts/hw_g_exam_lod.glb",
+  "imp": "assets/models/fronts/hw_g_exam_tiny.glb",
+  "tiny": 1,
   "size": [
    0.352,
    0.359,
@@ -6654,6 +6998,8 @@ export const FRONTS_GLB={
  "hw_g_gilt": {
   "url": "assets/models/fronts/hw_g_gilt.glb",
   "lod": "assets/models/fronts/hw_g_gilt_lod.glb",
+  "imp": "assets/models/fronts/hw_g_gilt_tiny.glb",
+  "tiny": 1,
   "size": [
    0.276,
    0.285,
@@ -6804,6 +7150,8 @@ export const FRONTS_GLB={
  "hw_g_me_glasses": {
   "url": "assets/models/fronts/hw_g_me_glasses.glb",
   "lod": "assets/models/fronts/hw_g_me_glasses_lod.glb",
+  "imp": "assets/models/fronts/hw_g_me_glasses_tiny.glb",
+  "tiny": 1,
   "size": [
    0.202,
    0.047,
@@ -6855,6 +7203,8 @@ export const FRONTS_GLB={
  "hw_g_me_sword": {
   "url": "assets/models/fronts/hw_g_me_sword.glb",
   "lod": "assets/models/fronts/hw_g_me_sword_lod.glb",
+  "imp": "assets/models/fronts/hw_g_me_sword_tiny.glb",
+  "tiny": 1,
   "size": [
    0.026,
    0.978,
@@ -6944,6 +7294,8 @@ export const FRONTS_GLB={
  "hw_g_rime": {
   "url": "assets/models/fronts/hw_g_rime.glb",
   "lod": "assets/models/fronts/hw_g_rime_lod.glb",
+  "imp": "assets/models/fronts/hw_g_rime_tiny.glb",
+  "tiny": 1,
   "size": [
    0.363,
    0.72,
@@ -6961,6 +7313,8 @@ export const FRONTS_GLB={
  "hw_g_robin": {
   "url": "assets/models/fronts/hw_g_robin.glb",
   "lod": "assets/models/fronts/hw_g_robin_lod.glb",
+  "imp": "assets/models/fronts/hw_g_robin_tiny.glb",
+  "tiny": 1,
   "size": [
    0.226,
    0.335,
@@ -7052,6 +7406,8 @@ export const FRONTS_GLB={
  "hw_gauntlet": {
   "url": "assets/models/fronts/hw_gauntlet.glb",
   "lod": "assets/models/fronts/hw_gauntlet_lod.glb",
+  "imp": "assets/models/fronts/hw_gauntlet_tiny.glb",
+  "tiny": 1,
   "size": [
    0.226,
    0.134,
@@ -7069,6 +7425,8 @@ export const FRONTS_GLB={
  "hw_glaive": {
   "url": "assets/models/fronts/hw_glaive.glb",
   "lod": "assets/models/fronts/hw_glaive_lod.glb",
+  "imp": "assets/models/fronts/hw_glaive_tiny.glb",
+  "tiny": 1,
   "size": [
    0.06,
    2.51,
@@ -7086,6 +7444,8 @@ export const FRONTS_GLB={
  "hw_glassblade": {
   "url": "assets/models/fronts/hw_glassblade.glb",
   "lod": "assets/models/fronts/hw_glassblade_lod.glb",
+  "imp": "assets/models/fronts/hw_glassblade_tiny.glb",
+  "tiny": 1,
   "size": [
    0.043,
    1.235,
@@ -7103,6 +7463,8 @@ export const FRONTS_GLB={
  "hw_glove": {
   "url": "assets/models/fronts/hw_glove.glb",
   "lod": "assets/models/fronts/hw_glove_lod.glb",
+  "imp": "assets/models/fronts/hw_glove_tiny.glb",
+  "tiny": 1,
   "size": [
    0.164,
    0.101,
@@ -7120,6 +7482,8 @@ export const FRONTS_GLB={
  "hw_greatsword": {
   "url": "assets/models/fronts/hw_greatsword.glb",
   "lod": "assets/models/fronts/hw_greatsword_lod.glb",
+  "imp": "assets/models/fronts/hw_greatsword_tiny.glb",
+  "tiny": 1,
   "size": [
    0.039,
    1.701,
@@ -7137,6 +7501,8 @@ export const FRONTS_GLB={
  "hw_greave": {
   "url": "assets/models/fronts/hw_greave.glb",
   "lod": "assets/models/fronts/hw_greave_lod.glb",
+  "imp": "assets/models/fronts/hw_greave_tiny.glb",
+  "tiny": 1,
   "size": [
    0.234,
    0.499,
@@ -7154,6 +7520,8 @@ export const FRONTS_GLB={
  "hw_halberd": {
   "url": "assets/models/fronts/hw_halberd.glb",
   "lod": "assets/models/fronts/hw_halberd_lod.glb",
+  "imp": "assets/models/fronts/hw_halberd_tiny.glb",
+  "tiny": 1,
   "size": [
    0.046,
    2.26,
@@ -7171,6 +7539,8 @@ export const FRONTS_GLB={
  "hw_heater": {
   "url": "assets/models/fronts/hw_heater.glb",
   "lod": "assets/models/fronts/hw_heater_lod.glb",
+  "imp": "assets/models/fronts/hw_heater_tiny.glb",
+  "tiny": 1,
   "size": [
    0.517,
    0.586,
@@ -7188,6 +7558,8 @@ export const FRONTS_GLB={
  "hw_helm_ash": {
   "url": "assets/models/fronts/hw_helm_ash.glb",
   "lod": "assets/models/fronts/hw_helm_ash_lod.glb",
+  "imp": "assets/models/fronts/hw_helm_ash_tiny.glb",
+  "tiny": 1,
   "size": [
    0.461,
    0.372,
@@ -7224,6 +7596,8 @@ export const FRONTS_GLB={
  "hw_helm_cross": {
   "url": "assets/models/fronts/hw_helm_cross.glb",
   "lod": "assets/models/fronts/hw_helm_cross_lod.glb",
+  "imp": "assets/models/fronts/hw_helm_cross_tiny.glb",
+  "tiny": 1,
   "size": [
    0.222,
    0.274,
@@ -7241,6 +7615,8 @@ export const FRONTS_GLB={
  "hw_helm_crown": {
   "url": "assets/models/fronts/hw_helm_crown.glb",
   "lod": "assets/models/fronts/hw_helm_crown_lod.glb",
+  "imp": "assets/models/fronts/hw_helm_crown_tiny.glb",
+  "tiny": 1,
   "size": [
    0.268,
    0.297,
@@ -7294,6 +7670,8 @@ export const FRONTS_GLB={
  "hw_ironaxe": {
   "url": "assets/models/fronts/hw_ironaxe.glb",
   "lod": "assets/models/fronts/hw_ironaxe_lod.glb",
+  "imp": "assets/models/fronts/hw_ironaxe_tiny.glb",
+  "tiny": 1,
   "size": [
    0.215,
    0.716,
@@ -7328,6 +7706,8 @@ export const FRONTS_GLB={
  "hw_ironspear": {
   "url": "assets/models/fronts/hw_ironspear.glb",
   "lod": "assets/models/fronts/hw_ironspear_lod.glb",
+  "imp": "assets/models/fronts/hw_ironspear_tiny.glb",
+  "tiny": 1,
   "size": [
    0.11,
    2.15,
@@ -7345,6 +7725,8 @@ export const FRONTS_GLB={
  "hw_kite": {
   "url": "assets/models/fronts/hw_kite.glb",
   "lod": "assets/models/fronts/hw_kite_lod.glb",
+  "imp": "assets/models/fronts/hw_kite_tiny.glb",
+  "tiny": 1,
   "size": [
    0.607,
    0.956,
@@ -7362,6 +7744,8 @@ export const FRONTS_GLB={
  "hw_longbow": {
   "url": "assets/models/fronts/hw_longbow.glb",
   "lod": "assets/models/fronts/hw_longbow_lod.glb",
+  "imp": "assets/models/fronts/hw_longbow_tiny.glb",
+  "tiny": 1,
   "size": [
    0.171,
    1.563,
@@ -7379,6 +7763,8 @@ export const FRONTS_GLB={
  "hw_longsword": {
   "url": "assets/models/fronts/hw_longsword.glb",
   "lod": "assets/models/fronts/hw_longsword_lod.glb",
+  "imp": "assets/models/fronts/hw_longsword_tiny.glb",
+  "tiny": 1,
   "size": [
    0.034,
    1.121,
@@ -7396,6 +7782,8 @@ export const FRONTS_GLB={
  "hw_m_antler": {
   "url": "assets/models/fronts/hw_m_antler.glb",
   "lod": "assets/models/fronts/hw_m_antler_lod.glb",
+  "imp": "assets/models/fronts/hw_m_antler_tiny.glb",
+  "tiny": 1,
   "size": [
    0.688,
    0.983,
@@ -7413,6 +7801,8 @@ export const FRONTS_GLB={
  "hw_m_bonecrown": {
   "url": "assets/models/fronts/hw_m_bonecrown.glb",
   "lod": "assets/models/fronts/hw_m_bonecrown_lod.glb",
+  "imp": "assets/models/fronts/hw_m_bonecrown_tiny.glb",
+  "tiny": 1,
   "size": [
    0.265,
    0.218,
@@ -7430,6 +7820,8 @@ export const FRONTS_GLB={
  "hw_m_censer": {
   "url": "assets/models/fronts/hw_m_censer.glb",
   "lod": "assets/models/fronts/hw_m_censer_lod.glb",
+  "imp": "assets/models/fronts/hw_m_censer_tiny.glb",
+  "tiny": 1,
   "size": [
    0.546,
    0.544,
@@ -7466,6 +7858,8 @@ export const FRONTS_GLB={
  "hw_m_forge": {
   "url": "assets/models/fronts/hw_m_forge.glb",
   "lod": "assets/models/fronts/hw_m_forge_lod.glb",
+  "imp": "assets/models/fronts/hw_m_forge_tiny.glb",
+  "tiny": 1,
   "size": [
    0.408,
    0.476,
@@ -7652,6 +8046,8 @@ export const FRONTS_GLB={
  "hw_poker": {
   "url": "assets/models/fronts/hw_poker.glb",
   "lod": "assets/models/fronts/hw_poker_lod.glb",
+  "imp": "assets/models/fronts/hw_poker_tiny.glb",
+  "tiny": 1,
   "size": [
    0.056,
    1.4,
@@ -7703,6 +8099,8 @@ export const FRONTS_GLB={
  "hw_sabaton": {
   "url": "assets/models/fronts/hw_sabaton.glb",
   "lod": "assets/models/fronts/hw_sabaton_lod.glb",
+  "imp": "assets/models/fronts/hw_sabaton_tiny.glb",
+  "tiny": 1,
   "size": [
    0.137,
    0.102,
@@ -7720,6 +8118,8 @@ export const FRONTS_GLB={
  "hw_scythe": {
   "url": "assets/models/fronts/hw_scythe.glb",
   "lod": "assets/models/fronts/hw_scythe_lod.glb",
+  "imp": "assets/models/fronts/hw_scythe_tiny.glb",
+  "tiny": 1,
   "size": [
    0.051,
    1.703,
@@ -7771,6 +8171,8 @@ export const FRONTS_GLB={
  "hw_sledge": {
   "url": "assets/models/fronts/hw_sledge.glb",
   "lod": "assets/models/fronts/hw_sledge_lod.glb",
+  "imp": "assets/models/fronts/hw_sledge_tiny.glb",
+  "tiny": 1,
   "size": [
    0.148,
    1.334,
@@ -7841,6 +8243,8 @@ export const FRONTS_GLB={
  "hw_stoneaxe": {
   "url": "assets/models/fronts/hw_stoneaxe.glb",
   "lod": "assets/models/fronts/hw_stoneaxe_lod.glb",
+  "imp": "assets/models/fronts/hw_stoneaxe_tiny.glb",
+  "tiny": 1,
   "size": [
    0.215,
    0.716,
@@ -7926,6 +8330,8 @@ export const FRONTS_GLB={
  "hw_torch": {
   "url": "assets/models/fronts/hw_torch.glb",
   "lod": "assets/models/fronts/hw_torch_lod.glb",
+  "imp": "assets/models/fronts/hw_torch_tiny.glb",
+  "tiny": 1,
   "size": [
    0.084,
    0.69,
@@ -7943,6 +8349,8 @@ export const FRONTS_GLB={
  "hw_tower": {
   "url": "assets/models/fronts/hw_tower.glb",
   "lod": "assets/models/fronts/hw_tower_lod.glb",
+  "imp": "assets/models/fronts/hw_tower_tiny.glb",
+  "tiny": 1,
   "size": [
    0.646,
    1.127,
@@ -7960,6 +8368,8 @@ export const FRONTS_GLB={
  "hw_treeclub": {
   "url": "assets/models/fronts/hw_treeclub.glb",
   "lod": "assets/models/fronts/hw_treeclub_lod.glb",
+  "imp": "assets/models/fronts/hw_treeclub_tiny.glb",
+  "tiny": 1,
   "size": [
    0.449,
    1.544,
@@ -7994,6 +8404,8 @@ export const FRONTS_GLB={
  "jackie_deck1": {
   "url": "assets/models/fronts/jackie_deck1.glb",
   "lod": "assets/models/fronts/jackie_deck1_lod.glb",
+  "imp": "assets/models/fronts/jackie_deck1_tiny.glb",
+  "tiny": 1,
   "size": [
    26,
    4.821,
@@ -8011,6 +8423,8 @@ export const FRONTS_GLB={
  "jackie_deck2": {
   "url": "assets/models/fronts/jackie_deck2.glb",
   "lod": "assets/models/fronts/jackie_deck2_lod.glb",
+  "imp": "assets/models/fronts/jackie_deck2_tiny.glb",
+  "tiny": 1,
   "size": [
    16,
    3.611,
@@ -8028,6 +8442,8 @@ export const FRONTS_GLB={
  "jackie_garage": {
   "url": "assets/models/fronts/jackie_garage.glb",
   "lod": "assets/models/fronts/jackie_garage_lod.glb",
+  "imp": "assets/models/fronts/jackie_garage_tiny.glb",
+  "tiny": 1,
   "size": [
    12.4,
    5.727,
@@ -8083,6 +8499,8 @@ export const FRONTS_GLB={
  "jackie_planter": {
   "url": "assets/models/fronts/jackie_planter.glb",
   "lod": "assets/models/fronts/jackie_planter_lod.glb",
+  "imp": "assets/models/fronts/jackie_planter_tiny.glb",
+  "tiny": 1,
   "size": [
    0.932,
    1.54,
@@ -8214,6 +8632,8 @@ export const FRONTS_GLB={
  "lat_barrels": {
   "url": "assets/models/fronts/lat_barrels.glb",
   "lod": "assets/models/fronts/lat_barrels_lod.glb",
+  "imp": "assets/models/fronts/lat_barrels_tiny.glb",
+  "tiny": 1,
   "size": [
    2.322,
    0.945,
@@ -8248,6 +8668,8 @@ export const FRONTS_GLB={
  "lat_cart": {
   "url": "assets/models/fronts/lat_cart.glb",
   "lod": "assets/models/fronts/lat_cart_lod.glb",
+  "imp": "assets/models/fronts/lat_cart_tiny.glb",
+  "tiny": 1,
   "size": [
    1.85,
    1.942,
@@ -8394,6 +8816,8 @@ export const FRONTS_GLB={
  "lat_hayrick": {
   "url": "assets/models/fronts/lat_hayrick.glb",
   "lod": "assets/models/fronts/lat_hayrick_lod.glb",
+  "imp": "assets/models/fronts/lat_hayrick_tiny.glb",
+  "tiny": 1,
   "size": [
    3.495,
    4.15,
@@ -8411,6 +8835,8 @@ export const FRONTS_GLB={
  "lat_lamp": {
   "url": "assets/models/fronts/lat_lamp.glb",
   "lod": "assets/models/fronts/lat_lamp_lod.glb",
+  "imp": "assets/models/fronts/lat_lamp_tiny.glb",
+  "tiny": 1,
   "size": [
    1.357,
    3.68,
@@ -8447,6 +8873,8 @@ export const FRONTS_GLB={
  "lat_rock": {
   "url": "assets/models/fronts/lat_rock.glb",
   "lod": "assets/models/fronts/lat_rock_lod.glb",
+  "imp": "assets/models/fronts/lat_rock_tiny.glb",
+  "tiny": 1,
   "size": [
    2.707,
    2.568,
@@ -8464,6 +8892,8 @@ export const FRONTS_GLB={
  "lat_rock_b": {
   "url": "assets/models/fronts/lat_rock_b.glb",
   "lod": "assets/models/fronts/lat_rock_b_lod.glb",
+  "imp": "assets/models/fronts/lat_rock_b_tiny.glb",
+  "tiny": 1,
   "size": [
    2.536,
    3.784,
@@ -8481,6 +8911,8 @@ export const FRONTS_GLB={
  "lat_sails": {
   "url": "assets/models/fronts/lat_sails.glb",
   "lod": "assets/models/fronts/lat_sails_lod.glb",
+  "imp": "assets/models/fronts/lat_sails_tiny.glb",
+  "tiny": 1,
   "size": [
    16.6,
    16.6,
@@ -8593,6 +9025,8 @@ export const FRONTS_GLB={
  "lat_wall": {
   "url": "assets/models/fronts/lat_wall.glb",
   "lod": "assets/models/fronts/lat_wall_lod.glb",
+  "imp": "assets/models/fronts/lat_wall_tiny.glb",
+  "tiny": 1,
   "size": [
    8.057,
    10.493,
@@ -8646,6 +9080,8 @@ export const FRONTS_GLB={
  "lat_well": {
   "url": "assets/models/fronts/lat_well.glb",
   "lod": "assets/models/fronts/lat_well_lod.glb",
+  "imp": "assets/models/fronts/lat_well_tiny.glb",
+  "tiny": 1,
   "size": [
    3.17,
    3.785,
@@ -8663,6 +9099,8 @@ export const FRONTS_GLB={
  "lat_wheel": {
   "url": "assets/models/fronts/lat_wheel.glb",
   "lod": "assets/models/fronts/lat_wheel_lod.glb",
+  "imp": "assets/models/fronts/lat_wheel_tiny.glb",
+  "tiny": 1,
   "size": [
    3,
    4.8,
@@ -8680,6 +9118,8 @@ export const FRONTS_GLB={
  "lat_windmill": {
   "url": "assets/models/fronts/lat_windmill.glb",
   "lod": "assets/models/fronts/lat_windmill_lod.glb",
+  "imp": "assets/models/fronts/lat_windmill_tiny.glb",
+  "tiny": 1,
   "size": [
    10.25,
    15.711,
@@ -8811,6 +9251,8 @@ export const FRONTS_GLB={
  "lk_chair": {
   "url": "assets/models/fronts/lk_chair.glb",
   "lod": "assets/models/fronts/lk_chair_lod.glb",
+  "imp": "assets/models/fronts/lk_chair_tiny.glb",
+  "tiny": 1,
   "size": [
    0.88,
    1.121,
@@ -8828,6 +9270,8 @@ export const FRONTS_GLB={
  "lk_dock": {
   "url": "assets/models/fronts/lk_dock.glb",
   "lod": "assets/models/fronts/lk_dock_lod.glb",
+  "imp": "assets/models/fronts/lk_dock_tiny.glb",
+  "tiny": 1,
   "size": [
    4.84,
    6.1,
@@ -8864,6 +9308,8 @@ export const FRONTS_GLB={
  "lk_fork": {
   "url": "assets/models/fronts/lk_fork.glb",
   "lod": "assets/models/fronts/lk_fork_lod.glb",
+  "imp": "assets/models/fronts/lk_fork_tiny.glb",
+  "tiny": 1,
   "size": [
    0.028,
    0.036,
@@ -8917,6 +9363,8 @@ export const FRONTS_GLB={
  "lk_paddle": {
   "url": "assets/models/fronts/lk_paddle.glb",
   "lod": "assets/models/fronts/lk_paddle_lod.glb",
+  "imp": "assets/models/fronts/lk_paddle_tiny.glb",
+  "tiny": 1,
   "size": [
    0.2,
    0.036,
@@ -8989,6 +9437,8 @@ export const FRONTS_GLB={
  "lk_rod": {
   "url": "assets/models/fronts/lk_rod.glb",
   "lod": "assets/models/fronts/lk_rod_lod.glb",
+  "imp": "assets/models/fronts/lk_rod_tiny.glb",
+  "tiny": 1,
   "size": [
    0.098,
    0.126,
@@ -9101,6 +9551,8 @@ export const FRONTS_GLB={
  "mh_bikes": {
   "url": "assets/models/fronts/mh_bikes.glb",
   "lod": "assets/models/fronts/mh_bikes_lod.glb",
+  "imp": "assets/models/fronts/mh_bikes_tiny.glb",
+  "tiny": 1,
   "size": [
    7.398,
    2.667,
@@ -9118,6 +9570,8 @@ export const FRONTS_GLB={
  "mh_cottage_a": {
   "url": "assets/models/fronts/mh_cottage_a.glb",
   "lod": "assets/models/fronts/mh_cottage_a_lod.glb",
+  "imp": "assets/models/fronts/mh_cottage_a_tiny.glb",
+  "tiny": 1,
   "size": [
    12.261,
    8.22,
@@ -9135,6 +9589,8 @@ export const FRONTS_GLB={
  "mh_cottage_b": {
   "url": "assets/models/fronts/mh_cottage_b.glb",
   "lod": "assets/models/fronts/mh_cottage_b_lod.glb",
+  "imp": "assets/models/fronts/mh_cottage_b_tiny.glb",
+  "tiny": 1,
   "size": [
    12.262,
    8.22,
@@ -9152,6 +9608,8 @@ export const FRONTS_GLB={
  "mh_double_a": {
   "url": "assets/models/fronts/mh_double_a.glb",
   "lod": "assets/models/fronts/mh_double_a_lod.glb",
+  "imp": "assets/models/fronts/mh_double_a_tiny.glb",
+  "tiny": 1,
   "size": [
    13.949,
    10.974,
@@ -9169,6 +9627,8 @@ export const FRONTS_GLB={
  "mh_double_b": {
   "url": "assets/models/fronts/mh_double_b.glb",
   "lod": "assets/models/fronts/mh_double_b_lod.glb",
+  "imp": "assets/models/fronts/mh_double_b_tiny.glb",
+  "tiny": 1,
   "size": [
    13.949,
    10.974,
@@ -9186,6 +9646,8 @@ export const FRONTS_GLB={
  "mh_double_c": {
   "url": "assets/models/fronts/mh_double_c.glb",
   "lod": "assets/models/fronts/mh_double_c_lod.glb",
+  "imp": "assets/models/fronts/mh_double_c_tiny.glb",
+  "tiny": 1,
   "size": [
    13.949,
    10.983,
@@ -9203,6 +9665,8 @@ export const FRONTS_GLB={
  "mh_hardware": {
   "url": "assets/models/fronts/mh_hardware.glb",
   "lod": "assets/models/fronts/mh_hardware_lod.glb",
+  "imp": "assets/models/fronts/mh_hardware_tiny.glb",
+  "tiny": 1,
   "size": [
    14.3,
    13.451,
@@ -9220,6 +9684,8 @@ export const FRONTS_GLB={
  "mh_library": {
   "url": "assets/models/fronts/mh_library.glb",
   "lod": "assets/models/fronts/mh_library_lod.glb",
+  "imp": "assets/models/fronts/mh_library_tiny.glb",
+  "tiny": 1,
   "size": [
    17.739,
    7.726,
@@ -9237,6 +9703,8 @@ export const FRONTS_GLB={
  "mh_lowrow": {
   "url": "assets/models/fronts/mh_lowrow.glb",
   "lod": "assets/models/fronts/mh_lowrow_lod.glb",
+  "imp": "assets/models/fronts/mh_lowrow_tiny.glb",
+  "tiny": 1,
   "size": [
    21.72,
    6.13,
@@ -9254,6 +9722,8 @@ export const FRONTS_GLB={
  "mh_lowrow_b": {
   "url": "assets/models/fronts/mh_lowrow_b.glb",
   "lod": "assets/models/fronts/mh_lowrow_b_lod.glb",
+  "imp": "assets/models/fronts/mh_lowrow_b_tiny.glb",
+  "tiny": 1,
   "size": [
    21.72,
    6.13,
@@ -9271,6 +9741,8 @@ export const FRONTS_GLB={
  "mh_sign": {
   "url": "assets/models/fronts/mh_sign.glb",
   "lod": "assets/models/fronts/mh_sign_lod.glb",
+  "imp": "assets/models/fronts/mh_sign_tiny.glb",
+  "tiny": 1,
   "size": [
    5.109,
    2.89,
@@ -9288,6 +9760,8 @@ export const FRONTS_GLB={
  "mh_square_a": {
   "url": "assets/models/fronts/mh_square_a.glb",
   "lod": "assets/models/fronts/mh_square_a_lod.glb",
+  "imp": "assets/models/fronts/mh_square_a_tiny.glb",
+  "tiny": 1,
   "size": [
    10.762,
    10.56,
@@ -9305,6 +9779,8 @@ export const FRONTS_GLB={
  "mh_square_b": {
   "url": "assets/models/fronts/mh_square_b.glb",
   "lod": "assets/models/fronts/mh_square_b_lod.glb",
+  "imp": "assets/models/fronts/mh_square_b_tiny.glb",
+  "tiny": 1,
   "size": [
    10.761,
    10.561,
@@ -9322,6 +9798,8 @@ export const FRONTS_GLB={
  "mh_theatre": {
   "url": "assets/models/fronts/mh_theatre.glb",
   "lod": "assets/models/fronts/mh_theatre_lod.glb",
+  "imp": "assets/models/fronts/mh_theatre_tiny.glb",
+  "tiny": 1,
   "size": [
    14.255,
    11.7,
@@ -9339,6 +9817,8 @@ export const FRONTS_GLB={
  "mh_tworow": {
   "url": "assets/models/fronts/mh_tworow.glb",
   "lod": "assets/models/fronts/mh_tworow_lod.glb",
+  "imp": "assets/models/fronts/mh_tworow_tiny.glb",
+  "tiny": 1,
   "size": [
    19.159,
    9.515,
@@ -9356,6 +9836,8 @@ export const FRONTS_GLB={
  "mh_tworow_b": {
   "url": "assets/models/fronts/mh_tworow_b.glb",
   "lod": "assets/models/fronts/mh_tworow_b_lod.glb",
+  "imp": "assets/models/fronts/mh_tworow_b_tiny.glb",
+  "tiny": 1,
   "size": [
    19.159,
    9.515,
@@ -9443,6 +9925,8 @@ export const FRONTS_GLB={
  "mr_belltree": {
   "url": "assets/models/fronts/mr_belltree.glb",
   "lod": "assets/models/fronts/mr_belltree_lod.glb",
+  "imp": "assets/models/fronts/mr_belltree_tiny.glb",
+  "tiny": 1,
   "size": [
    9.391,
    9.489,
@@ -9545,6 +10029,8 @@ export const FRONTS_GLB={
  "mr_boulder": {
   "url": "assets/models/fronts/mr_boulder.glb",
   "lod": "assets/models/fronts/mr_boulder_lod.glb",
+  "imp": "assets/models/fronts/mr_boulder_tiny.glb",
+  "tiny": 1,
   "size": [
    3.636,
    1.704,
@@ -9562,6 +10048,8 @@ export const FRONTS_GLB={
  "mr_boulder_b": {
   "url": "assets/models/fronts/mr_boulder_b.glb",
   "lod": "assets/models/fronts/mr_boulder_b_lod.glb",
+  "imp": "assets/models/fronts/mr_boulder_b_tiny.glb",
+  "tiny": 1,
   "size": [
    2.673,
    2.39,
@@ -9579,6 +10067,8 @@ export const FRONTS_GLB={
  "mr_brazier": {
   "url": "assets/models/fronts/mr_brazier.glb",
   "lod": "assets/models/fronts/mr_brazier_lod.glb",
+  "imp": "assets/models/fronts/mr_brazier_tiny.glb",
+  "tiny": 1,
   "size": [
    1.355,
    1.66,
@@ -9596,6 +10086,8 @@ export const FRONTS_GLB={
  "mr_brazier_fire": {
   "url": "assets/models/fronts/mr_brazier_fire.glb",
   "lod": "assets/models/fronts/mr_brazier_fire_lod.glb",
+  "imp": "assets/models/fronts/mr_brazier_fire_tiny.glb",
+  "tiny": 1,
   "size": [
    0.575,
    0.945,
@@ -9613,6 +10105,8 @@ export const FRONTS_GLB={
  "mr_bridle": {
   "url": "assets/models/fronts/mr_bridle.glb",
   "lod": "assets/models/fronts/mr_bridle_lod.glb",
+  "imp": "assets/models/fronts/mr_bridle_tiny.glb",
+  "tiny": 1,
   "size": [
    0.254,
    0.621,
@@ -9666,6 +10160,8 @@ export const FRONTS_GLB={
  "mr_cart": {
   "url": "assets/models/fronts/mr_cart.glb",
   "lod": "assets/models/fronts/mr_cart_lod.glb",
+  "imp": "assets/models/fronts/mr_cart_tiny.glb",
+  "tiny": 1,
   "size": [
    2.632,
    1.457,
@@ -9683,6 +10179,8 @@ export const FRONTS_GLB={
  "mr_chariot": {
   "url": "assets/models/fronts/mr_chariot.glb",
   "lod": "assets/models/fronts/mr_chariot_lod.glb",
+  "imp": "assets/models/fronts/mr_chariot_tiny.glb",
+  "tiny": 1,
   "size": [
    1.86,
    1.673,
@@ -9751,6 +10249,8 @@ export const FRONTS_GLB={
  "mr_crucible": {
   "url": "assets/models/fronts/mr_crucible.glb",
   "lod": "assets/models/fronts/mr_crucible_lod.glb",
+  "imp": "assets/models/fronts/mr_crucible_tiny.glb",
+  "tiny": 1,
   "size": [
    3.16,
    3.263,
@@ -9785,6 +10285,8 @@ export const FRONTS_GLB={
  "mr_deadtree": {
   "url": "assets/models/fronts/mr_deadtree.glb",
   "lod": "assets/models/fronts/mr_deadtree_lod.glb",
+  "imp": "assets/models/fronts/mr_deadtree_tiny.glb",
+  "tiny": 1,
   "size": [
    8.304,
    7.958,
@@ -9819,6 +10321,8 @@ export const FRONTS_GLB={
  "mr_forge": {
   "url": "assets/models/fronts/mr_forge.glb",
   "lod": "assets/models/fronts/mr_forge_lod.glb",
+  "imp": "assets/models/fronts/mr_forge_tiny.glb",
+  "tiny": 1,
   "size": [
    3.045,
    1.967,
@@ -9923,6 +10427,8 @@ export const FRONTS_GLB={
  "mr_guard": {
   "url": "assets/models/fronts/mr_guard.glb",
   "lod": "assets/models/fronts/mr_guard_lod.glb",
+  "imp": "assets/models/fronts/mr_guard_tiny.glb",
+  "tiny": 1,
   "size": [
    1.2,
    3.12,
@@ -10078,6 +10584,8 @@ export const FRONTS_GLB={
  "mr_oreheap": {
   "url": "assets/models/fronts/mr_oreheap.glb",
   "lod": "assets/models/fronts/mr_oreheap_lod.glb",
+  "imp": "assets/models/fronts/mr_oreheap_tiny.glb",
+  "tiny": 1,
   "size": [
    1.002,
    0.366,
@@ -10114,6 +10622,8 @@ export const FRONTS_GLB={
  "mr_oss_b": {
   "url": "assets/models/fronts/mr_oss_b.glb",
   "lod": "assets/models/fronts/mr_oss_b_lod.glb",
+  "imp": "assets/models/fronts/mr_oss_b_tiny.glb",
+  "tiny": 1,
   "size": [
    5.601,
    4.522,
@@ -10131,6 +10641,8 @@ export const FRONTS_GLB={
  "mr_oss_c": {
   "url": "assets/models/fronts/mr_oss_c.glb",
   "lod": "assets/models/fronts/mr_oss_c_lod.glb",
+  "imp": "assets/models/fronts/mr_oss_c_tiny.glb",
+  "tiny": 1,
   "size": [
    5.615,
    4.525,
@@ -10254,6 +10766,8 @@ export const FRONTS_GLB={
  "mr_postern": {
   "url": "assets/models/fronts/mr_postern.glb",
   "lod": "assets/models/fronts/mr_postern_lod.glb",
+  "imp": "assets/models/fronts/mr_postern_tiny.glb",
+  "tiny": 1,
   "size": [
    26.2,
    12.55,
@@ -10271,6 +10785,8 @@ export const FRONTS_GLB={
  "mr_punt": {
   "url": "assets/models/fronts/mr_punt.glb",
   "lod": "assets/models/fronts/mr_punt_lod.glb",
+  "imp": "assets/models/fronts/mr_punt_tiny.glb",
+  "tiny": 1,
   "size": [
    1.214,
    0.746,
@@ -10288,6 +10804,8 @@ export const FRONTS_GLB={
  "mr_reeds": {
   "url": "assets/models/fronts/mr_reeds.glb",
   "lod": "assets/models/fronts/mr_reeds_lod.glb",
+  "imp": "assets/models/fronts/mr_reeds_tiny.glb",
+  "tiny": 1,
   "size": [
    2.658,
    2.05,
@@ -10341,6 +10859,8 @@ export const FRONTS_GLB={
  "mr_sally": {
   "url": "assets/models/fronts/mr_sally.glb",
   "lod": "assets/models/fronts/mr_sally_lod.glb",
+  "imp": "assets/models/fronts/mr_sally_tiny.glb",
+  "tiny": 1,
   "size": [
    3.32,
    4.161,
@@ -10358,6 +10878,8 @@ export const FRONTS_GLB={
  "mr_satchel": {
   "url": "assets/models/fronts/mr_satchel.glb",
   "lod": "assets/models/fronts/mr_satchel_lod.glb",
+  "imp": "assets/models/fronts/mr_satchel_tiny.glb",
+  "tiny": 1,
   "size": [
    0.753,
    0.479,
@@ -10375,6 +10897,8 @@ export const FRONTS_GLB={
  "mr_slag": {
   "url": "assets/models/fronts/mr_slag.glb",
   "lod": "assets/models/fronts/mr_slag_lod.glb",
+  "imp": "assets/models/fronts/mr_slag_tiny.glb",
+  "tiny": 1,
   "size": [
    5.63,
    1.908,
@@ -10392,6 +10916,8 @@ export const FRONTS_GLB={
  "mr_slag_b": {
   "url": "assets/models/fronts/mr_slag_b.glb",
   "lod": "assets/models/fronts/mr_slag_b_lod.glb",
+  "imp": "assets/models/fronts/mr_slag_b_tiny.glb",
+  "tiny": 1,
   "size": [
    2.98,
    1.121,
@@ -10409,6 +10935,8 @@ export const FRONTS_GLB={
  "mr_snowrock": {
   "url": "assets/models/fronts/mr_snowrock.glb",
   "lod": "assets/models/fronts/mr_snowrock_lod.glb",
+  "imp": "assets/models/fronts/mr_snowrock_tiny.glb",
+  "tiny": 1,
   "size": [
    6.1,
    2.127,
@@ -10670,6 +11198,8 @@ export const FRONTS_GLB={
  "ms_brick": {
   "url": "assets/models/fronts/ms_brick.glb",
   "lod": "assets/models/fronts/ms_brick_lod.glb",
+  "imp": "assets/models/fronts/ms_brick_tiny.glb",
+  "tiny": 1,
   "size": [
    20.36,
    8.089,
@@ -10687,6 +11217,8 @@ export const FRONTS_GLB={
  "ms_deco": {
   "url": "assets/models/fronts/ms_deco.glb",
   "lod": "assets/models/fronts/ms_deco_lod.glb",
+  "imp": "assets/models/fronts/ms_deco_tiny.glb",
+  "tiny": 1,
   "size": [
    20.92,
    10.985,
@@ -10704,6 +11236,8 @@ export const FRONTS_GLB={
  "ms_dock": {
   "url": "assets/models/fronts/ms_dock.glb",
   "lod": "assets/models/fronts/ms_dock_lod.glb",
+  "imp": "assets/models/fronts/ms_dock_tiny.glb",
+  "tiny": 1,
   "size": [
    21.38,
    8.835,
@@ -10721,6 +11255,8 @@ export const FRONTS_GLB={
  "ms_goth": {
   "url": "assets/models/fronts/ms_goth.glb",
   "lod": "assets/models/fronts/ms_goth_lod.glb",
+  "imp": "assets/models/fronts/ms_goth_tiny.glb",
+  "tiny": 1,
   "size": [
    21.48,
    9.485,
@@ -10738,6 +11274,8 @@ export const FRONTS_GLB={
  "ms_neon": {
   "url": "assets/models/fronts/ms_neon.glb",
   "lod": "assets/models/fronts/ms_neon_lod.glb",
+  "imp": "assets/models/fronts/ms_neon_tiny.glb",
+  "tiny": 1,
   "size": [
    20.46,
    8.11,
@@ -10755,6 +11293,8 @@ export const FRONTS_GLB={
  "mz_banner": {
   "url": "assets/models/fronts/mz_banner.glb",
   "lod": "assets/models/fronts/mz_banner_lod.glb",
+  "imp": "assets/models/fronts/mz_banner_tiny.glb",
+  "tiny": 1,
   "size": [
    2.24,
    6.5,
@@ -10772,6 +11312,8 @@ export const FRONTS_GLB={
  "mz_heron": {
   "url": "assets/models/fronts/mz_heron.glb",
   "lod": "assets/models/fronts/mz_heron_lod.glb",
+  "imp": "assets/models/fronts/mz_heron_tiny.glb",
+  "tiny": 1,
   "size": [
    1.12,
    3.313,
@@ -10789,6 +11331,8 @@ export const FRONTS_GLB={
  "mz_museum": {
   "url": "assets/models/fronts/mz_museum.glb",
   "lod": "assets/models/fronts/mz_museum_lod.glb",
+  "imp": "assets/models/fronts/mz_museum_tiny.glb",
+  "tiny": 1,
   "size": [
    41.189,
    15.079,
@@ -10863,6 +11407,8 @@ export const FRONTS_GLB={
  "papi": {
   "url": "assets/models/fronts/papi.glb",
   "lod": "assets/models/fronts/papi_lod.glb",
+  "imp": "assets/models/fronts/papi_tiny.glb",
+  "tiny": 1,
   "size": [
    10.24,
    0.835,
@@ -10988,6 +11534,8 @@ export const FRONTS_GLB={
  "pr_brewery": {
   "url": "assets/models/fronts/pr_brewery.glb",
   "lod": "assets/models/fronts/pr_brewery_lod.glb",
+  "imp": "assets/models/fronts/pr_brewery_tiny.glb",
+  "tiny": 1,
   "size": [
    20.885,
    8.368,
@@ -11005,6 +11553,8 @@ export const FRONTS_GLB={
  "pr_foodhall": {
   "url": "assets/models/fronts/pr_foodhall.glb",
   "lod": "assets/models/fronts/pr_foodhall_lod.glb",
+  "imp": "assets/models/fronts/pr_foodhall_tiny.glb",
+  "tiny": 1,
   "size": [
    34.279,
    9.7,
@@ -11022,6 +11572,8 @@ export const FRONTS_GLB={
  "pr_garage": {
   "url": "assets/models/fronts/pr_garage.glb",
   "lod": "assets/models/fronts/pr_garage_lod.glb",
+  "imp": "assets/models/fronts/pr_garage_tiny.glb",
+  "tiny": 1,
   "size": [
    15.16,
    5.975,
@@ -11056,6 +11608,8 @@ export const FRONTS_GLB={
  "pr_loft_b": {
   "url": "assets/models/fronts/pr_loft_b.glb",
   "lod": "assets/models/fronts/pr_loft_b_lod.glb",
+  "imp": "assets/models/fronts/pr_loft_b_tiny.glb",
+  "tiny": 1,
   "size": [
    24.62,
    20.36,
@@ -11090,6 +11644,8 @@ export const FRONTS_GLB={
  "pr_newflats": {
   "url": "assets/models/fronts/pr_newflats.glb",
   "lod": "assets/models/fronts/pr_newflats_lod.glb",
+  "imp": "assets/models/fronts/pr_newflats_tiny.glb",
+  "tiny": 1,
   "size": [
    22.3,
    19.51,
@@ -11107,6 +11663,8 @@ export const FRONTS_GLB={
  "pr_rings": {
   "url": "assets/models/fronts/pr_rings.glb",
   "lod": "assets/models/fronts/pr_rings_lod.glb",
+  "imp": "assets/models/fronts/pr_rings_tiny.glb",
+  "tiny": 1,
   "size": [
    5.2,
    3.727,
@@ -11124,6 +11682,8 @@ export const FRONTS_GLB={
  "pr_sign": {
   "url": "assets/models/fronts/pr_sign.glb",
   "lod": "assets/models/fronts/pr_sign_lod.glb",
+  "imp": "assets/models/fronts/pr_sign_tiny.glb",
+  "tiny": 1,
   "size": [
    5.8,
    1.121,
@@ -11158,6 +11718,8 @@ export const FRONTS_GLB={
  "pr_studios": {
   "url": "assets/models/fronts/pr_studios.glb",
   "lod": "assets/models/fronts/pr_studios_lod.glb",
+  "imp": "assets/models/fronts/pr_studios_tiny.glb",
+  "tiny": 1,
   "size": [
    24.16,
    4.38,
@@ -11175,6 +11737,8 @@ export const FRONTS_GLB={
  "pr_yard": {
   "url": "assets/models/fronts/pr_yard.glb",
   "lod": "assets/models/fronts/pr_yard_lod.glb",
+  "imp": "assets/models/fronts/pr_yard_tiny.glb",
+  "tiny": 1,
   "size": [
    8.76,
    3.518,
@@ -11249,6 +11813,8 @@ export const FRONTS_GLB={
  "pz_bikes": {
   "url": "assets/models/fronts/pz_bikes.glb",
   "lod": "assets/models/fronts/pz_bikes_lod.glb",
+  "imp": "assets/models/fronts/pz_bikes_tiny.glb",
+  "tiny": 1,
   "size": [
    3.5,
    0.824,
@@ -11361,6 +11927,8 @@ export const FRONTS_GLB={
  "rs_bin": {
   "url": "assets/models/fronts/rs_bin.glb",
   "lod": "assets/models/fronts/rs_bin_lod.glb",
+  "imp": "assets/models/fronts/rs_bin_tiny.glb",
+  "tiny": 1,
   "size": [
    1.778,
    0.906,
@@ -11416,6 +11984,8 @@ export const FRONTS_GLB={
  "rs_lamp": {
   "url": "assets/models/fronts/rs_lamp.glb",
   "lod": "assets/models/fronts/rs_lamp_lod.glb",
+  "imp": "assets/models/fronts/rs_lamp_tiny.glb",
+  "tiny": 1,
   "size": [
    1.65,
    5.34,
@@ -11433,6 +12003,8 @@ export const FRONTS_GLB={
  "rs_litter": {
   "url": "assets/models/fronts/rs_litter.glb",
   "lod": "assets/models/fronts/rs_litter_lod.glb",
+  "imp": "assets/models/fronts/rs_litter_tiny.glb",
+  "tiny": 1,
   "size": [
    8.97,
    0.097,
@@ -11450,6 +12022,8 @@ export const FRONTS_GLB={
  "rs_manhole": {
   "url": "assets/models/fronts/rs_manhole.glb",
   "lod": "assets/models/fronts/rs_manhole_lod.glb",
+  "imp": "assets/models/fronts/rs_manhole_tiny.glb",
+  "tiny": 1,
   "size": [
    0.691,
    0.068,
@@ -11486,6 +12060,8 @@ export const FRONTS_GLB={
  "rs_scooter": {
   "url": "assets/models/fronts/rs_scooter.glb",
   "lod": "assets/models/fronts/rs_scooter_lod.glb",
+  "imp": "assets/models/fronts/rs_scooter_tiny.glb",
+  "tiny": 1,
   "size": [
    1.231,
    1.143,
@@ -11503,6 +12079,8 @@ export const FRONTS_GLB={
  "rs_ubox": {
   "url": "assets/models/fronts/rs_ubox.glb",
   "lod": "assets/models/fronts/rs_ubox_lod.glb",
+  "imp": "assets/models/fronts/rs_ubox_tiny.glb",
+  "tiny": 1,
   "size": [
    0.52,
    1.12,
@@ -11795,6 +12373,8 @@ export const FRONTS_GLB={
  "st_bell": {
   "url": "assets/models/fronts/st_bell.glb",
   "lod": "assets/models/fronts/st_bell_lod.glb",
+  "imp": "assets/models/fronts/st_bell_tiny.glb",
+  "tiny": 1,
   "size": [
    3.696,
    3.97,
@@ -11812,6 +12392,8 @@ export const FRONTS_GLB={
  "st_bench": {
   "url": "assets/models/fronts/st_bench.glb",
   "lod": "assets/models/fronts/st_bench_lod.glb",
+  "imp": "assets/models/fronts/st_bench_tiny.glb",
+  "tiny": 1,
   "size": [
    12.299,
    1.5,
@@ -11829,6 +12411,8 @@ export const FRONTS_GLB={
  "st_board": {
   "url": "assets/models/fronts/st_board.glb",
   "lod": "assets/models/fronts/st_board_lod.glb",
+  "imp": "assets/models/fronts/st_board_tiny.glb",
+  "tiny": 1,
   "size": [
    29.6,
    19.6,
@@ -11846,6 +12430,8 @@ export const FRONTS_GLB={
  "st_booth": {
   "url": "assets/models/fronts/st_booth.glb",
   "lod": "assets/models/fronts/st_booth_lod.glb",
+  "imp": "assets/models/fronts/st_booth_tiny.glb",
+  "tiny": 1,
   "size": [
    4.099,
    4.78,
@@ -11914,6 +12500,8 @@ export const FRONTS_GLB={
  "st_gate": {
   "url": "assets/models/fronts/st_gate.glb",
   "lod": "assets/models/fronts/st_gate_lod.glb",
+  "imp": "assets/models/fronts/st_gate_tiny.glb",
+  "tiny": 1,
   "size": [
    29.599,
    9.27,
@@ -11948,6 +12536,8 @@ export const FRONTS_GLB={
  "st_north": {
   "url": "assets/models/fronts/st_north.glb",
   "lod": "assets/models/fronts/st_north_lod.glb",
+  "imp": "assets/models/fronts/st_north_tiny.glb",
+  "tiny": 1,
   "size": [
    10.789,
    16.099,
@@ -11999,6 +12589,8 @@ export const FRONTS_GLB={
  "st_south_box": {
   "url": "assets/models/fronts/st_south_box.glb",
   "lod": "assets/models/fronts/st_south_box_lod.glb",
+  "imp": "assets/models/fronts/st_south_box_tiny.glb",
+  "tiny": 1,
   "size": [
    10.79,
    31.123,
@@ -12033,6 +12625,8 @@ export const FRONTS_GLB={
  "st_tailgate": {
   "url": "assets/models/fronts/st_tailgate.glb",
   "lod": "assets/models/fronts/st_tailgate_lod.glb",
+  "imp": "assets/models/fronts/st_tailgate_tiny.glb",
+  "tiny": 1,
   "size": [
    3.421,
    3.008,
@@ -12101,6 +12695,8 @@ export const FRONTS_GLB={
  "st_wedge_shop": {
   "url": "assets/models/fronts/st_wedge_shop.glb",
   "lod": "assets/models/fronts/st_wedge_shop_lod.glb",
+  "imp": "assets/models/fronts/st_wedge_shop_tiny.glb",
+  "tiny": 1,
   "size": [
    15.2,
    16.099,
@@ -12175,6 +12771,8 @@ export const FRONTS_GLB={
  "steph_gate": {
   "url": "assets/models/fronts/steph_gate.glb",
   "lod": "assets/models/fronts/steph_gate_lod.glb",
+  "imp": "assets/models/fronts/steph_gate_tiny.glb",
+  "tiny": 1,
   "size": [
    21.012,
    2.73,
@@ -12268,6 +12866,8 @@ export const FRONTS_GLB={
  "sts_trolley": {
   "url": "assets/models/fronts/sts_trolley.glb",
   "lod": "assets/models/fronts/sts_trolley_lod.glb",
+  "imp": "assets/models/fronts/sts_trolley_tiny.glb",
+  "tiny": 1,
   "size": [
    5.8,
    5.902,
@@ -12323,6 +12923,8 @@ export const FRONTS_GLB={
  "sv_bed": {
   "url": "assets/models/fronts/sv_bed.glb",
   "lod": "assets/models/fronts/sv_bed_lod.glb",
+  "imp": "assets/models/fronts/sv_bed_tiny.glb",
+  "tiny": 1,
   "size": [
    1.906,
    0.318,
@@ -12340,6 +12942,8 @@ export const FRONTS_GLB={
  "sv_bench": {
   "url": "assets/models/fronts/sv_bench.glb",
   "lod": "assets/models/fronts/sv_bench_lod.glb",
+  "imp": "assets/models/fronts/sv_bench_tiny.glb",
+  "tiny": 1,
   "size": [
    1.9,
    1.197,
@@ -12357,6 +12961,8 @@ export const FRONTS_GLB={
  "sv_boulder": {
   "url": "assets/models/fronts/sv_boulder.glb",
   "lod": "assets/models/fronts/sv_boulder_lod.glb",
+  "imp": "assets/models/fronts/sv_boulder_tiny.glb",
+  "tiny": 1,
   "size": [
    4.52,
    2.718,
@@ -12374,6 +12980,8 @@ export const FRONTS_GLB={
  "sv_broad": {
   "url": "assets/models/fronts/sv_broad.glb",
   "lod": "assets/models/fronts/sv_broad_lod.glb",
+  "imp": "assets/models/fronts/sv_broad_tiny.glb",
+  "tiny": 1,
   "size": [
    2.404,
    1.717,
@@ -12410,6 +13018,8 @@ export const FRONTS_GLB={
  "sv_chest": {
   "url": "assets/models/fronts/sv_chest.glb",
   "lod": "assets/models/fronts/sv_chest_lod.glb",
+  "imp": "assets/models/fronts/sv_chest_tiny.glb",
+  "tiny": 1,
   "size": [
    1.1,
    0.767,
@@ -12427,6 +13037,8 @@ export const FRONTS_GLB={
  "sv_dead": {
   "url": "assets/models/fronts/sv_dead.glb",
   "lod": "assets/models/fronts/sv_dead_lod.glb",
+  "imp": "assets/models/fronts/sv_dead_tiny.glb",
+  "tiny": 1,
   "size": [
    3.969,
    9.272,
@@ -12444,6 +13056,8 @@ export const FRONTS_GLB={
  "sv_door": {
   "url": "assets/models/fronts/sv_door.glb",
   "lod": "assets/models/fronts/sv_door_lod.glb",
+  "imp": "assets/models/fronts/sv_door_tiny.glb",
+  "tiny": 1,
   "size": [
    1.308,
    1.991,
@@ -12461,6 +13075,8 @@ export const FRONTS_GLB={
  "sv_doorway": {
   "url": "assets/models/fronts/sv_doorway.glb",
   "lod": "assets/models/fronts/sv_doorway_lod.glb",
+  "imp": "assets/models/fronts/sv_doorway_tiny.glb",
+  "tiny": 1,
   "size": [
    3.109,
    2.8,
@@ -12478,6 +13094,8 @@ export const FRONTS_GLB={
  "sv_drift": {
   "url": "assets/models/fronts/sv_drift.glb",
   "lod": "assets/models/fronts/sv_drift_lod.glb",
+  "imp": "assets/models/fronts/sv_drift_tiny.glb",
+  "tiny": 1,
   "size": [
    2.809,
    0.799,
@@ -12495,6 +13113,8 @@ export const FRONTS_GLB={
  "sv_fence": {
   "url": "assets/models/fronts/sv_fence.glb",
   "lod": "assets/models/fronts/sv_fence_lod.glb",
+  "imp": "assets/models/fronts/sv_fence_tiny.glb",
+  "tiny": 1,
   "size": [
    3.005,
    2.287,
@@ -12512,6 +13132,8 @@ export const FRONTS_GLB={
  "sv_fern": {
   "url": "assets/models/fronts/sv_fern.glb",
   "lod": "assets/models/fronts/sv_fern_lod.glb",
+  "imp": "assets/models/fronts/sv_fern_tiny.glb",
+  "tiny": 1,
   "size": [
    1.615,
    0.489,
@@ -12529,6 +13151,8 @@ export const FRONTS_GLB={
  "sv_fire": {
   "url": "assets/models/fronts/sv_fire.glb",
   "lod": "assets/models/fronts/sv_fire_lod.glb",
+  "imp": "assets/models/fronts/sv_fire_tiny.glb",
+  "tiny": 1,
   "size": [
    1.6,
    1.061,
@@ -12546,6 +13170,8 @@ export const FRONTS_GLB={
  "sv_floor": {
   "url": "assets/models/fronts/sv_floor.glb",
   "lod": "assets/models/fronts/sv_floor_lod.glb",
+  "imp": "assets/models/fronts/sv_floor_tiny.glb",
+  "tiny": 1,
   "size": [
    3.136,
    3.398,
@@ -12563,6 +13189,8 @@ export const FRONTS_GLB={
  "sv_iron": {
   "url": "assets/models/fronts/sv_iron.glb",
   "lod": "assets/models/fronts/sv_iron_lod.glb",
+  "imp": "assets/models/fronts/sv_iron_tiny.glb",
+  "tiny": 1,
   "size": [
    2.672,
    1.315,
@@ -12599,6 +13227,8 @@ export const FRONTS_GLB={
  "sv_litter": {
   "url": "assets/models/fronts/sv_litter.glb",
   "lod": "assets/models/fronts/sv_litter_lod.glb",
+  "imp": "assets/models/fronts/sv_litter_tiny.glb",
+  "tiny": 1,
   "size": [
    1.902,
    0.251,
@@ -12616,6 +13246,8 @@ export const FRONTS_GLB={
  "sv_loose": {
   "url": "assets/models/fronts/sv_loose.glb",
   "lod": "assets/models/fronts/sv_loose_lod.glb",
+  "imp": "assets/models/fronts/sv_loose_tiny.glb",
+  "tiny": 1,
   "size": [
    0.599,
    0.082,
@@ -12669,6 +13301,8 @@ export const FRONTS_GLB={
  "sv_ramp": {
   "url": "assets/models/fronts/sv_ramp.glb",
   "lod": "assets/models/fronts/sv_ramp_lod.glb",
+  "imp": "assets/models/fronts/sv_ramp_tiny.glb",
+  "tiny": 1,
   "size": [
    2.409,
    3.689,
@@ -12722,6 +13356,8 @@ export const FRONTS_GLB={
  "sv_rock": {
   "url": "assets/models/fronts/sv_rock.glb",
   "lod": "assets/models/fronts/sv_rock_lod.glb",
+  "imp": "assets/models/fronts/sv_rock_tiny.glb",
+  "tiny": 1,
   "size": [
    2.337,
    1.158,
@@ -12739,6 +13375,8 @@ export const FRONTS_GLB={
  "sv_roof": {
   "url": "assets/models/fronts/sv_roof.glb",
   "lod": "assets/models/fronts/sv_roof_lod.glb",
+  "imp": "assets/models/fronts/sv_roof_tiny.glb",
+  "tiny": 1,
   "size": [
    3.607,
    0.634,
@@ -12756,6 +13394,8 @@ export const FRONTS_GLB={
  "sv_saddle_l": {
   "url": "assets/models/fronts/sv_saddle_l.glb",
   "lod": "assets/models/fronts/sv_saddle_l_lod.glb",
+  "imp": "assets/models/fronts/sv_saddle_l_tiny.glb",
+  "tiny": 1,
   "size": [
    1.456,
    1.591,
@@ -12773,6 +13413,8 @@ export const FRONTS_GLB={
  "sv_saddle_s": {
   "url": "assets/models/fronts/sv_saddle_s.glb",
   "lod": "assets/models/fronts/sv_saddle_s_lod.glb",
+  "imp": "assets/models/fronts/sv_saddle_s_tiny.glb",
+  "tiny": 1,
   "size": [
    0.604,
    1.023,
@@ -12790,6 +13432,8 @@ export const FRONTS_GLB={
  "sv_saddle_x": {
   "url": "assets/models/fronts/sv_saddle_x.glb",
   "lod": "assets/models/fronts/sv_saddle_x_lod.glb",
+  "imp": "assets/models/fronts/sv_saddle_x_tiny.glb",
+  "tiny": 1,
   "size": [
    1.787,
    1.951,
@@ -12807,6 +13451,8 @@ export const FRONTS_GLB={
  "sv_sprouts": {
   "url": "assets/models/fronts/sv_sprouts.glb",
   "lod": "assets/models/fronts/sv_sprouts_lod.glb",
+  "imp": "assets/models/fronts/sv_sprouts_tiny.glb",
+  "tiny": 1,
   "size": [
    1.491,
    0.347,
@@ -12881,6 +13527,8 @@ export const FRONTS_GLB={
  "sv_wall": {
   "url": "assets/models/fronts/sv_wall.glb",
   "lod": "assets/models/fronts/sv_wall_lod.glb",
+  "imp": "assets/models/fronts/sv_wall_tiny.glb",
+  "tiny": 1,
   "size": [
    3.109,
    2.8,
@@ -12898,6 +13546,8 @@ export const FRONTS_GLB={
  "sv_window": {
   "url": "assets/models/fronts/sv_window.glb",
   "lod": "assets/models/fronts/sv_window_lod.glb",
+  "imp": "assets/models/fronts/sv_window_tiny.glb",
+  "tiny": 1,
   "size": [
    3.109,
    2.8,
@@ -12987,6 +13637,8 @@ export const FRONTS_GLB={
  "tr_air": {
   "url": "assets/models/fronts/tr_air.glb",
   "lod": "assets/models/fronts/tr_air_lod.glb",
+  "imp": "assets/models/fronts/tr_air_tiny.glb",
+  "tiny": 1,
   "size": [
    1.9,
    2.36,
@@ -13004,6 +13656,8 @@ export const FRONTS_GLB={
  "tr_arch": {
   "url": "assets/models/fronts/tr_arch.glb",
   "lod": "assets/models/fronts/tr_arch_lod.glb",
+  "imp": "assets/models/fronts/tr_arch_tiny.glb",
+  "tiny": 1,
   "size": [
    10.2,
    5.636,
@@ -13021,6 +13675,8 @@ export const FRONTS_GLB={
  "tr_board": {
   "url": "assets/models/fronts/tr_board.glb",
   "lod": "assets/models/fronts/tr_board_lod.glb",
+  "imp": "assets/models/fronts/tr_board_tiny.glb",
+  "tiny": 1,
   "size": [
    3.6,
    3.254,
@@ -13038,6 +13694,8 @@ export const FRONTS_GLB={
  "tr_flag": {
   "url": "assets/models/fronts/tr_flag.glb",
   "lod": "assets/models/fronts/tr_flag_lod.glb",
+  "imp": "assets/models/fronts/tr_flag_tiny.glb",
+  "tiny": 1,
   "size": [
    1.71,
    4.47,
@@ -13072,6 +13730,8 @@ export const FRONTS_GLB={
  "tr_loo": {
   "url": "assets/models/fronts/tr_loo.glb",
   "lod": "assets/models/fronts/tr_loo_lod.glb",
+  "imp": "assets/models/fronts/tr_loo_tiny.glb",
+  "tiny": 1,
   "size": [
    1.18,
    2.61,
@@ -13089,6 +13749,8 @@ export const FRONTS_GLB={
  "tr_post_climb": {
   "url": "assets/models/fronts/tr_post_climb.glb",
   "lod": "assets/models/fronts/tr_post_climb_lod.glb",
+  "imp": "assets/models/fronts/tr_post_climb_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13106,6 +13768,8 @@ export const FRONTS_GLB={
  "tr_post_ford": {
   "url": "assets/models/fronts/tr_post_ford.glb",
   "lod": "assets/models/fronts/tr_post_ford_lod.glb",
+  "imp": "assets/models/fronts/tr_post_ford_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13123,6 +13787,8 @@ export const FRONTS_GLB={
  "tr_post_logs": {
   "url": "assets/models/fronts/tr_post_logs.glb",
   "lod": "assets/models/fronts/tr_post_logs_lod.glb",
+  "imp": "assets/models/fronts/tr_post_logs_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13140,6 +13806,8 @@ export const FRONTS_GLB={
  "tr_post_mounds": {
   "url": "assets/models/fronts/tr_post_mounds.glb",
   "lod": "assets/models/fronts/tr_post_mounds_lod.glb",
+  "imp": "assets/models/fronts/tr_post_mounds_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13157,6 +13825,8 @@ export const FRONTS_GLB={
  "tr_post_mud": {
   "url": "assets/models/fronts/tr_post_mud.glb",
   "lod": "assets/models/fronts/tr_post_mud_lod.glb",
+  "imp": "assets/models/fronts/tr_post_mud_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13174,6 +13844,8 @@ export const FRONTS_GLB={
  "tr_post_rocks": {
   "url": "assets/models/fronts/tr_post_rocks.glb",
   "lod": "assets/models/fronts/tr_post_rocks_lod.glb",
+  "imp": "assets/models/fronts/tr_post_rocks_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13191,6 +13863,8 @@ export const FRONTS_GLB={
  "tr_post_top": {
   "url": "assets/models/fronts/tr_post_top.glb",
   "lod": "assets/models/fronts/tr_post_top_lod.glb",
+  "imp": "assets/models/fronts/tr_post_top_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13208,6 +13882,8 @@ export const FRONTS_GLB={
  "tr_post_whoops": {
   "url": "assets/models/fronts/tr_post_whoops.glb",
   "lod": "assets/models/fronts/tr_post_whoops_lod.glb",
+  "imp": "assets/models/fronts/tr_post_whoops_tiny.glb",
+  "tiny": 1,
   "size": [
    0.98,
    2.08,
@@ -13242,6 +13918,8 @@ export const FRONTS_GLB={
  "tr_shop": {
   "url": "assets/models/fronts/tr_shop.glb",
   "lod": "assets/models/fronts/tr_shop_lod.glb",
+  "imp": "assets/models/fronts/tr_shop_tiny.glb",
+  "tiny": 1,
   "size": [
    9.04,
    5.67,
@@ -13276,6 +13954,8 @@ export const FRONTS_GLB={
  "tr_trailer": {
   "url": "assets/models/fronts/tr_trailer.glb",
   "lod": "assets/models/fronts/tr_trailer_lod.glb",
+  "imp": "assets/models/fronts/tr_trailer_tiny.glb",
+  "tiny": 1,
   "size": [
    2.78,
    0.978,
@@ -13293,6 +13973,8 @@ export const FRONTS_GLB={
  "tr_wash": {
   "url": "assets/models/fronts/tr_wash.glb",
   "lod": "assets/models/fronts/tr_wash_lod.glb",
+  "imp": "assets/models/fronts/tr_wash_tiny.glb",
+  "tiny": 1,
   "size": [
    5.5,
    3.371,
@@ -13310,6 +13992,8 @@ export const FRONTS_GLB={
  "uni_board": {
   "url": "assets/models/fronts/uni_board.glb",
   "lod": "assets/models/fronts/uni_board_lod.glb",
+  "imp": "assets/models/fronts/uni_board_tiny.glb",
+  "tiny": 1,
   "size": [
    2.6,
    2.568,
@@ -13439,6 +14123,8 @@ export const FRONTS_GLB={
  "uni_sphere": {
   "url": "assets/models/fronts/uni_sphere.glb",
   "lod": "assets/models/fronts/uni_sphere_lod.glb",
+  "imp": "assets/models/fronts/uni_sphere_tiny.glb",
+  "tiny": 1,
   "size": [
    6.84,
    4.584,
@@ -13456,6 +14142,8 @@ export const FRONTS_GLB={
  "volleyball_net": {
   "url": "assets/models/fronts/volleyball_net.glb",
   "lod": "assets/models/fronts/volleyball_net_lod.glb",
+  "imp": "assets/models/fronts/volleyball_net_tiny.glb",
+  "tiny": 1,
   "size": [
    11.146,
    2.9,
@@ -13492,6 +14180,8 @@ export const FRONTS_GLB={
  "watertower": {
   "url": "assets/models/fronts/watertower.glb",
   "lod": "assets/models/fronts/watertower_lod.glb",
+  "imp": "assets/models/fronts/watertower_tiny.glb",
+  "tiny": 1,
   "size": [
    11.8,
    32.616,
@@ -13526,6 +14216,8 @@ export const FRONTS_GLB={
  "wy_back": {
   "url": "assets/models/fronts/wy_back.glb",
   "lod": "assets/models/fronts/wy_back_lod.glb",
+  "imp": "assets/models/fronts/wy_back_tiny.glb",
+  "tiny": 1,
   "size": [
    7.54,
    19.664,
@@ -13693,6 +14385,8 @@ export const FRONTS_GLB={
  "wy_stack": {
   "url": "assets/models/fronts/wy_stack.glb",
   "lod": "assets/models/fronts/wy_stack_lod.glb",
+  "imp": "assets/models/fronts/wy_stack_tiny.glb",
+  "tiny": 1,
   "size": [
    2.9,
    6.64,
@@ -13748,6 +14442,8 @@ export const FRONTS_GLB={
  "wy_terrace_mid": {
   "url": "assets/models/fronts/wy_terrace_mid.glb",
   "lod": "assets/models/fronts/wy_terrace_mid_lod.glb",
+  "imp": "assets/models/fronts/wy_terrace_mid_tiny.glb",
+  "tiny": 1,
   "size": [
    5.353,
    2.414,
@@ -13799,6 +14495,8 @@ export const FRONTS_GLB={
  "wy_urn": {
   "url": "assets/models/fronts/wy_urn.glb",
   "lod": "assets/models/fronts/wy_urn_lod.glb",
+  "imp": "assets/models/fronts/wy_urn_tiny.glb",
+  "tiny": 1,
   "size": [
    0.953,
    1.939,
@@ -13888,6 +14586,8 @@ export const FRONTS_GLB={
  "xsignal": {
   "url": "assets/models/fronts/xsignal.glb",
   "lod": "assets/models/fronts/xsignal_lod.glb",
+  "imp": "assets/models/fronts/xsignal_tiny.glb",
+  "tiny": 1,
   "size": [
    1.454,
    4.32,

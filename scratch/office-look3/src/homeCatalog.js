@@ -315,6 +315,7 @@ export const HOME_GLB={
  "yd_bath": {
   "url": "assets/models/homes/yd_bath.glb",
   "lod": "assets/models/homes/yd_bath_lod.glb",
+  "tiny": "assets/models/homes/yd_bath_tiny.glb",
   "size": [
    1.639,
    0.913,
@@ -327,6 +328,7 @@ export const HOME_GLB={
  "yd_bed": {
   "url": "assets/models/homes/yd_bed.glb",
   "lod": "assets/models/homes/yd_bed_lod.glb",
+  "tiny": "assets/models/homes/yd_bed_tiny.glb",
   "size": [
    3.57,
    1.124,
@@ -339,6 +341,7 @@ export const HOME_GLB={
  "yd_bed2": {
   "url": "assets/models/homes/yd_bed2.glb",
   "lod": "assets/models/homes/yd_bed2_lod.glb",
+  "tiny": "assets/models/homes/yd_bed2_tiny.glb",
   "size": [
    2.786,
    1.44,
@@ -351,6 +354,7 @@ export const HOME_GLB={
  "yd_bins": {
   "url": "assets/models/homes/yd_bins.glb",
   "lod": "assets/models/homes/yd_bins_lod.glb",
+  "tiny": "assets/models/homes/yd_bins_tiny.glb",
   "size": [
    1.838,
    1.054,
@@ -363,6 +367,7 @@ export const HOME_GLB={
  "yd_fence": {
   "url": "assets/models/homes/yd_fence.glb",
   "lod": "assets/models/homes/yd_fence_lod.glb",
+  "tiny": "assets/models/homes/yd_fence_tiny.glb",
   "size": [
    2.468,
    1.994,
@@ -375,6 +380,7 @@ export const HOME_GLB={
  "yd_hoop": {
   "url": "assets/models/homes/yd_hoop.glb",
   "lod": "assets/models/homes/yd_hoop_lod.glb",
+  "tiny": "assets/models/homes/yd_hoop_tiny.glb",
   "size": [
    1.395,
    3.897,
@@ -387,6 +393,7 @@ export const HOME_GLB={
  "yd_mail": {
   "url": "assets/models/homes/yd_mail.glb",
   "lod": "assets/models/homes/yd_mail_lod.glb",
+  "tiny": "assets/models/homes/yd_mail_tiny.glb",
   "size": [
    0.74,
    1.506,
@@ -399,6 +406,7 @@ export const HOME_GLB={
  "yd_mail2": {
   "url": "assets/models/homes/yd_mail2.glb",
   "lod": "assets/models/homes/yd_mail2_lod.glb",
+  "tiny": "assets/models/homes/yd_mail2_tiny.glb",
   "size": [
    0.58,
    1.73,
@@ -411,6 +419,7 @@ export const HOME_GLB={
  "yd_patio": {
   "url": "assets/models/homes/yd_patio.glb",
   "lod": "assets/models/homes/yd_patio_lod.glb",
+  "tiny": "assets/models/homes/yd_patio_tiny.glb",
   "size": [
    3.831,
    2.549,
@@ -423,6 +432,7 @@ export const HOME_GLB={
  "yd_shed": {
   "url": "assets/models/homes/yd_shed.glb",
   "lod": "assets/models/homes/yd_shed_lod.glb",
+  "tiny": "assets/models/homes/yd_shed_tiny.glb",
   "size": [
    2.927,
    2.74,
@@ -435,6 +445,7 @@ export const HOME_GLB={
  "yd_swing": {
   "url": "assets/models/homes/yd_swing.glb",
   "lod": "assets/models/homes/yd_swing_lod.glb",
+  "tiny": "assets/models/homes/yd_swing_tiny.glb",
   "size": [
    4.621,
    3.054,
@@ -447,6 +458,7 @@ export const HOME_GLB={
  "yd_veg": {
   "url": "assets/models/homes/yd_veg.glb",
   "lod": "assets/models/homes/yd_veg_lod.glb",
+  "tiny": "assets/models/homes/yd_veg_tiny.glb",
   "size": [
    2.3,
    1.271,

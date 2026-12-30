@@ -121,7 +121,7 @@ export class BatPose{
     if(!A&&!st&&!this.k)return;fig.updateMatrixWorld(true);const B=this.find(m),s=fig.scale.x||1;if(!B.Head||!B.foot_l)return;
     if(id!==this.k){this.k=id;this.from=this.last;this.b=0;this.B=A?A.flipping?.2:key[0]==='v'||key==='rTripW'?.10:.09:.16;}this.b=Math.min(1,this.b+dt/this.B);
     const Y=fig.rotation.y,yq=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Y);let on=null,ground=0,x=null;
-    if(A){const t=f.t,sg=A.side&&f.side_<0?-1:1,fl=A.flip&&t>=A.flip?-180:0;const [a,b,e]=seg(A.keys,t);x=this.lay(m,B,a,b,e,yq,Y,s,sg,fl);on=A;ground=1;}
+    if(A){const t=f.m==='die'?Math.min(f.t,A.keys[A.keys.length-1][0]-1.82):f.t/* knocked out: he stays as he lies, the getting up (up, upF: the last 1.8 s) is for the others */,sg=A.side&&f.side_<0?-1:1,fl=A.flip&&t>=A.flip?-180:0;const [a,b,e]=seg(A.keys,t);x=this.lay(m,B,a,b,e,yq,Y,s,sg,fl);on=A;ground=1;}
     else if(st){this.lay(m,B,st,st,0,yq,Y,s,1,0,1);}
     // from whatever he was in, into this
     const N=[];if(this.from&&this.b<1){const w=E.s(this.b),F=this.from,r=m.root.position;const dy=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),0);r.lerpVectors(F.at.clone().applyAxisAngle(V(0,1,0),F.Y-Y),r.clone(),w);m.root.updateMatrixWorld(true);

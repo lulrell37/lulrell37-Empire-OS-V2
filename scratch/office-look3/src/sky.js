@@ -88,7 +88,7 @@ let FLAKE=null;const flake=()=>{if(FLAKE)return FLAKE;const c=document.createEle
 export class Sky{
   constructor(scene,renderer,mobile){this.scene=scene;this.renderer=renderer;this.mobile=mobile;this.hour=etHour();this.auto=true;this.real=true;this.speed=.04; // real: Eastern time now; auto without real (?t / tests): game hours per real second
     this.wx={cloud:0,rain:0,snow:0,fog:0,storm:0,label:'',temp:null};this.outdoor=true;this.flash=0;this.fetchWeather();setInterval(()=>this.fetchWeather(),15*60e3);
-    this.mat=skyMaterial();this.dome=new THREE.Mesh(new THREE.SphereGeometry(2300,24,12),this.mat);this.dome.renderOrder=-10;this.dome.frustumCulled=false;scene.add(this.dome);
+    this.mat=skyMaterial();this.dome=new THREE.Mesh(new THREE.SphereGeometry(2300,24,12),this.mat);this.dome.renderOrder=-10;this.dome.userData.reachAll=true;this.dome.frustumCulled=false;scene.add(this.dome);
     this.sunL=new THREE.DirectionalLight(0xffffff,2);this.sunL.castShadow=SHADOWS;scene.add(this.sunL,this.sunL.target);
     if(SHADOWS){const ms=mobile?2048:4096;this.sunL.shadow.mapSize.set(ms,ms);const s=this.sunL.shadow.camera;Object.assign(s,{left:-46,right:46,top:46,bottom:-46,near:1,far:260});this.sunL.shadow.bias=-.0004;this.sunL.shadow.normalBias=.04;}
     this.hemi=new THREE.HemisphereLight(0xffffff,0x888888,.9);scene.add(this.hemi);

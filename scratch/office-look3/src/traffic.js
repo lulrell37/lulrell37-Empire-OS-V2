@@ -22,6 +22,7 @@
 //    unload (15-25 s); cars behind go round them on two-lane roads, or wait and honk where they can't.
 //  · Horns: held up for no reason (a green light and the car in front not moving, or him standing in the road) a driver honks;
 //    `events` collects them for the game to play.
+import {FULL} from './full.js';
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],mul=(a,s)=>[a[0]*s,a[1]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const len=a=>Math.hypot(a[0],a[1]);
 const _pa=[0,0],_pt=[0,0],_pq={x:0,z:0,yaw:0};
@@ -33,7 +34,8 @@ export const LIGHT={G:20,Y:3.5,AR:1.5};export const CYCLE=2*(LIGHT.G+LIGHT.Y+LIG
 // street up to the bridge and a neighbourhood road past it; it carried downtown's traffic through the middle of the houses.
 // Empire Hills' private roads (style 'estate'): a resident's car now and then, and never a bus, truck or anything big (2026-12-22, a city
 // bus was driving up through the gate)
-const SPACING={city:12,suburb:260,country:90,estate:320},AVENUE_SOUTH=170,SOUTH_Z=100;   // south of the river
+// half of all that since 2026-12-28 (owner: "lower the traffic all around"), all of it again on a computer (full.js)
+const SPACING=FULL?{city:12,suburb:260,country:90,estate:320}:{city:24,suburb:520,country:180,estate:640},AVENUE_SOUTH=FULL?170:340,SOUTH_Z=100;   // south of the river
 const BIG=new Set(['bus','delivery','police']);const estateOK=(t,c)=>t.style!=='estate'||!BIG.has(c.kind||'car');
 const suburban=e=>e.t.style==='suburb'||e.mid[1]>SOUTH_Z;
 const STOP_BACK=4.6;   // the painted stop line, metres back from the junction mouth (roadmesh.js)
@@ -49,7 +51,7 @@ export class Traffic{
     this.cars=[];this.parked=[];this.blockers=[];this.peds=[];this.events=[];this.hour=12;this.time=0;this.focus=null;this.uid=0;this.parkedOn=new Map();this.keepClear=[];
     this.edges=net.edges.filter(e=>e.t.lanes>0);this.node={};for(const k of net.nodes)this.node[k.id]=k;
     this.out={};for(const e of this.edges){(this.out[e.a]=this.out[e.a]||[]).push({e,dir:1});(this.out[e.b]=this.out[e.b]||[]).push({e,dir:-1});}
-    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.quiet=suburban(e);e.spacing=e.t.style==='estate'?SPACING.estate:e.t.style==='suburb'?SPACING.suburb:e.quiet?AVENUE_SOUTH:SPACING[e.t.style]||40;}
+    for(const e of this.edges){const m=e.line.at(e.line.len/2);e.mid=m;e.quiet=suburban(e);e.spacing=e.t.style==='estate'?SPACING.estate:e.t.style==='suburb'?SPACING.suburb:e.quiet?AVENUE_SOUTH:SPACING[e.t.style]||(FULL?40:80);}
     // signals: legs grouped into two axes
     this.sig={};for(const k of net.nodes){if(!k.signal)continue;const ref=k.legs[0].ang,off=hash(k.id)*CYCLE;
       const grp=k.legs.map(g=>{let d=Math.abs(((g.ang-ref)%Math.PI+Math.PI)%Math.PI);d=Math.min(d,Math.PI-d);return d<Math.PI/4?0:1;});

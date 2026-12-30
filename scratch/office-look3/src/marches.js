@@ -1,6 +1,6 @@
 // The Marches drawn (marchesPlan.js has the numbers; the ruins are fronts.js items from tools/city/marches.py): one ground blending dead grass, mud, cart-track gravel
 // and bare rock, black water in the low places, wind-blown grass round him, the woods closing it in, mountains past them, and ash and mist in the air.
-import {CIRCLE} from './centre.js';import * as THREE from 'three';
+import {GROW as CIRCLE} from './centre.js';import * as THREE from 'three';
 import {surface} from './pbr.js';import {cardSet,hash,have} from './trees.js';import {col} from './util.js';
 import {whenNear} from './stream.js';import {MR,SITES,FEN,OSS,LAMPS,lands,under,mereR,roadD,marchY,pitY,fbm,solid,marchItems} from './marchesPlan.js';import {Ground,fenWater,mereIce,molten,weights,CLOCK} from './marchesGround.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},[X0,Z0,X1,Z1]=MR.box;

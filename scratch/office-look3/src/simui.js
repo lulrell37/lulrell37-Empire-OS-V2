@@ -110,7 +110,7 @@ export class SimUI {
   }
   member(id) { const s = this.sim, me = s.me, p = s.person(id), st = STAGES.find((x) => x.id === p.stage), pic = this.portrait ? this.portrait(id, () => this.redrawSoon()) : null, made = this.made && this.made(id), at = this.whereIs ? this.whereIs(id) : '';
     return `<div class="mem"><span class="por">${pic ? `<img src="${pic}" alt="">` : `<i>${STAGE_ICON[p.stage] || '🧑'}</i>`}</span><div class="nm"><b>${esc(p.name)}</b><small>${esc(st ? st.label : '')}, ${s.years(id)}${id !== me && s.relation(id, me) ? ' · your ' + esc(s.relation(id, me)) : ''}</small>${at ? `<small class="at">📍 ${esc(at)}</small>` : ''}</div>` +
-      (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + (made ? `<button class="a" data-do="more" data-v="${esc(id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${this.more === id}">⋯</button>` : '') + '</div>' +
+      (id === me ? '<span class="pl">Playing</span>' : s.canPlay(id) ? `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>` : '') + (s.guest || !this.giveMoney || ['baby', 'toddler'].includes(p.stage) ? '' : `<button class="a" data-do="give" data-v="${esc(id)}" aria-label="Give ${esc(p.name)} money">💵</button>`) + (made ? `<button class="a" data-do="more" data-v="${esc(id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${this.more === id}">⋯</button>` : '') + '</div>' +
       (made && this.more === id ? `<div class="acts sub"><button class="a" data-do="edit" data-v="${esc(id)}">✏️ Edit</button>${id === me ? '' : `<button class="a" data-do="near" data-v="${esc(id)}">📍 Next to me</button>`}${id !== me && this.placed(id) ? `<button class="a" data-do="away" data-v="${esc(id)}">Send home</button>` : ''}<button class="a" data-do="copy" data-v="${esc(id)}">Copy</button><button class="a" data-do="del" data-v="${esc(id)}">🗑 Delete</button></div>` : ''); }
   // somewhere to live: every house for sale, by area, what it costs and what they can afford
   homePick(h) {
@@ -127,7 +127,7 @@ export class SimUI {
   // everyone in the game (cast.js), found by name
   castHtml(me) {
     if (!this.cast) return ''; const row = (id, name, sub, pic) => `<div class="mem" data-n="${esc((name + ' ' + sub).toLowerCase())}">${pic ? `<span class="por">${pic}</span>` : ''}<div class="nm"><b>${esc(name)}</b><small>${esc(sub)}</small></div>` +
-      (id === me ? '<span class="pl">Playing</span>' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
+      (id === me ? '<span class="pl">Playing</span>' : this.sim.guest && !this.sim.canPlay(id) ? '' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
     const by = new Map(); for (const e of this.cast()) if (!e.made) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
     return `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
       [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');
@@ -314,6 +314,7 @@ export class SimUI {
       case 'more': this.more = this.more === v ? null : v; return this.draw();
       case 'edit': return this.edit(v);
       case 'crewback': if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Lose your changes?'; return; } this.crewBack(v); return this.draw();
+      case 'give': this.close(); return this.giveMoney && this.giveMoney(v);
       case 'near': return this.say({ text: this.near(v) });
       case 'away': return this.say({ text: this.away(v) });
       case 'copy': { const h = (s.person(v) || {}).home; return this.copy(v, (p) => { s.join(h, p); this.show('house'); }); }

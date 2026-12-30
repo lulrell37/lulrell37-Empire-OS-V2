@@ -2,7 +2,7 @@
 // formulas (GLSL), so what he swims in, surfs on and rides over is what is drawn. The colour comes from the depth under each point: clear over the
 // sand, turquoise on the bar, blue beyond. Foam: along the breaking crests, dragged out behind them, and in the lace the wash leaves on the sand.
 import * as THREE from 'three';
-import {SEA,shoreZ,GLSL,SW} from './oceanSim.js';
+import {SEA,shoreZ,GLSL,SW} from './oceanSim.js';import {HIM} from './centre.js';import {FULL} from './full.js';
 const T={value:0},WAVE={value:new THREE.Vector4(0,0,0,0)};
 export const oceanTime=()=>T.value,oceanWave=WAVE.value;
 // the surfer's wave (beachSim.js Surf.wave), for the picture and for whatever floats
@@ -50,10 +50,14 @@ vec2 orip(vec2 p,float k){vec2 g=vec2(0.);vec2 d=vec2(.94,.34);float f=.9,a=.05;
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n {vec2 g=orip(vW.xz,dist)*mix(1.,.35,smoothstep(3.,0.,u))*(1.-smoothstep(200.,1500.,dist)*.7);normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);if(!gl_FrontFacing)normal=-normal;}');};
   m.side=THREE.DoubleSide;m.customProgramCacheKey=()=>'empire-ocean';
   const o=new THREE.Mesh(g,m);o.name='beach-ocean';o.userData.areaFixed='beach';o.userData.noMerge=true;o.receiveShadow=true;o.renderOrder=3;o.frustumCulled=false;scene.add(o);
+  // the same sheet with one row and one column in five, for when he is a good way inland: all 135,000 of its fine shapes used to be drawn from anywhere in the country (2026-12-28, "Take care of the triangles")
+  {const pick=(L)=>{const k=[];for(let i=0;i<L-1;i+=5)k.push(i);k.push(L-1);return k;},R=pick(n),K=pick(X.length),J=[];for(let i=0;i<K.length-1;i++)for(let j=0;j<R.length-1;j++){const a=K[i]*n+R[j],b=K[i+1]*n+R[j],c=K[i]*n+R[j+1],d=K[i+1]*n+R[j+1];J.push(a,c,b,b,c,d);}
+    const g3=new THREE.BufferGeometry();for(const k in g.attributes)g3.setAttribute(k,g.attributes[k]);g3.setIndex(J);const f=new THREE.Mesh(g3,m);f.name='beach-ocean-far';f.userData.areaFixed='beach';f.userData.noMerge=true;f.receiveShadow=true;f.renderOrder=3;f.frustumCulled=false;f.visible=false;scene.add(f);SHEET=[o,f];}
   // seen from everywhere else (and the sea bed under the waves here): one dark sheet far below, so the hole in the land is never a hole
   {const g2=new THREE.BufferGeometry(),p=[],q=[];const xs=[-4000,-2600,-1800,-1100,-600,-200,60,140,240,330,420,520,640,850,1050,1250,1480,1800,2300,2900,3400,4000];xs.forEach((x,i)=>{const z=shoreZ(x);p.push(x,SEA-1.2,z+16,x,-6.6,z+82,x,-6.6,4000);if(i){const b=i*3,a=b-3;q.push(a,a+1,b,b,a+1,b+1,a+1,a+2,b+1,b+1,a+2,b+2);}});
     g2.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g2.setIndex(q);g2.computeVertexNormals();const f=new THREE.Mesh(g2,new THREE.MeshStandardMaterial({color:0x173f52,roughness:.35,side:THREE.DoubleSide}));f.name='ocean-floor';f.userData.areaShared=true;scene.add(f);}
   return o;}
-export function tickOcean(t){T.value=t%7200;}
+let SHEET=null;
+export function tickOcean(t){T.value=t%7200;if(SHEET&&!FULL){const far=shoreZ(HIM.x)-HIM.z>(SHEET[1].visible?230:250);SHEET[0].visible=!far;SHEET[1].visible=far;}}
 // the water's outline for the hole in the grass: a little up the beach where there is sand, right at the shore elsewhere
 export function oceanRing(){const o=[];for(let x=-4000;x<=4000;x+=x>-700&&x<1300?20:80)o.push([x,shoreZ(x)-(x>-560&&x<1180?18:1)]);o.push([4000,4001],[-4000,4001]);o.push(o[0].slice());return o;}

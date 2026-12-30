@@ -16,11 +16,16 @@ export class HumanMesh{
     this.order=[];const go=p=>{for(const s of M.skel)if(p===null?!S[s.p]:s.p===p){this.order.push(s.n);go(s.n);}};go(null);this.gi={};this.order.forEach((n,i)=>this.gi[n]=i);this.levels=[];}
   // every point of the body for these shapes, in the library's own pose (metres)
   // who = somebody already sculpted (base_person.py): their own points instead of the base's, and every slider still works on top
-  shape(W,who){const out=new Float32Array(this.n*3),me=who?this.people&&this.people[who]:null;if(who&&!me)throw new Error('no body for '+who);this.kit.apply(me||this.A.rest,W||{},out);
-    const body=out.subarray(0,NB*3);if(this.mend){for(let i=0;i<body.length;i++)body[i]+=this.mend[i];return out;}this.kit.unfold(body,60);return out;}
+  shape(W,who){const out=new Float32Array(this.n*3),me=who?this.people&&this.people[who]:null;if(who&&!me)throw new Error('no body for '+who);this.kit.apply(me||this.A.rest,W||{},out,false,true);
+    const body=out.subarray(0,NB*3);if(this.mend)for(let i=0;i<body.length;i++)body[i]+=this.mend[i];else this.kit.unfold(body,60);
+    if(this.kit.smooths(W))this.slope(W,out,me||this.A.rest);return out;}
+  // under the backside, towards smooth: the body with no crease at all is worked out once for this shape, mended, and the slider goes evenly from the creased body to that one, so letting go of it changes nothing (2026-12-28)
+  slope(W,out,base){const K=['thigh/l-fold','thigh/r-fold'],S={...W};for(const k of K)if(S[k]<0)S[k]=-9;const n=NB*3,k=this.kit,id=JSON.stringify(S),c=this.even;let T=c&&c.id===id&&c.base===base?c.T:null;
+    if(!T){if(this.mend){/* another slider is being pulled: at once, and mended when he lets go */T=out.slice();k.fold(S,T,base);}else{T=k.apply(base,S,new Float32Array(out.length));k.unfold(T.subarray(0,n),60);this.even={id,base,T};}}
+    for(let i=0;i<n;i+=3){const w=W[K[out[i]>0?0:1]]||0,q=w<0?Math.min(1,-w/3):0;if(q)for(let a=i;a<i+3;a++)out[a]+=(T[a]-out[a])*q;}}
   // while a hand pulls (touchBody.js): where the folds of the shape he took hold of were smoothed out, that same smoothing is kept all the way, or the skin there would settle anew every frame and shiver
   mending(W){return all(this.mendingG(W));}
-  *mendingG(W){const b=this.A.rest.subarray(0,NB*3),a=this.kit.apply(b,W||{},new Float32Array(NB*3)),o=Float32Array.from(a);yield;for(let r=0;r<20&&this.kit.folded(o).length;r++){yield;this.kit.unfold(o,3);yield;}for(let i=0;i<o.length;i++)o[i]-=a[i];return o;}
+  *mendingG(W){const b=this.A.rest.subarray(0,NB*3),a=this.kit.apply(b,W||{},new Float32Array(NB*3),false,true),o=Float32Array.from(a);yield;for(let r=0;r<20&&this.kit.folded(o).length;r++){yield;this.kit.unfold(o,3);yield;}for(let i=0;i<o.length;i++)o[i]-=a[i];return o;}
   addPerson(buf){const k=new DataView(buf).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,k))),d=new Int16Array(buf.slice(4+k)),R=this.A.rest;if(M.n!==this.n||M.sex!==this.sex)throw new Error('person '+M.id+' is not on this body');const ps=this.people||(this.people={});for(const [k,at] of [[M.id,0],...(M.heels?[[M.id+'+heels',R.length]]:[])]){const o=ps[k]=new Float32Array(R.length);for(let i=0;i<o.length;i++)o[i]=R[i]+d[at+i]/32767*M.scale;}return ps[M.id];}
   mean(X,I){let x=0,y=0,z=0;for(const i of I){x+=X[i*3];y+=X[i*3+1];z+=X[i*3+2];}const n=I.length;return[x/n,y/n,z/n];}
   // its joints, and the turn of each of its bones to the game's stance -> a 3x4 matrix per bone; the game's joints on this very body
