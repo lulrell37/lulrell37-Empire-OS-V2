@@ -32,7 +32,21 @@ function toUrl(raw) {
 }
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const personaFor = (url) => (/(^|\.)instagram\.com$/.test(hostOf(url)) ? 'site-instagram' : 'login');
-const send = (m, p = {}) => S.b.cdp.send(m, p, S.session);
+// A pop-up often closes itself on his last tap, and the browser then never answers for it: that used to hang 30 seconds and end in an error
+// (2026-12-30). While he is in one, a call without an answer checks that its window is still there; gone = `popGone`, and he is back on the page.
+async function send(m, p = {}) {
+  const s = S, pop = s.pop, call = s.b.cdp.send(m, p, s.session);
+  if (!pop) return call;
+  const done = call.then((v) => ({ v }), (e) => ({ e }));
+  for (;;) {
+    let t; const r = await Promise.race([done, new Promise((k) => { t = setTimeout(k, 250); })]); clearTimeout(t);
+    if (r && !r.e) return r.v;
+    const { targetInfos } = await s.b.cdp.send('Target.getTargets');
+    if (!targetInfos.some((x) => x.targetId === pop) || (r && /session with given id not found/i.test(r.e.message))) throw Object.assign(new Error('that pop-up closed'), { popGone: true });
+    if (r) throw r.e;
+  }
+}
+const toMain = () => { if (S) { S.pop = null; S.session = S.main; } };
 
 async function start(site, { width = 420, height = 760 } = {}) {
   if (!enabled()) throw new Error('logins are switched off on the server');
@@ -67,18 +81,20 @@ async function follow() {
   if (want === (S.pop || null)) return;
   S.pop = want;
   if (!want) { S.session = S.main; return; }
-  S.session = (await S.b.cdp.send('Target.attachToTarget', { targetId: want, flatten: true })).sessionId; await size();
+  try { S.session = (await S.b.cdp.send('Target.attachToTarget', { targetId: want, flatten: true })).sessionId; await size(); }
+  catch (e) { toMain(); if (!/no target with given id/i.test(e.message)) throw e; } // it closed before it could be shown
 }
 async function frame() {
   need(); await follow();
-  const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
+  const shot = () => send('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
+  const { data } = await shot().catch((e) => { if (!e.popGone) throw e; toMain(); return shot(); });
   return Buffer.from(data, 'base64');
 }
 async function state() {
   need(); const r = await send('Runtime.evaluate', { expression: '({u:location.href,t:document.title,f:(e=>!!e&&(/^(input|textarea|select)$/i.test(e.tagName)||e.isContentEditable))(document.activeElement),p:!!document.activeElement&&document.activeElement.type==="password"})', returnByValue: true }).catch(() => null);
   const v = (r && r.result && r.result.value) || {}; return { open: true, site: S.site, url: String(v.u || '').slice(0, 300), title: String(v.t || '').slice(0, 120), typing: !!v.f, secret: !!v.p, ...S.view };
 }
-function act(a) { const run = chain.then(() => act0(a || {})); chain = run.catch(() => {}); return run; } // in the order he did them
+function act(a) { const run = chain.then(() => act0(a || {})).catch((e) => { if (!e.popGone) throw e; toMain(); return { ok: true }; }); chain = run.catch(() => {}); return run; } // in the order he did them
 async function act0(a) {
   need();
   if (a.t === 'tap') {

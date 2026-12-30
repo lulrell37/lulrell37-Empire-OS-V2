@@ -1,6 +1,7 @@
 // A code job uploads files to his Drive through POST /worker-upload/:id (server/jobFiles.js).
 const assert = require('assert'), fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
-process.env.JOB_UPLOAD_NOTE_S = '0.05';
+process.env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'test-job-files-')); process.on('exit', () => fs.rmSync(process.env.TMPDIR, { recursive: true, force: true })); // its own folder: it counts what is left behind
+process.env.JOB_UPLOAD_NOTE_S = '60'; // the burst stays one burst however slow this machine is; its last upload shortens it
 const store = {};
 require.cache[require.resolve('../syncStore')] = { id: 'x', filename: 'x', loaded: true, exports: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } } };
 const express = require('express');
@@ -85,6 +86,7 @@ const sp = (cmd, args, o) => new Promise((ok) => { const c = require('child_proc
   assert.strictEqual(calls.uploads.filter((u) => u.mime === 'video/mp4').length, 2);
   // files-token also works for that job only
   store.worker_file_grants = JSON.stringify({ FT: { worker: 7, ids: [], exp: Date.now() + 1e6 }, FO: { worker: 8, ids: [], exp: Date.now() + 1e6 } });
+  process.env.JOB_UPLOAD_NOTE_S = '0.05';
   assert.strictEqual((await post(7, '?name=c.png', Buffer.from('c'), { 'x-worker-token': 'FT' })).status, 200);
   assert.strictEqual((await post(7, '?name=d.png', Buffer.from('c'), { 'x-worker-token': 'FO' })).status, 403, "another job's files token refused");
 
@@ -101,7 +103,8 @@ const sp = (cmd, args, o) => new Promise((ok) => { const c = require('child_proc
   assert.strictEqual(W.uploadLines(null), '');
 
   // one Telegram message for the burst, with the folder link
-  await new Promise((ok) => setTimeout(ok, 400));
+  for (let i = 0; i < 100 && !calls.told.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+  await new Promise((ok) => setTimeout(ok, 200));
   assert.strictEqual(calls.told.length, 1, `one note, got ${calls.told.length}`);
   assert.ok(/4 files/.test(calls.told[0]) && /drive\.google\.com\/drive\/folders\/F2/.test(calls.told[0]));
   assert.ok(/shot one\.png: https:\/\/drive\.google\.com\/file\/d\/ID1\/view/.test(calls.told[0]) && /^📁 I put/.test(calls.told[0]), 'each file has its own link');
