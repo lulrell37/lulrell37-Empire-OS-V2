@@ -11,8 +11,9 @@ const KEY = 'ara_running_list', NOTE = 'Mr. Burrus Running List', KEEP_DONE = 40
 const enabled = () => process.env.ARA_LIST !== 'off';
 let deps = null, chain = Promise.resolve();
 const D = () => deps || {
-  now: () => Date.now(), get: () => require('./syncStore').getSetting(KEY, '[]'), set: (v) => require('./syncStore').setSetting(KEY, v),
+  now: () => Date.now(), get: () => require('./syncStore').getSetting(KEY, ''), set: (v) => require('./syncStore').setSetting(KEY, v),
   ask: (s, u) => require('./llm').claudeText(s, [{ role: 'user', content: u }], { maxTokens: 1500, model: process.env.ARA_LIST_MODEL || require('./intentJudge').MODEL(), timeoutMs: 60e3, source: 'running list' }),
+  old: async () => { const G = require('./google'), [f] = await G.driveFindExact(`${NOTE}.md`, 1); return f ? G.driveRawText(f) : ''; },
   drive: (t) => require('./google').saveDriveNote(NOTE, t), own: (t) => require('./ownerWords').own(t), chase: (said, asked) => require('./followThrough').scheduleFollowUp('ara', said, asked, { doIt: true }),
 };
 const load = async () => { const l = JSON.parse((await D().get()) || '[]'); return Array.isArray(l) ? l : []; };
@@ -34,9 +35,13 @@ function note(l) {
 }
 // One exchange. `asked` is his message, or the bot-sent turn that brought something back (then nothing new can come from it).
 async function run({ asked = '', reply = '', receipts = [], running = '' }) {
-  const mine = flat(D().own(asked), 4000), l = await load(), open = l.filter((x) => x.s !== 'dropped').slice(-60);
-  if (!mine && !l.some((x) => x.s === 'open')) return null;
-  const raw = await D().ask(SYSTEM, `THE LIST:\n${open.map((x) => `${x.id}. [${x.s}] ${x.text}`).join('\n') || '(empty)'}\n\n${mine ? `HIS MESSAGE:\n"""${mine}"""` : 'HE SAID NOTHING NEW: she came back to him by herself.'}\n\nHER ANSWER:\n"""${flat(reply, 6000)}"""\n\nWHAT REALLY RAN:\n${receipts.map((x) => `- ${flat(x, 300)}`).join('\n') || '(nothing)'}\n\nSTILL RUNNING:\n${flat(running, 1500) || '(nothing)'}`);
+  const mine = flat(D().own(asked), 4000), first = !(await D().get());
+  // The very first time, the list she typed by hand on 2026-12-30 is taken over before the note is written again. Can't read it = nothing is
+  // written, and the next message tries again.
+  const old = first ? String((await D().old()) || '').trim().slice(0, 12000) : '';
+  const l = await load(), open = l.filter((x) => x.s !== 'dropped').slice(-60);
+  if (!mine && !old && !l.some((x) => x.s === 'open')) return null;
+  const raw = await D().ask(SYSTEM, `${old ? `THE LIST SHE KEPT BY HAND UNTIL NOW (put EVERY item of it in "new", the finished ones with "done": true):\n"""${old}"""\n\n` : ''}THE LIST:\n${open.map((x) => `${x.id}. [${x.s}] ${x.text}`).join('\n') || '(empty)'}\n\n${mine ? `HIS MESSAGE:\n"""${mine}"""` : 'HE SAID NOTHING NEW: she came back to him by herself.'}\n\nHER ANSWER:\n"""${flat(reply, 6000)}"""\n\nWHAT REALLY RAN:\n${receipts.map((x) => `- ${flat(x, 300)}`).join('\n') || '(nothing)'}\n\nSTILL RUNNING:\n${flat(running, 1500) || '(nothing)'}`);
   const found = /\{[\s\S]*\}/.exec(String(raw)); if (!found) throw new Error('the check came back without a list');
   const v = JSON.parse(found[0]), ids = (k) => new Set((Array.isArray(v[k]) ? v[k] : []).map(Number)), now = D().now(), before = JSON.stringify(l);
   const done = ids('done'), hold = mine ? ids('hold') : new Set(), drop = mine ? ids('dropped') : new Set(), again = mine ? ids('reopen') : new Set(), left = ids('left'), chase = [];
@@ -46,8 +51,9 @@ async function run({ asked = '', reply = '', receipts = [], running = '' }) {
     else if (drop.has(x.id)) x.s = 'dropped'; else if (done.has(x.id) && x.s !== 'done') { x.s = 'done'; x.doneAt = now; delete x.stuck; } else if (hold.has(x.id) && x.s === 'open') x.s = 'hold';
     else if (left.has(x.id) && x.s === 'open') chase.push(x);
   }
+  if (old && !(Array.isArray(v.new) && v.new.length)) throw new Error('the list she kept by hand did not come across, so nothing was written');
   let id = l.reduce((m, x) => Math.max(m, x.id), 0);
-  for (const y of mine && Array.isArray(v.new) ? v.new.slice(0, 40) : []) { const text = flat(y && y.text, 240); if (!text || l.some((x) => x.s !== 'dropped' && x.text.toLowerCase() === text.toLowerCase())) continue; l.push({ id: ++id, text, said: mine.slice(0, 600), s: y.done === true ? 'done' : 'open', at: now, ...(y.done === true ? { doneAt: now } : {}) }); }
+  for (const y of (mine || old) && Array.isArray(v.new) ? v.new.slice(0, 40) : []) { const text = flat(y && y.text, 240); if (!text || l.some((x) => x.s !== 'dropped' && x.text.toLowerCase() === text.toLowerCase())) continue; l.push({ id: ++id, text, said: (mine || text).slice(0, 600), s: y.done === true ? 'done' : 'open', at: now, ...(y.done === true ? { doneAt: now } : {}) }); }
   for (const x of chase) { if ((x.chased || 0) >= CHASES) { x.stuck = true; continue; } if (D().chase(`I'll get this done: ${x.text}`, x.said || x.text)) x.chased = (x.chased || 0) + 1; }
   if (JSON.stringify(l) === before) return l;
   const out = save(l); await D().set(JSON.stringify(out));

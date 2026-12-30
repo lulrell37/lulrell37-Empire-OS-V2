@@ -1,7 +1,7 @@
 // node server/scripts/test-ara-list.js — his running list (araList.js). Fake model, no network.
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x@localhost/x';
-const assert = require('assert'), L = require('../araList'); let store, say, notes, chased, asks, t = Date.parse('2026-12-30T15:00:00Z');
-const reset = () => { store = '[]'; notes = []; chased = []; asks = []; L._setDeps({ now: () => t, get: async () => store, set: async (v) => { store = v; }, ask: async (s, u) => { asks.push(u); if (say instanceof Error) throw say; return typeof say === 'string' ? say : JSON.stringify(say); }, drive: async (x) => { notes.push(x); }, own: (x) => (/^\[/.test(x) ? '' : x), chase: (s) => { chased.push(s); return true; } }); };
+const assert = require('assert'), L = require('../araList'); let old = '', store, say, notes, chased, asks, t = Date.parse('2026-12-30T15:00:00Z');
+const reset = () => { store = '[]'; notes = []; chased = []; asks = []; L._setDeps({ now: () => t, old: async () => { if (old instanceof Error) throw old; return old; }, get: async () => store, set: async (v) => { store = v; }, ask: async (s, u) => { asks.push(u); if (say instanceof Error) throw say; return typeof say === 'string' ? say : JSON.stringify(say); }, drive: async (x) => { notes.push(x); }, own: (x) => (/^\[/.test(x) ? '' : x), chase: (s) => { chased.push(s); return true; } }); };
 const by = () => Object.fromEntries(JSON.parse(store).map((x) => [x.text, x.s]));
 (async () => {
   reset(); say = { new: [{ text: 'Find a big carton of eggs' }, { text: 'A funnel for every item' }, { text: 'What time it is', done: true }] };
@@ -14,6 +14,10 @@ const by = () => Object.fromEntries(JSON.parse(store).map((x) => [x.text, x.s]))
   say = { reopen: [1], hold: [2], changed: [{ id: 1, text: 'Pasture-raised eggs, 24 or more' }] }; await L.after({ asked: 'wrong eggs. hold the funnels', reply: 'ok' }); assert.deepStrictEqual(by(), { 'Pasture-raised eggs, 24 or more': 'open', 'A funnel for every item': 'hold', 'What time it is': 'done' }); assert(/HE put these on hold/.test(await L.block()));
   // the check is down or talks nonsense: the list is untouched
   const was = store, E = console.error; console.error = () => {}; for (const x of [new Error('down'), 'no json']) { say = x; assert.strictEqual(await L.after({ asked: 'hi', reply: 'x' }), null); assert.strictEqual(store, was); } console.error = E;
+  { // the hand-typed list is taken over before its note is ever written again
+    reset(); store = ''; old = 'OPEN: 1) Eggs check to A+. DONE: Deodorant'; const E2 = console.error; console.error = () => {}; say = {}; await L.after({ asked: 'hi', reply: 'x' }); assert.strictEqual(notes.length, 0); assert.strictEqual(store, '');
+    const keep = old; old = new Error('google 500'); await L.after({ asked: 'hi', reply: 'x' }); assert.strictEqual(notes.length, 0); console.error = E2; old = keep;
+    say = { new: [{ text: 'Eggs check to A+' }, { text: 'Deodorant', done: true }] }; await L.after({ asked: '[bot]', reply: 'x' }); assert(asks[asks.length - 1].includes(keep)); assert.deepStrictEqual(by(), { 'Eggs check to A+': 'open', Deodorant: 'done' }); say = {}; await L.after({ asked: 'hi', reply: 'x' }); assert(!asks[asks.length - 1].includes('KEPT BY HAND')); old = ''; }
   const n = asks.length; say = {}; store = '[]'; await L.after({ asked: '[bot]', reply: 'x' }); assert.strictEqual(asks.length, n, 'nothing open and nothing said: no model call'); assert.strictEqual(await L.block(), '');
   process.env.ARA_LIST = 'off'; await L.after({ asked: 'x', reply: 'y' }); assert.strictEqual(asks.length, n); console.log('ara list: all pass'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
