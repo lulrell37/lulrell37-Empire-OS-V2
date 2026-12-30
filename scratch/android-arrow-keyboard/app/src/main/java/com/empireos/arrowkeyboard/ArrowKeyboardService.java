@@ -302,7 +302,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     void emoji(String e) {
-        put(e);
+        behindWords(() -> put(e), false, false);
         prefs.set(Prefs.RECENT_EMOJI, Emojis.recent(prefs.get(Prefs.RECENT_EMOJI, ""), e, 40));
     }
 
@@ -435,7 +435,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     void paste(Clips.Clip c) {
-        if (!c.picture()) { put(c.text); return; }
+        if (!c.picture()) { behindWords(() -> put(c.text), false, false); return; }
         InputConnection ic = getCurrentInputConnection();
         EditorInfo i = getCurrentInputEditorInfo();
         boolean takes = false;
@@ -488,7 +488,28 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     // ---- keys ----
 
     @Override public void onText(String text) {
-        if (box == null && pen != null && pen.busy()) { pen.then(() -> onText(text), false); return; }
+        behindWords(() -> type(text), false, false);
+    }
+
+    /** Words he wrote by hand, on the sheet or with the pen, that are still being read. */
+    final After words = new After();
+
+    /** A key for his own text box goes in behind the words he wrote before it, and only in the box he tapped it for. */
+    private void behindWords(Runnable key, boolean sends, boolean again) {
+        if (box != null) { key.run(); return; }
+        if (again && words.busy()) return;
+        int at = boxNumber;
+        words.run(() -> {
+            if (pen != null) pen.read();
+            if (write != null) write.read();
+        }, () -> {
+            if (at != boxNumber) return;
+            if (write != null) write.done();
+            key.run();
+        }, sends);
+    }
+
+    private void type(String text) {
         if (box != null) {
             box.type(text);
             updateCaps();
@@ -506,6 +527,12 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     @Override public void onKey(int code, boolean again) {
         // The app hangs: a held key would pile up presses that all land, unseen, when it wakes up.
         if (again && frozen()) return;
+        if (code == Key.DELETE || code == Key.ENTER || code == Key.LEFT || code == Key.UP || code == Key.DOWN || code == Key.RIGHT)
+            behindWords(() -> key(code, again), code == Key.ENTER, again);
+        else key(code, again);
+    }
+
+    private void key(int code, boolean again) {
         // Decided when the key goes down: held to empty the bar, Backspace stops there and never runs on into his text box.
         if (!again) past = translate != null && translate.idle();
         boolean box = this.box != null && !past;
@@ -518,9 +545,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
                 if (box) this.box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
                 updateCaps();
                 break;
-            case Key.ENTER:
-                if (this.box == null && pen != null && pen.busy()) pen.then(this::enter, true); else enter();
-                break;
+            case Key.ENTER: enter(); break;
             case Key.SHIFT: updateCaps(); break;
             case Key.GLOBE:
                 InputMethodManager imm = getSystemService(InputMethodManager.class);

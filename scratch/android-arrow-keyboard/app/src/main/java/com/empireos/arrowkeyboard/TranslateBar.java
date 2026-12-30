@@ -98,7 +98,7 @@ final class TranslateBar {
 
     private void ready() {
         box = new Box(c, "Type here to translate", s -> { waiting = true; later.removeCallbacks(go); later.postDelayed(go, 250); });
-        View clear = Ui.size(Ui.icon(c, R.drawable.ic_trash, "Clear what you typed", v -> { if (box != null) box.getText().clear(); }), 44, -1);
+        View clear = Ui.size(Ui.icon(c, R.drawable.ic_trash, "Clear what you typed", v -> { if (box != null) box.getText().clear(); k.updateCaps(); }), 44, -1);
         clear.setVisibility(View.GONE);
         box.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
@@ -116,7 +116,7 @@ final class TranslateBar {
         int room = Math.max(0, MOST - box.length());                // Android cuts a one-line box off there without a word
         if (s.length() > room) {
             s = s.substring(0, room > 0 && Character.isHighSurrogate(s.charAt(room - 1)) ? room - 1 : room);
-            k.say("That is long: only the first " + s.length() + " letters went in.");
+            k.say(s.isEmpty() ? "The bar is full." : "That is long: only the first " + s.length() + " letters went in.");
         }
         box.type(s);
         k.updateCaps();
