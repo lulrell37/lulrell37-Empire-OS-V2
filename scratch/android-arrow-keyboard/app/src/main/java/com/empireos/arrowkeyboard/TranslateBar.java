@@ -34,10 +34,10 @@ final class TranslateBar {
 
     private static final class Piece {
         final String from, to, text;
-        final ArrowKeyboardService.Mark at;
+        final Place.Mark at;
         /** His text box's own Enter, tapped while this was on its way: pressed once it is in. */
         int enters;
-        Piece(String from, String to, String text, ArrowKeyboardService.Mark at) { this.from = from; this.to = to; this.text = text; this.at = at; }
+        Piece(String from, String to, String text, Place.Mark at) { this.from = from; this.to = to; this.text = text; this.at = at; }
     }
 
     TranslateBar(ArrowKeyboardService k, Context c, Prefs prefs, Translate engine) { this.k = k; this.c = c; this.prefs = prefs; this.engine = engine; }

@@ -69,6 +69,33 @@ public class KeyboardTest {
         assertFalse(a.busy());
     }
 
+    /** What was begun in one text box never goes into another, and a chat that empties its box after Send is not another box. */
+    @Test public void slowThingsOnlyGoInTheBoxTheyWereBegunIn() {
+        Place p = new Place();
+        p.started(false, 0);
+        Place.Mark m = p.mark();
+        assertTrue(p.still(m));
+        p.started(false, 1000);
+        assertFalse("another box", p.still(m));
+        m = p.mark();
+        p.started(true, 2000);
+        assertFalse("another box on a web page, which calls it the same one", p.still(m));
+        m = p.mark();
+        p.put(3000);
+        p.started(true, 5000);
+        assertTrue("the app starts anew after each word", p.still(m));
+        p.typed(6000);                                              // Send, and he writes on at once
+        m = p.mark();
+        p.started(true, 6000 + Place.ANSWER_MS - 1);
+        assertTrue("the app's answer to Send", p.still(m));
+        p.started(true, 6000 + Place.ANSWER_MS);
+        assertFalse("too late to be that", p.still(m));
+        p.typed(9000);
+        m = p.mark();
+        p.started(false, 9001);
+        assertFalse("another box right after a key", p.still(m));
+    }
+
     /** The reader never answers: the time limit does, and its late answer is ignored. */
     @Test public void keysNeverWaitForEver() {
         StringBuilder out = new StringBuilder();

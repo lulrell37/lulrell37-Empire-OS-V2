@@ -18,7 +18,7 @@ final class PenWriting {
     /** From the first stroke of a word: strokes can reach the keyboard later than a key tapped after them, so the keys wait from here on. */
     private After.Item word;
     /** Where his cursor was when he began this word. */
-    private ArrowKeyboardService.Mark at;
+    private Place.Mark at;
     private String readyFor = "";
 
     PenWriting(ArrowKeyboardService k, Prefs prefs, Supplier<Handwriting> ink) { this.k = k; this.prefs = prefs; this.ink = ink; }
@@ -27,6 +27,7 @@ final class PenWriting {
 
     /** Android wants the answer at once; the check for the download runs beside it, so a yes can come one stroke late. */
     boolean start() {
+        prefs.set(Prefs.PEN, true);
         if (!ready || !readyFor.equals(language())) {
             ink.get().ready(language(), yes -> {
                 if (!yes && !told) k.say("To write with the pen, tap the handwriting button once.");
@@ -43,6 +44,11 @@ final class PenWriting {
         return true;
     }
 
+    /** He writes with the pen: the reader is ready before the first word, not one word late. Off to the side, after the keys are up. */
+    void soon() {
+        if (!ready && prefs.on(Prefs.PEN, false)) k.board().postDelayed(this::check, 300);
+    }
+
     void check() {
         String l = language();
         if (!ready || !readyFor.equals(l)) ink.get().ready(l, yes -> { ready = yes; readyFor = l; });
@@ -51,7 +57,9 @@ final class PenWriting {
     void motion(MotionEvent e) {
         if (sheet == null) return;
         // A comma tapped, then the next word begun at once: the one before the comma is a word of its own.
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && word != null && !sheet.empty() && k.words.keyBetween(word, e.getEventTime())) type();
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && word != null && k.words.keyBetween(word, e.getEventTime())) {
+            if (sheet.empty()) written(true); else type();          // empty: that stroke was only a palm
+        }
         sheet.onTouchEvent(e);
     }
 
@@ -75,7 +83,7 @@ final class PenWriting {
 
     private void type() {
         float line = Ui.px(k, 60);
-        ArrowKeyboardService.Mark at = this.at;
+        Place.Mark at = this.at;
         After.Item now = word;                  // the next stroke is the next word; this one ends when it is read
         word = null;
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {

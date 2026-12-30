@@ -10,7 +10,7 @@ final class Prefs {
     static final int STANDARD = 0, FLOATING = 1, SPLIT = 2;
     static final String STYLE = "style", FLOAT_X = "float_x", FLOAT_Y = "float_y", SIZE = "size",
             VIBRATE = "vibrate", SOUND = "sound", BUBBLE = "bubble", CAPS = "caps", CLIPS = "clips",
-            FROM = "from", TO = "to", WRITE = "write", RECENT_EMOJI = "recent_emoji", SERVER = "server", KEY = "key";
+            FROM = "from", TO = "to", WRITE = "write", RECENT_EMOJI = "recent_emoji", PEN = "pen", SERVER = "server", KEY = "key";
     static final String DEFAULT_SERVER = "https://lulrell-37-empire-os-v-2--lulrell37.replit.app";
 
     private final Context context;

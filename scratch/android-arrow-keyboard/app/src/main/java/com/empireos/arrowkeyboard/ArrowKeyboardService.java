@@ -50,8 +50,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Runnable boxEnter;
     /** The field tells keyboards where its cursor is (games and terminals often don't). */
     private boolean cursorKnown;
-    /** Counts text boxes, times the app started typing anew, and what this keyboard put in: see Mark. */
-    private int boxNumber, starts, puts, lastType, lastField;
+    private final Place place = new Place();
+    private int lastType, lastField;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -88,8 +88,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         super.onStartInput(info, restarting);
         cursorKnown = info.initialSelStart >= 0;
         // A web page or Compose screen says "the same box again" for every box on it; another kind of box is another box.
-        if (!restarting || info.inputType != lastType || info.fieldId != lastField) boxNumber++;
-        starts++;
+        place.started(restarting && info.inputType == lastType && info.fieldId == lastField, SystemClock.uptimeMillis());
         lastType = info.inputType;
         lastField = info.fieldId;
         // An app that empties its box after its own Send button says so only by starting the box anew.
@@ -107,6 +106,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         keysFor(info, !restarting);
         clips.onPrimaryClipChanged();
         updateCaps();
+        if (Build.VERSION.SDK_INT >= 33 && Prefs.unlockedOnce(this)) pen.soon();
     }
 
     /** The keys the text box asks for; plain letters while a text box of the keyboard's own is open. */
@@ -170,20 +170,10 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     Board board() { return board; }
 
-    /**
-     * Where his cursor was when something slow began (a word being read, a last translation). still() says whether the answer
-     * may go in now: never in a password box, never in another box. An app that starts typing anew without this keyboard having
-     * put anything in has most likely moved to another box of the same kind on the same page.
-     */
-    static final class Mark { int box, starts, puts; }
+    Place.Mark mark() { return place.mark(); }
 
-    Mark mark() {
-        Mark m = new Mark();
-        m.box = boxNumber; m.starts = starts; m.puts = puts;
-        return m;
-    }
-
-    boolean still(Mark m) { return !secretField() && m.box == boxNumber && (m.starts == starts || m.puts != puts); }
+    /** Something slow that was begun at `m` may go in now: never in a password box, never in another box. */
+    boolean still(Place.Mark m) { return !secretField() && place.still(m); }
 
     boolean isOpen(Tool t) { return tool == t; }
 
@@ -336,7 +326,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** Types into his text box, whatever box of the keyboard's own is open. */
     void put(String text) {
         InputConnection ic = getCurrentInputConnection();
-        puts++;
+        place.put(SystemClock.uptimeMillis());
         if (ic != null) ic.commitText(text, 1);
         updateCaps();
     }
@@ -357,7 +347,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null) return false;
         if (!old.isEmpty() && !before(old.length()).equals(old)) return false;
         int same = same(old, next);
-        puts++;
+        place.put(SystemClock.uptimeMillis());
         ic.beginBatchEdit();
         if (old.length() > same) ic.deleteSurroundingText(old.length() - same, 0);
         if (next.length() > same) ic.commitText(next.substring(same), 1);
@@ -494,22 +484,41 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     // ---- keys ----
 
     @Override public void onText(String text) {
-        behindWords(() -> type(text), false, false);
+        if (box != null) type(text); else behindWords(() -> type(text), false, false);
     }
 
     /** Words he wrote by hand, on the sheet or with the pen, that are still being read. */
     final After words = new After();
 
-    /** A key for his own text box goes in behind the words he wrote before it, and only in the box he tapped it for. */
+    /**
+     * A key for his own text box goes in behind the words he wrote before it, and only in the box he tapped it for. With a box of
+     * the keyboard's own open the keys are for that one, except behind a pen word while the translate bar has nothing for them.
+     */
     private void behindWords(Runnable key, boolean sends, boolean again) {
-        if (box != null) { key.run(); return; }
+        if (box != null && !(words.busy() && translate != null && translate.idle())) { key.run(); return; }
         if (again && words.busy()) return;
-        int at = boxNumber;
+        Place.Mark at = place.mark();
         words.run(() -> { if (write != null) write.read(); }, () -> {
-            if (at != boxNumber) return;
+            if (!place.still(at)) return;
             if (write != null) write.done();
-            key.run();
+            if (box != null) outside(key); else key.run();
         }, sends, SystemClock.uptimeMillis());
+    }
+
+    /** A key that waited, while a box of the keyboard's own came up: it is still for his text box. */
+    private void outside(Runnable key) {
+        Box b = box;
+        Runnable enter = boxEnter;
+        TranslateBar bar = translate;
+        box = null;
+        boxEnter = null;
+        translate = null;
+        key.run();
+        box = b;
+        boxEnter = enter;
+        translate = bar;
+        past = bar != null && bar.idle();           // still held: the rest of this press goes the same way
+        updateCaps();
     }
 
     private void type(String text) {
@@ -520,6 +529,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
+        place.typed(SystemClock.uptimeMillis());
         ic.commitText(text, 1);
         updateCaps();
     }
@@ -646,6 +656,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
+        place.typed(SystemClock.uptimeMillis());
         int action = Field.enterAction(info.imeOptions);
         boolean newLine = (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         if (!newLine && info.actionLabel != null && info.actionId != 0) ic.performEditorAction(info.actionId);

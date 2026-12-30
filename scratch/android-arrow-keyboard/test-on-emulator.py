@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|locked|restart|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|hand|locked|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
@@ -728,7 +728,14 @@ def tools():
             press(n); check('%s: %s opens and closes' % ('sideways' if rot else 'upright', n), has('ABC')); press('ABC')
         if rot and SHOTS: press('Emoji', 2); shot('sideways-emoji'); press('Emoji')
 
-    # ---- handwriting (the first time downloads the reader from Google) ----
+    hand()
+    log = sh('logcat -d -b crash'); check('tools: no crash', PKG not in log, log[-800:])
+
+
+def hand():
+    """Handwriting on the sheet and with the pen on the text box (the first time downloads the reader from Google)."""
+    sdk = int(sh('getprop ro.build.version.sdk'))
+    def sent(): return sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip()
     show('multi', 'ok', 2); press('Handwriting', 2); until(lambda: has('Download') or has('Writing area'))
     if has('Download'): press('Download'); check('handwriting: downloads the reader', until(lambda: has('Writing area'), 120))
     x, y = views()['Writing area']
@@ -757,14 +764,17 @@ def tools():
     show('webform'); sh('input tap %d %d' % box(3)); time.sleep(1.5); press('Handwriting', 2); until(lambda: has('Writing area')); p = box(4)
     sh(handwrite('HI', x - 300, y - 110, 160, 200) + '; input tap %d %d' % p); time.sleep(3); f = webvalues()
     check('handwriting: nor in another box of the same kind', f[4] == '', f)
+    show('webform'); sh('input tap %d %d' % box(3)); time.sleep(1.5); press('Handwriting', 2); until(lambda: has('Writing area')); p = box(4)
+    sh(handwrite('HI', x - 300, y - 110, 160, 200) + '; input tap %d %d; input tap %d %d' % (*views()['Space'], *p)); time.sleep(3); f = webvalues()
+    check('handwriting: nor the Space tapped behind it', f[4] == '', f)
     sh(handwrite('HI', x - 300, y - 110, 160, 200)); time.sleep(3); f = webvalues(); check('handwriting: and the next word goes in that one', f[4] == 'HI', f)
     if sdk >= 34:
         show('multi', 'ok', 2); x, y = box(0)
         sh('input stylus swipe %d %d %d %d 60' % (x, y, x, y + 5)); time.sleep(2)         # the first touch wakes the reader
-        show('multi', 'ok', 2); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3)
+        show('multi', 'ok', 2); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); until(lambda: 'HI' in field()['text'], 10)       # the emulator draws slowly: strokes can reach the keyboard seconds late
         f = field(); check('pen right on the text box: writes there', f['text'] == 'ok HI', f)
         sh('input stylus tap %d %d' % keys()['q']); time.sleep(1); f = field(); check('pen: still taps the keys after', f['text'] == 'ok HIq', f)
-        sh(handwrite('MAN', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field(); check('pen: and writes again', f['text'] == 'ok HIq MAN', f)
+        sh(handwrite('MAN', x - 300, y - 40, 160, 180, 'stylus')); until(lambda: 'MAN' in field()['text'], 10); f = field(); check('pen: and writes again', f['text'] == 'ok HIq MAN', f)
         show('multi', 'ok', 2); q, w = keys()['q'], keys()['w']; sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d; input tap %d %d' % (q + w)); until(lambda: 'q' in field()['text'], 8); time.sleep(1); f = field()
         check('pen: keys tapped right behind a word never get in front of it', f['text'] in ('ok HI', 'ok HIw', 'ok HIqw'), f)      # Android holds taps back while the pen writes
         show('send'); x2, y2 = box(0); e = keys()[ENTER]; sh(handwrite('HI', x2 - 300, y2 - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d' % e); until(lambda: field()['text'], 8); time.sleep(1.5)
@@ -774,7 +784,22 @@ def tools():
         if sdk == 34: check('pen: a comma tapped between two quick words stays between them', f['text'] == 'ok HI, MAN', f)
         show('password', '', 0); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); time.sleep(3); f = field()
         check('pen: writes nothing in a password box', f['text'] == '', f)
-    log = sh('logcat -d -b crash'); check('tools: no crash', PKG not in log, log[-800:])
+        sh('am force-stop ' + PKG); sh('ime enable ' + IME); sh('ime set ' + IME); time.sleep(2)
+        show('multi', 'ok', 2); time.sleep(3); sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); until(lambda: 'HI' in field()['text'], 12); f = field()
+        check('pen: the first word after the keyboard starts fresh is not lost', f['text'] == 'ok HI', f)
+        # The translate bar open and empty: the keys are for his own text box, so they wait for the word there too.
+        show('send'); press('Translate', 2); until(lambda: has('Type here') or has('Download'))
+        if has('Download'): press('Download'); until(lambda: has('Type here'), 120)
+        x2, y2 = box(0); e = keys()[ENTER]
+        sh(handwrite('HI', x2 - 300, y2 - 40, 160, 180, 'stylus') + '; sleep .3; input tap %d %d' % e); until(lambda: field()['text'], 8); time.sleep(1.5); f, s = field(), sent()
+        check('pen: Enter behind a word, translate bar open: never sends without it', f['text'] == 'HI' and (f['sent'] == 0 or s.endswith('HI')), (f, s))
+        show('multi', 'ok', 2); c = keys()[',']; t = views()['Translate']
+        sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; (sleep .1; input tap %d %d) & sleep .22; input tap %d %d; wait' % (c + t)); until(lambda: 'HI' in field()['text'], 10); until(lambda: has('Type here')); time.sleep(2); f = field()
+        check('pen: a comma that waited goes in his text, not in the bar opened after it', f['text'] in (('ok HI,',) if sdk == 34 else ('ok HI', 'ok HI,')) and has('Type here') and not has('Clear what'), (f, list(views())))
+        show('multi', 'ok', 2); c = keys()[',']       # the pen rests, Android calls it a palm; a comma; then a word
+        sh('input stylus motionevent DOWN %d %d; input stylus motionevent MOVE %d %d; input stylus motionevent MOVE %d %d; input stylus motionevent CANCEL %d %d; input tap %d %d; ' % (x, y, x, y + 30, x, y + 60, x, y + 60, *c)
+           + handwrite('HI', x - 300, y - 40, 160, 180, 'stylus')); until(lambda: 'HI' in field()['text'], 10); time.sleep(1); f = field()
+        check('pen: a palm, a comma, a word: in that order', f['text'] in (('ok, HI',) if sdk == 34 else ('ok, HI', 'ok HI')), f)
 
 
 def keyguard(): return bool(re.search(r'(KeyguardShowing|mIsShowing|showing)=true', sh('dumpsys window policy | grep -iE -A6 "keyguard"') + sh('dumpsys activity activities | grep -i keyguardshowing')))
@@ -841,6 +866,7 @@ if __name__ == '__main__':
     if MODE in ('setup', 'all'): setup()
     if MODE in ('fields', 'all'): fields()
     if MODE in ('tools', 'all'): tools()
+    if MODE == 'hand': hand()
     if MODE in ('locked', 'all'): locked()
     if MODE == 'edges': edges()
     if MODE in ('restart', 'all'): restart()

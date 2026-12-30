@@ -20,7 +20,7 @@ final class WritePanel {
     private String last = "";
     private int opened;
     /** Where his cursor was when he began this word. */
-    private ArrowKeyboardService.Mark at;
+    private Place.Mark at;
     private boolean closed;
 
     WritePanel(ArrowKeyboardService k, Context c, Prefs prefs, Handwriting ink) { this.k = k; this.c = c; this.prefs = prefs; this.ink = ink; }
@@ -93,7 +93,7 @@ final class WritePanel {
     void read() {
         if (sheet == null || sheet.empty()) return;
         int w = sheet.getWidth(), h = sheet.getHeight();
-        ArrowKeyboardService.Mark at = this.at;
+        Place.Mark at = this.at;
         After.Item word = k.words.begin();
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
             if (!k.still(at)) {                                     // another text box by now
