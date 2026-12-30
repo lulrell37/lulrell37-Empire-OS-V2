@@ -34,10 +34,11 @@ function fakeGitHub() {
   return g;
 }
 const HIS = 'Put these on the list';
+let max = () => 2;
 const boot = () => {
   W._setDeps({ gh: gh.call, repo: () => ({ owner: 'o', repo: 'r' }), slot: async () => () => {}, browse: null, tell: async (t) => { told.push(t); }, voice: null, saveNote: async () => ({ link: 'https://drive.google.com/x' }), onDone: () => null, siteLinks: async () => [], keep: async () => {}, say: async (id, t) => { said.push([id, t]); }, lead: L, readyLinks: async () => [] });
   L._set({ store: { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } }, W, on: async (k) => on[k] !== false,
-    own: (t) => (/^\[/.test(t || '') ? '' : String(t || '')), orders: async () => go, atOnce: () => 2, now: () => Date.now() + now, ask: async (id, t) => { said.push([id, t]); }, words: async (a) => a });
+    own: (t) => (/^\[/.test(t || '') ? '' : String(t || '')), orders: async () => go, atOnce: () => max(), now: () => Date.now() + now, ask: async (id, t) => { said.push([id, t]); }, words: async (a) => a });
 };
 const T = (n, a, asked = HIS) => L.tag(n, a, { asked });
 const item = async (n) => (await L.read()).items.find((i) => i.n === n);
@@ -46,6 +47,15 @@ const fresh = async () => { await sleep(120); for (const k of Object.keys(settin
 
 (async () => {
   assert.deepStrictEqual([L.numbers('#3, #7, #6, #9, then the rest'), L.numbers('1-4'), L.numbers('2 and 5'), L.numbers('the hoodie'), L.numbers('')], [[3, 7, 6, 9], [1, 2, 3, 4], [2, 5], null, null]);
+
+  // All eight workers work his list at once (owner, 2026-12-30: no "two at a time"); the ninth goes when one ends.
+  await fresh(); max = W.maxAtOnce;
+  for (let i = 1; i <= 9; i++) await T('LEAD_ADD', `App | code | Thing number ${i} here | do it: ${i}`);
+  await T('LEAD_GO', 'all'); await sleep(300);
+  const all = await W.list(), n = (st) => Object.values(all).filter((w) => w.status === st).length;
+  assert.strictEqual(W.maxAtOnce(), 8); assert.strictEqual(n('running'), 8, `running ${n('running')}, waiting ${n('queued')}`);
+  assert.strictEqual((await L.read()).items.filter((i) => i.status === 'working').length, 8); assert.notStrictEqual((await item(9)).status, 'working');
+  max = () => 2;
 
   // 8: one list. Adding starts nothing, only his own message changes it, the same thing isn't on it twice.
   await fresh();

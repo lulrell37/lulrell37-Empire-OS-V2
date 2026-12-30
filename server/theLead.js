@@ -21,7 +21,7 @@ let deps = null, chain = Promise.resolve();
 const D = () => deps || {
   store: require('./syncStore'), W: require('./workers'), on: (k) => require('./switches').isOn(k),
   own: (t) => require('./ownerWords').own(t), question: (t) => require('./ownerWords').onlyQuestion(t),
-  orders: (...a) => require('./intentJudge').orders(...a), atOnce: () => require('./knobs').get('lead_at_once'), now: () => Date.now(),
+  orders: (...a) => require('./intentJudge').orders(...a), atOnce: () => require('./workers').maxAtOnce() /* every place there is, no smaller limit (owner, 2026-12-30) */, now: () => Date.now(),
   ask: (id, text) => require('./workerTools').sendToWorker(id, text),
 };
 

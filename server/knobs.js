@@ -70,7 +70,6 @@ const KNOBS = {
   auto_scout_daily_leads: num('S.C.O.U.T.\'s new leads a day', 'scout new leads per a day', 20, 1, 60),
   auto_atlas_interval_hours: num('hours between A.T.L.A.S.\'s money reviews', 'atlas money review how often hours', 24, 4, 336, { unit: 'hours' }),
   feature_builds_per_day: num('things personas may have built on their own a day', 'feature builds requests per a day personas build', 5, 0, 20, { env: () => process.env.FEATURE_REQ_PER_DAY }),
-  lead_at_once: num('how many things J.A.R.V.I.S. works on at once from the list', 'jarvis lead list how many things jobs builds at once a time', 2, 1, 5),
   jarvis_session_gap_min: num('minutes before J.A.R.V.I.S. starts a fresh session', 'jarvis session gap minutes fresh', 5, 1, 240, { unit: 'minutes' }),
   // what is in things
   brief_parts: parts('the parts of A.R.A.\'s morning brief', 'morning brief parts sections what is in', { weather: 'weather', calendar: 'calendar schedule', money: 'money income sales spending', email: 'email mail inbox', threads: 'threads open started', news: 'news', gold: 'gold watch', talon: 'talon trading trades positions markets', trending: 'trending x twitter trends', course: 'course lesson stephanie school', word: 'word verse fact' },
