@@ -92,7 +92,7 @@ ARROWS = (LEFT, UP, DOWN, RIGHT)
 
 def reach(k):
     """The key's place, going to the page it is on first, as he would: arrows and symbols are behind !#1, letters behind ABC."""
-    at = keys()
+    at = keys() or until(keys) and keys() or {}                       # a phone just restarted can take a moment to answer
     if k not in at:
         sh('input tap %d %d' % at[ABC if ABC in at else SYM]); time.sleep(.35)
         at = keys()
@@ -786,7 +786,10 @@ def tools():
 def hand():
     """Handwriting on the sheet and with the pen on the text box (the first time downloads the reader from Google)."""
     sdk = int(sh('getprop ro.build.version.sdk'))
-    def sent(): return sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip()
+    def caps(t): return re.sub('(?i)hi|man', lambda m: m[0].upper(), t)       # the reader takes a drawn HI for Hi now and then; these checks are about where words go
+    plain = globals()['field']
+    def field(): f = plain(); f['text'] = caps(f['text']); return f
+    def sent(): return caps(sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip())
     show('multi', 'ok', 2); press('Handwriting', 2); until(lambda: has('Download') or has('Writing area'))
     if has('Download'): press('Download'); check('handwriting: downloads the reader', until(lambda: has('Writing area'), 120))
     x, y = views()['Writing area']
@@ -831,7 +834,7 @@ def hand():
         show('multi', 'ok', 2); q, w = keys()['q'], keys()['w']; sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d; input tap %d %d' % (q + w)); until(lambda: 'q' in field()['text'], 8); time.sleep(1); f = field()
         check('pen: keys tapped right behind a word never get in front of it', f['text'] in ('ok HI', 'ok HIw', 'ok HIqw'), f)      # Android holds taps back while the pen writes
         show('send'); x2, y2 = box(0); e = keys()[ENTER]; sh(handwrite('HI', x2 - 300, y2 - 40, 160, 180, 'stylus') + '; sleep .25; input tap %d %d' % e); until(lambda: field()['text'], 8); time.sleep(1.5)
-        s = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep SENT').strip(); f = field(); check('pen: Enter right behind a word never sends without it', f['text'] == 'HI' and (f['sent'] == 0 or s.endswith('HI')), (f, s))
+        s = sent(); f = field(); check('pen: Enter right behind a word never sends without it', f['text'] == 'HI' and (f['sent'] == 0 or s.endswith('HI')), (f, s))
         n = f['sent']; tap(ENTER); f = field(); check('pen: and the next Enter sends', f['sent'] == n + 1, f)
         show('multi', 'ok', 2); c = keys()[',']; sh(handwrite('HI', x - 300, y - 40, 160, 180, 'stylus') + '; sleep .3; input tap %d %d; sleep .3; ' % c + handwrite('MAN', x - 300, y - 40, 160, 180, 'stylus')); until(lambda: 'MAN' in field()['text'], 10); f = field()
         if sdk == 34: check('pen: a comma tapped between two quick words stays between them', f['text'] == 'ok HI, MAN', f)
