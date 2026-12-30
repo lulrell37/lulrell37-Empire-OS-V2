@@ -380,6 +380,7 @@ export class Sim {
   }
   // Who he can play: everyone (owner, 2026-12-24: "every character should be playable"). inGame (cast.js) knows the ones with no record yet.
   canPlay(id) {
+    if (this.guest && id === 'tarell') return false;   // a visitor is never him (guest.js)
     if ((this.person(id) || {}).gone) return false;
     return !!(this.person(id) || this.inGame && this.inGame(id));
   }

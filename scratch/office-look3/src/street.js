@@ -10,9 +10,9 @@ import {isDrawn} from './areas.js';
 import {sunFirst,sunStamp} from './shadowCull.js';import * as THREE from 'three';
 import {signalSpot} from './signalSpot.js';
 import {levels,simpler,freeGone,full,nearest,letGo,keep} from './levels.js';
-import {STREET_GLB} from './streetCatalog.js';
+import {STREET_GLB} from './streetCatalog.js';import {FULL} from './full.js';
 // what hangs over the road stands there as its lighter model close up too: a signal head was 13,000 triangles, a lamp's bulb 5,000 (owner, 2026-12-28: "cut the waste")
-for(const k of ['signal_head','ped_head','signal_lamp','signal_arm','signal_pole','street_lamp'])if(STREET_GLB[k])STREET_GLB[k].url=STREET_GLB[k].lod;
+if(!FULL)for(const k of ['signal_head','ped_head','signal_lamp','signal_arm','signal_pole','street_lamp'])if(STREET_GLB[k])STREET_GLB[k].url=STREET_GLB[k].lod;
 import {hillY} from './hills.js';
 import {loadParts} from './homeModels.js';
 import {SHADOWS} from './quality.js';

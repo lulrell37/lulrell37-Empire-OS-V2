@@ -12,9 +12,9 @@ import {bootLeg,foldAway,raised,upAt,hiddenBelow,shoeHides,shoeGaps,without,over
 import {printOf,plainOf,printed} from './prints.js';
 import {splitWear,laySplit,normalsOf,spread,spreadBones} from './wearSmooth.js';
 import {ownParts,layOwn,layOwnG} from './ownWear.js';
-import {STYLES,isStrand,hairMesh,strandMaterial,castLess} from './strands.js';import {hairFor} from './hairFor.js';
+import {STYLES,isStrand,hairMesh,strandMaterial,castLess} from './strands.js';import {hairFor} from './hairFor.js';import {thin,thick,dotAt,layersAt,WHOLE} from './hairFar.js';
 import {NEAT_GLSL,neatHairs,browNeat,fewBrows} from './neatBrow.js';
-import {beardArea,CUT_GLSL,cutUniforms,landmarks,setCut,fuzzMaterial,growFuzz,density,isShort} from './fuzz.js';
+import {beardArea,CUT_GLSL,cutUniforms,landmarks,setCut,fuzzMaterial,growFuzz,density,isShort,tallest} from './fuzz.js';
 const D='assets/sim/',tl=()=>new THREE.TextureLoader();
 const once=new Map(),get=(k,f)=>{if(!once.has(k)){const p=f();once.set(k,p);p.catch(()=>once.delete(k));}return once.get(k);};
 export const shapes=()=>get('shapes',async()=>readShapes(await fetchBuf(D+'shapes.bin')));
@@ -203,7 +203,7 @@ export class Human{
   add(g,mat,n){const m=new THREE.SkinnedMesh(g,mat);m.name=n;cullBody(m);m.castShadow=m.receiveShadow=true;this.arm.add(m);m.bind(this.skel,new THREE.Matrix4());this.own.push(m);return m;}
   // short cuts and beards: strands off the head's own skin (fuzz.js), made the first time they are asked for
   fuzz(){const l=this.look,under=l.hair&&isStrand(l.hair.id)&&STYLES[l.hair.id].cut,short=l.hair&&isShort(l.hair.id)||!!under,b=l.beard&&l.beard.id&&l.beard.id!=='none';setCut(this.skin,l,under);if(!short&&!b){if(this.fz)this.fz.visible=false;return;}
-    if(!this.fz){const T=this.H.level(this.L).head.T,g=growFuzz(this.head,this.skin,{layers:this.L?24:9,T}),m=fuzzMaterial(this.skin);const A=this.head.geometry.attributes;m.userData.U.uDen.value=density(A.aRest.array,A.uv.array,T,A.aB.array)*(this.L?1:.6);this.fz=this.add(g,m,'fuzz');this.fz.castShadow=false;this.fz.morphTargetInfluences=this.head.morphTargetInfluences;this.fz.morphTargetDictionary=this.head.morphTargetDictionary;}
+    if(!this.fz){const T=this.H.level(this.L).head.T,g=growFuzz(this.head,this.skin,{layers:this.L?24:9,T}),m=fuzzMaterial(this.skin);const A=this.head.geometry.attributes;m.userData.U.uDen.value=density(A.aRest.array,A.uv.array,T,A.aB.array)*(this.L?1:.6);this.fz=this.add(g,m,'fuzz');this.fz.castShadow=false;{const v=new THREE.Vector2(),head=this.B.Head,U=m.userData.U;this.fz.onBeforeRender=(r,sc,cam,q)=>{r.getDrawingBufferSize(v);q.instanceCount=layersAt(q.userData.layers,tallest(this.skin),head?dotAt(cam,head.matrixWorld.elements,v.y):0);U.uLn.value=q.instanceCount;};}this.fz.morphTargetInfluences=this.head.morphTargetInfluences;this.fz.morphTargetDictionary=this.head.morphTargetDictionary;}
     this.fz.visible=true;const U=this.fz.material.userData.U;U.uHair.value.set(l.hair&&l.hair.color||'#0b0807');U.uBeard.value.set(l.beard&&l.beard.color||l.hair&&l.hair.color||'#0b0807');}
   // everything longer: real strands laid over this very head (strands.js). A new shape grows them again once he stops pulling
   // moving the brows, eyes, nose or mouth never rearranges the hair: it grows as if those were untouched
@@ -217,7 +217,7 @@ export class Human{
   strands(){const h=this.look.hair||{},id=isStrand(h.id)?h.id:null;if(!id){this._hk=null;if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();this.st=null;}return;}
     const len=h.len??1,arms=this.glassArms(),key=[id,len,h.out||0,h.side??1].join()+(arms?'g':'')+JSON.stringify(this.hairShape());const paint=()=>{if(!this.st)return;const h=this.look.hair||{},U=this.st.material.userData.U;U.uRoot.value.set(h.color||'#0b0807');U.uTip.value.set(h.tips||h.color||'#0b0807');};
     if(this.st&&this.st.userData.key===key)this._hk=key;else if(this._hk!==key){this._hk=key;const [hv,hn,to]=this.hairSkin(),d=hairFor(this.H,hv,hn,id,{len,detail:this.L,arms,out:h.out||0,side:h.side??1},to,this);
-      const put=d=>{if(!d||this.dead||this._hk!==key)return;const g=hairMesh(d);if(this.st&&this.st.userData.id===id){this.st.geometry.dispose();this.st.geometry=g;}else{if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();}const {m,d}=strandMaterial(STYLES[id]);this.st=this.add(g,m,'hair_strands');this.st.customDepthMaterial=d;castLess(this.st);this.st.userData.id=id;const v=new THREE.Vector2();this.st.onBeforeRender=r=>{r.getDrawingBufferSize(v);m.userData.U.uPx.value=2/Math.max(200,v.y);};}this.st.userData.key=key;paint();};
+      const put=d=>{if(!d||this.dead||this._hk!==key)return;const g=hairMesh(d);if(this.st&&this.st.userData.id===id){this.st.geometry.dispose();this.st.geometry=g;}else{if(this.st){this.arm.remove(this.st);this.own=this.own.filter(q=>q!==this.st);this.st.geometry.dispose();}const {m,d}=strandMaterial(STYLES[id]);this.st=this.add(g,m,'hair_strands');this.st.customDepthMaterial=d;castLess(this.st);this.st.userData.id=id;const v=new THREE.Vector2();const head=this.B.Head;this.st.onBeforeRender=(r,sc,cam,g)=>{r.getDrawingBufferSize(v);const U=m.userData.U;U.uPx.value=2/Math.max(200,v.y);if(g.userData.far)thin(g,U,head&&!WHOLE.has(id)?dotAt(cam,head.matrixWorld.elements,v.y):0);};this.st.onAfterRender=(r,sc,cam,g)=>{if(g.userData.far)thick(g,m.userData.U);};}this.st.userData.key=key;paint();};
       if(d.then)this.hairDone=d.then(put);else put(d);}
     paint();}
   // brows, lashes, eyes, teeth, tongue

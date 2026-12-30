@@ -2,9 +2,9 @@
 // version"; "the distance sgould be based on my vharcter and alaways moving wth my charcater"). It stands round his character, on foot, riding or driving, never the camera. Whatever has its
 // nearest edge inside is there in full detail; everything else is its simpler version, and the full one is out of memory. Nobody else has a distance of their own.
 // CIRCLE is the one number, in metres ("use 44 meter for now"; 2026-12-28: "lets also lower circle to 22 instaed of 44"). ?circle=30 tries another.
-import {Vector3} from 'three';
+import {Vector3} from 'three';import {FULL} from './full.js';
 const Q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
-export const CIRCLE=+Q.get('circle')||22;
+export const CIRCLE=+Q.get('circle')||(FULL?50:22);   // 50 on a computer (full.js; owner: "raise my circle to 50")
 const BACK=1.5;   // something on the line stays as it is until it is this much further off, so it never flickers
 export const HIM=new Vector3();
 // edge: metres from him to the nearest edge of it. was: it is in full detail now

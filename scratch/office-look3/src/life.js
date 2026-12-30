@@ -5,7 +5,7 @@
 // his word) changes it.
 import { tie, kinStart } from './families.js';
 import { CREW, CREW_FRIEND, crewId } from './crew.js';
-import {mergeSims,normalizeSpec} from './simSpec.js';import {needRate} from './simWho.js';
+import {guestsOn,wrongKey,GUEST_SAVE} from './guest.js';import {mergeSims,normalizeSpec} from './simSpec.js';import {needRate} from './simWho.js';
 export const NEEDS = [
   { k: 'hunger', label: 'Hunger', icon: '🍔', perHour: 5.5 },
   { k: 'energy', label: 'Energy', icon: '⚡', perHour: 5 },
@@ -64,7 +64,8 @@ export const MOOD_LOOK = {
 
 const fresh = () => ({ hunger: 80, energy: 85, bladder: 75, hygiene: 85, fun: 70, social: 60 });
 const blank = () => ({ v: 1, player: 'tarell', chars: { tarell: { needs: fresh(), moodlets: [], pos: null }, dion: { needs: fresh(), moodlets: [], pos: null } }, money: { pocket: 0, bank: 0, history: [] }, rel: {}, sims: {}, savedAt: 0 });
-const LSK = 'empire-city-life';
+const LSK = 'empire-city-life', SYNCED = 'empire-city-synced', KEPT = 'empire-city-life:kept';
+const sumOf = (s) => { const m = (s && s.sim) || {}, h = ((m.people || {}).tarell || {}).home || 'tarell', n = (o) => Math.round(Number((o || {})[h] ?? (o || {}).tarell) || 0); return { savedAt: Number(s.savedAt) || 0, cash: n(m.cash) + n(m.bank), homes: (m.property || []).filter((p) => (p.owners || []).includes('tarell')).length, people: Object.keys(s.rel || {}).length }; };
 // Relationships are joined, never replaced (owner, 2026-12-13: "every relationship was erased"). Each entry carries `t`, when
 // it last really changed (an interaction, marking family); older saves only have `last` (the last interaction). For a person
 // in both maps the newer change wins; a person in only one is kept. An entry nobody ever changed (made just by looking at
@@ -103,14 +104,23 @@ export class Life {
     this.s = { ...b, ...loaded, chars: { ...b.chars, ...(loaded.chars || {}) }, money: { ...b.money, ...(loaded.money || {}) }, rel: { ...(loaded.rel || {}) }, sims: mergeSims({}, loaded.sims) };
     for (const c of Object.values(this.s.chars)) { c.needs = { ...fresh(), ...(c.needs || {}) }; c.moodlets = c.moodlets || []; }
   }
+  // guest: no key, or a wrong one (guest.js): their own save, never his
+  get key() { return this.guest ? GUEST_SAVE : LSK; }
   async load() {
-    try { const raw = localStorage.getItem(LSK); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
+    let first = null, bad = null;
+    if (this.api.linked) try { first = await this.api.get('/game/state'); } catch (e) { bad = e; }
+    if (guestsOn && (!this.api.linked || wrongKey(bad))) { this.guest = this.api.guest = true; this.api.token = ''; }   // his saved key and save are left as they are
+    // A save made on this device before it was signed in never stands in for his own (2026-12-30: he signed in on the computer and got the new game that had been started there, because the newest
+    // save won). The server's is taken whole; the one that was here is put aside, and Settings can bring it back.
+    try { const old = localStorage.getItem(LSK); if (!this.guest && old && first && first.state && !localStorage.getItem(SYNCED)) { if (!localStorage.getItem(KEPT)) localStorage.setItem(KEPT, old); localStorage.removeItem(LSK); } } catch (e) { console.warn('old save not put aside', e && e.message); }
+    try { const raw = localStorage.getItem(this.key); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
     if (this.api.linked) {
       try {
-        const j = await this.api.get('/game/state');
+        if (bad) throw bad;
+        const j = first;
         if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s, myRel = this.s.rel, mySims = this.s.sims; this.merge(j.state); this.takeContacts(mine.contacts); this.s.rel = mergeRel(myRel, this.s.rel); this.takeSims(mySims); this.joinOthers(mine); }
         else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.takeRel(j.state.rel); this.takeSims(j.state.sims); this.joinOthers(j.state); }
-        this.serverOk = true;
+        this.serverOk = true; this.mark();
       }
       catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
     }
@@ -165,16 +175,28 @@ export class Life {
   placeSim(id, placed) { const s = this.sims()[id]; if (!s || s.deleted) return null; return this.saveSim({ ...s, placed: placed || undefined }); }
   deleteSim(id) { const s = this.sims()[id]; if (!s) return false; this.sims()[id] = { id, deleted: true, edited: Math.max(Date.now(), (s.edited || 0) + 1) }; this.touch(); this.save(true); return true; }
   textedNow(id) { const c = this.contacts()[id]; if (c) { c.last = Date.now(); this.touch(); } }
+  mark() { try { localStorage.setItem(SYNCED, '1'); } catch (e) {} }
+  // the save this device had put aside (load): { savedAt, player, cash, homes, raw } or null
+  kept() { try { const raw = localStorage.getItem(KEPT); if (!raw || this.guest) return null; const k = JSON.parse(raw); return { ...sumOf(k), raw }; } catch (e) { return null; } }
+  now() { return sumOf(this.s); }
+  // that save becomes the game's again, here and on the server; the one it replaces is put aside in its place, so this can be undone the same way. The page has to load again after it.
+  async bringBack() {
+    const k = this.kept(); if (!k) throw new Error('Nothing is put aside on this device.');
+    const s = JSON.parse(k.raw), t = Date.now(), cur = JSON.stringify(this.s); s.savedAt = t; if (s.sim && typeof s.sim === 'object') s.sim.lastTick = t;   // the newest one, so no other device's copy wins over it
+    this.shut = true;
+    try { await this.api.put('/game/state', { state: s }); } catch (e) { this.shut = false; throw e; }
+    localStorage.setItem(LSK, JSON.stringify(s)); localStorage.setItem(KEPT, cur); this.mark();
+  }
   async save(force) {
-    if (!this.dirty && !force) return;
+    if (this.shut || !this.dirty && !force) return;
     this.dirty = false; this.s.savedAt = Date.now();
-    try { localStorage.setItem(LSK, JSON.stringify(this.s)); } catch (e) {}
+    try { localStorage.setItem(this.key, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
     try {
       // what another copy of the game saved since (A.R.A.'s money, people met and relationships built on another device) is
       // joined in first, so this save never takes it away
       try { const cur = await this.api.get('/game/state', 8000); if (cur && cur.state) { this.takeServerMoney(cur.state); this.takeContacts(cur.state.contacts); this.takeRel(cur.state.rel); this.joinOthers(cur.state); if (this.takeSims(cur.state.sims)) this.emit(); } } catch (e) {}
-      await this.api.put('/game/state', { state: this.s }); this.serverOk = true;
+      await this.api.put('/game/state', { state: this.s }); this.serverOk = true; this.mark();
     } catch (e) { this.serverOk = false; this.dirty = true; console.warn('game save failed', e.message); }
   }
 

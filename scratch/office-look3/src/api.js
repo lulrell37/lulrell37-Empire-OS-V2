@@ -28,7 +28,7 @@ export class Api {
     LS.set('empire-server', this.base); LS.set('empire-token', this.token);
   }
   async req(method, path, body, ms = 20000) {
-    if (!this.linked) throw new Error('Not connected to your server (Phone › Settings).');
+    if (!this.linked) throw new Error(this.guest ? 'Not open to visitors.' : 'Not connected to your server (Phone › Settings).');
     if (this.may && !this.may(path)) throw new Error('That belongs to Mr. Burrus.');   // somebody else is being played (own.js canAsk; main.js sets it)
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
     try {
@@ -41,7 +41,7 @@ export class Api {
   }
   // binary: a Blob back (photos, voice messages), or a Blob up (a recorded voice message). Same server key.
   async raw(method, path, blob, ms = 30000) {
-    if (!this.linked) throw new Error('Not connected to your server (Phone › Settings).');
+    if (!this.linked) throw new Error(this.guest ? 'Not open to visitors.' : 'Not connected to your server (Phone › Settings).');
     if (this.may && !this.may(path)) throw new Error('That belongs to Mr. Burrus.');   // somebody else is being played (own.js canAsk; main.js sets it)
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
     try {

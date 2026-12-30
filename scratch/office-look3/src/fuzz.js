@@ -34,9 +34,9 @@ export function landmarks(X,reg,n,U){let ly=0,lz=0,lw=0,w=0,x1=0,top=-1e9,tz=0,c
   for(let i=0;i<n;i++)if(Math.abs(X[i*3])<.012&&X[i*3+2]>lz-.022&&X[i*3+1]<ly&&X[i*3+1]>ly-.09)chin=Math.min(chin,X[i*3+1]);let ex=0,ey=0,ez=0;for(let i=0;i<n;i++)if(X[i*3+1]>ly&&X[i*3+1]<top&&X[i*3]>ex){ex=X[i*3];ey=X[i*3+1];ez=X[i*3+2];}
   U.uLm.value.set(ly,lz,x1,chin);U.uHd.value.set(ey+.012,top,ez,tz-.02);return{ly,lz,x1,chin,top,ear:[ex,ey,ez],crown:tz};}
 export function setCut(U,look,under){const h=under?{id:under}:look.hair||{},b=look.beard||{};U.uCut.value.set(CUTS.indexOf(h.id)+1,h.len??1,Math.max(0,BRD.indexOf(b.id)),b.len??1);}
-export function fuzzMaterial(U,look){const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:0,envMapIntensity:.3,side:THREE.FrontSide,alphaTest:.02,alphaToCoverage:true});m.name='fuzz';const F=m.userData.U={uHair:{value:new THREE.Color('#0b0807')},uBeard:{value:new THREE.Color('#0b0807')},uDen:{value:1},uN:{value:20}};
+export function fuzzMaterial(U,look){const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62,metalness:0,envMapIntensity:.3,side:THREE.FrontSide,alphaTest:.02,alphaToCoverage:true});m.name='fuzz';const F=m.userData.U={uHair:{value:new THREE.Color('#0b0807')},uBeard:{value:new THREE.Color('#0b0807')},uDen:{value:1},uN:{value:20},uLn:{value:20}};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,F);
-    s.vertexShader='attribute vec4 aB;attribute vec3 aRest;attribute float aLay;varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;varying float vE;\n'+CUT_GLSL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=aRest;vU=uv;vE=smoothstep(.22,.86,aB.w);vH=aLay;vLen=vec2(cutHair(aRest,aB.w),cutBeard(aRest,aB.z));')
+    s.vertexShader='attribute vec4 aB;attribute vec3 aRest;uniform float uLn;varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;varying float vE;\n'+CUT_GLSL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat aLay=(float(gl_InstanceID)+.35)/uLn;vR=aRest;vU=uv;vE=smoothstep(.22,.86,aB.w);vH=aLay;vLen=vec2(cutHair(aRest,aB.w),cutBeard(aRest,aB.z));')
       .replace('#include <skinning_vertex>',`{float L=max(vLen.x,vLen.y),hang=step(vLen.x,vLen.y);float top_=step(5.5,uCut.x)*(1.-hang);vec3 dir=normalize(mix(objectNormal,mix(vec3(0.,1.,0.),objectNormal,.15),top_)+vec3(0.,-aLay*hang*clamp(L/.018,0.,1.9),hang*aLay*.25));transformed+=dir*(L*aLay+.00012);}
 #include <skinning_vertex>`).replace('#include <uv_pars_vertex>','#include <uv_pars_vertex>\n#ifndef USE_UV\n#define FZ_UV\n#endif');
     s.fragmentShader='varying vec3 vR;varying vec2 vU;varying vec2 vLen;varying float vH;varying float vE;uniform vec3 uHair,uBeard;uniform float uDen;uniform float uN;\n'+CUT_GLSL.split('\n')[0]+`
@@ -55,10 +55,10 @@ float gFz;vec3 gHv;
  float edge=smoothstep(.0002,.0016,L);float fd=(1.-bd)*step(2.5,uCut.x)*(1.-step(4.5,uCut.x));if(fd>.5&&fzH(floor(u/max(1.,px))+5.).z>pow(smoothstep(.0004,.0066,L/max(vE,.12)),1.3))discard;if(bd>.5&&fzH(floor(u/max(1.,px))+9.).z>pow(smoothstep(.0004,.0060,L),1.25))discard;cov*=mix(edge,1.,step(.0024,L))*mix(1.,lock,tw);if(cov<.03)discard;gFz=h;
  vec3 col=mix(uHair,uBeard,bd);col*=.72+.62*cl;col+=vec3(.012,.009,.007)*cl;col*=mix(.30,1.,smoothstep(0.,.75,h));diffuseColor=vec4(col,clamp(cov,0.,1.));}`)
      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.95,.74,gFz);');};
-  m.customProgramCacheKey=()=>'fuzz7';return m;}
+  m.customProgramCacheKey=()=>'fuzz8';return m;}
 // the strands over a head: one draw, `layers` copies of the skin where something can grow, sharing the head's own points (so its shape and its talking carry over)
 export function growFuzz(head,U,{layers=20,T}){const g=new THREE.InstancedBufferGeometry(),H=head.geometry;for(const k of ['position','normal','uv','aRest','aB','skinIndex','skinWeight'])g.setAttribute(k,H.attributes[k]);g.morphAttributes=H.morphAttributes;g.morphTargetsRelative=true;
-  const L=new Float32Array(layers);for(let i=0;i<layers;i++)L[i]=(i+.35)/layers;g.setAttribute('aLay',new THREE.InstancedBufferAttribute(L,1));g.instanceCount=layers;const B=H.attributes.aB.array,o=[];for(let f=0;f<T.length;f+=3){let k=0;for(let j=0;j<3;j++){const v=T[f+j];k=Math.max(k,B[v*4+2],B[v*4+3]);}if(k>.12)o.push(T[f],T[f+1],T[f+2]);}g.setIndex(o);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e3);return g;}
+  g.instanceCount=layers;g.userData.layers=layers;const B=H.attributes.aB.array,o=[];for(let f=0;f<T.length;f+=3){let k=0;for(let j=0;j<3;j++){const v=T[f+j];k=Math.max(k,B[v*4+2],B[v*4+3]);}if(k>.12)o.push(T[f],T[f+1],T[f+2]);}g.setIndex(o);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e3);return g;}
 // where a beard can grow at all, 0-1: down from the sideburn in front of the ear, along the cheek to the corner of the mouth, over the lip, round the chin and under the jaw; never on the lips, the
 // nose or the ear. (The painted region had gaps along the jaw, so a full beard came out as patches, 2026-12-26.) Metres on the plain head.
 export function beardArea(x,y,z,lips,nose,M){const s=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);},ax=Math.abs(x),[ex,ey,ez]=M.ear;
@@ -69,3 +69,7 @@ export function beardArea(x,y,z,lips,nose,M){const s=(a,b,v)=>{const t=Math.min(
   return front*top*neck*(1-s(.12,.5,lips))*(1-s(.5,.95,nose)*(y>M.ly+.012?1:0));}
 // strands across the picture's width so one is about .55 mm apart on this head
 export function density(X,uv,T,B){let a=0,u=0;for(let f=0;f<T.length;f+=3){const [p,q,r]=[T[f],T[f+1],T[f+2]];if(Math.max(B[p*4+2],B[p*4+3])<.5)continue;const e=[0,1,2].map(k=>X[q*3+k]-X[p*3+k]),d=[0,1,2].map(k=>X[r*3+k]-X[p*3+k]);a+=Math.hypot(e[1]*d[2]-e[2]*d[1],e[2]*d[0]-e[0]*d[2],e[0]*d[1]-e[1]*d[0]);u+=Math.abs((uv[q*2]-uv[p*2])*(uv[r*2+1]-uv[p*2+1])-(uv[q*2+1]-uv[p*2+1])*(uv[r*2]-uv[p*2]));}return Math.sqrt(a/Math.max(u,1e-9))/.00062;}
+
+// how long the longest hair of a cut and a beard is, in metres (cutHair / cutBeard above)
+const CUTL=[0,.0034,.0061,.0085,.0105,.0230,.052],BRDL=[0,.0075,.0062,.009,.005,.0085,.026,.062];
+export const tallest=U=>{const c=U.uCut.value;return Math.max((CUTL[c.x]||0)*c.y,(BRDL[c.z]||0)*c.w);};

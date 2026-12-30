@@ -11,7 +11,7 @@ import {gltfLoader} from './gltf.js';
 import {manager as mgr} from './stream.js';
 import {HOME_GLB} from './homeCatalog.js';
 import {share,shareTextures} from './matCache.js';
-import {LEAST,near as inside} from './centre.js';import {REACH} from './reach.js';import {full,further,nearest,leave,stay,waited} from './levels.js';
+import {LEAST,near as inside} from './centre.js';import {REACH} from './reach.js';import {FULL} from './full.js';import {full,further,nearest,leave,stay,waited} from './levels.js';
 export {HOME_GLB};
 // material name -> palette key
 export function paintKey(name){const n=(name||'').toLowerCase();
@@ -67,7 +67,7 @@ export class HomeInstances{
   rest(){const off=!isDrawn(this.area);if(off===!!this.asleep)return off;this.asleep=off;for(const [id,d] of Object.entries(this.byDesign)){const c=HOME_GLB[id];if(!c)continue;if(!off){this.build(id,'far');continue;}
       for(const k of ['near','far'])if(d[k]||d[k+'P']){if(d[k])this.free(d[k]);d[k]=null;d[k+'P']=null;unloadParts(k==='near'?c.url:simple(c));}}return off;}
   update(cx,cz){this.cam=[cx,cz];if(this.rest())return;let ch=false;const want=new Set();
-    for(const it of this.items){const c=HOME_GLB[it.id],d=this.byDesign[it.id];if(!c||!d)continue;const nr=inside(it,c,cx,cz);if(nr!==it.near){it.near=nr;ch=true;}{const x=it.m.elements[12]-cx,z=it.m.elements[14]-cz,far=this.thin&&LITTLE.test(it.id)?SEEN:REACH?REACH+(this.thin?3:9):1e9,off=x*x+z*z>(it.off?far:far+4)**2;if(off!==!!it.off){it.off=off;ch=true;}}if(nr)want.add(it.id);waited(it,nr,!!d.near,'home',it.id);}
+    for(const it of this.items){const c=HOME_GLB[it.id],d=this.byDesign[it.id];if(!c||!d)continue;const nr=inside(it,c,cx,cz);if(nr!==it.near){it.near=nr;ch=true;}{const x=it.m.elements[12]-cx,z=it.m.elements[14]-cz,far=!FULL&&this.thin&&LITTLE.test(it.id)?SEEN:REACH?REACH+(this.thin?3:9):1e9,off=x*x+z*z>(it.off?far:far+4)**2;if(off!==!!it.off){it.off=off;ch=true;}}if(nr)want.add(it.id);waited(it,nr,!!d.near,'home',it.id);}
     for(const [id,d] of Object.entries(this.byDesign)){if(want.has(id)){stay(d);if(!d.near)this.build(id,'near');}else if(d.near)leave(d,()=>{if(this.byDesign[id]!==d||!d.near)return;this.free(d.near);d.near=null;d.nearP=null;unloadParts(HOME_GLB[id].url);this.layout(false);});}
     if(ch||this.again){this.again=false;this.layout(false);}
     else if(this.shadows&&(this.sunN!==sunStamp()||!this.at||Math.hypot(this.at[0]-cx,this.at[1]-cz)>8)){this.sunN=sunStamp();this.at=[cx,cz];const f=this.onChange;this.onChange=null;this.layout(false);this.onChange=f;}}   // which of them the sun's map holds

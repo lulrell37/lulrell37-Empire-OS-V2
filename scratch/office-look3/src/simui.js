@@ -127,7 +127,7 @@ export class SimUI {
   // everyone in the game (cast.js), found by name
   castHtml(me) {
     if (!this.cast) return ''; const row = (id, name, sub, pic) => `<div class="mem" data-n="${esc((name + ' ' + sub).toLowerCase())}">${pic ? `<span class="por">${pic}</span>` : ''}<div class="nm"><b>${esc(name)}</b><small>${esc(sub)}</small></div>` +
-      (id === me ? '<span class="pl">Playing</span>' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
+      (id === me ? '<span class="pl">Playing</span>' : this.sim.guest && !this.sim.canPlay(id) ? '' : `<button class="a" data-do="playas" data-v="${esc(id)}">▶ Play</button>`) + '</div>';
     const by = new Map(); for (const e of this.cast()) if (!e.made) { const k = e.nb ? 'Neighbours' : e.group; (by.get(k) || by.set(k, []).get(k)).push(e); }
     return `<h3>Everyone in the game</h3><input id="castQ" placeholder="Find someone by name" aria-label="Find someone by name" style="width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #2c3d57;background:#121b29;color:#eef;font-size:15px">` +
       [...by].map(([k, L]) => `<details class="hh castG"${k === 'Your team' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;padding:4px 0">${esc(k)} (${L.length})</summary>${L.map((e) => row(e.id, e.name, [e.role, e.nb ? e.group : ''].filter(Boolean).join(' · '))).join('')}</details>`).join('');

@@ -16,7 +16,7 @@
 //    "hold the 🎤") is a short status line at the bottom left (main.js status()).
 //  - People he has a relationship with text him first (firstTick; the server holds every rule and makes the one Grok call),
 //    and his texts with them move the relationship (the reply's mood -> friendship / romance).
-import { creditsHtml } from './credits.js';
+import {askKey} from './guest.js';import { creditsHtml } from './credits.js';
 import { word, line, why } from './smoothTest.js';
 import { NOTICE } from './scripture.js';
 import { stick } from './stick.js';
@@ -832,18 +832,22 @@ export class LifeUI {
   app_settings(scr) {
     scr.innerHTML = this.head('Settings') + `${this.him ? `<div class="note">Your Empire server. The token stays in this browser only; it's never in the game file.</div>
       <div class="fld">Server address<input id="sS" placeholder="https://…replit.app" value="${esc(this.api.base)}"></div>
-      <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>` : ''}
+      <div class="fld">Token<input id="sT" type="password" value="${esc(this.api.token)}"></div><button id="sC">Connect</button> <span id="sR" class="note"></span>` : this.life.guest ? '<button id="sK">🔑 I have a key</button>' : ''}
       <h4 style="margin:16px 0 6px;font-size:13px">Playing as ${esc(this.life.who.name)}</h4><button id="sW">🏠 Households: play as anyone, create a household</button>
       ${this.autonomy ? `<h4 style="margin:16px 0 6px;font-size:13px">Acting on their own</h4>${this.autonomy.list.map((a) => `<button class="sAu" data-a="${a.id}" style="margin-right:6px${this.autonomy.get() === a.id ? ';background:#f2c94c;color:#1a1408;font-weight:800' : ''}">${a.name}</button>`).join('')}<div class="note" style="margin-top:6px">${this.autonomy.list.find((a) => a.id === this.autonomy.get()).note}</div>` : ''}
       ${this.smooth ? `<h4 style="margin:16px 0 6px;font-size:13px">How smooth it runs</h4><button id="sSm">📈 Test how smooth it runs</button><div class="note">Stand still for 12 seconds while the view turns once around you.</div>${[...this.smooth.list()].reverse().slice(0, 5).map((r) => `<div class="note smR" style="margin-top:6px"><b>${esc(word(r))}</b> · ${esc(r.place)} · ${new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}<br>${esc(line(r))}${r.game == null ? '' : `<br>${esc(why(r))}`}</div>`).join('')}` : ''}
       <div class="note" style="margin-top:14px">Saved ${this.life.s.savedAt ? ago(this.life.s.savedAt) + ' ago' : 'never'} · ${this.life.serverOk ? 'on your server' : 'in this browser'}</div><details id="sCr" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Credits</summary>${creditsHtml()}</details><div class="note" style="margin-top:14px;opacity:.7">${esc(NOTICE)}</div>`;
     if (inApp() && this.him) { const b = document.createElement('div'); b.innerHTML = '<button id="sApp" style="width:100%;margin:0 0 12px;padding:10px">⚙️ Empire OS settings</button>'; scr.querySelector('.hd').after(b); }
     this.wire(scr);
+    const kp = this.him && this.life.kept && this.life.kept(); if (kp) { const n = this.life.now(), say = (q) => `$${q.cash.toLocaleString()}, ${q.homes} bought home${q.homes === 1 ? '' : 's'}, ${q.people} people known`, b = document.createElement('div'); b.style.cssText = 'margin:0 0 14px;padding:12px;border-radius:14px;border:1px solid rgba(242,201,76,.5)';
+      b.innerHTML = `<b>This device has an older save of yours</b><div class="note" style="margin:6px 0">Put aside · ${new Date(kp.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${say(kp)}<br>Playing now · ${say(n)}</div><button id="sKp">Bring that save back</button><div class="note" id="sKr" role="status"></div>`; scr.querySelector('.hd').after(b);
+      const k = b.querySelector('#sKp'); k.onclick = async () => { if (!k.dataset.sure) { k.dataset.sure = '1'; k.textContent = 'Yes, swap to that save'; b.querySelector('#sKr').textContent = 'The one you are playing now is put aside in its place, so you can swap back.'; return; } k.disabled = true; b.querySelector('#sKr').textContent = 'Bringing it back…'; try { await this.life.bringBack(); location.reload(); } catch (e) { k.disabled = false; b.querySelector('#sKr').textContent = 'That did not work: ' + e.message; } }; }
     const ap = scr.querySelector('#sApp'); if (ap) ap.onclick = () => { this.closePhone(); openRoute('Settings'); };
     for (const b of scr.querySelectorAll('.sAu')) b.onclick = () => { this.autonomy.set(b.dataset.a); this.app_settings(scr); };
     const sm = scr.querySelector('#sSm'); if (sm) sm.onclick = () => { this.closePhone(); this.smooth.go(); };
     scr.querySelector('#sW').onclick = () => { this.closePhone(); this.onSwitch(); };
+    { const k = scr.querySelector('#sK'); if (k) k.onclick = () => askKey(this.api, () => location.reload()); }
     if (this.him) scr.querySelector('#sC').onclick = async () => { const r = scr.querySelector('#sR'); this.api.setLink(scr.querySelector('#sS').value, scr.querySelector('#sT').value); r.textContent = 'Checking…';
-      try { await this.api.get('/sync/pull?since=' + (Date.now() - 1000) + '&tables=tasks', 15000); r.textContent = '🟢 Connected.'; await this.life.load(); this.loadTasks(); this.poll(); } catch (e) { r.textContent = '🔴 ' + e.message; } };
+      try { await this.api.get('/sync/pull?since=' + (Date.now() - 1000) + '&tables=tasks', 15000); r.textContent = '🟢 Connected. Opening your city…'; this.life.shut = true; setTimeout(() => location.reload(), 600); } catch (e) { r.textContent = '🔴 ' + e.message; } };
   }
 }

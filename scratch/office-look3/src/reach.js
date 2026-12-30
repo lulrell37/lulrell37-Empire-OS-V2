@@ -1,9 +1,9 @@
 // Nothing is drawn further than this from him (owner, 2026-12-28: "do the 100 mwter with nothing in the distace"): buildings, trees, cars, people, everything that stands. Only what he walks and
 // drives on stays (ground, roads, paths, water) and the sky, so the world has no hole in it. Counted from him, to the nearest edge of the thing. ?reach=NN tries another, ?reach=0 = as before.
 // The office's picture of the city (main.js indoorCapture) is taken with it off: that is one picture, not something drawn all the time.
-import * as THREE from 'three';import {HIM} from './centre.js';import {hillGrass} from './hillGrass.js';import {boxDist,SEEN,AREAS} from './areas.js';
+import * as THREE from 'three';import {FULL} from './full.js';import {HIM} from './centre.js';import {hillGrass} from './hillGrass.js';import {boxDist,SEEN,AREAS} from './areas.js';
 const Q=typeof location!=='undefined'?new URLSearchParams(location.search).get('reach'):null;
-export const REACH=Q!=null?+Q:30;   // was 100 (owner, 2026-12-28: "lower my thing to 30 meters")
+export const REACH=Q!=null?+Q:FULL?0:30;   // no limit on a computer (full.js). Was 100 (owner, 2026-12-28: "lower my thing to 30 meters")
 // flat detail lying on the ground (kerbs, lane lines, the park's paving): not across the whole map, only this near ("cut the waste")
 const FLAT=100,LAID=/park-floor|kerb|curb|paint/i,lim=o=>o.userData.rchF?Math.max(FLAT,REACH):REACH;
 export const LIMIT={on:false,x:0,z:0};

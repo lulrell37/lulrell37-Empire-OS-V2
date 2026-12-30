@@ -2,7 +2,7 @@
 // formulas (GLSL), so what he swims in, surfs on and rides over is what is drawn. The colour comes from the depth under each point: clear over the
 // sand, turquoise on the bar, blue beyond. Foam: along the breaking crests, dragged out behind them, and in the lace the wash leaves on the sand.
 import * as THREE from 'three';
-import {SEA,shoreZ,GLSL,SW} from './oceanSim.js';import {HIM} from './centre.js';
+import {SEA,shoreZ,GLSL,SW} from './oceanSim.js';import {HIM} from './centre.js';import {FULL} from './full.js';
 const T={value:0},WAVE={value:new THREE.Vector4(0,0,0,0)};
 export const oceanTime=()=>T.value,oceanWave=WAVE.value;
 // the surfer's wave (beachSim.js Surf.wave), for the picture and for whatever floats
@@ -58,6 +58,6 @@ vec2 orip(vec2 p,float k){vec2 g=vec2(0.);vec2 d=vec2(.94,.34);float f=.9,a=.05;
     g2.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g2.setIndex(q);g2.computeVertexNormals();const f=new THREE.Mesh(g2,new THREE.MeshStandardMaterial({color:0x173f52,roughness:.35,side:THREE.DoubleSide}));f.name='ocean-floor';f.userData.areaShared=true;scene.add(f);}
   return o;}
 let SHEET=null;
-export function tickOcean(t){T.value=t%7200;if(SHEET){const far=shoreZ(HIM.x)-HIM.z>(SHEET[1].visible?230:250);SHEET[0].visible=!far;SHEET[1].visible=far;}}
+export function tickOcean(t){T.value=t%7200;if(SHEET&&!FULL){const far=shoreZ(HIM.x)-HIM.z>(SHEET[1].visible?230:250);SHEET[0].visible=!far;SHEET[1].visible=far;}}
 // the water's outline for the hole in the grass: a little up the beach where there is sand, right at the shore elsewhere
 export function oceanRing(){const o=[];for(let x=-4000;x<=4000;x+=x>-700&&x<1300?20:80)o.push([x,shoreZ(x)-(x>-560&&x<1180?18:1)]);o.push([4000,4001],[-4000,4001]);o.push(o[0].slice());return o;}
