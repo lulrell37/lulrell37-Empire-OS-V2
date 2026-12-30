@@ -113,6 +113,9 @@ const text = (r) => (r.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(
     const x = ps.find((y) => url.endsWith(y.name)); fetched.push(x.name); return { ok: true, status: 200, body: Readable.toWeb(Readable.from([x.b])) };
   } };
   city._setDeps(depsWas);
+  // the copy on the server was unpacked before small updates existed, so its note doesn't say what it is made of: that is read from the list, nothing is fetched
+  const noteFile = path.join(process.env.CITY_CACHE, 'version.json'), note = JSON.parse(fs.readFileSync(noteFile, 'utf8')); delete note.pieces; fs.writeFileSync(noteFile, JSON.stringify(note));
+  assert.strictEqual(await reopen(), page('v5')); assert.strictEqual(JSON.parse(fs.readFileSync(noteFile, 'utf8')).pieces.length, 3); assert.deepStrictEqual(fetched, []);
   ps = [...base, small('<html>patch one</html>', 'p1.js')]; stamp = 'p6';
   assert.strictEqual(await reopen(), '<html>patch one</html>'); assert.deepStrictEqual(fetched, ['p1.js'], 'only the new piece is fetched');
   assert.strictEqual((await get('/city/a/only-v5.jpg')).status, 200, 'what the game had is still there'); assert.strictEqual((await get('/city/a/p1.js')).status, 200);

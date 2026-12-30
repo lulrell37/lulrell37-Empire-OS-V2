@@ -64,12 +64,14 @@ async function releaseAsset() {
   const list = (rel.assets || []).find((x) => x.name === LIST);
   if (list) {
     const version = String(list.updated_at || list.id);
-    if (current && current.version === version) return { version };
+    // the copy a server from before small updates unpacked doesn't say what it was made of: it is read once, or the first small update would fetch the whole game again
+    if (current && current.version === version && current.pieces) return { version };
     const lf = own.asset(list), l = await d().fetch(lf.url, { redirect: 'follow', headers: lf.headers });
     if (!l.ok) throw new Error(`the list of the game's pieces: ${l.status}`);
     const m = await l.json();
     const parts = (m.parts || []).map((x) => { const a = rel.assets.find((y) => y.name === x.name); if (!a) throw new Error(`piece ${x.name} isn't in the release`); return { ...x, ...own.asset(a) }; });
     if (!parts.length) throw new Error('the list of the game\'s pieces is empty');
+    if (current && current.version === version) { current = { ...current, pieces: namesOf(parts) }; fs.writeFileSync(metaFile(), JSON.stringify(current)); return { version }; }
     return { version, parts, unpacked: Number(m.unpacked) || 0 };
   }
   const a = (rel.assets || []).find((x) => x.name === ASSET);

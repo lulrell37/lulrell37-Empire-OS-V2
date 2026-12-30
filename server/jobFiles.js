@@ -169,7 +169,8 @@ async function hisFiles(req, res) {
   if (!name) return res.status(400).json({ error: 'give the file a name: ?name=models.tar' });
   try {
     const bytes = await receive(req, tmp), { folder } = await f();
-    const had = (await list(folder)).find((x) => x.name === name && x.size === bytes);
+    const sum = crypto.createHash('md5'); for await (const b of fs.createReadStream(tmp)) sum.update(b);
+    const md5 = sum.digest('hex'), had = (await list(folder)).find((x) => x.name === name && x.size === bytes && x.md5 === md5);
     if (had) return res.json({ ok: true, had: true, id: had.id, name, bytes });
     const up = await d().google().driveUploadFile(tmp, name, mimeFor(name, req.headers['content-type']), folder);
     return res.json({ ok: true, id: up.id, name: up.name || name, bytes });
