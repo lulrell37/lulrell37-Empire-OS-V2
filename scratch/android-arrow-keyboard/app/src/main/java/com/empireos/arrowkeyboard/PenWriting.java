@@ -51,7 +51,7 @@ final class PenWriting {
     void motion(MotionEvent e) {
         if (sheet == null) return;
         // A comma tapped, then the next word begun at once: the one before the comma is a word of its own.
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && word != null && !sheet.empty() && k.words.keyBefore(e.getEventTime())) type();
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && word != null && !sheet.empty() && k.words.keyBetween(word, e.getEventTime())) type();
         sheet.onTouchEvent(e);
     }
 

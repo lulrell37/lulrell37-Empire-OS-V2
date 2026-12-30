@@ -31,9 +31,9 @@ final class After {
 
     boolean busy() { return !line.isEmpty(); }
 
-    /** A key tapped before this moment is waiting. */
-    boolean keyBefore(long when) {
-        for (Item i : line) if (i.go != null && i.at < when) return true;
+    /** A key is waiting that was tapped after this word was begun and before this moment. */
+    boolean keyBetween(Item word, long when) {
+        for (int i = line.indexOf(word) + 1; i < line.size(); i++) if (line.get(i).go != null && line.get(i).at < when) return true;
         return false;
     }
 

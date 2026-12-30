@@ -57,9 +57,10 @@ public class KeyboardTest {
         After.Item yes = a.begin();
         a.run(() -> { }, () -> out.append(","), false, 50);
         a.run(() -> { }, () -> out.append("!"), true, 60);
-        assertTrue(a.keyBefore(100));                               // the next stroke came later: another word
-        assertFalse(a.keyBefore(40));                               // it was made before the key and only arrived late: the same word
+        assertTrue(a.keyBetween(yes, 100));                               // the next stroke came later: another word
+        assertFalse(a.keyBetween(yes, 40));                               // it was made before the key and only arrived late: the same word
         After.Item no = a.begin();
+        assertFalse("its second stroke belongs to it", a.keyBetween(no, 100));
         out.append("yes");
         a.end(yes, true);
         assertEquals("yes,!", out.toString());
