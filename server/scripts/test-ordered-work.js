@@ -14,6 +14,7 @@ Module._load = function (req, parent, ...rest) {
 const P = require('../personas'); const W = require('../workers'); const R = require('../personaRuntime'); const J = require('../intentJudge');
 let owed = 'OWED | Three website corrections', ordered = 'ORDERED'; J._setAsk(async (system) => (system === W.ORDER_SYSTEM ? ordered : system === require('../orderedWork').SYSTEM ? owed : 'NO'));
 W._setDeps({ gh: async (p) => (/\/issues$/.test(p) ? { number: 501, html_url: 'https://x/1' } : {}), repo: () => ({ owner: 'x', repo: 'y' }), tell: async () => {}, voice: async () => {}, query });
+{ const real = global.setTimeout; global.setTimeout = (f, ms, ...a) => real(f, ms === 30e3 ? 0 : ms, ...a); } // the fake model never gives a readable grade: the 30 s before a second try is not waited here
 const jobs = () => Object.values(W._list()), clear = () => { for (const k of Object.keys(W._list())) delete W._list()[k]; seen.length = 0; };
 const HIS = "About the church part, the QR code is there. I didn't give him one. And then he has the Empire OS on the website. I told him no Empire OS. And the map is 2D. I need 3D and I need it to look good. Tell him to take his time.";
 const ASK = '[RELAY_TO: jarvis | Three corrections on the website build (#489): remove the QR code, take Empire OS off, make the map real 3D]';
