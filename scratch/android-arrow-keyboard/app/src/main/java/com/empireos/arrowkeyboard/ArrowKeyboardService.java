@@ -326,7 +326,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** Types into his text box, whatever box of the keyboard's own is open. */
     void put(String text) {
         InputConnection ic = getCurrentInputConnection();
-        place.put(SystemClock.uptimeMillis());
+        place.typed(SystemClock.uptimeMillis());
         if (ic != null) ic.commitText(text, 1);
         updateCaps();
     }
@@ -347,7 +347,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null) return false;
         if (!old.isEmpty() && !before(old.length()).equals(old)) return false;
         int same = same(old, next);
-        place.put(SystemClock.uptimeMillis());
+        place.typed(SystemClock.uptimeMillis());
         ic.beginBatchEdit();
         if (old.length() > same) ic.deleteSurroundingText(old.length() - same, 0);
         if (next.length() > same) ic.commitText(next.substring(same), 1);

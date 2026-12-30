@@ -81,9 +81,11 @@ public class KeyboardTest {
         p.started(true, 2000);
         assertFalse("another box on a web page, which calls it the same one", p.still(m));
         m = p.mark();
-        p.put(3000);
-        p.started(true, 5000);
+        p.typed(3000);                                              // the word before it goes in, and the app starts anew
+        p.started(true, 3100);
         assertTrue("the app starts anew after each word", p.still(m));
+        p.started(true, 4000);
+        assertFalse("another box after that: the word that went in before is no excuse", p.still(m));
         p.typed(6000);                                              // Send, and he writes on at once
         m = p.mark();
         p.started(true, 6000 + Place.ANSWER_MS - 1);
