@@ -95,16 +95,17 @@ final class WritePanel {
         int w = sheet.getWidth(), h = sheet.getHeight();
         Place.Mark at = this.at;
         After.Item word = k.words.begin();
-        ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
+        ink.read(language(), sheet.take(), w, h, k.before(20), found -> {
             if (!k.still(at)) {                                     // another text box by now
                 k.say("You moved to another box. Write it again");
                 k.words.end(word, false);
                 return;
             }
+            List<String> all = Handwriting.fit(found, k.type());
             if (all.isEmpty()) {
                 k.say("Couldn't read that. Try again");
             } else {
-                last = Handwriting.joined(k.before(20), all.get(0));
+                last = Handwriting.joined(k.before(20), all.get(0), k.type());
                 k.put(last);
                 offer(all);
             }

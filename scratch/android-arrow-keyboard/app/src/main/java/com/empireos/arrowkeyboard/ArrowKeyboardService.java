@@ -331,6 +331,12 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         updateCaps();
     }
 
+    /** What kind of text box he is in, in Android's numbers. */
+    int type() {
+        EditorInfo i = getCurrentInputEditorInfo();
+        return i == null ? 0 : i.inputType;
+    }
+
     /** What stands before the cursor; empty when there is nothing or the app doesn't say. */
     String before(int length) {
         InputConnection ic = getCurrentInputConnection();

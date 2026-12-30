@@ -277,6 +277,15 @@ public class KeyboardTest {
         assertEquals(", yes", Handwriting.joined("ok", ", yes"));
         assertEquals("\u4f60", Handwriting.joined("\u597d", "\u4f60"));
         assertEquals("", Handwriting.joined("ok", ""));
+        int text = InputType.TYPE_CLASS_TEXT, email = text | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, url = text | InputType.TYPE_TEXT_VARIATION_URI;
+        assertEquals("com", Handwriting.joined("me@mail.", "com", email));
+        assertEquals("smith", Handwriting.joined("john", "smith", email));
+        assertEquals("55", Handwriting.joined("12", "55", InputType.TYPE_CLASS_PHONE));
+        assertEquals("com", Handwriting.joined("mail.", "com", url));
+        assertEquals("a search in the address bar", " pizza", Handwriting.joined("best", "pizza", url));
+        assertEquals(" Yes", Handwriting.joined("ok.", "Yes", text));
+        assertEquals(List.of("me@mail.com"), Handwriting.fit(List.of("me @ mail . com", "me @mail.com"), email));
+        assertEquals(List.of("a b"), Handwriting.fit(List.of("a b"), text));
     }
 
     @Test public void onlyWhatChangedIsRetypedAndNoEmojiIsCut() {

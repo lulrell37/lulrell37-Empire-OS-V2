@@ -457,8 +457,9 @@ class Ai(http.server.BaseHTTPRequestHandler):
         code, out, lead = 200, None, b''
         if self.headers['authorization'] != 'Bearer good-key': code, out = 401, {'error': 'unauthorized'}
         elif self.path == '/ai/anthropic/v1/messages':
-            if Ai.mode == 'down': lead, out = b'     ', {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'no'}}   # late: the 200 already went
+            if Ai.mode in ('down', 'refused'): lead, out = b'     ', {'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'no'}}   # late: the 200 already went
             else: out = {'content': [{'type': 'text', 'text': 'claude: ' + text.upper()}]}
+        elif Ai.mode == 'refused': code, out = 403, {'error': 'x'}
         elif self.path == '/ai/xai/v1/chat/completions': out = {'choices': [{'message': {'content': 'grok: ' + text.upper()}}]}
         else: code, out = 404, {'error': 'no route'}
         if Ai.mode == 'broken': code, out = 500, {'error': 'x'}
@@ -628,6 +629,7 @@ def tools():
     show('multi', more='--es copy good-key'); time.sleep(1); press('Clipboard'); check('AI: (the key was copied)', has('Clip 1'))
     connect('bad-key'); check('AI: a wrong key is refused, and said', 'key is wrong' in ui())
     show('multi', 'some words', 10); press('AI writing tools'); check('AI: a refused key is not kept', has('Connect the AI'))
+    Ai.mode = 'refused'; connect('good-key'); u = ui(); check('AI: Claude down and Grok says no: his good key is not called wrong', 'key is wrong' not in u and 'not answering' in u); Ai.mode = 'ok'
     check('AI: the key is not shown while typed', connect('good-key')); check('AI: connects', bool(find('^Connected')))
     show('multi'); press('Clipboard'); check('AI: the key does not stay in the clipboard', not has('Clip 1'), list(views()))
     Ai.seen.clear()
@@ -755,6 +757,8 @@ def hand():
     check('handwriting: ABC and Send tapped at once: the word is in the message', f['sent'] == 1 and s.endswith('HI'), (f, s))
     if SHOTS: press('Handwriting', 2); sh(handwrite('HI', x - 300, y - 110, 160, 200)); shot('handwriting')
     show('webform'); press('Handwriting', 2); until(lambda: has('Writing area')); x, y = views()['Writing area']; p = box(1)
+    for w in ('HI', 'MAN'): sh(handwrite(w, x - 350, y - 110, 160, 200)); time.sleep(3)
+    f = webvalues(); check('handwriting: no gaps in an email address', f[0].upper() == 'HIMAN', f); show('webform'); press('Handwriting', 2); until(lambda: has('Writing area'))
     sh(handwrite('HI', x - 300, y - 110, 160, 200) + '; input tap %d %d' % p); time.sleep(3); check('handwriting: a word that could not go in is said', has('Message'), list(views())); time.sleep(4); press('Emoji', 2); press('Emoji 😀'); press('Emoji')
     sh('input tap %d %d' % box(3)); time.sleep(1.5); f = webvalues()
     check('handwriting: a word never lands in the password box tapped after it', f[1] in ('', '😀') and 'HI' not in f[1], f)

@@ -30,8 +30,9 @@ final class PenWriting {
         prefs.set(Prefs.PEN, true);
         if (!ready || !readyFor.equals(language())) {
             ink.get().ready(language(), yes -> {
-                if (!yes && !told) k.say("To write with the pen, tap the handwriting button once.");
-                told = true;
+                if (yes || told) return;
+                k.say("To write with the pen, tap the handwriting button once.");
+                told = true;                    // once in each text box, not at every stroke
             });
             check();
             return false;
@@ -46,6 +47,7 @@ final class PenWriting {
 
     /** He writes with the pen: the reader is ready before the first word, not one word late. Off to the side, after the keys are up. */
     void soon() {
+        told = false;
         if (!ready && prefs.on(Prefs.PEN, false)) k.board().postDelayed(this::check, 300);
     }
 
@@ -88,7 +90,7 @@ final class PenWriting {
         word = null;
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
             boolean here = k.still(at), good = here && !all.isEmpty();
-            if (good) k.put(Handwriting.joined(k.before(20), all.get(0)));
+            if (good) k.put(Handwriting.joined(k.before(20), Handwriting.fit(all, k.type()).get(0), k.type()));
             else k.say(here ? "Couldn't read that. Try again" : "You moved to another box. Write it again");
             if (now != null) k.words.end(now, good);
         });

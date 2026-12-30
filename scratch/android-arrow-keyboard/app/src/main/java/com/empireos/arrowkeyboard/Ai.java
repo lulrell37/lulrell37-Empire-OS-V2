@@ -84,8 +84,13 @@ final class Ai {
         } catch (Refused e) {
             // A wrong key is wrong for both. Claude at its limit or down: Grok, as the rest of Empire OS does.
             if (e.key || mine != turn) throw e;
-            return clean(grok(post(server + "/ai/xai/v1/chat/completions", key, new JSONObject().put("model", "grok-4").put("messages",
-                    new JSONArray().put(new JSONObject().put("role", "system").put("content", system)).put(message)))));
+            try {
+                return clean(grok(post(server + "/ai/xai/v1/chat/completions", key, new JSONObject().put("model", "grok-4").put("messages",
+                        new JSONArray().put(new JSONObject().put("role", "system").put("content", system)).put(message)))));
+            } catch (Refused g) {
+                if (g.key) throw e;                 // the server took his key a moment ago: this no is Grok's own
+                throw g;
+            }
         }
     }
 

@@ -89,6 +89,22 @@ final class Handwriting {
         now = null;
     }
 
+    /** The same, minded of the box: no gaps in an email address or a number; in an address bar, where he may be searching, only between words. */
+    static String joined(String before, String written, int type) {
+        if (gapless(type) || Field.kind(type) == Layouts.URL && !before.isEmpty() && !Character.isLetterOrDigit(before.codePointBefore(before.length()))) return written;
+        return joined(before, written);
+    }
+
+    private static boolean gapless(int type) { return Field.kind(type) == Layouts.EMAIL || Field.page(type) != Layouts.LETTERS; }
+
+    /** The readings as they can stand in this box. */
+    static List<String> fit(List<String> all, int type) {
+        if (!gapless(type)) return all;
+        Set<String> out = new LinkedHashSet<>();
+        for (String s : all) out.add(s.replace(" ", ""));
+        return new ArrayList<>(out);
+    }
+
     /** A gap goes before a new piece of writing when it would otherwise run into the word before it. */
     static String joined(String before, String written) {
         if (before.isEmpty() || written.isEmpty()) return written;
