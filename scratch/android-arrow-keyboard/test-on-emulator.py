@@ -405,6 +405,8 @@ def fields():
             time.sleep(1)
         check('screen is turned' if rot else 'screen is upright', (w > h) == bool(rot))
         time.sleep(2)
+        if not until(keys, 8):                           # the test screen asked for the keyboard while Android was still turning, and Android dropped it
+            print('      (tapping the box to get the keyboard back)'); sh('input tap %d %d' % box(0)); until(keys, 8)
         f = field()
         if f['at'] != 5: burst([RIGHT] * (5 - f['at']))  # turning opens the test screen anew, with its first cursor
         tap(LEFT)
