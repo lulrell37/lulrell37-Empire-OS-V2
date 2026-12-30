@@ -94,11 +94,11 @@ final class WritePanel {
         if (sheet == null || sheet.empty()) return;
         int w = sheet.getWidth(), h = sheet.getHeight();
         ArrowKeyboardService.Mark at = this.at;
-        k.words.begin();
+        After.Item word = k.words.begin();
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
             if (!k.still(at)) {                                     // another text box by now
                 k.say("You moved to another box. Write it again");
-                k.words.end(false);
+                k.words.end(word, false);
                 return;
             }
             if (all.isEmpty()) {
@@ -108,7 +108,7 @@ final class WritePanel {
                 k.put(last);
                 offer(all);
             }
-            k.words.end(!all.isEmpty());
+            k.words.end(word, !all.isEmpty());
         });
     }
 

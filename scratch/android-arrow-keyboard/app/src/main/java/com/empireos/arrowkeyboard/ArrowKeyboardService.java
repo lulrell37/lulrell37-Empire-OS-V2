@@ -478,6 +478,12 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         return pen.start();
     }
 
+    /** He left the app in the middle of a stroke; the first Android 14 phones end the pen's turn without saying so. */
+    @Override public void onUnbindInput() {
+        if (Build.VERSION.SDK_INT >= 33) pen.finish();
+        super.onUnbindInput();
+    }
+
     @Override public void onStylusHandwritingMotionEvent(MotionEvent e) { if (Build.VERSION.SDK_INT >= 33) pen.motion(e); }
 
     @Override public void onFinishStylusHandwriting() {
@@ -503,7 +509,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             if (at != boxNumber) return;
             if (write != null) write.done();
             key.run();
-        }, sends);
+        }, sends, SystemClock.uptimeMillis());
     }
 
     private void type(String text) {

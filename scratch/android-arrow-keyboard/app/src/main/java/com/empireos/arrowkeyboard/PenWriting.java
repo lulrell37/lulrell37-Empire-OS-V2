@@ -16,7 +16,7 @@ final class PenWriting {
     private Handwriting.Sheet sheet;
     private boolean ready, told;
     /** From the first stroke of a word: strokes can reach the keyboard later than a key tapped after them, so the keys wait from here on. */
-    private boolean writing;
+    private After.Item word;
     /** Where his cursor was when he began this word. */
     private ArrowKeyboardService.Mark at;
     private String readyFor = "";
@@ -48,34 +48,42 @@ final class PenWriting {
         if (!ready || !readyFor.equals(l)) ink.get().ready(l, yes -> { ready = yes; readyFor = l; });
     }
 
-    void motion(MotionEvent e) { if (sheet != null) sheet.onTouchEvent(e); }
+    void motion(MotionEvent e) {
+        if (sheet == null) return;
+        // A comma tapped, then the next word begun at once: the one before the comma is a word of its own.
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && word != null && !sheet.empty() && k.words.keyBefore(e.getEventTime())) type();
+        sheet.onTouchEvent(e);
+    }
 
     private void begun() {
         at = k.mark();
-        if (writing) return;
-        writing = true;
-        k.words.begin();
+        if (word == null) word = k.words.begin();
     }
 
     private void written(boolean good) {
-        boolean was = writing;
-        writing = false;
-        if (was) k.words.end(good);
+        After.Item was = word;
+        word = null;
+        if (was != null) k.words.end(was, good);
     }
 
     private void read() {
         if (sheet == null) return;
         if (sheet.empty()) { written(true); return; }           // only a palm: no word, nothing to wait for
+        type();
+        k.finishStylusHandwriting();            // the pen is free for the keys again; the next stroke on the box starts anew
+    }
+
+    private void type() {
         float line = Ui.px(k, 60);
         ArrowKeyboardService.Mark at = this.at;
-        writing = false;                        // the next stroke is the next word; this one ends when it is read
+        After.Item now = word;                  // the next stroke is the next word; this one ends when it is read
+        word = null;
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
             boolean here = k.still(at), good = here && !all.isEmpty();
             if (good) k.put(Handwriting.joined(k.before(20), all.get(0)));
             else k.say(here ? "Couldn't read that. Try again" : "You moved to another box. Write it again");
-            k.words.end(good);
+            if (now != null) k.words.end(now, good);
         });
-        k.finishStylusHandwriting();            // the pen is free for the keys again; the next stroke on the box starts anew
     }
 
     void finish() {

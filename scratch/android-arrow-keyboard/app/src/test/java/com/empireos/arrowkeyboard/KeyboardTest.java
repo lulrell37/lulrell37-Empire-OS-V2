@@ -21,38 +21,63 @@ public class KeyboardTest {
     @Test public void enterAfterAWrittenWord() {
         StringBuilder out = new StringBuilder();
         After a = new After();
-        a.run(() -> { }, () -> out.append("1"), true);                  // nothing on the sheet: at once
+        After.Item[] w = new After.Item[3];
+        Runnable nothing = () -> { }, word = () -> w[0] = a.begin(), enter = () -> out.append("x");
+        a.run(nothing, () -> out.append("1"), true, 0);             // nothing on the sheet: at once
         assertEquals("1", out.toString());
-        a.run(a::begin, () -> out.append("2"), true);
+        a.run(word, () -> out.append("2"), true, 0);
         assertEquals("not before the word", "1", out.toString());
-        a.end(true);
+        a.end(w[0], true);
         assertEquals("12", out.toString());
-        a.run(a::begin, () -> out.append("x"), true);
-        a.end(false);                                               // couldn't be read
-        a.run(() -> { a.begin(); a.end(false); }, () -> out.append("x"), true);     // the reader failed at once
-        a.begin();
-        a.run(a::begin, () -> out.append("x"), true);               // two words, the first one missing
-        a.end(false);
-        a.end(true);
+        a.run(word, enter, true, 0);
+        a.end(w[0], false);                                         // couldn't be read
+        a.run(() -> a.end(a.begin(), false), enter, true, 0);       // the reader failed at once
+        w[1] = a.begin();
+        a.run(word, enter, true, 0);                                // two words, the first one missing
+        a.end(w[1], false);
+        a.end(w[0], true);
         assertEquals("12", out.toString());
-        a.run(() -> { }, () -> out.append("3"), true);              // he saw that, and taps it again
-        assertEquals("123", out.toString());
-        a.run(a::begin, () -> out.append("a"), false);              // letters and Enter typed behind the word, all in order
-        a.run(() -> { }, () -> out.append("b"), false);
-        a.run(() -> { }, () -> out.append("4"), true);
-        a.end(true);
+        a.run(nothing, () -> out.append("3"), true, 0);             // he saw that, and taps it again
+        a.run(word, () -> out.append("a"), false, 0);               // letters and Enter typed behind the word, all in order
+        a.run(nothing, () -> out.append("b"), false, 0);
+        a.run(nothing, () -> out.append("4"), true, 0);
+        a.end(w[0], true);
         assertEquals("123ab4", out.toString());
-        a.run(a::begin, () -> out.append("c"), false);              // letters he typed are never lost, only Enter waits for him
-        a.run(() -> { }, () -> out.append("x"), true);
-        a.end(false);
+        a.run(word, () -> out.append("c"), false, 0);               // letters he typed are never lost, only Enter waits for him
+        a.run(nothing, enter, true, 0);
+        a.end(w[0], false);
         assertEquals("123ab4c", out.toString());
         assertFalse(a.busy());
-        a.begin();                                                  // the reader never answers: the time limit does, and its late answer is ignored
-        java.util.function.Consumer<Boolean> answer = After.once(a::end);
-        a.run(() -> { }, () -> out.append("d"), false);
+    }
+
+    /** "yes", a comma, "no" in quick succession: the comma stays between them, and a "no" that can't be read doesn't undo it. */
+    @Test public void aKeyBetweenTwoWrittenWordsStaysThere() {
+        StringBuilder out = new StringBuilder();
+        After a = new After();
+        After.Item yes = a.begin();
+        a.run(() -> { }, () -> out.append(","), false, 50);
+        a.run(() -> { }, () -> out.append("!"), true, 60);
+        assertTrue(a.keyBefore(100));                               // the next stroke came later: another word
+        assertFalse(a.keyBefore(40));                               // it was made before the key and only arrived late: the same word
+        After.Item no = a.begin();
+        out.append("yes");
+        a.end(yes, true);
+        assertEquals("yes,!", out.toString());
+        a.end(no, false);
+        assertEquals("yes,!", out.toString());
+        assertFalse(a.busy());
+    }
+
+    /** The reader never answers: the time limit does, and its late answer is ignored. */
+    @Test public void keysNeverWaitForEver() {
+        StringBuilder out = new StringBuilder();
+        After a = new After();
+        After.Item w = a.begin();
+        java.util.function.Consumer<Boolean> answer = After.once(good -> a.end(w, good));
+        a.run(() -> { }, () -> out.append("d"), false, 0);
         answer.accept(false);
         answer.accept(true);
-        assertEquals("123ab4cd", out.toString());
+        assertEquals("d", out.toString());
         assertFalse(a.busy());
     }
 

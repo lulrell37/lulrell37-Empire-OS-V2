@@ -4,16 +4,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Keys tapped while a written word is still being read: they go in after it, and Enter not at all when the word is missing. */
+/**
+ * Handwritten words still being read and the keys tapped around them, in one line, in the order he made them. A key goes in when
+ * every word before it is in; Enter not at all when one of those is missing.
+ */
 final class After {
-    private static final class Next {
-        final Runnable go;
-        final boolean sends;
-        Next(Runnable go, boolean sends) { this.go = go; this.sends = sends; }
+    /** A word (no `go`) or a key. */
+    static final class Item {
+        private Runnable go;
+        private boolean sends, done;
+        private long at;
     }
 
-    private final List<Next> next = new ArrayList<>();
-    private int reading;
+    private final List<Item> line = new ArrayList<>();
     private boolean missed;
 
     /** Only the first answer counts. */
@@ -26,24 +29,42 @@ final class After {
         };
     }
 
-    boolean busy() { return reading > 0; }
+    boolean busy() { return !line.isEmpty(); }
 
-    void begin() { reading++; }
-
-    void end(boolean typed) {
-        reading--;
-        if (!typed) { missed = true; next.removeIf(n -> n.sends); }         // he decides about sending the rest
-        if (reading > 0) return;
-        List<Next> now = new ArrayList<>(next);
-        next.clear();
-        for (Next n : now) n.go.run();
+    /** A key tapped before this moment is waiting. */
+    boolean keyBefore(long when) {
+        for (Item i : line) if (i.go != null && i.at < when) return true;
+        return false;
     }
 
-    /** `read` reads what is still on the sheet; a reader that fails at once has already called end(false) by the time it returns. */
-    void run(Runnable read, Runnable then, boolean sends) {
+    Item begin() {
+        Item word = new Item();
+        line.add(word);
+        return word;
+    }
+
+    void end(Item word, boolean typed) {
+        word.done = true;
+        if (!typed) {                                                       // he decides about sending the rest
+            missed = true;
+            for (int i = line.size() - 1; i > line.indexOf(word); i--) if (line.get(i).sends) line.remove(i);
+        }
+        while (!line.isEmpty() && (line.get(0).go != null || line.get(0).done)) {
+            Item first = line.remove(0);
+            if (first.go != null) first.go.run();
+        }
+    }
+
+    /** `read` reads what is still on the sheet; a reader that fails at once has already called end(…, false) by the time it returns. */
+    void run(Runnable read, Runnable then, boolean sends, long now) {
         missed = false;
         read.run();
-        if (reading > 0) next.add(new Next(then, sends));
-        else if (!missed || !sends) then.run();
+        if (missed && sends) return;
+        if (line.isEmpty()) { then.run(); return; }
+        Item key = new Item();
+        key.go = then;
+        key.sends = sends;
+        key.at = now;
+        line.add(key);
     }
 }
