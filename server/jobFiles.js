@@ -150,4 +150,30 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { handler, cleanName, cleanTitle, mimeFor, authorize, ROOT, folderLink, _set: (x) => { deps = x; folderCache.clear(); bursts.clear(); } };
+// His own upload, with the server key (index.js puts the lock in front): the game's original models live only on his workspace, are too big for GitHub, and
+// the repo is public, so they go to My Drive > Empire OS Job Files > <folder>, never shared (owner, 2026-12-30). Same name = the same file there already: said, not sent twice.
+//   GET /drive-files?folder=Game models        -> { room, files: [{ id, name, size, md5 }] }
+//   POST /drive-files?folder=Game models&name=x -> the file as the raw body
+async function hisFiles(req, res) {
+  const title = cleanName(req.query.folder), { gapi } = d().google();
+  if (!title) return res.status(400).json({ error: 'which folder? ?folder=Game models' });
+  const f = () => foldersFor({ id: 'his' }, title);
+  const list = async (folder) => { const out = []; let pageToken; do { const r = await gapi('/drive/v3/files', { query: { q: `trashed=false and '${folder}' in parents`, pageSize: 200, fields: 'nextPageToken,files(id,name,size,md5Checksum)', ...(pageToken ? { pageToken } : {}) } }); out.push(...(r.files || [])); pageToken = r.nextPageToken; } while (pageToken); return out.map((x) => ({ id: x.id, name: x.name, size: Number(x.size) || 0, md5: x.md5Checksum || '' })); };
+  if (req.method === 'GET') {
+    try {
+      const q = ((await gapi('/drive/v3/about', { query: { fields: 'storageQuota' } })) || {}).storageQuota || {}, { folder } = await f();
+      return res.json({ room: q.limit ? Number(q.limit) - Number(q.usage || 0) : null, files: await list(folder), link: folderLink(folder) });
+    } catch (e) { console.error(`job files failed: his files: ${e.message}`); return res.status(502).json({ error: e.message }); }
+  }
+  const name = cleanName(req.query.name), tmp = path.join(os.tmpdir(), `his-upload-${crypto.randomBytes(8).toString('hex')}`);
+  if (!name) return res.status(400).json({ error: 'give the file a name: ?name=models.tar' });
+  try {
+    const bytes = await receive(req, tmp), { folder } = await f();
+    const had = (await list(folder)).find((x) => x.name === name && x.size === bytes);
+    if (had) return res.json({ ok: true, had: true, id: had.id, name, bytes });
+    const up = await d().google().driveUploadFile(tmp, name, mimeFor(name, req.headers['content-type']), folder);
+    return res.json({ ok: true, id: up.id, name: up.name || name, bytes });
+  } catch (e) { console.error(`job files failed: his upload ${name}: ${e.message}`); if (!res.headersSent) res.status(e.status || 502).json({ error: e.message }); return null; } finally { fs.rmSync(tmp, { force: true }); }
+}
+
+module.exports = { handler, hisFiles, cleanName, cleanTitle, mimeFor, authorize, ROOT, folderLink, _set: (x) => { deps = x; folderCache.clear(); bursts.clear(); } };

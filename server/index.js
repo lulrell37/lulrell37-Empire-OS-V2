@@ -157,6 +157,8 @@ app.get('/worker-photos/:name', async (req, res) => {
 });
 // A code worker uploading images / video / any file to his Drive (server/jobFiles.js): the job's own token,
 // raw body streamed to disk, nothing shared publicly.
+app.get('/drive-files', auth, (req, res) => require('./jobFiles').hisFiles(req, res)); // his own big files (the game's models) into his Drive, never shared
+app.post('/drive-files', auth, (req, res) => require('./jobFiles').hisFiles(req, res));
 app.post('/worker-upload/:id', (req, res) => require('./jobFiles').handler(req, res));
 // A code worker running J.A.R.V.I.S.'s command tags (server/workerTools.js): per-worker token;
 // anything that acts in the world waits for his Confirm tap.

@@ -205,6 +205,10 @@ His shirt brand's site: `server/site-blessed` (pages), `server/routes/blessedSit
 
 **Reactions in the game's Telegram:** tap a message → emoji bar, tap your own again to take it off (`tgmedia.js` `wireReactions`; `POST /game/tg/react` → `tgUser.react`, from his own account, his taps only). `messages` carries `reactions: [{emoji, count, mine}]`.
 
+## J.A.R.V.I.S. updates the game himself (owner, 2026-12-30: "jarvis will be handling game updates soon", "needs to be done today")
+
+A code job on the game follows `scratch/office-look3/JARVIS.md`: `node jarvis-game.mjs build | test | stage | publish | back`. It starts from the LIVE game, so it needs nothing from his workspace, and sends only the changed files as one more small piece on the end of `empire-city.json`; the server (`server/routes/city.js` `added`) hard-links the game it has and lays the piece over it, instead of fetching 4.7 GB again. `stage` changes nothing he plays; `publish` needs `--his-yes` with his exact words, given after he saw the (a) / (b) / (c) list, and refuses if the live game moved or the branch lacks the live code. Code and pictures only; new 3D models still need a full build. The original models are private, in My Drive > Empire OS Job Files > Game models (`GET /drive-files?folder=Game models`, `server/jobFiles.js` `hisFiles`, his server key only); the repo is public, so they never go in it. `node server/scripts/test-city-route.js`, `test-job-files.js`.
+
 ## "Aura" is always A.R.A.
 
 Speech-to-text hears "Ara" as "Aura". Whisper gets the persona names as its

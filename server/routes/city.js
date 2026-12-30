@@ -12,6 +12,9 @@
 // GitHub refuses a file over 2 GB and the game packs to more than that (2026-12-23), so a publish is now several pieces plus
 // `empire-city.json` ({ version, unpacked, parts: [{ name, size, sha256 }] }), uploaded last: the pieces are fetched one at a time, checked, and
 // fed straight into tar, so the packed game never sits on the disk whole. A release without that list is the old single file.
+// A code-only update (J.A.R.V.I.S.'s game jobs, scratch/office-look3/jarvis-game.mjs) is one more small piece on the end of the same list: a whole
+// little .tar.gz of its own with only what changed. When every piece before it is the one already unpacked here, the copy being served is
+// taken as it is (hard links, no room and no time) and only the new piece is fetched and laid over it.
 // CITY_DIR=/path/to/dist/city serves a local build instead (testing).
 // Failures log `city failed: …` for the sentinel. node server/scripts/test-city-route.js
 const express = require('express');
@@ -94,17 +97,26 @@ async function piece(x, file) {
     }
   }
 }
+const namesOf = (parts) => parts.map((x) => `${x.name}:${x.sha256}`);
+// the pieces that are new, when all the ones before them are what `current` was made of; null = start from nothing
+function added(asset) {
+  const had = (current && current.pieces) || [], now = namesOf(asset.parts);
+  return had.length && had.length < now.length && had.every((n, i) => n === now[i]) && fs.existsSync(path.join(current.dir, 'index.html')) ? asset.parts.slice(had.length) : null;
+}
 async function unpackParts(asset, tmpDir) {
-  const big = Math.max(...asset.parts.map((x) => x.size)), need = asset.unpacked + big + 300e6;
+  const more = added(asset), parts = more || asset.parts;
+  const big = Math.max(...parts.map((x) => x.size)), need = (more ? more.reduce((n, x) => n + x.size * 5, 0) : asset.unpacked) + big + 300e6;
   const st = fs.statfsSync(CACHE()), free = d().free != null ? d().free : st.bavail * st.bsize;
   if (free < need) throw new Error(`not enough disk for the new game: ${(free / 1e9).toFixed(1)} GB free, ${(need / 1e9).toFixed(1)} GB needed`);
-  const tar = spawn('tar', ['-xzf', '-', '-C', tmpDir], { stdio: ['pipe', 'ignore', 'pipe'] });
+  // tar removes a file before it writes it, so the copy being served keeps its own index.html
+  if (more) await new Promise((ok, no) => execFile('cp', ['-al', `${current.dir}/.`, tmpDir], (e) => (e ? no(new Error(`copying the game he has: ${e.message}`)) : ok())));
+  const tar = spawn('tar', ['-x', '-z', '-i', '-f', '-', '-C', tmpDir], { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = ''; tar.stderr.on('data', (b) => { err = (err + b).slice(-300); });
   const done = new Promise((ok, no) => { tar.on('error', no); tar.on('close', (c) => (c === 0 ? ok() : no(new Error(`unpacking stopped (${c}): ${err.trim()}`)))); });
   done.catch(() => {});
   const file = path.join(CACHE(), `piece.${process.pid}.tmp`);
   try {
-    for (const x of asset.parts) {
+    for (const x of parts) {
       await piece(x, file);
       await Promise.race([done.then(() => { throw new Error('unpacking ended early'); }), pipeline(fs.createReadStream(file), tar.stdin, { end: false })]);
       fs.rmSync(file, { force: true });
@@ -125,7 +137,7 @@ async function download(asset) {
       if (!fs.existsSync(path.join(tmpDir, 'index.html'))) throw new Error('the release archive has no index.html');
       fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmpDir, dir);
     } catch (e) { fs.rmSync(tmpDir, { recursive: true, force: true }); throw e; }
-    const meta = { dir, version: asset.version };
+    const meta = { dir, version: asset.version, pieces: namesOf(asset.parts) };
     fs.writeFileSync(metaFile(), JSON.stringify(meta));
     current = meta; // the copy before stays until the next publish: a page opened on it may still be fetching its files
     console.log(`city: new game unpacked (${asset.parts.length} pieces)`);

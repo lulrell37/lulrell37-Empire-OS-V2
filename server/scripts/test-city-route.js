@@ -104,6 +104,26 @@ const text = (r) => (r.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(
   assert.strictEqual(await reopen(), page('v5'));
   const left = fs.readdirSync(process.env.CITY_CACHE); assert.strictEqual(left.length, 3, `two copies and the note of which one: ${left}`);
 
+  // A code-only update: one small piece on the end of the same list. Only that piece is fetched, everything else stays, and it also works from nothing.
+  const small = (page2, extra) => { const o = fs.mkdtempSync(path.join(os.tmpdir(), 'patch-')); fs.mkdirSync(path.join(o, 'a')); fs.writeFileSync(path.join(o, 'index.html'), page2); fs.writeFileSync(path.join(o, 'a', extra), extra); const b = tarOf(o); fs.rmSync(o, { recursive: true, force: true }); return { name: extra, size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex'), b }; };
+  const fetched = [], inner = ps; const base = ps.slice(); void inner;
+  const depsWas = { get free() { return null; }, waitMs: 1, fetch: async (url) => {
+    if (/api\.github\.com/.test(url)) return { ok: true, status: 200, json: async () => ({ assets: [{ name: 'empire-city.json', browser_download_url: 'https://dl/list', updated_at: stamp }, ...ps.map((x) => ({ name: x.name, browser_download_url: `https://dl/${x.name}` }))] }) };
+    if (/list$/.test(url)) return { ok: true, status: 200, json: async () => ({ unpacked: 1000, parts: ps.map(({ b, ...x }) => x) }) };
+    const x = ps.find((y) => url.endsWith(y.name)); fetched.push(x.name); return { ok: true, status: 200, body: Readable.toWeb(Readable.from([x.b])) };
+  } };
+  city._setDeps(depsWas);
+  ps = [...base, small('<html>patch one</html>', 'p1.js')]; stamp = 'p6';
+  assert.strictEqual(await reopen(), '<html>patch one</html>'); assert.deepStrictEqual(fetched, ['p1.js'], 'only the new piece is fetched');
+  assert.strictEqual((await get('/city/a/only-v5.jpg')).status, 200, 'what the game had is still there'); assert.strictEqual((await get('/city/a/p1.js')).status, 200);
+  const meta5 = JSON.parse(fs.readFileSync(path.join(process.env.CITY_CACHE, 'version.json'), 'utf8')), older = fs.readdirSync(process.env.CITY_CACHE).filter((n) => n !== 'version.json' && !meta5.dir.endsWith(n));
+  assert.strictEqual(older.length, 1); assert.strictEqual(fs.readFileSync(path.join(process.env.CITY_CACHE, older[0], 'index.html'), 'utf8'), page('v5'), 'the copy before is not written over');
+  fetched.length = 0; ps = [...ps, small('<html>patch two</html>', 'p2.js')]; stamp = 'p7';
+  assert.strictEqual(await reopen(), '<html>patch two</html>'); assert.deepStrictEqual(fetched, ['p2.js']); assert.strictEqual((await get('/city/a/p1.js')).status, 200);
+  fetched.length = 0; fs.rmSync(process.env.CITY_CACHE, { recursive: true, force: true }); city._reset();
+  assert.strictEqual(text(await get('/city/')), '<html>patch two</html>', 'a server with nothing fetches all the pieces, the newest wins'); assert.strictEqual(fetched.length, 5); assert.strictEqual((await get('/city/a/only-v5.jpg')).status, 200);
+  fetched.length = 0; ps = base; stamp = 'p8'; assert.strictEqual(await reopen(), page('v5'), 'putting the list before back brings that game back');
+
   // Nothing published yet: a plain 503 that says so.
   city._reset();
   fs.rmSync(process.env.CITY_CACHE, { recursive: true, force: true });

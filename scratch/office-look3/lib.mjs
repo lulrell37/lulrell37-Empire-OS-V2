@@ -6,9 +6,13 @@ const require=createRequire(import.meta.url);const WS=require('ws');
 // (LOOK3_SINGLE=1 keeps the one-file build).
 const MIME={'.html':'text/html','.js':'text/javascript','.json':'application/json','.gltf':'model/gltf+json','.glb':'model/gltf-binary','.bin':'application/octet-stream','.jpg':'image/jpeg','.png':'image/png','.hdr':'application/octet-stream','.obj':'text/plain','.mtl':'text/plain'};
 const servers={};
+// LOOK3_LIVE=https://…/city/ : a build with only the changed files (jarvis-game.mjs) takes every other file from the live game as it is asked for, and keeps it beside the build
+const coming={};
+function fromLive(p,dir){const store=dir.replace(/\/$/,'')+'-live',f=path.join(store,path.basename(p));if(fs.existsSync(f))return Promise.resolve(f);
+  return coming[f]||(coming[f]=(async()=>{for(let i=0;i<3;i++)try{const r=await fetch(process.env.LOOK3_LIVE+'a/'+path.basename(p));if(r.status===404)return null;if(!r.ok)throw 0;const b=Buffer.from(await r.arrayBuffer());fs.mkdirSync(store,{recursive:true});fs.writeFileSync(f+'.tmp',b);fs.renameSync(f+'.tmp',f);return f;}catch(e){await new Promise(q=>setTimeout(q,800));}return null;})().finally(()=>{delete coming[f];}));}
 export function serveDir(dir,port){if(servers[dir])return servers[dir];
   servers[dir]=new Promise(res=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/city\/?/,'/');if(p==='/')p='/index.html';
-    const f=path.join(dir,path.normalize(p));if(!f.startsWith(dir)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}
+    let f=path.join(dir,path.normalize(p));if(process.env.LOOK3_LIVE&&/^\/a\/[\w.-]+$/.test(p)&&!fs.existsSync(f))return fromLive(p,dir).then(g=>{if(!g){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':MIME[path.extname(g)]||'application/octet-stream','cache-control':'max-age=3600'});fs.createReadStream(g).pipe(r);});if(!f.startsWith(dir)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}
     r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream','cache-control':'max-age=3600'});fs.createReadStream(f).pipe(r);});
     s.listen(port||0,'127.0.0.1',()=>{s.unref();res(`http://127.0.0.1:${s.address().port}/city/`);});});return servers[dir];}
 const HERE=path.dirname(new URL(import.meta.url).pathname),ONE=path.join(HERE,'dist/empire-look3.html'),DIR=process.env.LOOK3_DIR||path.join(HERE,'dist/city');
