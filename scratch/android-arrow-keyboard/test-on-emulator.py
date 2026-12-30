@@ -481,14 +481,6 @@ def turn(rot):
     if not until(keys, 8): sh('input tap %d %d' % box(0)); until(keys, 8)      # Android dropped the keyboard while it turned
 
 
-def ai_only():
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Ai)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    adb('reverse', 'tcp:8099', 'tcp:8099')
-    connect('good-key'); turned_ai()
-    server.shutdown()
-
-
 def turned_ai():
     """Turning the phone builds the keyboard anew: what the AI had open is one tap away."""
     show('multi', 'some words', 10); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); n = len(Ai.seen)
@@ -531,8 +523,57 @@ def connect(key):
     hidden = key not in ui()
     sh('input keyevent BACK'); time.sleep(1)
     for turn in (1, 0): sh('settings put system user_rotation %d' % turn); time.sleep(2)       # what he pasted stays when the phone turns
-    click('^Connect'); time.sleep(3)
+    click('^Connect( again)?$'); time.sleep(3)
     return hidden
+
+
+def ai():
+    """The AI tools, from before the key is put in: needs a fresh `setup`."""
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Ai)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb('reverse', 'tcp:8099', 'tcp:8099')
+    show('multi', 'some words', 10); press('AI writing tools'); check('AI: asks to be connected first', has('Connect the AI') and not Ai.seen)
+    show('multi', more='--es copy good-key'); time.sleep(1); press('Clipboard'); check('AI: (the key was copied)', has('Clip 1'))
+    connect('bad-key'); check('AI: a wrong key is refused, and said', 'key is wrong' in ui())
+    show('multi', 'some words', 10); press('AI writing tools'); check('AI: a refused key is not kept', has('Connect the AI'))
+    Ai.mode = 'refused'; connect('good-key'); u = ui(); check('AI: Claude down and Grok says no: his good key is not called wrong', 'key is wrong' not in u and 'not answering' in u); Ai.mode = 'ok'
+    check('AI: the key is not shown while typed', connect('good-key')); check('AI: connects', bool(find('^Connected')))
+    show('multi'); press('Clipboard'); check('AI: the key does not stay in the clipboard', not has('Clip 1'), list(views()))
+    Ai.seen.clear()
+    show('multi', ' some words|two ', 5); press('AI writing tools')
+    if SHOTS: shot('ai')
+    check('AI: nothing sent by opening it', not Ai.seen)
+    press('Spelling and grammar', 2); until(lambda: has('Replace')); f = field()
+    check('AI: nothing changes before he says so', f['text'] == ' some words|two ', f)
+    if SHOTS: shot('ai-result')
+    press('Replace'); f = field(); check('AI: replaces all of it, spaces at the ends kept', 'SOME WORDS|TWO' in f['text'] and f['text'].startswith(' claude:') and f['text'].endswith(' '), f)
+    show('multi', 'keep THIS part keep', 5, 9); press('AI writing tools'); press('Polite', 2); until(lambda: has('Replace')); press('Replace')
+    f = field(); check('AI: only the selected words', f['text'] == 'keep claude: THIS part keep', f)
+    for kind in ('web', 'compose'):
+        show(kind, 'some words', 4); press('AI writing tools'); press('Shorter', 2); until(lambda: has('Replace')); press('Replace')
+        f = field(); check('AI: works in a %s box' % kind, f['text'] == 'claude: SOME WORDS', f)
+    show('multi'); press('AI writing tools'); press('Casual'); check('AI: an empty box has nothing to rewrite', len(field()['text']) == 0 and not has('Stop'))
+    press('Write it for me'); burst('ask bo'); tap(LEFT, LEFT, 'x', DEL); f = field(); check('AI: the request is typed in the bar, not in his text', f['text'] == '', f)
+    tap(ENTER, wait=2); until(lambda: has('Insert')); press('Insert'); f = field(); check('AI: writes it for him', f['text'] == 'claude: ASK BO', f)
+    Ai.mode = 'down'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
+    f = field(); check('AI: Claude down, Grok answers', f['text'] == 'grok: HEY', f)
+    Ai.mode = 'broken'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); check('AI: both down: says so, text untouched', until(lambda: has('Try again')) and field()['text'] == 'hey')
+    Ai.mode = 'ok'; press('Try again', 2); check('AI: Try again', until(lambda: has('Replace')))
+    Ai.mode = 'slow'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual'); press('Stop'); time.sleep(13)
+    check('AI: Stop stops it for good', has('Spelling and grammar') and field()['text'] == 'hey', list(views())); Ai.mode = 'ok'
+    show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); sh('input text zz'); time.sleep(1); press('Replace')
+    f = field(); check('AI: text changed meanwhile is never overwritten', f['text'] == 'heyzz', f)
+    show('odd', 'some words', 4); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
+    press('Back'); press('ABC'); tap('q'); f = field(); check('AI: an editor it cannot replace in keeps its text and cursor', f['text'] == 'someq words', f)
+    n = len(Ai.seen); show('password', 'hunter2', 7); press('AI writing tools'); check('AI: not in a password box', not has('Spelling') and len(Ai.seen) == n, list(views()))
+    press('Translate'); check('translate: not in a password box', not has('From language'))
+    press('Handwriting'); check('handwriting: not in a password box', not has('Writing area') and 'q' in keys())
+    show('frozen', 'hey', 3); press('AI writing tools'); at = views()['Casual']
+    sh('logcat -c -b events; input tap %d %d' % box(0)); time.sleep(1.5); sh('input tap %d %d; sleep 1; input tap %d %d' % (at * 2)); time.sleep(14)
+    anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
+    check('AI: with a hung app the keyboard does not hang', not anr and bool(views()), anr)
+    turned_ai()
+    server.shutdown()
 
 
 def tools():
@@ -661,52 +702,7 @@ def tools():
     press('Choose where logins come from', 3); check('logins: opens the phone\'s page for choosing it', bool(re.search('settings', sh('dumpsys window | grep mCurrentFocus'))), sh('dumpsys window | grep mCurrentFocus'))
     sh('settings delete secure autofill_service')
 
-    # ---- AI ----
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Ai)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    adb('reverse', 'tcp:8099', 'tcp:8099')
-    show('multi', 'some words', 10); press('AI writing tools'); check('AI: asks to be connected first', has('Connect the AI') and not Ai.seen)
-    show('multi', more='--es copy good-key'); time.sleep(1); press('Clipboard'); check('AI: (the key was copied)', has('Clip 1'))
-    connect('bad-key'); check('AI: a wrong key is refused, and said', 'key is wrong' in ui())
-    show('multi', 'some words', 10); press('AI writing tools'); check('AI: a refused key is not kept', has('Connect the AI'))
-    Ai.mode = 'refused'; connect('good-key'); u = ui(); check('AI: Claude down and Grok says no: his good key is not called wrong', 'key is wrong' not in u and 'not answering' in u); Ai.mode = 'ok'
-    check('AI: the key is not shown while typed', connect('good-key')); check('AI: connects', bool(find('^Connected')))
-    show('multi'); press('Clipboard'); check('AI: the key does not stay in the clipboard', not has('Clip 1'), list(views()))
-    Ai.seen.clear()
-    show('multi', ' some words|two ', 5); press('AI writing tools')
-    if SHOTS: shot('ai')
-    check('AI: nothing sent by opening it', not Ai.seen)
-    press('Spelling and grammar', 2); until(lambda: has('Replace')); f = field()
-    check('AI: nothing changes before he says so', f['text'] == ' some words|two ', f)
-    if SHOTS: shot('ai-result')
-    press('Replace'); f = field(); check('AI: replaces all of it, spaces at the ends kept', 'SOME WORDS|TWO' in f['text'] and f['text'].startswith(' claude:') and f['text'].endswith(' '), f)
-    show('multi', 'keep THIS part keep', 5, 9); press('AI writing tools'); press('Polite', 2); until(lambda: has('Replace')); press('Replace')
-    f = field(); check('AI: only the selected words', f['text'] == 'keep claude: THIS part keep', f)
-    for kind in ('web', 'compose'):
-        show(kind, 'some words', 4); press('AI writing tools'); press('Shorter', 2); until(lambda: has('Replace')); press('Replace')
-        f = field(); check('AI: works in a %s box' % kind, f['text'] == 'claude: SOME WORDS', f)
-    show('multi'); press('AI writing tools'); press('Casual'); check('AI: an empty box has nothing to rewrite', len(field()['text']) == 0 and not has('Stop'))
-    press('Write it for me'); burst('ask bo'); tap(LEFT, LEFT, 'x', DEL); f = field(); check('AI: the request is typed in the bar, not in his text', f['text'] == '', f)
-    tap(ENTER, wait=2); until(lambda: has('Insert')); press('Insert'); f = field(); check('AI: writes it for him', f['text'] == 'claude: ASK BO', f)
-    Ai.mode = 'down'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
-    f = field(); check('AI: Claude down, Grok answers', f['text'] == 'grok: HEY', f)
-    Ai.mode = 'broken'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); check('AI: both down: says so, text untouched', until(lambda: has('Try again')) and field()['text'] == 'hey')
-    Ai.mode = 'ok'; press('Try again', 2); check('AI: Try again', until(lambda: has('Replace')))
-    Ai.mode = 'slow'; show('multi', 'hey', 3); press('AI writing tools'); press('Casual'); press('Stop'); time.sleep(13)
-    check('AI: Stop stops it for good', has('Spelling and grammar') and field()['text'] == 'hey', list(views())); Ai.mode = 'ok'
-    show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); sh('input text zz'); time.sleep(1); press('Replace')
-    f = field(); check('AI: text changed meanwhile is never overwritten', f['text'] == 'heyzz', f)
-    show('odd', 'some words', 4); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); press('Replace')
-    press('Back'); press('ABC'); tap('q'); f = field(); check('AI: an editor it cannot replace in keeps its text and cursor', f['text'] == 'someq words', f)
-    n = len(Ai.seen); show('password', 'hunter2', 7); press('AI writing tools'); check('AI: not in a password box', not has('Spelling') and len(Ai.seen) == n, list(views()))
-    press('Translate'); check('translate: not in a password box', not has('From language'))
-    press('Handwriting'); check('handwriting: not in a password box', not has('Writing area') and 'q' in keys())
-    show('frozen', 'hey', 3); press('AI writing tools'); at = views()['Casual']
-    sh('logcat -c -b events; input tap %d %d' % box(0)); time.sleep(1.5); sh('input tap %d %d; sleep 1; input tap %d %d' % (at * 2)); time.sleep(14)
-    anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
-    check('AI: with a hung app the keyboard does not hang', not anr and bool(views()), anr)
-    turned_ai()
-    server.shutdown()
+    ai()
 
     # ---- translate (the first time downloads the language from Google) ----
     show('multi', 'Bob', 3); press('Translate', 2); until(lambda: has('Download') or has('Type here'))
@@ -912,7 +908,7 @@ if __name__ == '__main__':
     if MODE in ('fields', 'all'): fields()
     if MODE in ('tools', 'all'): tools()
     if MODE == 'hand': hand()
-    if MODE == 'ai': ai_only()
+    if MODE == 'ai': ai()
     if MODE in ('locked', 'all'): locked()
     if MODE == 'edges': edges()
     if MODE in ('restart', 'all'): restart()
