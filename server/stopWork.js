@@ -16,8 +16,7 @@ let deps = null; // tests: { items, stop }
 const SYSTEM = `Mr. Burrus told one of his AI assistants to stop some running work. You see his message, which assistant he was talking to, the last few messages, and the list of everything running. Pick EXACTLY the jobs he means. ${require('./intentJudge').COMMON}
 "Everything on your board" / "everything you're doing" = the jobs whose board is the assistant he is talking to. Everything on a named assistant's board = that one's. Every job on the list only when he clearly means everyone's work. A bare "stop" / "stop that" = the one job it is plainly about; with several it could be, ask. Never pick a job he didn't mean.
 Add "hold":true ONLY when he also wants no new ones started: "no new builds", "until further notice", "stop all builds and auto fixes", "stop that stuff" about jobs that start by themselves. Stopping one job, or everything running right now, is not a hold.
-Add "pause":true when he tells them to pause or stop ALL work, everyone's: "pause", "pause all work", "pause everything", "stop everything, clear the queue, nothing else gets worked on"; or when ALREADY PAUSED is yes and he says or complains that something is still running. Then every job on the list stops and nothing starts until he says keep going. One job, one board, or one named project is never a pause.
-Answer JSON only: {"stop":["id", …],"hold":false,"pause":false} with ids from the list; {"stop":[],"ask":"one short question, by the jobs' names, never their ids"} when you can't tell which; {"stop":[]} when he isn't telling them to stop work.`;
+Answer JSON only: {"stop":["id", …],"hold":false} with ids from the list; {"stop":[],"ask":"one short question, by the jobs' names, never their ids"} when you can't tell which; {"stop":[]} when he isn't telling them to stop work.`;
 
 // What is running: persona jobs, and J.A.R.V.I.S.'s own background jobs. `exclude`: the turn that is answering him right now.
 async function items(persona, exclude = null) {
@@ -34,6 +33,18 @@ async function stopOne(it) {
 }
 
 // Pause: saved first, so nothing can start behind it; then what is running stops. The receipt says only what is true.
+const FLAT_PAUSE = /^\W*(please |hey |a\.?r\.?a\.?,? )*pause( (it|that|all|everything|all work|all the work|everything))?\W*$/i;
+// Its own yes or no: asked together with "which job", the same words came back differently from one time to the next.
+const PAUSE_SYSTEM = `Mr. Burrus runs a team of AI assistants that do work in the background. Answer one question about his message: does he want ALL background work to stop, or to be stopped, until he says to go on? His spelling comes from fast typing or voice-to-text; read what he means.
+YES: "pause", "pause all work", "stop everything", "everything being worked on, stop", "clear the queue", "nothing else gets worked on", "hold off on everything for now", "stop what you're working on and don't start anything else until I say".
+YES too when ALREADY PAUSED is yes and he asks or complains that something is still running ("why are things running, I said nothing runs"): he already gave the order.
+NO: he names one job, a few jobs, one project, one person's work, or one progress board ("stop the clip scan", "stop everything on your progress board"); he only wants no new builds or automatic fixes; he asks what is running or whether he should pause; he tells them to go on.
+Answer with one word: YES or NO.`;
+async function wantsPause(his, was) {
+  if (FLAT_PAUSE.test(his)) return true; // a flat "pause" never waits on the check
+  try { return /^\W*yes\b/i.test(String(await require('./intentJudge').ask(PAUSE_SYSTEM, `ALREADY PAUSED: ${was ? 'yes' : 'no'}\n\nHis message:\n"""${his.slice(0, 1500)}"""\n\nYES or NO.`, { spot: 'pause everything', maxTokens: 10, timeoutMs: 20000 }) || '')); }
+  catch (e) { console.error(`stop jobs failed: pause check: ${e.message}`); return false; }
+}
 async function pauseAll(list, show, lead) {
   let p;
   try { p = (await lead.pause()) || {}; }
@@ -54,22 +65,21 @@ async function tag(name, arg, { asked = '', persona = 'ara', exclude = null, con
   const show = (i) => `"${i.title}" (${nm(i.board)})`;
   const lead = () => (deps && deps.lead) || require('./theLead');
   const was = await lead().stopped().catch(() => false);
-  const user = `He was talking to: ${nm(persona)}\n\nBefore that:\n${String(context || '').slice(-1500) || '(nothing)'}\n\nHis message:\n"""${his.slice(0, 1500)}"""\n\nThe assistant read it as: ${String(arg || '').slice(0, 200) || '(not said)'}\n\nALREADY PAUSED: ${was ? 'yes' : 'no'}\n\nRUNNING NOW:\n${list.length ? '' : '(nothing)'}${list.map((i) => `${i.id} · board: ${nm(i.board)}${i.from ? ` (handed over by ${nm(i.from)})` : ''} · "${i.title}"${i.slot ? ` · number ${i.slot}` : ''} · ${i.step || 'working'} · ${i.mins} min`).join('\n')}\n\nJSON only.`;
-  let pick = null, ask = '', hold = false, pause = false;
+  if (await wantsPause(his, was)) return pauseAll(list, show, lead());
+  const user = `He was talking to: ${nm(persona)}\n\nBefore that:\n${String(context || '').slice(-1500) || '(nothing)'}\n\nHis message:\n"""${his.slice(0, 1500)}"""\n\nThe assistant read it as: ${String(arg || '').slice(0, 200) || '(not said)'}\n\nRUNNING NOW:\n${list.length ? '' : '(nothing)'}${list.map((i) => `${i.id} · board: ${nm(i.board)}${i.from ? ` (handed over by ${nm(i.from)})` : ''} · "${i.title}"${i.slot ? ` · number ${i.slot}` : ''} · ${i.step || 'working'} · ${i.mins} min`).join('\n')}\n\nJSON only.`;
+  let pick = null, ask = '', hold = false;
   try {
     const m = /\{[\s\S]*\}/.exec(String(await J.ask(SYSTEM, user, { spot: 'stop jobs', maxTokens: 300, timeoutMs: 20000 }) || ''));
     const j = m && JSON.parse(m[0]);
     if (!j || !Array.isArray(j.stop)) throw new Error('unreadable answer');
-    pick = list.filter((i) => j.stop.map(String).includes(i.id)); ask = String(j.ask || '').slice(0, 300); hold = j.hold === true; pause = j.pause === true;
+    pick = list.filter((i) => j.stop.map(String).includes(i.id)); ask = String(j.ask || '').slice(0, 300); hold = j.hold === true;
   } catch (e) {
     console.error(`stop jobs failed: which one: ${e.message}`);
     const n = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const same = list.filter((i) => n(arg) && (n(i.title) === n(arg) || i.id.slice(1) === n(arg)));
     pick = same.length === 1 ? same : [];
     if (!pick.length) ask = 'Which one should I stop?';
-    if (/^\W*(please |hey |a\.?r\.?a\.?,? )*pause( (it|that|all|everything|all work|all the work|everything))?\W*$/i.test(his)) pause = true; // a flat "pause" never waits on the check
   }
-  if (pause) return pauseAll(list, show, lead());
   // "Stop all builds… all auto fixes… until further notice": what is running stops AND nothing starts by itself until he says so
   // (2026-12-20: the three reviews were switched off and claim-fix jobs #509-511 started anyway, minutes later).
   let held = '';
