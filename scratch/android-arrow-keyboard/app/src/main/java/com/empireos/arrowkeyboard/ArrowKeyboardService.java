@@ -249,6 +249,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void closeTool() {
         if (tool == null) return;
         tool = null;
+        if (view != null) view.stopTimers();            // a key still held was for the tool, not for his text
         ai.stop();
         if (translate != null) translate.close();
         translate = null;
@@ -417,6 +418,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     /** What he copied last, when it is words; null with the reason said. */
     String copied() {
+        view.stopTimers();
         if (Prefs.locked(this)) { say("Unlock the phone first."); return null; }
         String s = "";
         try {
@@ -486,6 +488,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     // ---- keys ----
 
     @Override public void onText(String text) {
+        if (box == null && pen != null && pen.busy()) { pen.then(() -> onText(text), false); return; }
         if (box != null) {
             box.type(text);
             updateCaps();
@@ -515,7 +518,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
                 if (box) this.box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
                 updateCaps();
                 break;
-            case Key.ENTER: enter(); break;
+            case Key.ENTER:
+                if (this.box == null && pen != null && pen.busy()) pen.then(this::enter, true); else enter();
+                break;
             case Key.SHIFT: updateCaps(); break;
             case Key.GLOBE:
                 InputMethodManager imm = getSystemService(InputMethodManager.class);
@@ -527,10 +532,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         }
     }
 
+    private boolean rubbed;
+
     /** A panel's backspace. */
     void delete(boolean again) {
-        if (write != null && write.rubOut()) return;
-        onKey(Key.DELETE, again);
+        // Held to rub out the sheet, it stops there and never runs on into his text.
+        if (!again) rubbed = write != null && write.rubOut();
+        if (!rubbed) onKey(Key.DELETE, again);
     }
 
     /**

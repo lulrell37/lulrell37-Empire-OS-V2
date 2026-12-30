@@ -63,22 +63,24 @@ final class WritePanel {
         choices.addView(Panel.note(c, s));
     }
 
+    private void tell(String s) { if (closed) k.say(s); else hint(s); }
+
     private LinearLayout bottom() {
-        TextView space = Ui.button(c, "Space", false, v -> after(() -> k.onText(" ")));
+        TextView space = Ui.button(c, "Space", false, v -> after(() -> k.onText(" "), false));
         TextView lang = Ui.button(c, language().split("-")[0].toUpperCase(java.util.Locale.ROOT), false, v -> {
             read();                                                 // what he just wrote is still in the old one
             k.board().setPanel(Panel.with(Panel.languages(k, c, Handwriting.languages(), language(), code -> { prefs.set(Prefs.WRITE, code); open(); }), Panel.bottom(k, c)));
         });
         lang.setContentDescription("Handwriting language");
-        View enter = Ui.size(Ui.icon(c, R.drawable.ic_enter, "Enter", v -> after(() -> k.onKey(Key.ENTER, false))), 48, -1);
+        View enter = Ui.size(Ui.icon(c, R.drawable.ic_enter, "Enter", v -> after(() -> k.onKey(Key.ENTER, false), true)), 48, -1);
         return Panel.bottom(k, c, Ui.margin(Ui.size(lang, 56, 36), 3), Ui.margin(Ui.grow(space, false), 3), enter);
     }
 
     /** The next piece starts fresh. */
     private void done() { last = ""; if (choices != null) choices.removeAllViews(); }
 
-    private void after(Runnable r) {
-        after.run(this::read, () -> { done(); r.run(); });
+    private void after(Runnable r, boolean sends) {
+        after.run(this::read, () -> { done(); r.run(); }, sends);
     }
 
     /** Backspace: rubs out what is on the sheet and not typed yet, if anything. True when that was it. */
@@ -102,12 +104,12 @@ final class WritePanel {
         after.begin();
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
             if (!k.still(at)) {                                     // another text box by now
-                if (!closed) hint("You moved to another box. Write it again");
+                tell("You moved to another box. Write it again");
                 after.end(false);
                 return;
             }
             if (all.isEmpty()) {
-                if (!closed) hint("Couldn't read that. Try again");
+                tell("Couldn't read that. Try again");
             } else {
                 last = Handwriting.joined(k.before(20), all.get(0));
                 k.put(last);

@@ -21,22 +21,32 @@ public class KeyboardTest {
     @Test public void enterAfterAWrittenWord() {
         StringBuilder out = new StringBuilder();
         After a = new After();
-        a.run(() -> { }, () -> out.append("1"));                    // nothing on the sheet: at once
+        a.run(() -> { }, () -> out.append("1"), true);                  // nothing on the sheet: at once
         assertEquals("1", out.toString());
-        a.run(a::begin, () -> out.append("2"));
+        a.run(a::begin, () -> out.append("2"), true);
         assertEquals("not before the word", "1", out.toString());
         a.end(true);
         assertEquals("12", out.toString());
-        a.run(a::begin, () -> out.append("x"));
+        a.run(a::begin, () -> out.append("x"), true);
         a.end(false);                                               // couldn't be read
-        a.run(() -> { a.begin(); a.end(false); }, () -> out.append("x"));       // the reader failed at once
+        a.run(() -> { a.begin(); a.end(false); }, () -> out.append("x"), true);     // the reader failed at once
         a.begin();
-        a.run(a::begin, () -> out.append("x"));                     // two words, the first one missing
+        a.run(a::begin, () -> out.append("x"), true);               // two words, the first one missing
         a.end(false);
         a.end(true);
         assertEquals("12", out.toString());
-        a.run(() -> { }, () -> out.append("3"));                    // he saw that, and taps it again
+        a.run(() -> { }, () -> out.append("3"), true);              // he saw that, and taps it again
         assertEquals("123", out.toString());
+        a.run(a::begin, () -> out.append("a"), false);              // letters and Enter typed behind the word, all in order
+        a.run(() -> { }, () -> out.append("b"), false);
+        a.run(() -> { }, () -> out.append("4"), true);
+        a.end(true);
+        assertEquals("123ab4", out.toString());
+        a.run(a::begin, () -> out.append("c"), false);              // letters he typed are never lost, only Enter waits for him
+        a.run(() -> { }, () -> out.append("x"), true);
+        a.end(false);
+        assertEquals("123ab4c", out.toString());
+        assertFalse(a.busy());
     }
 
     /** He wants them behind the numbers key, not on top and not with the letters. */

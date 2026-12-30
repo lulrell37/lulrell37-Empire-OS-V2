@@ -18,6 +18,7 @@ final class PenWriting {
     /** Where his cursor was when he began this word. */
     private ArrowKeyboardService.Mark at;
     private String readyFor = "";
+    private final After after = new After();
 
     PenWriting(ArrowKeyboardService k, Prefs prefs, Supplier<Handwriting> ink) { this.k = k; this.prefs = prefs; this.ink = ink; }
 
@@ -47,14 +48,22 @@ final class PenWriting {
 
     void motion(MotionEvent e) { if (sheet != null) sheet.onTouchEvent(e); }
 
+    /** A word he just wrote is not typed yet. */
+    boolean busy() { return after.busy() || sheet != null && !sheet.empty(); }
+
+    /** A key tapped right behind that word. */
+    void then(Runnable key, boolean sends) { after.run(this::read, key, sends); }
+
     private void read() {
         if (sheet == null || sheet.empty()) return;
         float line = Ui.px(k, 60);
         ArrowKeyboardService.Mark at = this.at;
+        after.begin();
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
-            if (!k.still(at)) return;
-            if (all.isEmpty()) k.say("Couldn't read that. Try again.");
-            else k.put(Handwriting.joined(k.before(20), all.get(0)));
+            boolean here = k.still(at), good = here && !all.isEmpty();
+            if (good) k.put(Handwriting.joined(k.before(20), all.get(0)));
+            else k.say(here ? "Couldn't read that. Try again" : "You moved to another box. Write it again");
+            after.end(good);
         });
         k.finishStylusHandwriting();            // the pen is free for the keys again; the next stroke on the box starts anew
     }

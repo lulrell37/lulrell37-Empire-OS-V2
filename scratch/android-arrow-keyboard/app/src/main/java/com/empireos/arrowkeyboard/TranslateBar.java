@@ -98,18 +98,28 @@ final class TranslateBar {
 
     private void ready() {
         box = new Box(c, "Type here to translate", s -> { waiting = true; later.removeCallbacks(go); later.postDelayed(go, 250); });
-        k.box(box, Ui.row(c, Ui.margin(Ui.grow(box, false), 2), Ui.size(Ui.icon(c, R.drawable.ic_paste, "Paste to translate", v -> paste()), 48, -1)));
+        View clear = Ui.size(Ui.icon(c, R.drawable.ic_trash, "Clear what you typed", v -> { if (box != null) box.getText().clear(); }), 44, -1);
+        clear.setVisibility(View.GONE);
+        box.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable e) { clear.setVisibility(e.length() > 0 ? View.VISIBLE : View.GONE); }
+        });
+        k.box(box, Ui.row(c, Ui.margin(Ui.grow(box, false), 2), clear, Ui.size(Ui.icon(c, R.drawable.ic_paste, "Paste to translate", v -> paste()), 48, -1)));
     }
 
     /** Words he copied somewhere else, a message he can't read for one. */
     private void paste() {
         String s = k.copied();
         if (s == null || box == null) return;
-        if (s.length() > MOST) {
-            s = s.substring(0, Character.isHighSurrogate(s.charAt(MOST - 1)) ? MOST - 1 : MOST);
-            k.say("That is long: only the first " + MOST + " letters went in.");
+        s = s.replaceAll("\\s*[\r\n]+\\s*", " ");              // one line here, and many text boxes change line breaks
+        int room = Math.max(0, MOST - box.length());                // Android cuts a one-line box off there without a word
+        if (s.length() > room) {
+            s = s.substring(0, room > 0 && Character.isHighSurrogate(s.charAt(room - 1)) ? room - 1 : room);
+            k.say("That is long: only the first " + s.length() + " letters went in.");
         }
         box.type(s);
+        k.updateCaps();
     }
 
     private void translate() {
@@ -121,7 +131,9 @@ final class TranslateBar {
             if (mine != turn) return;
             waiting = out == null || box != null && !box.getText().toString().equals(text);     // or he typed on meanwhile
             if (out == null) k.say("Couldn't translate: " + wrong);
-            else if (!into(out)) drop();
+            else if (!into(out)) {
+                if (k.frozen()) { waiting = true; later.postDelayed(go, 1000); } else drop();
+            }
         });
     }
 
@@ -154,7 +166,7 @@ final class TranslateBar {
     /** The cursor moved. Not right behind the translation any more means he is done with that piece. */
     void moved() {
         if (put.isEmpty() || k.frozen()) return;
-        if (!k.before(put.length()).equals(put)) drop();
+        if (!k.before(put.length()).equals(put) && !k.frozen()) drop();         // no answer from his app is not a no
     }
 
     /** This piece is done. Words typed a moment ago still get in, also when the bar closes or the language changes; the bar is clean at once. */
