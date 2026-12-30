@@ -3,13 +3,13 @@
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x:x@127.0.0.1:1/x';
 const assert = require('assert');
 const G = require('../araGrade');
-let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, changedText = '';
+let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, changedText = '', tolds = [];
 const deps = {
   store: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } }, on: async () => on,
   ask: async (s, u) => { asks.push(u); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); },
-  post: async (from, t) => { posts.push([from, t]); }, wait: async () => {}, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null,
+  post: async (from, t) => { posts.push([from, t]); }, wait: async () => {}, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null, tell: async (t) => { tolds.push(t); },
 };
-const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
+const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; tolds = []; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
 process.env.ARA_GRADE_REDOS = '2';
 const A = { grade: 'A+', why: 'all there', fix: [] }, C = { grade: 'C', why: 'two short', fix: ['There are 5 posts and he asked for 7'] }, B = { grade: 'B', why: 'generic', fix: ['Use his real prices'] };
 const go = (sink, relay, o = {}) => G.run({ who: 'selene', ask: 'Write 7 posts for the shirts', asked: 'tell Selene I want 7 posts, no emojis', sink, relay, ...o });
@@ -87,6 +87,9 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
   { // an A is not an A+: done over until it is one, no limit; an honest no is finished
     let s = fresh([{ grade: 'A', why: 'one gap', fix: ['Add the price'] }, A]), i = 0; await go(s, async () => `t${++i}`); assert.equal(i, 2); assert.deepEqual(JSON.parse(store.ara_grades)[0].grades, ['A', 'A+']);
     delete process.env.ARA_GRADE_REDOS; s = fresh([...Array(80).fill(0).map((_, k) => ({ ...C, fix: [`fault ${k}`] })), A]); i = 0; const said = []; const out = await go(s, async (m) => { said.push(m); return `t${++i}`; }); assert.equal(i, 81); assert.ok(out.startsWith('t81') && /finished work/.test(out)); assert.ok(/sent back \d+ times → A\+/.test(s.notes[0])); assert.ok(/EARLIER, so they stay fixed[\s\S]*fault 1\n/.test(said[3]));
+    // done over twice and going back again: he hears why and what is left, once, never the draft
+    assert.equal(tolds.length, 1); assert.ok(/S\.E\.L\.E\.N\.E\. has done this over twice[\s\S]*Why:\*\* two short\.[\s\S]*left to fix:\*\*\n- fault 2\.[\s\S]*earlier:\*\*\n- fault 0\.\n- fault 1\./.test(tolds[0]), tolds[0]); assert.ok(!/\bt3\b/.test(tolds[0]));
+    s = fresh([C, C, A]); i = 0; await go(s, async () => `t${++i}`); assert.equal(tolds.length, 0, 'right on the second redo: nothing to say');
     // a service that is down is tried again; down for good ends it with the truth
     const waits = []; s = fresh([C, A]); G._set({ ...deps, wait: async (k) => { waits.push(k); } }); i = 0; assert.ok((await go(s, async () => { if ([2, 3].includes(++i)) throw new Error('down'); return `t${i}`; })).startsWith('t4')); assert.deepEqual(waits, [1, 2]);
     s = fresh([C]); G._set({ ...deps, wait: async () => {} }); i = 0; const o3 = await go(s, async () => { if (++i > 1) throw new Error('down'); return 't1'; }); assert.equal(i, 6); assert.ok(/does not get it as his answer[\s\S]*ONE plain line/.test(o3)); ok('only an A+ is finished'); }

@@ -37,6 +37,7 @@ const D = () => deps || {
   changed: (...a) => require('./newestWord').changed(...a),
   open: (x) => require('./gradeEyes').open(x),
   rules: (who) => hisRules(who),
+  tell: (text) => require('./execProjects').tell(text), // A.R.A.'s chat; kept for later while he is away
 };
 // What HE counts as good: his standing rules and corrections for that teammate ("How Mr. Burrus Works"), and for writing how he talks and his real story.
 async function hisRules(who) {
@@ -153,6 +154,8 @@ async function run({ who, ask, asked = '', sink = null, relay, show = true, tail
     msg = redoAsk({ ask, asked, work, v: t.v, before }); before.push(...t.v.fix.filter((x) => !before.includes(x)));
     held = sink && sink.turn ? await Promise.resolve(D().changed(sink.turn, 'ara', `[RELAY_TO: ${who} | ${msg.slice(0, 1500)}]`)).catch(() => '') : '';
     if (held) { held = String(held).replace('NOTHING IN THAT REPLY RAN', 'IT WAS NOT SENT BACK TO BE DONE OVER'); break; }
+    if (require('./redoWord').due(tries.length - 1)) await Promise.resolve().then(() => D().tell(require('./redoWord').text({ who: nameOf(who), what: ask, why: t.v.why, left: t.v.fix, before })))
+      .catch((e) => console.error(`ara grade failed: telling him why it is done over again: ${e.message}`));
     if (show) await say(who, backLine(t.v));
   }
   const RANK = { [TOP]: 6, A: 5, B: 4, C: 3, D: 2, F: 1 }, score = (t) => (t.v && RANK[t.v.grade]) || 0;
@@ -197,7 +200,7 @@ async function gradeJob(w, { mayRedo = true } = {}) {
   const redo = v.grade !== TOP && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();
   if (redo) await say('jarvis', `"${w.title}": ${backLine(v)}`); else if (v.grade === TOP) await say('jarvis', `"${w.title}": that's an A+${grades.length > 1 ? ' now' : ''}.`);
   if (!redo) await record({ who: 'jarvis', ask: String(w.title).slice(0, 200), grades, why: v.why, ...(v.fix.length ? { open: v.fix } : {}) });
-  return { grades, grade: v.grade, fix: v.fix, redo: redo ? `A.R.A. graded it ${v.grade}. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
+  return { grades, grade: v.grade, why: v.why, fix: v.fix, redo: redo ? `A.R.A. graded it ${v.grade}. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
     line: `My grade: ${path(grades)}.${v.grade === TOP ? '' : ` Still not right: ${v.fix.join(' ')}`}` };
 }
 

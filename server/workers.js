@@ -933,6 +933,14 @@ function realReport(w) {
   });
 }
 // He opens every finished job himself first (server/leadCheck.js). true = it went back in line on the same branch and issue.
+// Sent back twice already (by him or by her) and going back again: he hears why and what is left, once per job (server/redoWord.js).
+async function againWhy(w, { why = '', fix = [] } = {}) {
+  const R = require('./redoWord'), redos = [...(w.checks || []), ...(w.grades || [])].filter((x) => x !== 'A+').length - 1, before = w.fixes || [];
+  update(w, { fixes: [...before, ...fix].slice(-20) });
+  if (redos < R.AFTER || w.redoTold) return;
+  update(w, { redoTold: true });
+  await tellFor(w, R.text({ who: 'J.A.R.V.I.S.', what: w.title, why, left: fix, before, redos })).catch((e) => console.error(`workers failed: saying why #${w.id} is done over again: ${e.message}`));
+}
 async function checkedBack(w) {
   if (w.purpose || w.status !== 'done' || isAra(w) || (deps && !deps.checkJob)) return false;
   update(w, { grading: true, progress: 'Checking the work myself' });
@@ -943,6 +951,7 @@ async function checkedBack(w) {
     if (!c) return false;
     update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note });
     if (!c.redo) return false;
+    await againWhy(w, c);
     await queueRerun(w, { kind: 'check', at: Date.now(), reason: c.redo });
     pump();
     return true;
@@ -961,6 +970,7 @@ async function gradedBack(w) {
     if (!g) return false;
     update(w, { grades: g.grades, gradeLine: g.line });
     if (!g.redo) return false;
+    await againWhy(w, g);
     await queueRerun(w, { kind: 'grade', at: Date.now(), reason: g.redo });
     pump();
     return true;

@@ -93,7 +93,7 @@ async function check(w, { mayRedo = true } = {}) {
   const redo = !good && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();
   const unseen = v.notSeen.length ? ` Built, but nobody has seen it work yet: ${v.notSeen.join('; ').replace(/[.;]+$/, '')}.` : '';
   const blind = seen.unopened.length ? ` I couldn't open ${seen.unopened.slice(0, 3).join(', ')}.` : '';
-  return { grade: v.grade, grades, fix: v.fix, redo: redo ? `J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
+  return { grade: v.grade, grades, why: v.why, fix: v.fix, redo: redo ? `J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
     note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : `still ${v.grade}: ${v.fix[0]}`,
     line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }

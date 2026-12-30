@@ -181,6 +181,7 @@ async function runStep(pid) {
     return JSON.parse(JSON.stringify(q));
   });
   if (!out) { for (const y of cards) await Promise.resolve(D().cancel(y.id)).catch(() => {}); return false; }
+  if (again && st.tries === require('./redoWord').AFTER + 1) await tell(require('./redoWord').text({ who: who(st.who), what: `${st.what} (${out.name})`, why: v.result, left: [v.fix || 'the same step, a different way'], before: st.fix ? [st.fix] : [] }));
   if (out.status === 'blocked') await tell(`🔑 **${out.name}** is stopped on you. Everything that didn't need you is done. What's left is yours:\n${out.need.what}\nTell me when it's done, or tell me no.`);
   if (out.status === 'done') await tell(`🏁 **${out.name}** is finished.\n${out.end}\n${doneLines(out)}`);
   if (out.status === 'dropped') await tell(`✋ I stopped **${out.name}**.\nWhy: ${out.end}\n${doneLines(out)}`);

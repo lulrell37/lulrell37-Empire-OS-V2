@@ -33,11 +33,15 @@ const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map
   const Module = require('module'), load = Module._load, settings = {};
   Module._load = function (q, p, ...x) { return q === './syncStore' ? { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } } : load.call(this, q, p, ...x); };
   const W = require('../workers'), told = [], issue = [], sent = [], grades = ['B', 'A+'];
-  W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), tell: async (t) => { told.push(t); }, voice: null, onDone: () => null, siteLinks: async () => [], checkJob: async (x) => { const g = grades.shift(); return { grade: g, grades: [...(x.checks || []), g], note: '', line: `I checked it myself: ${g}.`, redo: g === 'B' ? 'It is B. 1) Turn it.' : '' }; },
+  W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), tell: async (t) => { told.push(t); }, voice: null, onDone: () => null, siteLinks: async () => [], checkJob: async (x) => { const g = grades.shift(); return { grade: g, grades: [...(x.checks || []), g], note: '', line: `I checked it myself: ${g}.`, why: 'It is flat', fix: g === 'B' ? ['Turn it'] : [], redo: g === 'B' ? 'It is B. 1) Turn it.' : '' }; },
     gh: async (p, o = {}) => { if (/\/issues$/.test(p)) return { number: 5, html_url: 'u' }; if (/comments/.test(p)) { if (o.method === 'POST') issue.push(o.body); return issue; }
       if (/dispatches/.test(p)) { const c = o.body.client_payload; sent.push(c); issue.push({ body: `<!-- worker-result status=done leg=${c.leg} -->\n**Worker #${c.worker} — done** · branch: pushed \`${c.branch}\`\n\nDONE\nrun ${c.leg}` }); return {}; } return { workflow_runs: [] }; } });
   await W.start({ kind: 'code', title: 'Map', task: 'fix the server map' }); for (let i = 0; i < 300 && !told.length; i++) await new Promise((r2) => setTimeout(r2, 5));
   assert.strictEqual(told.length, 1, 'one message, only after it passed'); assert.match(told[0], /run 2[\s\S]*I checked it myself: A\+\./); assert.strictEqual(sent.length, 2); assert.strictEqual(sent[0].branch, sent[1].branch);
   assert.ok(issue.some((c) => /it was opened and checked, and sent back\. It is B\. 1\) Turn it\./.test(c.body)));
+  // sent back twice and going back again: he hears why and what is left, once, and it still ends as an A+
+  told.length = sent.length = issue.length = 0; grades.push('B', 'B', 'B', 'B', 'A+');
+  await W.start({ kind: 'code', title: 'Door', task: 'fix the server door' }); for (let i = 0; i < 600 && told.length < 2; i++) await new Promise((r2) => setTimeout(r2, 5));
+  assert.strictEqual(told.length, 2, told.join('\n---\n')); assert.match(told[0], /done this over twice[\s\S]*Door[\s\S]*Why:\*\* It is flat\.[\s\S]*- Turn it\./); assert.match(told[1], /A\+/); assert.strictEqual(sent.length, 5);
   console.log('lead check: all passed'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
