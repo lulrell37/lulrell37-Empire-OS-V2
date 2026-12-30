@@ -24,7 +24,7 @@ const { execFile, spawn } = require('child_process');
 const { pipeline } = require('stream/promises');
 const { Readable } = require('stream');
 
-const REPO = 'lulrell37/lulrell37-Empire-OS-V2';
+const own = require('../ownRepo'); // works on a private project too
 const TAG = 'empire-city';
 const ASSET = 'empire-city.tar.gz';
 const LIST = 'empire-city.json';
@@ -54,9 +54,7 @@ function loadMeta() {
 }
 
 async function releaseAsset() {
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'empire-os-server' };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const r = await d().fetch(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`, { headers });
+  const r = await d().fetch(`${own.API}/releases/tags/${TAG}`, { headers: own.headers() });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`release check ${r.status}`);
   const rel = await r.json();
@@ -64,15 +62,15 @@ async function releaseAsset() {
   if (list) {
     const version = String(list.updated_at || list.id);
     if (current && current.version === version) return { version };
-    const l = await d().fetch(list.browser_download_url, { redirect: 'follow' });
+    const lf = own.asset(list), l = await d().fetch(lf.url, { redirect: 'follow', headers: lf.headers });
     if (!l.ok) throw new Error(`the list of the game's pieces: ${l.status}`);
     const m = await l.json();
-    const parts = (m.parts || []).map((x) => { const a = rel.assets.find((y) => y.name === x.name); if (!a) throw new Error(`piece ${x.name} isn't in the release`); return { ...x, url: a.browser_download_url }; });
+    const parts = (m.parts || []).map((x) => { const a = rel.assets.find((y) => y.name === x.name); if (!a) throw new Error(`piece ${x.name} isn't in the release`); return { ...x, ...own.asset(a) }; });
     if (!parts.length) throw new Error('the list of the game\'s pieces is empty');
     return { version, parts, unpacked: Number(m.unpacked) || 0 };
   }
   const a = (rel.assets || []).find((x) => x.name === ASSET);
-  return a ? { url: a.browser_download_url, version: String(a.updated_at || a.id), size: a.size } : null;
+  return a ? { ...own.asset(a), version: String(a.updated_at || a.id), size: a.size } : null;
 }
 
 const safe = (v) => String(v).replace(/[^\w.-]+/g, '_');
@@ -83,7 +81,7 @@ function clear(keep) {
 async function piece(x, file) {
   for (let go = 1; ; go++) {
     try {
-      const r = await d().fetch(x.url, { redirect: 'follow' });
+      const r = await d().fetch(x.url, { redirect: 'follow', headers: x.headers });
       if (!r.ok || !r.body) throw new Error(`download ${r.status}`);
       const h = crypto.createHash('sha256');
       await pipeline(Readable.fromWeb(r.body), async function* (src) { for await (const b of src) { h.update(b); yield b; } }, fs.createWriteStream(file));
@@ -135,7 +133,7 @@ async function download(asset) {
   }
   const tgz = path.join(CACHE(), `${ASSET}.${process.pid}.tmp`);
   const dir = path.join(CACHE(), safe(asset.version));
-  const r = await d().fetch(asset.url, { redirect: 'follow' });
+  const r = await d().fetch(asset.url, { redirect: 'follow', headers: asset.headers });
   if (!r.ok || !r.body) throw new Error(`download ${r.status}`);
   try {
     await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tgz));

@@ -6,7 +6,7 @@ let fetched = 0, down = false;
 P._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), products: async () => [{ id: 1 }],
   gh: async (p) => { if (down) throw new Error('GitHub 502'); if (p.includes('/compare/')) return { files: [{ filename: 'server/site-empire/charity.html' }, { filename: 'server/site-blessed/README.md' }] };
     const all = ['worker/517-remove-marketplace', 'worker/5170-other', 'fix/x'].map((b) => ({ ref: `refs/heads/${b}`, object: { sha: 'abc' } })); const q = p.split('matching-refs/')[1]; return all.filter((r) => r.ref.startsWith('refs/' + q)); },
-  fetch: async (u) => { fetched++; const f = tree[u.split('/abc/')[1]]; return { status: f ? 200 : 404, ok: !!f, arrayBuffer: async () => Buffer.from(f || '') }; } });
+  fetch: async (u) => { fetched++; const f = tree[/api\.github/.test(u) ? u.split('/contents/')[1].split('?')[0] : u.split('/abc/')[1]]; return { status: f ? 200 : 404, ok: !!f, arrayBuffer: async () => Buffer.from(f || '') }; } });
 const app = express(); app.use('/preview', P.router);
 const srv = app.listen(0, async () => { try {
   const B = `http://127.0.0.1:${srv.address().port}/preview`, get = (p, o) => fetch(B + p, { redirect: 'manual', ...o });

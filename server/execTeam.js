@@ -427,16 +427,37 @@ async function meet({ direction = '', all = false } = {}) {
     const whole = [text, m.where, m.started.length ? part('Projects from this meeting:', m.started) : '', pitch ? pitchText(pitch) : '', downs.length ? `WHAT YOU LAID OUT, POINT BY POINT\n\n${downs.map(breakText).join('\n\n')}` : ''].filter(Boolean).join('\n\n');
     await D().note(day, `${day}_${t0}`, `${whole}\n\nWHAT WAS SAID\n${talk()}\n\nWHAT THE TEAM BROUGHT\n${found.map((f) => `${f.who} on "${f.q}":\n${f.a}`).join('\n\n') || 'nothing asked'}${held.length ? `\n\nNOT STARTED\n${held.join('\n')}` : ''}`).catch((e) => console.error(`exec team failed: note: ${e.message}`));
     const now = await load(); // the time may have been changed meanwhile
-    now.meetings.push(m); if (his && !only.length) now.plan = { at: since || t0, text: plan, points }; now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; await save(now);
+    now.meetings.push(m); if (his && !only.length) now.plan = { at: since || t0, text: plan, points }; now.notice = s.notice; if (m.pitch) now.pitched.push(m.pitch.name); now.today = { ...now.today, day, done: true }; delete now.today.his; await save(now);
     for (const id of Object.keys(EXECS)) Promise.resolve().then(() => D().remember(id, `[Executive meeting ${day}] ${text}`)).catch((e) => console.error(`exec team failed: memory: ${e.message}`));
     try { await D().send(text); } catch (e) { throw Object.assign(e, { met: true }); }
     return { met: true, ...m };
   } catch (e) { await publish({ active: false, speaking: null, doing: '' }); throw e; } finally { busy = false; }
 }
 
+// A meeting HE called is that day's meeting, from the moment it starts (owner, 2026-12-30: "If I have them have an executive meeting
+// already, I don't want them to run another one automatically"): one that stopped part-way is told to him, never replaced by an automatic one.
+let hisNow = 0;
+async function hisMeeting(direction) {
+  hisNow++;
+  try {
+    const s = await load(), before = s.today, at = D().now();
+    s.today = { ...(before.day === dayET(at) ? before : {}), day: dayET(at), done: true, his: at }; await save(s);
+    let r = null;
+    try { r = await meet({ direction }); return r; } finally {
+      const n = await load(); if (r && r.skipped) n.today = before; else { n.today = { ...n.today, day: dayET(D().now()), done: true }; delete n.today.his; } // past midnight it is the new day's
+      await save(n);
+    }
+  } finally { hisNow--; }
+}
+
 async function tick(opts = {}) {
-  if (!enabled() || busy) return { skipped: true };
+  if (!enabled() || busy || hisNow) return { skipped: true };
   const now = D().now(), day = dayET(now), at = minET(now), s = await load();
+  if (s.today.his && !hisNow && !busy) { // still marked as sitting, and nobody is: a restart cut it off
+    s.today = { ...s.today, day, done: true }; delete s.today.his; await save(s);
+    await D().tellAra('exec-team', 'The executive meeting you called was cut off when the server restarted. They won\'t start another by themselves today; tell me to have them meet again and they will.');
+    return { cut: true };
+  }
   if (at < s.time || at > s.time + LATE) return { skipped: true };
   const today = s.today.day === day ? s.today : { day, tries: 0 };
   if (today.done || (today.tries || 0) >= MAX_TRIES) return { skipped: true };
@@ -485,7 +506,7 @@ async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
   const mine = String(require('./ownerWords').own(asked) || '').split('[NOT Mr. Burrus')[0].trim(), given = String(arg || '').trim();
   const direction = [given, given || mine.split(/\s+/).length >= 25 ? `His own message: ${mine}` : ''].filter(Boolean).join('\n').slice(0, 8000);
   if (busy) { if (!direction) return 'EXEC_MEET: they are already meeting right now.'; const r = await say(direction); return r.ok ? 'EXEC_MEET: ✓ they were already meeting; his direction is in the room now and all three answer it point by point.' : `EXEC_MEET: they are already meeting, and his direction did not get in: ${r.why}.`; }
-  require('./claudeSource').withLive(false, () => meet({ direction })).then((r) => (r.skipped && /plan yet/.test(r.skipped) ? D().send('The meeting did not start: the team has nothing from you to work on yet. Tell me what you have and where you want to go, or say "look at all my businesses".') : null)).then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
+  require('./claudeSource').withLive(false, () => hisMeeting(direction)).then((r) => (r.skipped && /plan yet/.test(r.skipped) ? D().send('The meeting did not start: the team has nothing from you to work on yet. Tell me what you have and where you want to go, or say "look at all my businesses".') : null)).then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });
   return 'EXEC_MEET: ✓ A.R.A., A.T.L.A.S. and S.E.L.E.N.E. are sitting down now. It takes several minutes; the whole meeting reaches him from A.R.A. in ONE message when it is over, and in the game he can watch it in the Empire Tower office. All three have his points: never also send them to A.T.L.A.S. or S.E.L.E.N.E., and never tell him one member\'s part early. Just say in a line that they are meeting.';
 }
 // She runs the ship (owner, 2026-12-21: "I need ara to act like a coo, she runs the ship"; then: "i dont want to change who she is or how
@@ -516,4 +537,4 @@ async function block(id) {
 const CALLS = /\[(?:EXEC_MEET|COUNCIL_CONVENE)\b/;
 const inMeeting = (id, text, ran) => id !== 'ara' && !!EXECS[id] && enabled() && (CALLS.test(text || '') || [...(ran || [])].some((t) => CALLS.test(t)));
 
-module.exports = { inMeeting, _test: { known }, COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; } };
+module.exports = { inMeeting, _test: { known }, COO, enabled, EXECS, TEAM, tick, meet, tag, TAGS, WHO, TOOL, block, getLive, say, splitAsk, checkPitch, performance, parseTime, load, _setDeps: (x) => { deps = x; live = { active: false, lines: [] }; busy = false; hisNow = 0; } };

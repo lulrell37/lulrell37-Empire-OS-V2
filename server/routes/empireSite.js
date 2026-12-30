@@ -17,7 +17,32 @@ const router = express.Router();
 // Inside server/: boot.js downloads only server/ from GitHub, so the pages must live here.
 const ROOT = path.join(__dirname, '..', 'site-empire');
 const CACHE = () => process.env.EMPIRE_SITE_CACHE || path.join(os.homedir(), '.empire-bin', 'site-media');
-const MEDIA_URL = () => process.env.EMPIRE_SITE_MEDIA_URL || 'https://github.com/lulrell37/lulrell37-Empire-OS-V2/releases/download/empire-site-media';
+const own = require('../ownRepo');
+const MEDIA_TAG = 'empire-site-media';
+const MEDIA_URL = () => process.env.EMPIRE_SITE_MEDIA_URL || `https://github.com/${own.REPO}/releases/download/${MEDIA_TAG}`;
+// Which release file is which, read once an hour (a private project has no plain download address). A list that can't be read, or a file
+// not on it, is tried at the plain address, as before.
+let list = null;
+async function mediaList() {
+  if (list && Date.now() - list.at < 3600e3) return list.files;
+  const files = new Map(), rel = await fetch(`${own.API}/releases/tags/${MEDIA_TAG}`, { headers: own.headers(), signal: AbortSignal.timeout(20e3) });
+  if (!rel.ok) throw new Error(`the list of the site's media: ${rel.status}`);
+  const { id } = await rel.json();
+  for (let p = 1; p <= 20; p++) {
+    const r = await fetch(`${own.API}/releases/${id}/assets?per_page=100&page=${p}`, { headers: own.headers(), signal: AbortSignal.timeout(20e3) });
+    if (!r.ok) throw new Error(`the list of the site's media: ${r.status}`);
+    const a = await r.json(); for (const x of a) files.set(x.name, x);
+    if (a.length < 100) break;
+  }
+  list = { at: Date.now(), files }; return files;
+}
+let listing = null;
+const mediaFiles = () => (listing = listing || mediaList().finally(() => { listing = null; })); // one read however many files are asked for at once
+async function mediaFile(name) {
+  if (process.env.EMPIRE_SITE_MEDIA_URL || !own.token()) return { url: `${MEDIA_URL()}/${name}`, headers: {} };
+  const a = await mediaFiles().then((m) => m.get(name), (e) => { console.error(`empire site failed: ${e.message}`); return null; });
+  return a ? own.asset(a) : { url: `${MEDIA_URL()}/${name}`, headers: {} };
+}
 const SAFE = /^[A-Za-z0-9_-]{1,40}\.(webp|svg|mp4|png|jpg)$/;
 const TYPES = { webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', png: 'image/png', jpg: 'image/jpeg' };
 
@@ -27,7 +52,7 @@ async function ensureMedia(name) {
   if (fs.existsSync(file)) return file;
   if (!fetching.has(name)) {
     fetching.set(name, (async () => {
-      const r = await fetch(`${MEDIA_URL()}/${name}`, { redirect: 'follow' });
+      const from = await mediaFile(name), r = await fetch(from.url, { redirect: 'follow', headers: from.headers });
       if (!r.ok) throw new Error(`media ${name}: ${r.status}`);
       const buf = Buffer.from(await r.arrayBuffer());
       fs.mkdirSync(CACHE(), { recursive: true });

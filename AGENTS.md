@@ -1734,3 +1734,13 @@ From his Drive plan "J.A.R.V.I.S. rebuild plan": numbers 8, 9, 11, 12, 14 and th
 ## A.R.A. only puts on his calendar what he asked for (`server/calendarGate.js`; owner, 2026-12-29)
 
 "I know I've been slacking lately, but I'm back now" got him a 5:30 AM workout for the next day ("why is she putting on that in the first place?… I would have been impressed. But she didn't. She scheduled something"). Every calendar write is read by meaning against his own words and what she last offered; not asked = nothing is written, and she talks back using what is already there. With the check down, only a plain order goes through. She remembers the events she added (her own mistake comes off without asking); one of his is asked about by name. `calendarList` lists 100 events and says when it stopped. Also that day: `[PIN_MESSAGE: this]` pins the reply being written; the reply check reads whole messages (her grocery list was cut before the toothpaste) and counts each part of an order, so what is left is said ("Not done yet: …"); "If I said build it, why are you not building it?" is his order again (`ownerWords.orderAgain`). The app's own chat still writes events directly until an APK. `node server/scripts/test-calendar-gate.js`, `test-pin-tags.js`.
+
+## His GitHub project can be private (`server/ownRepo.js`; owner, 2026-12-30: "Can we make that private?", "Yes, fix those three")
+
+A private project answers 404 to a plain download address. Everything of ours is read through GitHub's API with `GITHUB_TOKEN` (sent to api.github.com only): the game's pieces (`routes/city.js`), the Empire site's media (`routes/empireSite.js`), files of a branch for `/preview/…` (`sitePreview.js`); and `linkCheck.js` asks GitHub before it calls a link to our own project dead. No token = the plain addresses, as before. **Any new code that downloads from our project goes through `ownRepo`.** Ship and redeploy this BEFORE the project is switched to private. Private projects get a limited number of free GitHub Actions minutes; code jobs run on them. `node server/scripts/test-private-repo.js`.
+
+**The game's working files** (3D models, Blender files, unpublished branches) are in his private project `empire-city-models`, release `transfer-1`; its README says how to put them back.
+
+## A meeting he calls is that day's executive meeting (`hisMeeting`, `server/execTeam.js`; owner, 2026-12-30)
+
+"If I have them have an executive meeting already, I don't want them to run another one automatically." It counts from the moment it starts, not only once it finished: one that stops part-way, or that a restart cuts off, is told to him once and no automatic one takes its place that day. The next day has its own. `node server/scripts/test-exec-breakdown.js`.

@@ -28,7 +28,11 @@ async function resolve(ref) {
 }
 async function file(sha, p) {
   const k = `${sha}:${p}`; if (files.has(k)) return files.get(k);
-  const { owner, repo } = D().repo(), r = await D().fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${p}`, { signal: AbortSignal.timeout(20e3) });
+  const { owner, repo } = D().repo(), enc = p.split('/').map(encodeURIComponent).join('/');
+  // Through the API with the server's key: a private project has no plain address for a file.
+  const O = require('./ownRepo'), r = await (O.token()
+    ? D().fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${enc}?ref=${sha}`, { headers: O.headers('application/vnd.github.raw'), signal: AbortSignal.timeout(20e3) })
+    : D().fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${p}`, { signal: AbortSignal.timeout(20e3) }));
   if (r.status === 404) return null; if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${p}`);
   const buf = Buffer.from(await r.arrayBuffer());
   while (files.size && held + buf.length > CACHE_MAX) { const [o, v] = files.entries().next().value; files.delete(o); held -= v.length; }

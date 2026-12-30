@@ -30,6 +30,7 @@ async function probe(u, fetchImpl = fetch) {
   try {
     const r = await fetchImpl(u, { method: 'GET', redirect: 'follow', signal: ac.signal, headers: { 'user-agent': 'Mozilla/5.0 (link check)' } });
     try { r.body && r.body.cancel && r.body.cancel(); } catch { /* ignore */ }
+    if ((r.status === 404 || r.status === 410) && /^https:\/\/github\.com\//.test(u) && await require('./ownRepo').gone(u, fetchImpl) === false) return { dead: false }; // ours, on a private project: it opens for him
     if (r.status === 404 || r.status === 410) return { dead: true, why: `it returns ${r.status} (page not found)` };
     return { dead: false };
   } catch (e) {
