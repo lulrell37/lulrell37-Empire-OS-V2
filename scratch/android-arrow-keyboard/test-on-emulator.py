@@ -481,23 +481,30 @@ def turn(rot):
     if not until(keys, 8): sh('input tap %d %d' % box(0)); until(keys, 8)      # Android dropped the keyboard while it turned
 
 
+def reopen(what):
+    """AI again. An app can start its text box a second time a moment after the turn, which closes a tool: then once more, as anyone would."""
+    press('AI writing tools', 2)
+    if not any(has(w) for w in ('Casual', 'Replace', 'Try again', 'What should')): press('AI writing tools', 2)
+    return has(what)
+
+
 def turned_ai():
     """Turning the phone builds the keyboard anew: what the AI had open is one tap away."""
     show('multi', 'some words', 10); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); n = len(Ai.seen)
-    turn(1); press('AI writing tools'); check('AI, phone turned: the answer is still there, not asked for again', has('Replace') and len(Ai.seen) == n, list(views()))
+    turn(1); ok = reopen('Replace'); check('AI, phone turned: the answer is still there, not asked for again', ok and len(Ai.seen) == n, list(views()))
     if SHOTS: shot('ai-turned')
-    turn(0); press('AI writing tools'); check('AI, turned back: still there', has('Replace'), list(views()))
+    turn(0); check('AI, turned back: still there', reopen('Replace'), list(views()))
     press('Replace'); f = field(); check('AI, phone turned: Replace still works', f['text'] == 'claude: SOME WORDS', f)
     press('AI writing tools'); check('AI: used, the next time starts over', has('Casual') and not has('Replace'), list(views()))
-    press('Write it for me'); burst('ask bo'); turn(1); press('AI writing tools'); check('AI, phone turned: a request half typed waits too', len(Ai.seen) == n and not has('Casual'), list(views()))
+    press('Write it for me'); burst('ask bo'); turn(1); ok = reopen('What should'); check('AI, phone turned: a request half typed waits too', ok and len(Ai.seen) == n, list(views()))
     burst('b'); tap(ENTER, wait=2); until(lambda: has('Insert')); press('Insert'); check('AI, phone turned: and is finished and sent', 'claude: ASK BOB' in field()['text'], field())
-    Ai.mode = 'slow'; press('AI writing tools'); press('Casual'); turn(0); n = len(Ai.seen); press('AI writing tools')
-    check('AI, turned before the answer: says so, sends nothing by itself', has('Try again') and len(Ai.seen) == n, list(views())); Ai.mode = 'ok'; time.sleep(12)
+    Ai.mode = 'slow'; press('AI writing tools'); press('Casual'); turn(0); n = len(Ai.seen); ok = reopen('Try again')
+    check('AI, turned before the answer: says so, sends nothing by itself', ok and len(Ai.seen) == n, list(views())); Ai.mode = 'ok'; time.sleep(12)
     press('Try again', 2); check('AI, turned before the answer: Try again', until(lambda: has('Replace')))
     press('ABC') if has('ABC') else press('AI writing tools'); check('AI: closed by him', 'q' in keys())
-    turn(1); press('AI writing tools'); check('AI: what he closed himself stays closed when the phone turns', has('Casual') and not has('Replace'), list(views())); press('ABC')
-    press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(0); tap('q'); press('AI writing tools')
-    check('AI, phone turned, and he typed on: starts over', has('Casual') and not has('Replace'), list(views())); press('ABC')
+    turn(1); ok = reopen('Casual'); check('AI: what he closed himself stays closed when the phone turns', ok and not has('Replace'), list(views())); press('ABC')
+    press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(0); tap('q'); ok = reopen('Casual')
+    check('AI, phone turned, and he typed on: starts over', ok and not has('Replace'), list(views())); press('ABC')
     show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace'))
     show('multi', 'you', 3); press('AI writing tools'); check('AI: another box, no turn: starts over', has('Casual') and not has('Replace'), list(views())); turn(0)
 

@@ -457,8 +457,15 @@ public class KeyboardTest {
             assertFalse(k.opensAgain(null, 31000));
             assertFalse("long ago", k.opensAgain("chat", 62000));
             k.closed("chat", 31000);
-            assertFalse("closed again, no turn", k.opensAgain("chat", 31500));
+            assertTrue("the app closed it again", k.opensAgain("chat", 31500));
+            assertFalse(k.opensAgain("chat", 95000));
         }
+        Kept w = new Kept(Ai.Job.COMPOSE, null, "ask b", true);
+        w.closed("chat", 1000);
+        w.turned(1000);
+        w = w.with("ask bob");                                      // opened again, typed on, and closed by the app
+        w.closed("chat", 5000);
+        assertTrue(w.typing && w.text.equals("ask bob") && w.opensAgain("chat", 6000));
         Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
         k.turned(1000);                                             // never closed
         assertFalse(k.opensAgain("chat", 1000));

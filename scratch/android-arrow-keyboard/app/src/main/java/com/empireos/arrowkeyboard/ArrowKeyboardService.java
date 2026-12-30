@@ -261,7 +261,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void closeTool() {
         if (tool == null) return;
         if (tool == Tool.AI) {
-            if (box != null) kept = box.length() == 0 ? null : new Kept(Ai.Job.COMPOSE, null, box.getText().toString(), true);
+            if (box != null) kept = box.length() == 0 ? null : (kept != null ? kept : new Kept(Ai.Job.COMPOSE, null, "", true)).with(box.getText().toString());
             if (kept != null) kept.closed(app(), SystemClock.elapsedRealtime());
         }
         tool = null;

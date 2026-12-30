@@ -20,10 +20,17 @@ final class Kept {
 
     Kept(Ai.Job job, AiPanel.Source source, String text, boolean typing) { this.job = job; this.source = source; this.text = text; this.typing = typing; }
 
+    /** What he has typed since it was opened again. */
+    Kept with(String text) {
+        Kept k = new Kept(job, source, text, typing);
+        k.turned = turned;
+        return k;
+    }
+
+    /** By the turn, or by the app: after a turn some start their text box a second time, a moment later. */
     void closed(String app, long now) {
         this.app = app;
         closed = now;
-        turned = false;
     }
 
     void turned(long now) { if (closed >= 0 && now - closed < TOGETHER) turned = true; }

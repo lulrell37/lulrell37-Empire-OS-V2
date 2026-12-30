@@ -70,7 +70,7 @@ final class AiPanel {
 
     /** The phone was turned: back to where he was. A request that was on its way is not sent again without him. */
     void again(Kept w) {
-        if (w.typing) { k.compose(w.text); return; }
+        if (w.typing) { k.keep(w); k.compose(w.text); return; }
         if (w.out == null && w.wrong == null) w.wrong = "the phone was turned before the answer came";
         show(k.keep(w));
     }
