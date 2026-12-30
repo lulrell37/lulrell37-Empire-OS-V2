@@ -4,7 +4,7 @@
   node tools/ai-forward.mjs &                                      (the live AI, for the AI part)
   python3 -I tools/real-apps.py emulator-5554 <screenshot folder>
 """
-import os, runpy, subprocess, sys, tempfile
+import html, os, runpy, subprocess, sys, tempfile
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'test-on-emulator.py')
 sys.argv = [SCRIPT, sys.argv[1], 'none', sys.argv[2]]
@@ -13,7 +13,7 @@ globals().update({k: v for k, v in T.items() if not k.startswith('__')})
 PAGE = tempfile.mkdtemp()
 with open(PAGE + '/index.html', 'w') as f: f.write('''<!doctype html><meta name=viewport content="width=device-width"><textarea id=t style="width:95%;height:200px;font-size:20px" aria-label=note autofocus></textarea><p id=p>empty</p><script>t.oninput=()=>p.textContent='TEXT='+t.value+'|';</script>''')
 def tools_in(name, read):
-    t=lambda: read(ui())
+    t=lambda: html.unescape(read(ui()))
     press('Emoji',2); press('Emoji 😀'); press('Emoji'); time.sleep(.5); check(name+': emoji', '😀' in t(), t())
     burst('hey'); tap(LEFT,LEFT,LEFT); tap(ABC); burst('ok '); time.sleep(.5); check(name+': arrows then typing', 'ok hey' in t(), t()); shot(name+'-typed')
     tap(SYM); hold(RIGHT,1500); tap(ABC)
@@ -36,7 +36,7 @@ try:
     sh('am start -a android.intent.action.SENDTO -d sms:5551234'); time.sleep(8); shot('messages-open')
     for b in ('^(Got it|OK|Use Messages without an account|Skip|No thanks|Not now)$',)*3: click(b,3)
     if not keys():
-        p=find('(Text message|SMS|Message)'); print(p); p and sh('input tap %d %d'%p); time.sleep(3)
+        p=find('^(Text message|SMS message|Message)'); print(p); p and sh('input tap %d %d'%p); time.sleep(3)
     shot('messages'); check('Messages: keyboard shows', bool(keys()))
     def m(x):
         n=[n for n in re.findall(r'<node [^>]*>',x) if 'EditText' in n and 'messaging' in n]
