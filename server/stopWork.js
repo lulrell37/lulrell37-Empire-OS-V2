@@ -52,7 +52,7 @@ async function pauseAll(list, show, lead) {
   const kept = new Set([...(p.saving || []), ...(p.left || [])].map((w) => `w${w.id}`)), done = [], still = [];
   for (const i of list.filter((x) => !kept.has(x.id))) { let ok = false; try { ok = await (deps && deps.stop ? deps.stop(i) : stopOne(i)); } catch (e) { console.error(`stop jobs failed: ${i.title}: ${e.message}`); } (ok ? done : still).push(i); }
   const names = (l) => l.map((w) => `"${w.title}"`).join(', ');
-  return `STOP_JOBS: ✓ PAUSED. Nothing starts until he says "keep going": not the team's projects, not the jobs, not automatic fixes.${done.length ? ` Stopped: ${done.map(show).join('; ')}.` : ' Nothing was running.'}${(p.saving || []).length ? ` Saving their work, then they wait: ${names(p.saving)}.` : ''}${(p.left || []).length ? ` Can't be saved halfway, so it finishes and then nothing follows: ${names(p.left)}.` : ''}${still.length ? ` Already ending: ${still.map(show).join('; ')}.` : ''} Briefs, reminders and trading were not touched.`;
+  return `STOP_JOBS: ✓ PAUSED. Nothing starts until he says "keep going": not the team's projects, not the jobs. His build hold is separate and was not changed.${done.length ? ` Stopped: ${done.map(show).join('; ')}.` : ' Nothing was running.'}${(p.saving || []).length ? ` Saving their work, then they wait: ${names(p.saving)}.` : ''}${(p.left || []).length ? ` Can't be saved halfway, so it finishes and then nothing follows: ${names(p.left)}.` : ''}${still.length ? ` Already ending: ${still.map(show).join('; ')}.` : ''} Briefs, reminders and trading were not touched.`;
 }
 
 async function tag(name, arg, { asked = '', persona = 'ara', exclude = null, context = '' } = {}) {

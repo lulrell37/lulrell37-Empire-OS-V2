@@ -290,8 +290,7 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
   }
   if (name === 'WORK_GO') {
     if (!all) { const jobs = await jobsNow(), on = await change((st) => { st.onlyTold = false; st.only = st.items.filter((i) => i.status === 'working' && (jobs[i.jobs[i.jobs.length - 1]] || {}).status === 'running').map((i) => i.n); return st.only; }); await D().W.workOnly(on, { pause: false }); return 'WORK_GO: ✓ nothing new starts until he says keep going. What is running finishes.'; }
-    const auto = await change((st) => { const a = !!st.autoOff; delete st.autoOff; st.only = null; st.onlyTold = false; return a; });
-    if (auto) await (D().sw || require('./switches')).set(['auto_builds'], true); // the pause turned these off, so keep going turns them back on
+    await change((st) => { st.only = null; st.onlyTold = false; });
     (D().projects || (() => setImmediate(() => require('./execProjects').tick().catch((e) => console.error(`exec team failed: ${e.message}`)))))(); // the team's projects go on now, not at the next ten minutes
     await D().W.workOnly(null);
     const r = await work();
@@ -314,10 +313,9 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
 // "Pause" (owner, 2026-12-30: "i just want her to pause when i say pause"; the executive team's project had started again minutes after). One pause for
 // every kind of work: his list, the jobs, and the team's projects (execProjects.js asks `stopped`), until he says keep going.
 async function stopped() { return !!(await read()).only; }
+// A build hold (the auto_builds switch) is separate (owner, same day: "build holds are seperate"): neither pause nor keep going ever touches it.
 async function pause() {
-  const sw = D().sw || require('./switches'), autoOff = await sw.isOn('auto_builds');
-  await change((st) => { st.only = []; st.onlyTold = false; st.autoOff = st.autoOff || autoOff; });
-  if (autoOff) await sw.set(['auto_builds'], false);
+  await change((st) => { st.only = []; st.onlyTold = false; });
   return D().W.workOnly([]);
 }
 const close = (n, status, note) => change((st) => { const i = st.items.find((x) => x.n === n); if (i) Object.assign(i, { status, note, closedAt: D().now() }); });

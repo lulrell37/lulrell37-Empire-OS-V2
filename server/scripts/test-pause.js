@@ -16,7 +16,7 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); 
   let r = await S.tag('STOP_JOBS', 'pause everything', { asked: 'pause all work', persona: 'ara' });
   ok(/✓ PAUSED/.test(r) && /keep going/.test(r) && /team's projects/.test(r), 'she is told the truth: paused, projects too');
   ok(stopped.join() === 'j1' && Array.isArray(savedBefore), 'what is running stops, and the pause was saved first');
-  ok(await L.stopped() && Array.isArray(only) && !only.length && set.switch_auto_builds === 'off', 'jobs and automatic fixes wait too');
+  ok(await L.stopped() && Array.isArray(only) && !only.length && !('switch_auto_builds' in set), 'jobs wait too, and his build hold is not touched');
   // the team's projects, through the real gate
   set.exec_projects = JSON.stringify({ seq: 1, list: [{ id: 1, name: 'x', goal: 'g', why: 'w', status: 'active', notes: [], steps: [{ who: 'sage', what: 'y', status: 'todo', tries: 0 }] }], day: {} });
   r = await P.tick(); ok(r.skipped && r.off && JSON.parse(set.exec_projects).list[0].steps[0].status === 'todo', 'the ten-minute check starts nothing while paused');
@@ -28,8 +28,8 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); 
   P._setDeps(null);
   list = [{ id: 'j9', board: 'atlas', title: 'Late one', step: 'x', mins: 1 }]; stopped.length = 0;
   await S.tag('STOP_JOBS', 'everything', { asked: 'why are things running i said nothing runs', persona: 'ara' }); ok(/ALREADY PAUSED: yes/.test(seen) && stopped.join() === 'j9', 'he asks why something still runs: it stops');
-  r = await L.tag('WORK_GO', '', { asked: 'keep going', persona: 'ara' }); ok(/back on everything/.test(r) && !(await L.stopped()) && projects === 1 && set.switch_auto_builds === 'on', 'keep going: everything is back, the automatic fixes too');
-  await SW.set(['auto_builds'], false); await S.tag('STOP_JOBS', 'pause', { asked: 'pause', persona: 'ara' }); await L.tag('WORK_GO', '', { asked: 'keep going', persona: 'ara' }); ok(set.switch_auto_builds === 'off', 'automatic fixes he had turned off himself stay off');
+  r = await L.tag('WORK_GO', '', { asked: 'keep going', persona: 'ara' }); ok(/back on everything/.test(r) && !(await L.stopped()) && projects === 1 && !('switch_auto_builds' in set), 'keep going: the work is back, and his build hold is not touched');
+  await SW.set(['auto_builds'], false); await S.tag('STOP_JOBS', 'pause', { asked: 'pause', persona: 'ara' }); await L.tag('WORK_GO', '', { asked: 'keep going', persona: 'ara' }); ok(set.switch_auto_builds === 'off', 'a build hold he set stays on through a pause and a keep going');
   down = true; J._clear && J._clear(); for (const t of ['Pause', 'pause everything', 'A.R.A., pause all work.', 'please pause it all']) { r = await S.tag('STOP_JOBS', 'pause', { asked: t, persona: 'ara' }); if (t !== 'please pause it all') ok(/✓ PAUSED/.test(r), `the check is down: "${t}" still pauses`); await L.tag('WORK_GO', '', { asked: 'keep going' }); }
   for (const t of ['pause the clip scan', 'should I pause everything while I travel, or keep some of it going?']) { r = await S.tag('STOP_JOBS', 'x', { asked: t, persona: 'ara' }); ok(!/PAUSED/.test(r) && !(await L.stopped()), `the check is down: "${t}" is not a pause`); } down = false; J._clear && J._clear();
   picks = '{"stop":["j9"],"pause":false}'; r = await S.tag('STOP_JOBS', 'pause', { asked: 'pause', persona: 'ara' }); ok(/✓ PAUSED/.test(r), 'a bare "pause" pauses everything even when the check picks one job'); await L.tag('WORK_GO', '', { asked: 'keep going' }); J._clear && J._clear();
