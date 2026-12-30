@@ -466,6 +466,11 @@ export class Sim {
     const p = Math.max(0, Math.round(c[a] || 0)), out = -amount, fromP = Math.min(p, out), rest = out - fromP, fromB = Math.min(Math.max(0, Math.round(b[a] || 0)), rest);
     c[a] = Math.round((c[a] || 0) - fromP - (rest - fromB)); if (fromB) b[a] = Math.round(b[a] - fromB); }
   spend(who, amount) { if (this.cash(who) < amount) return false; this.pay(who, -amount); return true; }
+  // he gives whoever he is playing money by typing it in (owner, 2026-12-30: "i need to be able to give my charceter moeny"): the numbers become exactly these. Never for a visitor
+  setPurse(pocket, bank, who = this.me) { if (this.guest) return { ok: false, text: '' };
+    const n = (v) => { const t = String(v == null ? '' : v).replace(/[$,\s]/g, ''); return /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : NaN; }, p = n(pocket), b = n(bank);
+    if (!(p <= 1e12 && b <= 1e12)) return { ok: false, text: 'Enter numbers.' };
+    const a = this.acct(who); this.s.cash[a] = p; this.s.bank[a] = b; this.save(); return { ok: true, text: `💵 ${this.name(who)} has $${(p + b).toLocaleString()} now.` }; }
   // between the two: 'in' = pocket to bank, 'out' = bank to pocket
   moveMoney(dir, amount, who = this.me) { const a = this.acct(who), have = Math.max(0, dir === 'in' ? this.pocket(who) : this.bank(who)), n = amount === 'all' ? have : Math.round(Number(amount) || 0);
     if (n <= 0) return { ok: false, text: have ? 'Enter an amount.' : dir === 'in' ? 'Your pocket is empty.' : 'Nothing in the bank.' }; if (n > have) return { ok: false, text: `You have $${have.toLocaleString()} ${dir === 'in' ? 'on you' : 'in the bank'}.` };

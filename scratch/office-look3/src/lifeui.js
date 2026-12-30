@@ -735,11 +735,14 @@ export class LifeUI {
   app_money(scr) {
     const s = this.bank && this.bank(); if (!s) { scr.innerHTML = this.head('Money') + '<div class="note">One moment.</div>'; this.wire(scr); return; }
     const log = s.s.log.filter((l) => /\$/.test(l.text) && (!l.who || l.who === s.me)).slice(-30).reverse();
-    scr.innerHTML = this.head('Money') + `<div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>👛 Pocket</span><b>${money(s.pocket())}</b></div><div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>🏦 Bank</span><b>${money(s.bank())}</b></div>
+    const nums = s.guest ? `<div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>👛 Pocket</span><b>${money(s.pocket())}</b></div><div class="li" style="display:flex;justify-content:space-between;font-size:17px"><span>🏦 Bank</span><b>${money(s.bank())}</b></div>`
+      : `<div class="note"><b>${esc(s.name(s.me))}</b>'s money. Type any amount and press Save.</div><div class="fld">👛 Pocket<input id="mP" inputmode="decimal" value="${s.pocket()}"></div><div class="fld">🏦 Bank<input id="mB" inputmode="decimal" value="${s.bank()}"></div><button id="mS">Save</button>`;
+    scr.innerHTML = this.head('Money') + nums + `
       <div class="note">Shops take your pocket cash first, then your bank card. Wages go to the bank.</div><div class="fld">Amount<input id="mA" inputmode="decimal" placeholder="100"></div>
       <div style="display:flex;gap:8px"><button id="mI" style="flex:1">Put in the bank</button><button id="mO" style="flex:1">Take out</button></div>
       <h4 style="margin:14px 0 4px;font-size:13px">Lately</h4>` + (log.map((l) => `<div class="li">${esc(l.text)}<small>${ago(l.t)}</small></div>`).join('') || '<div class="note">Nothing yet.</div>');
     this.wire(scr); const go = (d) => { const r = s.moveMoney(d, String(scr.querySelector('#mA').value).replace(/[$,]/g, '')); this.toast(r.text); if (r.ok) this.show('money'); };
+    const sv = scr.querySelector('#mS'); if (sv) sv.onclick = () => { const r = s.setPurse(scr.querySelector('#mP').value, scr.querySelector('#mB').value); this.toast(r.text); if (r.ok) this.show('money'); };
     scr.querySelector('#mI').onclick = () => go('in'); scr.querySelector('#mO').onclick = () => go('out');
   }
 
