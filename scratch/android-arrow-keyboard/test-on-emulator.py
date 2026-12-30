@@ -45,8 +45,8 @@ def ui():
 def find(text, x=None):
     """Center of the first thing on screen whose text matches."""
     for n in re.findall(r'<node [^>]*>', x or ui()):
-        t = re.search(r' text="([^"]*)"', n).group(1)
-        if re.search(text, t):
+        t = re.search(r' text="([^"]*)"', n)
+        if t and re.search(text, t.group(1)):
             b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
             return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 
@@ -519,14 +519,15 @@ def webvalues():
 def connect(key):
     """Types the server and key in on the app's own screen."""
     sh('am force-stop com.empireos.arrowtest; am start -n %s/.SetupActivity --ez ai true' % PKG); front('SetupActivity')
-    until(lambda: 'Connect' in ui() and len(re.findall('class="android.widget.EditText"', ui())) == 3)
-    def field_at(i):
-        n = [n for n in re.findall(r'<node [^>]*>', ui()) if 'class="android.widget.EditText"' in n][i]
-        b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
-        return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    sh('input tap %d %d' % field_at(-2)); time.sleep(1)
+    def boxes(): return [n for n in re.findall(r'<node [^>]*>', ui()) if 'class="android.widget.EditText"' in n]
+    def into(i):                                     # with the keyboard away first: it covers the lower boxes, and a tap there would be a key
+        if 'mInputShown=true' in sh('dumpsys input_method'): sh('input keyevent BACK'); time.sleep(1)
+        until(lambda: len(boxes()) == 3); time.sleep(.5)
+        b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', boxes()[i]).groups()))
+        sh('input tap %d %d' % ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)); time.sleep(1)
+    into(1)
     sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 70) + '; input text http://127.0.0.1:8099')
-    sh('input tap %d %d' % field_at(-1)); time.sleep(1); sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 20) + '; input text ' + key); time.sleep(1)
+    into(2); sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 20) + '; input text ' + key); time.sleep(1)
     hidden = key not in ui()
     sh('input keyevent BACK'); time.sleep(1)
     for turn in (1, 0): sh('settings put system user_rotation %d' % turn); time.sleep(2)       # what he pasted stays when the phone turns
