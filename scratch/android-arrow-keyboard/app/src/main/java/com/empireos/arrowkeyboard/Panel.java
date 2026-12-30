@@ -227,13 +227,16 @@ final class Panel {
         return with(Ui.scroll(c, grid), any ? bottom(k, c, Ui.margin(Ui.grow(clear, false), 2)) : bottom(k, c));
     }
 
-    private static final android.util.LruCache<String, android.graphics.Bitmap> THUMBS = new android.util.LruCache<>(Clips.MOST);
+    private static final android.util.LruCache<String, android.graphics.Bitmap> THUMBS = new android.util.LruCache<>(24 << 20) {
+        @Override protected int sizeOf(String file, android.graphics.Bitmap b) { return b.getByteCount(); }
+    };
+    private static final java.util.concurrent.Executor READER = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     /** Read off to the side, once: forty camera pictures would freeze the keyboard. */
     private static void thumb(android.widget.ImageView v, String file) {
         android.graphics.Bitmap b = THUMBS.get(file);
         if (b != null) { v.setImageBitmap(b); return; }
-        new Thread(() -> {
+        READER.execute(() -> {
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             android.graphics.BitmapFactory.decodeFile(file, o);
@@ -243,7 +246,7 @@ final class Panel {
             if (got == null) return;
             THUMBS.put(file, got);
             v.post(() -> v.setImageBitmap(got));
-        }, "thumb").start();
+        });
     }
 
     private static View clip(ArrowKeyboardService k, Context c, Clips clips, Clips.Clip x, int n) {

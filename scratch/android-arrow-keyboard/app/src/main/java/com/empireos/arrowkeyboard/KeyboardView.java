@@ -218,7 +218,8 @@ final class KeyboardView extends View {
     private void click(Key k) {
         AudioManager a = getContext().getSystemService(AudioManager.class);
         if (a != null) a.playSoundEffect(k.code == Key.DELETE ? AudioManager.FX_KEYPRESS_DELETE : k.code == Key.ENTER
-                ? AudioManager.FX_KEYPRESS_RETURN : k.text.equals(" ") ? AudioManager.FX_KEYPRESS_SPACEBAR : AudioManager.FX_KEYPRESS_STANDARD);
+                ? AudioManager.FX_KEYPRESS_RETURN : k.text.equals(" ") ? AudioManager.FX_KEYPRESS_SPACEBAR : AudioManager.FX_KEYPRESS_STANDARD,
+                0.5f);          // with a loudness it plays by this keyboard's own switch, not the phone's "touch sounds" one
     }
 
     private void move(Touch t, float x, float y) {

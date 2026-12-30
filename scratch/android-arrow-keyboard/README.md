@@ -11,12 +11,12 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 | --- | --- | --- |
 | ✦ AI (`AiPanel`, `Ai`) | Spelling and grammar, writing styles, shorter / longer / summarize, Write it for me. Works on the selection or the whole box; shows the result, changes nothing until Replace | His Empire OS server: `/ai/anthropic/v1/messages` (Haiku, his Claude subscription), then `/ai/xai` (Grok) when that is down. No server change. Needs the server key once (setup screen) |
 | Emoji (`EmojiPanel`, `Emojis`) | Every emoji the phone can draw, last used, search, hold for skin tones | On the phone (`assets/emoji.txt`, made by `tools/make-emoji.py`) |
-| Translate (`TranslateBar`, `Translate`) | Type in the bar, the text box fills with the other language live; Enter ends a piece | On the phone, Google ML Kit; each language is one ~30 MB download he taps for |
+| Translate (`TranslateBar`, `Translate`) | Type or paste in the bar, the text box fills with the other language live; Enter ends a piece, then Backspace and the arrows work on the text box | On the phone, Google ML Kit; each language is one ~30 MB download he taps for |
 | Clipboard (`Clips`) | Last 40 copied texts and pictures, pin, delete, clear. Clips marked secret are never kept | On the phone, private storage |
 | Style | Standard, floating (drag bar, stays where he puts it), split | |
 | Handwriting (`WritePanel`, `Handwriting`) | A sheet to write on with pen or finger. `PenWriting`: the pen also writes straight on a text box, where the phone hands the pen to the keyboard (tested on stock Android 14 and 16; not on a Galaxy, which has its own S Pen to text) | On the phone, Google ML Kit; one ~20 MB download |
 | Saved logins (`Logins`) | Logins from the phone's password app (Samsung Pass on a Galaxy) show in the row by themselves on Android 11 and up, if that app offers them to keyboards (tested with a stand-in, not with Samsung Pass itself; otherwise Android shows them at the box); the panel fills the box, opens Samsung Pass, opens the page to choose the password app | Android's autofill |
-| Settings (`Panel.settings`) | Vibrate, sound, letter bubble, capitals, clipboard, height, style, languages, AI | |
+| Settings (`Panel.settings`) | Vibrate (needs the phone's own touch vibration on), sound, letter bubble, capitals, clipboard, height, style, handwriting language, AI. Translate's languages are picked in its own bar | |
 
 - The keyboard never sees a saved login: Android draws it and fills it in. Samsung lets only its own keyboard list Samsung Pass
   entries inside itself, so that list can't be copied here.

@@ -17,6 +17,28 @@ public class KeyboardTest {
     private static List<Key> page(int p) { return Layouts.build(p, Layouts.PLAIN, 1080, 650, 10, 0); }
     private static List<Key> split(int p) { return Layouts.build(p, Layouts.PLAIN, 1080, 650, 10, 216); }
 
+    /** Handwriting: Enter waits for the word, and never sends a message a word is missing from. */
+    @Test public void enterAfterAWrittenWord() {
+        StringBuilder out = new StringBuilder();
+        After a = new After();
+        a.run(() -> { }, () -> out.append("1"));                    // nothing on the sheet: at once
+        assertEquals("1", out.toString());
+        a.run(a::begin, () -> out.append("2"));
+        assertEquals("not before the word", "1", out.toString());
+        a.end(true);
+        assertEquals("12", out.toString());
+        a.run(a::begin, () -> out.append("x"));
+        a.end(false);                                               // couldn't be read
+        a.run(() -> { a.begin(); a.end(false); }, () -> out.append("x"));       // the reader failed at once
+        a.begin();
+        a.run(a::begin, () -> out.append("x"));                     // two words, the first one missing
+        a.end(false);
+        a.end(true);
+        assertEquals("12", out.toString());
+        a.run(() -> { }, () -> out.append("3"));                    // he saw that, and taps it again
+        assertEquals("123", out.toString());
+    }
+
     /** He wants them behind the numbers key, not on top and not with the letters. */
     @Test public void arrowsAreOnTheNumberScreensOnlyRightOverTheSpaceBar() {
         int[] arrows = {Key.LEFT, Key.UP, Key.DOWN, Key.RIGHT};

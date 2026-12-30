@@ -415,6 +415,18 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         return old.substring(0, a) + next + old.substring(b);
     }
 
+    /** What he copied last, when it is words; null with the reason said. */
+    String copied() {
+        if (Prefs.locked(this)) { say("Unlock the phone first."); return null; }
+        String s = "";
+        try {
+            ClipData d = getSystemService(ClipboardManager.class).getPrimaryClip();
+            if (d != null && d.getItemCount() > 0 && d.getItemAt(0).getText() != null) s = d.getItemAt(0).getText().toString().trim();
+        } catch (RuntimeException e) { /* the phone won't say what is on it */ }
+        if (s.isEmpty()) { say("No copied words to paste."); return null; }
+        return s;
+    }
+
     void copy(String s) {
         ClipboardManager m = getSystemService(ClipboardManager.class);
         if (m != null) m.setPrimaryClip(ClipData.newPlainText("text", s));
@@ -485,16 +497,22 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         updateCaps();
     }
 
+    /** Backspace and the arrows of this press go to his own text box, though the translate bar is open. */
+    private boolean past;
+
     @Override public void onKey(int code, boolean again) {
         // The app hangs: a held key would pile up presses that all land, unseen, when it wakes up.
         if (again && frozen()) return;
+        // Decided when the key goes down: held to empty the bar, Backspace stops there and never runs on into his text box.
+        if (!again) past = translate != null && translate.idle();
+        boolean box = this.box != null && !past;
         switch (code) {
-            case Key.LEFT: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_LEFT); else arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
-            case Key.UP: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_UP); else arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
-            case Key.RIGHT: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_RIGHT); else arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
-            case Key.DOWN: if (box != null) box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
+            case Key.LEFT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_LEFT); else arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
+            case Key.UP: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_UP); else arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
+            case Key.RIGHT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_RIGHT); else arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
+            case Key.DOWN: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
-                if (box != null) box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
+                if (box) this.box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;

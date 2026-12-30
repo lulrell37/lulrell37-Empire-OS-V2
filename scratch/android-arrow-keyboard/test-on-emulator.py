@@ -488,7 +488,9 @@ def connect(key):
     sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 70) + '; input text http://127.0.0.1:8099')
     sh('input tap %d %d' % field_at(-1)); time.sleep(1); sh('input keyevent MOVE_END; input keyevent ' + ' '.join(['DEL'] * 20) + '; input text ' + key); time.sleep(1)
     hidden = key not in ui()
-    sh('input keyevent BACK'); time.sleep(1); click('^Connect'); time.sleep(3)
+    sh('input keyevent BACK'); time.sleep(1)
+    for turn in (1, 0): sh('settings put system user_rotation %d' % turn); time.sleep(2)       # what he pasted stays when the phone turns
+    click('^Connect'); time.sleep(3)
     return hidden
 
 
@@ -555,6 +557,7 @@ def tools():
     check('floating: a smaller keyboard', a[2] - a[0] < (full[2] - full[0]) * .9, (full, a))
     tap('x'); f = field(); check('floating: types', f['text'] == 'hellox there', f)
     tap(LEFT); cursor('floating: Left', 5)
+    x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 500' % (x, y, 5, y + 1900)); time.sleep(1.2); a = card()      # an earlier run may have left it on top
     x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 700' % (x, y, x + 200, y - 700)); time.sleep(1.2); b = card()
     check('floating: drags to another place', b[1] < a[1] - 300 and b[2] <= full[2] and b[2] - b[0] == a[2] - a[0], (a, b))
     if SHOTS: shot('floating')
@@ -583,6 +586,12 @@ def tools():
     h = card(); press('Keyboard height: Standard'); t = card(); check('settings: a taller keyboard', t[3] - t[1] > h[3] - h[1] + 50, (h, t))
     press('Keyboard height: Tall'); press('Keyboard height: Low'); check('settings: and back', card() == h)
     press('ABC'); check('settings: ABC goes back to the keys', 'q' in keys())
+    if sdk >= 34:                                        # older ones keep no record of short sounds
+        clicks = lambda: re.findall(r'start: \{ \[ ok : (\d+)', sh("dumpsys media.metrics | grep '^audio.track:'"))
+        sh('settings put system sound_effects_enabled 0'); was = clicks(); tap('a'); time.sleep(1); check('settings: sound off, no click', clicks() == was, clicks())
+        press('Settings'); press('Sound on tap: Off'); press('ABC'); was = clicks(); tap('a'); time.sleep(1)
+        check('settings: sound on clicks, also with the phone\'s own touch sounds off', clicks() != was, clicks())
+        press('Settings'); press('Sound on tap: On'); press('ABC'); sh('settings put system sound_effects_enabled 1')
 
     # ---- saved logins ----
     sh('settings put secure autofill_service com.empireos.arrowtest/.LoginService'); time.sleep(1)
@@ -672,6 +681,19 @@ def tools():
     x, y = box(0); sh('input tap %d %d' % (x - 340, y)); time.sleep(1.5); burst('dog'); time.sleep(2.5); f = field()
     check('translate: cursor moved: the finished piece is left alone', t.split(' ')[-1] in f['text'] and 'perro' in f['text'].lower(), f)
     press('Close translate'); tap('q'); f = field(); check('translate: closed, keys type as always', 'q' in f['text'] and 'perro' in f['text'].lower(), f)
+    show('multi', 'keep', 4); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2.5); tap(ENTER); time.sleep(.5); tap(DEL, DEL); f = field()
+    check('translate: piece finished, Backspace works on his own box', f['text'].lower() == 'keep per', f)
+    tap(LEFT, LEFT); cursor('translate: and so do the arrows', 6); tap(ABC); hold(DEL, 900); f = field()
+    check('translate: and a held Backspace', len(f['text']) < 7 and f['text'].endswith('er'), f)
+    show('multi', 'keep this', 9); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2); hold(DEL, 3000); time.sleep(1); f = field()
+    check('translate: Backspace held to empty the bar stops there', f['text'].strip() == 'keep this' and has('Type here'), f)
+    press('Close translate')
+    show('multi', '', 0, more="--es copy 'good morning'"); time.sleep(1); press('Translate', 2); until(lambda: has('Type here')); press('Paste to translate', 3); f = field()
+    if SHOTS: shot('translate-paste')
+    check('translate: words copied elsewhere can be pasted in', f['text'].lower().replace('¡', '').startswith('buen'), f)
+    press('Close translate'); show('multi', '', 0, more='--ez copypicture true'); time.sleep(1); press('Translate', 2); until(lambda: has('Type here')); press('Paste to translate', 1.5); f = field()
+    check('translate: a copied picture is nothing to paste, and it says so', f['text'] == '' and has('Message'), (f, list(views())))
+    press('Close translate')
     show('send'); press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2.5); tap(ENTER, ENTER); f = field()
     check('translate: a second Enter is the app\'s own Send', f['sent'] == 1 and f['text'].lower().startswith('perr'), f)
     show('send'); press('Translate', 2); until(lambda: has('Type here')); at = plan(['c', 'a', 't', ENTER, ENTER]); sh('; '.join('input tap %d %d' % p for p in at)); time.sleep(3)

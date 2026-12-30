@@ -18,12 +18,11 @@ final class WritePanel {
     private Handwriting.Sheet sheet;
     /** What this panel typed last and is still right before the cursor: what another reading takes the place of. */
     private String last = "";
-    private int reading, opened;
+    private int opened;
     /** Where his cursor was when he began this word. */
     private ArrowKeyboardService.Mark at;
     private boolean closed;
-    /** Space or Enter tapped while a word was still being read: it goes in after the word, not before it. */
-    private Runnable next;
+    private final After after = new After();
 
     WritePanel(ArrowKeyboardService k, Context c, Prefs prefs, Handwriting ink) { this.k = k; this.c = c; this.prefs = prefs; this.ink = ink; }
 
@@ -66,8 +65,10 @@ final class WritePanel {
 
     private LinearLayout bottom() {
         TextView space = Ui.button(c, "Space", false, v -> after(() -> k.onText(" ")));
-        TextView lang = Ui.button(c, language().split("-")[0].toUpperCase(java.util.Locale.ROOT), false, v ->
-                k.board().setPanel(Panel.with(Panel.languages(k, c, Handwriting.languages(), language(), code -> { prefs.set(Prefs.WRITE, code); open(); }), Panel.bottom(k, c))));
+        TextView lang = Ui.button(c, language().split("-")[0].toUpperCase(java.util.Locale.ROOT), false, v -> {
+            read();                                                 // what he just wrote is still in the old one
+            k.board().setPanel(Panel.with(Panel.languages(k, c, Handwriting.languages(), language(), code -> { prefs.set(Prefs.WRITE, code); open(); }), Panel.bottom(k, c)));
+        });
         lang.setContentDescription("Handwriting language");
         View enter = Ui.size(Ui.icon(c, R.drawable.ic_enter, "Enter", v -> after(() -> k.onKey(Key.ENTER, false))), 48, -1);
         return Panel.bottom(k, c, Ui.margin(Ui.size(lang, 56, 36), 3), Ui.margin(Ui.grow(space, false), 3), enter);
@@ -77,10 +78,7 @@ final class WritePanel {
     private void done() { last = ""; if (choices != null) choices.removeAllViews(); }
 
     private void after(Runnable r) {
-        read();
-        if (reading > 0) { next = r; return; }
-        done();
-        r.run();
+        after.run(this::read, () -> { done(); r.run(); });
     }
 
     /** Backspace: rubs out what is on the sheet and not typed yet, if anything. True when that was it. */
@@ -101,26 +99,21 @@ final class WritePanel {
         if (sheet == null || sheet.empty()) return;
         int w = sheet.getWidth(), h = sheet.getHeight();
         ArrowKeyboardService.Mark at = this.at;
-        reading++;
+        after.begin();
         ink.read(language(), sheet.take(), w, h, k.before(20), all -> {
-            reading--;
             if (!k.still(at)) {                                     // another text box by now
-                next = null;
                 if (!closed) hint("You moved to another box. Write it again");
+                after.end(false);
                 return;
             }
-            if (all.isEmpty() && !closed) hint("Couldn't read that. Try again");
-            else if (!all.isEmpty()) {
+            if (all.isEmpty()) {
+                if (!closed) hint("Couldn't read that. Try again");
+            } else {
                 last = Handwriting.joined(k.before(20), all.get(0));
                 k.put(last);
                 offer(all);
             }
-            if (next != null && reading == 0) {
-                Runnable r = next;
-                next = null;
-                done();
-                r.run();
-            }
+            after.end(!all.isEmpty());
         });
     }
 

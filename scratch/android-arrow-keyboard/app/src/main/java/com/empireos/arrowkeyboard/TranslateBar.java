@@ -25,6 +25,7 @@ final class TranslateBar {
     private String put = "";
     /** What stood before it. */
     private String before = "";
+    private static final int MOST = 5000;
     private int turn, opened;
     /** The bar holds something newer than his text box. */
     private boolean waiting;
@@ -97,7 +98,18 @@ final class TranslateBar {
 
     private void ready() {
         box = new Box(c, "Type here to translate", s -> { waiting = true; later.removeCallbacks(go); later.postDelayed(go, 250); });
-        k.box(box, Ui.margin(Ui.grow(box, false), 2));
+        k.box(box, Ui.row(c, Ui.margin(Ui.grow(box, false), 2), Ui.size(Ui.icon(c, R.drawable.ic_paste, "Paste to translate", v -> paste()), 48, -1)));
+    }
+
+    /** Words he copied somewhere else, a message he can't read for one. */
+    private void paste() {
+        String s = k.copied();
+        if (s == null || box == null) return;
+        if (s.length() > MOST) {
+            s = s.substring(0, Character.isHighSurrogate(s.charAt(MOST - 1)) ? MOST - 1 : MOST);
+            k.say("That is long: only the first " + MOST + " letters went in.");
+        }
+        box.type(s);
     }
 
     private void translate() {
@@ -128,6 +140,9 @@ final class TranslateBar {
         finish();
         return true;
     }
+
+    /** Nothing in the bar and nothing on its way out of it: Backspace and the arrows are for his own text box. */
+    boolean idle() { return box != null && box.length() == 0 && put.isEmpty() && !waiting && last.isEmpty(); }
 
     /** His text box's own Enter waits for words still on their way there. False: there are none, press it now. */
     boolean hold() {
@@ -163,7 +178,8 @@ final class TranslateBar {
         engine.translate(p.from, p.to, p.text, (out, wrong) -> {
             if (last.peek() != p) return;                   // dropped
             // It couldn't: his own words go in as he typed them, so nothing is lost, and nothing is sent for him.
-            boolean there = k.still(p.at) && into(out == null ? p.text : out) && out != null;
+            boolean in = k.still(p.at) && into(out == null ? p.text : out), there = in && out != null;
+            if (!in && k.frozen()) { later.postDelayed(this::next, 1000); return; }     // his app hangs: when it is back
             put = "";
             last.remove();
             if (out == null) k.say("Couldn't translate that: " + wrong);

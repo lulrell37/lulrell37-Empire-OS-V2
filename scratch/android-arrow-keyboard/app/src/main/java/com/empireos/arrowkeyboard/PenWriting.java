@@ -52,7 +52,9 @@ final class PenWriting {
         float line = Ui.px(k, 60);
         ArrowKeyboardService.Mark at = this.at;
         ink.get().read(language(), sheet.take(), Math.max(1, sheet.getWidth()), line, k.before(20), all -> {
-            if (!all.isEmpty() && k.still(at)) k.put(Handwriting.joined(k.before(20), all.get(0)));
+            if (!k.still(at)) return;
+            if (all.isEmpty()) k.say("Couldn't read that. Try again.");
+            else k.put(Handwriting.joined(k.before(20), all.get(0)));
         });
         k.finishStylusHandwriting();            // the pen is free for the keys again; the next stroke on the box starts anew
     }
