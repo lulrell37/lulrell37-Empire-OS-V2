@@ -476,6 +476,20 @@ public class KeyboardTest {
         w.turned(17500);                                            // or that was the app closing for the next turn
         w.started(18000);
         assertTrue("turned again", w.opensAgain("chat", 19000));
+        for (int order = 0; order < 2; order++) {                   // turned back later without opening it: the box starts after the turn, or before it
+            Kept b = new Kept(Ai.Job.CASUAL, null, "hey", false);
+            b.closed("chat", 1000);
+            b.turned(1000);
+            if (order == 1) b.started(29500);
+            b.turned(30000);
+            b.started(31000);
+            assertTrue("turned back", b.opensAgain("chat", 32000));
+            assertFalse(b.opensAgain("chat", 62000));
+            b.started(50000);
+            assertFalse("another chat", b.opensAgain("chat", 50500));
+            b.turned(55000);
+            assertFalse("a turn in the other chat", b.opensAgain("chat", 55500));
+        }
         Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
         k.turned(1000);                                             // never closed
         assertFalse(k.opensAgain("chat", 1000));

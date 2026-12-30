@@ -17,7 +17,7 @@ final class Kept {
     final boolean typing;
     String out, wrong;
     private String app;
-    private long closed = -1, turnedAt;
+    private long closed = -1, turnedAt, ended = -1;
     private boolean turned;
 
     Kept(Ai.Job job, AiPanel.Source source, String text, boolean typing) { this.job = job; this.source = source; this.text = text; this.typing = typing; }
@@ -36,13 +36,18 @@ final class Kept {
     }
 
     void turned(long now) {
-        if (closed < 0 || now - closed >= TOGETHER) return;
+        boolean byThis = closed >= 0 && now - closed < TOGETHER || ended >= 0 && now - ended < TOGETHER;
+        if (!turned && !byThis) return;
         turned = true;
         turnedAt = now;
     }
 
     /** A text box starts. Well after the turn it is another message: what the AI had open for the last one is not for this one. */
-    void started(long now) { if (now - turnedAt > SETTLES) turned = false; }
+    void started(long now) {
+        if (!turned || now - turnedAt <= SETTLES) return;
+        turned = false;
+        ended = now;
+    }
 
     /** Only in the app it was for, and soon. */
     boolean opensAgain(String app, long now) { return turned && now - closed < LASTS && this.app != null && this.app.equals(app); }
