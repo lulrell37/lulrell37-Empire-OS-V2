@@ -17,7 +17,7 @@ sh('am start -n %s/.SetupActivity' % PKG); front('SetupActivity'); click('^Type 
 r = subprocess.Popen([ADB, '-s', SERIAL, 'shell', 'screenrecord --bit-rate 5000000 --size 720x1600 --time-limit 175 /sdcard/d.mp4'])
 time.sleep(1)
 burst('hello there'); time.sleep(.5); tap(SYM); time.sleep(1); tap(LEFT, LEFT, LEFT, wait=.6); tap(RIGHT, RIGHT, RIGHT, wait=.6); tap(ABC)
-press('Emoji', 1.5); press('Emoji 😀', .6); press('Food', 1.2); press('Emoji 🍔', .8); press('ABC')
+press('Emoji', 1.5); press('Emoji 😀', .6); press('Food', 1.2); press('Emoji 🍎', .8); press('ABC')
 tap(ENTER); press('Translate', 1.5); until(lambda: has('Type here')); burst('see you tomorrow'); time.sleep(2); press('Close translate')
 tap(ENTER); press('Handwriting', 2); x, y = views()['Writing area']; sh(handwrite('HI', x - 300, y - 110, 160, 200)); time.sleep(2); press('ABC')
 press('Keyboard style', 1.2); press('Floating keyboard', 1.5); x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 900' % (x, y, x - 60, y - 500)); time.sleep(1); press('Keyboard style', 1); press('Split keyboard', 1.5); press('Keyboard style', 1); press('Standard keyboard', 1)
