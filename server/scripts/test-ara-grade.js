@@ -10,14 +10,15 @@ const deps = {
   post: async (from, t) => { posts.push([from, t]); }, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null,
 };
 const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
-const A = { grade: 'A', why: 'all there', fix: [] }, C = { grade: 'C', why: 'two short', fix: ['There are 5 posts and he asked for 7'] }, B = { grade: 'B', why: 'generic', fix: ['Use his real prices'] };
+process.env.ARA_GRADE_REDOS = '2';
+const A = { grade: 'A+', why: 'all there', fix: [] }, C = { grade: 'C', why: 'two short', fix: ['There are 5 posts and he asked for 7'] }, B = { grade: 'B', why: 'generic', fix: ['Use his real prices'] };
 const go = (sink, relay, o = {}) => G.run({ who: 'selene', ask: 'Write 7 posts for the shirts', asked: 'tell Selene I want 7 posts, no emojis', sink, relay, ...o });
 let n = 0; const ok = (name) => { n++; console.log('ok', name); };
 (async () => {
   { // an A goes straight through, seen on the receipt and in the group
     const s = fresh([A]), sent = []; const out = await go(s, async (m, k) => { sent.push(m); k.notes.push('saved'); return 'seven posts'; });
-    assert.equal(sent.length, 1); assert.ok(out.startsWith('seven posts')); assert.deepEqual(s.notes, ['saved', "I graded S.E.L.E.N.E.'s work: A"]);
-    assert.ok(asks[0].includes('no emojis') && asks[0].includes('Write 7 posts'), 'graded on his words and hers'); assert.ok(/That's an A/.test(posts[0][1])); ok('A passes');
+    assert.equal(sent.length, 1); assert.ok(out.startsWith('seven posts')); assert.deepEqual(s.notes, ['saved', "I graded S.E.L.E.N.E.'s work: A+"]);
+    assert.ok(asks[0].includes('no emojis') && asks[0].includes('Write 7 posts'), 'graded on his words and hers'); assert.ok(/That's an A\+/.test(posts[0][1])); ok('A passes');
   }
   { // C, then A: sent back with the reason; the first try's picture and card are dropped, what it saved is not
     const s = fresh([C, A]), sent = [];
@@ -25,12 +26,12 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     assert.equal(sent.length, 2); assert.ok(sent[1].startsWith('Do it over (I gave it a C)')); assert.ok(sent[1].includes('There are 5 posts and he asked for 7'));
     assert.ok(/ALREADY DONE THE FIRST TIME[\s\S]*saved the note Posts/.test(sent[1]), 'told what already ran'); assert.ok(out.startsWith('seven posts'));
     assert.deepEqual(s.media.map((x) => x.arg), ['pic2']); assert.deepEqual(s.confirms.map((x) => x.id), ['c2']); assert.deepEqual(cancelled, ['c1']);
-    assert.deepEqual(s.notes, ['n1', 'n2', "I graded S.E.L.E.N.E.'s work: C, sent back → A"]);
-    assert.ok(/That's a C\..*Do it over/.test(posts[0][1])); assert.deepEqual(JSON.parse(store.ara_grades)[0].grades, ['C', 'A']); ok('under an A is done over');
+    assert.deepEqual(s.notes, ['n1', 'n2', "I graded S.E.L.E.N.E.'s work: C, sent back → A+"]);
+    assert.ok(/That's a C\..*Do it over/.test(posts[0][1])); assert.deepEqual(JSON.parse(store.ara_grades)[0].grades, ['C', 'A+']); ok('under an A is done over');
   }
   { // never an A: two redos at most, the best one is used and she must say what is still wrong
     const s = fresh([C, B, C]); let i = 0; const out = await go(s, async () => `try${++i}`);
-    assert.equal(i, 3); assert.ok(out.startsWith('try2')); assert.ok(/NOT an A after 3 tries[\s\S]*Use his real prices/.test(out)); ok('stops after two redos, truthfully');
+    assert.equal(i, 3); assert.ok(out.startsWith('try2')); assert.ok(/NOT an A\+ after 3 tries[\s\S]*Use his real prices/.test(out)); ok('stops after two redos, truthfully');
   }
   { const s = fresh([{ grade: 'A-', why: 'one name wrong', fix: ['Fix the name'] }, A]); let i = 0; await go(s, async () => `t${++i}`); assert.equal(i, 2); ok('A- is not an A'); }
   { // nothing to grade, or the check is down: no made-up grade, no redo
@@ -52,7 +53,7 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     let s = fresh([]); on = false; await go(s, async () => 'x'); s = fresh([]); await go(s, async () => 'x', { ask: 'Mr. Burrus asks you: what do you think?' }); s = fresh([]); s.replay = true; await go(s, async () => 'x'); assert.equal(asks.length, 0); ok('left alone when it should be');
   }
   { // the second try dies: the first stands; the first dying is still an error
-    let s = fresh([C]), i = 0; const out = await go(s, async () => { if (++i === 2) throw new Error('model down'); return 'five'; }); assert.ok(out.startsWith('five') && /NOT an A/.test(out));
+    let s = fresh([C]), i = 0; const out = await go(s, async () => { if (++i === 2) throw new Error('model down'); return 'five'; }); assert.ok(out.startsWith('five') && /NOT an A\+/.test(out));
     s = fresh([]); await assert.rejects(go(s, async () => { throw new Error('boom'); }), /boom/); ok('a failed redo never loses the work');
   }
   { // J.A.R.V.I.S.'s jobs: graded on the report before he gets it
@@ -83,5 +84,16 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
     let s = fresh([A]), whose = ''; G._set({ ...deps, rules: async (w) => { whose = w; return '- [scribe] Nothing soft or generic.'; } }); await go(s, async () => 'seven');
     assert.ok(/HIS STANDING RULES[^]*Nothing soft or generic/.test(asks[0])); assert.ok(whose);
     s = fresh([A]); G._set({ ...deps, rules: async () => { throw new Error('db'); } }); assert.ok((await go(s, async () => 'seven')).startsWith('seven')); assert.ok(!/HIS STANDING RULES \(/.test(asks[0])); ok('grades on his own rules'); }
+  { // an A is not an A+: done over; 4 redos unless told otherwise; an honest no is finished
+    let s = fresh([{ grade: 'A', why: 'one gap', fix: ['Add the price'] }, A]), i = 0; await go(s, async () => `t${++i}`); assert.equal(i, 2); assert.deepEqual(JSON.parse(store.ara_grades)[0].grades, ['A', 'A+']);
+    delete process.env.ARA_GRADE_REDOS; s = fresh([C, C, C, C, C, C]); i = 0; const out = await go(s, async () => `t${++i}`); assert.equal(i, 5); assert.ok(/does not get it as his answer[\s\S]*ONE plain line/.test(out)); ok('only an A+ is finished'); }
+  { // the page a number came from is opened and shown to her
+    const E = require('../gradeEyes'), P = require('../pageText'), got = []; E._set({ file: async () => ({ name: 'Pairs', mimeType: 'text/plain' }), text: async () => 'USDJPY: Bollinger. Source: https://ex.com/a.', page: async (u) => { got.push(u); if (/bad/.test(u)) throw new Error('it answered 403'); return 'Bollinger lost on every pair.'; } });
+    const o = await E.open({ work: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUv/edit and [x](https://ex.com/bad)' }); assert.deepEqual(got.sort(), ['https://ex.com/a', 'https://ex.com/bad']); assert.ok(/WEB PAGE https:\/\/ex.com\/a, OPENED:\nBollinger lost/.test(o.text)); assert.deepEqual(o.unopened, ['the page https://ex.com/bad']);
+    for (const ip of ['127.0.0.1', '10.1.1.1', '169.254.169.254', '192.168.0.2', '172.20.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.ok(P.inside(ip), ip); assert.ok(!P.inside('93.184.216.34'));
+    const html = `<head><title>x</title></head><script>no()</script><p>PF 1.17 &amp; 1.39</p><table><tr><td>a</td><td>b</td></tr></table>${'<p>words here</p>'.repeat(30)}`, look = async () => [{ address: '93.184.216.34' }];
+    const f = async (u) => (u.endsWith('/go') ? new Response('', { status: 302, headers: { location: 'http://inner.test/' } }) : new Response(html, { headers: { 'content-type': 'text/html' } }));
+    const t = await P.pageText('https://ex.com/a', { fetchImpl: f, lookup: look }); assert.ok(t.startsWith('PF 1.17 & 1.39') && !/no\(\)/.test(t));
+    await assert.rejects(P.pageText('https://ex.com/go', { fetchImpl: f, lookup: async (h) => [{ address: h === 'inner.test' ? '10.0.0.5' : '93.184.216.34' }] }), /public/); ok('opens the page behind a number'); }
   console.log(`ara grade: ${n} groups pass`); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

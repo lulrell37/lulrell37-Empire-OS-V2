@@ -77,6 +77,7 @@ async function context(persona, asked = '', { says = false } = {}) {
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram
   parts.push(require('../away').AWAY_TOOLS); // "I'm busy" works from the app too, same state as Telegram
   if (persona === 'ara') parts.push(require('../araVoice').HIS_NAME);
+  if (persona === 'ara') parts.push(require('../araTalk').block(), await require('../araList').block()); // same way of talking and same running list as on Telegram
   parts.push(await require('../execTeam').block(persona).catch(() => ''));
   parts.push(FOLLOW_RULES);
   return parts.filter(Boolean).join('\n');
@@ -276,6 +277,7 @@ r.post('/follow', async (req, res) => {
   const { persona = '', reply = '', asked = '', final = false, tags } = req.body || {};
   try { res.json({ ...follow(String(persona), String(reply), String(asked), !!final, Array.isArray(tags) ? tags : null), ...(await followClaims(String(persona), String(reply), String(asked), !!final, tags)) }); }
   catch (e) { console.error(`shared route failed: follow: ${e.message}`); res.status(500).json({ error: e.message }); }
+  if (final && persona === 'ara') require('../araList').after({ asked: String(asked), reply: String(reply), receipts: Array.isArray(tags) ? tags.map((t) => `${t} ran (only its name reached this check)`) : [], running: require('../araDesk').knows() }); // the app's chat keeps the same list
 });
 
 // Did he mean to bring the team in? (owner, 2026-12-11; server/teamIntent.js). The app asks this when its own relay gate

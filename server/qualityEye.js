@@ -92,7 +92,7 @@ async function heard(persona, text) {
 }
 async function taste(kind, who) {
   const l = ((await read(TASTE, '{"open":[],"list":[]}')).list || []).slice().reverse(), pick = (q) => [...l.filter((x) => x.liked === q && kind && x.kind === kind), ...l.filter((x) => x.liked === q && x.who === who && x.kind !== kind)].slice(0, 3);
-  const line = (x) => `- ${x.kind || 'work'} by ${x.who}${x.grade === 'A' && !x.liked ? ' (YOU GAVE THIS AN A AND HE TURNED IT DOWN)' : ''}. He said: "${x.said}"${x.why ? ` (${x.why})` : ''}\n  The work: ${x.work.replace(/\s+/g, ' ').slice(0, 900)}`;
+  const line = (x) => `- ${x.kind || 'work'} by ${x.who}${/^A\+?$/.test(x.grade) && !x.liked ? ' (YOU GAVE THIS AN A AND HE TURNED IT DOWN)' : ''}. He said: "${x.said}"${x.why ? ` (${x.why})` : ''}\n  The work: ${x.work.replace(/\s+/g, ' ').slice(0, 900)}`;
   const g = pick(true), b = pick(false);
   return [g.length ? `HE LIKED:\n${g.map(line).join('\n')}` : '', b.length ? `HE TURNED DOWN:\n${b.map(line).join('\n')}` : ''].filter(Boolean).join('\n\n');
 }

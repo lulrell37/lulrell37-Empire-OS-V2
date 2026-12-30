@@ -21,7 +21,7 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 const FILE_SOURCES = {
   'claimCheck.js': 'claim check classifier', 'laneCheck.js': 'lane check', 'followThrough.js': 'follow-through classifier',
   'talonSwitch.js': 'talon switch intent', 'workers.js': 'worker go intent', 'briefIntent.js': 'brief intent',
-  'ownerProfile.js': 'owner profile', 'openThreads.js': 'open threads', 'nightlyReview.js': 'nightly review',
+  'ownerProfile.js': 'owner profile', 'openThreads.js': 'open threads', 'araList.js': 'running list', 'nightlyReview.js': 'nightly review',
   'memoryStore.js': 'memory extraction', 'newsWire.js': 'news wire / breaking watch', 'atlasInvest.js': 'stock desk',
   'moneyWatch.js': 'money watch', 'morningBrief.js': 'morning brief', 'dayNudge.js': 'day nudge',
   'siteDesk.js': 'website desk', 'councilMeeting.js': 'council', 'wokeRead.js': 'woke read', 'wokeTheory.js': 'woke theory', 'havenHealth.js': 'haven health',

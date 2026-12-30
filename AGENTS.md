@@ -1744,3 +1744,19 @@ A private project answers 404 to a plain download address. Everything of ours is
 ## A meeting he calls is that day's executive meeting (`hisMeeting`, `server/execTeam.js`; owner, 2026-12-30)
 
 "If I have them have an executive meeting already, I don't want them to run another one automatically." It counts from the moment it starts, not only once it finished: one that stops part-way, or that a restart cuts off, is told to him once and no automatic one takes its place that day. The next day has its own. `node server/scripts/test-exec-breakdown.js`.
+
+## Only an A+ is finished, and she opens the page a number came from (`server/araGrade.js`, `server/gradeEyes.js`, `server/pageText.js`; owner, 2026-12-30)
+
+"I don't want any work to come back less than an A, A plus… Nothing comes back less than an A plus." An A goes back too, up to 4 redos (`ARA_GRADE_REDOS`). Never reached: he gets one plain line on what stops it, never the draft or its numbers. The web pages the work cites (5 at most) are opened and compared: a number its page doesn't say is a C at best. An honest "it doesn't exist", with where it was looked up, is finished work, so a redo never pushes anyone to invent it. `node server/scripts/test-ara-grade.js`.
+
+## Something for every item on his list (`makeEach`, `server/execTeam.js`; owner, 2026-12-30)
+
+"Everything on that list that I gave you needs to have a funnel attached to it." The meeting had joined 21 items into 7 points. Now `pointsOf` returns `each` and every item gets its own whole answer, counted by the code, tested by A.T.L.A.S., read by A.R.A., sent to him in full and saved in Drive, before they talk about what goes first. "Stop saying Thursday": no step gets a day he didn't name. `block('ara')` says whether a meeting is on right now and what the last one sent him. `node server/scripts/test-exec-breakdown.js`.
+
+## His running list keeps itself (`server/araList.js`, `ARA_LIST=off`; owner, 2026-12-30)
+
+"Keep a list of everything I say… and then check it off as we go." Updated after every message, in her prompt every turn and in the Drive note "Mr. Burrus Running List" (never written by hand). Checked off only when he really has it; only his own words hold or drop something; what was left lying she picks up herself, twice at most. `node server/scripts/test-ara-list.js`.
+
+## A.R.A. talks like a real woman and reads the room (`server/araTalk.js`, `ARA_TALK=off`; owner, 2026-12-30)
+
+"Her voice, her tone is good, but she still sounds like an AI bot." "Aura's not a soft girl… just read the room, be what she needs to be in that moment… if I'm being lazy, she's supposed to be hard on me." `block()` is how she reacts and what a bot says that she never does; `fresh()` takes out a line she already said in her last replies. "I want her to be able to catch places where she can say a dirty joke", then "Dirtier": from his own words only, one line, never in work, never around anyone else. Voice, flirting and who she is are untouched. `node server/scripts/test-ara-talk.js`.

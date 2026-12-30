@@ -1,0 +1,19 @@
+// node server/scripts/test-ara-list.js — his running list (araList.js). Fake model, no network.
+process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x@localhost/x';
+const assert = require('assert'), L = require('../araList'); let store, say, notes, chased, asks, t = Date.parse('2026-12-30T15:00:00Z');
+const reset = () => { store = '[]'; notes = []; chased = []; asks = []; L._setDeps({ now: () => t, get: async () => store, set: async (v) => { store = v; }, ask: async (s, u) => { asks.push(u); if (say instanceof Error) throw say; return typeof say === 'string' ? say : JSON.stringify(say); }, drive: async (x) => { notes.push(x); }, own: (x) => (/^\[/.test(x) ? '' : x), chase: (s) => { chased.push(s); return true; } }); };
+const by = () => Object.fromEntries(JSON.parse(store).map((x) => [x.text, x.s]));
+(async () => {
+  reset(); say = { new: [{ text: 'Find a big carton of eggs' }, { text: 'A funnel for every item' }, { text: 'What time it is', done: true }] };
+  await L.after({ asked: 'find me eggs and funnels', reply: 'on it' }); assert.deepStrictEqual(by(), { 'Find a big carton of eggs': 'open', 'A funnel for every item': 'open', 'What time it is': 'done' });
+  let b = await L.block(); assert(/big carton of eggs/.test(b) && /funnel for every/.test(b) && !/What time/.test(b) && /never ask him which one comes first/.test(b)); assert(/## Open[\s\S]*\[ \] Find a big[\s\S]*## Done[\s\S]*\[x\] What time/.test(notes[0]));
+  // she put it on hold by herself: it stays open and is picked up, twice at most, then shown as stuck
+  say = { left: [1] }; for (let i = 0; i < 3; i++) await L.after({ asked: 'talk to me', reply: 'I paused the eggs while we talk' }); assert.strictEqual(chased.length, 2); assert(/STUCK/.test(await L.block())); assert.strictEqual(by()['Find a big carton of eggs'], 'open');
+  // a turn she started herself can check off, never add, hold or drop
+  say = { new: [{ text: 'made up' }], done: [1], hold: [2], dropped: [2] }; await L.after({ asked: '[a turn the server started]', reply: 'here are the eggs' }); assert.deepStrictEqual(by(), { 'Find a big carton of eggs': 'done', 'A funnel for every item': 'open', 'What time it is': 'done' });
+  say = { reopen: [1], hold: [2], changed: [{ id: 1, text: 'Pasture-raised eggs, 24 or more' }] }; await L.after({ asked: 'wrong eggs. hold the funnels', reply: 'ok' }); assert.deepStrictEqual(by(), { 'Pasture-raised eggs, 24 or more': 'open', 'A funnel for every item': 'hold', 'What time it is': 'done' }); assert(/HE put these on hold/.test(await L.block()));
+  // the check is down or talks nonsense: the list is untouched
+  const was = store, E = console.error; console.error = () => {}; for (const x of [new Error('down'), 'no json']) { say = x; assert.strictEqual(await L.after({ asked: 'hi', reply: 'x' }), null); assert.strictEqual(store, was); } console.error = E;
+  const n = asks.length; say = {}; store = '[]'; await L.after({ asked: '[bot]', reply: 'x' }); assert.strictEqual(asks.length, n, 'nothing open and nothing said: no model call'); assert.strictEqual(await L.block(), '');
+  process.env.ARA_LIST = 'off'; await L.after({ asked: 'x', reply: 'y' }); assert.strictEqual(asks.length, n); console.log('ara list: all pass'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

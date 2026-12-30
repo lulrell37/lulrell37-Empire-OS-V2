@@ -582,6 +582,7 @@ function systemPrompt(ctx, gs, custom, mem, groups) {
     require('./araVoice').HIS_NAME,
     require('./switches').SWITCH_TOOLS,
     EMOTION,
+    require('./araTalk').block(), // like a real woman her age, reading the room (owner, 2026-12-30)
     CONTINUITY,
     mem,
     memoryLine(),
@@ -2188,6 +2189,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // On the phone with him in the game: answered at once (J.A.R.V.I.S. on his plain model, with every tag; a job still goes to the background).
   if (call) sys = `${sys}\n\n${CALL_BLOCK}`;
   if (persona === 'ara' && frontDesk) sys = `${sys}\n\n${require('./araDesk').frontDeskBlock(frontDesk)}`;
+  if (persona === 'ara' && !replay) { const rl = await require('./araList').block(); if (rl) sys = `${sys}\n\n${rl}`; } // everything he asked for and doesn't have yet
   if (persona === 'ara' && !replay) { const k = require('./araDesk').knows(); if (k) sys = `${sys}\n\n${k}`; }
   if (persona === 'ara') sys = `${sys}\n\n${await require('./workers').jobRecord().catch((e) => `[THE JOB RECORD couldn't be read (${e.message}): emit [ARA_JOB_STATUS] before saying anything was or wasn't started or built.]`)}`; // 2026-12-19: what ran, from the record, never from memory
   if (persona === 'jarvis' && !engine) sys = `${sys}\n\n${await empireOsBrief()}`;
@@ -2751,6 +2753,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   if (!replay && !inScene() && budget.used) reply = RC.dropUnseen(reply, userText); // a round ran: the draft before it was never sent
   if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
   if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
+  if (persona === 'ara' && !replay && !inScene()) reply = require('./araTalk').fresh(reply, history, userText); // never the same line twice
   if (persona === 'stephanie' && cantEligible && !replay) {
     try { const sc = require('./stephanieCourse'); reply = sc.withHim(sc.dropDrag(reply, userText, wasOpen), userText, wasOpen); }
     catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }
@@ -2865,6 +2868,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     if (lookedUp) await query("UPDATE tg_messages SET content = $1 WHERE id = (SELECT id FROM tg_messages WHERE persona = $2 AND role = 'user' AND content = $3 ORDER BY ts DESC, id DESC LIMIT 1)", [require('./botToken').scrub(askRow), persona, require('./botToken').scrub(userText)]).catch((e) => console.error(`ara desk failed: the lookups on his message: ${e.message}`));
   } else await saveMessage(persona, 'user', askRow);
   await saveMessage(persona, 'assistant', footer ? `${clean}\n\n${footer}` : clean);
+  // His running list is brought up to date behind his back, never in his way (server/araList.js). A turn the server started can only check things off.
+  if (persona === 'ara' && !inScene()) require('./araList').after({ asked: wasGiven ? '' : userText, reply: clean, receipts: [...fx.notes, ...fx.warnings.map((w) => `FAILED: ${w}`)], running: require('./araDesk').knows() });
   // "[on Telegram]" lets the app pick these out (its local table has no
   // `source` column) for its RECENT ON TELEGRAM block — the mirror of the
   // RECENT CONVERSATIONS IN THE APP block in memoryBlock above.
