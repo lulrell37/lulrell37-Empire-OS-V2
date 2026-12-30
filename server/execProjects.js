@@ -26,7 +26,8 @@ const base = {
   relay: (id, msg, from, sink) => require('./jobProgress').withBoss('ara', () => require('./personaRuntime').relayToPersona(id, msg, { from, depth: 1, asked: '', sink, claude: true })), // on A.R.A.'s board
   build: (title, task) => require('./workers').start({ kind: 'code', title, task, purpose: 'exec' }),
   job: async (id) => require('./workers').get(id),
-  on: () => require('./switches').isOn('exec_projects').catch(() => true),
+  // his switch, and his pause (theLead.js): paused = no step starts until he says keep going. A pause that can't be read counts as paused.
+  on: async () => (await require('./switches').isOn('exec_projects').catch(() => true)) && !(await require('./theLead').stopped().catch((e) => { console.error(`exec team failed: reading his pause: ${e.message}`); return true; })),
   buildsOn: () => require('./switches').isOn('auto_builds'),
   card: async (id) => { const r = await require('./db').query("SELECT kind, label, detail, payload FROM tg_pending WHERE id = $1 AND resolved IS NULL", [id]); return r.rows[0] || null; },
   release: (id) => require('./personaTools').runPending(id),
@@ -132,9 +133,11 @@ async function runStep(pid) {
       back = !w ? '(The build job is gone from the list; it did not finish.)' : w.status === 'done' ? `Built and tested, NOT live until Mr. Burrus says push.\n${String(w.result || '').slice(0, 3000)}` : `The build did not finish (${w.status}): ${String(w.result || w.reason || '').slice(0, 1500)}`;
     }
   } else if (st) {
-    const sink = { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() };
+    const sink = { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; let cutOff = false;
     try { back = String(await D().relay(st.who, `${record(p)}\n\nYOUR STEP NOW: ${st.what}\nFinished means: ${st.done || 'the full result'}.${st.fix ? `\nThe last try wasn't good enough: ${st.fix}` : ''}${st.cut ? '\nA restart cut this step off part-way. Check what already exists or was already sent before doing anything again.' : ''}\n${AUTH}`, st.who === 'ara' ? 'atlas' : 'ara', sink) || ''); }
-    catch (e) { console.error(`exec team failed: ${st.who} on "${p.name}": ${e.message}`); back = `(did not finish: ${e.message})`; }
+    catch (e) { console.error(`exec team failed: ${st.who} on "${p.name}": ${e.message}`); back = `(did not finish: ${e.message})`; cutOff = true; }
+    // he paused it: the step waits as it is and is picked up on "keep going", never marked failed. A stopped hand-off comes back as words, not an error.
+    if ((cutOff || back.startsWith('(Mr. Burrus stopped this')) && !(await D().on())) { await patchStep(pid, i, { tries: Math.max(0, st.tries - 1) }); return false; }
     if (sink.media.length) await Promise.resolve(D().media(sink.media)).catch((e) => console.error(`exec team failed: media: ${e.message}`));
     const g = await settle(p, sink.confirms); cards = g.his;
     if (g.lines.length) back += `\n\nWHAT WENT OUT:\n${g.lines.join('\n')}`;
@@ -208,9 +211,9 @@ async function tick() {
   try {
     await flush(); await digest();
     for (const { id } of (await load()).list.filter((p) => p.status === 'active')) {
-      if (D().now() - t0 > BUDGET_MS) break;
+      if (D().now() - t0 > BUDGET_MS || !(await D().on())) break; // he may have said pause since the last one
       const mine = (await load()).list.find((p) => p.id === id && p.his); // his work doesn't wait 10 minutes between steps
-      try { for (let n = 0; n < (mine ? 5 : 1) && D().now() - t0 <= BUDGET_MS; n++) { if (!(await runStep(id))) break; steps++; } } catch (e) { console.error(`exec team failed: project ${id}: ${e.message}`); }
+      try { for (let n = 0; n < (mine ? 5 : 1) && D().now() - t0 <= BUDGET_MS; n++) { if (n && !(await D().on())) break; if (!(await runStep(id))) break; steps++; } } catch (e) { console.error(`exec team failed: project ${id}: ${e.message}`); }
     }
     return { steps };
   } finally { running = false; if (again) { again = false; setImmediate(() => tick().catch((e) => console.error(`exec team failed: ${e.message}`))); } }

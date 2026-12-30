@@ -762,7 +762,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
-      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked) && !(BUILD_STARTS.has(name) && require('./ownerWords').orderAgain(asked))) {
+      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked) && !(BUILD_STARTS.has(name) && require('./ownerWords').orderAgain(asked)) && !(name === 'STOP_JOBS' && await require('./theLead').stopped().catch(() => false))) { // paused, and he asks why something is running: it stops
         return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
       }
       const off = autos.blocked(name, arg); if (off) return off;

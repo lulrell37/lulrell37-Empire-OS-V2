@@ -290,7 +290,9 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
   }
   if (name === 'WORK_GO') {
     if (!all) { const jobs = await jobsNow(), on = await change((st) => { st.onlyTold = false; st.only = st.items.filter((i) => i.status === 'working' && (jobs[i.jobs[i.jobs.length - 1]] || {}).status === 'running').map((i) => i.n); return st.only; }); await D().W.workOnly(on, { pause: false }); return 'WORK_GO: ✓ nothing new starts until he says keep going. What is running finishes.'; }
-    await change((st) => { st.only = null; st.onlyTold = false; });
+    const auto = await change((st) => { const a = !!st.autoOff; delete st.autoOff; st.only = null; st.onlyTold = false; return a; });
+    if (auto) await (D().sw || require('./switches')).set(['auto_builds'], true); // the pause turned these off, so keep going turns them back on
+    (D().projects || (() => setImmediate(() => require('./execProjects').tick().catch((e) => console.error(`exec team failed: ${e.message}`)))))(); // the team's projects go on now, not at the next ten minutes
     await D().W.workOnly(null);
     const r = await work();
     return `WORK_GO: ✓ back on everything, all ${D().atOnce()} workers. ${r.started.length ? `Started now: ${nums(r.started)}.` : `Nothing new to start (${r.why}).`}\n${await shown()}`;
@@ -308,6 +310,15 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
     else if (name === 'WORK_DROP') { if (i.status === 'working' && id) out.push(`#${n}: its job is still running, so it stays on the list. Stop or hold it first.`); else { await close(n, 'dropped', ''); out.push(`#${n}: ✓ off the list.${i.branch ? ` Its unfinished work is kept on ${i.branch}.` : ''}`); } }
   }
   return `${name}:\n${out.join('\n')}`;
+}
+// "Pause" (owner, 2026-12-30: "i just want her to pause when i say pause"; the executive team's project had started again minutes after). One pause for
+// every kind of work: his list, the jobs, and the team's projects (execProjects.js asks `stopped`), until he says keep going.
+async function stopped() { return !!(await read()).only; }
+async function pause() {
+  const sw = D().sw || require('./switches'), autoOff = await sw.isOn('auto_builds');
+  await change((st) => { st.only = []; st.onlyTold = false; st.autoOff = st.autoOff || autoOff; });
+  if (autoOff) await sw.set(['auto_builds'], false);
+  return D().W.workOnly([]);
 }
 const close = (n, status, note) => change((st) => { const i = st.items.find((x) => x.n === n); if (i) Object.assign(i, { status, note, closedAt: D().now() }); });
 async function holdOne(i, id) {
@@ -329,8 +340,8 @@ async function block() {
   } catch (e) { console.error(`jarvis lead failed: reading the list: ${e.message}`); return `[HIS LIST couldn't be read (${e.message}). Do not guess what is on it: say so and try [WORK_LIST].]`; }
 }
 const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he keeps it, runs the jobs, checks each one himself and brings back the result. Every item has a number that never changes.
-   [WORK_LIST] or [WORK_LIST: project] shows it. [WORK_ADD: project | code|browse|research | short title | everything he asked for on it, in his words] = he gave you something to do: it goes on the list AND starts, no "go" needed, never ask him for one (several things in one message = one tag each). An older hold on builds never stops something he gives you himself now: his newest word wins. A job started with a start tag goes on it by itself, so never do both. [WORK_LATER: same fields] only when he says it is for later: saved, not started. [WORK_ONLY: 4], or [WORK_ONLY: project | code|browse|research | short title | everything he asked for] when it isn't on the list yet = "work on this and nothing else", "just the map", "only do 1 to 4": it starts now, everything else saves its work and waits. [WORK_GO] = "keep going", "go back to the rest", "work on everything". [WORK_ORDER: 3, 7, 6, 9] = those first, then the rest. [WORK_GO: off] = he says start nothing new; what runs finishes. [WORK_HOLD: 4] ("drop 4 for now", "put 4 on hold") saves the work and what is left; [WORK_RESUME: 4] picks it back up. [WORK_DONE: 4], [WORK_DROP: 4] (off the list for good).
+   [WORK_LIST] or [WORK_LIST: project] shows it. [WORK_ADD: project | code|browse|research | short title | everything he asked for on it, in his words] = he gave you something to do: it goes on the list AND starts, no "go" needed, never ask him for one (several things in one message = one tag each). An older hold on builds never stops something he gives you himself now: his newest word wins. A job started with a start tag goes on it by itself, so never do both. [WORK_LATER: same fields] only when he says it is for later: saved, not started. [WORK_ONLY: 4], or [WORK_ONLY: project | code|browse|research | short title | everything he asked for] when it isn't on the list yet = "work on this and nothing else", "just the map", "only do 1 to 4": it starts now, everything else saves its work and waits. [WORK_GO] = "keep going", "go back to the rest", "work on everything"; it also ends a pause. "Pause", "pause all work", "stop everything" = [STOP_JOBS: pause everything], never this one. [WORK_ORDER: 3, 7, 6, 9] = those first, then the rest. [WORK_GO: off] = he says start nothing new; what runs finishes. [WORK_HOLD: 4] ("drop 4 for now", "put 4 on hold") saves the work and what is left; [WORK_RESUME: 4] picks it back up. [WORK_DONE: 4], [WORK_DROP: 4] (off the list for good).
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
