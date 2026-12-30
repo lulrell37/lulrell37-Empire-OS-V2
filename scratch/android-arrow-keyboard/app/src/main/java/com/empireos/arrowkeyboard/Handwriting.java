@@ -89,19 +89,24 @@ final class Handwriting {
         now = null;
     }
 
-    /** The same, minded of the box: no gaps in an email address or a number; in an address bar, where he may be searching, only between words. */
+    /**
+     * The same, minded of the box: no gaps in an email address or a number. In an address bar, where he may be searching, and in
+     * a mail's To, where he may be writing a name, only between words.
+     */
     static String joined(String before, String written, int type) {
-        if (gapless(type) || Field.kind(type) == Layouts.URL && !before.isEmpty() && !Character.isLetterOrDigit(before.codePointBefore(before.length()))) return written;
-        return joined(before, written);
+        boolean between = Field.kind(type) != Layouts.PLAIN && !before.isEmpty() && !Character.isLetterOrDigit(before.codePointBefore(before.length()));
+        return gapless(type) || between ? written : joined(before, written);
     }
 
-    private static boolean gapless(int type) { return Field.kind(type) == Layouts.EMAIL || Field.page(type) != Layouts.LETTERS; }
+    private static boolean gapless(int type) {
+        int c = type & android.text.InputType.TYPE_MASK_CLASS;
+        return Field.kind(type) == Layouts.EMAIL && !Field.multiLine(type) || c == android.text.InputType.TYPE_CLASS_NUMBER || c == android.text.InputType.TYPE_CLASS_PHONE;
+    }
 
     /** The readings as they can stand in this box. */
     static List<String> fit(List<String> all, int type) {
-        if (!gapless(type)) return all;
         Set<String> out = new LinkedHashSet<>();
-        for (String s : all) out.add(s.replace(" ", ""));
+        for (String s : all) out.add(gapless(type) || Field.kind(type) == Layouts.EMAIL && s.matches(".*[@.].*") ? s.replace(" ", "") : s);
         return new ArrayList<>(out);
     }
 

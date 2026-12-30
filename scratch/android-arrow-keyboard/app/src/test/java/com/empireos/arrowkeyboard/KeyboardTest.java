@@ -286,6 +286,13 @@ public class KeyboardTest {
         assertEquals(" Yes", Handwriting.joined("ok.", "Yes", text));
         assertEquals(List.of("me@mail.com"), Handwriting.fit(List.of("me @ mail . com", "me @mail.com"), email));
         assertEquals(List.of("a b"), Handwriting.fit(List.of("a b"), text));
+        assertEquals(List.of("a . b"), Handwriting.fit(List.of("a . b"), text));
+        int to = email | InputType.TYPE_TEXT_FLAG_MULTI_LINE;       // a mail's To: a name or an address
+        assertEquals(" Smith", Handwriting.joined("John", "Smith", to));
+        assertEquals("com", Handwriting.joined("me@mail.", "com", to));
+        assertEquals("mail", Handwriting.joined("me@", "mail", to));
+        assertEquals(List.of("John Smith", "me@mail.com"), Handwriting.fit(List.of("John Smith", "me @ mail . com"), to));
+        assertEquals(" 3:30", Handwriting.joined("12/25", "3:30", InputType.TYPE_CLASS_DATETIME));
     }
 
     @Test public void onlyWhatChangedIsRetypedAndNoEmojiIsCut() {
