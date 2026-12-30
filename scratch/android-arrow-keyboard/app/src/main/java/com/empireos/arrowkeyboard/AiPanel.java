@@ -58,7 +58,7 @@ final class AiPanel {
         TextView t = Ui.text(c, "Working on it…", 16, Ui.MUTED);
         t.setGravity(Gravity.CENTER);
         k.board().setPanel(Panel.with(t, Ui.row(c, button("Stop", false, v -> back()))));
-        Kept now = k.keep(new Kept(j, s, text, false));
+        Kept now = k.keep(new Kept(j, s, text, false).after(k.kept()));
         ai.run(prefs.server(), prefs.key(), j, text, (out, wrong) -> {
             now.out = out;
             now.wrong = wrong;

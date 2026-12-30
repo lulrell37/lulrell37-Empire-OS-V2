@@ -245,6 +245,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** What the AI has open now; null = nothing. */
     Kept keep(Kept k) { return kept = k; }
 
+    Kept kept() { return kept; }
+
     private String app() {
         EditorInfo i = getCurrentInputEditorInfo();
         return i == null ? null : i.packageName;
@@ -261,7 +263,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private void closeTool() {
         if (tool == null) return;
         if (tool == Tool.AI) {
-            if (box != null) kept = box.length() == 0 ? null : (kept != null ? kept : new Kept(Ai.Job.COMPOSE, null, "", true)).with(box.getText().toString());
+            if (box != null) kept = box.length() == 0 ? null : new Kept(Ai.Job.COMPOSE, null, box.getText().toString(), true).after(kept);
             if (kept != null) kept.closed(app(), SystemClock.elapsedRealtime());
         }
         tool = null;
@@ -595,7 +597,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case Key.RIGHT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_RIGHT); else arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
             case Key.DOWN: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
-                if (box) this.box.press(KeyEvent.KEYCODE_DEL); else press(KeyEvent.KEYCODE_DEL);
+                if (box) this.box.press(KeyEvent.KEYCODE_DEL); else { press(KeyEvent.KEYCODE_DEL); if (tool == null) kept = null; }
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;

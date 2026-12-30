@@ -478,7 +478,9 @@ def turn(rot):
         w, h = map(int, re.search(r'cur=(\d+)x(\d+)', sh('dumpsys window displays')).groups())
         return (w > h) == bool(rot)
     until(there, 20); time.sleep(3)
-    if not until(keys, 8): sh('input tap %d %d' % box(0)); until(keys, 8)      # Android dropped the keyboard while it turned
+    for _ in range(4):                               # Android can drop the keyboard while it turns, and the page can still be sliding when it is tapped
+        if until(keys, 8) and field()['in']: break
+        sh('input tap %d %d' % box(0)); time.sleep(1.5)
 
 
 def reopen(what):
@@ -503,7 +505,7 @@ def turned_ai():
     press('Try again', 2); check('AI, turned before the answer: Try again', until(lambda: has('Replace')))
     press('ABC') if has('ABC') else press('AI writing tools'); check('AI: closed by him', 'q' in keys())
     turn(1); ok = reopen('Casual'); check('AI: what he closed himself stays closed when the phone turns', ok and not has('Replace'), list(views())); press('ABC')
-    press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(0); tap('q'); ok = reopen('Casual')
+    press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); turn(0); tap('q', DEL); ok = reopen('Casual')
     check('AI, phone turned, and he typed on: starts over', ok and not has('Replace'), list(views())); press('ABC')
     show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace'))
     show('multi', 'you', 3); press('AI writing tools'); check('AI: another box, no turn: starts over', has('Casual') and not has('Replace'), list(views())); turn(0)
