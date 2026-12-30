@@ -445,4 +445,26 @@ public class KeyboardTest {
         assertEquals(EditorInfo.IME_ACTION_NONE, Field.enterAction(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_ENTER_ACTION));
         assertEquals(EditorInfo.IME_ACTION_NONE, Field.enterAction(EditorInfo.IME_ACTION_UNSPECIFIED));
     }
+
+    @Test public void theAiOpensAgainWhereItWasOnlyAfterATurn() {
+        for (int order = 0; order < 2; order++) {                   // closed by the turn, or by the app just before it
+            Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
+            k.closed("chat", 1000);
+            k.turned(1000 + order * 800);
+            k.turned(60000);                                        // turned back
+            assertTrue(k.opensAgain("chat", 61000));
+            assertFalse("another app", k.opensAgain("bank", 61000));
+            assertFalse(k.opensAgain(null, 61000));
+            assertFalse("long ago", k.opensAgain("chat", 500000));
+            k.closed("chat", 61000);
+            assertFalse("closed again, no turn", k.opensAgain("chat", 61500));
+        }
+        Kept k = new Kept(Ai.Job.CASUAL, null, "hey", false);
+        k.turned(1000);                                             // never closed
+        assertFalse(k.opensAgain("chat", 1000));
+        k.closed("chat", 1000);
+        assertFalse("no turn", k.opensAgain("chat", 1500));
+        k.turned(9000);
+        assertFalse("put away long before the turn", k.opensAgain("chat", 9100));
+    }
 }

@@ -45,7 +45,7 @@ final class AiPanel {
     }
 
     private void pick(Ai.Job j) {
-        if (j == Ai.Job.COMPOSE) { k.compose(); return; }
+        if (j == Ai.Job.COMPOSE) { k.compose(""); return; }
         Source s = k.source();
         if (s == null) k.say("This app isn't answering right now. Try again in a moment.");
         else if (s.text.trim().isEmpty()) k.say("Type something first, then pick a tool.");
@@ -58,11 +58,26 @@ final class AiPanel {
         TextView t = Ui.text(c, "Working on it…", 16, Ui.MUTED);
         t.setGravity(Gravity.CENTER);
         k.board().setPanel(Panel.with(t, Ui.row(c, button("Stop", false, v -> back()))));
-        ai.run(prefs.server(), prefs.key(), j, text, (out, wrong) -> k.board().setPanel(out == null ? failed(j, s, text, wrong) : done(j, s, text, out)));
+        Kept now = k.keep(new Kept(j, s, text, false));
+        ai.run(prefs.server(), prefs.key(), j, text, (out, wrong) -> {
+            now.out = out;
+            now.wrong = wrong;
+            show(now);
+        });
+    }
+
+    private void show(Kept w) { k.board().setPanel(w.out == null ? failed(w.job, w.source, w.text, w.wrong) : done(w.job, w.source, w.text, w.out)); }
+
+    /** The phone was turned: back to where he was. A request that was on its way is not sent again without him. */
+    void again(Kept w) {
+        if (w.typing) { k.compose(w.text); return; }
+        if (w.out == null && w.wrong == null) w.wrong = "the phone was turned before the answer came";
+        show(k.keep(w));
     }
 
     private void back() {
         ai.stop();
+        k.keep(null);
         k.board().setPanel(menu());
     }
 

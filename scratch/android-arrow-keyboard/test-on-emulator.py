@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|hand|locked|restart|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|hand|ai|locked|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
@@ -471,6 +471,43 @@ class Ai(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+def turn(rot):
+    """Turns the phone with the keyboard open, and waits for it."""
+    sh('settings put system accelerometer_rotation 0; settings put system user_rotation %d' % rot)
+    def there():
+        w, h = map(int, re.search(r'cur=(\d+)x(\d+)', sh('dumpsys window displays')).groups())
+        return (w > h) == bool(rot)
+    until(there, 20); time.sleep(3)
+    if not until(keys, 8): sh('input tap %d %d' % box(0)); until(keys, 8)      # Android dropped the keyboard while it turned
+
+
+def ai_only():
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 8099), Ai)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb('reverse', 'tcp:8099', 'tcp:8099')
+    connect('good-key'); turned_ai()
+    server.shutdown()
+
+
+def turned_ai():
+    """Turning the phone builds the keyboard anew: what the AI had open is one tap away."""
+    show('multi', 'some words', 10); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace')); n = len(Ai.seen)
+    turn(1); press('AI writing tools'); check('AI, phone turned: the answer is still there, not asked for again', has('Replace') and len(Ai.seen) == n, list(views()))
+    if SHOTS: shot('ai-turned')
+    turn(0); press('AI writing tools'); check('AI, turned back: still there', has('Replace'), list(views()))
+    press('Replace'); f = field(); check('AI, phone turned: Replace still works', f['text'] == 'claude: SOME WORDS', f)
+    press('AI writing tools'); check('AI: used, the next time starts over', has('Casual') and not has('Replace'), list(views()))
+    press('Write it for me'); burst('ask bo'); turn(1); press('AI writing tools'); check('AI, phone turned: a request half typed waits too', len(Ai.seen) == n and not has('Casual'), list(views()))
+    burst('b'); tap(ENTER, wait=2); until(lambda: has('Insert')); press('Insert'); check('AI, phone turned: and is finished and sent', 'claude: ASK BOB' in field()['text'], field())
+    Ai.mode = 'slow'; press('AI writing tools'); press('Casual'); turn(0); n = len(Ai.seen); press('AI writing tools')
+    check('AI, turned before the answer: says so, sends nothing by itself', has('Try again') and len(Ai.seen) == n, list(views())); Ai.mode = 'ok'; time.sleep(12)
+    press('Try again', 2); check('AI, turned before the answer: Try again', until(lambda: has('Replace')))
+    press('ABC') if has('ABC') else press('AI writing tools'); check('AI: closed by him', 'q' in keys())
+    turn(1); press('AI writing tools'); check('AI: what he closed himself stays closed when the phone turns', has('Casual') and not has('Replace'), list(views())); press('ABC')
+    show('multi', 'hey', 3); press('AI writing tools'); press('Casual', 2); until(lambda: has('Replace'))
+    show('multi', 'you', 3); press('AI writing tools'); check('AI: another box, no turn: starts over', has('Casual') and not has('Replace'), list(views())); turn(0)
+
+
 def webvalues():
     """What is in each box of the web form."""
     m = re.search(r'VALUES\t(.*)', sh('dumpsys activity com.empireos.arrowtest/.TestActivity'))
@@ -665,6 +702,7 @@ def tools():
     sh('logcat -c -b events; input tap %d %d' % box(0)); time.sleep(1.5); sh('input tap %d %d; sleep 1; input tap %d %d' % (at * 2)); time.sleep(14)
     anr = [l for l in sh('logcat -d -b events').splitlines() if 'am_anr' in l and PKG in l]
     check('AI: with a hung app the keyboard does not hang', not anr and bool(views()), anr)
+    turned_ai()
     server.shutdown()
 
     # ---- translate (the first time downloads the language from Google) ----
@@ -871,6 +909,7 @@ if __name__ == '__main__':
     if MODE in ('fields', 'all'): fields()
     if MODE in ('tools', 'all'): tools()
     if MODE == 'hand': hand()
+    if MODE == 'ai': ai_only()
     if MODE in ('locked', 'all'): locked()
     if MODE == 'edges': edges()
     if MODE in ('restart', 'all'): restart()

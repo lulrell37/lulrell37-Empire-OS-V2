@@ -6,6 +6,7 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
@@ -48,6 +49,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Tool tool;
     private Box box;
     private Runnable boxEnter;
+    private Kept kept;
     /** The field tells keyboards where its cursor is (games and terminals often don't). */
     private boolean cursorKnown;
     private final Place place = new Place();
@@ -68,6 +70,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (translator != null) translator.close();
         if (ink != null) ink.close();
         super.onDestroy();
+    }
+
+    /** The phone turns: the keyboard is built anew. */
+    @Override public void onConfigurationChanged(Configuration c) {
+        if (tool == Tool.AI) closeTool();
+        if (kept != null) kept.turned(SystemClock.uptimeMillis());
+        super.onConfigurationChanged(c);
     }
 
     /** Also called when the phone turns: what was open in the old one is finished first. */
@@ -199,11 +208,15 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (t == tool) { close(); return; }
         String no = why(t);
         if (no != null) { say(no); return; }
+        Kept was = kept;
         close();
         tool = t;
         board.light(t);
         switch (t) {
-            case AI: board.setPanel(aiPanel.menu()); break;
+            case AI:
+                if (was != null && was.opensAgain(app(), SystemClock.uptimeMillis())) aiPanel.again(was);
+                else board.setPanel(aiPanel.menu());
+                break;
             case EMOJI: board.setPanel(new EmojiPanel(this, look, prefs).view(board.keys.getWidth())); break;
             case TRANSLATE:
                 if (translator == null) translator = new Translate(this);
@@ -229,15 +242,28 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         return ink;
     }
 
+    /** What the AI has open now; null = nothing. */
+    Kept keep(Kept k) { return kept = k; }
+
+    private String app() {
+        EditorInfo i = getCurrentInputEditorInfo();
+        return i == null ? null : i.packageName;
+    }
+
     /** Back to the keys. */
     void close() {
         closeTool();
+        kept = null;
         if (board != null) keysFor(getCurrentInputEditorInfo(), false);
         updateCaps();
     }
 
     private void closeTool() {
         if (tool == null) return;
+        if (tool == Tool.AI) {
+            if (box != null) kept = box.length() == 0 ? null : new Kept(Ai.Job.COMPOSE, null, box.getText().toString(), true);
+            if (kept != null) kept.closed(app(), SystemClock.uptimeMillis());
+        }
         tool = null;
         if (view != null) view.stopTimers();            // a key still held was for the tool, not for his text
         ai.stop();
@@ -297,7 +323,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     /** Write it for me: he says what, Enter sends it off. */
-    void compose() {
+    void compose(String begun) {
         Box b = new Box(look, "What should it say?", s -> { });
         Runnable go = () -> {
             String s = b.getText().toString().trim();
@@ -307,6 +333,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         };
         box(b, Ui.row(look, Ui.margin(Ui.grow(b, false), 2), Ui.size(Ui.icon(look, R.drawable.ic_send, "Write it", v -> go.run()), 48, -1)));
         boxEnter = go;
+        if (!begun.isEmpty()) b.type(begun);
+        updateCaps();
     }
 
     void setup() { leave(new Intent(this, SetupActivity.class).putExtra("ai", true)); }
