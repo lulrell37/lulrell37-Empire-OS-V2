@@ -3,7 +3,7 @@
 
   python3 -I tools/demo.py emulator-5554 demo.mp4
 
-The AI part needs a server at 127.0.0.1:8099 on this machine that answers /ai/anthropic/v1/messages, and the keyboard connected to it.
+The AI part: `node tools/ai-forward.mjs &`, `adb -s emulator-5554 reverse tcp:8099 tcp:8099`, and the keyboard connected to it (the test script leaves it so).
 """
 import os, runpy, subprocess, sys, time
 

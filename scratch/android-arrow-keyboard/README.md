@@ -65,5 +65,6 @@ that same key and must not have a lower `versionCode`, or the phone refuses to i
 the text and cursor back from the app being typed into (`testapp`: native, web, Compose, password, number, terminal fields, a chat that
 takes pictures, a sign-in page with a stand-in password app). `tools` covers the tool row, with a stand-in for the Empire OS server;
 `locked` the lock screen and the first unlock after a restart. Translate and handwriting download their languages: it needs internet.
+`tools/real-apps.py` tries the tools in Google Messages and Chrome with the live AI (`tools/ai-forward.mjs`); `tools/demo.py` records a video.
 `TouchTest` (androidTest) covers what one-finger `adb` taps can't: two thumbs, held shift, long-press sliding.
 Boot the emulator alone on the machine; two at once are too slow for the timings.

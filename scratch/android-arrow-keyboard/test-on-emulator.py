@@ -528,6 +528,8 @@ def tools():
 
     # ---- clipboard ----
     def copy(more): show('multi', '', 0, more=more); time.sleep(1.2)
+    show('multi'); press('Clipboard')                    # what an earlier run left on the phone's own clipboard
+    if has('Clear all'): press('Clear all'); press('Clear all')
     copy("--es copy 'first thing'"); copy("--es copy 'second thing|two lines'"); copy('--es copysecret hunter2'); copy('--ez copypicture true')
     press('Clipboard')
     if SHOTS: shot('clipboard')
