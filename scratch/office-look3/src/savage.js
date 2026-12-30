@@ -2,7 +2,7 @@
 // its foam, a lake, a river and a swamp in one water; every tree, rock and bush that can be gathered, whole when he is near and a turning card far off; undergrowth and
 // long grass that grow round him; and Old Ember smoking over all of it.
 import * as THREE from 'three';
-import {CIRCLE,inCircle} from './centre.js';import {stay,leave,waited} from './levels.js';import {surface,blends} from './pbr.js';import {register} from './stream.js';import {cardSet,hash,have,EYE} from './trees.js';import {col} from './util.js';import {FRONTS_GLB} from './frontsCatalog.js';import {loadParts,unloadParts} from './homeModels.js';import {SHADOWS} from './quality.js';
+import {GROW as CIRCLE,inCircle} from './centre.js';import {stay,leave,waited} from './levels.js';import {surface,blends} from './pbr.js';import {register} from './stream.js';import {cardSet,hash,have,EYE} from './trees.js';import {col} from './util.js';import {FRONTS_GLB} from './frontsCatalog.js';import {loadParts,unloadParts} from './homeModels.js';import {SHADOWS} from './quality.js';
 import {SV,VOLCANO,LAKE,SWAMP,RIVER,fbm,inland,river,savageY,waterY,biome,slope,allNodes,nodesNear,LANDING} from './savagePlan.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},hyp=Math.hypot,[X0,Z0,X1,Z1]=SV.box;
 const fix=(o,n)=>{o.name='savage-'+n;o.userData.areaFixed='savage';o.userData.noMerge=true;return o;};

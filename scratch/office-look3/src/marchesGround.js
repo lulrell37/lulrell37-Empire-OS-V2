@@ -1,7 +1,7 @@
 // The ground of the wider Marches (marchesPlan.js has the heights): sixty-metre squares made only round him and let go behind him, fine under his feet and coarse
 // where the mist takes it, so a country a kilometre across never sits in memory whole. One material for all of it: dead grass, mud, gravel and rock as before; the
 // fen's black mud, wet where it is low; snow lying on what is level; ash with the fire still in its cracks. And the water, the ice, the iron still running.
-import {CIRCLE,inCircle} from './centre.js';import * as THREE from 'three';
+import {GROW as CIRCLE,inCircle} from './centre.js';import * as THREE from 'three';
 import {surface,blends} from './pbr.js';import {col} from './util.js';
 import {MR,SITES,PIT,FEN,MERE,MOLTEN,mereR,lands,roadD,marchY,pitY,fbm} from './marchesPlan.js';
 const PI=Math.PI,cl=(v,a,b)=>v<a?a:v>b?b:v,sm=t=>{t=cl(t,0,1);return t*t*(3-2*t);},[X0,Z0,X1,Z1]=MR.box;

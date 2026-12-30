@@ -4,7 +4,8 @@
 // CIRCLE is the one number, in metres ("use 44 meter for now"; 2026-12-28: "lets also lower circle to 22 instaed of 44"). ?circle=30 tries another.
 import {Vector3} from 'three';import {FULL} from './full.js';
 const Q=typeof location!=='undefined'?new URLSearchParams(location.search):new URLSearchParams();
-export const CIRCLE=+Q.get('circle')||(FULL?50:22);   // 50 on a computer (full.js; owner: "raise my circle to 50")
+export const CIRCLE=+Q.get('circle')||(FULL?300:22);   // 300 on a computer (full.js; owner, 2026-12-30: "lets do the 300 meter thing … anything oustside of that is not full detail")
+export const GROW=Math.min(CIRCLE,50);   // what is grown blade by blade round him as he goes (grass, tufts, fine ground): never wider than this
 const BACK=1.5;   // something on the line stays as it is until it is this much further off, so it never flickers
 export const HIM=new Vector3();
 // edge: metres from him to the nearest edge of it. was: it is in full detail now
