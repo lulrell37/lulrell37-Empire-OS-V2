@@ -18,6 +18,7 @@ android {
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }     // phones, and the test emulators
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    dependenciesInfo { includeInApk false }      // a random block for the Play Store; without it every build of the same code is the same file
     signingConfigs {
         release {
             if (propsFile.exists()) {
