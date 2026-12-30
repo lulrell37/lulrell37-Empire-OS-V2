@@ -107,22 +107,22 @@ export class Life {
   // guest: no key, or a wrong one (guest.js): their own save, never his
   get key() { return this.guest ? GUEST_SAVE : LSK; }
   async load() {
-    let first = null, bad = null;
+    let first = null, bad = null, had = false;   // had: this device holds a save. Without one the blank game the page starts with is nobody's, and is never joined into his
     if (this.api.linked) try { first = await this.api.get('/game/state'); } catch (e) { bad = e; }
     if (guestsOn && (!this.api.linked || wrongKey(bad))) { this.guest = this.api.guest = true; this.api.token = ''; }   // his saved key and save are left as they are
     // A save made on this device before it was signed in never stands in for his own (2026-12-30: he signed in on the computer and got the new game that had been started there, because the newest
     // save won). The server's is taken whole; the one that was here is put aside, and Settings can bring it back.
     try { const old = localStorage.getItem(LSK); if (!this.guest && old && first && first.state && !localStorage.getItem(SYNCED)) { if (!localStorage.getItem(KEPT)) localStorage.setItem(KEPT, old); localStorage.removeItem(LSK); } } catch (e) { console.warn('old save not put aside', e && e.message); }
-    try { const raw = localStorage.getItem(this.key); if (raw) this.merge(JSON.parse(raw)); } catch (e) {}
+    try { const raw = localStorage.getItem(this.key); if (raw) { this.merge(JSON.parse(raw)); had = true; } } catch (e) {}
     if (this.api.linked) {
       try {
         if (bad) throw bad;
         const j = first;
-        if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s, myRel = this.s.rel, mySims = this.s.sims; this.merge(j.state); this.takeContacts(mine.contacts); this.s.rel = mergeRel(myRel, this.s.rel); this.takeSims(mySims); this.joinOthers(mine); }
+        if (j && j.state && (j.state.savedAt || 0) >= (this.s.savedAt || 0)) { const mine = this.s, myRel = this.s.rel, mySims = this.s.sims; this.merge(j.state); this.takeContacts(mine.contacts); this.s.rel = mergeRel(myRel, this.s.rel); this.takeSims(mySims); if (had) this.joinOthers(mine); }
         else if (j && j.state) { this.takeServerMoney(j.state); this.takeContacts(j.state.contacts); this.takeRel(j.state.rel); this.takeSims(j.state.sims); this.joinOthers(j.state); }
         this.serverOk = true; this.mark();
       }
-      catch (e) { this.serverOk = false; console.warn('game state load failed', e.message); }
+      catch (e) { this.serverOk = false; try { this.unsure = !localStorage.getItem(SYNCED); } catch (x) {} console.warn('game state load failed', e.message); }
     }
     this.emit();
   }
@@ -192,6 +192,8 @@ export class Life {
     this.dirty = false; this.s.savedAt = Date.now();
     try { localStorage.setItem(this.key, JSON.stringify(this.s)); } catch (e) {}
     if (!this.api.linked) return;
+    // his server didn't answer when this device opened the game for the first time: what is here is not his save. Nothing goes up; once the server answers, his own opens
+    if (this.unsure) { this.dirty = true; try { const c = await this.api.get('/game/state', 8000); if (c && c.state) { this.shut = true; location.reload(); } else this.unsure = false; } catch (e) {} return; }
     try {
       // what another copy of the game saved since (A.R.A.'s money, people met and relationships built on another device) is
       // joined in first, so this save never takes it away
