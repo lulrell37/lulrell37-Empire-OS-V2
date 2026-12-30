@@ -20,12 +20,17 @@ const MAX = 1500; // a pasted document is not an order
 // A turn the restart cut off is re-sent wrapped: "[The server restarted … His message was:]\n<his message>" (jarvisEngine.recover).
 // What follows the marker is still his own words (2026-12-10: the wrapper made SET_RULE refuse "only his own message can set a rule").
 const RESTART = /^\s*\[The server restarted [^\]]*?His message was:\]\s*/;
-function own(text) {
+// He dictates long messages: 2026-12-30, 1:59 PM, his 3,566-character message was thrown out as "a pasted document", so every hand-off, project and
+// list item in it was refused, twice. `dictated()` is his words however long, and is used ONLY where work is handed out (hand-offs, projects, jobs,
+// her running list). Everything else (trading, money, switches, push, redeploy, logins, rules) keeps own()'s limit.
+const LONG = 12000;
+function dictated(text) { return own(text, LONG); }
+function own(text, max = MAX) {
   let t = String(text || '');
   if (RESTART.test(t)) t = t.replace(RESTART, '');
   if (BOT.test(t)) return '';
   t = t.replace(REPLY, '').replace(LOOKUP, '').trim();
-  if (!t || t.length > MAX || BOT.test(t)) return '';
+  if (!t || t.length > (typeof max === 'number' ? max : MAX) || BOT.test(t)) return '';
   return t;
 }
 
@@ -94,4 +99,4 @@ const SAID_SO = /\bI(?:'ve| have)?\s+(?:just\s+|already\s+)?(?:said|told (?:you|
 const WHY_NOT = /\b(?:why|how come)\b[^?]*?(?:\bnot\b|n't\b|\bstill\b)/i;
 function orderAgain(text) { const t = own(text); return !!t && SAID_SO.test(t) && WHY_NOT.test(t); }
 
-module.exports = { own, says, onlyQuestion, orderAgain, BOT, MAX };
+module.exports = { own, says, onlyQuestion, orderAgain, dictated, BOT, MAX, LONG };

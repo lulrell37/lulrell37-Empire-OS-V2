@@ -5,16 +5,20 @@
 // After every message of his to A.R.A. one short model call reads it with her answer and what really ran, and gives back what is new, what is
 // finished and what was left lying. Finished = he really has it; a promise, a start or a "not ready" never checks anything off. Only his own words
 // put something on hold or drop it. The list is in her prompt every turn and in the Drive note "Mr. Burrus Running List".
-// What was left lying she picks up by herself (followThrough), twice at most for each thing; after that it is shown as stuck.
+// What was left lying she picks up by herself (followThrough): one follow-up at a time, up to 3 things in it, each thing GAP
+// apart. She writes to him only when she HAS it. After CHASES tries he hears once what stops it, and it goes on every SLOW until he has it (his order: two
+// redos, tell me why, keep going). (2026-12-30,
+// 12:53-12:59 PM: every thing on the list got its own follow-up 5 seconds later, twice, so he got twenty "isn't ready" messages and then all was "stuck".)
 // ARA_LIST=off. State app_settings.ara_running_list. Failures log "running list failed: why". node server/scripts/test-ara-list.js
-const KEY = 'ara_running_list', NOTE = 'Mr. Burrus Running List', KEEP_DONE = 40, MAX_OPEN = 80, CHASES = 2;
+const KEY = 'ara_running_list', NOTE = 'Mr. Burrus Running List', KEEP_DONE = 40, MAX_OPEN = 80, CHASES = 2, GAP = 20 * 60e3, SLOW = 2 * 3600e3;
+let waiting = 0; // when the follow-up already on its way is given up on
 const enabled = () => process.env.ARA_LIST !== 'off';
 let deps = null, chain = Promise.resolve();
 const D = () => deps || {
   now: () => Date.now(), get: () => require('./syncStore').getSetting(KEY, ''), set: (v) => require('./syncStore').setSetting(KEY, v),
   ask: (s, u) => require('./llm').claudeText(s, [{ role: 'user', content: u }], { maxTokens: 1500, model: process.env.ARA_LIST_MODEL || require('./intentJudge').MODEL(), timeoutMs: 60e3, source: 'running list' }),
   old: async () => { const G = require('./google'), [f] = await G.driveFindExact(`${NOTE}.md`, 1); return f ? G.driveRawText(f) : ''; },
-  drive: (t) => require('./google').saveDriveNote(NOTE, t), own: (t) => require('./ownerWords').own(t), chase: (said, asked) => require('./followThrough').scheduleFollowUp('ara', said, asked, { doIt: true }),
+  drive: (t) => require('./google').saveDriveNote(NOTE, t), own: (t) => require('./ownerWords').dictated(t), chase: (said, asked, o) => require('./followThrough').scheduleFollowUp('ara', said, asked, { doIt: true, ...o }),
 };
 const load = async () => { const l = JSON.parse((await D().get()) || '[]'); return Array.isArray(l) ? l : []; };
 const at = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -40,21 +44,31 @@ async function run({ asked = '', reply = '', receipts = [], running = '' }) {
   // written, and the next message tries again.
   const old = first ? String((await D().old()) || '').trim().slice(0, 12000) : '';
   const l = await load(), open = l.filter((x) => x.s !== 'dropped').slice(-60);
+  for (const x of l) if (x.stuck === true) { delete x.stuck; x.chased = 0; } // given up on by the old rule, in minutes: tried again
+  if (!mine) waiting = 0; // she just came back: the next one may go
   if (!mine && !old && !l.some((x) => x.s === 'open')) return null;
   const raw = await D().ask(SYSTEM, `${old ? `THE LIST SHE KEPT BY HAND UNTIL NOW (put EVERY item of it in "new", the finished ones with "done": true):\n"""${old}"""\n\n` : ''}THE LIST:\n${open.map((x) => `${x.id}. [${x.s}] ${x.text}`).join('\n') || '(empty)'}\n\n${mine ? `HIS MESSAGE:\n"""${mine}"""` : 'HE SAID NOTHING NEW: she came back to him by herself.'}\n\nHER ANSWER:\n"""${flat(reply, 6000)}"""\n\nWHAT REALLY RAN:\n${receipts.map((x) => `- ${flat(x, 300)}`).join('\n') || '(nothing)'}\n\nSTILL RUNNING:\n${flat(running, 1500) || '(nothing)'}`);
   const found = /\{[\s\S]*\}/.exec(String(raw)); if (!found) throw new Error('the check came back without a list');
   const v = JSON.parse(found[0]), ids = (k) => new Set((Array.isArray(v[k]) ? v[k] : []).map(Number)), now = D().now(), before = JSON.stringify(l);
   const done = ids('done'), hold = mine ? ids('hold') : new Set(), drop = mine ? ids('dropped') : new Set(), again = mine ? ids('reopen') : new Set(), left = ids('left'), chase = [];
   for (const x of l) {
-    const c = mine && (Array.isArray(v.changed) ? v.changed : []).find((y) => y && Number(y.id) === x.id && y.text); if (c) x.text = flat(c.text, 240);
+    const c = mine && (Array.isArray(v.changed) ? v.changed : []).find((y) => y && Number(y.id) === x.id && y.text); if (c) { x.text = flat(c.text, 240); x.chased = 0; delete x.stuck; }
     if (again.has(x.id) && x.s === 'done') { x.s = 'open'; delete x.doneAt; x.chased = 0; delete x.stuck; }
     else if (drop.has(x.id)) x.s = 'dropped'; else if (done.has(x.id) && x.s !== 'done') { x.s = 'done'; x.doneAt = now; delete x.stuck; } else if (hold.has(x.id) && x.s === 'open') x.s = 'hold';
     else if (left.has(x.id) && x.s === 'open') chase.push(x);
   }
   if (old && !(Array.isArray(v.new) && v.new.length)) throw new Error('the list she kept by hand did not come across, so nothing was written');
   let id = l.reduce((m, x) => Math.max(m, x.id), 0);
-  for (const y of (mine || old) && Array.isArray(v.new) ? v.new.slice(0, 40) : []) { const text = flat(y && y.text, 240); if (!text || l.some((x) => x.s !== 'dropped' && x.text.toLowerCase() === text.toLowerCase())) continue; l.push({ id: ++id, text, said: (mine || text).slice(0, 600), s: y.done === true ? 'done' : 'open', at: now, ...(y.done === true ? { doneAt: now } : {}) }); }
-  for (const x of chase) { if ((x.chased || 0) >= CHASES) { x.stuck = true; continue; } if (D().chase(`I'll get this done: ${x.text}`, x.said || x.text)) x.chased = (x.chased || 0) + 1; }
+  for (const y of (mine || old) && Array.isArray(v.new) ? v.new.slice(0, 40) : []) { const text = flat(y && y.text, 240); if (!text || l.some((x) => x.s !== 'dropped' && x.text.toLowerCase() === text.toLowerCase())) continue; l.push({ id: ++id, text, said: (mine || text).slice(0, 4000), s: y.done === true ? 'done' : 'open', at: now, ...(y.done === true ? { doneAt: now } : {}) }); }
+  const due = chase.sort((p, q) => (p.next || 0) - (q.next || 0) || p.id - q.id);
+  if (due.length && now >= waiting) {
+    const at0 = Math.max(now, due[0].next || 0), pick = due.filter((x) => (x.next || 0) <= at0).slice(0, 3), last = pick.filter((x) => (x.chased || 0) + 1 === CHASES);
+    const extra = `[You are picking this up by yourself, he did not just write. Do the work, then: what is finished, give him, whole. ${last.length ? `This is the second try for: ${last.map((x) => x.text).join('; ')}. If it still isn't finished, tell him in one or two plain lines exactly why it isn't what it needs to be yet and what is left, and that you're still on it. ` : ''}Anything else that isn't finished: say nothing about it, it stays on his list. Nothing finished${last.length ? ' and no second try to report' : ''} = answer exactly NOTHING. Never write to him only to say something isn't ready.]`;
+    if (D().chase(`I'll get this done: ${pick.map((x) => x.text).join('; ')}`, [...new Set(pick.map((x) => x.said || x.text))].join('\n').slice(0, 5000), { extra, ...(at0 > now ? { delayMs: at0 - now } : {}) })) {
+      waiting = at0 + 30 * 60e3;
+      for (const x of pick) { x.chased = (x.chased || 0) + 1; x.next = at0 + (x.chased >= CHASES ? SLOW : GAP); if (x.chased >= CHASES) x.stuck = 'told'; }
+    }
+  }
   if (JSON.stringify(l) === before) return l;
   const out = save(l); await D().set(JSON.stringify(out));
   await Promise.resolve(D().drive(note(out))).catch((e) => console.error(`running list failed: the Drive note: ${e.message}`));
@@ -65,7 +79,7 @@ async function block() {
   if (!enabled()) return '';
   try {
     const l = await load(), open = l.filter((x) => x.s === 'open'), hold = l.filter((x) => x.s === 'hold'); if (!open.length && !hold.length) return '';
-    return `[HIS RUNNING LIST — everything he asked for that he does not have yet. The code keeps it and checks it off; never write that note yourself. You know all of it without being asked. All of it matters the same: never ask him which one comes first, and never put one on hold or drop one yourself (talking to him pauses nothing). Asked about one, look it up and answer with where it really stands.\n${open.map((x) => `- ${x.text} (since ${at(x.at)}${x.stuck ? '; STUCK: tell him in a line what stops it' : ''})`).join('\n')}${hold.length ? `\nHE put these on hold, leave them: ${hold.map((x) => x.text).join('; ')}` : ''}\nDon't recite this list unless he asks for it.]`;
+    return `[HIS RUNNING LIST — everything he asked for that he does not have yet. The code keeps it and checks it off; never write that note yourself. You know all of it without being asked. All of it matters the same: never ask him which one comes first, and never put one on hold or drop one yourself (talking to him pauses nothing). Asked about one, look it up and answer with where it really stands.\n${open.map((x) => `- ${x.text} (since ${at(x.at)}${x.stuck ? '; tried more than twice, still being worked on: asked about it, say what stops it' : ''})`).join('\n')}${hold.length ? `\nHE put these on hold, leave them: ${hold.map((x) => x.text).join('; ')}` : ''}\nDon't recite this list unless he asks for it.]`;
   } catch (e) { console.error(`running list failed: reading it: ${e.message}`); return ''; }
 }
-module.exports = { after, block, note, load, KEY, NOTE, enabled, _setDeps: (x) => { deps = x; chain = Promise.resolve(); } };
+module.exports = { after, block, note, load, KEY, NOTE, enabled, _setDeps: (x) => { deps = x; waiting = 0; chain = Promise.resolve(); } };

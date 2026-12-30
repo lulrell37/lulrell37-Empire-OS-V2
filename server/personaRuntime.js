@@ -1102,7 +1102,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       if (require('./liveLogin').TAGS.has(name) && ['ara', 'jarvis', 'selene'].includes(persona)) return await require('./liveLogin').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`live login failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneyFix').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneyFix').tag(name, arg, { asked, persona }).catch((e) => { console.error(`money fix failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
       if (require('./moneySources').TAGS.has(name) && ['ara', 'atlas'].includes(persona)) return await require('./moneySources').tag(name, arg, { asked }).catch((e) => { console.error(`money watch failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}).`; });
-      if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth === 0 ? asked : '', persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
+      if (require('./execTeam').TAGS.has(name) && require('./execTeam').WHO.has(persona)) return await require('./execTeam').tag(name, arg, { asked: depth !== 0 ? '' : ['EXEC_TELL', 'EXEC_START'].includes(name) ? hisSaid(asked) : asked, persona }).catch((e) => { console.error(`exec team failed: ${name}: ${e.message}`); return `${name}: it didn't work (${e.message}). Nothing changed.`; });
       if (require('./bookFollow').BOOK_FOLLOW_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./bookFollow').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`book follow failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./ideaCards').IDEA_TAGS.has(name) && (persona === 'stephanie' || (persona === 'ara' && require('./ideaCards').ARA_CAN.has(name)))) return `${name}: ${await require('./ideaCards').tag(name, arg, { asked: depth === 0 ? asked : '' }).catch((e) => { console.error(`idea cards failed: ${name}: ${e.message}`); return `failed: ${e.message}`; })}`;
       if (require('./stephanieQuiz').QUIZ_TAGS.has(name) && persona === 'stephanie') return `${name}: ${await require('./stephanieQuiz').quizTag(name, arg, depth === 0 ? asked : '')}`;
@@ -1162,10 +1162,14 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         const before = String(convo || '').split('\n').slice(0, -1).join('\n');
         const heldOnce = !!(sink && sink.held && sink.held.has(id));
         let unclear = !!(sink && sink.unclear && sink.unclear.has(id));
-        if (depth === 0 && id !== meant && !relayAllowed(asked, id, persona, msg)
-          && !(require('./personas').relayNeedsJudgment(asked, id, persona) && !unclear
-            && await (heldOnce ? require('./teamIntent').secondLook({ userText: asked, persona, target: id, lastReply: before, message: msg })
-              : require('./teamIntent').verdict({ userText: asked, persona, target: id, group: !!(sink && sink.group), lastReply: before }).then((v) => { unclear = v === 'unsure'; return v === 'yes'; })))) {
+        // Her gate reads HIS words only: the message he swiped to reply to is hers, and the names in it are not his (2026-12-30: "Yes, go." never
+        // reached J.A.R.V.I.S. because her own quoted message named S.C.R.I.B.E. and S.A.G.E.). A follow-up of hers carries his order inside it.
+        const said = hisSaid(asked);
+        if (depth === 0 && id !== meant && !relayAllowed(said, id, persona, msg)
+          && !(persona === 'ara' && require('./ownerWords').dictated(said) && wideAsk(said, id) && await require('./teamIntent').secondLook({ userText: said, persona, target: id, lastReply: (sink && sink.answering) || before, message: msg }))
+          && !(require('./personas').relayNeedsJudgment(said, id, persona) && !unclear
+            && await (heldOnce ? require('./teamIntent').secondLook({ userText: said, persona, target: id, lastReply: (sink && sink.answering) || before, message: msg })
+              : require('./teamIntent').verdict({ userText: said, persona, target: id, group: !!(sink && sink.group), lastReply: (sink && sink.answering) || before }).then((v) => { unclear = v === 'unsure'; return v === 'yes'; })))) {
           // Unclear whether he wants them: he is asked, never guessed at (owner, 2026-12-22).
           if (unclear) {
             if (sink) (sink.unclear || (sink.unclear = new Set())).add(id);
@@ -1326,7 +1330,7 @@ async function newestBeforeWrites(sink, persona, replies, again) {
   replies.splice(0, replies.length, ...old.filter(Boolean), ...fresh);
   return fresh[fresh.length - 1];
 }
-async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '', asked = '', held = null } = {}) {
+async function applyEffects(text, deliver, persona = 'ara', { full = false, ownerText = '', orderText = '', to = '', asked = '', held = null, okCal = null } = {}) {
   const autos = require('./autos'); ownerText = autos.hisOrder(ownerText);
   const notes = [];
   const warnings = [];
@@ -1438,7 +1442,7 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         notes.push('A.R.A. only uses her ElevenLabs voice now — there is no Grok voice to switch to');
       } else if (ARA_ONLY_WRITES.has(name) && persona !== 'ara') {
         warnings.push(`${name} not run — calendar and email are A.R.A.'s (hand it to her)`);
-      } else if (CG.WRITES.has(name) && (calWhy = await CG.why({ name, arg }, { said: ownerText || autos.hisOrder(asked), order: orderText }))) {
+      } else if (CG.WRITES.has(name) && !(okCal && okCal.has(`${name}:${arg}`)) && (calWhy = await CG.why({ name, arg }, { said: ownerText || autos.hisOrder(asked), order: orderText }))) {
         warnings.push(calWhy);
       } else if (BUSINESS_WRITES.has(name) && !['ara', 'atlas', 'jarvis'].includes(persona)) {
         warnings.push(`${name} not run — the business list is A.R.A.'s, A.T.L.A.S.'s and J.A.R.V.I.S.'s ([RELAY_TO: atlas | …])`);
@@ -1935,7 +1939,7 @@ async function runDeepResearch(topic, deliver, persona = 'ara', to = '') { // to
 // His calendar, live, for A.R.A.'s prompt: today plus the next 14 days, cached a
 // minute so a burst of messages is one Google call. Fresh after any calendar write.
 let calCache = { at: 0, text: '' };
-const CAL_RULE = 'Questions about when, what time, where or whether something is happening (a party, a meeting, an appointment, "what do I have today", "am I free Friday") are answered from THIS list first, never from the chat or memory: name the event and its time exactly as listed. Not on it? Say it isn\'t on his calendar for the next two weeks, then check tasks, dates and reminders, or [READ_CALENDAR: YYYY-MM-DD | 30] further out. If the list says it stops early, never call something past that day missing: read those days first. When he is only talking ("I\'ve been slacking, but I\'m back"), talk back; this list is for asking how something on it went ("you had Lower body at 5:30, did you get it in?"), one question. Never add or change an event he didn\'t ask for; you may suggest one in a line.';
+const CAL_RULE = 'Questions about when, what time, where or whether something is happening (a party, a meeting, an appointment, "what do I have today", "am I free Friday") are answered from THIS list first, never from the chat or memory: name the event and its time exactly as listed. Not on it? Say it isn\'t on his calendar for the next two weeks, then check tasks, dates and reminders, or [READ_CALENDAR: YYYY-MM-DD | 30] further out. If the list says it stops early, never call something past that day missing: read those days first. When he is only talking ("I\'ve been slacking, but I\'m back"), talk back; this list is for asking how something on it went ("you had Lower body at 5:30, did you get it in?"), one question. You may add or move something by yourself when it is really happening at that time and he would miss it (an appointment, booking, delivery, deadline or call he mentioned or you read in his email): do it, and tell him in one line that you did. Never a workout, a habit or anything only because it would be good for him.';
 async function calendarBlock() {
   if (Date.now() - calCache.at > 60000) {
     try { calCache = { at: Date.now(), text: await require('./google').calendarList({ startISO: todayET(), days: 15, max: 80 }) }; }
@@ -2002,13 +2006,34 @@ async function loadHistory(persona = 'ara') {
   // few stay whole, since that's what "it"/"that" usually points at.
   const hist = rows.reverse().map((r, i, all) => {
     let content = String(r.content || '');
-    if (all.length - i > 8 && content.length > 1200) content = `${content.slice(0, 1200)}…`;
+    // His own words stay whole however old they are; what was looked up under them is what gets cut (2026-12-30: "The paragraph at 1:58 PM isn't
+    // in the visible conversation", and it was his).
+    const at = r.role === 'user' ? content.indexOf("[NOT Mr. Burrus's words") : -1, his = r.role !== 'user' ? '' : (at >= 0 ? content.slice(0, at) : content).trim().slice(0, 6000);
+    if (all.length - i > 8 && content.length > 1200) content = his ? `${his}${at >= 0 ? `\n\n${content.slice(at, at + 500)}…` : ''}` : `${content.slice(0, 1200)}…`;
     if (r.role === 'user' && r.ts) content = `[${shortMomentET(Number(r.ts))}] ${content}`;
     return { role: r.role, content };
   });
   // Anthropic (the fallback provider) needs the first message to be 'user'.
   while (hist.length && hist[0].role !== 'user') hist.shift();
   return hist;
+}
+// His own words in this turn: without the message he replied to, and out of a follow-up she promised him.
+function hisSaid(asked) {
+  const ft = require('./followThrough'), t = String(asked || '');
+  return t.startsWith(ft.FOLLOW_PREFIX) ? ft.askedIn(t) : require('./delegation').userBody(t);
+}
+// He named other teammates, or said a lot at once: whether THIS hand-off is part of it is read by meaning, never refused by a word list.
+function wideAsk(said, id) {
+  const P = require('./personas'), low = String(said).toLowerCase().replace(/\./g, '');
+  if (P.ONLY_WHEN_NAMED.has(id) && !P.namesTarget(low, id)) return false;
+  if (P.relayNeedsJudgment(said, id, 'ara') && said.length <= 600) return false; // the usual check reads it
+  return said.length > 600 || !(P.NO_TEAM.test(low) || P.hypotheticalAsk(said));
+}
+// Her message he is answering, whole: the one he swiped to, else her newest.
+function answering(history, userText) {
+  const hers = history.filter((m) => m.role === 'assistant').map((m) => String(m.content || '')), q = (/^\s*\[HE IS REPLYING TO [\s\S]*?:\s*"([\s\S]*?)"\.?\s*What he says next/.exec(String(userText || '')) || [])[1];
+  const flat = (t) => String(t).replace(/\s+/g, ' ').trim(), k = q ? flat(q).slice(0, 80) : '';
+  return (k && hers.slice().reverse().find((h) => flat(h).startsWith(k))) || q || hers[hers.length - 1] || '';
 }
 // The last few turns as plain lines, for a relayed persona's context.
 function convoLines(history, userText, persona) {
@@ -2269,7 +2294,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   const messages = [...history, { role: 'user', content: `[${momentET()}] ${group ? `${require('./groupChat').GROUP_FRAME}\n\n` : ''}${userText}` }];
   const convo = convoLines(history, userText, persona);
   const convoSeen = convoForCheck(history, persona);
-  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, turn, meant: meantSoon };
+  const sink = { notes: [], warnings: [], confirms: [], media: [], deliver, group, replay, turn, meant: meantSoon, answering: answering(history, userText) }; // answering: what a short "yes, go" is a yes to, whole
   // Work goes to her background self (server/araDesk.js converse): he is told she's on it, the thread keeps his ask and her word
   // in order, and this same turn carries on. Its answer is saved when it's ready.
   if (onDoing && !replay) sink.onDoing = async () => {
@@ -2430,21 +2455,21 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // check something does it now (or comes back by itself), and nobody asks him for
   // what the team can get. One round each, then the reply is rewritten from receipts.
   // A calendar change he never asked for is dropped before he reads anything, and she answers what he really said (server/calendarGate.js).
-  const CG = require('./calendarGate'), held = new Set(), keyOf = (t) => `${t.name}:${t.arg}`;
+  const CG = require('./calendarGate'), held = new Set(), okCal = new Set(), keyOf = (t) => `${t.name}:${t.arg}`;
   const liveTags = () => findTags(replies.join('\n')).filter((t) => !held.has(keyOf(t)));
   const dropUnasked = async () => {
     if (persona !== 'ara' || replay || inScene()) return;
     const bad = []; let unknown = false;
     for (const t of liveTags().filter((x) => CG.WRITES.has(x.name))) {
-      const v = await CG.asked(t, { said: require('./autos').hisOrder(userText) });
-      if (v !== 'ASKED') { held.add(keyOf(t)); bad.push(t); if (v === 'UNKNOWN') unknown = true; }
+      const v = await CG.asked(t, { said: require('./autos').hisOrder(userText), facts: looked.join('\n\n') });
+      if (v !== 'ASKED') { held.add(keyOf(t)); bad.push(t); if (v === 'UNKNOWN') unknown = true; } else okCal.add(keyOf(t));
     }
     if (!bad.length) return;
     console.log(`calendar gate: ${bad.map((t) => t.name).join(', ')} dropped, ${unknown ? 'the check did not answer' : 'he had not asked for it'}`);
     messages.push({ role: 'assistant', content: reply }, { role: 'user', content: `${asking(userText)}${CG.ROUND(bad, unknown)}` });
     try { const next = await brain(messages); if (stripTags(next).trim()) reply = next; replies.push(next); }
     catch (e) { console.error(`calendar gate failed: her new reply: ${e.message}`); reply = `${CG.refusal(unknown ? 'UNKNOWN' : 'NOT')}.`; }
-    for (const t of liveTags().filter((x) => CG.WRITES.has(x.name))) if ((await CG.asked(t, { said: require('./autos').hisOrder(userText) })) !== 'ASKED') held.add(keyOf(t));
+    for (const t of liveTags().filter((x) => CG.WRITES.has(x.name))) if ((await CG.asked(t, { said: require('./autos').hisOrder(userText), facts: looked.join('\n\n') })) !== 'ASKED') held.add(keyOf(t)); else okCal.add(keyOf(t));
   };
   await dropUnasked();
   let needTruth = null, comingBack = false, onItSaid = ''; // still untrue after its chances: rewritten to the truth before he sees it
@@ -2692,7 +2717,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   // Side-effect tags fire once, from anywhere across the rounds (deduped).
   if (T && findTags(replies.join('\n')).some((t) => !tools.READ_TAGS.has(t.name) && t.name !== 'RELAY_TO')) T.step('Acting', 'running its write tags');
   // A fix-verify replay never acts: the write tags it emitted are listed, not run.
-  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText, held })
+  const fx = replay ? { notes: [], warnings: [], confirms: [] } : await applyEffects(replies.join('\n'), deliver, persona, { ownerText: userText, held, okCal })
     .catch((e) => ({ notes: [], warnings: [`actions failed: ${e.message}`], confirms: [] }));
   // Something he asked for failed on a thing it can fix (a wrong title, a missing field): one corrected go before he hears about it.
   if (!replay && !inScene() && cantEligible && RC.enabled() && fx.warnings.length) {
@@ -2702,7 +2727,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
       const body = findTags(redo).filter((t) => RC.REDO.has(t.name)).map((t) => `[${t.name}${t.arg ? `: ${t.arg}` : ''}]`).filter((t) => !replies.join('\n').includes(t)).join('\n');
       if (body) {
         if (T) T.step('Trying again', 'fixing what failed');
-        const again = await applyEffects(body, deliver, persona, { ownerText: userText, held });
+        const again = await applyEffects(body, deliver, persona, { ownerText: userText, held, okCal });
         replies.push(body);
         // Every failure fixed = the failures are history; otherwise they all stay in the record.
         if (again.notes.length >= fx.warnings.length && !again.warnings.length) fx.warnings = [];
@@ -2890,7 +2915,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
 // Back-compat: A.R.A.'s turn.
 const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, deliver);
 
-module.exports = { _newestBeforeWrites: newestBeforeWrites,
+module.exports = { _newestBeforeWrites: newestBeforeWrites, _gate: { hisSaid, wideAsk, answering },
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
   factsFor, recallDays, runPersonaTurn, runAraTurn, deepResearchNow, runDeepResearch, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };

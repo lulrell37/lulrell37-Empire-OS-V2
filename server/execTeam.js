@@ -537,7 +537,7 @@ async function tick(opts = {}) {
 // ---- tags and prompt -------------------------------------------------------------------------------------
 const TAGS = new Set(['EXEC_START', 'EXEC_MEET', 'EXEC_TIME', 'EXEC_LAST', 'EXEC_SAY', 'EXEC_PROJECTS', 'EXEC_TELL', 'EXEC_STOP']);
 const WHO = new Set(['ara', 'atlas', 'selene', 'jarvis']);
-const his = (asked) => !!require('./intentJudge').his(asked);
+const his = (asked) => !!require('./ownerWords').dictated(asked);
 async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
   if (name === 'EXEC_PROJECTS') { if (his(asked)) await D().projects().markHeard(); return `EXEC_PROJECTS:\n${await D().projects().text({ full: true })}`; }
   const s = await load();
@@ -563,7 +563,7 @@ async function tag(name, arg, { asked = '', persona = 'ara' } = {}) {
   }
   if (!enabled() || !(await require('./switches').isOn('exec_team').catch(() => true))) return 'EXEC_MEET: the executive meetings are switched off. [SWITCH_ON: executive team] turns them on.';
   // What he wants from it goes in whole: his own words, and what A.R.A. carried over from earlier in their talk.
-  const mine = String(require('./ownerWords').own(asked) || '').split('[NOT Mr. Burrus')[0].trim(), given = String(arg || '').trim();
+  const mine = String(require('./ownerWords').dictated(asked) || '').split('[NOT Mr. Burrus')[0].trim(), given = String(arg || '').trim();
   const direction = [given, given || mine.split(/\s+/).length >= 25 ? `His own message: ${mine}` : ''].filter(Boolean).join('\n').slice(0, 8000);
   if (busy) { if (!direction) return 'EXEC_MEET: they are already meeting right now.'; const r = await say(direction); return r.ok ? 'EXEC_MEET: ✓ they were already meeting; his direction is in the room now and all three answer it point by point.' : `EXEC_MEET: they are already meeting, and his direction did not get in: ${r.why}.`; }
   require('./claudeSource').withLive(false, () => hisMeeting(direction)).then((r) => (r.skipped && /plan yet/.test(r.skipped) ? D().send('The meeting did not start: the team has nothing from you to work on yet. Tell me what you have and where you want to go, or say "look at all my businesses".') : null)).then(() => D().projects().tick()).catch((e) => { console.error(`exec team failed: ${e.message}`); return D().tellAra('exec-team', `The executive meeting you asked for stopped: ${e.message.slice(0, 160)}.`); });

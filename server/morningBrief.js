@@ -517,7 +517,7 @@ async function sendBrief(ara, telegram, today, mark) {
   const script = await spokenScript(text, past).catch((e) => { console.error('morning brief script failed:', e.message); return ''; });
   const voiced = await sendVoice(ara, telegram.OWNER_ID, script || fallbackScript(text), 'Give me my morning brief.', !!script);
   // Only a delivered TEXT counts as "reached him": a voice note whose text failed gives the day back so the retry sends it (2026-12-07).
-  const out = await ara.sendMessage(telegram.OWNER_ID, await require('./araTalk').lead(text), { plain: true, remember: true });
+  const out = await ara.sendMessage(telegram.OWNER_ID, text, { plain: true, remember: true });
   mark(true);
   // Pin it (owner, 2026-12-07). Never blocks or undoes the brief: failures are logged only.
   await pinBrief(ara, telegram.OWNER_ID, out && out.ids && out.ids[0]).catch((e) => console.error(`morning brief failed: pin: ${e.message}`));

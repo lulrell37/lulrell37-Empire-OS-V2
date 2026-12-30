@@ -2248,13 +2248,13 @@ async function shipRunPick(pick, ctx) {
 // line (workerTools inbox, handed to the job right after its first action), never into the issue. Without them a job only ever saw
 // J.A.R.V.I.S.'s retelling, and half-did or changed the ask (owner, 2026-12-21). A short "go" brings the messages it answers.
 async function hisWordsFor(asked) {
-  const O = require('./ownerWords'), own = O.own(asked);
+  const O = require('./ownerWords'), own = O.dictated(asked);
   if (!own) return '';
-  if (own.split(/\s+/).length > 12) return own.slice(0, 3000);
+  if (own.split(/\s+/).length > 12) return own;
   try {
     const { rows } = await (d().query || require('./db').query)("SELECT content FROM tg_messages WHERE persona = 'jarvis' AND role = 'user' AND ts > $1 ORDER BY ts DESC, id DESC LIMIT 6", [Date.now() - 3 * 3600e3]);
-    const before = (rows || []).map((r) => O.own(String(r.content).split('\n\n[NOT Mr. Burrus')[0])).filter((t) => t && t !== own).slice(0, 4).reverse();
-    return [...before, own].join('\n---\n').slice(-3000);
+    const before = (rows || []).map((r) => O.dictated(String(r.content).split('\n\n[NOT Mr. Burrus')[0])).filter((t) => t && t !== own).slice(0, 4).reverse();
+    return [...before, own].join('\n---\n').slice(-8000);
   } catch (e) { console.error(`workers failed: his words for the job: ${e.message}`); return own; }
 }
 const SAID_NOTE = (said) => `HIS EXACT WORDS for this job (private: never copy them into a file, commit or the report). They decide what done means; where the task text differs, these win:\n<<<${said}>>>\nBefore you report DONE, go through them one ask at a time against what you really changed.`;
@@ -2321,7 +2321,7 @@ function stripReply(asked) {
 async function intentVerdict(asked, prev) {
   const raw = stripReply(asked);
   const t = raw.replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
-  if (!t || SYSTEM_TURN.test(raw) || t.length > 1500 || !require('./ownerWords').own(raw)) return 'no';
+  if (!t || SYSTEM_TURN.test(raw) || !require('./ownerWords').dictated(raw)) return 'no'; // however long: he dictates his orders
   const q = quotedReply(asked);
   const quoted = q ? `\n\nHE REPLIED TO THIS MESSAGE (${q.his ? 'one of his own earlier messages' : "J.A.R.V.I.S.'s message"}):\n${q.body.slice(0, 2500)}` : '';
   const user = `Recent replies to him, oldest first (the plan, offer or question he may be answering):\n${String(prev || '(none)').slice(0, 5000)}${quoted}\n\nMr. Burrus's message:\n${t}\n\nOne word: YES, NO, UNSURE, ANSWERED or POSSIBLE.`;

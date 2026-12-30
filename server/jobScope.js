@@ -31,8 +31,8 @@ const QUOTED = /^\s*\[HE IS REPLYING TO [\s\S]*?:\s*"([\s\S]*?)"\.? What he says
 function hisWords(asked) {
   const s = String(asked || '');
   const f = s.match(FOLLOW);
-  if (f) return require('./ownerWords').own(f[1]).trim();
-  return require('./intentJudge').his(s);
+  if (f) return require('./ownerWords').dictated(f[1]).trim();
+  return require('./ownerWords').dictated(s).trim();
 }
 
 async function lastReply(persona) {

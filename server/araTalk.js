@@ -85,7 +85,10 @@ async function lead(text, { ms = 12000, now = Date.now() } = {}) {
 }
 // What she sends on her own (telegram.js, talonAlerts.js): hers and short = her words; a teammate's or long = her line on top.
 const EXACT = /\b(?:verse|scripture|word of the (?:day|week)|caption|script|definition)\b|```/i;
-const outgoing = (text, { from = null } = {}) => (from || String(text).length > LONG || EXACT.test(text) ? lead(text) : say(text));
+// OFF since the same day (owner, 2026-12-30: "Sent as written. I say needs to get reworked. If I say it, that's how it needs to come out"): what she
+// sends goes out as it was written, no second pass over it and no line put on top. ARA_REWORD=on brings it back. How she talks (block) is unchanged.
+const rework = () => process.env.ARA_REWORD === 'on';
+const outgoing = async (text, { from = null } = {}) => (!rework() ? text : from || String(text).length > LONG || EXACT.test(text) ? lead(text) : say(text));
 // Her reply to him came out as a report, or a check wrote it for her.
 const HANDED = /\b(?:scripts?|captions?|drafts?|e-?mails?|letters?|post|bio|copy|verse|prayer|word for word|exact|list|table|steps|recipe|quiz|lesson)\b/i;
 const STIFF = /\b(?:momentum|that's what counts|showing up|you've got this|what's on your mind|I'm right here|how can I help|let me know if|I'm here for you|as requested|please note|rest assured)\b/i;
@@ -94,7 +97,7 @@ function stiff(reply, asked = '') {
   if (HANDED.test(asked) || /```/.test(t) || t.length > 4000) return false;
   return (t.match(/^\s*(?:[-*•]\s*)?\*\*[^*\n]{2,60}\*\*/gm) || []).length >= 2 || STIFF.test(t);
 }
-const inHerWords = async (reply, asked = '', forced = false) => ((forced && !HANDED.test(asked) && String(reply).length <= 4000) || stiff(reply, asked) ? say(reply, { asked }) : reply);
+const inHerWords = async (reply, asked = '', forced = false) => (rework() && ((forced && !HANDED.test(asked) && String(reply).length <= 4000) || stiff(reply, asked)) ? say(reply, { asked }) : reply);
 
 const norm = (t) => String(t || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9$%]+/g, ' ').trim();
 // Whole sentences, and the space after them, so the rest is put back exactly as it was.
@@ -109,4 +112,4 @@ function fresh(reply, history = [], userText = '') {
   const out = parts(reply).filter((p) => { const n = norm(p); return n.split(' ').length < 5 || /\d|https?:|\[|^\s*(?:[-*•]|\d+[.)])\s|:\s*$/.test(p) || !said.some((s) => same(n, s)); }).join('').replace(/\n{3,}/g, '\n\n').trim();
   return norm(out).split(' ').length >= 3 ? out : reply;
 }
-module.exports = { block, fresh, enabled, remind, say, lead, outgoing, stiff, inHerWords, kept, _write: (f) => { write = f; ledAt = 0; } };
+module.exports = { block, fresh, enabled, remind, say, lead, outgoing, stiff, inHerWords, rework, kept, _write: (f) => { write = f; ledAt = 0; } };

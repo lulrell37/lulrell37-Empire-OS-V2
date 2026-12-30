@@ -146,7 +146,7 @@ const isBusy = (persona) => persona === 'ara' && !!require('./araDesk').current(
 // "I don't understand the coming back to you. I just want to see something, like a progress bar. Ara does it correctly already" (owner,
 // 2026-12-23): her promise is taken out, she says "I'm on it", and the work starts right then with its bar in the chat (personaBoards).
 const onItNow = (reply, said) => { const r = dropSide(String(reply || ''), said).trim(), w = require('./araDesk').onIt(); return r ? `${r}\n\n${w}` : w; };
-const askedIn = (text) => { const m = /He asked: "([\s\S]*?)"\. (?:His words there|Come back to him)/.exec(String(text || '')); return m ? String(require('./ownerWords').own(m[1]) || '').replace(/\s+/g, ' ').trim() : ''; };
+const askedIn = (text) => { const m = /He asked: "([\s\S]*?)"\. (?:His words there|Come back to him)/.exec(String(text || '')); return m ? String(require('./ownerWords').dictated(m[1]) || '').replace(/\s+/g, ' ').trim() : ''; };
 async function untilFree(persona, { busy = isBusy, stepMs = 5000, maxMs = IDLE_MAX_MS } = {}) {
   const t0 = Date.now();
   while (busy(persona) && Date.now() - t0 < maxMs) await new Promise((r) => { const t = setTimeout(r, stepMs); if (t.unref) t.unref(); });
@@ -160,20 +160,20 @@ function hollow(text) {
   return t.length < 400 && !!promisedCheck(t) && !/^\s*(?:[-*•]|\d+[.)])\s/m.test(t);
 }
 const HOLLOW_ROUND = (said, was = '') => `${FOLLOW_PREFIX}. You were about to send him "${String(said || '').slice(0, 200)}", which gives him nothing. He asked for the thing itself. Get it now with every tag that could hold it and answer with it. If everything came back without it, say in one plain line what you opened and that it isn't there. No promise to look again. Not his message — he didn't ask again.]${was ? `\n(What this follow-up was for: ${String(was).slice(0, 1500)})` : ''}`;
-function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false, wait } = {}) {
+function scheduleFollowUp(persona, said, ownerText, { run = null, delayMs = DELAY_MS(), doIt = false, wait, extra = '' } = {}) {
   if (process.env.FOLLOW_THROUGH === 'off') return false;
   if (String(ownerText || '').startsWith(FOLLOW_PREFIX) || /^\[SENT ON YOUR OWN/.test(String(ownerText || ''))) return false;
   if (pending.size >= FOLLOW_MAX) return false;
   const key = `${persona}:${said}`;
   if (pending.has(key)) return false;
   const text = doIt
-    ? `${FOLLOW_PREFIX}. A little while ago you told him: "${said}", but nothing ran, and he was told so. He asked: "${String(ownerText || '').slice(0, 1200)}". His words there are his order: do it now, for real, with the tags that do it (a background job with its start tag, a [RELAY_TO] to whoever does it, the note / task / lookup tag), and then tell him in one or two plain lines what is now actually running or done. Open with the thing itself: never "correction", "to clarify" or a story about what you said before. If something truly stops it, say exactly what and who has it. Never say it's happening unless a tag in this reply makes it happen. Not his message — he didn't ask again.]`
-    : `${FOLLOW_PREFIX}. A little while ago you told him: "${said}". He asked: "${String(ownerText || '').slice(0, 600)}". Come back to him with the answer now: run whatever it takes (your tags, [RELAY_TO], a worker's or job's result if one was running) and tell him what you found, plainly. Open with the answer itself: never "correction", "to clarify" or a story about what you said before. If it's still running, say what it's at and when the result comes. Not his message — he didn't ask again.]`;
-  const asked = Date.now();
+    ? `${FOLLOW_PREFIX}. A little while ago you told him: "${said}", but nothing ran, and he was told so. He asked: "${String(ownerText || '').slice(0, 5000)}". His words there are his order: do it now, for real, with the tags that do it (a background job with its start tag, a [RELAY_TO] to whoever does it, the note / task / lookup tag), and then tell him in one or two plain lines what is now actually running or done. Open with the thing itself: never "correction", "to clarify" or a story about what you said before. If something truly stops it, say exactly what and who has it. Never say it's happening unless a tag in this reply makes it happen. Not his message — he didn't ask again.]`
+    : `${FOLLOW_PREFIX}. A little while ago you told him: "${said}". He asked: "${String(ownerText || '').slice(0, 5000)}". Come back to him with the answer now: run whatever it takes (your tags, [RELAY_TO], a worker's or job's result if one was running) and tell him what you found, plainly. Open with the answer itself: never "correction", "to clarify" or a story about what you said before. If it's still running, say what it's at and when the result comes. Not his message — he didn't ask again.]`;
+  const asked = Date.now(), full = extra ? `${text}\n\n${extra}` : text;
   const t = setTimeout(() => {
     pending.delete(key);
     const go = run || ((p, m) => require('./routes/telegram').personaOutOfBand(p, m));
-    untilFree(persona, wait).then(() => go(persona, heardSince(persona, asked) ? `${text}${SINCE()}` : text)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
+    untilFree(persona, wait).then(() => go(persona, heardSince(persona, asked) ? `${full}${SINCE()}` : full)).catch((e) => console.error(`follow through failed: ${persona}: ${e.message}`));
   }, delayMs);
   if (t.unref) t.unref();
   pending.set(key, t);

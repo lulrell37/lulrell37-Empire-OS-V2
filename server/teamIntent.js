@@ -33,9 +33,9 @@ const strip = (t) => String(t || '').replace(/^\s*\[HE IS REPLYING TO[^\]]*\]\s*
 function userBlock({ userText, persona, target, lastReply = '', group = false }) {
   const name = (id) => { try { return (require('./personas').ROSTER[id] || {}).name || id; } catch { return id; } };
   const t = strip(userText);
-  const msg = t.length > 2000 ? `${t.slice(0, 1400)}\n[… ${t.length - 1900} characters left out …]\n${t.slice(-500)}` : t;
+  const msg = t.slice(0, 12000); // whole: the order is often in the middle of what he dictated
   return `${group ? 'He wrote this in the team\'s group chat (the personas can see it), to ' : 'He is talking to '}${name(persona)}.${target ? ` ${name(persona)} wants to bring in ${name(target)}.` : ''}
-${lastReply ? `\n${name(persona)}'s last reply to him (only to make sense of a short answer):\n${String(lastReply).slice(-1200)}\n` : ''}
+${lastReply ? `\n${name(persona)}'s last reply to him (only to make sense of a short answer):\n${String(lastReply).slice(-2000)}\n` : ''}
 His message:
 ${msg}
 

@@ -39,7 +39,7 @@ assert.deepStrictEqual(ord('Tell A.R.A. to wait', 'ara').ids, [], 'never herself
 // his words vs bot turns and the reply lead-in
 assert.strictEqual(dg.countsAsHis('[SENT ON YOUR OWN — a follow-up] tell Haven hi'), false);
 assert.strictEqual(dg.countsAsHis('[The server restarted] tell Haven'), false);
-assert.strictEqual(dg.countsAsHis('x'.repeat(2000)), false);
+assert.strictEqual(dg.countsAsHis('x'.repeat(2000)), true, 'he dictates long messages: they are his'); assert.strictEqual(dg.countsAsHis('x'.repeat(13000)), false);
 const lead = '[HE IS REPLYING TO YOUR MESSAGE from Sat 7:00 PM ET (telegram message 1): "tell Haven to scream". What he says next is about THAT message, not whatever came in after it.]\nOkay.';
 assert.strictEqual(dg.userBody(lead), 'Okay.');
 assert.strictEqual(dg.countsAsHis(lead), true);

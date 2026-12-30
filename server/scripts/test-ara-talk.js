@@ -13,6 +13,7 @@ assert(/DIRTY JOKES[\s\S]*never forced[\s\S]*never in work you hand him/.test(T.
 (async () => {
   assert(/WORK DOESN'T TURN IT OFF/.test(T.block()) && !/teasing openers/.test(require('fs').readFileSync(require('path').join(__dirname, '../araDeep.js'), 'utf8')), 'business never turns the jokes off');
   const m = T.remind([{ role: 'user', content: 'old' }, { role: 'user', content: 'I need to eat something' }]); assert(/^I need to eat something\n\n\[Your own note/.test(m[1].content) && m[0].content === 'old');
+  process.env.ARA_REWORD = 'on'; // off by default since the same day: she sends things as written
   const note = '⚠️ **The server crashed, Mr. Burrus.** It was down 38 seconds. Say "resend" and I will send it again: https://a.co/x', seen = [];
   const wrote = (out) => T._write(async (sys, user) => { seen.push([sys, user]); return out; });
   const hers = '⚠️ okay so the server crashed on us, 38 seconds. say "resend" and I got you: https://a.co/x';
@@ -29,5 +30,6 @@ assert(/DIRTY JOKES[\s\S]*never forced[\s\S]*never in work you hand him/.test(T.
   const src2 = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
   assert(/personaId === 'ara' && !inHer && !plain && !alert && log !== false && !rest\.reply_markup/.test(src2('telegram.js')));
   for (const f of ['morningBrief.js', 'araEscalate.js', 'personaVoice.js']) assert(/araTalk'\)\.block\(\)/.test(src2(f)), f);
+  process.env.ARA_REWORD = ''; wrote('look at him go'); assert.strictEqual(await T.outgoing(note), note, 'sent as written'); assert.strictEqual(await T.outgoing(talon, { from: 'talon' }), talon); assert.strictEqual(await T.inHerWords('**A:** x\n**B:** y', 'hi', true), '**A:** x\n**B:** y'); assert(!/araTalk'\)\.lead/.test(src2('morningBrief.js')));
   process.env.ARA_TALK = 'off'; assert.strictEqual(T.block(), ''); assert.strictEqual(await T.outgoing(note), note); console.log('ara talk: all pass'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

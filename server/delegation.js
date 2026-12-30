@@ -207,7 +207,7 @@ const HIM_HER = `WHEN HE SAYS "TELL HIM" OR "TELL HER" (his order, 2026-12-19): 
 // restarts, replays and pasted documents are never his orders.
 const REPLY_LEAD = /^\[HE IS REPLYING TO[\s\S]*?(?:not whatever came in after it\.|\])\s*\]?\s*/;
 const userBody = (userText) => String(userText || '').replace(REPLY_LEAD, '').trim();
-const countsAsHis = (userText) => { const t = userBody(userText); return !!t && !/^\[/.test(t) && t.length < 1500; };
+const countsAsHis = (userText) => { const t = userBody(userText); return !!t && !/^\[/.test(t) && t.length < require('./ownerWords').LONG; };
 
 const ORDER_ROUND = (who, asked) => `[He told you to pass something to ${who}, and no [RELAY_TO] went out this turn, so nothing reached them. His words: "${String(asked).slice(0, 600)}". Saying you'll tell them isn't telling them. Do it now: emit [RELAY_TO: id | his instruction, complete, with his exact words and every detail they need] for each one, and nothing else. Never mention this note.]`;
 

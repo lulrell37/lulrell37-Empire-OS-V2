@@ -43,6 +43,10 @@ const SLACK = "All right, I know I've been slacking lately, but I'm back now.";
   ok(!/CREATE_EVENT/.test(recs.join('\n').split('THE RECORD')[1] || ''), 'the dropped event is not on the record as done');
   r = await turn(SLACK, ['[CREATE_EVENT: Lower body | 2026-12-30T05:30]', 'On your calendar now. [ADD_EVENT: Lower body | 2026-12-30T05:30]'], { 'calendar change': 'NOT' });
   ok(!did.length, 'she tries again under another tag: still nothing');
+  // she may act by herself for something real (2026-12-30), and she is judged on what she really read
+  r = await turn('What came in my email?', ['The dentist moved you to Friday at 3, so I put it on. [CREATE_EVENT: Dentist | Friday 3pm]'], { 'calendar change': 'REASON' });
+  ok(did.join() === 'create Dentist', 'a real appointment he would miss goes on by itself');
+  ok(asks.filter(([s]) => s === 'calendar change').length === 1, 'judged once, not blocked a second time');
   let said = '';
   await turn(SLACK, ['[READ_CALENDAR]', '[READ_CALENDAR: 2]', 'How did this morning go?'], { 'just talking': 'TALK' }, [], { onDoing: () => { said = 'On it now.'; return { said, id: 1 }; } });
   ok(!said, 'looking at his calendar to talk back is not "On it now"');
@@ -51,7 +55,7 @@ const SLACK = "All right, I know I've been slacking lately, but I'm back now.";
   // what he does ask for still happens
   r = await turn('Put lower body on my calendar tomorrow at 5:30 AM', ['Set. [CREATE_EVENT: Lower body | 2026-12-30T05:30 | 60]'], { 'calendar change': 'ASKED' });
   ok(did.join() === 'create Lower body' && /✓ Calendar/.test(r.footer), 'he asked: it goes on');
-  ok(JSON.parse(store).length === 1, 'and she remembers it is one she added');
+  ok(JSON.parse(store).length === 2, 'and she remembers it is one she added');
   S.chat = [{ persona: 'ara', role: 'assistant', content: 'Want it on your calendar for tomorrow at 5:30?' }];
   r = await turn('yes', ['Done. [CREATE_EVENT: Lower body | 2026-12-30T05:30]'], { 'calendar change': 'ASKED' });
   ok(did.length === 1 && asks.some(([s, u]) => s === 'calendar change' && /Want it on your calendar/.test(u)), 'a yes is read against what she offered');
