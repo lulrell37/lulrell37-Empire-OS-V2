@@ -47,6 +47,13 @@ public class KeyboardTest {
         a.end(false);
         assertEquals("123ab4c", out.toString());
         assertFalse(a.busy());
+        a.begin();                                                  // the reader never answers: the time limit does, and its late answer is ignored
+        java.util.function.Consumer<Boolean> answer = After.once(a::end);
+        a.run(() -> { }, () -> out.append("d"), false);
+        answer.accept(false);
+        answer.accept(true);
+        assertEquals("123ab4cd", out.toString());
+        assertFalse(a.busy());
     }
 
     /** He wants them behind the numbers key, not on top and not with the letters. */

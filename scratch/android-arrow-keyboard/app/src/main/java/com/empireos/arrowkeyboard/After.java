@@ -2,6 +2,7 @@ package com.empireos.arrowkeyboard;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Keys tapped while a written word is still being read: they go in after it, and Enter not at all when the word is missing. */
 final class After {
@@ -14,6 +15,16 @@ final class After {
     private final List<Next> next = new ArrayList<>();
     private int reading;
     private boolean missed;
+
+    /** Only the first answer counts. */
+    static <T> Consumer<T> once(Consumer<T> then) {
+        boolean[] done = {false};
+        return t -> {
+            if (done[0]) return;
+            done[0] = true;
+            then.accept(t);
+        };
+    }
 
     boolean busy() { return reading > 0; }
 

@@ -29,6 +29,7 @@ import java.util.function.Consumer;
 
 /** Handwriting to text, on the phone (Google's recogniser; one language is about 20 MB, downloaded once), and the sheet to write on. */
 final class Handwriting {
+    private final android.os.Handler later = new android.os.Handler(android.os.Looper.getMainLooper());
     private DigitalInkRecognizer now;
     private String language = "";
 
@@ -74,10 +75,12 @@ final class Handwriting {
             now = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(m).setMaxResultCount(5).build());
         }
         RecognitionContext c = RecognitionContext.builder().setPreContext(before).setWritingArea(new WritingArea(width, height)).build();
+        Consumer<List<String>> once = After.once(then);
+        later.postDelayed(() -> once.accept(new ArrayList<>()), 5000);          // keys wait for this word: never for ever
         now.recognize(ink, c).addOnCompleteListener(t -> {
             List<String> l = new ArrayList<>();
             if (t.isSuccessful()) for (RecognitionCandidate r : t.getResult().getCandidates()) if (!r.getText().trim().isEmpty() && !l.contains(r.getText().trim())) l.add(r.getText().trim());
-            then.accept(l);
+            once.accept(l);
         });
     }
 
