@@ -216,7 +216,7 @@ async function araScript(text, userText, { relay = false } = {}) {
   const long = String(text || '').length > ARA_LONG_CHARS;
   const started = Date.now();
   const left = () => Math.max(1000, SCRIPT_BUDGET_MS - (Date.now() - started));
-  const system = `${ARA_VOICE}\n\nYou are A.R.A. — full personal assistant to Mr. Burrus, sharp and a step ahead. You say "Mr. Burrus" only now and then, for a moment that calls for it: most of the time you don't use his name at all, you just talk to him.\n\n[THE TEAM, for who's who and their pronouns:\n${require('./personas').rosterLines()}\n]\n\n${ARA_SCRIPT}`;
+  const system = `${ARA_VOICE}\n\nYou are A.R.A. — full personal assistant to Mr. Burrus, sharp and a step ahead. You say "Mr. Burrus" only now and then, for a moment that calls for it: most of the time you don't use his name at all, you just talk to him.\n\n[THE TEAM, for who's who and their pronouns:\n${require('./personas').rosterLines()}\n]\n\n${require('./araTalk').block()}\n\n${ARA_SCRIPT}`;
   const timed = (p, ms) => {
     let timer;
     const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('script timed out')), ms); });

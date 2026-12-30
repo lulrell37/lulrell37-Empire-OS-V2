@@ -164,11 +164,11 @@ function strip(reply, v, again = false) {
 // Until every word is true: the persona rewrites (twice at most, checked each time), then the code does it.
 // look(text) -> verdict | null; write(note) -> the new text. Returns the reply to send.
 async function makeTrue(o) { return dropUnseen(await trueWords(o), o.asked); }
-async function trueWords({ reply, v, rec = '', again = false, look, write }) {
+async function trueWords({ asked = '', reply, v, rec = '', again = false, look, write }) {
   let cur = reply, bad = v;
   for (let i = 0; i < 2 && bad; i++) {
     let next = '';
-    try { next = String(await write(REWRITE(bad, rec, again), cur) || '').trim(); } catch (e) { console.error(`reply check failed: rewrite: ${e.message}`); }
+    try { next = String(await write(`${asked ? `[HIS MESSAGE, which you are answering first: "${String(asked).slice(0, 600)}"]\n` : ''}${REWRITE(bad, rec, again)}`, cur) || '').trim(); } catch (e) { console.error(`reply check failed: rewrite: ${e.message}`); }
     if (!next) break;
     const seen = await look(next);
     if (!seen) break; // can't be confirmed: the code's own plain words are sure

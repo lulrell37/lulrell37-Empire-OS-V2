@@ -158,6 +158,7 @@ function toCliPrompt(system, messages) {
 //           messages, which also go first in line; one that
 //           can't start in CLAUDE_CLI_WAIT_S (90 s) fails, so the caller uses
 //           Grok instead of the server thrashing.
+//   talk  — A.R.A. talking to him: always one of her own; a second message at the same second uses the live place in `cli`.
 //   jarvis — J.A.R.V.I.S.'s own engine: always one of his own, so he's never
 //           stuck behind a worker (owner: "I need Jarvis open 100% of the time").
 //   heavy — browser workers on the server (a Chrome each): CLAUDE_HEAVY_MAX (1)
@@ -165,6 +166,7 @@ function toCliPrompt(system, messages) {
 // Nothing new starts in either while the machine has under
 // CLAUDE_CLI_MIN_FREE_MB (350) available.
 const POOLS = {
+  talk: { max: () => 1, running: 0, waiters: [] }, // A.R.A. answering him: hers alone, like J.A.R.V.I.S.'s (2026-12-30)
   cli: { max: () => Number(process.env.CLAUDE_CLI_MAX) || 4, running: 0, waiters: [] },
   jarvis: { max: () => 1, running: 0, waiters: [] },
   heavy: { max: () => Number(process.env.CLAUDE_HEAVY_MAX) || 1, running: 0, waiters: [] },
@@ -188,6 +190,7 @@ function pump() {
 }
 // Resolves to a release() once a slot is free; rejects after the wait, or on `signal`.
 function cliSlot({ pool = 'cli', waitMs, signal } = {}) {
+  if (pool === 'cli' && require('./claudeSource').isTalk() && !POOLS.talk.running && !POOLS.talk.waiters.length) { pool = 'talk'; waitMs = waitMs || WAIT_MS(); }
   const p = POOLS[pool] || POOLS.cli;
   const wait = waitMs || (pool === 'cli' ? WAIT_MS() : 6 * 3600000);
   return new Promise((resolve, reject) => {

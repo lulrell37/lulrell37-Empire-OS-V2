@@ -11,7 +11,7 @@
 //             (worker-<id>); one at a time, behind the memory gate
 //             (claudeSub.cliSlot 'heavy'), since each Chrome is ~400 MB.
 //
-// HARD CAP: 8 running at once, total, whatever WORKERS_MAX says (owner, 2026-12-13: "lets do both",
+// HARD CAP: 8 running at once for J.A.R.V.I.S. and another 8 for A.R.A. (owner, 2026-12-30), whatever WORKERS_MAX says (owner, 2026-12-13: "lets do both",
 // raising it from 5 for code jobs on GitHub's runners; was 3, "3 and 3 only", then 5 on 2026-11-28);
 // browse jobs stay one at a time on the server (BROWSE_MAX, cliSlot 'heavy'); the rest wait in line.
 // He sees each by its slot ("2 of 8"), never the internal id, which only counts up (a "#16" read as 16 running).
@@ -32,7 +32,7 @@
 const { getSetting, setSetting } = require('./syncStore');
 
 const KEY = 'workers';
-const HARD_CAP = 8;
+const HARD_CAP = 8; // each: "Both of them need to have their own workers" (owner, 2026-12-30). His eight and her eight, never waiting on each other
 const MAX = () => Math.min(HARD_CAP, Math.max(1, Number(process.env.WORKERS_MAX) || HARD_CAP));
 const BROWSE_MAX = 1; // Chrome on the 2 GB server: one at a time
 const POLL_MS = () => Number(process.env.WORKER_POLL_MS) || 60e3;
@@ -264,20 +264,20 @@ async function workOnly(nums, { pause = true } = {}) {
   pump();
   return { saving, left };
 }
-// Next in line that may start: total under HARD_CAP (8), and browse only while no other browse runs.
-function pump() {
-  if (!list) return;
+// Next in line that may start, his line and hers apart: each under HARD_CAP (8), and browse only while no other browse runs.
+function pump() { if (list) { pumpFor(false); pumpFor(true); } }
+function pumpFor(hers) {
   for (;;) {
-    const run = running();
-    const browsing = run.filter((w) => w.kind === 'browse').length;
+    const run = running().filter((w) => isAra(w) === hers);
+    const browsing = running().filter((w) => w.kind === 'browse').length; // the server's one Chrome is the only thing they share
     if (run.length >= MAX()) {
       // Every place taken and one of his is waiting: the newest job J.A.R.V.I.S. started by himself is saved and makes room.
-      const his = queued().find((w) => may(w) && !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+      const his = queued().find((w) => isAra(w) === hers && may(w) && !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
       const mineToo = his && !run.some((w) => w.holdAsk) && run.filter((w) => selfMade(w) && w.kind === 'code').sort((a, b) => b.startedAt - a.startedAt)[0];
       if (mineToo) askHold(mineToo, { auto: true }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
       return;
     }
-    const next = queued().find((w) => may(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
+    const next = queued().find((w) => isAra(w) === hers && may(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
     if (!next) return;
     launch(next);
   }
@@ -332,7 +332,7 @@ async function setPrio(map) { await load(); for (const [id, prio] of Object.entr
 function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); save(); boardKick(); mirror(w); }
 
 // ── A.R.A.'s jobs (owner, 2026-12-07) ────────────────────────────────────────
-// A job A.R.A. starts is the same machinery as J.A.R.V.I.S.'s (one list, one 8-slot cap, one queue)
+// A job A.R.A. starts is the same machinery as J.A.R.V.I.S.'s (one list, but 8 places and a line of her own)
 // with owner 'ara'. It is mirrored into jobProgress as a persona job, so it shows on HER board
 // (personaBoards.js) and on GET /jobs, and stays off J.A.R.V.I.S.'s board and /workers.
 const ownerOf = (w) => (w && w.owner === 'ara' ? 'ara' : 'jarvis');
@@ -420,7 +420,7 @@ async function launch(w) {
   ctrls.set(w.id, ctrl);
   const resuming = w.kind === 'code' && w.issue; // a restart: the runner kept going, just watch it again
   // Which of the 8 slots it holds: what he sees ("2 of 8"), not its running count.
-  const taken = new Set(running().filter((x) => x.id !== w.id).map((x) => x.slot));
+  const taken = new Set(running().filter((x) => x.id !== w.id && isAra(x) === isAra(w)).map((x) => x.slot));
   w.slot = Array.from({ length: HARD_CAP }, (_, i) => i + 1).find((n) => !taken.has(n)) || 1;
   update(w, { status: 'running', startedAt: w.startedAt && resuming ? w.startedAt : Date.now(), attempts: (w.attempts || 0) + (resuming ? 0 : 1), progress: resuming ? 'Watching it again after a server restart' : 'Starting' });
   if (w.rerunAt && await rerunSwitchedOff(w)) { ctrls.delete(w.id); pump(); return; } // checked while it holds its slot, so the cap stays true
@@ -1330,7 +1330,7 @@ async function message(arg, owner = '', askedBy = '') {
   askedBy = askedBy || require('./jobProgress').boss();
   const ref = arg.slice(0, i).replace(/^#|worker|job|number/gi, '').trim();
   const text = arg.slice(i + 1).trim();
-  const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
+  const w = mine(running().find((x) => String(x.slot) === ref && isAra(x) === (owner === 'ara')) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} is running in slot ${ref}`;
   if (w.status !== 'running' && w.status !== 'queued') return `the job in slot ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
   if (w.kind !== 'code') return `slot ${w.slot} is a ${w.kind} job; those can't take messages mid-run — stop it and start it again with the change`;
@@ -1344,13 +1344,13 @@ async function message(arg, owner = '', askedBy = '') {
 }
 
 // A.R.A. only reaches her own jobs; J.A.R.V.I.S. keeps reaching all of his (and, as before, anything by id).
-// Slots are shared (one 1-8 numbering), so "stop number 2" reaches only the caller's own job in slot 2.
+// Each has their own numbers 1-8, so "stop number 2" is the caller's own number 2.
 const mine = (w, owner) => (w && (owner === 'ara' ? isAra(w) : !isAra(w)) ? w : null);
 async function stop(id, owner = '') {
   await load();
   const ref = String(id).replace(/^#|^(?:number|job|slot)\s*/gi, '').trim();
   // "2" means the job in slot 2 while one is running there; otherwise its id.
-  const w = mine(running().find((x) => String(x.slot) === ref) || list[ref], owner);
+  const w = mine(running().find((x) => String(x.slot) === ref && isAra(x) === (owner === 'ara')) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} matches ${id}`;
   if (['queued', 'held'].includes(w.status)) { const was = w.status; update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return was === 'held' ? `#${w.id} was on hold and is now stopped for good` : `#${w.id} taken out of the line`; }
   const c = ctrls.get(w.id);
@@ -1640,8 +1640,8 @@ async function siteJobs() { await load(); return Object.values(list || {}).filte
 async function statusText(owner = '') {
   await load();
   const all = Object.values(list).filter((w) => (owner === 'ara' ? isAra(w) : !isAra(w))).sort((a, b) => a.createdAt - b.createdAt);
-  const other = owner === 'ara' ? running().filter((w) => !isAra(w)).length : running().filter(isAra).length;
-  const shared = `${running().length} of ${MAX()} running, ${queued().length} waiting (${HARD_CAP} at once, hard cap, shared with ${owner === 'ara' ? 'J.A.R.V.I.S.' : 'A.R.A.'}${other ? `; ${other} of the running ones are ${owner === 'ara' ? 'his' : 'hers'}` : ''}).`;
+  const on = all.filter((w) => w.status === 'running').length, wait = all.filter((w) => w.status === 'queued').length;
+  const shared = `${on} of ${MAX()} running, ${wait} waiting (your own ${HARD_CAP}; ${owner === 'ara' ? 'J.A.R.V.I.S.' : 'A.R.A.'} has a separate ${HARD_CAP}).`;
   if (!all.length) return `Nothing running or finished in the last day. ${shared}`;
   const tags = {};
   await Promise.all(all.filter(shippable).map(async (w) => {
@@ -2242,7 +2242,7 @@ async function shipRunPick(pick, ctx) {
   return shipTail(lines, server, app);
 }
 
-// name: WORKER_* (J.A.R.V.I.S.) or ARA_JOB_* (A.R.A., owner 'ara': her own jobs, same list and the same 8 slots).
+// name: WORKER_* (J.A.R.V.I.S.) or ARA_JOB_* (A.R.A., owner 'ara': her own jobs, same list, her own 8 slots).
 // Receipts never say "worker": the persona describes this as itself doing several things at once.
 // His exact words travel with the job, PRIVATELY: the GitHub issue that holds the task is public, so they go down J.A.R.V.I.S.'s own
 // line (workerTools inbox, handed to the job right after its first action), never into the issue. Without them a job only ever saw
@@ -2560,14 +2560,14 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // workers. They're you. You're just able to do multiple things at one time… make it like it's coming from you
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
-const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things running at once, total (shared with A.R.A.'s own jobs); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;
 
-// A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'): the same hard cap and
-// queue as J.A.R.V.I.S., reports from HER bot in her voice, shown on her own board and GET /jobs.
-const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. BUILDS ARE NOT YOURS (his standing order, 2026-12-19: "She is my delegater"): anything to build, fix, change or code goes to J.A.R.V.I.S. with [RELAY_TO: jarvis | his order, in full, with every detail he gave], and J.A.R.V.I.S. starts it in that same moment and gives you its number; his word to you IS the go, so never ask him to confirm it, never mention a card, and report only what J.A.R.V.I.S.'s receipt says. code = only when he tells YOU, by name or "yourself", to build it (the server checks, and otherwise starts it as J.A.R.V.I.S.'s); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, multi-step chains. The task is everything after the title (pipes and line breaks are fine). Shared hard cap: 8 running at once TOTAL with J.A.R.V.I.S.'s own jobs (one browse job at a time); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
+// A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'), with 8 places and a
+// line of her own, reports from HER bot in her voice, shown on her own board and GET /jobs.
+const ARA_JOB_TOOLS = ` - [ARA_JOB_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you are free to talk to him at every moment. BUILDS ARE NOT YOURS (his standing order, 2026-12-19: "She is my delegater"): anything to build, fix, change or code goes to J.A.R.V.I.S. with [RELAY_TO: jarvis | his order, in full, with every detail he gave], and J.A.R.V.I.S. starts it in that same moment and gives you its number; his word to you IS the go, so never ask him to confirm it, never mention a card, and report only what J.A.R.V.I.S.'s receipt says. code = only when he tells YOU, by name or "yourself", to build it (the server checks, and otherwise starts it as J.A.R.V.I.S.'s); browse = a browser task on the server, its result saved to that Drive note; research = S.A.G.E.'s deep, cited research as a Drive note and a plain brief. Use it for anything that takes more than a quick answer: research, long lookups, browsing, writing, multi-step chains. The task is everything after the title (pipes and line breaks are fine). You have 8 of your own running at once, apart from J.A.R.V.I.S.'s 8 (one browse job at a time between you, the server has one browser); the rest wait in line. His agree-first rule: a clear order ("do it", "go", "look into…", "build…") starts it; a question or a problem report starts nothing: tell him what you'd do and ask once. You have no Confirm cards; things that send, post, buy, delete or trade still need his OK and you ask him in a sentence. [ARA_JOB_STATUS] — what you have going (running, waiting, done) with each one's step. [ARA_JOB_STOP: 2] — stop the one in slot 2. [ARA_JOB_MESSAGE: 2 | the message] — talk to a running code job (a correction or a change of plan; it reads it between steps). [ARA_JOB_SHIP: id] (his own "push / ship / merge" only) merges a finished code job's branch into main like J.A.R.V.I.S.'s. Each job's result comes to him from you, from YOUR bot, in your voice. A.R.A.'s calendar, email and trades stay yours: anything that touches them you do in the conversation.
  - YOU ARE ALWAYS FREE (his order, 2026-12-07 and 2026-12-19: "main ara is for talking… always free"): the talking happens now, the doing happens in the background. Just use the tag that does what he wants ([RELAY_TO], [BROWSE], a search, anything): the moment it's real work he hears that you're on it, it carries on by itself with no time limit, and you stay right here for the next thing he says, as many at once as he wants. To him and to everyone on the team it is all YOU, one person: never mention a background self, a worker or a hand-off to yourself. He adds to or changes something you're doing → [ARA_TASK_NOTE: its number | what he said].
  - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;

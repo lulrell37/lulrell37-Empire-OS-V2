@@ -4,7 +4,7 @@
 //      a new message from him is NOT queued behind it (turnQueue exempts her) and NOT cancelling it: it is answered
 //      at once, a short reply that knows what she is already working on. begin / end / current track the running turn.
 //   2. BACKGROUND JOBS: [ARA_JOB_START / STATUS / STOP / MESSAGE / SHIP] (server/workers.js owner 'ara'): the same
-//      machinery, the same 5-slot hard cap and queue as J.A.R.V.I.S., reports from HER bot, shown on her own
+//      machinery, 8 places and a line of her own (2026-12-30), reports from HER bot, shown on her own
 //      persona board and GET /jobs. Same agree-first gate as his (workers.startGate): a clear order starts it, a
 //      question or a problem report does not; she has no Confirm cards (araConfirm.js), so there is no Start card.
 //   3. THE DOING GOES TO HER BACKGROUND SELF AT ONCE, no time limit (owner, 2026-12-19: "take off the time limit, then she passes
@@ -107,6 +107,7 @@ async function converse({ text, turn, late, doingNow = false, savedAsk = false }
   const onDoing = () => {
     if (me.doing) return null;
     me.doing = true;
+    require('./claudeSource').background(); // from here on it never takes the place she talks to him from
     const said = onIt();
     saved((l) => [...l, { id, boot: BOOT, text: String(text), at: me.startedAt }]);
     pass(said);

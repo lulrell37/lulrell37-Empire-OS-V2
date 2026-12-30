@@ -28,7 +28,7 @@ const d = (iso) => new Date(iso); // Dec = EST, UTC-5
   assert.strictEqual(sent.length, 0);
   assert.deepStrictEqual(await hc.tick({ now: d('2026-12-07T15:02:00Z') }), { escalated: 'morning' });
   assert.strictEqual(sent.length, 1);
-  assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true, voice: true });
+  assert.deepStrictEqual(sent[0].opts, { from: 'haven', ownVoice: true, voice: true, inHer: true });
   assert(/A\.R\.A\. — H\.A\.V\.E\.N\. came to me/.test(sent[0].text));
   assert(!('ara_mood' in store), 'no mood is stored: the anger is that one message');
   assert.strictEqual(relays.length, 1);

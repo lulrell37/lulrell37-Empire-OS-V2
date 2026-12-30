@@ -52,6 +52,7 @@ const PINNED = [
 // the profile is his: the 60 old always-on lines, plus learned lines that were duplicates, cut-off copies, finished, or replaced by a
 // newer decision. The old profile is kept by profileHistory ([STYLE_RESTORE: owner | N] brings it back).
 // 2026-12-30, his word ("You could take that out"): the last four: three sent A.R.A. to a Drive note before any dirty joke, one said never about her or him; araTalk.js has how she jokes now.
+// Then the last one left from the old game ("subtle"), which went against the level he picked (his word: "something is contradicting about the jokes … in her rules").
 const DROPPED = new Set(`
 021020f74aa2 65cd7e7701c2 74a25de38ad6 5e50175315d7 eb7f7179e9ee ce94b53727c0 7cb8ec774474 694a8ea72ae7 fe8681ecfb4d
 dbc2fd2f38e4 a410a08e66e5 a5c124be7517 f2d3d2ded0bc 5a17eb33bc68 e7fd43640707 757b569ccc92 2be0af6a3624 29a32b48c413
@@ -65,7 +66,7 @@ b77f542e280f b1febb690abc 9dc4a088c42d 597967cf7d75 fb6b7eb4e6ab c8a48f1dde34 54
 43a1f853f89c a4a47a63cc75 2bafaa16b35d 35cbde1ed465 0af6db638c93 677093b7d88f da9f5adf83d7 8c43f7a1e1be 4e5c6e77866f
 6b60a85537a8 b2f7c328c201 3c0de05b1526 1472b50f6a5a fe98273f97a8 f65207dd0b04 e6c0ef00d48d 248f3c798f7e 9c0f2266f002
 be5526a49e0d 0d1dbf6f7b1f ea29c5c6d918 eeb516980c07 1bf7858d81f8 babdea7dc901 031b742c9b22 9f56e9e83f06 
-b4f8d1374074 87209b123f61 dd20056fa37b 5242da0aa700
+b4f8d1374074 87209b123f61 dd20056fa37b 5242da0aa700 44752d0d96f7 c773d4997397
 `.trim().split(/\s+/));
 
 // Learned lines that stay, but belong to one desk instead of everybody.

@@ -258,7 +258,7 @@ async function onBoot() {
   const changes = await changesSince(pending.from_sha, info.sha);
   const same = pending.from_sha && pending.from_sha === info.sha;
   wakeJarvis(pending, `the server is live on the new code: ${running}`);
-  araNote(`✅ **Server's live on the new code, Mr. Burrus**${took ? ` — back in ${took}` : ''}.\nRunning: ${running}${same ? '\n(Nothing new on main since the last version — same code, fresh restart.)' : ''}${changes.length ? `\n\nWhat's new:\n${changes.map((m) => `• ${m}`).join('\n')}` : ''}`, undefined, { remember: true });
+  araNote(`✅ **Server's live on the new code, Mr. Burrus**${took ? ` — back in ${took}` : ''}.\nRunning: ${running}${same ? '\n(Nothing new on main since the last version — same code, fresh restart.)' : ''}${changes.length ? `\n\nWhat's new (newest first; where two lines disagree, the higher one is what's live):\n${changes.map((m) => `• ${m}`).join('\n')}` : ''}`, undefined, { remember: true });
 }
 
 // A redeploy J.A.R.V.I.S. asked for (or the app's button) usually has work

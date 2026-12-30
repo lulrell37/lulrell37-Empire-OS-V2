@@ -1,6 +1,6 @@
 // node server/scripts/test-ara-desk.js — A.R.A. is always free to talk and runs background jobs like J.A.R.V.I.S.
 // (owner, 2026-12-07), and neither persona ever says "worker" to him.
-//   1  her jobs: same list, same 5-slot cap and queue as his; reports from HER bot (tell/voice owner 'ara'), first person
+//   1  her jobs: same list, her own 8 slots and line, apart from his (2026-12-30); reports from HER bot (tell/voice owner 'ara'), first person
 //   2  hers vs his: status, stop and message only reach her own; her jobs stay off his board, /workers, and show on
 //      her persona board and GET /jobs (jobProgress)
 //   3  agree first: a question / problem report starts nothing and makes NO Confirm card; a clear order starts it
@@ -60,26 +60,27 @@ function fakeGitHub() {
     saveNote: async () => {}, onDone: () => null, query: async (a, v) => { q.push(a); return { rows: [] }; }, judge: async (sys, user) => ({ 'go fix it': 'YES', 'is it possible to build a weather panel?': 'POSSIBLE', 'go fix the thing': 'YES', 'go research x': 'YES' })[(user.match(/Mr\. Burrus's message:\n([\s\S]*?)\n\nOne word/) || [])[1]] || 'NO', /* his go, judged by meaning (faked model) */ research: async () => ({ brief: 'A brief.', title: 'Research — x', link: '' }),
   });
 
-  // ── 1 + 2: shared cap, owners, reports from her bot ──
+  // ── 1 + 2: each their own eight, owners, reports from her bot ──
   const r1 = await W.tag('ARA_JOB_START', 'code | group chat fix | fix the group chat thing, @claude');
   assert.match(r1, /^ARA_JOB_START: ✓ started as #\d+ — slot 1 of 8/); noWorker(r1, 'start receipt');
-  for (let i = 1; i <= 6; i++) await W.tag('WORKER_START', `code | his job ${i} | do ${i}`);
+  for (let i = 1; i <= 9; i++) await W.tag('WORKER_START', `code | his job ${i} | do ${i}`); // his ninth waits; hers never do
   await W.tag('ARA_JOB_START', 'code | hers two | two');
-  await W.tag('ARA_JOB_START', 'code | hers three | three'); // ninth in all: waits
+  await W.tag('ARA_JOB_START', 'code | hers three | three');
   await sleep(60);
   const all = Object.values(W._list());
-  assert.strictEqual(all.filter((w) => w.status === 'running').length, 8, 'one hard cap of 8 shared by both');
-  assert.strictEqual(all.filter((w) => w.status === 'queued').length, 1, 'the ninth waits in the one shared line');
+  assert.strictEqual(all.filter((w) => w.status === 'running').length, 11, 'his eight and her three: neither takes the other\'s place');
+  assert.strictEqual(all.filter((w) => w.status === 'queued').length, 1, 'only his own ninth waits');
   assert.strictEqual(all.filter((w) => w.owner === 'ara').length, 3);
-  assert.strictEqual(all.filter((w) => w.owner !== 'ara').length, 6);
+  assert.strictEqual(all.filter((w) => w.owner !== 'ara').length, 9);
+  assert.deepStrictEqual(all.filter((w) => w.owner === 'ara').map((w) => w.slot), [1, 2, 3], 'her own numbers');
   const aStatus = await W.tag('ARA_JOB_STATUS', '');
   assert.match(aStatus, /group chat fix/); const own = aStatus.split('\n\n[THE JOB RECORD')[0]; assert.doesNotMatch(own, /his job/); noWorker(own, 'her status');
   assert.match(aStatus, /J\.A\.R\.V\.I\.S\.'s, code\) "his job/, 'and how far his are, labelled his (owner, 2026-12-22)');
-  assert.match(aStatus, /shared with J\.A\.R\.V\.I\.S\./);
+  assert.match(aStatus, /3 of 8 running, 0 waiting \(your own 8; J\.A\.R\.V\.I\.S\. has a separate 8\)/);
   const jStatus = await W.tag('WORKER_STATUS', '');
   assert.match(jStatus, /his job 1/); assert.doesNotMatch(jStatus, /group chat fix/); noWorker(jStatus, 'his status');
   // she can't reach his, he keeps his
-  const hisSlot = Object.values(W._list()).find((w) => w.owner !== 'ara' && w.status === 'running').slot;
+  const hisSlot = 8; // his number 8: she has no 8 running
   assert.match(await W.tag('ARA_JOB_STOP', String(hisSlot)), /nothing of mine matches/);
   assert.match(await W.tag('ARA_JOB_MESSAGE', `${hisSlot} | hello`), /nothing of mine is running in slot/);
   const mineSlot = Object.values(W._list()).find((w) => w.owner === 'ara' && w.status === 'running').slot;
@@ -215,13 +216,14 @@ function fakeGitHub() {
   assert.strictEqual(gb.run, false, 'a bot-sent turn is not his go');
   const gd = await W.startGate('code | x | y', { asked: 'go fix it', depth: 1, owner: 'ara' });
   assert.strictEqual(gd.run, false, 'a relayed turn is not his go');
-  // slots are one numbering shared by both of them: "stop number N" reaches only the caller's own job in that slot
+  // each has their own numbers: "stop number N" reaches only the caller's own job in that slot
   await W.tag('ARA_JOB_START', 'code | slot probe | probe');
   await sleep(40);
   const probe = Object.values(W._list()).find((w) => w.title === 'slot probe');
-  if (probe && probe.status === 'running') {
-    assert.match(await W.tag('WORKER_STOP', String(probe.slot)), /nothing of yours matches/, 'he can\'t stop her job by slot, nor she his');
-    assert.match(await W.tag('WORKER_MESSAGE', `${probe.slot} | hi`), /nothing of yours is running/);
+  if (probe && probe.status === 'running') { // the same number on his side is his own job, never hers
+    const his = Object.values(W._list()).find((w) => w.owner !== 'ara' && w.status === 'running' && w.slot === probe.slot);
+    assert.match(await W.tag('WORKER_STOP', String(probe.slot)), his ? new RegExp(`#${his.id} stopping`) : /nothing of yours matches/); await sleep(20);
+    assert.strictEqual(Object.values(W._list()).find((w) => w.id === probe.id).status, 'running', 'hers is untouched');
   }
   // cancel on her board's job stops the real job (never a board line left behind a job still running)
   const live = Object.values(W._list()).find((w) => w.owner === 'ara' && w.status === 'running');

@@ -198,8 +198,13 @@ function makeBot(personaId, token) {
   }
 
   async function sendMessage(chatId, text, opts = {}) {
-    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, alert, report, asked, fullVoice, ...rest } = opts;
+    const { plain, log, remember, voice, spoken, voiceAfter, noVoice, alert, report, asked, fullVoice, inHer, ...rest } = opts;
     // Voice by default (server/voiceAll.js): the voice note first, then the text; alerts text first.
+    // What A.R.A. sends him on her own sounds like her (server/araTalk.js). Not: her replies (log: false, done in the turn), cards, trade alerts.
+    if (personaId === 'ara' && !inHer && !plain && !alert && log !== false && !rest.reply_markup && String(chatId) === OWNER_ID) {
+      try { text = await require('./araTalk').outgoing(text, { from: require('./talonAlerts').passedFrom(text) }); }
+      catch (e) { console.error(`ara talk failed: ${e.message}`); } // her wording never holds a message back
+    }
     const VA = require('./voiceAll');
     let vp = null;
     try { vp = await VA.plan(personaId, chatId, text, { voice, spoken, voiceAfter, noVoice, alert, report, asked, fullVoice, log, reply_markup: rest.reply_markup }); } catch (e) { console.error(`persona voice failed: ${personaId}: ${e.message}`); }

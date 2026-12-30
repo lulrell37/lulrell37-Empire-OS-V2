@@ -10,6 +10,12 @@ const S = require('../claudeSource'), C = require('../claudeSub');
   bg[0](); const r2 = await mine2; assert.deepStrictEqual(order, ['his', 'his 2']);
   bg[1](); bg[2](); (await b4)(); mine(); r2(); assert.strictEqual(C.cliLoad().cli.running, 0);
   assert.strictEqual(S.withLive(true, () => S.withLive(false, () => S.isLive())), false);
+  // A.R.A. talks while her work runs (2026-12-30): every place taken by her own background work, a new message still starts at once.
+  const work = []; for (let i = 0; i < 5; i++) work.push(S.withLive(true, async () => { S.background(); assert(!S.isLive() && !S.isTalk()); return C.cliSlot({ waitMs: 3000 }).catch(() => () => {}); }, { talk: true }));
+  await new Promise((q) => setTimeout(q, 50)); assert.strictEqual(C.cliLoad().cli.running, 3, 'work never takes the last place');
+  const t0 = Date.now(), t1 = await S.withLive(true, () => C.cliSlot({ waitMs: 500 }), { talk: true }), t2 = await S.withLive(true, () => C.cliSlot({ waitMs: 500 }), { talk: true }); // two messages in a row
+  assert(Date.now() - t0 < 200, 'she answers without waiting'); assert.strictEqual(C.cliLoad().talk.running, 1); t1(); t2(); for (const w of work) w.then((r) => r());
+  { const D = require('../araDesk'); let live = null, end; const p = D.converse({ text: 'go look', late: async () => {}, turn: ({ onDoing }) => S.withLive(true, async () => { onDoing(); live = S.isLive(); await new Promise((q) => { end = q; }); return { text: 'x' }; }, { talk: true }) }); assert((await p).passed); assert.strictEqual(live, false, 'her turn gives his place up the moment it is work'); end(); }
   console.log('ok: his message goes first and always has a place');
   const Q = require('../stephanieQuiz'), K = require('../knobs'); await K.tag('SETTING', 'minutes between multiplication sets | 60', { asked: 'every hour', persona: 'stephanie' });
   const at = (h) => Date.parse(`2026-12-23T${h}:00-05:00`); store.steph_quiz = JSON.stringify({ at: at('11:30'), level: 0, questions: [{ a: 2, b: 13 }], graded: 4, word: 'customer' });

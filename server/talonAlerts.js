@@ -48,6 +48,9 @@ async function sendFromAra(text, spoken = text, opts = {}) {
   const { from, ownVoice, ...sendOpts } = opts || {};
   opts = sendOpts;
   const owner = passedFrom(text, from);
+  // In her words before it's said or sent, so the voice and the text match (server/araTalk.js). Trade alerts go at once, as they are.
+  if (!opts.inHer && (!opts.alert || opts.hers)) { const same = spoken === text; text = await require('./araTalk').outgoing(text, { from: ownVoice ? null : owner }); if (same) spoken = text; }
+  { const { hers, ...o } = opts; opts = { ...o, inHer: true }; }
   // A short notification is text only (voiceAll.shortNotification, the one rule; sendMessage
   // below applies the same rule, so no voice is made there either).
   const quiet = require('./voiceAll').shortNotification('ara', text, opts);

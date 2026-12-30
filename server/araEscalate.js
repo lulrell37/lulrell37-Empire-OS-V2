@@ -24,7 +24,7 @@ const ONE_MESSAGE = '[ANGER IS ONE MESSAGE LONG (his order, 2026-12-21). If an e
 // A.R.A.'s telling-off, in her own words: her voice direction plus the persona's brief.
 async function araScold(brief) {
   const { ARA_VOICE } = require('./araVoice');
-  const sys = `${ARA_VOICE}\n\nYou are A.R.A., Mr. Burrus's personal assistant, writing him a short Telegram message (under 160 words). Plain text, no command tags, no lists except the questions or items you're given.\n\n${HEAT}\n\nWrite only the words you say to him: no stage directions, no [annoyed] or *sighs*, no feeling written as a label.`;
+  const sys = `${ARA_VOICE}\n\n${require('./araTalk').block()}\n\nYou are A.R.A., Mr. Burrus's personal assistant, writing him a short Telegram message (under 160 words). Plain text, no command tags, no lists except the questions or items you're given.\n\n${HEAT}\n\nWrite only the words you say to him: no stage directions, no [annoyed] or *sighs*, no feeling written as a label.`;
   const prompt = String(brief).replace(/^\[SENT ON YOUR OWN — /, '[').slice(0, 3000);
   const llm = require('./llm');
   const out = await llm.chatAs('xai', 'grok-4', sys, [{ role: 'user', content: prompt }], { maxTokens: 600, fallback: true, sub: true, job: 'ara scold' })
@@ -41,7 +41,7 @@ async function escalate({ persona, brief, plain, why, heading, failName, tellKey
   let words = '';
   try { words = await araScold(brief); } catch (e) { console.error(`${failName} failed: A.R.A.'s words: ${e.message}`); }
   const sent = words
-    ? await require('./talonAlerts').sendFromAra(`${heading}\n\n${words}`, words, { from: persona, ownVoice: true, voice: true }) // her telling-off keeps its voice, however short
+    ? await require('./talonAlerts').sendFromAra(`${heading}\n\n${words}`, words, { from: persona, ownVoice: true, voice: true, inHer: true }) // her telling-off keeps its voice, however short
       .catch((e) => { console.error(`${failName} failed: A.R.A. send: ${e.message}`); return false; })
     : false;
   if (!sent) await require('./loud').tellAra(tellKey, `😤 ${plain}`);

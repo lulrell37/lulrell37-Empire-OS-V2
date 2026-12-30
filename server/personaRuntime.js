@@ -939,7 +939,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
       }
       if (name === 'ARA_TASK_NOTE') return persona === 'ara' ? require('./araDesk').note(arg, depth === 0 ? require('./ownerWords').own(asked) : '') : 'ARA_TASK_NOTE: not yours.';
       if (require('./araDesk').NAMES.has(name)) {
-        // A.R.A.'s own background jobs (server/araDesk.js): same machinery and 5-slot cap as J.A.R.V.I.S.'s, owner 'ara'.
+        // A.R.A.'s own background jobs (server/araDesk.js): same machinery as J.A.R.V.I.S.'s, 8 places of her own, owner 'ara'.
         if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
         try {
           if (name === 'ARA_JOB_SHIP') {
@@ -2134,7 +2134,7 @@ async function ventureRun(persona, text, sink) {
 // 2026-11-29), so "I'm on it" is visible or visibly absent. Shorter turns leave nothing behind.
 // He is waiting on this one: its calls go ahead of background work (claudeSource.withLive).
 async function runPersonaTurn(personaId, userText, deliver, opts = {}) {
-  return require('./claudeSource').withLive(!opts.replay, () => runPersonaTurnLive(personaId, userText, deliver, opts));
+  return require('./claudeSource').withLive(!opts.replay, () => runPersonaTurnLive(personaId, userText, deliver, opts), { talk: personaId === 'ara' });
 }
 async function runPersonaTurnLive(personaId, userText, deliver, opts = {}) {
   const follow = !opts.replay && String(userText).startsWith(require('./followThrough').FOLLOW_PREFIX); // told him "I'm on it": its bar shows from the first second
@@ -2305,7 +2305,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let asstOn = lane === 'assistant';
   let plainOnly = false; // the claim round on an engine turn runs on the plain model (the engine is never re-entered mid-turn)
   const brain = async (msgs) => {
-    const out = await brainRaw(msgs);
+    const out = await brainRaw(persona === 'ara' && !group && !inScene() && given == null ? require('./araTalk').remind(msgs) : msgs);
     if (persona !== 'ara' || group || !AS.enabled()) return out;
     const f = AS.filterReply(out, inScene(), scanTags);
     if (f.off) sceneNow = null;
@@ -2725,7 +2725,9 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   }
   // The reply was written before its writes ran. Whatever isn't true by now never reaches him: not the text, not the voice, and not
   // as a false line with a warning under it (2026-12-19, server/replyCheck.js makeTrue).
+  let corrected = false;
   const truthFor = async (v, look) => {
+    corrected = true;
     const rec = await recordNow(fx);
     const was = plainOnly; plainOnly = !!engine;
     try {
@@ -2748,12 +2750,15 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     try {
       const v = needTruth || await RC.judge({ persona, name: p.name, asked: userText, convo: convoSeen, reply: stripCues(stripTags(reply)), rec: await recordNow(fx) });
       if (v && v.verdict === 'UNTRUE') await truthFor(v);
-    } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); }
+    } catch (e) { console.error(`reply check failed: ${persona}: after the actions: ${e.message}`); if (needTruth) reply = RC.strip(stripTags(reply), needTruth, comingBack); corrected = true; }
   }
   if (!replay && !inScene() && budget.used) reply = RC.dropUnseen(reply, userText); // a round ran: the draft before it was never sent
   if (!replay && !inScene() && judged && judged.extra) reply = RC.trimExtra(reply, judged.extra);
   if (persona === 'ara' && !replay && !inScene()) reply = await require('./araNotes').finish(reply);
-  if (persona === 'ara' && !replay && !inScene()) reply = require('./araTalk').fresh(reply, history, userText); // never the same line twice
+  if (persona === 'ara' && !replay && !inScene()) {
+    const AT = require('./araTalk'); reply = AT.fresh(reply, history, userText); // never the same line twice
+    if (!group && (corrected || AT.stiff(stripTags(reply), userText))) reply = await AT.inHerWords(stripTags(reply), userText, corrected); // a report, or a check's own words: said like her
+  }
   if (persona === 'stephanie' && cantEligible && !replay) {
     try { const sc = require('./stephanieCourse'); reply = sc.withHim(sc.dropDrag(reply, userText, wasOpen), userText, wasOpen); }
     catch (e) { console.error(`stephanie course failed: old question: ${e.message}`); }

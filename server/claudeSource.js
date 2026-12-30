@@ -12,8 +12,13 @@ const withSource = (label, fn) => als.run({ label: clean(label) }, fn);
 // Is he waiting on this right now? His own message's turn, and everything in it, goes first (claudeSub.cliSlot; owner, 2026-12-23:
 // "bro i need working tools": 1-4 minutes a reply behind background work). A meeting or desk it sets off runs with live = false.
 const liveAls = new AsyncLocalStorage();
-const withLive = (on, fn) => liveAls.run(!!on, fn);
-const isLive = () => liveAls.getStore() === true;
+const withLive = (on, fn, { talk = false } = {}) => liveAls.run({ live: !!on, talk: !!on && talk }, fn);
+const isLive = () => !!(liveAls.getStore() || {}).live;
+// A.R.A. talking to him has a place of her own (claudeSub `talk`). The moment her turn becomes background work it is work like any
+// other: it gives up his place in line, or a few of them took every spot and she couldn't answer his next message for up to 90 s
+// (owner, 2026-12-30: "if I talk to her, she's supposed to be talking back while the things are still working").
+const isTalk = () => !!(liveAls.getStore() || {}).talk;
+const background = () => { const s = liveAls.getStore(); if (s) { s.live = false; s.talk = false; } };
 const current = () => { const s = als.getStore(); return s && s.label ? s.label : null; };
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
@@ -35,7 +40,7 @@ const FILE_SOURCES = {
   'seleneTrends.js': 'instagram watch', 'scoutOutreach.js': 'scout outreach',
   'araDeep.js': 'ara deep / router', 'teamIntent.js': 'team intent', 'bookReports.js': 'stephanie book report', 'ideaCards.js': 'stephanie idea cards', 'bookFollow.js': 'stephanie book quiz', 'execTeam.js': 'exec team', 'execProjects.js': 'exec team', 'standingRule.js': 'standing rule',
   'intentJudge.js': 'owner intent judge',
-  'cityTalk.js': 'city talk', 'replyCheck.js': 'reply check', 'stopWork.js': 'stop jobs', 'jobScope.js': 'job scope', 'jobLessons.js': 'job lessons', 'araGrade.js': 'ara grade', 'leadCheck.js': 'jarvis check', 'qualityEye.js': 'quality eye', 'secondBrain.js': 'second brain',
+  'cityTalk.js': 'city talk', 'replyCheck.js': 'reply check', 'stopWork.js': 'stop jobs', 'jobScope.js': 'job scope', 'jobLessons.js': 'job lessons', 'araGrade.js': 'ara grade', 'araTalk.js': 'ara in her words', 'leadCheck.js': 'jarvis check', 'qualityEye.js': 'quality eye', 'secondBrain.js': 'second brain',
 };
 // First stack frame outside llm.js / claudeSub.js / this file: { file, label|null }.
 function fromStack(stack = new Error().stack) {
@@ -55,4 +60,4 @@ function resolve(explicit, stack) {
   const f = fromStack(stack);
   return f.label ? { source: f.label, file: null } : { source: 'unlabeled', file: f.file };
 }
-module.exports = { withLive, isLive, withSource, current, resolve, fromStack, FILE_SOURCES, clean };
+module.exports = { withLive, isLive, isTalk, background, withSource, current, resolve, fromStack, FILE_SOURCES, clean };
