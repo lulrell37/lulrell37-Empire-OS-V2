@@ -50,6 +50,7 @@ function penText(raw, style = 'script') {
 
 // `"words" at 2s, over 3s, until 9s, top, gold, big, print, with pen` -> a spec. Throws
 // with what is missing, so the persona that wrote it can put it right.
+const SAID = { 'half a': 0.5, 'a couple': 2, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function parseWrite(arg) {
   let s = ` ${String(arg || '').trim()} `;
   // 'single quotes' count too, apostrophes don't; 1m30s and 1.5 minutes are seconds.
@@ -57,6 +58,9 @@ function parseWrite(arg) {
   s = s.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${kept.push(q) - 1}\u0001`)
     .replace(/(^|[\s,:=])['‘]((?:[^'‘’]|['’](?=\p{L}))+)['’](?=[\s,.;]|$)/gu, (_, a, q) => `${a}\u0001${kept.push(`"${q}"`) - 1}\u0001`)
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
+    .replace(/\b(half a|a couple(?: of)?|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?: more)? (?=(?:seconds?|secs?)\b)/gi, (_, w) => `${SAID[w.toLowerCase().replace(/ of$/, '')]} `) // "three seconds"
+    .replace(/(?:\b(?:about|around|roughly|approximately|approx\.?|exactly|maybe|another|just|only)\s+|~\s*)(?=\d)/gi, '').replace(/\b(?:right|exactly|just) (?=(?:at|on|when|as)\b)/gi, '') // "for about 4s"
+    .replace(/\b(over|taking|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
@@ -77,6 +81,9 @@ function parseWrite(arg) {
   take(/\b(?:until|till|to|through) (?:the )?(?:very )?end\b/i, () => {}); // it stays anyway
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
   take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
+  // The pen writes; it doesn't fade in. Said as not done, and its seconds are never taken for something else.
+  const not = [];
+  take(new RegExp(`\\bfad(?:es?|ing)[ -]?in\\b(?:(?: (?:for|over|of|in|at|from|after|within))? ${SECS})?|\\b${SECS} fad(?:es?|ing)[ -]?in\\b`, 'i'), (all) => { not.push(all.trim()); });
   // "gone after 2s", "fades out 3s later": counted from when it starts, not a time on the clock.
   const GO = '(?:gone|disappear(?:s|ing)?|vanish(?:es)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)';
   take(new RegExp(`\\b${GO}\\s+(?:after|in)\\s+${SECS}(?: later)?`, 'i'), (_, v) => { o.hold = secs(v); });
@@ -92,7 +99,7 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:at|from|starts?(?: at)?|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
   take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)(?:e?d)?|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
   if (o.at == null && !o.cue) take(/(?:^|[\s,])(\d+:\d{2}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:seconds?|secs?|s)\b))\s*(?:seconds?|secs?|s)?\b/i, (_, v) => { o.at = secs(v); }); // a bare "2s"
-  o.ignored = s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
+  o.ignored = not.concat(s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean));
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);

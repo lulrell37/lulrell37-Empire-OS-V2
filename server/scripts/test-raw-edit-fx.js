@@ -95,6 +95,41 @@ for (const s of ['gone at 9s', 'gone by 9s', 'until 9s', 'fades out at 9s']) ass
   let p = H.place([H.parseWrite('"Built" on "scratch", gone after 3s')], 12, { words: say }); assert.ok(Math.abs(p.items[0].start - 5.4) < 0.01 && Math.abs(p.items[0].end - 8.4) < 0.01 && !p.notes.length, 'up for the three seconds he asked for');
   p = H.place([H.parseWrite('"Built" on "scratch", until 4s')], 12, { words: say }); assert.ok(/can't be gone by 4.0s/.test(p.notes.join()), 'a time that had already passed is said');
 }
+// Orders put together from pieces whose meaning is known, in every mix and order: each one is read exactly.
+{
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (l) => l[Math.floor(rnd() * l.length)];
+  const from = [['at 2s', { at: 2 }], ['at 2 seconds', { at: 2 }], ['at 0:02', { at: 2 }], ['from 2s', { at: 2 }], ['starting at 2s', { at: 2 }], ['at about 2s', { at: 2 }], ['at 2.5s', { at: 2.5 }], ['at the start', { at: 0 }], ['on "go now"', { cue: 'go now' }], ['when he says "go now"', { cue: 'go now' }], ['right when he says "go now"', { cue: 'go now' }], ['at 1m5s', { at: 65 }], ['', {}]];
+  const long = [['over 3s', { over: 3 }], ['over 2-4s', { over: 3 }], ['over 2 to 4 seconds', { over: 3 }], ['over about 3 seconds', { over: 3 }], ['taking 3s', { over: 3 }], ['over three seconds', { over: 3 }], ['over 1.5s', { over: 1.5 }], ['', {}], ['', {}]];
+  const gone = [['until 90s', { until: 90 }], ['gone at 90s', { until: 90 }], ['fades out at 90s', { until: 90 }], ['gone by 1:30', { until: 90 }], ['for 4s', { hold: 4 }], ['stays for 4 seconds', { hold: 4 }], ['for about 4 seconds', { hold: 4 }], ['for 3-5s', { hold: 4 }], ['for four seconds', { hold: 4 }], ['gone after 4s', { hold: 4 }], ['disappears in 4s', { hold: 4 }], ['fades out 4s later', { hold: 4 }], ['until the end', {}], ['stays till the end', {}], ['fades out 2s before the end', { gone: 2 }], ['', {}], ['', {}]];
+  const look = [['top', { y: 'top' }], ['at the bottom', { y: 'bottom' }], ['in the middle', { y: 'middle' }], ['centered', { y: 'middle' }], ['50% 30%', { x: 0.5, y: 0.3 }], ['', {}]], ink = [['gold', { c: 1 }], ['in white', { c: 1 }], ['#ff8800', { c: 1 }], ['', {}]], big = [['big', { size: 1.35 }], ['small', { size: 0.7 }], ['', {}]], hand = [['with pen', { pen: true }], ['no pen', { pen: false }], ['print', { style: 'print' }], ['in cursive', { style: 'script' }], ['', {}]];
+  const beside = ['no captions', 'cut the first 3 seconds', 'trim from 10s to 15s', 'zoom in at 5s', 'speed it up after 6s', 'captions at the bottom', 'start with the laugh at 3s', '', '', ''];
+  for (let i = 0; i < 6000; i++) {
+    const got = [from, long, gone, look, ink, big, hand].map(pick), note = pick(beside), want = Object.assign({ at: null, cue: '', over: null, until: null, hold: null, gone: null, x: null, y: null, size: 1, pen: false, style: 'script', c: 0 }, ...got.map((g) => g[1]));
+    const said = got.map((g) => g[0]).filter(Boolean); for (let k = said.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [said[k], said[j]] = [said[j], said[k]]; }
+    if (note) said.splice(Math.floor(rnd() * (said.length + 1)), 0, note);
+    const s = `${pick(['write: ', 'write ', 'handwrite '])}"Built 2 to 9s at the top"${said.map((x, k) => `${x === note || (k && said[k - 1] === note) || rnd() < 0.6 ? ',' : ''} ${x}`).join('')}`, q = fx(s, 1), w = q.writes[0];
+    assert.deepStrictEqual({ at: w.at, cue: w.cue, over: w.over, until: w.until, hold: w.hold, gone: w.gone, x: w.x, y: w.y, size: w.size, pen: w.pen, style: w.style, c: w.color ? 1 : 0 }, want, s);
+    assert.deepStrictEqual([w.text, w.ignored, q.rest], ['Built 2 to 9s at the top', [], note], s);
+    assert.deepStrictEqual(fx(q.parts.join(' | '), 1).writes, q.writes, `the same after a restart: ${s}`);
+  }
+}
+for (const s of ['fade in 1s', 'fades in over 1s', 'fading in for 2 seconds', '1s fade-in', 'fade in']) { r = fx(`write: "Built" at 2s, ${s}, gold`, 1); const w = r.writes[0]; assert.deepStrictEqual([w.at, w.hold, w.until, w.over], [2, null, null, null], `a fade in never says when it goes: ${s}`); assert.ok(/fad/.test(E.fxLine(r)), 'and the receipt says it is not done'); }
+// And the same for joins: which take gives which part, whose sound, cut or not, however it is put.
+{
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (l) => l[Math.floor(rnd() * l.length)];
+  const T1 = ['1', 'take 1', 'clip 1', 'the first', 'the first one', '#1', 'video 1'], T2 = ['2', 'take 2', 'clip 2', 'the second', 'the second one', '#2', 'video 2'];
+  const pair = (a, b) => pick([() => `${a} from ${pick(T1)}, ${b} from ${pick(T2)}`, () => `${b} from ${pick(T2)}, ${a} from ${pick(T1)}`, () => `${a} from ${pick(T1)} and ${b} from ${pick(T2)}`, () => `the ${a} from ${pick(T1)}, the ${b} from ${pick(T2)}`, () => `${a} half from ${pick(T1)}, ${b} half from ${pick(T2)}`, () => `${pick(['1', 'take 1'])} on ${/top|bottom/.test(a) ? pick(['', 'the ']) : 'the '}${a}, ${pick(['2', 'take 2'])} on the ${b}`, () => `${a}: 1, ${b}: 2`, () => `${a} 1, ${b} 2`, () => `split screen, ${a} from 1, ${b} from 2`])();
+  const how = [() => ['', 'after', []], () => [pick(['one after the other', 'in order', 'back to back', 'in that order']), 'after', []], () => [pair('top', 'bottom'), 'area', [['bottom', 1]]], () => [pair('left', 'right'), 'area', [['right', 1]]], () => [pair('bottom', 'top'), 'area', [['top', 1]]], () => [pick(['side by side', 'split screen']), 'area', [['right', 1]]], () => ['box 10 55 80 40 from 2', 'area', [['box', 1]]]];
+  const sound = [['sound from 1', 0], ['sound from take 2', 1], ['audio from the second one', 1], ['only the sound of take 1', 0], ['use the audio from 2', 1], ['mute 1', 1], ['mute the second one', 0], ['no sound', 'none'], ['sound off', 'none'], ['sound from both', 'all'], ['', 'all'], ['', 'all']];
+  const beside = ['no captions', 'keep it dark', 'style: tate', 'no music', 'tighten it up', '', '', ''];
+  for (let i = 0; i < 6000; i++) {
+    const [w, mode, parts] = pick(how)(), [snd, whose] = pick(sound), cut = mode === 'after' && rnd() < 0.3, fill = rnd() < 0.2, note = pick(beside);
+    const said = [w, snd, cut ? pick(['cut', 'tighten', 'cut the dead air']) : '', fill ? pick(['fill', 'fill the frame']) : '', note].filter(Boolean);
+    const s = rnd() < 0.5 ? `${pick(['join', 'stitch', 'composite', 'Join them'])}${said.length ? `${pick([': ', ', '])}${said.join(', ')}` : ''}` : ['join', ...said].join(' | '), q = fx(s);
+    assert.ok(q.join, s); assert.deepStrictEqual([q.join.mode, q.join.parts.map((p) => [p.area, p.take]), q.join.sound, q.join.cut, q.join.fill, q.rest], [mode, parts, whose, cut, fill, note], s);
+    const again = fx(q.parts.join(' | ')).join; assert.deepStrictEqual([again.mode, again.parts, again.sound, again.cut], [q.join.mode, q.join.parts, q.join.sound, q.join.cut], `the same after a restart: ${s}`);
+  }
+}
 // Nothing he asks for is ever lost without a word: followed, sent back, or named in the receipt.
 {
   const words = (s) => s.toLowerCase().match(/[a-z]{4,}/g) || [];

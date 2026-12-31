@@ -226,7 +226,8 @@ function penAndNotes(t) {
   const pen = [first];
   for (const c of more) {
     const x = c.replace(/^[,;]\s*/, '').trim();
-    let nothing = /^(?:(?:and|with|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y) )*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\b/i.test(x); // "captions at the bottom" doesn't move the writing
+    let nothing = /^(?:(?:and|with|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y) )*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\b/i.test(x) // "captions at the bottom" doesn't move the writing
+      || /^(?:(?:and|then|also|please) )*(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\b|writing\b|handwriting\b|text\b|very\b)|on\b|with\b))/i.test(x); // nor "cut the first 3 seconds" say when it goes
     if (!nothing && /[a-z]{3}/i.test(x) && !/\d/.test(x.replace(/\u0001\d+\u0001/g, '')) && pen.join('').includes('\u0001')) {
       try { const a = HW.parseWrite('"x"'), b = HW.parseWrite(`"x" ${back(x)}`); nothing = b.ignored.length > 0 && JSON.stringify({ ...a, ignored: [] }) === JSON.stringify({ ...b, ignored: [] }); } catch { /* the pen's own error, said below */ }
     }
