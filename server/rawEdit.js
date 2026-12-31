@@ -98,6 +98,7 @@ function parsePlan(raw, count) {
     title: String((o && o.title) || '').trim().slice(0, 60),
     music: String((o && o.music) || '').trim(),
     planned: !!o,
+    ...(o && Array.isArray(o.off) ? { off: o.off.map((x) => String(x).toLowerCase().trim()).filter((x) => OFFS[x]) } : {}),
   };
 }
 
@@ -216,46 +217,16 @@ const aboutFrame = (t) => /\b(?:from|with) (?:the )?(?:take |clip |video |link |
 const NOT_ON_IT = '(?:captions?|music|hooks?|zooms?|punch-?ins?|title cards?|titles?|cuts?)';
 const NO_THIS = new RegExp(`[,;.]?\\s*(?:\\b(?:and|with|but)\\s+)?\\b((?:no|without(?: any)?)\\s+${NOT_ON_IT}(?:(?:\\s*,\\s*|\\s+)(?:(?:and|or)\\s+)?(?:no\\s+)?${NOT_ON_IT})*)\\b(?=\\s*(?:$|[,;.]|and\\b))`, 'gi');
 const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.;]|$)/gu; // his words in single quotes, as handwriting.js reads them
-// Which of these are switched off in the notes, read item by item: "no captions or hook", "don't add captions", "captions off",
-// with whatever reason after it; but not when the next words say where, when or what kind ("no captions over the writing", "no
-// hook until 3s"), and never for one he describes ("no music, hook about the keyboard" switches off the music only).
 const FEATURE = '(?:captions?|subtitles?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
 const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:the\\s+)?${FEATURE})*`;
-const ITSELF = /^\s*(?:(?:(?:at all|please|thanks|either|whatsoever|anywhere|(?:in|on|with|for)\s+(?:it|this|here|(?:this|the|that)\s+(?:one|video|edit|clip|time|footage|shot|whole\s+[a-z]+|entire\s+[a-z]+))|on\s+(?:the\s+)?screen(?!\s+rec)|with\s+(?:the\s+|my\s+|his\s+)?(?:hand)?writing|for\s+(?:now|once|me)|this time|from\s+(?:now\s+on|me)|by\s+default|like\s+(?:last\s+time|before|always|usual)|needed|necessary)\b\s*)+|$)/i;
-// A place, a time or a look ("on take 2", "for the first 3s", "in caps"); "on the reel", "for Instagram", "on both takes" is all of it.
-const SPOT = '(?:the\\s+(?!final|whole|joined|full|entire|finished|edited|new|actual)[a-z]+\\s+(?:takes?|parts?|clips?)\\b|a box|emojis|one line|(?:(?:the|his|my|that|all|just|only|about|very)\\s+)*(?:first|second|third|last|next|middle|corners?|edges?|sides?|intro|outro|opening|ending|beginning|start|end|top|bottom|left|right|cent(?:er|re)|lower|upper|hook|titles?|(?:hand)?writing|words?|face|mouth|chest|hands?|keyboard|screen recording|(?:take|clip|video|link)\\s*(?:#?\\d|one|two|three)|line|lines|part|parts|half|moment|scene|\\d|one word|two|three|four|five|six|seven|eight|nine|ten|a few|a couple|a (?:second|moment|bit|while|different|new|bigger|smaller)|caps|capitals?|capital letters|upper ?case|lower ?case|bold|italics?|cursive|print|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y|big|small|large|huge))\\b';
-const PLACED = new RegExp(`^\\s+(?:(?:right|just|only|directly)\\s+)?(?:(?:over|on\\s+top\\s+of|above|below|under(?:neath)?|behind|near|next\\s+to|across\\s+${SPOT}|around|until|till|before|after|when|while|whenever|where|during|between|past|than|other|except|unless|if|beyond|overlapping|getting|too|that|which|so\\s+(?:big|small|loud|long|close|low|high)|cards?|cover\\w*|block\\w*|bigger|smaller|longer|shorter|larger|louder|backgrounds?|shadows?|box(?:es)?|animations?|outlines?|colou?rs?|fonts?|styles?|emojis?|case|at|from|like)\\b|(?:on|in|for|through|throughout|to|by)\\s+${SPOT}|with\\s+(?:a|an|any|emojis?|colou?rs?|shadows?|box(?:es)?|backgrounds?|outlines?|animations?|${SPOT})\\b)`, 'i');
-const UNDER_HIM = /^\s+(?:over|under(?:neath)?|behind|below)\s+(?:it|him|me|his voice|my voice|the voice|his talking|the talking)\b/i; // "no music under his voice" is no music
-const allOfIt = (t, thing) => ITSELF.test(t) || (/^music$/i.test(thing) && UNDER_HIM.test(t)) || (/^\s+(?:throughout\b|(?:on|in|for|to|through)\s+[a-z])/i.test(t) && !PLACED.test(t));
-const BESIDE = new RegExp(`^\\s*,?\\s+(?:with|except(?: for)?|besides|other than|apart from)\\s+(?:(?:the|a|just|only)\\s+)*${FEATURE}(?![a-z])`, 'i'); // "no captions with the hook": the hook is what stays
-const isOff = (t, thing) => allOfIt(t, thing) || BESIDE.test(t) || !PLACED.test(t);
-const NEG = /(?:^|\s)(?:(?:no|without(?: any)?|skip(?: the)?|leave (?:off|out)(?: the)?|turn(?:ed)? off(?: the)?)|(?:don['’]?t|do not|never)\s+(add|use|include|want|need|put|do|show)(?:\s+(?:in|on))?(?:\s+(?:any|the|a))?)(?=\s)/i;
-const NOT_NEG = /\bnot without\b|\b(?:don['’]?t|do not|never)\s+(?:skip|leave|turn)\b/i; // "don't turn off the captions"
-const THING = new RegExp(`^\\s*(?:(?:the|any|a|background|on-?screen|auto(?:matic)?|burn(?:ed|t)?[- ]in|word[- ]by[- ]word|intro|opening)\\s+)*(${FEATURE})(?![a-z])([^]*)$`, 'i'), THING_OFF = new RegExp(`^\\s*(?:(?:and|but|then|please|with|have|keep|turn|leave)\\s+)*(?:the\\s+)?(${FEATURE})(?:\\s*[:=]\\s*|\\s+)(?:off|none)(?!\\s+the\\b)\\b([^]*)$`, 'i');
-function switchedOff(notes) {
-  const off = new Set();
-  for (const clause of String(notes || '').replace(/["“”][^"“”]*["“”]/g, '""').split(/[|;!()\n–—]|\.(?!\d)|\s-\s/)) {
-    const bits = clause.split(/(\s*[,/&+]\s*(?:(?:and|or|nor|but)\b)?|\s+(?:and|or|nor|but)\b|\s+(?=(?:no|without|don['’]?t)\s))/i); // item, what joins it to the next, item, …
-    let run = [], maybe = [], no = false, named = false; // run: what this "no" has reached so far; maybe: reached only if an "or" comes after it ("no captions, hook or music"). A "no" never goes past a "but", an "and" or a plain comma by itself
-    const close = () => { run.forEach((x) => off.add(x)); run = []; maybe = []; };
-    for (let i = 0; i < bits.length; i += 2) {
-      const item = bits[i], tie = i ? bits[i - 1] : '', or = /\bn?or\b|\//i.test(tie), neg = NOT_NEG.test(item) ? null : NEG.exec(item);
-      const m = THING.exec(neg ? item.slice(neg.index + neg[0].length) : item);
-      if (neg) {
-        close(); no = true; named = !!m;
-        if (m && (/^(?:put|do|show)$/i.test(neg[1] || '') ? allOfIt(m[2], m[1]) : isOff(m[2], m[1]))) run = [m[1]]; else if (m) no = false;
-      } else if (no && m && or && allOfIt(m[2], m[1])) { run.push(...maybe, m[1]); maybe = []; named = true; }
-      else if (no && m && /^\s*,\s*$/.test(tie) && !m[2].trim()) maybe.push(m[1]);
-      else if (no && or && m && PLACED.test(m[2])) { run = []; no = false; } // "no captions or hook until 3s"
-      else if (!(no && or)) { close(); no = false; } // "or stickers" leaves the list open
-      const o = THING_OFF.exec(item);
-      if (o && isOff(o[2], o[1])) { off.add(o[1]); for (let k = i - 2; k >= 0 && /\band\b|[&+/]/i.test(bits[k + 1]); k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
-    }
-    close();
-  }
-  return [...off].map((x) => x.toLowerCase().replace(/^subtitles?$/, 'captions'));
-}
-const saysOff = (notes, w) => switchedOff(notes).some((x) => new RegExp(`^${w}$`, 'i').test(x));
+// What his notes leave out of a joined or handwritten edit. Said bare ("no captions", "no hook or zooms"), it is followed to the
+// letter by code; anything longer ("no captions over his face", "no music, hook about the keyboard") is read by meaning, by the
+// planning call that reads his notes anyway ("off" in its JSON); only when that call is down does the old word check decide.
+const OFFS = { captions: '(?:captions?|subtitles?)', hook: 'hooks?', zooms: '(?:zooms?|punch-?ins?)', titles: 'title(?:s| cards?)?', music: 'music' };
+const BARE_NO = new RegExp(`(?:^|[|,;.])\\s*(?:and\\s+)?(?:no|without)\\s+(${FEATURE}(?:\\s+(?:or|and no)\\s+${FEATURE})*)\\s*(?=$|[|,;.])`, 'gi');
+const bareOff = (notes) => { const said = [...String(notes || '').matchAll(BARE_NO)].map((m) => m[1]).join(' '); return Object.keys(OFFS).filter((k) => new RegExp(`\\b${OFFS[k]}\\b`, 'i').test(said)); };
+const wordOff = (notes) => Object.keys(OFFS).filter((k) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${OFFS[k]}`, 'i').test(notes));
+const leftOff = (notes, read) => [...new Set([...bareOff(notes), ...(Array.isArray(read) ? read : wordOff(notes))])];
 const EDIT_WORD = '(?:(?:please|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)\\s+)*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\\b';
 const EDIT_OFF = `(?:(?:no|without(?: any)?|don['’]?t [a-z]+(?: in| on)?(?: the| any| a)?|do not [a-z]+(?: the| any| a)?|turn (?:off |down |up )?(?:the |his )?)\\s*${FEATURE}\\b|(?:the )?${SOME} off\\b)`;
 const EDIT_DO = `(?:(?:please|also)\\s+)*(?:(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out)\\b|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\\b|writing\\b|handwriting\\b|text\\b|very\\b)|with\\b)|(?:open|end) on\\b|(?:start|begin) on (?!["\u0001])|${EDIT_OFF})`;
@@ -356,7 +327,7 @@ function fxLine(fx) {
   if (fx.join && fx.join.cut) out.push('retakes and dead air cut out of it');
   if (fx.join && fx.join.fill) out.push('filling the frame');
   if ((fx.join || fx.writes.length) && !fx.asIs) { // said, so a misread one is seen before the video is
-    const off = [['captions', 'captions?'], ['hook', 'hooks?'], ['zooms', '(?:zooms?|punch-?ins?)'], ['title cards', 'title(?:s| cards?)?'], ['music', 'music']].filter(([, w]) => saysOff(fx.rest, w)).map(([n]) => `no ${n}`);
+    const off = bareOff(fx.rest).map((k) => `no ${k === 'titles' ? 'title cards' : k}`);
     if (off.length) out.push(off.join(', '));
   }
   const beside = fx.beside || [], cut = (l) => l.map((x) => x.trim()).filter(Boolean).join(', ').slice(0, 160);
@@ -572,10 +543,10 @@ async function musicFiles() {
   try { return { name, files: (await require('./google').driveFolderAudio(name)) || [] }; } catch { return { name, files: [] }; }
 }
 
-async function plan(ls, prof, notes, songs) {
+async function plan(ls, prof, notes, songs, askOff = false) {
   const { claudeText } = require('./llm');
   const sys = `You are R.O.G.U.E., the video editor, cutting Mr. Burrus's raw talking-head footage into a finished short. The transcript is numbered lines with times. Return JSON only:
-{"keep":[line ids to keep, in order],"zoom":[ids of the lines that land hardest, a punch-in on each, about one in four kept lines],"titles":[{"id":line id,"text":"2-4 word title card when he names a thing, a number or a list item"}],"hook":"the strongest opening line as on-screen text, under 9 words","keywords":["single words to color in the captions"],"title":"a short name for the video","music":"exact file name from the music list that fits the tone, or empty"}
+{"keep":[line ids to keep, in order],"zoom":[ids of the lines that land hardest, a punch-in on each, about one in four kept lines],"titles":[{"id":line id,"text":"2-4 word title card when he names a thing, a number or a list item"}],"hook":"the strongest opening line as on-screen text, under 9 words","keywords":["single words to color in the captions"],"title":"a short name for the video","music":"exact file name from the music list that fits the tone, or empty"${askOff ? ',"off":[which of "captions","hook","zooms","titles","music" his notes for this video want left out of it altogether; not one they only place, time, style, or ask to keep; [] if none]' : ''}}
 Rules: when he says a line more than once, keep only the LAST complete take. Drop false starts, stumbles, repeated words he restarts, "let me redo that"/"cut that" and the line it refers to, and off-script chatter. Keep everything else in order; never reorder or rewrite. His style:
 ${styleText(prof)}${notes ? `\nHis notes for this video: ${notes}` : ''}${songs.length ? `\nMusic list: ${songs.map((s) => s.name).join(' | ')}` : '\nNo music list.'}`;
   return claudeText(sys, ls.map((l) => `${l.id} [${l.start.toFixed(1)}-${l.end.toFixed(1)}] ${l.text}`).join('\n').slice(0, 60000), { maxTokens: 1500 });
@@ -694,7 +665,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     // A joined shot stays one shot (no cuts) unless he asked for it tightened; footage nobody talks in has nothing to cut.
     const whole = special && (fx.asIs || (fx.join && !fx.join.cut) || !words.length);
     const pl = special && (fx.asIs || !words.length) ? { keep: [...Array(ls.length).keys()], zoom: [], titles: [], hook: '', keywords: [], title: '', music: '', planned: true }
-      : parsePlan(await plan(ls, prof, notes, music.files).catch((e) => { if (jobs.isCancel(e)) throw e; return ''; }), ls.length);
+      : parsePlan(await plan(ls, prof, notes, music.files, special && !!notes.trim()).catch((e) => { if (jobs.isCancel(e)) throw e; return ''; }), ls.length);
     // Nobody talks in it, but he may have asked for something all the same (a line on top, a song).
     let asked = '';
     if (special && !words.length && !fx.asIs && notes.trim()) {
@@ -704,9 +675,9 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     }
     if (whole) { pl.titles = pl.titles.filter((t) => ls[t.id]); pl.keep = [...Array(ls.length).keys()]; }
     let prefs = fx.asIs ? { captions: false, hook: false, zooms: false, titles: false, captionY: 1380 } : renderPrefs(prof);
-    // "no captions" and the like, said for a joined or handwritten edit, are followed to the letter.
-    if (special) prefs = { ...prefs, captions: prefs.captions && !saysOff(notes, 'captions?'), hook: prefs.hook && !saysOff(notes, 'hooks?'), zooms: prefs.zooms && !saysOff(notes, '(?:zooms?|punch-?ins?)'), titles: prefs.titles && !saysOff(notes, 'title(?:s| cards?)?') };
-    if (special && saysOff(notes, 'music')) pl.music = '';
+    // What his notes leave out of a joined or handwritten edit stays out.
+    const off = special && !fx.asIs ? leftOff(notes, pl.off) : [], readOff = off.filter((k) => !bareOff(notes).includes(k)); // a bare "no captions" was already said when it started
+    for (const k of off) if (k === 'music') pl.music = ''; else prefs = { ...prefs, [k]: false };
     let segs = whole ? [{ start: 0, end: total, zoom: false }] : segments(ls, pl.keep, prefs.zooms ? pl.zoom : []);
     if (shot && !whole) segs = keepSilent(segs, shot.spans, words);
     if (!segs.length) throw new Error('nothing was left after the cut');
@@ -788,6 +759,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
       own ? [prefs.captions && cutWords.length ? 'captions' : '', prefs.hook && pl.hook ? `hook "${pl.hook}"` : '', segs.some((s) => s.zoom) ? `${segs.filter((s) => s.zoom).length} punch-ins` : '', titles.length ? `${titles.length} title card${titles.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') : '',
       special && (fx.asIs || (!words.length && !(song && songFile))) ? '' : song && songFile ? `music: ${song.name}` : music.files.length ? 'no music (none fit)' : `no music (no "${music.name}" folder in his Drive yet)`,
       special && (fx.asIs || !words.length) ? '' : prof ? `cut to ${profile ? `the ${profile}` : 'his'} style profile` : `no ${profile ? `${profile} ` : ''}style profile yet`,
+      readOff.length ? `left out, the way his notes read: ${readOff.map((k) => (k === 'titles' ? 'title cards' : k)).join(', ')}` : '',
       asked,
       ...notesOut,
       up.link,
@@ -878,4 +850,4 @@ async function tag(name, arg) {
   return '';
 }
 
-module.exports = { parseFx, saysOff, splitParts, fxLine, wholeFit, keepSilent, unmap, editOneInner, editBatch, splitCount, STYLE_LEARN_COUNT, learnStyleInner, resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };
+module.exports = { parseFx, bareOff, leftOff, splitParts, fxLine, wholeFit, keepSilent, unmap, editOneInner, editBatch, splitCount, STYLE_LEARN_COUNT, learnStyleInner, resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };
