@@ -219,16 +219,17 @@ const NO_THIS = new RegExp(`[,;.]?\\s*(?:\\b(?:and|with|but)\\s+)?\\b((?:no|with
 const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.;]|$)/gu; // his words in single quotes, as handwriting.js reads them
 const FEATURE = '(?:captions?|subtitles?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
 const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:the\\s+)?${FEATURE})*`;
-// What his notes leave out of a joined or handwritten edit. Said bare ("no captions", "no hook or zooms"), it is followed to the
-// letter by code; anything longer ("no captions over his face", "no music, hook about the keyboard") is read by meaning, by the
+// What his notes leave out of a joined or handwritten edit. A part that says only that ("| no captions, no hook") is followed to
+// the letter by code; anything longer ("no captions over his face", "no music, hook about the keyboard") is read by meaning, by the
 // planning call that reads his notes anyway ("off" in its JSON); only when that call is down does the old word check decide.
 const OFFS = { captions: '(?:captions?|subtitles?)', hook: 'hooks?', zooms: '(?:zooms?|punch-?ins?)', titles: 'title(?:s| cards?)?', music: 'music' };
-const BARE_NO = new RegExp(`(?:^|[|,;.])\\s*(?:and\\s+)?(?:no|without)\\s+(${FEATURE}(?:\\s+(?:or|and no)\\s+${FEATURE})*)\\s*(?=$|[|,;.])`, 'gi');
-const bareOff = (notes) => { const said = [...String(notes || '').matchAll(BARE_NO)].map((m) => m[1]).join(' '); return Object.keys(OFFS).filter((k) => new RegExp(`\\b${OFFS[k]}\\b`, 'i').test(said)); };
-const wordOff = (notes) => Object.keys(OFFS).filter((k) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${OFFS[k]}`, 'i').test(notes));
+const BARE_NO = new RegExp(`^\\s*(?:(?:and\\s+)?(?:no|without)\\s+${FEATURE}(?:\\s+(?:or|and no)\\s+${FEATURE})*\\s*(?:[,;.]\\s*|$))+$`, 'i');
+const unquoted = (notes) => String(notes || '').replace(/["“”][^"“”]*["“”]/g, '""').replace(SINGLE, (_, a) => `${a}""`); // words for the screen are not orders
+const bareOff = (notes) => { const said = unquoted(notes).split('|').filter((x) => BARE_NO.test(x)).join(' '); return Object.keys(OFFS).filter((k) => new RegExp(`\\b${OFFS[k]}\\b`, 'i').test(said)); };
+const wordOff = (notes) => Object.keys(OFFS).filter((k) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${OFFS[k]}`, 'i').test(unquoted(notes)));
 const leftOff = (notes, read) => [...new Set([...bareOff(notes), ...(Array.isArray(read) ? read : wordOff(notes))])];
 const EDIT_WORD = '(?:(?:please|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)\\s+)*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\\b';
-const EDIT_OFF = `(?:(?:no|without(?: any)?|don['’]?t [a-z]+(?: in| on)?(?: the| any| a)?|do not [a-z]+(?: the| any| a)?|turn (?:off |down |up )?(?:the |his )?)\\s*${FEATURE}\\b|(?:the )?${SOME} off\\b)`;
+const EDIT_OFF = `(?:(?:no|without(?: any)?|don['’]?t [a-z]+(?: in| on)?(?: the| any| a)?|do not [a-z]+(?: the| any| a)?|(?:turn|lower|raise|fade|duck|bring) (?:off |down |up |in |out )?(?:the |his )?)\\s*${FEATURE}\\b|(?:the )?${SOME} off\\b)`;
 const EDIT_DO = `(?:(?:please|also)\\s+)*(?:(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out)\\b|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\\b|writing\\b|handwriting\\b|text\\b|very\\b)|with\\b)|(?:open|end) on\\b|(?:start|begin) on (?!["\u0001])|${EDIT_OFF})`;
 function penAndNotes(t) {
   const said = [], hide = [], put = (q) => `\u0001${hide.push(q) - 1}\u0001`, back = (x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]);
