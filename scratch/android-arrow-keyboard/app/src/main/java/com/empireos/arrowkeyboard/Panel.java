@@ -145,6 +145,8 @@ final class Panel {
         flip(l, prefs, "Vibrate on tap", Prefs.VIBRATE, true, k);
         flip(l, prefs, "Sound on tap", Prefs.SOUND, false, k);
         flip(l, prefs, "Show the letter over my finger", Prefs.BUBBLE, true, k);
+        flip(l, prefs, "Suggest three words while I type", Prefs.WORDS, true, k);
+        flip(l, prefs, "Autocorrect when I tap Space", Prefs.CORRECT, true, k);
         flip(l, prefs, "Capital letter at the start of a sentence", Prefs.CAPS, true, k);
         flip(l, prefs, "Keep what I copy in the clipboard", Prefs.CLIPS, true, k);
         String[] sizes = {"Low", "Standard", "Tall"};
@@ -152,6 +154,7 @@ final class Panel {
         size[0] = line(c, "Keyboard height", sizes[prefs.get(Prefs.SIZE, 1)], true, v -> {
             int next = (prefs.get(Prefs.SIZE, 1) + 1) % 3;
             prefs.set(Prefs.SIZE, next);
+            Board.forgetHeight(c, prefs);               // the floating keyboard's own height, if he pulled it: this is the newer word
             value(size[0], "Keyboard height", sizes[next]);
             k.settingsChanged();
         });

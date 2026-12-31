@@ -10,7 +10,8 @@ final class Prefs {
     static final int STANDARD = 0, FLOATING = 1, SPLIT = 2;
     static final String STYLE = "style", FLOAT_X = "float_x", FLOAT_Y = "float_y", SIZE = "size",
             VIBRATE = "vibrate", SOUND = "sound", BUBBLE = "bubble", CAPS = "caps", CLIPS = "clips",
-            FROM = "from", TO = "to", WRITE = "write", RECENT_EMOJI = "recent_emoji", PEN = "pen", SERVER = "server", KEY = "key";
+            FROM = "from", TO = "to", WRITE = "write", FLOAT_W = "float_w", FLOAT_H = "float_h", WORDS = "words", CORRECT = "correct",
+            MINE = "mine", RECENT_EMOJI = "recent_emoji", PEN = "pen", SERVER = "server", KEY = "key";
     static final String DEFAULT_SERVER = "https://lulrell-37-empire-os-v-2--lulrell37.replit.app";
 
     private final Context context;
@@ -57,6 +58,25 @@ final class Prefs {
         SharedPreferences s = secret();
         return s == null ? "" : s.getString(KEY, "");
     }
+
+    /** Words he kept though the list doesn't know them, by their plain letters. Nothing while the phone is locked. */
+    java.util.Map<String, String> words() {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        SharedPreferences s = locked(context) ? null : secret();
+        if (s != null) for (String w : s.getString(MINE, "").split(" ")) if (!w.isEmpty()) m.put(Words.plain(w), w);
+        return m;
+    }
+
+    void learn(String word) {
+        SharedPreferences s = locked(context) ? null : secret();
+        if (s == null || word.isEmpty() || word.indexOf(' ') >= 0) return;
+        StringBuilder b = new StringBuilder(word);
+        int n = 1;
+        for (String w : s.getString(MINE, "").split(" ")) if (!w.isEmpty() && !Words.plain(w).equals(Words.plain(word)) && n++ < 2000) b.append(' ').append(w);
+        s.edit().putString(MINE, b.toString()).apply();
+    }
+
+    void drop(String k) { open.edit().remove(k).apply(); }
 
     void connect(String server, String key) {
         SharedPreferences s = secret();

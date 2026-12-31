@@ -86,6 +86,21 @@ final class Field {
                 || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
     }
 
+    /** Boxes for ordinary words. Not passwords, addresses, terminals, or where the app says it wants no suggestions. */
+    static boolean words(int type) {
+        int v = type & InputType.TYPE_MASK_VARIATION;
+        return (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && !secret(type) && kind(type) == Layouts.PLAIN
+                && (type & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0 && v != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                && v != InputType.TYPE_TEXT_VARIATION_FILTER;
+    }
+
+    /** Boxes for sentences, where Space may put a slip right. A one-line box has to ask for it: it may be for a name or a code. */
+    static boolean sentences(int type) {
+        int v = type & InputType.TYPE_MASK_VARIATION;
+        return words(type) && v != InputType.TYPE_TEXT_VARIATION_PERSON_NAME && v != InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS
+                && ((type & InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0 || multiLine(type) && !web(type));
+    }
+
     static boolean multiLine(int type) {
         return (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
                 && (type & (InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE)) != 0;

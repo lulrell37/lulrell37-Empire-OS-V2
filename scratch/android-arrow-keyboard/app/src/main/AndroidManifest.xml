@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet is for the AI tools (text goes out only when he taps one), downloading a language once, and ML Kit's usage counts. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <queries>
         <package android:name="com.samsung.android.samsungpass" />
         <package android:name="com.samsung.android.spay" />

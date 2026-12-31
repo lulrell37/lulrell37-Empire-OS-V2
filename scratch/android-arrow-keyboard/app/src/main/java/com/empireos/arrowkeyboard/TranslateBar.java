@@ -98,6 +98,7 @@ final class TranslateBar {
 
     private void ready() {
         box = new Box(c, "Type here to translate", s -> { waiting = true; later.removeCallbacks(go); later.postDelayed(go, 250); });
+        box.words = from().equals("en");
         View clear = Ui.size(Ui.icon(c, R.drawable.ic_trash, "Clear what you typed", v -> { if (box != null) box.getText().clear(); k.updateCaps(); }), 44, -1);
         clear.setVisibility(View.GONE);
         box.addTextChangedListener(new android.text.TextWatcher() {

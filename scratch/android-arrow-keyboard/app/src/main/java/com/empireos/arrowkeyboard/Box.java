@@ -13,11 +13,15 @@ import android.widget.EditText;
  * A text box inside the keyboard itself (what to translate, which emoji to find, what the AI should write). The keyboard's
  * own window never has the phone's typing focus, so the keys are handed to it directly.
  */
-final class Box extends EditText {
+final class Box extends EditText implements WordBar.Spot {
     interface Changed { void changed(String text); }
 
     private final Changed changed;
     private boolean ready;
+    /** Ordinary English words go in here: the three suggestions work in it too. */
+    boolean words;
+    /** Told when the cursor moves. */
+    Runnable moved;
 
     Box(Context c, String hint, Changed changed) {
         super(c);
@@ -51,6 +55,31 @@ final class Box extends EditText {
         int a = Math.max(0, Math.min(getSelectionStart(), getSelectionEnd())), b = Math.max(a, Math.max(getSelectionStart(), getSelectionEnd()));
         e.replace(a, b, s);
         Selection.setSelection(e, Math.min(a + s.length(), e.length()));
+    }
+
+    @Override protected void onSelectionChanged(int start, int end) {
+        super.onSelectionChanged(start, end);
+        if (ready && moved != null) moved.run();
+    }
+
+    private int from() { return Math.max(0, Math.min(getSelectionStart(), getSelectionEnd())); }
+    private int to() { return Math.max(from(), Math.max(getSelectionStart(), getSelectionEnd())); }
+
+    @Override public String before(int length) { return getText().toString().substring(Math.max(0, from() - length), from()); }
+
+    @Override public String after(int length) { return getText().toString().substring(to(), Math.min(length(), to() + length)); }
+
+    @Override public boolean swap(String old, String next, int on) {
+        if (!before(old.length()).equals(old)) return false;
+        int a = from() - old.length();
+        getText().replace(a, Math.min(length(), to() + on), next);
+        setSelection(Math.min(length(), a + next.length()));
+        return true;
+    }
+
+    Slide slide() {
+        String s = getText().toString();
+        return new Slide(s.substring(0, from()), s.substring(from(), to()), s.substring(to()), from(), Field.rightToLeft(s.substring(0, from()), s.substring(from())));
     }
 
     /** Emptied without anyone being told. */

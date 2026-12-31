@@ -7,7 +7,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.util.SparseArray;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -22,15 +21,22 @@ final class KeyboardView extends View {
         void onText(String text);
         /** `again` = the key is being held and this is a repeat. */
         void onKey(int code, boolean again);
+        /** His finger moves along the space bar: the cursor goes so many letters to the right, below zero to the left. */
+        default void onSlide(int letters) { }
+        /** It starts (true) and ends. */
+        default void onSlide(boolean on) { }
     }
 
     private static final int BG = 0xFF000000, KEY = 0xFF231F18, KEY_SPECIAL = 0xFF14110C, KEY_ARROW = 0xFF2E2718,
-            PRESSED = 0xFF5E4F35, GOLD = 0xFFE8C98A, TEXT = 0xFFF2ECDE, MUTED = 0xFFA99E88, POPUP = 0xFF3A3222;
+            PRESSED = 0xFF5E4F35, GOLD = 0xFFE8C98A, TEXT = 0xFFF2ECDE, MUTED = 0xFFA99E88, POPUP = 0xFF3A3222, DIM = 0xFF5A5347;
     /** Standard height of the keys: five 48dp rows and a small margin. */
     static final int ROWS_DP = 248;
     /** How far a bubble may reach over the top of the keys. */
     private static final int ABOVE_DP = 32;
     private static final long REPEAT_START_MS = 400, REPEAT_MS = 50;
+    /** On the space bar: held this long, a small move already takes the cursor along; a quick tap may drift further than that. */
+    private static final long HELD_MS = 180;
+    private static final int HELD_MOVE_DP = 7, QUICK_MOVE_DP = 24;
 
     /** One finger on the keyboard. */
     private static final class Touch {
@@ -41,6 +47,9 @@ final class KeyboardView extends View {
         String[] popup;     // long-press characters on show
         int pick;           // which one is under the finger, -1 = none
         float popupLeft, cell;
+        boolean space;      // went down on the space bar: moving sideways moves the cursor
+        float downX, downY, lastX, rest;
+        long downAt, lastAt;
     }
 
     private final Listener listener;
@@ -60,9 +69,11 @@ final class KeyboardView extends View {
     private float rowH, gap;
     private final float pad;
     /** His own settings (the gear in the tool row). */
-    boolean vibrate = true, sound, bubble = true;
+    boolean sound, bubble = true;
 
     private Touch repeating, pressing;
+    /** The finger that is moving the cursor along the space bar, or is about to (held still long enough). */
+    private Touch sliding, ready;
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
             if (repeating == null) return;
@@ -109,6 +120,7 @@ final class KeyboardView extends View {
         removeCallbacks(repeat);
         removeCallbacks(longPress);
         repeating = pressing = null;
+        endSlide();
         touches.clear();
         shift.cancel();
         invalidate();
@@ -156,19 +168,19 @@ final class KeyboardView extends View {
                 cancelAll();
                 // fall through
             case MotionEvent.ACTION_POINTER_DOWN:
-                press(e.getPointerId(i), e.getX(i), e.getY(i));
+                press(e.getPointerId(i), e.getX(i), e.getY(i), e.getEventTime());
                 break;
             case MotionEvent.ACTION_MOVE:
                 for (int p = 0; p < e.getPointerCount(); p++) {
                     Touch t = touches.get(e.getPointerId(p));
-                    if (t != null) move(t, e.getX(p), e.getY(p));
+                    if (t != null) move(t, e.getX(p), e.getY(p), e.getEventTime());
                 }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 Touch t = touches.get(e.getPointerId(i));
                 if (t != null) {
-                    move(t, e.getX(i), e.getY(i));
+                    move(t, e.getX(i), e.getY(i), e.getEventTime());
                     touches.remove(e.getPointerId(i));
                     release(t, e.getEventTime());
                 }
@@ -181,7 +193,7 @@ final class KeyboardView extends View {
         return true;
     }
 
-    private void press(int id, float x, float y) {
+    private void press(int id, float x, float y, long when) {
         // Fast two-thumb typing: the key still held is typed before the new one, in the order he hit them.
         for (int i = 0; i < touches.size(); i++) finish(touches.valueAt(i));
         stopTimers();
@@ -192,7 +204,7 @@ final class KeyboardView extends View {
         t.key = Layouts.at(keys, x, y);
         if (t.key == null) return;
         touches.put(id, t);
-        if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        Buzz.tap(getContext());
         if (sound) click(t.key);
 
         if (t.key.code == Key.SHIFT) {
@@ -208,7 +220,11 @@ final class KeyboardView extends View {
             if (repeating == t) postDelayed(repeat, REPEAT_START_MS);
         } else if (t.key.code == Key.TEXT) {
             t.upper = shift.upper();
-            if (t.key.more.length > 0) {
+            t.space = t.key.text.equals(" ");
+            t.downX = x;
+            t.downY = y;
+            t.downAt = when;
+            if (t.key.more.length > 0 || t.space) {
                 pressing = t;
                 postDelayed(longPress, longPressMs);
             }
@@ -222,9 +238,17 @@ final class KeyboardView extends View {
                 0.5f);          // with a loudness it plays by this keyboard's own switch, not the phone's "touch sounds" one
     }
 
-    private void move(Touch t, float x, float y) {
+    private void move(Touch t, float x, float y, long when) {
         t.x = x;
         t.y = y;
+        if (t == sliding) { slide(t, x, when); return; }
+        if (t.space && !t.done) {
+            float dx = Math.abs(x - t.downX), dy = Math.abs(y - t.downY);
+            if (dx > dy) {
+                if (dx > (when - t.downAt >= HELD_MS ? HELD_MOVE_DP : QUICK_MOVE_DP) * dp) startSlide(t, x, when);
+                return;                             // sideways it never turns into the key beside it
+            }
+        }
         if (t.popup != null) {
             pick(t);
             return;
@@ -239,6 +263,8 @@ final class KeyboardView extends View {
         Key k = Layouts.at(keys, x, y);
         if (k != null && k.code == Key.TEXT && k != t.key) {
             t.key = k;
+            t.space = false;
+            if (ready == t) ready = null;
             removeCallbacks(longPress);
             pressing = null;
             if (k.more.length > 0) {
@@ -251,6 +277,7 @@ final class KeyboardView extends View {
     /** Timed by when the finger lifted, not when a busy phone got round to it. */
     private void release(Touch t, long when) {
         if (t == repeating || t == pressing) stopTimers();
+        if (t == sliding || t == ready) endSlide();
         if (t.key.code != Key.SHIFT) finish(t);
         else if (shift.up(when)) listener.onKey(Key.SHIFT, false);
     }
@@ -275,7 +302,41 @@ final class KeyboardView extends View {
         repeating = pressing = null;
         removeCallbacks(repeat);
         removeCallbacks(longPress);
+        endSlide();
     }
+
+    // ---- the cursor, along the space bar ----
+
+    private void startSlide(Touch t, float x, long when) {
+        t.done = true;                              // no space goes in when it is lifted
+        stopTimers();
+        sliding = t;
+        t.lastX = x;
+        t.lastAt = when;
+        t.rest = x > t.downX ? 1 : -1;              // the move that started it already counts
+        Buzz.tap(getContext());
+        listener.onSlide(true);
+        slide(t, x, when);
+    }
+
+    /** Slowly, letter by letter; the faster he goes, the more letters for the same way. */
+    private void slide(Touch t, float x, long when) {
+        float way = (x - t.lastX) / dp, speed = Math.abs(way) / Math.max(1, when - t.lastAt);
+        t.rest += way / (speed < 0.35f ? 9 : speed < 0.9f ? 6 : 3.5f);
+        t.lastX = x;
+        t.lastAt = when;
+        int letters = (int) t.rest;
+        t.rest -= letters;
+        if (letters != 0) listener.onSlide(letters);
+    }
+
+    private void endSlide() {
+        boolean was = sliding != null;
+        sliding = ready = null;
+        if (was) listener.onSlide(false);
+    }
+
+    boolean sliding() { return sliding != null; }
 
     private static String cased(Key k, boolean upper) { return upper && k.isLetter() ? up(k.text) : k.text; }
 
@@ -291,6 +352,12 @@ final class KeyboardView extends View {
         Touch t = pressing;
         pressing = null;
         if (t == null || t.done) return;
+        if (t.space) {                              // shows that the cursor will follow now
+            ready = t;
+            Buzz.hold(getContext());
+            invalidate();
+            return;
+        }
         String[] more = t.key.more.clone();
         if (t.upper) for (int i = 0; i < more.length; i++) more[i] = up(more[i]);
         t.cell = Math.max(t.key.right - t.key.left, 40 * dp);
@@ -306,7 +373,7 @@ final class KeyboardView extends View {
         }
         t.popup = more;
         pick(t);
-        if (vibrate) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        Buzz.hold(getContext());
         invalidate();
     }
 
@@ -339,22 +406,33 @@ final class KeyboardView extends View {
         float cx = (k.left + k.right) / 2, cy = (k.top + k.bottom) / 2, h = k.bottom - k.top;
         int icon = icon(k);
         if (icon != 0) {
-            int tint = enter && !isPressed(k) ? BG : k.isArrow() || (k.code == Key.SHIFT && shift.upper()) ? GOLD : TEXT;
-            float s = Math.min(24 * dp, h * 0.6f) / 2;
-            Drawable d = icons.get(icon);
-            if (d == null) icons.put(icon, d = getContext().getDrawable(icon).mutate());
-            d.setTint(tint);
-            d.setBounds(Math.round(cx - s), Math.round(cy - s), Math.round(cx + s), Math.round(cy + s));
-            d.draw(c);
+            int tint = quiet() ? DIM : enter && !isPressed(k) ? BG : k.isArrow() || (k.code == Key.SHIFT && shift.upper()) ? GOLD : TEXT;
+            icon(c, icon, cx, cy, Math.min(24 * dp, h * 0.6f) / 2, tint);
             return;
         }
         if (k.text.equals(" ")) {
-            text(c, "Space", cx, cy, Math.min(13 * dp, h * 0.4f), MUTED);
+            if (quiet() && isPressed(k)) {
+                float s = Math.min(11 * dp, h * 0.3f), far = Math.min((k.right - k.left) * 0.3f, 60 * dp);
+                icon(c, R.drawable.ic_left, cx - far, cy, s, GOLD);
+                icon(c, R.drawable.ic_right, cx + far, cy, s, GOLD);
+            } else text(c, "Space", cx, cy, Math.min(13 * dp, h * 0.4f), quiet() ? DIM : MUTED);
             return;
         }
         boolean page = k.code != Key.TEXT;
-        text(c, cased(k, shift.upper()), cx, cy, Math.min((page ? 15 : 22) * dp, h * 0.5f), TEXT);
-        if (k.isLetter() && k.more.length > 0) text(c, k.more[0], k.right - 9 * dp, k.top + v + h * 0.17f, Math.min(10 * dp, h * 0.25f), MUTED);
+        float wide = k.right - k.left;                  // a floating keyboard can be made very narrow
+        text(c, cased(k, shift.upper()), cx, cy, Math.min(Math.min((page ? 15 : 22) * dp, h * 0.5f), wide * (page ? 0.36f : 0.72f)), quiet() ? DIM : TEXT);
+        if (k.isLetter() && k.more.length > 0) text(c, k.more[0], k.right - Math.min(9 * dp, wide * 0.24f), k.top + v + h * 0.17f, Math.min(Math.min(10 * dp, h * 0.25f), wide * 0.3f), quiet() ? DIM : MUTED);
+    }
+
+    /** While the cursor follows his finger the letters step back. */
+    private boolean quiet() { return sliding != null || ready != null; }
+
+    private void icon(Canvas c, int icon, float cx, float cy, float s, int tint) {
+        Drawable d = icons.get(icon);
+        if (d == null) icons.put(icon, d = getContext().getDrawable(icon).mutate());
+        d.setTint(tint);
+        d.setBounds(Math.round(cx - s), Math.round(cy - s), Math.round(cx + s), Math.round(cy + s));
+        d.draw(c);
     }
 
     private int icon(Key k) {

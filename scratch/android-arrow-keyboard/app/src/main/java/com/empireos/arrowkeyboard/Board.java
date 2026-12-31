@@ -10,7 +10,10 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -22,17 +25,25 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Everything on screen: the tool row, under it a text box when a tool needs one, then the keys or the open tool's panel.
+ * Everything on screen: the three words, the tool row, under it a text box when a tool needs one, then the keys or the open tool's panel.
  * Standard and split sit at the bottom; floating is a small card in a see-through window the size of the screen.
  */
 @SuppressLint("ViewConstructor")
 final class Board extends FrameLayout {
-    private static final int STRIP_DP = 44;
+    private static final int STRIP_DP = 44, WORDS_DP = 38, HANDLE_DP = 30;
+    /** The smallest and widest a floating keyboard gets, and how much of the screen's height it may take. */
+    private static final int LEAST_WIDTH_DP = 240, LEAST_HEIGHT_DP = 200, WIDTH_DP = 336;
+    private static final float MOST_HEIGHT = 0.72f;
 
     final KeyboardView keys;
     private final Prefs prefs;
     private final LinearLayout card;
-    private final FrameLayout strip, boxRow, body, handle;
+    private final FrameLayout words, strip, boxRow, body, handle;
+    private final Sizer sizer;
+    /** The place of the card when he took hold of it, and the height of what is sized with it (not the box row, not the bar). */
+    private final Rect held = new Rect();
+    private float heldKeys, heldAll;
+    private boolean wordsOn;
     private final View tools;
     private final Map<Tool, ImageButton> buttons = new EnumMap<>(Tool.class);
     private final TextView message;
@@ -63,11 +74,16 @@ final class Board extends FrameLayout {
         message.setContentDescription("Message");
         message.setOnClickListener(v -> hideMessage());
 
+        card.addView(words = new FrameLayout(c));
+        words.setVisibility(GONE);
         card.addView(strip = new FrameLayout(c));
         card.addView(boxRow = new FrameLayout(c));
         card.addView(body = new FrameLayout(c));
         card.addView(handle = handle(c, dock));
         addView(card);
+        sizer = new Sizer(c, this::pull, this::resetSize, () -> sizing(false));
+        sizer.setVisibility(GONE);
+        addView(sizer);
         body.addView(keys);
         boxRow.setVisibility(GONE);
         setTop(null);
@@ -88,6 +104,15 @@ final class Board extends FrameLayout {
 
     boolean showsTools() { return top == tools; }
 
+    /** The row of words on top; it is there only while there are keys to type with. */
+    void words(View row) { words.removeAllViews(); words.addView(row, new FrameLayout.LayoutParams(-1, -1)); }
+
+    void showWords(boolean on) {
+        if (on == wordsOn) return;
+        wordsOn = on;
+        requestLayout();
+    }
+
     void setBox(View v) {
         boxRow.removeAllViews();
         if (v != null) boxRow.addView(v, new FrameLayout.LayoutParams(-1, -1));
@@ -99,6 +124,7 @@ final class Board extends FrameLayout {
         if (panel != null) body.removeView(panel);
         panel = v;
         if (v != null) {
+            sizing(false);
             body.addView(v, new FrameLayout.LayoutParams(-1, -1));
             keys.cancelAll();
         }
@@ -147,16 +173,37 @@ final class Board extends FrameLayout {
         return w;
     }
 
-    /** Heights of the tool row and the keys, in pixels. */
+    /** His own size of the floating keyboard is kept for the phone upright and for sideways, each on its own. */
+    private static String kept(Context c, String k) {
+        return c.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? k + "_side" : k;
+    }
+
+    static void forgetSize(Context c, Prefs prefs) {
+        for (String k : new String[]{Prefs.FLOAT_W, Prefs.FLOAT_H}) prefs.drop(kept(c, k));
+    }
+
+    static void forgetHeight(Context c, Prefs prefs) {
+        for (String k : new String[]{Prefs.FLOAT_H, Prefs.FLOAT_H + "_side"}) prefs.drop(k);
+    }
+
+    /** Heights of the tool row, the keys and the words, in pixels. */
     private static float[] heights(Context c, Prefs prefs) {
         float dp = c.getResources().getDisplayMetrics().density, screen = c.getResources().getConfiguration().screenHeightDp * dp;
         boolean floats = prefs.get(Prefs.STYLE, Prefs.STANDARD) == Prefs.FLOATING;
         int size = prefs.get(Prefs.SIZE, 1);
         float s = (size == 0 ? 0.88f : size == 2 ? 1.14f : 1) * (floats ? 0.86f : 1);
+        float words = prefs.on(Prefs.WORDS, true) ? WORDS_DP * dp * Math.min(1, s) : 0;
         float strip = STRIP_DP * dp * Math.min(1, s), keys = KeyboardView.ROWS_DP * dp * s;
+        float his = floats ? prefs.get(kept(c, Prefs.FLOAT_H), 0f) * dp : 0;
+        if (his > 0) {                              // the rows on top grow and shrink with the keys, but never get big
+            float all = Math.max(LEAST_HEIGHT_DP * dp, Math.min(MOST_HEIGHT * screen, his)), part = Math.min(1, all / ((STRIP_DP + WORDS_DP + KeyboardView.ROWS_DP) * dp));
+            strip = STRIP_DP * dp * part;
+            words = words > 0 ? WORDS_DP * dp * part : 0;
+            return new float[]{strip, all - strip - words, words};
+        }
         // Sideways there is little height: never cover more than about half of the screen (a floating one covers less of its width).
-        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f)), k = Math.min(1, most / (strip + keys));
-        return new float[]{strip * k, keys * k};
+        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f)), k = Math.min(1, most / (strip + keys + words));
+        return new float[]{strip * k, keys * k, words * k};
     }
 
     static int stripHeight(Context c, Prefs prefs) { return Math.round(heights(c, prefs)[0]); }
@@ -167,17 +214,21 @@ final class Board extends FrameLayout {
         int width = MeasureSpec.getSize(widthSpec), room = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
                 ? Math.round(screen) : MeasureSpec.getSize(heightSpec);
         float[] h = heights(getContext(), prefs);
-        float stripH = h[0], bodyH = h[1];
+        // A tool's panel takes the place of the words too, so the keyboard doesn't jump when one opens.
+        boolean showsWords = wordsOn && panel == null && h[2] > 0;
+        float stripH = h[0], bodyH = h[1] + (wordsOn && panel != null ? h[2] : 0);
+        words.setVisibility(showsWords ? VISIBLE : GONE);
+        size(words, Math.round(h[2]));
         int left = floats ? 0 : l, right = floats ? 0 : r, bottom = floats ? 0 : b;
         size(strip, Math.round(stripH));
         size(boxRow, Math.round(stripH));
         size(body, Math.round(bodyH) + bottom);
-        size(handle, Math.round(30 * dp));
+        size(handle, Math.round(HANDLE_DP * dp));
         handle.setVisibility(floats ? VISIBLE : GONE);
-        for (FrameLayout f : new FrameLayout[]{strip, boxRow}) f.setPadding(left, 0, right, 0);
+        for (FrameLayout f : new FrameLayout[]{words, strip, boxRow}) f.setPadding(left, 0, right, 0);
         if (panel != null) panel.setPadding(left, 0, right, bottom);
         keys.insets(left, right, bottom);
-        int cardWidth = floats ? Math.min(width - l - r, Math.round(336 * dp)) : width;
+        int cardWidth = floats ? Math.min(width - l - r, Math.round(Math.max(LEAST_WIDTH_DP, prefs.get(kept(getContext(), Prefs.FLOAT_W), (float) WIDTH_DP)) * dp)) : width;
         boolean split = prefs.get(Prefs.STYLE, Prefs.STANDARD) == Prefs.SPLIT;
         // Each half as wide as a thumb reaches: at least a fifth of the width stays empty between them.
         keys.split(!split ? 0 : Math.max(0.2f * (width - left - right), width - left - right - 2 * 270 * dp));
@@ -185,8 +236,11 @@ final class Board extends FrameLayout {
         p.width = cardWidth;
         p.height = -2;
         card.setElevation(floats ? 8 * dp : 0);
+        if (sizer.getVisibility() == VISIBLE && !floats) sizer.setVisibility(GONE);
         super.onMeasure(widthSpec, floats ? MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY) : heightSpec);
         if (floats) setMeasuredDimension(width, room);
+        if (sizer.getVisibility() == VISIBLE) sizer.measure(MeasureSpec.makeMeasureSpec(card.getMeasuredWidth() + 2 * over(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(card.getMeasuredHeight() + 2 * over(), MeasureSpec.EXACTLY));
         paintCard(floats);
     }
 
@@ -218,14 +272,81 @@ final class Board extends FrameLayout {
             y = t + Math.round(Math.max(0, roomY) * fraction(prefs.get(Prefs.FLOAT_Y, 0.85f)));
         }
         card.layout(x, y, x + w, y + h);
+        if (sizer.getVisibility() == VISIBLE) sizer.layout(x - over(), y - over(), x + w + over(), y + h + over());
     }
+
+    private int over() { return Ui.px(getContext(), Sizer.OVER_DP); }
 
     private static float fraction(float f) { return f >= 0 && f <= 1 ? f : 0.5f; }
 
     /** Where the keyboard itself is inside its window: the only place that takes touches while it floats. */
     void place(Rect out) { out.set(card.getLeft(), card.getTop(), card.getRight(), card.getBottom()); }
 
-    /** The bar under the floating keyboard: drag it to move, the button on it goes back to the standard keyboard. */
+    /** The same, with the frame around it while he sizes it. */
+    void touchable(Rect out) {
+        place(out);
+        if (sizing()) out.inset(-over(), -over());
+    }
+
+    // ---- his own size, floating ----
+
+    boolean sizing() { return sizer.getVisibility() == VISIBLE; }
+
+    void sizing(boolean on) {
+        if (on == sizing()) return;
+        keys.cancelAll();
+        sizer.setElevation(Ui.px(getContext(), 9));             // over the card, which floats at 8
+        sizer.setVisibility(on ? VISIBLE : GONE);
+        requestLayout();
+    }
+
+    private void resetSize() {
+        forgetSize(getContext(), prefs);
+        requestLayout();
+    }
+
+    /** He pulls at these sides: they follow the finger, the opposite ones stay where they are. */
+    private void pull(int sides, float dx, float dy, boolean begin) {
+        if (!floating()) return;
+        float dp = getResources().getDisplayMetrics().density, screen = getResources().getConfiguration().screenHeightDp * dp;
+        if (begin) {
+            place(held);
+            float[] h = heights(getContext(), prefs);
+            heldAll = h[0] + h[1] + h[2];
+            heldKeys = strip.getHeight() + body.getHeight() + (words.getVisibility() == VISIBLE ? words.getHeight() : 0);
+            return;
+        }
+        float left = held.left, top = held.top, right = held.right, bottom = held.bottom;
+        int roomR = getWidth() - r, roomB = getHeight() - b;
+        if ((sides & Sizer.MOVE) != 0) {
+            left += dx;
+            top += dy;
+        } else {
+            if ((sides & (Sizer.LEFT | Sizer.RIGHT)) != 0) {
+                float least = Math.min(LEAST_WIDTH_DP * dp, roomR - l), w = right - left + ((sides & Sizer.LEFT) != 0 ? -dx : dx);
+                w = Math.max(least, Math.min((sides & Sizer.LEFT) != 0 ? right - l : roomR - left, w));
+                if ((sides & Sizer.LEFT) != 0) left = right - w; else right = left + w;
+                prefs.set(kept(getContext(), Prefs.FLOAT_W), w / dp);
+            }
+            if ((sides & (Sizer.TOP | Sizer.BOTTOM)) != 0) {
+                float rest = held.height() - heldKeys, part = heldAll / Math.max(1, heldKeys);          // the words can be away: a password box
+                float most = Math.min(MOST_HEIGHT * screen, ((sides & Sizer.TOP) != 0 ? bottom - t : roomB - top) - rest);
+                float all = Math.max(LEAST_HEIGHT_DP * dp, Math.min(most * part, (heldKeys + ((sides & Sizer.TOP) != 0 ? -dy : dy)) * part));
+                prefs.set(kept(getContext(), Prefs.FLOAT_H), Math.min(all, MOST_HEIGHT * screen) / dp);
+                float now = Math.min(all, MOST_HEIGHT * screen) / part + rest;
+                if ((sides & Sizer.TOP) != 0) top = bottom - now; else bottom = top + now;
+            }
+        }
+        // Where it stands is kept as a share of the room around it.
+        float roomX = roomR - l - (right - left), roomY = roomB - t - (bottom - top);
+        if (roomX > 0) prefs.set(Prefs.FLOAT_X, Math.max(0, Math.min(1, (left - l) / roomX)));
+        if (roomY > 0) prefs.set(Prefs.FLOAT_Y, Math.max(0, Math.min(1, (top - t) / roomY)));
+        requestLayout();
+    }
+
+    /** The bar under the floating keyboard: drag it to move. Left the button for the size (tapped, the whole frame; pulled, this
+     * corner at once), right the one back to the standard keyboard.
+     */
     @SuppressLint("ClickableViewAccessibility")
     private FrameLayout handle(Context c, Runnable dock) {
         FrameLayout f = new FrameLayout(c);
@@ -236,6 +357,24 @@ final class Board extends FrameLayout {
         f.setContentDescription("Move keyboard");
         f.addView(Ui.icon(c, R.drawable.ic_dock, "Back to standard keyboard", v -> dock.run()),
                 new FrameLayout.LayoutParams(Ui.px(c, 48), -1, Gravity.END));
+        ImageButton size = Ui.icon(c, R.drawable.ic_resize, "Resize keyboard", v -> sizing(true));
+        float[] from = new float[2];
+        boolean[] pulled = {false};
+        size.setOnTouchListener((v, e) -> {
+            float dx = e.getRawX() - from[0], dy = e.getRawY() - from[1];
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                from[0] = e.getRawX();
+                from[1] = e.getRawY();
+                pulled[0] = false;
+                pull(Sizer.LEFT | Sizer.BOTTOM, 0, 0, true);
+            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                if (Math.hypot(dx, dy) > Ui.px(c, 10)) pulled[0] = true;
+                if (pulled[0]) pull(Sizer.LEFT | Sizer.BOTTOM, dx, dy, false);
+            }
+            if (pulled[0] && e.getActionMasked() == MotionEvent.ACTION_UP) { v.setPressed(false); return true; }     // it was a pull, not a tap
+            return pulled[0];
+        });
+        f.addView(size, new FrameLayout.LayoutParams(Ui.px(c, 48), -1, Gravity.START));
         f.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -253,6 +392,59 @@ final class Board extends FrameLayout {
             return true;
         });
         return f;
+    }
+
+    // ---- the knock under his finger ----
+
+    private View under;
+    private float downX, downY;
+    private boolean waits;
+
+    /** Every button on the keyboard answers the finger the way the keys do (those knock by themselves: KeyboardView). */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downY = e.getY();
+                under = button(this, downX, downY);
+                waits = under != null && scrolls(under);       // in a list a finger can be there to scroll: only a tap knocks
+                if (under != null && !waits) Buzz.tap(getContext());
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:                // the other thumb
+                View second = button(this, e.getX(e.getActionIndex()), e.getY(e.getActionIndex()));
+                if (second != null && !scrolls(second)) Buzz.tap(getContext());
+                break;
+            case MotionEvent.ACTION_UP:
+                if (under != null && waits && Math.hypot(e.getX() - downX, e.getY() - downY) < ViewConfiguration.get(getContext()).getScaledTouchSlop()) Buzz.tap(getContext());
+                under = null;
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                under = null;
+                break;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** The button at this place, the topmost one; null = none (a key, a text box, the writing sheet, the bar). */
+    private View button(ViewGroup g, float x, float y) {
+        for (int i = g.getChildCount() - 1; i >= 0; i--) {
+            View v = g.getChildAt(i);
+            float a = x + g.getScrollX() - v.getLeft(), b = y + g.getScrollY() - v.getTop();
+            if (v.getVisibility() != VISIBLE || a < 0 || b < 0 || a >= v.getWidth() || b >= v.getHeight()) continue;
+            if (v instanceof ViewGroup) {
+                View in = button((ViewGroup) v, a, b);
+                if (in != null) return in;
+            }
+            if (v == sizer) return null;                    // nothing under the frame can be tapped
+            if (v.isClickable() && v != card && !(v instanceof EditText)) return v;
+        }
+        return null;
+    }
+
+    private static boolean scrolls(View v) {
+        for (android.view.ViewParent p = v.getParent(); p instanceof ViewGroup; p = p.getParent())
+            if (((ViewGroup) p).shouldDelayChildPressedState() && (p instanceof android.widget.ScrollView || p instanceof android.widget.HorizontalScrollView || p instanceof android.widget.AbsListView)) return true;
+        return false;
     }
 
     // ---- for the test script ----
