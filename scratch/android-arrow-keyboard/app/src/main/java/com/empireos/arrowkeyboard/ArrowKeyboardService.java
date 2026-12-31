@@ -857,6 +857,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     @Override public void onSlide(int letters) {
         if (slide == null && !slideKeys || !place.still(slideAt)) return;
+        place.typed(SystemClock.uptimeMillis());            // an app that starts its box anew right after this only answers it
         if (slideKeys) {
             for (int i = 0; i < Math.min(20, Math.abs(letters)) && !frozen(); i++) arrow(letters < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT, letters < 0);
             return;

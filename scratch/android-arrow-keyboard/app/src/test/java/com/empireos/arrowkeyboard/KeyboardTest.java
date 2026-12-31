@@ -498,4 +498,110 @@ public class KeyboardTest {
         k.turned(9000);
         assertFalse("put away long before the turn", k.opensAgain("chat", 9100));
     }
+
+    // ---- the three words ----
+
+    private static Words words;
+
+    private static Words words() throws Exception {
+        if (words == null) try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream("src/main/assets/words.txt"), "UTF-8"))) { words = Words.read(r); }
+        return words;
+    }
+
+    private static Words.Found find(String s) throws Exception { return words().find(s, new java.util.HashMap<>()); }
+
+    @Test public void slipsArePutRight() throws Exception {
+        String[][] all = {{"tgere", "there"}, {"wjat", "what"}, {"ypur", "your"}, {"abput", "about"}, {"keybosrd", "keyboard"}, {"teh", "the"}, {"Teh", "The"}, {"TEH", "THE"}, {"recieve", "receive"},
+                {"dont", "don't"}, {"im", "I'm"}, {"i", "I"}, {"yall", "y'all"}, {"becuase", "because"}, {"inthe", "in the"}, {"monday", "Monday"}, {"tomorow", "tomorrow"}};
+        for (String[] a : all) { Words.Found f = find(a[0]); assertEquals(a[0], a[1], f.best.get(0)); assertTrue(a[0], f.sure); }
+    }
+
+    @Test public void realWordsNamesAndSlangAreLeftAlone() throws Exception {
+        for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled"
+                + " fuck shit damn duck hoodie signup login wifi ChatGPT asdfgh hmm ugh OK ok a").split(" ")) assertFalse(s, find(s).sure);
+    }
+
+    @Test public void threeWordsNeverHisOwn() throws Exception {
+        for (String s : "t th tge hel hello keyb Ab curremt suggwst xqzt tarell mov3 don'".split(" ")) {
+            Words.Found f = find(s);
+            assertEquals(s + f.best, 3, f.best.size());
+            assertFalse(s, f.best.contains(s));
+            assertEquals(3, new java.util.HashSet<>(f.best).size());
+        }
+        assertTrue(find("").best.isEmpty());
+        assertTrue(find("abcdefghijklmnopqrstuvwxyzabc").best.isEmpty());
+        assertEquals("move", find("mov3").best.get(0));
+    }
+
+    @Test public void coarseWordsAreKnownButNotOffered() throws Exception {
+        assertTrue(find("fuck").known);
+        for (String s : "fuc shi bitc fick".split(" ")) for (String b : find(s).best) assertFalse(b, java.util.Arrays.asList("fuck", "shit", "bitch").contains(b.toLowerCase()));
+    }
+
+    @Test public void hisOwnWordsCount() throws Exception {
+        java.util.Map<String, String> mine = new java.util.HashMap<>();
+        assertTrue(find("tgere").sure);
+        mine.put("tgere", "tgere");
+        mine.put("zorbix", "Zorbix");
+        assertFalse(words().find("tgere", mine).sure);
+        assertTrue(words().find("zorb", mine).best.contains("Zorbix"));
+    }
+
+    @Test public void aWordIsFoundFastEnoughToTypeWith() throws Exception {
+        words();
+        long t = System.nanoTime();
+        for (int i = 0; i < 200; i++) find(new String[]{"tgere", "suggwstiom", "a", "qxzvbnmkl", "internationl"}[i % 5]);
+        assertTrue((System.nanoTime() - t) / 200 < 30_000_000L);
+    }
+
+    private static void at(String before, String after, String word, String trail, boolean alone, boolean name) {
+        Word w = Word.at(before, after);
+        assertEquals(before + "|" + after, word, w.all());
+        assertEquals(before + "|" + after, trail, w.trail);
+        if (!w.none()) { assertEquals(before + "|" + after + " alone", alone, w.alone); assertEquals(before + "|" + after + " name", name, w.name); }
+    }
+
+    @Test public void theWordAtTheCursor() {
+        at("one tw", "", "tw", "", true, false);
+        at("one tw", "o three", "two", "", true, false);
+        at("one ", "two", "two", "", true, false);
+        at("one two,", "", "two", ",", true, false);
+        at("one two?!", " x", "two", "?!", true, false);
+        at("one two ", "", "", "", false, false);
+        at("one two....", "", "", "", false, false);
+        at("(tw", "", "tw", "", true, false);
+        at("\"tw", "", "tw", "", true, false);
+        at("don't", "", "don't", "", true, false);
+        at("'tis", "", "tis", "", true, false);
+        at("one\u00a0tw", "", "tw", "", true, false);
+        at("my friend Dion", "", "Dion", "", true, true);
+        at("Yes. Dion", "", "Dion", "", true, false);
+        at("Yes\nDion", "", "Dion", "", true, false);
+        for (String s : new String[]{"@tw", "#tw", "me@tw", "x.tw", "www.tw", "a/tw", "a_tw", "https://tw", "12", "", " ", "\u05e9\u05dc", "\u043f\u0440"}) at(s, "", "", "", false, false);
+        at("tw", "@x.com", "", "", false, false);
+        at("well-tw", "", "tw", "", false, false);
+        at("3pm", "", "3pm", "", false, false);
+        at("covid19", "", "covid19", "", false, false);
+    }
+
+    @Test public void whichBoxesGetWordsAndWhichAreCorrected() {
+        int text = 1, multi = 1 | 0x20000, auto = 1 | 0x8000;
+        for (int t : new int[]{text, multi, auto, 1 | 0x40, 1 | 0xa0}) assertTrue("" + t, Field.words(t));           // chat, web page
+        for (int t : new int[]{0, 2, 3, 4, 1 | 0x80, 1 | 0x90, 1 | 0xe0, 1 | 0x20, 1 | 0x10, 1 | 0xd0, multi | 0x80000, 2 | 0x10}) assertFalse("" + t, Field.words(t));
+        for (int t : new int[]{multi, auto, 1 | 0xa0 | 0x8000}) assertTrue("" + t, Field.sentences(t));
+        for (int t : new int[]{text, 1 | 0x60, multi | 0x60, 1 | 0x60 | 0x8000, 1 | 0x70 | 0x8000, 1 | 0xa0, 1 | 0xa0 | 0x20000, auto | 0x80000}) assertFalse("" + t, Field.sentences(t));
+    }
+
+    // ---- the cursor along the space bar ----
+
+    @Test public void theCursorFollowsTheFinger() {
+        Slide s = new Slide("hello ", "", "there", 6, false);
+        assertEquals(7, s.step(1)); assertEquals(5, s.step(-2)); assertEquals(0, s.step(-50)); assertEquals(11, s.step(50)); assertEquals(11, s.step(0));
+        s = new Slide("b", "", "\ud83d\ude00c", 101, false);                      // far down a long text; an emoji is one step
+        assertEquals(103, s.step(1)); assertEquals(101, s.step(-1)); assertEquals(100, s.step(-1)); assertEquals(100, s.step(-1));
+        s = new Slide("ab", "cd", "ef", 2, false); assertEquals(2, s.step(-1)); assertEquals(1, s.step(-1));
+        s = new Slide("ab", "cd", "ef", 2, false); assertEquals(4, s.step(1)); assertEquals(5, s.step(1));
+        s = new Slide("\u05d0\u05d1", "", "\u05d2", 2, true); assertEquals(1, s.step(1)); assertEquals(3, s.step(-2));
+        s = new Slide("", "", "", 0, false); assertEquals(0, s.step(3)); assertEquals(0, s.step(-3));
+    }
 }

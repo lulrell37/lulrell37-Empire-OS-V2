@@ -24,6 +24,9 @@ final class Word {
         return Character.isLetterOrDigit(c) || c == '\'' || c == '’' || t == Character.NON_SPACING_MARK;
     }
 
+    /** Web pages put a space that doesn't break (U+00A0) where he typed an ordinary one. */
+    static boolean gap(char c) { return Character.isWhitespace(c) || Character.isSpaceChar(c); }
+
     static Word at(String before, String after) {
         int end = before.length(), on = 0;
         while (on < after.length() && letter(after.charAt(on))) on++;
@@ -45,10 +48,10 @@ final class Word {
             }
         }
         char left = start == 0 ? ' ' : before.charAt(start - 1), right = on == after.length() ? ' ' : after.charAt(on);
-        if (!any || "@#/\\_=&%~$".indexOf(left) >= 0 || left == '.' && start > 1 && !Character.isWhitespace(before.charAt(start - 2)) || "@/\\_".indexOf(right) >= 0) return NONE;
-        boolean alone = !number && (Character.isWhitespace(left) || "\"'(“‘[*¿¡".indexOf(left) >= 0) && !Character.isLetterOrDigit(right);
+        if (!any || "@#/\\_=&%~$".indexOf(left) >= 0 || left == '.' && start > 1 && !gap(before.charAt(start - 2)) || "@/\\_".indexOf(right) >= 0) return NONE;
+        boolean alone = !number && (gap(left) || "\"'(“‘[*¿¡".indexOf(left) >= 0) && !Character.isLetterOrDigit(right);
         int s = start;
-        while (s > 0 && (before.charAt(s - 1) == ' ' || "\"'(“‘[*¿¡".indexOf(before.charAt(s - 1)) >= 0)) s--;
+        while (s > 0 && (before.charAt(s - 1) != '\n' && gap(before.charAt(s - 1)) || "\"'(“‘[*¿¡".indexOf(before.charAt(s - 1)) >= 0)) s--;
         boolean first = s == 0 || ".!?…\n:".indexOf(before.charAt(s - 1)) >= 0;
         boolean name = !first && Character.isUpperCase((back + rest).charAt(0));
         return new Word(back, rest, behind ? before.substring(end) : "", alone, name);

@@ -279,4 +279,63 @@ public class TouchTest implements KeyboardView.Listener {
         tap(Key.SYMBOLS); down(0, "@"); down(1, Key.LETTERS); up(0); up(1); tap("a");
         typed("<6>@<5>a");
     }
+
+    private int slid;
+    @Override public void onSlide(int letters) { slid += letters; out.append('~'); }
+    private void slidOnly(String rest) { assertEquals(rest, out.toString().replace("~", "")); }
+
+    @Test public void heldSpaceMovesTheCursorAndTypesNothing() {
+        down(0, " "); clock += 300;
+        for (int i = 0; i < 10; i++) slide(0, 20, 0);
+        int right = slid;
+        for (int i = 0; i < 20; i++) slide(0, -20, 0);
+        up(0);
+        slidOnly("");
+        assertTrue("" + right, right >= 6);
+        assertTrue("" + slid, slid <= right - 12);
+    }
+
+    @Test public void aTapOnSpaceIsASpaceAlsoWhenItDriftsOrIsHeld() {
+        tap(" ");
+        down(0, " "); slide(0, 30, 10); up(0);
+        down(0, " "); SystemClock.sleep(900); up(0);
+        typed("   ");
+    }
+
+    @Test public void spaceNeverTurnsIntoTheKeysBesideIt() {
+        down(0, " "); slide(0, width() * 3, 0); up(0);
+        slidOnly("");
+        assertTrue(slid > 0);
+    }
+
+    @Test public void anotherFingerEndsTheSlide() {
+        down(0, " "); clock += 300; slide(0, 60, 0);
+        down(1, "a"); int n = slid; slide(0, 200, 0); up(1); slide(0, -300, 0); up(0); tap("b"); tap(" ");
+        slidOnly("ab ");
+        assertEquals(n, slid);
+    }
+
+    @Test public void fastTypingAroundSpaceKeepsItsOrder() {
+        down(0, "a"); down(1, " "); up(0); down(0, "b"); up(1); up(0);
+        typed("a b");
+    }
+
+    @Test public void aSlideEndsWhenTheKeyboardGoesOrTheFieldChanges() {
+        down(0, " "); clock += 300; slide(0, 60, 0); int n = slid;
+        ins.runOnMainSync(() -> v.show(Layouts.LETTERS, Layouts.PLAIN, R.drawable.ic_enter, false, true));
+        slide(0, 200, 0); up(0);
+        assertEquals(n, slid);
+        slidOnly("");
+        down(0, " "); clock += 300; slide(0, 60, 0); n = slid;
+        ins.runOnMainSync(v::cancelAll);
+        slide(0, 200, 0); up(0);
+        assertEquals(n, slid);
+    }
+
+    @Test public void theNumberPadsSpaceSlidesToo() {
+        ins.runOnMainSync(() -> v.show(Layouts.NUMBER, Layouts.PLAIN, R.drawable.ic_enter, false, true));
+        down(0, " "); clock += 300; slide(0, -100, 0); up(0);
+        slidOnly("");
+        assertTrue("" + slid, slid < 0);
+    }
 }

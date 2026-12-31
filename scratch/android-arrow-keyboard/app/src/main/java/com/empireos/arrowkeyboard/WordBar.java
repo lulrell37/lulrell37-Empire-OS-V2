@@ -201,8 +201,9 @@ final class WordBar {
         fixed = null;
         if (spot == null) return false;
         if (own && (space || s.length() == 1 && ".,!?;:)".indexOf(s.charAt(0)) >= 0)) {
-            if (space) return " ".equals(spot.before(1));                                    // it is already there
-            return spot.swap(" ", s, 0);
+            String there = spot.before(1);
+            if (there == null || there.isEmpty() || !Word.gap(there.charAt(0)) || there.equals("\n")) return false;
+            return space || spot.swap(there, s, 0);                                          // his own Space is already there
         }
         if (!space || !correct || words == null) return false;
         String before = spot.before(Word.LOOK);
@@ -227,7 +228,10 @@ final class WordBar {
         String now = fixed, old = was;
         touched();
         WordBar.Spot spot = k.spot();
-        if (now == null || spot == null || !spot.swap(now, old, 0)) return false;
+        if (now == null || spot == null) return false;
+        String there = spot.before(1);
+        if (there == null || there.isEmpty() || !Word.gap(there.charAt(0))) return false;
+        if (!spot.swap(now.substring(0, now.length() - 1) + there, old, 0)) return false;
         kept = Word.at(old, "").all();
         return true;
     }

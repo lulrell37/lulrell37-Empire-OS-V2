@@ -976,6 +976,7 @@ def size():
     e = pull((d[0] + d[2]) // 2, d[1] + 50 * dp, -20, -40); check('resize: by its middle it moves, same size', (e[2] - e[0], e[3] - e[1]) == (d[2] - d[0], d[3] - d[1]) and e[1] < d[1], (d, e))
     if SHOTS: shot('resize-tall')
     for _ in range(3): e = card(); e = pull(e[0] + 45 * dp, e[1] + 50 * dp, 400, 0)
+    e = pull(e[0], (e[1] + e[3]) // 2, -70, 0)              # it was at its narrowest
     s = pull(e[2], (e[1] + e[3]) // 2, -50, 0)
     check('resize: against the edge of the screen a pull is not Back', sizing() and e[2] > w - 12 and abs(s[2] - (e[2] - 50 * dp)) < 8 * dp, (e, s)); e = s
     press('Done'); check('resize: Done closes the frame', not sizing()); f = field(); check('resize: none of it typed anything', f['text'] == 'hello there' and f['in'], f)
