@@ -1041,7 +1041,9 @@ def knocks():
 
 def buzz():
     """A knock for every single press: each key, each button, with the phone's own touch vibration on or off."""
-    standard()
+    standard(); tap('q'); time.sleep(.5)
+    if not knocks() and int(sh('getprop ro.build.version.sdk')) < 31:      # Android 10's emulator: no motor (hwservicemanager: no IVibrator), so nothing to count
+        print('NOT CHECKED HERE  vibration: this phone has no motor'); return
     def one(name, act):
         a = len(knocks()); full = a >= 40; last = knocks()[-1:] ; act(); time.sleep(.5); k = knocks(); return len(k) > a or full and k[-1:] != last
     for off in (0, 1):
