@@ -377,10 +377,19 @@ public class TouchTest implements KeyboardView.Listener {
         SystemClock.sleep(300);
         assertEquals("taps", 4, taps[0]);
         assertEquals("knocks", 4, Buzz.asked - was);
+        float dp = board.getResources().getDisplayMetrics().density;
+        touch(0, on[0][0], on[0][1]); for (int i = 0; i < 3; i++) slide(0, 6 * dp, 0); up(0);              // a thumb that rolls, still on it
+        SystemClock.sleep(300);
+        assertEquals("a rolling tap", 5, taps[0]);
+        assertEquals("a rolling tap's knock", 5, Buzz.asked - was);
+        touch(0, on[0][0], on[0][1]); slide(0, on[1][0] - on[0][0], 0); up(0);                             // away to another one: nothing goes in
+        SystemClock.sleep(300);
+        assertEquals("slid off", 5, taps[0]);
+        assertEquals("slid off, no knock", 5, Buzz.asked - was);
         touch(0, on[0][0], on[0][1]); for (int i = 0; i < 8; i++) slide(0, 0, -25); up(0);
         SystemClock.sleep(300);
-        assertEquals("a scroll puts nothing in", 4, taps[0]);
-        assertEquals("a scroll does not knock", 4, Buzz.asked - was);
+        assertEquals("a scroll puts nothing in", 5, taps[0]);
+        assertEquals("a scroll does not knock", 5, Buzz.asked - was);
     }
 
     private void touch(int f, float x, float y) {

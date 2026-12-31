@@ -7,7 +7,6 @@ import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
-import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -425,32 +424,28 @@ final class Board extends FrameLayout {
 
     // ---- the knock under his finger ----
 
-    /** Fingers on something in a list, and where each came down: one can be there to scroll, so only a tap knocks. */
-    private final SparseArray<float[]> waiting = new SparseArray<>();
-
     /** Every button on the keyboard answers the finger the way the keys do (those knock by themselves: KeyboardView). */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        int i = e.getActionIndex(), finger = e.getPointerId(i);
-        float x = e.getX(i), y = e.getY(i);
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                waiting.clear();
-            case MotionEvent.ACTION_POINTER_DOWN:                // the other thumb
-                View on = button(this, x, y);
-                if (on == null) break;
-                if (scrolls(on)) waiting.put(finger, new float[]{x, y}); else Buzz.tap(getContext());
-                break;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_POINTER_UP:
-                float[] from = waiting.get(finger);
-                if (from != null && Math.hypot(x - from[0], y - from[1]) < ViewConfiguration.get(getContext()).getScaledTouchSlop()) Buzz.tap(getContext());
-                waiting.remove(finger);
-                break;
-            case MotionEvent.ACTION_CANCEL:
-                waiting.clear();
-                break;
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN || e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {     // either thumb
+            View on = button(this, e.getX(e.getActionIndex()), e.getY(e.getActionIndex()));
+            if (on != null && scrolls(on)) on.setOnTouchListener(new Tap());
+            else if (on != null) Buzz.tap(getContext());
         }
         return super.dispatchTouchEvent(e);
+    }
+
+    /** In a list a finger can be there to scroll: only a tap knocks, by the very rule Android has for one (View.onTouchEvent). */
+    private static final class Tap implements OnTouchListener {
+        private boolean left;
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override public boolean onTouch(View v, MotionEvent e) {
+            int slop = ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
+            float x = e.getX(), y = e.getY();
+            if (x < -slop || y < -slop || x >= v.getWidth() + slop || y >= v.getHeight() + slop) left = true;
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && !left) Buzz.tap(v.getContext());
+            return false;
+        }
     }
 
     /** The button at this place, the topmost one; null = none (a key, a text box, the writing sheet, the bar). */

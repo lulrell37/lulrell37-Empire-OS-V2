@@ -46,8 +46,8 @@ The handles are claimed from Android's Back swipe (`setSystemGestureExclusionRec
 ## Vibration (`Buzz`)
 
 Every key and every button of the keyboard, by its own switch: it goes to the motor directly, so the phone's "touch vibration"
-setting doesn't silence it. Keys: `KeyboardView.press`; everything else in one place, `Board.dispatchTouchEvent`, so a new button
-has it by itself. In a list that scrolls, a tap vibrates and a scroll doesn't. The saved-login chips are the exception: Android draws
+setting doesn't silence it, and neither do silent mode, battery saver or Do Not Disturb (total silence included). Keys: `KeyboardView.press`; everything else in one place, `Board.dispatchTouchEvent`, so a new button
+has it by itself. In a list that scrolls, a tap vibrates (each thumb's own) and a scroll doesn't. The saved-login chips are the exception: Android draws
 them in the password app's own window, so the keyboard never hears of that tap.
 
 ## The keys
