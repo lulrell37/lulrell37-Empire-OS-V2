@@ -148,7 +148,7 @@ def put(img, text, x, y, f, t0, t1, size, wght=800, wdth=112, tr=.01, color=WHIT
 RAMP = np.arange(H, dtype=np.float32)
 
 
-def shade(img, amount, y0=470, y1=760):
+def shade(img, amount, y0=450, y1=670):
     """Room for the title: the top of the frame falls out of focus and into the dark."""
     if amount <= 0: return
     g = np.clip((y1 - RAMP) / (y1 - y0), 0, 1); g = (g * g * (3 - 2 * g))[:, None, None]; lo = cv2.GaussianBlur(cv2.resize(img, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 5.5)
@@ -207,6 +207,7 @@ def frame(shot, f):
 
 def job(x):
     shot, f = x; p = f'{WORK}/graded/{shot}_{f:04d}.png'
+    if os.environ.get('KEEP') and os.path.exists(p): return p              # already graded: only what is missing
     cv2.imwrite(p, frame(shot, f)[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1]); return p
 
 
@@ -218,4 +219,4 @@ if __name__ == '__main__':
         open(WORK + '/list.txt', 'w').write(''.join(f"file '{p}'\nduration {1 / FPS}\n" for p in names))
         snd = sys.argv[4:5]
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-r', str(FPS), '-i', WORK + '/list.txt', *(['-i', snd[0]] if snd else []), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-r', str(FPS), '-c:v', 'libx264', '-preset', 'slow',
-                        '-crf', '14', '-maxrate', '25M', '-bufsize', '50M', '-g', '48', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', *(['-c:a', 'aac', '-b:a', '320k', '-ar', '48000'] if snd else []), '-movflags', '+faststart', '-shortest', sys.argv[3]], check=True)
+                        '-crf', '17', '-maxrate', '14M', '-bufsize', '28M', '-g', '48', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', *(['-c:a', 'aac', '-b:a', '320k', '-ar', '48000'] if snd else []), '-movflags', '+faststart', '-shortest', sys.argv[3]], check=True)

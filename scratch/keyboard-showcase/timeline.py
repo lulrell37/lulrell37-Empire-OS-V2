@@ -78,7 +78,7 @@ for f in range(98):
     if f < F0: lift = .16 * (F0 - f) ** 1.2
     if f > F1: lift = .02 * (f - F1) ** 2
     path.append([a['x'] + (b['x'] - a['x']) * w + (max(0, f - F1) ** 1.6 * 4), a['y'] + (b['y'] - a['y']) * w + max(0, f - F1) ** 1.6 * 3, float(lift)])
-rd = [q for q, l in enumerate(t.log) if l['tag'] == 'read']; t.show(80, rd[1]); t.hit(80, 'chime'); t.hit(F0, 'write'); t.done(); json.dump(path, open(O + '/pen_path.json', 'w'))
+rd = [q for q, l in enumerate(t.log) if l['tag'] == 'read']; t.show(83, rd[1]); t.hit(83, 'chime'); t.hit(F0, 'write'); t.done(); json.dump(path, open(O + '/pen_path.json', 'w'))
 
 t = Take('layouts', 108); i = t.find('Keyboard style:down'); t.show(0, i - 1); t.show(6, i); t.hit(6, 'tap'); t.show(8, i + 1); i = t.find('Split keyboard:down'); t.show(16, i); t.hit(17, 'tap'); t.show(18, t.find('split'))
 j = t.find('Keyboard style:down', 1); t.type(24, t.find('split') + 1, j - 1); t.show(44, j); t.hit(44, 'tap'); t.show(46, j + 1); i = t.find('Floating keyboard:down'); t.show(52, i); t.hit(53, 'tap'); t.show(54, t.find('float')); t.hit(54, 'swoosh')
