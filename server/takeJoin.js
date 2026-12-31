@@ -24,9 +24,12 @@ const even = (n) => Math.max(2, Math.round(n / 2) * 2);
 
 const AREA = 'top|bottom|left|right|middle|cent(?:er|re)';
 // "top from 1, bottom 40% from 2 at 3s, sound from 1" | "" | "one after the other, cut" -> a spec
+// An error is marked `sure` when the words really were a join order (every piece of it was understood, and it
+// can't be done); without it they may just as well be a note about something else.
 function parseJoin(arg, count) {
   const o = { mode: 'after', parts: [], sound: 'all', cut: false, fill: false, raw: String(arg || '').trim(), extra: '' };
-  const take = (n) => { const k = Number(n); if (!(k >= 1 && k <= count)) throw new Error(`join: there is no take ${n}; ${count} link${count === 1 ? ' was' : 's were'} given (they are numbered in the order of the links)`); return k - 1; };
+  const sure = (msg) => Object.assign(new Error(msg), { sure: true });
+  const take = (n) => { const k = Number(n); if (!(k >= 1 && k <= count)) throw sure(`join: there is no take ${n}; ${count} link${count === 1 ? ' was' : 's were'} given (they are numbered in the order of the links)`); return k - 1; };
   const extra = [];
   // "side by side", "take 1 on the left", "from the second": the same thing in other words.
   const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
@@ -40,7 +43,7 @@ function parseJoin(arg, count) {
       o.parts.push({ area, pct: m[3] ? Math.min(90, Math.max(5, Number(m[3]))) / 100 : m[2] ? { half: 1 / 2, third: 1 / 3, quarter: 1 / 4 }[m[2].toLowerCase()] : null, take: take(m[4]), at: m[5] ? Number(m[5]) : 0 });
     } else if ((m = c.match(/^box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
-      if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
+      if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw sure('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
     } else if ((m = c.match(/^(?:sound|audio)\s*(?:from|=|:|is)?\s*(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
     else if (/^(?:silent|silence|mute(?:d| it| all| both)?|no (?:sound|audio)|without (?:sound|audio))$/i.test(c)) o.sound = 'none';
@@ -51,14 +54,14 @@ function parseJoin(arg, count) {
     else extra.push(c);
   }
   // Words that name a part of the frame but don't say which take: never guessed.
-  if (!o.parts.length && extra.some((c) => new RegExp(`\\b(?:${AREA}|box|over(?:lay)?|on top|behind|side by side)\\b`, 'i').test(c))) throw new Error('join: say which take each part of the picture comes from, e.g. join: top from 1, bottom from 2  (or left / right / middle, or box left% top% width% height% from 2). For one after the other, just join');
+  if (!o.parts.length && extra.some((c) => new RegExp(`\\b(?:${AREA}|box|over(?:lay)?|on top|behind|side by side)\\b`, 'i').test(c))) throw new Error('join: say which take each part of the picture comes from, e.g. join: top from 1, bottom from 2  (or left / right / middle, or box left% top% width% height% from 2). For one after the other, just join. Notes about something else go in a | part of their own');
   // An order said in words is not followed quietly the other way round.
-  if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw new Error('join: the takes play in the order of their links; put the links in the order you want and write just join');
+  if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw Object.assign(new Error('join: the takes play in the order of their links; put the links in the order you want and write just join'), { sure: extra.every((c) => /^(?:(?:take|clip|video|link) )?#?\d+(?: (?:is |goes |comes |plays )?(?:first|last|second)|\s*(?:then|before|after|->|>)\s*(?:(?:take|clip|video|link) )?#?\d+)$/i.test(c)) });
   // Anything else that sounds like an order (where, whose sound, which first) is never let slip into the notes.
   const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|picture in picture|side|sound|audio|silent|mute|from)\b/i.test(c));
   if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; from 2 at 3s), with sound from 1, or sound none`);
   o.extra = extra.join(', ');
-  if (o.parts.length) {
+  if (o.parts.length) try {
     if (o.after) throw new Error('join: either one after the other, or parts of one picture, not both');
     if (o.cut) throw new Error('join: "cut" only works for takes that play one after the other');
     o.mode = 'area';
@@ -69,7 +72,7 @@ function parseJoin(arg, count) {
     if (!o.parts.length) throw new Error('join: say what comes from the other take too, e.g. join: top from 1, bottom from 2');
     const missing = Array.from({ length: count }, (_, i) => i).filter((i) => i && !o.parts.some((p) => p.take === i));
     if (missing.length) throw new Error(`join: nothing is taken from take ${missing.map((i) => i + 1).join(' or ')}; say which part it gives`);
-  }
+  } catch (e) { e.sure = true; throw e; }
   return o;
 }
 
@@ -143,6 +146,14 @@ async function frames(file, norm, { from = 0, secs, fps, w, h, rgb = false }) {
   return Array.from({ length: Math.floor(b.length / n) }, (_, i) => ({ t: from + i / fps, px: b.subarray(i * n, (i + 1) * n) }));
 }
 const toGray = (px) => { const g = new Uint8Array(px.length / 3); for (let i = 0, j = 0; i < g.length; i++, j += 3) g[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8; return g; };
+
+// The picture that is really on the screen at `at`: the last one drawn before it, not the next one to come. A
+// screen recorder writes a new picture only when something changes, so that can be many seconds back. vf shapes it.
+async function pictureAt(file, at, vf, { signal = null } = {}) {
+  const seek = ['-noaccurate_seek', '-ss', Math.max(0, at).toFixed(3), '-i', file]; // from the key picture before it; `at` is then 0 on the clock
+  const n = Number(([...(await ff([...seek, '-map', '0:v:0', '-vf', 'trim=end=0.002', '-f', 'null', '-'], { signal })).matchAll(/frame=\s*(\d+)/g)].pop() || [])[1]) || 1;
+  return ff(['-loglevel', 'error', ...seek, '-filter_complex', `[0:v:0]select='eq(n,${n - 1})',setpts=0,${vf}[o]`, '-map', '[o]', '-frames:v', '1', '-f', 'rawvideo', 'pipe:1'], { out: true, signal });
+}
 
 // The quiet stretch at one side of a cut: seconds from the edge with nothing to hear.
 async function quiet(file, info, side) {
@@ -573,4 +584,4 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
   return { file: out, w, h, dur, spans: [{ start: 0, end: dur }], notes, pieces: pieces.map((x) => ({ take: x.i, area: x.area, same: x.same, move: x.p, colour: x.colour, agree: x.agree, seam: x.at0 })) };
 }
 
-module.exports = { MAX_TAKES, FPS, parseJoin, probe, frames, align, believes, go, chain, common, colourMatch, seam, shape, join, ff };
+module.exports = { MAX_TAKES, FPS, parseJoin, probe, frames, pictureAt, align, believes, go, chain, common, colourMatch, seam, shape, join, ff };

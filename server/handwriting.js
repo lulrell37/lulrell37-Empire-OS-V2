@@ -23,8 +23,6 @@ const font = () => (FONT = FONT || JSON.parse(fs.readFileSync(`${__dirname}/penF
 
 // --- what he asked for ---------------------------------------------------------
 
-const SECS = '(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\b(?!\\s*%)';
-const secs = (s) => { const [a, b] = String(s).split(':'); return b === undefined ? Number(a) : Number(a) * 60 + Number(b); };
 const QUOTED = /["“”]([^"“”]+)["“”]/;
 
 // The text a pen can write: accents taken off, curly marks made plain. Emoji are left
@@ -48,23 +46,101 @@ function penText(raw, style = 'script') {
   return { text: out, left };
 }
 
+// Every time he gives is read the same way: first how it is measured (from the start, back from the end,
+// part of the way through), then what it is for, from the words in front of it ("at", "vanishes", "over").
+// A time that can't be placed is an error that says so, never a guess.
+const NUM = '\\d+(?::\\d{1,2})?(?:\\.\\d+)?', UNIT = '(?:seconds?|secs?|s)\\b', ITS = '(?:video|clip|edit|shot|reel|film|footage|recording|time|thing)';
+const secs = (s) => { const [a, b] = String(s).split(':'); return b === undefined ? Number(a) : Number(a) * 60 + Number(b); };
+const COUNT = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
+const plainTimes = (s) => s
+  .replace(/\bfad(?:e|es|ing)[ -]in\b/gi, 'appears').replace(/(\d+)\s*ms\b/gi, (_, v) => `${Number(v) / 1000}s`).replace(/\bhalf (?:a )?(?:second|sec)\b/gi, '0.5s').replace(/\ba (?:couple|few)(?: of)? (?:seconds|secs)\b/gi, (m) => (/couple/i.test(m) ? '2s' : '3s'))
+  .replace(new RegExp(`\\b(${Object.keys(COUNT).join('|')})(?: more)? (second|sec|minute|min)(s?)\\b`, 'gi'), (_, n, u, e) => `${COUNT[n.toLowerCase()]} ${u}${e}`)
+  .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`);
+const THE_END = `(?:(?:the|its?|this|that|very|whole|finished|${ITS})\\s+)*(?:end(?:s|ing)?|finish(?:es)?|(?:is |'s )?over|stops)\\b(?:\\s+of\\s+(?:the\\s+)?(?:whole\\s+)?(?:it|this|${ITS})\\b)?`;
+const GOES = /^(?:gone|disappear\w*|vanish\w*|end|ends|ended|ending|fad(?:e|es|ed|ing)|off|stop(?:s|ped|ping)?|remov\w*|clear(?:s|ed|ing)?|eras\w*|hid(?:e|es|den|ing)|away|wip(?:e|es|ed|ing)|exit\w*|dismiss\w*|drop(?:s|ped|ping)?|leav(?:es|ing))$/;
+const ROLE = 'at|@|from|by|on|in|it|its|is|be|to|until|till|til|through|thru|up|out|down|over|for|during|after|between|and|then|the|a|with|about|around|exactly|right|just|write|writes|writing|written|draw|draws|drawing|drawn|time|take|takes|taking|start|starts|starting|begin|begins|beginning|appear|appears|appearing|come|comes|coming|show|shows|showing|pop|pops|enter|enters|hold|holds|holding|stay|stays|staying|keep|keeps|last|lasts|lasting|leave|visible|go|goes|going|screen|once|when';
+function readTimes(s, o) {
+  const T = [], tok = (v, from, win = '') => ` \u0002${T.push({ v, from, win }) - 1}\u0002 `;
+  const swap = (re, fn) => { s = s.replace(new RegExp(re, 'gi'), fn); };
+  const n = (v, u) => (u === undefined ? secs(v) : u);
+  swap(`(${NUM})\\s*(?:${UNIT})?\\s*(?:(?:before|from|short of)\\s+${THE_END}|early\\b|earlier\\b)`, (_, v) => tok(secs(v), 'end'));
+  swap(`(${NUM})\\s*(?:${UNIT})?\\s*(?:(?:after|from|past) (?:the )?(?:very )?(?:start|beginning)(?: of (?:the )?${ITS})?|into (?:the |it\\b)?(?:${ITS})?|in(?=\\s*(?:$|[,;])))`, (_, v) => tok(secs(v), 'start'));
+  swap(`(?:\\b(?:just|right|shortly|slightly|a (?:bit|little|moment|tad))\\s+)?\\bbefore\\s+${THE_END}`, () => tok(0.5, 'end'));
+  swap(`\\b(?:the )?(?:very )?(?:last|final|closing) (?:(${NUM})\\s*)?${UNIT}(?: of (?:the )?${ITS})?`, (_, v) => tok(n(v, v ? undefined : 1), 'end', 'last'));
+  swap(`\\b(?:the )?(?:very )?first (?:(${NUM})\\s*)?${UNIT}(?: of (?:the )?${ITS})?`, (_, v) => tok(n(v, v ? undefined : 1), 'start', 'first'));
+  swap(`\\b(at|near|towards?|by|until|till|til|to|through)\\s+(?:right )?(?:the )?(?:very )?(?:end|finish)\\b(?: of (?:the )?(?:${ITS}|it)\\b)?`, (_, p) => `${/^(?:near|toward|by)/i.test(p) ? 'at' : p} ${tok(0, 'end')}`);
+  swap(`\\b(until|till|til|when) (?:the |it|this )?\\s*(?:${ITS} )?(?:ends|finishes|stops|is over|'s over)\\b`, (_, p) => `${/when/i.test(p) ? 'at' : p} ${tok(0, 'end')}`);
+  swap(`\\b(?:(at|from)\\s+(?:right )?(?:the )?|the )(?:very )?(?:start|beginning)\\b(?: of (?:the )?(?:${ITS}|it)\\b)?`, () => ` at ${tok(0, 'start')}`);
+  swap(`\\b(?:(?:in |at |about |around )?(?:the )?middle of (?:the )?${ITS}|half ?way(?: through| into| in)?(?: (?:the )?${ITS}| it\\b)?)`, () => ` at ${tok(0.5, 'part')}`);
+  swap(`\\b(?:all the way through|throughout|(?:for |during )?the (?:whole|entire) ${ITS})\\b(?: ${ITS})?`, () => ` at ${tok(0, 'start')}`);
+  // "2-5s", "2s to 5s", "between 2 and 5"
+  swap(`\\bbetween\\s+(${NUM})\\s*(?:${UNIT})?\\s*(?:and|to|-|–|—)\\s*(${NUM})(?:\\s*${UNIT})?(?!\\s*[%\\w])`, (_, a, b) => ` at ${tok(secs(a), 'start')} until ${tok(secs(b), 'start')}`);
+  swap(`(\\b(?:from|at)\\s+)?(${NUM})(\\s*${UNIT})?\\s*(-|–|—|\\bto\\b|\\buntil\\b|\\btill\\b)\\s*(${NUM})(\\s*${UNIT})?(?!\\s*[%\\w])`, (all, p, a, u, _d, b, w) => (p || u || w || /:/.test(a + b) ? `${p || ''}${tok(secs(a), 'start')} until ${tok(secs(b), 'start')}` : all));
+  swap(`(${NUM})\\s*${UNIT}|\\b(\\d+:\\d{2}(?:\\.\\d+)?)\\b`, (_, a, b) => tok(secs(a || b), 'start'));
+  swap(`(^|[\\s,])(at|@|from|until|till|til|to|over|for|by|after|starts?|starting|taking|hold)\\s*(${NUM})(?!\\s*[%\\w:.\\u0002])`, (_, z, p, v) => `${z}${p} ${tok(secs(v), 'start')}`);
+  return { T, s };
+}
+function setTimes(o, T, s) {
+  const bit = s.split(/\u0002(\d+)\u0002/), left = [], had = {};
+  const say = (t) => `${t.win ? `the ${t.win} ` : ''}${t.from === 'part' ? 'halfway' : t.from === 'end' && !t.win ? (t.v ? `${t.v}s before the end` : 'the end') : `${t.v}s`}`;
+  const HOW = 'Say when it starts ("at 2s", "at 3s before the end", "in the last 3 seconds"), how long the writing takes ("over 3s") and when it goes ("until 9s", "until 1s before the end", "for 4s")';
+  for (let k = 0; k + 1 < bit.length; k += 2) {
+    const t = T[Number(bit[k + 1])], cut = Math.max(bit[k].lastIndexOf(','), bit[k].lastIndexOf(';')) + 1, lead = bit[k].slice(cut).trim(), words = lead.toLowerCase().split(/[\s=:]+/).filter(Boolean), next = bit[k + 2] || '';
+    const has = (...w) => words.some((x) => w.includes(x)), prep = [...words].reverse().find((x) => /^(?:at|@|from|until|till|til|to|through|thru|over|for|by|after|taking|takes|take|in|during|between|and|once|when)$/.test(x)) || '';
+    const unclear = (why = '') => { throw new Error(`write: "${[lead, say(t), why].filter(Boolean).join(' ')}" isn't clear. ${HOW}`); };
+    if (/^\s*(?:before|after|from|into)\b/i.test(next)) unclear(next.split(/[,;]/)[0].trim());
+    if (/^\s*later\b/i.test(next)) unclear('later');
+    const long = /^\s*(?:long|in length)\b/i.test(next) || has('duration', 'length');
+    const goes = words.some((x) => GOES.test(x)) || (has('go', 'goes', 'going') && has('out')), untilish = /^(?:until|till|til|to|through|thru)$/.test(prep);
+    let role;
+    if (t.win === 'first') role = untilish || goes ? 'end' : prep === 'after' || prep === 'once' ? 'start' : 'window';
+    else if (t.win === 'last') role = untilish || goes ? 'end' : 'start';
+    else if (goes) role = prep === 'after' || prep === 'for' ? 'hold' : 'end';
+    else if (untilish) role = 'end';
+    else if (long) role = 'hold';
+    else if (has('done', 'finish', 'finishes', 'finished', 'finishing', 'complete', 'completed') || prep === 'by' || prep === 'and' || prep === 'between') unclear();
+    else if (prep === 'over' || prep === 'taking' || prep === 'takes' || prep === 'take' || (has('time') && !has('start', 'starts', 'starting', 'begin', 'at')) || (prep === 'in' && has('written', 'drawn', 'write', 'draw', 'done'))) role = 'over';
+    else if (prep === 'for' || prep === 'during' || (!prep && has('hold', 'holds', 'holding', 'stay', 'stays', 'staying', 'lasts', 'lasting', 'visible', 'keep'))) role = 'hold';
+    else role = 'start';
+    if ((role === 'over' || role === 'hold') && t.from !== 'start') unclear();
+    if (had[role] || (role === 'window' && (had.start || had.end)) || (had.window && (role === 'start' || role === 'end'))) throw new Error(`write: "${say(t)}" is a second time for the same thing. One write: part is written once; use another write: part for another go. ${HOW}`);
+    had[role] = true;
+    if (role === 'window') { o.at = 0; o.until = t.v; }
+    else if (role === 'over') o.over = t.v;
+    else if (role === 'hold') o.hold = t.v;
+    else if (role === 'start') { if (t.from === 'end') o.last = t.v; else if (t.from === 'part') o.part = t.v; else o.at = t.v; }
+    else if (t.from === 'end') o.gone = t.v || null; // "until the end": it stays anyway
+    else if (t.from === 'part') o.untilPart = t.v; else o.until = t.v;
+    left.push(bit[k].slice(0, cut), lead.replace(new RegExp(`(?:^|(?<=[\\s=:]))(?:${ROLE})(?=$|[\\s=:])`, 'gi'), ' ').split(/\s+/).filter((x) => !GOES.test(x.toLowerCase())).join(' '), ',');
+  }
+  left.push(bit[bit.length - 1]);
+  if (o.last != null && o.gone != null && o.gone >= o.last) throw new Error(`write: it goes (${o.gone}s before the end) before it starts (${o.last ? `${o.last}s before the end` : 'at the end'})`);
+  return left.join(' ');
+}
+// When a piece is written and when it goes, in words, for the receipt.
+function when(w) {
+  const back = (v) => (v ? `${v}s before the end` : 'at the end');
+  const start = w.cue ? `when he says "${w.cue}"` : w.last != null ? (w.last ? `starting ${back(w.last)}` : back(0)) : w.part != null ? 'starting halfway through' : w.at != null ? `at ${w.at}s` : '';
+  const goes = w.gone != null ? `gone ${back(w.gone)}` : w.untilPart != null ? 'gone halfway through' : w.until != null ? `gone at ${w.until}s` : w.hold != null ? `gone after ${w.hold}s` : '';
+  return [start, w.over ? `written over ${w.over}s` : '', goes].filter(Boolean).join(', ');
+}
+
 // `"words" at 2s, over 3s, until 9s, top, gold, big, print, with pen` -> a spec. Throws
 // with what is missing, so the persona that wrote it can put it right.
 function parseWrite(arg) {
   let s = ` ${String(arg || '').trim()} `;
   // 'single quotes' count too, apostrophes don't; 1m30s and 1.5 minutes are seconds.
   const kept = [];
-  s = s.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${kept.push(q) - 1}\u0001`)
-    .replace(/(^|[\s,:=])['‘]((?:[^'‘’]|['’](?=\p{L}))+)['’](?=[\s,.;]|$)/gu, (_, a, q) => `${a}\u0001${kept.push(`"${q}"`) - 1}\u0001`)
-    .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
+  s = plainTimes(s.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${kept.push(q) - 1}\u0001`)
+    .replace(/(^|[\s,:=])['‘]((?:[^'‘’]|['’](?=\p{L}))+)['’](?=[\s,.;]|$)/gu, (_, a, q) => `${a}\u0001${kept.push(`"${q}"`) - 1}\u0001`))
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
-  s = s.replace(/\b(?:on|when (?:he|I|you) says?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
+  s = s.replace(/\b(?:on|(?:when|as) (?:he|I|you) says?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
   const m = s.match(QUOTED);
   if (!m) throw new Error('write: needs the words in quotation marks, e.g. write: "Built from scratch" at 2s');
   s = s.replace(m[0], ' ');
-  s = s.replace(/\b(at|from|over|until|for|colou?r|ink|position|size|style|pen)\s*[=:]\s*/gi, ' $1 ');
-  const o = { text: '', at: null, cue, last: null, gone: null, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
+  s = s.replace(/\b(at|from|over|until|for|start|end|begin|time|duration|length|colou?r|ink|position|size|style|pen)\s*[=:]\s*/gi, ' $1 ');
+  const o = { text: '', at: null, cue, last: null, part: null, gone: null, over: null, until: null, untilPart: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [], extra: '' };
   const take = (re, fn) => { s = s.replace(re, (...a) => { fn(...a); return ' '; }); };
   take(/\b(?:in )?(print|script|cursive)(?: (?:letters|style|writing))?\b/i, (_, v) => { o.style = v.toLowerCase() === 'print' ? 'print' : 'script'; });
   take(/\b(?:(?:no|without|hide|hiding|(?:don['’]?t|do not|not|never) (?:show|showing|with|draw))(?: a| the| any)? pen|pen (?:no|off|false|none|hidden|not (?:shown|showing)))\b/i, () => { o.pen = false; });
@@ -73,22 +149,17 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:in )?(${Object.keys(COLORS).join('|')})(?: ink)?\\b`, 'i'), (_, c) => { if (!o.color) o.color = COLORS[c.toLowerCase()]; });
   take(new RegExp(`\\b(${Object.keys(SIZES).join('|')})\\b`, 'i'), (_, v) => { o.size = SIZES[v.toLowerCase()]; });
   take(/\b(\d{1,3}(?:\.\d+)?)%\s*[, ]\s*(\d{1,3}(?:\.\d+)?)%/, (_, x, y) => { o.x = Math.min(100, Number(x)) / 100; o.y = Math.min(100, Number(y)) / 100; });
-  take(new RegExp(`\\b(?:until|till|to|gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at)?\\s+${SECS} (?:before|from) (?:the )?(?:very )?end\\b`, 'i'), (_, v) => { o.gone = secs(v); });
-  take(/\b(?:until|till|to|through) (?:the )?(?:very )?end\b/i, () => {}); // it stays anyway
-  take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
-  take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
-  take(new RegExp(`\\b(?:gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at| after)?\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
-  take(new RegExp(`(?:\\b(?:at|starting)\\s+)?\\b${SECS} (?:before|from|to) (?:the )?(?:very )?end\\b`, 'i'), (_, v) => { o.last = secs(v); });
-  take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?last\\s+${SECS}`, 'i'), (_, v) => { o.last = secs(v); });
-  take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
-  take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
-  take(new RegExp(`\\b(?:until|till|to)\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
-  take(new RegExp(`\\b(?:over|taking|written in|write time)\\s+${SECS}`, 'i'), (_, v) => { o.over = secs(v); });
-  take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
-  take(new RegExp(`\\b(?:at|from|starts?(?: at)?|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
+  const t0 = readTimes(s, o); s = t0.s;
   take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
-  if (o.at == null && !o.cue) take(/(?:^|[\s,])(\d+:\d{2}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:seconds?|secs?|s)\b))\s*(?:seconds?|secs?|s)?\b/i, (_, v) => { o.at = secs(v); }); // a bare "2s"
-  o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
+  s = setTimes(o, t0.T, s);
+  // What is left: a word or two is reported as not understood; a whole phrase is a note for the edit.
+  const NOISE = /\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing|there|onwards?|are|long|length|duration|to|write|writing|now|up)\b/gi, notes = [];
+  for (const c of s.split(/[,;]/)) {
+    const words = c.replace(NOISE, ' ').split(/\s+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
+    if (words.length && /\b(?:until|till|til|before|after|when|once|while)\b/i.test(c)) throw new Error(`write: "${c.trim().replace(/\s+/g, ' ')}" isn't a time the pen can follow. Give it in seconds, or on "the words he says"`);
+    if (words.length > 1 && /\p{L}/u.test(words.join(''))) notes.push(c.trim().replace(/\s+/g, ' ')); else o.ignored.push(...words);
+  }
+  o.extra = notes.join(', ');
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);
@@ -258,6 +329,7 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
       const i = want.length ? said.findIndex((_, k) => want.every((w, j) => said[k + j] === w)) : -1;
       if (i >= 0) start = words[i].start; else notes.push(`he never says "${spec.cue}" in the cut, so ${name} is written ${start == null ? 'near the start' : `at ${start}s`}`);
     }
+    if (start == null && spec.part != null) start = dur * spec.part;
     if (start == null && spec.last != null) start = Math.max(0, dur - (spec.last || (spec.over || paceFor(spec.text)) + 1)); // the last few seconds
     if (start == null) start = Math.min(0.5 + 0.2 * n, dur * 0.1);
     let over = spec.over || paceFor(spec.text);
@@ -266,8 +338,9 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
       const was = start; start = Math.max(0, dur - need);
       if (was - start > 0.05) notes.push(`the video is ${dur.toFixed(1)}s long, so ${name} starts at ${start.toFixed(1)}s instead of ${was.toFixed(1)}s to finish in time`);
     }
-    let end = spec.gone != null ? dur - spec.gone : spec.until != null ? spec.until : spec.hold != null ? start + spec.hold : dur;
-    end = Math.min(dur, Math.max(end, start + 0.8));
+    const goes = spec.gone != null ? dur - spec.gone : spec.untilPart != null ? dur * spec.untilPart : spec.until != null ? spec.until : spec.hold != null ? start + spec.hold : dur;
+    const end = Math.min(dur, Math.max(goes, start + 0.8));
+    if (end - goes > 0.3) notes.push(`${name} goes at ${end.toFixed(1)}s, not ${Math.max(0, goes).toFixed(1)}s: it only starts at ${start.toFixed(1)}s`);
     const room = end - start - Math.min(0.6, (end - start) * 0.2);
     if (over > room) { if (spec.over && spec.over - room > 0.05) notes.push(`${name} is written in ${room.toFixed(1)}s, not ${spec.over}s: that's all the time there is`); over = room; }
     const wantY = typeof spec.y === 'number' ? spec.y * H : { top: 420, middle: 900, bottom: 1440 }[spec.y || 'middle'];
@@ -441,4 +514,4 @@ function overlayChain(items, first, from, to) {
   }).join(';');
 }
 
-module.exports = { W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
+module.exports = { W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, when, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
