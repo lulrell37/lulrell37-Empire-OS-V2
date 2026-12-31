@@ -556,7 +556,7 @@ public class KeyboardTest {
     @Test public void newerWordsAndPluralsAreLeftAlone() throws Exception {
         for (String s : ("livestreams iphones iPhones jordans gmails ofc virality esports youtuber elote grindr laggy tmobile vaping vape barista pilates patreon opioids twerk situationship gaslighting"
                 + " airbnb hennessy walmart usted momento tiempo Thanos boseman fairytale backstory offseason southside swole thingies thanx lipo kickass imessage graphene hydrogel uploader lifelike"
-                + " instagrams snapchats tiktoks tomorrows brunches airpods").split(" ")) assertFalse(s + find(s).best, find(s).sure);
+                + " iphone's instagram's tarell's barista's instagrams snapchats tiktoks tomorrows brunches airpods").split(" ")) assertFalse(s + find(s).best, find(s).sure);
         // The rule for plurals lets no ordinary slip through.
         String[] all = "wass was thinhs things alwaya always peopke people becausr because thigns things somethinf something woulds would becauses because weeknd weekend".split(" ");
         for (int i = 0; i < all.length; i += 2) { assertTrue(all[i], find(all[i]).sure); assertEquals(all[i + 1], find(all[i]).best.get(0)); }

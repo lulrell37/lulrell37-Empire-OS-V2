@@ -297,6 +297,7 @@ final class Words {
     /** livestreams, iphones, jordans: a word on the list with an s is no slip, though the list hasn't got it. A doubled s is one: wass. */
     private boolean more(String key) {
         int n = key.length() - 1;
+        if (n > 2 && key.endsWith("'s") && look(key.substring(0, n - 1)) >= 0) return true;            // the iphone's
         if (n < 4 || key.charAt(n) != 's' || key.charAt(n - 1) == 's') return false;
         int x = look(key.substring(0, n));
         return x >= 0 && Math.abs(common[x]) >= PLURAL && common[x] < 150;                   // woulds, saids: those are slips
