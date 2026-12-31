@@ -45,7 +45,8 @@ FIX = """i>I|im>I'm|ive>I've|dont>don't|cant>can't|wont>won't|didnt>didn't|doesn
 wouldnt>wouldn't|shouldnt>shouldn't|havent>haven't|hasnt>hasn't|hadnt>hadn't|aint>ain't|yall>y'all|thats>that's|whats>what's|theres>there's|heres>here's|wheres>where's
 whos>who's|hes>he's|shes>she's|youre>you're|theyre>they're|youll>you'll|theyll>they'll|itll>it'll|youve>you've|theyve>they've|weve>we've|youd>you'd|theyd>they'd
 i'm>I'm|i've>I've|i'll>I'll|i'd>I'd|alot>a lot|infact>in fact|tobe>to be|noone>no one|aslong>as long|atleast>at least|eachother>each other|incase>in case|teh>the|monday>Monday|tuesday>Tuesday|wednesday>Wednesday|thursday>Thursday|friday>Friday|saturday>Saturday|sunday>Sunday
-january>January|february>February|april>April|june>June|july>July|august>August|september>September|october>October|november>November|december>December"""
+january>January|february>February|april>April|june>June|july>July|august>August|september>September|october>October|november>November|december>December
+iknow>I know|ithink>I think|ilook>I look|ihave>I have|iwant>I want|ineed>I need|ilike>I like|iam>I am|ido>I do|ican>I can|isaid>I said|itold>I told|igot>I got|ilove>I love|imiss>I miss|iguess>I guess|iwas>I was|iwill>I will|iwould>I would|icould>I could|ishould>I should|idid>I did|ijust>I just|ifeel>I feel|imean>I mean|ihope>I hope|isee>I see|isaw>I saw|iwent>I went|iwish>I wish|ihate>I hate|ireally>I really|inever>I never|ialways>I always|ithought>I thought|istill>I still|ialso>I also|idont>I don't|icant>I can't|ididnt>I didn't|iwont>I won't|igotta>I gotta|iwanna>I wanna|igave>I gave|iheard>I heard|ifound>I found|ileft>I left|imade>I made"""
 
 
 def plain(w):

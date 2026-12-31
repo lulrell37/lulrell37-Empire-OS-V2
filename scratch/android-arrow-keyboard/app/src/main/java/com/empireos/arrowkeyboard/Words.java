@@ -318,10 +318,18 @@ final class Words {
             if (score < (two ? 150 - WEIGHT * SPLIT : 100)) return false;
             if (two) for (Object[] o : all) if (((String) o[0]).indexOf(' ') < 0 && (Float) o[2] >= 0 && (Float) o[2] < 0.95f && (Float) o[1] > score - 40) return false;
         }
+        // iknow, todayi: his I or a is no letter too many (asay, goi: it may be, right beside the next one).
+        String best = plain((String) a[0]);
+        int n = key.length();
+        if ((key.charAt(0) == 'i' || key.charAt(0) == 'a' && wrong('a', key.charAt(1)) > NEAR + 0.05f) && key.substring(1).equals(best)) return false;
+        if (key.charAt(n - 1) == 'i' && key.substring(0, n - 1).equals(best) && wrong('i', key.charAt(n - 2)) > NEAR + 0.05f) return false;
+        // theman: "the man" or "them an", both with every letter of his. He says which.
+        int ways = 0;
+        if (two) for (Object[] o : all) if (((String) o[0]).indexOf(' ') > 0 && plain((String) o[0]).replace(" ", "").equals(key) && ++ways > 1) return false;
         if (!two) for (Object[] o : all) {
             String b = (String) o[0];
             int gap = b.indexOf(' ');
-            if (gap > 0 && (Float) o[2] > 0 && everyday((Float) o[1] + (gap == 1 || gap == b.length() - 2 ? 30 : 0))) return false;
+            if (gap > 0 && (Float) o[2] > 0 && everyday((Float) o[1] + (b.startsWith("I ") ? 10 : gap == 1 || gap == b.length() - 2 ? 30 : 0))) return false;
         }
         float limit = key.length() == 3 ? 0.65f : key.length() == 4 ? 0.9f : key.length() <= 6 ? 1.25f : 1.75f;
         if (cost > limit || score < FLOOR) return false;
@@ -338,15 +346,27 @@ final class Words {
 
     /** Two words run together, or Space hit on the row above it. */
     private void two(String key, List<Object[]> all) {
-        for (int i = 1; i < key.length(); i++) {
-            pair(key.substring(0, i), key.substring(i), SPLIT, all);
-            if (i < key.length() - 1 && "cvbnm".indexOf(key.charAt(i)) >= 0) pair(key.substring(0, i), key.substring(i + 1), SPLIT, all);
+        for (int i = 1; i < key.length(); i++) pair(key.substring(0, i), key.substring(i), SPLIT, all);
+        int n = all.size();
+        float exact = -1e9f;
+        for (Object[] a : all) {
+            if (n > 1 && ((String) a[0]).startsWith("the ")) a[1] = (Float) a[1] + 40;        // the man, before: them an
+            exact = Math.max(exact, (Float) a[1]);
         }
+        for (int i = 1; i < key.length() - 1; i++) if ("cvbnm".indexOf(key.charAt(i)) >= 0 && !usual(key.substring(0, i + 1)) && !usual(key.substring(i))) pair(key.substring(0, i), key.substring(i + 1), SPLIT, all);
+        // Every letter he typed counts first: theman is "the man", never "the an".
+        if (n > 0) for (Object[] a : all.subList(n, all.size())) a[1] = Math.min((Float) a[1], exact - GAP - 1);
+    }
+
+    /** The letter belongs to a word there: amwith is no "a with". */
+    private boolean usual(String s) {
+        int x = look(s);
+        return x >= 0 && common[x] >= 90;
     }
 
     private void pair(String a, String b, float cost, List<Object[]> all) {
         int x = part(a), y = part(b);
-        if (x >= 0 && y >= 0) all.add(new Object[]{form[x] + " " + form[y], Math.min(common[x], common[y]) - (a.length() == 1 || b.length() == 1 ? 30 : 0) - WEIGHT * cost, cost});
+        if (x >= 0 && y >= 0) all.add(new Object[]{form[x] + " " + form[y], Math.min(common[x], common[y]) - (a.equals("i") ? 10 : a.length() == 1 || b.length() == 1 ? 30 : 0) - WEIGHT * cost, cost});
     }
 
     /** In fact, to be: two words so common that running them together is as likely as a slip in one. Not: hop fully. */

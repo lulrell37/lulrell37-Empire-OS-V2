@@ -24,12 +24,60 @@ i'll>I'll
 i'm>I'm
 i've>I've
 i>I
+ialso>I also
+ialways>I always
+iam>I am
+ican>I can
+icant>I can't
+icould>I could
+idid>I did
+ididnt>I didn't
+ido>I do
+idont>I don't
+ifeel>I feel
+ifound>I found
+igave>I gave
+igot>I got
+igotta>I gotta
+iguess>I guess
+ihate>I hate
+ihave>I have
+iheard>I heard
+ihope>I hope
+ijust>I just
+iknow>I know
+ileft>I left
+ilike>I like
+ilook>I look
+ilove>I love
 im>I'm
+imade>I made
+imean>I mean
+imiss>I miss
 incase>in case
+ineed>I need
+inever>I never
 infact>in fact
+ireally>I really
+isaid>I said
+isaw>I saw
+isee>I see
+ishould>I should
 isnt>isn't
+istill>I still
+ithink>I think
+ithought>I thought
 itll>it'll
+itold>I told
 ive>I've
+iwanna>I wanna
+iwant>I want
+iwas>I was
+iwent>I went
+iwill>I will
+iwish>I wish
+iwont>I won't
+iwould>I would
 january>January
 july>July
 june>June

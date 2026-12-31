@@ -531,6 +531,21 @@ public class KeyboardTest {
             assertTrue(s + f.best, !f.sure || f.best.get(0).indexOf(' ') > 0);
         }
         assertEquals("hopefully", find("hopfully").best.get(0));
+        // No letter of his is dropped when all of them make two words; a Space that hit the row above it is put right when they don't.
+        String[] all = "theman the_man thevan the_van hismall his_mall themall the_mall mybad my_bad thecar the_car isnice is_nice inbthe in_the forbyou for_you wherebis where_is".split(" ");
+        for (int i = 0; i < all.length; i += 2) {
+            Words.Found f = find(all[i]);
+            assertTrue(all[i] + f.best, !f.sure || f.best.get(0).equals(all[i + 1].replace('_', ' ')));
+            assertTrue(all[i] + f.best, f.best.contains(all[i + 1].replace('_', ' ')));
+        }
+        for (String s : "isnice inbthe forbyou youcan inthe".split(" ")) assertTrue(s, find(s).sure);
+        for (String s : "theman ishirt ibought todayi amwith amthis".split(" ")) { Words.Found f = find(s); assertFalse(s + f.best, f.sure); }
+        assertEquals("the man", find("theman").best.get(0));
+        for (String s : "know think look have want need dont".split(" ")) {
+            Words.Found f = find("i" + s);
+            assertEquals("I " + s.replace("dont", "don't"), f.best.get(0));
+            assertTrue(s, f.sure);
+        }
     }
 
     @Test public void realWordsNamesAndSlangAreLeftAlone() throws Exception {
