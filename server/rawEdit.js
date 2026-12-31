@@ -176,6 +176,11 @@ function splitParts(s) {
   for (const ch of String(s || '')) { if (/["“”]/.test(ch)) q = !q; if (ch === '|' && !q) out.push(''); else out[out.length - 1] += ch; }
   return q ? String(s || '').split('|') : out;
 }
+// "join, write: "a" at 2s; write: "b"" -> its orders, never split inside quotation marks.
+function splitOrders(p) {
+  const hide = [], bare = p.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${hide.push(q) - 1}\u0001`);
+  return bare.split(/\s*[,;]\s*(?=(?:write|hand-?writ(?:e|ing))\s*[:=]|as[- ]is\s*(?:[,;]|$))/i).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
+}
 // The parts that are orders to the editor, taken out of the notes. Only these exact forms
 // count (a part that IS "join" / "one shot" / "as is", or starts "join:" / "write:"), so
 // ordinary notes that use the words stay notes. count = how many links came with them.
@@ -183,7 +188,9 @@ function splitParts(s) {
 function parseFx(notes, count = 1) {
   const o = { join: null, writes: [], asIs: false, parts: [], rest: '' };
   const rest = [];
-  for (const part of splitParts(notes)) {
+  // Orders run together with commas ("join, write: …") are still separate orders.
+  const parts = splitParts(notes).flatMap((p) => (/^\s*(?:join|composite|one (?:continuous |single )?shot|as one shot|as[- ]is|write|hand-?writ(?:e|ing))\s*(?:[:=,;]|$)/i.test(p) ? splitOrders(p) : [p]));
+  for (const part of parts) {
     const t = part.trim();
     let m;
     if ((m = t.match(/^(?:join(?: the takes)?|composite|one (?:continuous |single )?shot|as one shot)\s*(?:[:=]\s*([\s\S]*))?$/i))) {

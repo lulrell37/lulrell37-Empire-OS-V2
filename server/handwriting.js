@@ -57,11 +57,12 @@ function parseWrite(arg) {
   const m = s.match(QUOTED);
   if (!m) throw new Error('write: needs the words in quotation marks, e.g. write: "Built from scratch" at 2s');
   s = s.replace(m[0], ' ');
+  s = s.replace(/\b(at|from|over|until|for|colou?r|ink|position|size|style|pen)\s*[=:]\s*/gi, ' $1 ');
   const o = { text: '', at: null, cue, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
   const take = (re, fn) => { s = s.replace(re, (...a) => { fn(...a); return ' '; }); };
   take(/\b(?:in )?(print|script|cursive)(?: (?:letters|style|writing))?\b/i, (_, v) => { o.style = v.toLowerCase() === 'print' ? 'print' : 'script'; });
-  take(/\b(no|without)(?: a| the)? pen\b/i, () => { o.pen = false; });
-  take(/\b(?:with |and )?(?:a |the )?pen\b/i, () => { o.pen = true; });
+  take(/\b(?:(?:no|without)(?: a| the)? pen|pen (?:no|off|false|none))\b/i, () => { o.pen = false; });
+  take(/\b(?:with |and )?(?:a |the )?pen(?: (?:yes|on|true|showing|visible))?\b/i, () => { o.pen = true; });
   take(/#([0-9a-f]{6})\b/i, (_, h) => { o.color = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); });
   take(new RegExp(`\\b(?:in )?(${Object.keys(COLORS).join('|')})(?: ink)?\\b`, 'i'), (_, c) => { if (!o.color) o.color = COLORS[c.toLowerCase()]; });
   take(new RegExp(`\\b(${Object.keys(SIZES).join('|')})\\b`, 'i'), (_, v) => { o.size = SIZES[v.toLowerCase()]; });
@@ -71,7 +72,8 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
   take(new RegExp(`\\b(?:at|from|starts?(?: at)?|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
   take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
-  o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|words?|please|on|screen|handwritten|handwriting)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
+  if (o.at == null && !o.cue) take(new RegExp(`(?:^|[\\s,])${SECS}`, 'i'), (_, v) => { o.at = secs(v); }); // a bare "2s"
+  o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
   const t = penText(m[1].replace(/\\n/g, '\n').replace(/\s\/\s/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);
@@ -366,23 +368,25 @@ async function draw(item, file, { behind = null, signal = null } = {}) {
   const closed = new Promise((res, rej) => { ff.on('error', rej); ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`drawing the handwriting: ffmpeg ${c}: ${err.slice(-200)}`)))); });
   closed.catch(() => {});
   let dead = false; closed.then(() => { dead = true; }, () => { dead = true; });
-  for (let f = 0; f < frames + tail; f++) {
-    if (signal) signal();
-    if (dead) break;
-    const u = Math.min(1, (f + 1) / frames);
-    while (shown < pts.length && pts[shown].t <= u + 1e-9) { // small steps between points, so a fast stroke has no beads
-      mixIn(paint(pts[shown])); shown++;
+  try {
+    for (let f = 0; f < frames + tail; f++) {
+      if (signal) signal();
+      if (dead) break;
+      const u = Math.min(1, (f + 1) / frames);
+      while (shown < pts.length && pts[shown].t <= u + 1e-9) { // small steps between points, so a fast stroke has no beads
+        mixIn(paint(pts[shown])); shown++;
+      }
+      let pic = base;
+      if (spec.pen) {
+        const q = at(u), out = Math.max(0, f + 1 - frames) / 12, fade = Math.min(1, (f + 1) / 4) * (1 - out);
+        const nx = q.x + out * out * 90 + q.lift * 0.6, ny = q.y - out * 50 - q.lift;
+        pic = Buffer.from(base);
+        if (fade > 0) stamp(pic, w, h, nx, ny, fade);
+      } else pic = Buffer.from(base); // ffmpeg may still be reading the last one
+      if (!ff.stdin.write(pic)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), closed.catch(() => {})]);
+      await new Promise((r) => setImmediate(r)); // the server has other things to do
     }
-    let pic = base;
-    if (spec.pen) {
-      const q = at(u), out = Math.max(0, f + 1 - frames) / 12, fade = Math.min(1, (f + 1) / 4) * (1 - out);
-      const nx = q.x + out * out * 90 + q.lift * 0.6, ny = q.y - out * 50 - q.lift;
-      pic = Buffer.from(base);
-      if (fade > 0) stamp(pic, w, h, nx, ny, fade);
-    } else pic = Buffer.from(base); // ffmpeg may still be reading the last one
-    if (!ff.stdin.write(pic)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), closed.catch(() => {})]);
-    await new Promise((r) => setImmediate(r)); // the server has other things to do
-  }
+  } catch (e) { ff.kill('SIGKILL'); throw e; } // stopped half way: nothing left running
   ff.stdin.end();
   await closed;
   return { file, x: x0, y: y0, w, h, frames: frames + tail };

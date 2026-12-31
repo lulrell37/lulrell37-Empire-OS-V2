@@ -19,6 +19,7 @@ assert.deepStrictEqual(P('top from 1, middle from 2, bottom from 3', 3).parts.ma
 assert.deepStrictEqual(P('box 10 55 80 40 from 2 at 1.5s').parts[0].box, [0.1, 0.55, 0.8, 0.4]);
 assert.strictEqual(P('right from take 2 at 3s, sound from 1').parts[0].at, 3);
 assert.strictEqual(P('right from take 2, sound from 2').sound, 1);
+for (const same of ['take 1 on the left, take 2 on the right', 'left side from the first, right side from the second one', '1 on the left and 2 on the right', 'side by side']) assert.deepStrictEqual(P(same).parts.map((x) => [x.area, x.take]), [['right', 1]], same);
 assert.strictEqual(P('right from clip 2, no idea what this is').extra, 'no idea what this is');
 assert.strictEqual(P('make it feel like one long night').extra, 'make it feel like one long night', 'a wish is a note, not an error');
 for (const [s, n, why] of [['top from 3', 2, /no take 3/], ['the pen over the arrows', 2, /which take/], ['top from 1', 2, /other take too/], ['left from 2', 3, /nothing is taken from take 3/], ['top from 1, top from 2', 2, /can't come from two/], ['2, 1', 2, /order of their links/], ['2 then 1', 2, /order of their links/], ['take 2 first', 2, /order of their links/], ['left from 1, right from 2, cut', 2, /one after the other/], ['box 50 50 80 80 from 2', 2, /inside the frame/]]) assert.throws(() => P(s, n), why, s);

@@ -19,6 +19,7 @@ assert.strictEqual(W('"x" at 1:05').at, 65);
 assert.deepStrictEqual([W('"x" 50% 30%').x, W('"x" 50% 30%').y, W('"x" at 30%').at], [0.5, 0.3, null], 'a percent is a place, not a time');
 assert.strictEqual(W('"x" with pen, no pen').pen, true);
 assert.strictEqual(W('"x" without a pen').pen, false);
+assert.deepStrictEqual([W('"x", at=2s, over=3s, color=gold, position=top').over, W('"x", 2s').at, W('"x" pen=no').pen, W('"x" starting at 2 seconds, taking 3 seconds, stays until 8 seconds').until], [3, 2, false, 8]);
 assert.deepStrictEqual(W('"x" wobbly at 2s').ignored, ['wobbly'], 'what it does not understand is reported');
 assert.strictEqual(W('"José’s café — 24/7"').text, "José's café - 24/7".normalize('NFD').replace(/\p{M}/gu, ''));
 assert.deepStrictEqual([W('"Let\'s go 🔥"').text, W('"Let\'s go 🔥"').left.join('')], ["Let's go", '🔥']);
@@ -95,7 +96,8 @@ assert.ok(H.inkFor(H.COLORS.white, { mean: 240, spread: 5 }).hard > 0.5, 'white 
     assert.ok(F.diff(N[15], M[15]) > 0.2 && F.diff(N[60], M[60]) < 0.05, 'the pen is seen writing, then lifts away');
     if (process.env.SAMPLES) fs.copyFileSync(f('out.mp4'), path.join(process.env.SAMPLES, 'handwriting.mp4'));
     await assert.rejects(H.draw(items[0], f('no/such/dir/x.mov')), /handwriting/, 'a drawing that fails says so instead of hanging');
-    let n = 0; await assert.rejects(H.draw(items[0], f('stop.mov'), { signal: () => { if (++n > 3) throw new Error('stopped'); } }), /stopped/);
+    let n = 0; await assert.rejects(H.draw(items[0], f('stop.mov'), { signal: () => { if (++n > 3) throw new Error('stopped'); } }), /stopped/); await new Promise((r) => setTimeout(r, 300));
+    assert.ok(!process.getActiveResourcesInfo().includes('ProcessWrap'), 'a drawing that is stopped leaves nothing running');
     console.log('handwriting: all checks passed');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -29,7 +29,12 @@ function parseJoin(arg, count) {
   const take = (n) => { const k = Number(n); if (!(k >= 1 && k <= count)) throw new Error(`join: there is no take ${n}; ${count} link${count === 1 ? ' was' : 's were'} given (they are numbered in the order of the links)`); return k - 1; };
   const extra = [];
   const pct = {};
-  for (const c of o.raw.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter(Boolean)) {
+  // "side by side", "take 1 on the left", "from the second": the same thing in other words.
+  const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
+  const said = o.raw.replace(/\bside by side\b/i, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
+    .replace(new RegExp(`\\b(?:from|with) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, w) => `from ${nth[w.toLowerCase()]}`)
+    .replace(new RegExp(`(^|[,;\\n]|\\band\\b)\\s*(?:the )?(?:take |clip |video |link |#)?(\\d+) (?:is |goes |sits )?(?:on|at|in) (?:the )?(${AREA})(?: half| side| part)?(?=\\s*(?:$|[,;\\n]|and\\b))`, 'gi'), (_, a, n, w) => `${a} ${w} from ${n}`);
+  for (const c of said.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter(Boolean)) {
     let m;
     if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: half| part| side| third)?\\s*(?:(\\d{1,2})\\s*%)?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
       const area = m[1].toLowerCase().replace(/^cent(er|re)$/, 'middle');

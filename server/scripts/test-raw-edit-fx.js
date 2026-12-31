@@ -29,6 +29,7 @@ for (const s of ['', 'join the two halves of the story', 'he wants one shot of t
 let r = fx('join | style: tate, keep it dark | write: "a | b" at 1s | as is');
 assert.ok(r.join && r.writes[0].text === 'a | b', 'a bar inside the quotes is his'); assert.strictEqual(r.rest, 'style: tate, keep it dark'); assert.ok(r.asIs);
 assert.deepStrictEqual(fx(r.parts.join(' | ')).parts, r.parts, 'the same order again after a restart');
+r = fx('join, write: "one, write: two" at 2s; write: "three" at 4s'); assert.deepStrictEqual([!!r.join, r.writes.map((w) => w.text)], [true, ['one, write: two', 'three']], 'orders run together with commas are still separate, and the words in quotes are his');
 for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
 
