@@ -147,6 +147,9 @@ final class Words {
 
     boolean known(String typed) { return !typed.isEmpty() && look(plain(typed)) >= 0; }
 
+    /** On the short list of what is always put right (cant, wont, monday), word or not. */
+    boolean fixes(String typed) { return fixes.containsKey(plain(typed)); }
+
     // ---- how far apart two keys are, in key widths ----
 
     private static final String[] ROWS = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
@@ -220,7 +223,7 @@ final class Words {
                 }
                 float goes = Math.min(whole + LETTER, now[n] + MORE);                  // every letter he typed is used up here: the word may go on
                 float can = Math.min(least, goes);
-                if (can > most || ++steps > 400000 || top[c] - WEIGHT * can <= worst) continue;
+                if (can > most || ++steps > 120000 || top[c] - WEIGHT * can <= worst) continue;
                 if (word[c] >= 0) {
                     boolean on = whole + LETTER < now[n];
                     float cost = on ? whole + LETTER : now[n];
@@ -289,6 +292,8 @@ final class Words {
         Object[] a = all.get(0);
         float cost = (Float) a[2], score = (Float) a[1];
         if (cost < 0 || key.length() < 3 || key.indexOf('\'') >= 0 && cost > 0.3f) return false;
+        // jayla, Kyla: a name that is not on the list is no slip for one that is.
+        if (Character.isUpperCase(((String) a[0]).charAt(0)) && key.length() < 7) return false;
         boolean two = ((String) a[0]).indexOf(' ') >= 0;
         if (two || key.length() == 3) {                     // sign up, seo: most of these he means just so
             if (score < (two ? 150 - WEIGHT * SPLIT : 100)) return false;

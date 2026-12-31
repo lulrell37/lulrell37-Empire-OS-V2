@@ -299,7 +299,9 @@ public class TouchTest implements KeyboardView.Listener {
         tap(" ");
         down(0, " "); slide(0, 30, 10); up(0);
         down(0, " "); SystemClock.sleep(900); up(0);
-        typed("   ");
+        down(0, " "); clock += 250; slide(0, 13 * v.getResources().getDisplayMetrics().density, 2); up(0);          // a slow thumb rolls
+        down(0, " "); clock += 250; at[0][0] += 200; up(0);                         // the last touch lands somewhere else
+        typed("     ");
     }
 
     @Test public void spaceNeverTurnsIntoTheKeysBesideIt() {

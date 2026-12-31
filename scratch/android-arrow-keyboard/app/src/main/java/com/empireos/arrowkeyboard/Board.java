@@ -189,18 +189,18 @@ final class Board extends FrameLayout {
     }
 
     /** Heights of the tool row, the keys and the words, in pixels. */
-    private static float[] heights(Context c, Prefs prefs) {
+    private static float[] heights(Context c, Prefs prefs, boolean withWords) {
         float dp = c.getResources().getDisplayMetrics().density, screen = c.getResources().getConfiguration().screenHeightDp * dp;
         boolean floats = prefs.get(Prefs.STYLE, Prefs.STANDARD) == Prefs.FLOATING;
         int size = prefs.get(Prefs.SIZE, 1);
         float s = (size == 0 ? 0.88f : size == 2 ? 1.14f : 1) * (floats ? 0.86f : 1);
-        float words = prefs.on(Prefs.WORDS, true) ? WORDS_DP * dp * Math.min(1, s) : 0;
+        float words = withWords ? WORDS_DP * dp * Math.min(1, s) : 0;
         float strip = STRIP_DP * dp * Math.min(1, s), keys = KeyboardView.ROWS_DP * dp * s;
         float his = floats ? prefs.get(kept(c, Prefs.FLOAT_H), 0f) * dp : 0;
         if (his > 0) {                              // the rows on top grow and shrink with the keys, but never get big
             float all = Math.max(LEAST_HEIGHT_DP * dp, Math.min(MOST_HEIGHT * screen, his)), part = Math.min(1, all / ((STRIP_DP + WORDS_DP + KeyboardView.ROWS_DP) * dp));
             strip = STRIP_DP * dp * part;
-            words = words > 0 ? WORDS_DP * dp * part : 0;
+            words = prefs.on(Prefs.WORDS, true) ? WORDS_DP * dp * part : 0;
             return new float[]{strip, all - strip - words, words};
         }
         // Sideways there is little height: never cover more than about half of the screen (a floating one covers less of its width).
@@ -208,14 +208,14 @@ final class Board extends FrameLayout {
         return new float[]{strip * k, keys * k, words * k};
     }
 
-    static int stripHeight(Context c, Prefs prefs) { return Math.round(heights(c, prefs)[0]); }
+    static int stripHeight(Context c, Prefs prefs) { return Math.round(heights(c, prefs, prefs.on(Prefs.WORDS, true))[0]); }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         float dp = getResources().getDisplayMetrics().density, screen = getResources().getConfiguration().screenHeightDp * dp;
         boolean floats = floating();
         int width = MeasureSpec.getSize(widthSpec), room = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
                 ? Math.round(screen) : MeasureSpec.getSize(heightSpec);
-        float[] h = heights(getContext(), prefs);
+        float[] h = heights(getContext(), prefs, wordsOn);
         // A tool's panel takes the place of the words too, so the keyboard doesn't jump when one opens.
         boolean showsWords = wordsOn && panel == null && h[2] > 0;
         float stripH = h[0], bodyH = h[1] + (wordsOn && panel != null ? h[2] : 0);
@@ -354,7 +354,7 @@ final class Board extends FrameLayout {
             }
             if ((sides & (Sizer.TOP | Sizer.BOTTOM)) != 0) {
                 float rest = held.height() - heldKeys, big = (STRIP_DP + WORDS_DP + KeyboardView.ROWS_DP) * dp;
-                boolean away = words.getVisibility() != VISIBLE && prefs.on(Prefs.WORDS, true);         // a password box: the words are not there, but count
+                boolean away = !wordsOn && prefs.on(Prefs.WORDS, true);         // a password box: the words are not there, but count
                 float most = Math.min(MOST_HEIGHT * screen, ((sides & Sizer.TOP) != 0 ? bottom - t : roomB - top) - rest);
                 float all = Math.min(most, heldKeys + ((sides & Sizer.TOP) != 0 ? -dy : dy));
                 if (away) all = all + WORDS_DP * dp > big ? all + WORDS_DP * dp : all / (1 - WORDS_DP * dp / big);
@@ -462,6 +462,7 @@ final class Board extends FrameLayout {
                 View in = button((ViewGroup) v, a, b);
                 if (in != null) return in;
             }
+            if (v instanceof android.widget.AbsListView) return null;       // a list says it can be tapped, but only what is in it can
             if (v == sizer) return null;                    // nothing under the frame can be tapped
             if (v.isClickable() && v != card && !(v instanceof EditText)) return v;
         }

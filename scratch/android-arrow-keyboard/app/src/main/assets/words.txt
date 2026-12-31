@@ -67,6 +67,7 @@ Aalborg	69
 Aalen	39
 Aalesund	49
 Aalesund's	1
+Aaliyah	85
 Aalst	53
 Aalst's	1
 Aalto	60
@@ -604,6 +605,8 @@ absurdum	63
 abt	80
 Abu	25
 ABU's	33
+abuela	85
+abuelo	80
 Abuja's	10
 Abukir	30
 abundance	111
@@ -2595,6 +2598,7 @@ Aidan's	55
 aide	107
 aide's	30
 aided	116
+Aiden	85
 aider	46
 Aider's	1
 aiders	46
@@ -3351,6 +3355,7 @@ alit	21
 alive	125
 aliveness	42
 Alix's	21
+Aliyah	80
 aliyah	72
 aliyah's	1
 Aliza	39
@@ -4160,7 +4165,7 @@ Amiens's	1
 Amiga	91
 Amiga's	45
 amigas	25
-amigo	54
+amigo	95
 Amigo's	21
 amigos	49
 amin	43
@@ -4238,6 +4243,7 @@ amongst	130
 amontillado	43
 Amontillado	38
 Amontillados	1
+amor	90
 amoral	78
 amorality	56
 amorally	15
@@ -9296,12 +9302,14 @@ ayatollahs	45
 Ayckbourn	52
 Ayckbourn's	41
 Aycliffe	46
+Ayden	75
 aye	72
 aye's	15
 ayer	37
 Ayer's	39
 Ayers	75
 ayes	48
+Ayla	75
 Aylesbury	80
 Aylesbury's	23
 Aylmer	68
@@ -13372,7 +13380,7 @@ Biel's	21
 bield	1
 Bielefeld	68
 Bielefeld's	1
-bien	72
+bien	85
 bienne	10
 biennia	1
 biennial	91
@@ -16925,10 +16933,12 @@ brawniest	10
 brawniness	1
 brawns	10
 brawny	54
+Braxton	80
 braxy	1
 Bray	84
 bray	44
 Bray's	44
+Brayden	75
 brayed	1
 brayer	37
 brayers	10
@@ -17242,6 +17252,7 @@ Brewster's	55
 Brezhnev	73
 Brezhnev's	51
 BRG	45
+Bri	80
 BRI	65
 Bria's	1
 Brian	118
@@ -18261,11 +18272,13 @@ Buehring	27
 Buehring's	1
 Buena	85
 Buena's	30
+buenas	80
 Buenaventura	63
 Buenaventura's	15
 Buenavista	55
-bueno	41
+bueno	85
 Buenos	105
+buenos	85
 buff	96
 buff's	15
 Buffalo	111
@@ -19538,6 +19551,7 @@ caddy's	15
 caddying	49
 cade	34
 Cade's	45
+Caden	75
 cadence	85
 cadence's	1
 cadenced	35
@@ -21550,7 +21564,7 @@ caryatid	45
 caryatides	23
 caryatids	57
 Caryl	57
-casa	71
+casa	95
 CASA's	32
 casaba	18
 Casaba's	1
@@ -27906,6 +27920,7 @@ commuters	100
 commutes	78
 commuting	93
 Commy	1
+como	90
 Como	86
 Como's	49
 Comorin	39
@@ -31296,6 +31311,7 @@ coughing	82
 coughs	70
 could	165
 could've	67
+coulda	95
 couldn't	144
 coulee	48
 Coulee's	1
@@ -33408,6 +33424,7 @@ cuffless	10
 cufflink	36
 cufflinks	55
 cuffs	82
+cuh	70
 cuing	45
 cuirass	66
 cuirasses	52
@@ -34717,7 +34734,7 @@ Darn	48
 Darn's	1
 darned	45
 darnedest	10
-Darnell	70
+Darnell	85
 Darnell's	36
 darner	23
 darners	21
@@ -35123,6 +35140,7 @@ Dean's	77
 dean's	59
 Deana	40
 Deana's	1
+DeAndre	80
 Deane	78
 Deane's	43
 deaned	1
@@ -36683,6 +36701,7 @@ demesnial	1
 Demeter	73
 Demeter's	39
 Demetre	38
+Demetrius	80
 demi	83
 Demi's	21
 demigod	70
@@ -37132,6 +37151,7 @@ deodorizers	25
 deodorizes	10
 deodorizing	41
 Deon's	1
+Deonte	75
 deoxidation	15
 deoxidize	15
 deoxidized	15
@@ -37672,6 +37692,7 @@ desexualization	21
 desexualize	1
 desexualized	21
 desexualizing	1
+Deshawn	80
 Desi	71
 Desi's	27
 desiccant	62
@@ -38191,7 +38212,7 @@ devilry	37
 devils	89
 deviltries	10
 deviltry	25
-Devin	72
+Devin	85
 Devin's	27
 Devinne's	1
 devious	80
@@ -38241,6 +38262,7 @@ Devon's	48
 Devonian	77
 Devonshire	80
 Devonshire's	35
+Devonte	75
 devote	102
 devoted	126
 devotedly	57
@@ -38520,6 +38542,7 @@ diarthroses	1
 diarthrosis	10
 diary	111
 diary's	41
+dias	80
 Dias	73
 Dias's	18
 diaspora	102
@@ -39126,7 +39149,7 @@ Dion	89
 Dion's	70
 Dione	53
 Dione's	15
-Dionne	73
+Dionne	75
 Dionne's	35
 Dionysia	49
 dionysiac	34
@@ -41304,6 +41327,7 @@ Donau's	1
 Donavon	32
 Doncaster	91
 Doncaster's	39
+donde	85
 done	142
 donee's	27
 Donegal	86
@@ -42154,6 +42178,7 @@ Drayton	78
 Drayton's	35
 DRC	85
 DRDO	73
+Dre	90
 Dre's	59
 dread	82
 Dread's	18
@@ -43709,8 +43734,8 @@ ebonite	39
 Ebonite's	1
 Ebonites	1
 ebonized	27
+Ebony	85
 ebony	79
-Ebony	73
 Ebony's	28
 eBook	63
 ebooks	61
@@ -44463,8 +44488,8 @@ eking	53
 Ekstrom	30
 Ekstrom's	1
 Ektachrome	35
+el	100
 El	-1
-el	0
 El's	53
 elaborate	118
 elaborated	100
@@ -47479,6 +47504,7 @@ Essex	108
 Essex's	59
 Essie	48
 esso	31
+esta	85
 establish	132
 establishable	10
 established	154
@@ -50369,6 +50395,7 @@ fashioning	68
 fashionista	44
 fashionistas	46
 fashions	92
+fasho	80
 Faso	79
 Fassbinder	58
 Fassbinder's	47
@@ -53844,6 +53871,7 @@ fords	70
 Fordyce	56
 fordyce's	1
 fore	104
+foreal	80
 forearm	92
 forearm's	1
 forearmed	10
@@ -55122,6 +55150,7 @@ Freya	64
 Freya's	32
 Freytag	51
 Freytag's	25
+frfr	75
 Fri	56
 Fri's	1
 friability	35
@@ -59849,6 +59878,7 @@ GPO	80
 GPRS	79
 GPS	106
 GPSS	37
+gpt	90
 GPU	87
 GPUs	76
 GPV	50
@@ -59883,6 +59913,7 @@ graceless	45
 gracelessly	15
 graces	81
 Gracia	61
+gracias	95
 Gracie	84
 Gracie's	50
 Graciela	54
@@ -61230,6 +61261,7 @@ grunts	74
 Gruyere	30
 gruyère	23
 Gruyeres	1
+grwm	75
 gryphon	52
 gryphon's	10
 grysbok	18
@@ -64389,7 +64421,7 @@ hellishly	23
 hellishness	1
 Hellman	71
 Hellman's	47
-hello	120
+hello	140
 Hello's	1
 hellos	25
 hells	59
@@ -65962,6 +65994,7 @@ hokum	56
 hokum's	1
 Hokusai	52
 Hokusai's	39
+hola	95
 holarctic	43
 Holbeck	50
 Holbein	64
@@ -67217,7 +67250,7 @@ hubbies	1
 Hubble	81
 Hubble's	55
 hubbub	46
-hubby	38
+hubby	85
 Hubby's	1
 hubcap	46
 Hubcap's	1
@@ -67544,6 +67577,8 @@ hunkies	1
 Hunkiest	1
 hunks	49
 hunky	55
+hunna	75
+hunnid	80
 Hunnish	39
 hunt	115
 Hunt	105
@@ -68860,6 +68895,7 @@ imamate	52
 Imamate's	1
 imamates	1
 imams	76
+Imani	80
 IMAP	73
 imaret	34
 IMAX	0
@@ -74064,6 +74100,7 @@ jaded	72
 jadedness	1
 jadeite	36
 jadeite's	14
+Jaden	80
 jades	48
 jading	1
 Jadish	1
@@ -74149,6 +74186,7 @@ jalapa	35
 jalapeño	56
 jalapeños	49
 Jalaps	1
+Jalen	85
 Jalisco	76
 Jalisco's	15
 jalopies	27
@@ -74164,7 +74202,7 @@ Jamaica's	64
 Jamaican	92
 Jamaican's	1
 Jamaicans	62
-Jamal	81
+Jamal	90
 Jamal's	45
 jamb	59
 JAMB's	1
@@ -74195,6 +74233,7 @@ Jami	62
 Jamie	101
 Jamie's	63
 Jamieson	68
+Jamir	70
 Jamison	71
 Jamison's	34
 jammed	91
@@ -74216,6 +74255,7 @@ Jana	75
 Jana's	34
 Janacek	18
 Janacek's	10
+Janae	75
 Janata	79
 Jane	113
 Jane's	81
@@ -74310,6 +74350,7 @@ Japonica	36
 japonica's	10
 japonicas	15
 Japp	48
+Jaquan	75
 Jaquelin	10
 Jaquelyn	10
 jar	95
@@ -74405,6 +74446,7 @@ javelin's	15
 javelins	72
 Javier	86
 Javier's	33
+Javon	75
 jaw	109
 jaw's	34
 jawbone	66
@@ -74419,8 +74461,11 @@ jawing	25
 jawless	59
 jawline	42
 jawlines	1
+jawn	70
 jaws	97
 Jaxartes	18
+Jaxon	80
+Jaxson	80
 Jay	110
 jay	68
 Jay's	63
@@ -74431,9 +74476,11 @@ jaybird	15
 jaybirds	1
 Jaycee	42
 Jaycees	57
+Jayden	85
 Jaye	59
 Jaye's	18
 jaygees	1
+Jayla	80
 Jayme	46
 Jaymie	18
 Jaymie's	1
@@ -74451,6 +74498,7 @@ jaywalkers	28
 jaywalking	50
 jaywalks	2
 Jazeera	74
+Jazmin	75
 Jazmin's	10
 jazz	132
 jazz's	53
@@ -76176,7 +76224,7 @@ karate's	25
 karats	33
 Karbala	68
 Karbala's	1
-Kareem	69
+Kareem	85
 Kareem's	18
 Karel	80
 Karel's	23
@@ -76359,13 +76407,14 @@ kayakers	73
 kayaking	91
 kayaks	81
 Kaycee	33
+Kayden	75
 Kaye	83
 Kaye's	51
 Kayes	44
 Kayla	67
 Kayla's	31
 Kayle	15
-Kaylee	48
+Kaylee	80
 Kaylee's	15
 Kayley	31
 Kayley's	1
@@ -76529,7 +76578,7 @@ Keillor	55
 Keillor's	42
 Keir	64
 Keir's	21
-Keisha	55
+Keisha	80
 Keisha's	18
 keister	10
 Keister's	1
@@ -76595,7 +76644,7 @@ kendo's	1
 Kendos	1
 Kendra	71
 Kendra's	37
-Kendrick	77
+Kendrick	85
 Kendrick's	37
 Kendricks	58
 Kenilworth	73
@@ -76898,6 +76947,7 @@ Kherson	57
 Kherson's	1
 Khiva	54
 Khiva's	1
+Khloe	80
 Khmer	92
 Khmer's	1
 Khoisan	61
@@ -76920,6 +76970,7 @@ Kiang's	1
 kiangs	21
 Kiangsi	23
 kiangsu	1
+Kiara	80
 kibble	39
 kibble's	1
 kibbled	18
@@ -78059,6 +78110,7 @@ koto's	1
 Kotor	66
 kotorska	21
 koumiss	23
+Kourtney	80
 Koussevitzky	55
 Kovacs	66
 Kovacs's	1
@@ -78386,12 +78438,13 @@ Kwik	62
 kyat	56
 Kyd	51
 Kyd's	33
+Kyla	80
 Kyla's	27
 Kyle	100
 kyle	37
 Kyle's	62
 kyles	27
-Kylie	80
+Kylie	85
 Kylie's	41
 Kylix's	1
 Kyoto	96
@@ -78409,6 +78462,7 @@ Kyushu's	21
 L'Amour	71
 L's	85
 LA	112
+la	100
 La's	52
 la's	18
 laager	59
@@ -78764,7 +78818,7 @@ Lakewood's	23
 lakh	84
 Lakh's	1
 lakhs	82
-Lakisha	10
+Lakisha	70
 Lakota	79
 laksa	57
 Lakshmi	81
@@ -79525,7 +79579,7 @@ Latium	65
 Latium's	1
 Latour	64
 Latour's	30
-Latoya	27
+Latoya	80
 latria	49
 latrine	67
 latrines	71
@@ -79815,6 +79869,7 @@ layers	119
 layette	25
 layettes	15
 laying	112
+Layla	85
 layman	82
 layman's	63
 laymen	85
@@ -80119,6 +80174,7 @@ Lebesgue's	34
 lebkuchen	21
 Leblanc	64
 Leblanc's	30
+LeBron	90
 Lebrun	57
 Lebrun's	15
 Lecce	70
@@ -80427,6 +80483,7 @@ Leighton	81
 Leighton's	38
 Leila	72
 Leila's	32
+Leilani	80
 Leinster	94
 Leipzig	97
 Leipzig's	39
@@ -80969,7 +81026,7 @@ liaising	62
 liaison	104
 liaison's	1
 liaisons	80
-Liam	0
+Liam	90
 Liam's	53
 Lian	67
 Lian's	27
@@ -82949,6 +83006,7 @@ lorries	41
 lorry	43
 Lory	54
 Los	131
+los	95
 losable	10
 lose	126
 Losel	10
@@ -84940,6 +84998,7 @@ maligning	46
 malignity	38
 malignly	1
 maligns	21
+Malik	85
 malik	58
 malik's	18
 Maliki	66
@@ -85073,6 +85132,7 @@ mamelukes	10
 Mamet	61
 Mamet's	53
 mameys	1
+mami	85
 Mamie	64
 Mamie's	18
 mamillary	-33
@@ -86669,7 +86729,7 @@ mate's	60
 mated	91
 Mateless	1
 matelotage	10
-Mateo	84
+Mateo	85
 Mateo's	30
 mater	104
 mater's	44
@@ -89097,6 +89157,7 @@ mezzo's	10
 mezzos	34
 mezzotint	63
 MF	85
+mf	-80
 MFA	93
 MFD	62
 mfg	36
@@ -89117,6 +89178,7 @@ MHO	30
 mhos	10
 MHS	76
 MHz	25
+mi	95
 MI's	34
 mi's	23
 Mia	85
@@ -89633,6 +89695,7 @@ miffs	1
 Miffy	38
 might	143
 might've	79
+mighta	80
 mightier	55
 mightiest	68
 mightily	66
@@ -91751,7 +91814,7 @@ moniker	105
 moniker's	1
 monikers	70
 monilia	1
-Monique	73
+Monique	85
 Monique's	30
 Monish	15
 monism	74
@@ -93054,6 +93117,7 @@ Mubarak	76
 Mubarak's	48
 much	158
 muchness	6
+mucho	90
 mucilage	64
 mucilages	15
 mucilaginous	44
@@ -93798,6 +93862,7 @@ Mussorgsky's	57
 mussy	1
 must	173
 must've	48
+musta	80
 mustache	83
 mustached	52
 mustaches	59
@@ -93908,6 +93973,7 @@ muumuu	37
 muumuus	10
 MUX	55
 MUX's	10
+muy	85
 Muzak	50
 muzak	42
 Muzak's	15
@@ -93943,6 +94009,7 @@ MWe	78
 MWh	63
 MX	88
 my	160
+Mya	80
 myall	21
 Myanmar	93
 Myanmar's	46
@@ -94254,7 +94321,7 @@ namma	28
 Namur	74
 nan	40
 Nan's	39
-Nana	82
+Nana	90
 Nana's	47
 Nanak	73
 Nanak's	40
@@ -94492,6 +94559,7 @@ Nashua's	18
 Nashville	107
 Nashville's	64
 nasi	68
+Nasir	75
 Nasmyth	52
 Nassau	97
 Nassau's	43
@@ -95469,6 +95537,7 @@ Nevada	109
 Nevada's	64
 Nevadan	30
 Nevadans	23
+Nevaeh	75
 never	152
 Neverland	65
 nevermore	37
@@ -95694,6 +95763,7 @@ nhl	80
 NHL	25
 NHS	104
 Ni's	18
+Nia	85
 niacin	73
 niacin's	15
 Niagara	98
@@ -96250,6 +96320,7 @@ nobodies	39
 nobody	106
 nobody's	62
 nobs	18
+noches	75
 nock	41
 Nock's	21
 nocked	10
@@ -99130,6 +99201,7 @@ Oman	88
 Oman's	48
 Omar	95
 Omar's	57
+Omari	70
 ombres	36
 ombudsman	77
 ombudsman's	46
@@ -99150,6 +99222,7 @@ omen	83
 omen's	10
 omens	74
 omer	41
+omfg	90
 omg	125
 omicron	46
 Omicron's	1
@@ -100316,6 +100389,7 @@ ouch	41
 Ouches	1
 Oudh	64
 ought	105
+oughta	90
 oughtn't	25
 Ouija	57
 Ouija's	1
@@ -102654,6 +102728,7 @@ paperwork	90
 paperwork's	1
 papery	63
 Papeterie	1
+papi	85
 papiamento	18
 Papiamento's	1
 papier	73
@@ -105255,6 +105330,7 @@ perniciously	18
 perniciousness	18
 Pernod	54
 Pernod's	1
+pero	85
 Peron	56
 Péron	41
 Peron's	37
@@ -109043,6 +109119,7 @@ Pooh's	44
 poohed	30
 poohing	23
 poohs	10
+Pookie	75
 pool	127
 pool's	57
 Poole	89
@@ -109178,6 +109255,7 @@ popunders	1
 popup	85
 popups	45
 popworld	10
+por	90
 porcelain	101
 porcelain's	1
 porcelains	61
@@ -113884,6 +113962,7 @@ quality's	21
 Quall	1
 qualm	37
 qualms	76
+Quan	75
 quandaries	44
 quandary	64
 Quandary's	1
@@ -114035,6 +114114,7 @@ quays	74
 quayside	68
 Quayside's	1
 quaysides	40
+que	95
 Que's	10
 quean	18
 Quean's	1
@@ -114742,6 +114822,7 @@ Radom's	1
 radon	80
 radon's	28
 rads	41
+Rae	85
 Rae's	56
 Raeburn	57
 Raeburn's	23
@@ -114838,6 +114919,7 @@ ragwort	53
 ragworts	15
 rah	63
 Rahal's	25
+Raheem	75
 rahs	15
 rai	65
 RAIA	54
@@ -115387,6 +115469,7 @@ rasers	1
 rases	1
 rash	94
 rash's	1
+Rasheed	75
 rasher	35
 Rasher's	1
 rashers	32
@@ -128424,6 +128507,8 @@ Shanghaiing	10
 shanghais	21
 Shango's	15
 Shangri	71
+Shanice	75
+Shaniqua	70
 shank	79
 shank's	15
 Shankar	85
@@ -129426,6 +129511,7 @@ Shott's	10
 SHOTTS	69
 should	152
 should've	60
+shoulda	95
 shoulder	121
 shoulder's	25
 shouldered	79
@@ -129728,6 +129814,7 @@ shyness	79
 shyster	41
 shyster's	1
 shysters	15
+si	90
 Siam	0
 Siam's	41
 siamang	52
@@ -131088,7 +131175,7 @@ skyjacking	30
 skyjacks	1
 Skylab	68
 Skylab's	23
-Skylar	51
+Skylar	80
 Skylar's	10
 skylark	53
 skylark's	21
@@ -141565,7 +141652,7 @@ tames	50
 tamest	31
 Tami	56
 Tami's	1
-Tamika	44
+Tamika	75
 Tamil	112
 Tamil's	15
 Tamils	77
@@ -141679,6 +141766,7 @@ tangy	63
 Tania	69
 Tania's	27
 Tanis	62
+Tanisha	70
 tanists	1
 Tanjore	64
 Tanjore's	1
@@ -142261,6 +142349,7 @@ TDD	63
 TDI	80
 TDK	63
 TDs	92
+te	85
 tea	121
 tea's	45
 teabag	37
@@ -143171,9 +143260,9 @@ terras	43
 terrazzo	65
 Terre's	1
 Terrel's	15
-Terrell	80
+Terrell	85
 Terrell's	46
-Terrence	77
+Terrence	85
 Terrence's	23
 terrene	18
 terrestrial	114
@@ -144018,6 +144107,7 @@ Thorvald's	10
 Thorvaldsen	48
 Thorvaldsen's	30
 those	159
+thot	-80
 Thoth	47
 thou	152
 though	153
@@ -144353,6 +144443,7 @@ ti's	18
 Ti's	15
 Tia	69
 Tia's	33
+Tiana	80
 tiara	82
 tiara's	15
 tiaras	60
@@ -145169,6 +145260,7 @@ toddling	28
 toddy	69
 Toddy	49
 Toddy's	18
+todo	85
 tody	25
 toe	104
 toe's	21
@@ -147046,6 +147138,7 @@ trayfuls	10
 trays	83
 TRC	73
 TRD	63
+Tre	80
 treacheries	31
 treacherous	94
 treacherously	66
@@ -147166,7 +147259,7 @@ trellising	37
 trelliswork	31
 Tremain	47
 Tremain's	10
-Tremaine	57
+Tremaine	75
 Tremaine's	23
 trematode	29
 trematodes	32
@@ -147263,10 +147356,11 @@ Trevino	58
 Trevino's	21
 Treviso	74
 Treviso's	10
+Trevon	75
 Trevor	98
 Trevor's	54
 trews	54
-Trey	80
+Trey	85
 trey	42
 Trey's	35
 trey's	1
@@ -148197,6 +148291,7 @@ TTL	82
 tTorrent	25
 TTV	59
 tty	-1
+tu	85
 Tuamotu	51
 Tuareg	70
 tuaregs	1
@@ -148640,6 +148735,7 @@ turnstile	78
 turnstile's	1
 turnstiles	80
 turnstone	34
+turnt	90
 turntable	91
 turntable's	31
 turntables	83
@@ -148965,6 +149061,7 @@ Twp	52
 TWX	49
 Twyla	49
 Twyla's	1
+Ty	90
 ty	90
 Ty's	33
 Tyburn	61
@@ -149120,7 +149217,9 @@ tyrants	78
 tyre	46
 Tyree	57
 Tyree's	23
+Tyrell	80
 tyres	48
+Tyrese	80
 tyrian	21
 tyro	37
 Tyro's	1
@@ -155559,6 +155658,7 @@ VLF	68
 Vlissingen	53
 Vlissingen's	1
 vlog	85
+vlogger	80
 vlogs	80
 VLSI	75
 Vltava	53
@@ -157599,6 +157699,7 @@ wellspring's	1
 wellsprings	40
 Wellsville	54
 Wellsville's	10
+welp	90
 Welsh	116
 welsh	48
 Welsh's	50
@@ -158540,6 +158641,7 @@ wifedom	1
 wifehood	27
 wifeless	21
 wifely	46
+wifey	85
 wifi	115
 WiFi	90
 wig	92
@@ -159981,6 +160083,7 @@ Wotton	64
 Wotton's	23
 would	171
 would've	79
+woulda	95
 wouldn't	111
 wouldst	85
 wound	117
@@ -161365,10 +161468,11 @@ zodiac	87
 zodiac's	1
 zodiacal	70
 zodiacs	43
-Zoe	86
+Zoe	90
 Zoe's	54
 zoetrope	55
 zoetrope's	10
+Zoey	80
 Zoffany's	15
 Zohar	70
 Zola	74

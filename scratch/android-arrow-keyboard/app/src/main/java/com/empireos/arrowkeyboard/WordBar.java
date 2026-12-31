@@ -62,7 +62,10 @@ final class WordBar {
     private Words.Found found = Words.NOTHING;
     private String[] shown = new String[3];
     private volatile int turn;
-    private boolean slow;
+    private boolean slow, waiting;
+    /** The word under his finger, from the moment it touches the row: a newer row must not slip another one in under it. */
+    private Word heldAt;
+    private String held;
     /** Words he kept though they are not on the list; null while the phone is locked. */
     private Map<String, String> mine = Collections.emptyMap();
 
@@ -72,6 +75,10 @@ final class WordBar {
     private String kept;
     /** The space behind a word he picked was not typed by him. */
     private boolean ownSpace;
+    /** Where and when that was: with the cursor somewhere else, or in another box, it no longer counts. */
+    private Place.Mark actedIn;
+    private long acted;
+    private int rests;
 
     WordBar(ArrowKeyboardService k, Context c, Prefs prefs) {
         this.k = k;
@@ -86,7 +93,15 @@ final class WordBar {
             t.setPadding(Ui.px(c, 6), 0, Ui.px(c, 6), 0);
             t.setBackground(Ui.round(c, 0, 8));
             t.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, TypedValue.COMPLEX_UNIT_SP);
-            t.setOnClickListener(v -> k.pick(n));
+            t.setOnTouchListener((v, e) -> {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { held = shown[n]; heldAt = at; }
+                return false;
+            });
+            t.setOnClickListener(v -> {
+                if (held == null) { held = shown[n]; heldAt = at; }          // a screen reader taps without touching
+                k.pick(held, heldAt);
+                held = null;
+            });
             if (i > 0) {
                 View line = new View(c);
                 line.setBackgroundColor(Ui.PRESSED);
@@ -109,21 +124,25 @@ final class WordBar {
     void clear() {
         turn++;
         later.removeCallbacks(look);
+        waiting = false;
         show(Word.NONE, Words.NOTHING);
     }
 
     /** Something was typed or the cursor moved. A slow app is asked once he pauses, not at every letter. */
     void soon() {
-        if (slow) later.removeCallbacks(look);
-        if (slow || !later.hasCallbacks(look)) later.postDelayed(look, slow ? 350 : 0);
+        if (waiting && !slow) return;
+        later.removeCallbacks(look);
+        later.postDelayed(look, slow ? 350 : 0);
+        waiting = true;
     }
 
     private void look() {
+        waiting = false;
         WordBar.Spot spot = k.spot();
         int now = ++turn;
         if (spot == null || words == null) {
             show(Word.NONE, Words.NOTHING);
-            if (spot != null) later.postDelayed(look, 400);     // the list is still being read
+            if (spot != null) { later.postDelayed(look, 400); waiting = slow = true; }     // the list is still being read
             return;
         }
         long asked = SystemClock.uptimeMillis();
@@ -173,19 +192,21 @@ final class WordBar {
     View[] slots() { return Arrays.copyOf(slot, 3); }
 
     /** A tap on one of the three. */
-    void pick(int i) {
-        String s = shown[i];
+    void pick(String s, Word w) {
         WordBar.Spot spot = k.spot();
         if (s == null || spot == null) return;
-        Word w = at;
         String before = spot.before(Word.LOOK), after = before == null ? null : spot.after(Word.LOOK);
         Word now = after == null ? Word.NONE : Word.at(before, after);
-        if (now.none() || !now.all().equals(w.all()) || !now.trail.equals(w.trail) || !now.back.equals(w.back)) { soon(); return; }      // he was already further on
+        if (now.none() || !now.all().equals(w.all()) || !now.trail.equals(w.trail) || !now.back.equals(w.back)) {
+            // The row was behind him, in a slow app: it still goes in when it fits what stands there now.
+            if (now.none() || words == null || !words.find(now.all(), mine).best.contains(s)) { soon(); return; }
+            w = now;
+        }
         if (s.equals(w.all())) learn(s);
         // Picked at the end of his text: the next word can follow at once.
         boolean space = w.trail.isEmpty() && after.length() == w.on.length();
         if (spot.swap(w.back + w.trail, s + w.trail + (space ? " " : ""), w.on.length())) {
-            touched();
+            acted();
             ownSpace = space;
             kept = null;
         }
@@ -196,7 +217,7 @@ final class WordBar {
     /** Space, or a sign, is about to go in. True: it is done, nothing left to type. */
     boolean type(String s, boolean correct) {
         WordBar.Spot spot = k.spot();
-        boolean own = ownSpace, space = s.equals(" ");
+        boolean own = ownSpace && k.still(actedIn), space = s.equals(" ");
         ownSpace = false;
         fixed = null;
         if (spot == null) return false;
@@ -218,6 +239,7 @@ final class WordBar {
         if (after == null || !Word.at(before, after).alone || !after.isEmpty() && Character.isLetterOrDigit(after.charAt(0))) return false;
         String old = w.back + w.trail, next = f.best.get(0) + w.trail + " ";
         if (!spot.swap(old, next, 0)) return false;
+        acted();
         fixed = next;
         was = old;
         return true;
@@ -226,14 +248,29 @@ final class WordBar {
     /** Backspace. True: it brought back the word Space had just changed. */
     boolean back() {
         String now = fixed, old = was;
+        boolean here = now != null && k.still(actedIn);
         touched();
         WordBar.Spot spot = k.spot();
-        if (now == null || spot == null) return false;
+        if (!here || spot == null) return false;
         String there = spot.before(1);
         if (there == null || there.isEmpty() || !Word.gap(there.charAt(0))) return false;
         if (!spot.swap(now.substring(0, now.length() - 1) + there, old, 0)) return false;
         kept = Word.at(old, "").all();
         return true;
+    }
+
+    private void acted() {
+        touched();
+        actedIn = k.mark();
+        acted = SystemClock.uptimeMillis();
+        rests = -1;
+    }
+
+    /** The app says where the cursor is: right after a word went in that is where it belongs, any other place later on is his doing. */
+    void moved(int cursor) {
+        if (fixed == null && !ownSpace) return;
+        if (rests < 0 || SystemClock.uptimeMillis() - acted < 400) rests = cursor;
+        else if (cursor != rests) touched();
     }
 
     /** Anything else went in or the cursor was moved. */
@@ -243,7 +280,7 @@ final class WordBar {
     }
 
     private void learn(String s) {
-        if (words == null || words.known(s) || k.forgets()) return;
+        if (words == null || words.known(s) && !words.fixes(s) || k.forgets()) return;
         prefs.learn(s);
         mine = prefs.words();
     }

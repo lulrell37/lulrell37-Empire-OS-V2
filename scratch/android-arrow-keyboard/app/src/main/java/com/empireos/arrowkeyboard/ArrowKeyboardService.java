@@ -104,9 +104,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         cursorKnown = info.initialSelStart >= 0;
         selStart = Math.min(info.initialSelStart, info.initialSelEnd);
         selEnd = Math.max(info.initialSelStart, info.initialSelEnd);
-        slide = null;
         // A web page or Compose screen says "the same box again" for every box on it; another kind of box is another box.
         place.started(restarting && info.inputType == lastType && info.fieldId == lastField, SystemClock.uptimeMillis());
+        if (slideAt != null && !place.still(slideAt)) { slide = null; slideKeys = false; }
         lastType = info.inputType;
         lastField = info.fieldId;
         if (!restarting && kept != null) kept.started(SystemClock.elapsedRealtime());
@@ -162,6 +162,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         cursorKnown = start >= 0;
         selStart = Math.min(start, end);
         selEnd = Math.max(start, end);
+        if (wordBar != null && box == null) wordBar.moved(start);
         if (tool == Tool.TRANSLATE && translate != null) translate.moved();
         updateCaps();
     }
@@ -310,7 +311,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** Opens (or with a null box closes) the text box inside the keyboard; `row` is what its line shows. */
     void box(Box b, View row) {
         box = b;
-        if (b != null) b.moved = () -> { if (box == b) updateCaps(); };
+        if (b != null) b.moved = () -> { if (box == b) { wordBar.moved(b.getSelectionStart()); updateCaps(); } };
         boxEnter = null;
         board.setPanel(null);
         board.setBox(row);
@@ -381,7 +382,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** Something goes into his text box now. */
     private void typed() {
         place.typed(SystemClock.uptimeMillis());
-        if (wordBar != null) wordBar.touched();
+        if (wordBar != null && box == null) wordBar.touched();          // a translation going in is not him typing on
         if (tool == null) kept = null;              // he went on without it: a next message is not what the AI had open
     }
 
@@ -625,7 +626,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (!again) past = translate != null && translate.idle();
         boolean box = this.box != null && !past;
         if (code == Key.DELETE && !again && !past && wordBar.back()) { updateCaps(); return; }
-        if (code != Key.SHIFT && code != Key.DELETE) wordBar.touched();
+        if (code != Key.SHIFT && code != Key.DELETE && code != Key.SYMBOLS && code != Key.SYMBOLS2 && code != Key.LETTERS) wordBar.touched();     // "hello " !#1 "!"
         switch (code) {
             case Key.LEFT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_LEFT); else arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
             case Key.UP: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_UP); else arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
@@ -775,7 +776,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     /** A tap on a word goes behind what he wrote by hand before it, as every key does. */
-    void pick(int i) { behindWords(() -> { wordBar.pick(i); updateCaps(); }, false, false); }
+    void pick(String word, Word at) { behindWords(() -> { wordBar.pick(word, at); updateCaps(); }, false, false); }
 
     void forgot() { wordBar.fresh(); }
 
@@ -813,20 +814,25 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     private Slide slide;
     private Place.Mark slideAt;
     private boolean slideKeys;
+    /** The keyboard's own box it goes along in; null = his text box. Settled when it starts: a translation can land meanwhile. */
+    private Box slideBox;
 
     @Override public void onSlide(boolean on) {
         slide = null;
+        slideBox = null;
+        slideAt = null;
         slideKeys = false;
         if (!on) { updateCaps(); return; }
         wordBar.touched();
         if (words.busy() || frozen()) return;               // a word he wrote is still on its way in: the cursor is not his yet
         slideAt = place.mark();
-        if (box != null && !(translate != null && translate.idle())) { slide = box.slide(); return; }
+        if (box != null && !(translate != null && translate.idle())) { slideBox = box; slide = box.slide(); return; }
         InputConnection ic = getCurrentInputConnection();
         EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null) return;
         slideKeys = !cursorKnown || !Field.isText(info) || Field.web(info.inputType);
         if (!slideKeys) slide = around(ic);
+        if (slide == null && !frozen()) slideKeys = true;           // the app's numbers don't add up: arrow presses then
     }
 
     /** His text around the cursor. Asked in one go where Android can: letters still on their way in can't shift it. */
@@ -846,7 +852,13 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             after = s.substring(b);
             if (t.getOffset() >= 0) from = t.getOffset() + a;
         } else {
-            CharSequence b = near(ic, true, 2000), a = near(ic, false, 2000), c = selStart == selEnd ? "" : ic.getSelectedText(0);
+            CharSequence b = near(ic, true, 2000), a = near(ic, false, 2000), c = "";
+            if (b == null || a == null) return null;
+            if (selStart != selEnd) {
+                long asked = SystemClock.uptimeMillis();
+                c = ic.getSelectedText(0);
+                answered(asked);
+            }
             if (b == null || a == null || c == null) return null;
             before = b.toString();
             chosen = c.toString();
@@ -856,16 +868,26 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     @Override public void onSlide(int letters) {
-        if (slide == null && !slideKeys || !place.still(slideAt)) return;
+        if (slide == null && !slideKeys || slideAt == null || !place.still(slideAt)) return;
         place.typed(SystemClock.uptimeMillis());            // an app that starts its box anew right after this only answers it
         if (slideKeys) {
-            for (int i = 0; i < Math.min(20, Math.abs(letters)) && !frozen(); i++) arrow(letters < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT, letters < 0);
+            for (int i = 0; i < Math.min(20, Math.abs(letters)) && !frozen(); i++) if (!atEdge(letters < 0)) arrow(letters < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT, letters < 0);
             return;
         }
         int to = slide.step(letters);
         InputConnection ic = getCurrentInputConnection();
-        if (box != null && !(translate != null && translate.idle())) box.setSelection(Math.max(0, Math.min(box.length(), to)));
+        if (slideBox != null) { if (slideBox == box) box.setSelection(Math.max(0, Math.min(box.length(), to))); }
         else if (ic != null) ic.setSelection(to, to);
+    }
+
+    /** Nothing left on that side of a web box: another press could jump to the next box of the page or the app around it. */
+    private boolean atEdge(boolean left) {
+        EditorInfo info = getCurrentInputEditorInfo();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || !cursorKnown || info == null || !Field.web(info.inputType) || selStart != selEnd) return false;
+        CharSequence a = near(ic, true, 1000), b = near(ic, false, 1000);
+        if (a == null || b == null) return false;
+        return (left != Field.rightToLeft(a, b) ? a : b).length() == 0;
     }
 
     private static int enterIcon(EditorInfo info) {

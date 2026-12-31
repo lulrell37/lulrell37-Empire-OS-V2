@@ -34,9 +34,12 @@ final class KeyboardView extends View {
     /** How far a bubble may reach over the top of the keys. */
     private static final int ABOVE_DP = 32;
     private static final long REPEAT_START_MS = 400, REPEAT_MS = 50;
-    /** On the space bar: held this long, a small move already takes the cursor along; a quick tap may drift further than that. */
+    /**
+     * On the space bar: once it has been held (the arrows show) a small move already takes the cursor along. Before that it has to be
+     * a clear one: a thumb drifts while it taps, and a lost space is worse than a slide that starts a moment later.
+     */
     private static final long HELD_MS = 180;
-    private static final int HELD_MOVE_DP = 7, QUICK_MOVE_DP = 24;
+    private static final int READY_MOVE_DP = 7, HELD_MOVE_DP = 16, QUICK_MOVE_DP = 24;
 
     /** One finger on the keyboard. */
     private static final class Touch {
@@ -173,14 +176,14 @@ final class KeyboardView extends View {
             case MotionEvent.ACTION_MOVE:
                 for (int p = 0; p < e.getPointerCount(); p++) {
                     Touch t = touches.get(e.getPointerId(p));
-                    if (t != null) move(t, e.getX(p), e.getY(p), e.getEventTime());
+                    if (t != null) move(t, e.getX(p), e.getY(p), e.getEventTime(), false);
                 }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 Touch t = touches.get(e.getPointerId(i));
                 if (t != null) {
-                    move(t, e.getX(i), e.getY(i), e.getEventTime());
+                    move(t, e.getX(i), e.getY(i), e.getEventTime(), true);
                     touches.remove(e.getPointerId(i));
                     release(t, e.getEventTime());
                 }
@@ -238,14 +241,14 @@ final class KeyboardView extends View {
                 0.5f);          // with a loudness it plays by this keyboard's own switch, not the phone's "touch sounds" one
     }
 
-    private void move(Touch t, float x, float y, long when) {
+    private void move(Touch t, float x, float y, long when, boolean up) {
         t.x = x;
         t.y = y;
         if (t == sliding) { slide(t, x, when); return; }
         if (t.space && !t.done) {
             float dx = Math.abs(x - t.downX), dy = Math.abs(y - t.downY);
-            if (dx > dy) {
-                if (dx > (when - t.downAt >= HELD_MS ? HELD_MOVE_DP : QUICK_MOVE_DP) * dp) startSlide(t, x, when);
+            if (dx > dy || t == ready) {                // the arrows show: from here on it is the cursor, also when he goes up a bit
+                if (!up && dx > (t == ready ? READY_MOVE_DP : when - t.downAt >= HELD_MS ? HELD_MOVE_DP : QUICK_MOVE_DP) * dp) startSlide(t, x, when);
                 return;                             // sideways it never turns into the key beside it
             }
         }
