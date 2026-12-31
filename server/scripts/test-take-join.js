@@ -12,14 +12,23 @@ assert.strictEqual(P('one after the other').mode, 'after');
 assert.strictEqual(P('one shot, cut').cut, true);
 assert.strictEqual(P('fill the frame').fill, true);
 let p = P('top from 1, bottom from 2');
-assert.deepStrictEqual([p.mode, p.parts.length, p.parts[0].area, p.parts[0].take, p.parts[0].pct, p.parts[0].free], ['area', 1, 'bottom', 1, 0.5, true]);
-assert.deepStrictEqual(P('top 60% from 1 and bottom from 2').parts.map((x) => [x.pct.toFixed(1), x.free]), [['0.4', false]], 'the line he gave for one side is the line for the other');
+assert.deepStrictEqual([p.mode, p.parts.length, p.parts[0].area, p.parts[0].take, p.parts[0].lo, p.parts[0].free], ['area', 1, 'bottom', 1, 0.5, true]);
+assert.deepStrictEqual(P('top 60% from 1 and bottom from 2').parts.map((x) => [x.lo.toFixed(1), x.free]), [['0.6', false]], 'the line he gave for one side is the line for the other');
 assert.deepStrictEqual(P('left from 1, middle from 2, right from 3', 3).parts.map((x) => [x.area, x.flat]), [['middle', false], ['right', false]]);
 assert.deepStrictEqual(P('top from 1, middle from 2, bottom from 3', 3).parts.map((x) => [x.area, x.flat]), [['middle', true], ['bottom', true]], 'the middle of top and bottom is a row');
 assert.deepStrictEqual(P('box 10 55 80 40 from 2 at 1.5s').parts[0].box, [0.1, 0.55, 0.8, 0.4]);
 assert.strictEqual(P('right from take 2 at 3s, sound from 1').parts[0].at, 3);
 assert.strictEqual(P('right from take 2, sound from 2').sound, 1);
-for (const same of ['take 1 on the left, take 2 on the right', 'left side from the first, right side from the second one', '1 on the left and 2 on the right', 'side by side']) assert.deepStrictEqual(P(same).parts.map((x) => [x.area, x.take]), [['right', 1]], same);
+const share = (s, n) => P(s, n).parts.map((x) => [x.take + 1, +x.lo.toFixed(2), +x.hi.toFixed(2)]);
+assert.deepStrictEqual(share('top from 1, middle from 2, bottom from 3', 3), [[2, 0.33, 0.67], [3, 0.67, 1]], 'three parts: a third each');
+assert.deepStrictEqual(share('top 30% from 1, middle from 2, bottom from 3', 3), [[2, 0.3, 0.65], [3, 0.65, 1]], 'one size given: the others share the rest, nobody is covered');
+assert.deepStrictEqual(share('bottom from 3, top from 2, middle from 1', 3).sort(), [[2, 0, 0.33], [3, 0.67, 1]]);
+assert.deepStrictEqual(share('left from 2, right from 3', 3), [[2, 0, 0.33], [3, 0.67, 1]], 'take 1 shows between them');
+for (const quiet of ['no sound', 'silent', 'mute', 'sound none']) assert.strictEqual(P(quiet).sound, 'none', quiet);
+assert.strictEqual(P('mute 2').sound, 0);
+for (const s of ['picture in picture, 2 in the corner', 'background from 1, phone from 2', 'hand from 2, screen from 1', 'reverse order', 'second one first', 'start with the second', 'top from 1 at 3s, bottom from 2', 'loud sound please']) assert.throws(() => P(s), /join:/, `an order that can't be followed is never let slip: ${s}`);
+assert.throws(() => P('top 60% from 1, middle 50% from 2, bottom from 3', 3), /110%/);
+for (const same of ['split screen','take 1 on the left, take 2 on the right', 'left side from the first, right side from the second one', '1 on the left and 2 on the right', 'side by side']) assert.deepStrictEqual(P(same).parts.map((x) => [x.area, x.take]), [['right', 1]], same);
 assert.strictEqual(P('right from clip 2, no idea what this is').extra, 'no idea what this is');
 assert.strictEqual(P('make it feel like one long night').extra, 'make it feel like one long night', 'a wish is a note, not an error');
 for (const [s, n, why] of [['top from 3', 2, /no take 3/], ['the pen over the arrows', 2, /which take/], ['top from 1', 2, /other take too/], ['left from 2', 3, /nothing is taken from take 3/], ['top from 1, top from 2', 2, /can't come from two/], ['2, 1', 2, /order of their links/], ['2 then 1', 2, /order of their links/], ['take 2 first', 2, /order of their links/], ['left from 1, right from 2, cut', 2, /one after the other/], ['box 50 50 80 80 from 2', 2, /inside the frame/]]) assert.throws(() => P(s, n), why, s);
@@ -85,12 +94,21 @@ for (const [s, n, why] of [['top from 3', 2, /no take 3/], ['the pen over the ar
     const short = await F.film(f('short.mp4'), r, { secs: 0.4, fps: 60 });
     const three = await J.join([A, short, W], P(''), f('three.mp4'));
     assert.strictEqual(F.all(three.file, 36, 64).length, Math.round(three.dur * 30));
-    assert.ok(three.notes.some((n) => /take 3 is a different shape/.test(n)) && three.spans.length === 3, 'said, not hidden');
+    assert.ok(three.notes.some((n) => /take 3 is a different shape.*only the middle 32% of its width/.test(n)) && three.spans.length === 3, 'said, not hidden');
     // Three in one picture, the last one coming in later.
     const tri = await J.join([A, B, C], P('left from 1, middle from 2, right from 3 at 0.5s, sound none', 3), f('tri.mp4'));
     assert.strictEqual(F.all(tri.file, 36, 64).length, Math.round(tri.dur * 30));
     assert.ok(F.loud(tri.file, 440, 0.3, 1) < 0.001, 'sound none is silent');
 
+    // Three rows: each person really is in their own third, however the sizes were given.
+    const who = (y, rgb) => () => ({ x: 150, y, w: 60, h: 90, rgb });
+    const R1 = await F.film(f('r1.mp4'), r, { secs: 1, who: who(50, [230, 30, 30]) }), R2 = await F.film(f('r2.mp4'), r, { secs: 1, who: who(270, [40, 220, 60]) }), R3 = await F.film(f('r3.mp4'), r, { secs: 1, who: who(500, [30, 60, 230]) });
+    const count = (file, t) => { const px = F.grab(file, 0.5, 360, 640); let n = 0; for (let k = 0; k < px.length; k += 3) if (t(px[k], px[k + 1], px[k + 2])) n++; return n; };
+    for (const how of ['top from 1, middle from 2, bottom from 3', 'top 30% from 1, middle from 2, bottom from 3', 'bottom from 3, middle from 2, top from 1']) {
+      const t3 = await J.join([R1, R2, R3], P(how, 3), f('t3.mp4'));
+      const seen = [count(t3.file, (R, G, B_) => R > 190 && G < 80 && B_ < 80), count(t3.file, (R, G, B_) => G > 180 && R < 90 && B_ < 110), count(t3.file, (R, G, B_) => B_ > 190 && R < 80 && G < 110)];
+      assert.ok(seen.every((n) => n > 4300), `${how}: all three whole: ${seen}`);
+    }
     // Talking right up to the cut is never trimmed; and a mistake names the take.
     await assert.rejects(J.join([A, f('c2.mp4')], P(''), f('x.mp4')), /take 2/);
     fs.writeFileSync(f('not.mp4'), 'this is not a video');

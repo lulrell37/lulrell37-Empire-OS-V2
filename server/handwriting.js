@@ -52,21 +52,30 @@ function penText(raw, style = 'script') {
 // with what is missing, so the persona that wrote it can put it right.
 function parseWrite(arg) {
   let s = ` ${String(arg || '').trim()} `;
+  // 'single quotes' count too, apostrophes don't; 1m30s and 1.5 minutes are seconds.
+  const kept = [];
+  s = s.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${kept.push(q) - 1}\u0001`)
+    .replace(/(^|[\s,:=])['‘]((?:[^'‘’]|['’](?=\p{L}))+)['’](?=[\s,.;]|$)/gu, (_, a, q) => `${a}\u0001${kept.push(`"${q}"`) - 1}\u0001`)
+    .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
+    .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|when (?:he|I|you) says?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
   const m = s.match(QUOTED);
   if (!m) throw new Error('write: needs the words in quotation marks, e.g. write: "Built from scratch" at 2s');
   s = s.replace(m[0], ' ');
   s = s.replace(/\b(at|from|over|until|for|colou?r|ink|position|size|style|pen)\s*[=:]\s*/gi, ' $1 ');
-  const o = { text: '', at: null, cue, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
+  const o = { text: '', at: null, cue, last: null, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
   const take = (re, fn) => { s = s.replace(re, (...a) => { fn(...a); return ' '; }); };
   take(/\b(?:in )?(print|script|cursive)(?: (?:letters|style|writing))?\b/i, (_, v) => { o.style = v.toLowerCase() === 'print' ? 'print' : 'script'; });
-  take(/\b(?:(?:no|without)(?: a| the)? pen|pen (?:no|off|false|none))\b/i, () => { o.pen = false; });
+  take(/\b(?:(?:no|without|hide|hiding|(?:don['’]?t|do not|not|never) (?:show|showing|with|draw))(?: a| the| any)? pen|pen (?:no|off|false|none|hidden|not (?:shown|showing)))\b/i, () => { o.pen = false; });
   take(/\b(?:with |and )?(?:a |the )?pen(?: (?:yes|on|true|showing|visible))?\b/i, () => { o.pen = true; });
-  take(/#([0-9a-f]{6})\b/i, (_, h) => { o.color = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); });
+  take(/#([0-9a-f]{6})\b/i, (_, h) => { o.color = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); o.exact = true; });
   take(new RegExp(`\\b(?:in )?(${Object.keys(COLORS).join('|')})(?: ink)?\\b`, 'i'), (_, c) => { if (!o.color) o.color = COLORS[c.toLowerCase()]; });
   take(new RegExp(`\\b(${Object.keys(SIZES).join('|')})\\b`, 'i'), (_, v) => { o.size = SIZES[v.toLowerCase()]; });
   take(/\b(\d{1,3}(?:\.\d+)?)%\s*[, ]\s*(\d{1,3}(?:\.\d+)?)%/, (_, x, y) => { o.x = Math.min(100, Number(x)) / 100; o.y = Math.min(100, Number(y)) / 100; });
+  take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?last\\s+${SECS}`, 'i'), (_, v) => { o.last = secs(v); });
+  take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
+  take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
   take(new RegExp(`\\b(?:until|till|to)\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
   take(new RegExp(`\\b(?:over|taking|written in|write time)\\s+${SECS}`, 'i'), (_, v) => { o.over = secs(v); });
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
@@ -74,7 +83,7 @@ function parseWrite(arg) {
   take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
   if (o.at == null && !o.cue) take(new RegExp(`(?:^|[\\s,])${SECS}`, 'i'), (_, v) => { o.at = secs(v); }); // a bare "2s"
   o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
-  const t = penText(m[1].replace(/\\n/g, '\n').replace(/\s\/\s/g, '\n'), o.style);
+  const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);
   if (o.over !== null && !(o.over > 0)) throw new Error('write: "over" needs a time longer than 0 seconds');
@@ -177,7 +186,7 @@ function wrap(text, style, size, room) {
 // point (0..1 of the writing), its box, and how thick the pen is.
 function layout(spec, room = 900) {
   const { lines, scale } = wrap(spec.text, spec.style, spec.size, room);
-  const pen = Math.max(6.5, (spec.style === 'print' ? 42 : 38) * scale), gap = (spec.style === 'print' ? 850 : 900) * scale;
+  const pen = Math.max(6.5, (spec.style === 'print' ? 42 : 38) * scale), gap = (spec.style === 'print' ? 1000 : 900) * scale;
   const step = Math.min(2.5, Math.max(0.7, pen / 9)); // close enough that a thin line has no beads
   const strokes = [];
   lines.forEach((t, n) => {
@@ -243,6 +252,7 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
       const i = want.length ? said.findIndex((_, k) => want.every((w, j) => said[k + j] === w)) : -1;
       if (i >= 0) start = words[i].start; else notes.push(`he never says "${spec.cue}" in the cut, so ${name} is written ${start == null ? 'near the start' : `at ${start}s`}`);
     }
+    if (start == null && spec.last != null) start = Math.max(0, dur - (spec.last || (spec.over || paceFor(spec.text)) + 1)); // the last few seconds
     if (start == null) start = Math.min(0.5 + 0.2 * n, dur * 0.1);
     let over = spec.over || paceFor(spec.text);
     const need = Math.min(Math.max(0.6, over * 0.5), dur * 0.6) + Math.min(0.5, dur * 0.15); // it is written faster before it is moved
@@ -285,13 +295,15 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
 const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 // Ink that can be read on what is behind it: his colour if he named one (with a firmer
 // edge when it is close to the background), else white on dark and near-black on light.
-function inkFor(color, behind) {
+function inkFor(color, behind, exact = false) {
   const b = behind == null ? 90 : behind.mean, busy = behind ? behind.spread > 50 : false; // light and dark both behind it: the edge has to carry it
   let ink = color || (b > 150 ? COLORS.black : COLORS.white);
-  // A real colour that is too close to what is behind it goes deeper on light, brighter on dark: still
-  // his colour, and it reads without a heavy outline. White, grey and black stay what they are.
-  if (color && !busy && Math.max(...color) - Math.min(...color) > 45 && Math.abs(lum(color) - b) < 95) {
-    for (let k = 0; k < 1; k += 0.04) { const t = color.map((c) => (b > 128 ? c * (1 - k * 0.55) : c + (255 - c) * k * 0.75)), m = lum(t), sat = b > 128 ? 1 + k * 1.2 : 1; ink = t.map((c) => Math.min(255, Math.max(0, m + (c - m) * sat))); if (Math.abs(lum(ink) - b) >= 95) break; }
+  // A named colour that is close to what is behind it goes a shade deeper on light, or as bright as that
+  // colour gets on dark. It is never mixed with white: red stays red, and the edge does the rest. An exact
+  // #colour, white, grey and black stay just what they are.
+  if (color && !exact && !busy && Math.max(...color) - Math.min(...color) > 45 && Math.abs(lum(color) - b) < 95) {
+    if (b > 150) for (let k = 0; k < 1; k += 0.04) { const t = color.map((c) => c * (1 - k * 0.55)), m = lum(t), sat = 1 + k * 1.2; ink = t.map((c) => Math.min(255, Math.max(0, m + (c - m) * sat))); if (Math.abs(lum(ink) - b) >= 95) break; }
+    else ink = color.map((c) => Math.min(255, c * 255 / Math.max(...color)));
   }
   const gap = Math.abs(lum(ink) - b);
   const edge = (busy ? lum(ink) > 110 : lum(ink) > b) ? [0, 0, 0] : [255, 255, 255];
@@ -317,7 +329,7 @@ function penPixel(u, v) {
 // it stays small however long the text is.
 async function draw(item, file, { behind = null, signal = null } = {}) {
   const { lay, spec } = item;
-  const { ink, edge, soft, hard } = inkFor(spec.color, behind);
+  const { ink, edge, soft, hard } = inkFor(spec.color, behind, spec.exact);
   const pad = Math.ceil(lay.pen * 2.2 + 20);
   const dx = item.x - lay.box.x0, dy = item.y - lay.box.y0; // layout -> frame
   let x0 = item.x - pad, y0 = item.y - pad, x1 = item.x + item.w + pad, y1 = item.y + item.h + pad;

@@ -28,10 +28,9 @@ function parseJoin(arg, count) {
   const o = { mode: 'after', parts: [], sound: 'all', cut: false, fill: false, raw: String(arg || '').trim(), extra: '' };
   const take = (n) => { const k = Number(n); if (!(k >= 1 && k <= count)) throw new Error(`join: there is no take ${n}; ${count} link${count === 1 ? ' was' : 's were'} given (they are numbered in the order of the links)`); return k - 1; };
   const extra = [];
-  const pct = {};
   // "side by side", "take 1 on the left", "from the second": the same thing in other words.
   const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
-  const said = o.raw.replace(/\bside by side\b/i, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
+  const said = o.raw.replace(/\b(?:side by side|split screen)\b/i, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
     .replace(new RegExp(`\\b(?:from|with) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, w) => `from ${nth[w.toLowerCase()]}`)
     .replace(new RegExp(`(^|[,;\\n]|\\band\\b)\\s*(?:the )?(?:take |clip |video |link |#)?(\\d+) (?:is |goes |sits )?(?:on|at|in) (?:the )?(${AREA})(?: half| side| part)?(?=\\s*(?:$|[,;\\n]|and\\b))`, 'gi'), (_, a, n, w) => `${a} ${w} from ${n}`);
   for (const c of said.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter(Boolean)) {
@@ -39,12 +38,13 @@ function parseJoin(arg, count) {
     if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: half| part| side| third)?\\s*(?:(\\d{1,2})\\s*%)?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
       const area = m[1].toLowerCase().replace(/^cent(er|re)$/, 'middle');
       o.parts.push({ area, pct: m[2] ? Math.min(90, Math.max(5, Number(m[2]))) / 100 : null, take: take(m[3]), at: m[4] ? Number(m[4]) : 0 });
-      if (m[2]) pct[area] = Number(m[2]) / 100;
     } else if ((m = c.match(/^box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
     } else if ((m = c.match(/^(?:sound|audio)\s*(?:from|=|:|is)?\s*(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
+    else if (/^(?:silent|silence|mute(?:d| it| all| both)?|no (?:sound|audio)|without (?:sound|audio))$/i.test(c)) o.sound = 'none';
+    else if ((m = c.match(/^mute (?:take |clip |video |link |#)?(\d+)$/i)) && count === 2) o.sound = 1 - take(m[1]);
     else if (/^(?:one after (?:the other|another)|in order|back to back|end to end|in sequence|one (?:continuous |single )?shot|a single shot|as one(?: shot)?)$/i.test(c)) o.after = true;
     else if (/^(?:cut|tighten|cut (?:the )?dead air|cut (?:the )?(?:pauses|retakes))$/i.test(c)) o.cut = true;
     else if (/^fill(?: the)?(?: frame| screen)?$/i.test(c)) o.fill = true;
@@ -54,28 +54,52 @@ function parseJoin(arg, count) {
   if (!o.parts.length && extra.some((c) => new RegExp(`\\b(?:${AREA}|box|over(?:lay)?|on top|behind|side by side)\\b`, 'i').test(c))) throw new Error('join: say which take each part of the picture comes from, e.g. join: top from 1, bottom from 2  (or left / right / middle, or box left% top% width% height% from 2). For one after the other, just join');
   // An order said in words is not followed quietly the other way round.
   if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw new Error('join: the takes play in the order of their links; put the links in the order you want and write just join');
+  // Anything else that sounds like an order (where, whose sound, which first) is never let slip into the notes.
+  const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|picture in picture|side|sound|audio|silent|mute|from)\b/i.test(c));
+  if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; from 2 at 3s), with sound from 1, or sound none`);
   o.extra = extra.join(', ');
   if (o.parts.length) {
     if (o.after) throw new Error('join: either one after the other, or parts of one picture, not both');
     if (o.cut) throw new Error('join: "cut" only works for takes that play one after the other');
     o.mode = 'area';
-    // Take 1's own part only says where the line is; it is the picture underneath.
-    const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-    const base = o.parts.find((p) => p.take === 0);
-    o.parts = o.parts.filter((p) => p.take !== 0);
+    const base = o.parts.find((p) => p.take === 0); // take 1's own part only says how the frame is shared; it is the picture underneath
+    if (base && base.at) throw new Error('join: take 1 is the picture underneath and starts at 0; give the later start to the other take');
+    share(o.parts);
+    o.parts = o.parts.filter((p) => p.take !== 0).sort((x, y) => (y.name === 'mid') - (x.name === 'mid')); // a middle goes in first, so its neighbours meet it
     if (!o.parts.length) throw new Error('join: say what comes from the other take too, e.g. join: top from 1, bottom from 2');
-    if (base && base.area !== 'box' && o.parts.some((p) => p.area === base.area)) throw new Error(`join: the ${base.area} can't come from two takes`);
-    for (const p of o.parts) if (p.area !== 'box' && p.pct == null) {
-      p.free = pct[opp[p.area]] == null; // no line given: the best seam near the middle is found
-      p.pct = pct[opp[p.area]] != null ? 1 - pct[opp[p.area]] : 1 / (o.parts.length + 1 > 2 ? 3 : 2);
-    }
-    // "middle" lies between top and bottom, or between left and right: whichever the others are.
-    const rows = [...o.parts, ...(base ? [base] : [])].some((p) => /top|bottom/.test(p.area));
-    for (const p of o.parts) p.flat = p.area === 'middle' ? rows : /top|bottom/.test(p.area);
     const missing = Array.from({ length: count }, (_, i) => i).filter((i) => i && !o.parts.some((p) => p.take === i));
     if (missing.length) throw new Error(`join: nothing is taken from take ${missing.map((i) => i + 1).join(' or ')}; say which part it gives`);
   }
   return o;
+}
+
+// How the parts share the frame. Rows are top / middle / bottom, columns left / middle / right (a middle
+// goes with whichever the others are). Each part gets lo..hi along its way, the room its line may move to
+// find a clean place, and whether a neighbour that is laid over it needs it to run on underneath.
+function share(parts) {
+  const rows = parts.some((p) => /top|bottom/.test(p.area)) && !parts.some((p) => /left|right/.test(p.area));
+  for (const p of parts) { p.flat = p.area === 'middle' ? rows : /top|bottom/.test(p.area); p.name = p.area === 'box' ? 'box' : { top: 'start', left: 'start', middle: 'mid', bottom: 'end', right: 'end' }[p.area]; }
+  for (const flat of [true, false]) {
+    const g = parts.filter((p) => p.name !== 'box' && p.flat === flat);
+    if (!g.length) continue;
+    for (const n of ['start', 'mid', 'end']) if (g.filter((p) => p.name === n).length > 1) throw new Error(`join: the ${g.find((p) => p.name === n).area} can't come from two takes`);
+    const of = (n) => g.find((p) => p.name === n), size = (n) => (of(n) || {}).pct || null, both = of('start') && of('end');
+    let a = size('start'), m = size('mid'), c = size('end');
+    const given = { a, m, c }, sum = (a || 0) + (m || 0) + (c || 0);
+    if (sum > 1.001) throw new Error(`join: those parts add up to ${Math.round(sum * 100)}% of the picture`);
+    if (of('mid') || (both && !g.some((p) => p.take === 0))) { // three across, a named middle or take 1 showing between
+      const open = [a, m, c].filter((v) => !v).length, each = open ? (1 - sum) / open : 0;
+      if (open && each < 0.05) throw new Error('join: the sizes given leave no room for the other part');
+      a = a || each; c = c || each; m = 1 - a - c;
+    } else { a = a || (c ? 1 - c : 0.5); c = c || 1 - a; m = 1 - a - c; }
+    const three = m > 0.01, tight = three ? Math.min(0.1, Math.min(a, m, c) / 3) : 0.25;
+    for (const p of g) {
+      [p.lo, p.hi] = p.name === 'start' ? [0, a] : p.name === 'end' ? [1 - c, 1] : [a, 1 - c];
+      p.free = !given.a && !given.c && !given.m;
+      p.room = p.free ? tight : Math.min(0.04, tight);
+      p.under = p.name === 'mid' ? [!!of('start') && of('start').take !== 0, !!of('end') && of('end').take !== 0] : [false, false];
+    }
+  }
 }
 
 // --- ffmpeg helpers ----------------------------------------------------------------------
@@ -289,7 +313,7 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
   for (const [i, f] of files.entries()) { info.push(await probe(f).catch((e) => { throw new Error(`take ${i + 1}: ${e.message}`); })); if (!(info[i].dur > 0.2)) throw new Error(`take ${i + 1} is only ${info[i].dur.toFixed(1)}s long`); }
   const k = Math.min(1, LONG / Math.max(info[0].w, info[0].h)), w = even(info[0].w * k), h = even(info[0].h * k);
   const notes = [];
-  info.forEach((t, i) => { const r = (t.w / t.h) / (w / h); if (r > 1.03 || r < 0.97) notes.push(`take ${i + 1} is a different shape (${t.w}x${t.h}), so its edges are trimmed to match take 1`); });
+  info.forEach((t, i) => { const r = (t.w / t.h) / (w / h); if (r > 1.03 || r < 0.97) notes.push(`take ${i + 1} is a different shape from take 1 (${t.w}x${t.h}), so only the middle ${Math.round(100 * Math.min(r, 1 / r))}% of its ${r > 1 ? 'width' : 'height'} is in the shot`); });
   // Every take on take 1's canvas, square pixels, 30 a second, one file at a time: a 4K take is opened
   // once here, and the rest of the work never holds several of them in the server's memory together.
   const small = [], norm = info.map(() => 'null');
@@ -298,7 +322,7 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
       step('Match the takes');
       const to = `${out}.take${i + 1}.mkv`; small.push(to);
       await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,setpts=PTS-STARTPTS,fps=${FPS}`,
-        '-af', 'aresample=48000:async=1:first_pts=0', '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast', '-crf', '14', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ac', '2', to], { signal });
+        '-af', 'aresample=48000:async=1:first_pts=0', '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast', '-crf', '16', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ac', '2', to], { signal });
     }
     const q = 320 / Math.max(w, h), aw = Math.max(48, Math.round(w * q / 8) * 8), ah = Math.max(48, Math.round(h * q / 8) * 8); // the small size everything is measured at
     const ctx = { files: small, info, norm, w, h, aw, ah, notes, signal, step, spec, out };
@@ -454,21 +478,21 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
   }
   // The part of the frame each one gives, with room for the seam to wander.
   for (const x of pieces) {
-    const f = x.pct, s = x.free ? 0.25 : 0.04;
-    x.want = x.area === 'box' ? x.box : x.area === 'middle' && x.flat ? [0, 0.5 - f / 2, 1, f] : { top: [0, 0, 1, f], bottom: [0, 1 - f, 1, f], left: [0, 0, f, 1], right: [1 - f, 0, f, 1], middle: [0.5 - f / 2, 0, f, 1] }[x.area];
-    const [a, b, c, d] = x.want; x.room = s;
-    x.part = [Math.max(0, a - s), Math.max(0, b - s), Math.min(1, a + c + s), Math.min(1, b + d + s)];
+    if (x.area === 'box') { const [a, b, c, d] = x.box; x.part = [a, b, a + c, b + d]; continue; }
+    const lo = Math.max(0, x.lo - x.room - 0.03), hi = Math.min(1, x.hi + x.room + 0.03);
+    x.part = x.flat ? [0, lo, 1, hi] : [lo, 0, hi, 1];
   }
   let rect = common([{ p: SAME }, ...pieces.map((x) => ({ p: x.p, part: x.part }))], w, h);
   if (!rect) { rect = { x: 0, y: 0, w, h }; for (const x of pieces) if (x.p !== SAME) { x.p = SAME; x.colour = null; x.far = true; x.same = false; } }
   const total = Math.max(info[0].dur, ...pieces.map((x) => x.at + info[x.i].dur));
   const masks = [];
+  let below = null; // the picture so far, small: each part is fitted to what is really next to it
   for (const [n, x] of pieces.entries()) {
     // What each side looks like on the finished frame, small.
     const onto = (px, p) => { const o = new Uint8Array(aw * ah * 3), sx = w / aw; for (let yy = 0; yy < ah; yy++) for (let xx = 0; xx < aw; xx++) { const [u, v] = go(p, rect.x + (xx + 0.5) / aw * rect.w, rect.y + (yy + 0.5) / ah * rect.h, w, h), i = Math.min(aw - 1, Math.max(0, Math.floor(u / sx))), j = Math.min(ah - 1, Math.max(0, Math.floor(v / (h / ah)))); for (let c = 0; c < 3; c++) o[(yy * aw + xx) * 3 + c] = px[(j * aw + i) * 3 + c]; } return o; };
-    const A = onto(base.px, SAME), B0 = onto(x.t.px, x.p), B = x.colour ? B0.map((v, i) => Math.min(255, Math.max(0, v * x.colour.gain[i % 3] + x.colour.add[i % 3]))) : B0;
+    const A = below ? below.px : onto(base.px, SAME), B0 = onto(x.t.px, x.p), B = x.colour ? B0.map((v, i) => Math.min(255, Math.max(0, v * x.colour.gain[i % 3] + x.colour.add[i % 3]))) : B0;
     const mono = (m) => { const o = new Uint8Array(aw * ah * 3); for (let i = 0; i < m.length; i++) o[i * 3] = o[i * 3 + 1] = o[i * 3 + 2] = m[i]; return o; };
-    const MA = onto(mono(base.move), SAME), MB = onto(mono(x.t.move), x.p);
+    const MA = below ? below.move : onto(mono(base.move), SAME), MB = onto(mono(x.t.move), x.p);
     const cost = (xx, yy) => { const k = (yy * aw + xx) * 3; return Math.abs(A[k] - B[k]) + Math.abs(A[k + 1] - B[k + 1]) + Math.abs(A[k + 2] - B[k + 2]) + 0.8 * (Math.max(0, MA[k] - 10) + Math.max(0, MB[k] - 10)); };
     const m = Buffer.alloc(w * h);
     let agree;
@@ -481,10 +505,9 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
       const SOFT = 0.022, R = Math.max(1, Math.ceil(SOFT / 2 * M)), D = new Float64Array(N * M);
       for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { let v = 0; for (let k = Math.max(0, j - R); k <= Math.min(M - 1, j + R); k++) v = Math.max(v, C[i * M + k]); D[i * M + j] = v; }
       const cut = (frac) => { const mid = frac * M, r = x.room * M; return seam(D, N, M, Math.max(1, Math.round(mid - r)), Math.min(M - 2, Math.round(mid + r)), mid); };
-      const [a, b, c, d] = x.want;
-      const from = flat ? b : a, to = flat ? b + d : a + c;
-      if (!/top|left/.test(x.area)) lines.push({ ...cut(from), keep: 1 });
-      if (!/bottom|right/.test(x.area)) lines.push({ ...cut(to), keep: -1 });
+      const flatLine = (frac) => ({ path: new Array(N).fill(Math.min(M - 1, Math.max(0, frac * M))), cost: 0 }); // it runs on underneath the part next to it
+      if (x.lo > 0.001) lines.push({ ...(x.under[0] ? flatLine(x.lo - x.room - 0.03) : cut(x.lo)), keep: 1 });
+      if (x.hi < 0.999) lines.push({ ...(x.under[1] ? flatLine(x.hi + x.room + 0.03) : cut(x.hi)), keep: -1 });
       agree = Math.max(...lines.map((l) => l.cost));
       x.at0 = lines.map((l) => l.path.reduce((s, v) => s + v, 0) / N / M);
       const len = flat ? w : h, across = flat ? h : w, F = agree < 20 ? Math.round(across * SOFT) : agree < 45 ? Math.round(across * SOFT / 3) : 2; // soft where they agree, clean where they don't
@@ -503,6 +526,8 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
     const f = path.join(path.dirname(out), `mask-${n}.pgm`);
     fs.writeFileSync(f, Buffer.concat([Buffer.from(`P5\n${w} ${h}\n255\n`), m]));
     masks.push(f);
+    below = { px: Float64Array.from(A), move: Float64Array.from(MA) };
+    for (let yy = 0; yy < ah; yy++) for (let xx = 0; xx < aw; xx++) { const v = m[Math.min(h - 1, Math.floor((yy + 0.5) / ah * h)) * w + Math.min(w - 1, Math.floor((xx + 0.5) / aw * w))] / 255; if (v) for (let q = 0; q < 3; q++) { const k = (yy * aw + xx) * 3 + q; below.px[k] += (B[k] - below.px[k]) * v; below.move[k] += (MB[k] - below.move[k]) * v; } }
     x.agree = agree;
     const mv = moved(x.p, w);
     notes.push(`the ${x.area === 'box' ? 'boxed part' : x.area} comes from take ${x.i + 1}${x.same ? `, lined up with take 1${mv ? ` (${mv})` : ' (already in place)'}${x.colour ? ', light and colour matched' : ''}` : x.far ? '; it is framed too differently from take 1 to line up, so it goes in as it is' : "; the two takes don't show the same scene, so there was nothing to line up"}${agree >= 45 ? '; the pictures differ along the line between them, so the line can be seen' : agree >= 20 ? '; something moves across the line between the takes, so look at that spot' : ''}`);

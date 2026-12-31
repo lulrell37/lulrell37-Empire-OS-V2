@@ -23,7 +23,11 @@ assert.deepStrictEqual([W('"x", at=2s, over=3s, color=gold, position=top').over,
 assert.deepStrictEqual(W('"x" wobbly at 2s').ignored, ['wobbly'], 'what it does not understand is reported');
 assert.strictEqual(W('"José’s café — 24/7"').text, "José's café - 24/7".normalize('NFD').replace(/\p{M}/gu, ''));
 assert.deepStrictEqual([W('"Let\'s go 🔥"').text, W('"Let\'s go 🔥"').left.join('')], ["Let's go", '🔥']);
-assert.strictEqual(W('"one / two"').text, 'one\ntwo');
+assert.strictEqual(W('"$1,997 / month?"').text, '$1,997 / month?', 'a slash he wrote is a slash');
+assert.strictEqual(W('"one\ntwo"').text, 'one\ntwo');
+assert.deepStrictEqual([W("'Don't stop' when he says 'day one'").text, W("'Don't stop' when he says 'day one'").cue], ["Don't stop", 'day one'], 'single quotes work, apostrophes are letters');
+assert.deepStrictEqual([W('"x" at 1.5 minutes').at, W('"x" at 1m30s').at, W('"x" in the last 3 seconds').last, W('"x" at the end').last, W('"x" at 2s, top').at], [90, 90, 3, 0, 2]);
+for (const s of ["don't show the pen", 'hide the pen', 'without the pen', 'pen off']) assert.strictEqual(W(`"x" ${s}`).pen, false, s);
 for (const [s, why] of [['Built from scratch at 2s', /quotation marks/], ['"🔥🔥"', /nothing in those/], ['"Привет"', /can't write/], [`"${'a'.repeat(95)}"`, /under 90/], ['"x" at 5s until 3s', /before it starts/], ['', /quotation marks/]]) assert.throws(() => W(s), why, s);
 // Every ordinary character can be written, in both hands.
 for (const style of ['script', 'print']) for (let c = 33; c < 127; c++) { const l = H.layout({ text: String.fromCharCode(c), style, size: 1 }); assert.ok(l.pts.length && l.pts.every((q) => Number.isFinite(q.x + q.y + q.t + q.r)), `${style} ${String.fromCharCode(c)}`); }
@@ -46,6 +50,8 @@ q = H.place([W('"Day one" on "never said"')], 10, { words: said });
 assert.ok(/never says/.test(q.notes[0]), 'a cue he never says is reported');
 q = H.place([W('"Day one" at 20s over 2s')], 5);
 assert.ok(q.items[0].start + q.items[0].over <= 5 && /5\.0s long/.test(q.notes[0]), 'past the end: moved, and said');
+q = H.place([W('"Day one" in the last 3 seconds'), W('"Bye" at the end, top')], 10);
+assert.ok(q.items[0].start === 7 && q.items[1].start > 7 && q.items[1].start + q.items[1].over < 9.6, 'the end is the end');
 q = H.place([W('"Day one"')], 0.6);
 assert.ok(q.items[0].over > 0.1 && q.items[0].end <= 0.6, 'even a very short clip works');
 q = H.place([W('"One" top'), W('"Two" top'), W('"Three" bottom')], 10, { busy: () => [[200, 350], [1370, 1530]] });
@@ -60,6 +66,8 @@ assert.deepStrictEqual(H.inkFor(null, { mean: 240, spread: 5 }).ink, H.COLORS.bl
 assert.deepStrictEqual(H.inkFor(null, { mean: 40, spread: 5 }).ink, H.COLORS.white, 'light ink on a dark one');
 const deep = H.inkFor(H.COLORS.gold, { mean: 240, spread: 5 }).ink; assert.ok(deep[0] > deep[1] && deep[1] > deep[2] && deep[0] < 200, 'gold on white goes deeper but stays gold');
 assert.deepStrictEqual(H.inkFor(H.COLORS.gold, { mean: 30, spread: 5 }).ink, H.COLORS.gold, 'gold on dark is his gold');
+for (const b of [20, 60, 90, 120, 145]) for (const c of ['red', 'blue', 'gold', 'green']) { const k = H.inkFor(H.COLORS[c], { mean: b, spread: 5 }).ink, o = H.COLORS[c], hue = (v) => { const m = Math.max(...v), n = Math.min(...v); return (m - n) / m; }; assert.ok(hue(k) > hue(o) - 0.05, `${c} stays ${c} on a background of ${b}: ${k.map(Math.round)}`); }
+assert.deepStrictEqual(H.inkFor([200, 60, 60], { mean: 230, spread: 5 }, true).ink, [200, 60, 60], 'an exact colour is used exactly');
 assert.ok(H.inkFor(H.COLORS.white, { mean: 240, spread: 5 }).hard > 0.5, 'white on white gets an edge so it can be read');
 
 // --- for real

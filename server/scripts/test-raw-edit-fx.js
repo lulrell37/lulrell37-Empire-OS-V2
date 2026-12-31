@@ -23,13 +23,17 @@ const edit = async (arg) => { world.sent = []; const said = await E.tag('RAW_EDI
 
 // --- which notes are orders and which are only notes
 const fx = (s, n = 2) => E.parseFx(s, n);
-for (const s of ['', 'join the two halves of the story', 'he wants one shot of the car at the end', 'keep the write up short', 'as is typical, keep it tight', 'style: tate, no captions', 'he says "write: this down" at the start', 'use the "join | us" line as the hook', 'writing: small captions', 'as is', 'this is a composite of ideas']) {
+for (const s of ['', 'join the two halves of the story', 'he wants one shot of the car at the end', 'keep the write up short', 'as is typical, keep it tight', 'style: tate, no captions', 'he says "write: this down" at the start', 'use the "join | us" line as the hook', 'writing: small captions', 'as is', 'this is a composite of ideas', 'write it off as a lesson', 'written by him']) {
   const r = fx(s); assert.ok(!r.join && !r.writes.length && !r.asIs && !r.parts.length, `only a note: ${s}`); assert.strictEqual(r.rest, s.trim(), 'and it reaches the editor word for word');
 }
 let r = fx('join | style: tate, keep it dark | write: "a | b" at 1s | as is');
 assert.ok(r.join && r.writes[0].text === 'a | b', 'a bar inside the quotes is his'); assert.strictEqual(r.rest, 'style: tate, keep it dark'); assert.ok(r.asIs);
 assert.deepStrictEqual(fx(r.parts.join(' | ')).parts, r.parts, 'the same order again after a restart');
 r = fx('join, write: "one, write: two" at 2s; write: "three" at 4s'); assert.deepStrictEqual([!!r.join, r.writes.map((w) => w.text)], [true, ['one, write: two', 'three']], 'orders run together with commas are still separate, and the words in quotes are his');
+for (const s of ['join, cut', 'Join.', 'join these', 'stitch them together', 'join top from 1, bottom from 2', 'join: side by side', 'one shot']) assert.ok(fx(s).join, s);
+assert.strictEqual(fx('join, cut').join.cut, true, 'the way the tool text says it');
+assert.strictEqual(fx('write "Day one" at 1s', 1).writes.length, 1, 'no colon needed before the words');
+assert.ok(!fx('one shot', 1).join, 'a note about a single video stays a note');
 for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
 
@@ -51,6 +55,8 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     assert.ok(/2 takes joined into one shot/.test(o.text) && /take 2 lined up with take 1/.test(o.text) && /handwritten on it: "Built from scratch"/.test(o.text) && /nobody talks in it/.test(o.text), o.text);
     assert.strictEqual(world.sent.length, 2, 'one message and one video');
     assert.deepStrictEqual([world.heard, world.asked], [0, 0], 'nothing to hear: no transcript or plan paid for');
+    const rate = (file) => { const e = require('child_process').spawnSync(require('ffmpeg-static'), ['-hide_banner', '-i', file], { encoding: 'utf8' }).stderr; return Number((/, ([\d.]+) fps/.exec(e) || [])[1]); };
+    assert.strictEqual(rate(o.file), 30, 'as smooth as it was filmed');
     let i = await T.probe(o.file); assert.deepStrictEqual([i.w, i.h, i.audio], [1080, 1920, true]); assert.ok(Math.abs(i.dur - 3.85) < 0.12, `both takes, whole: ${i.dur}`);
     const red = (px) => { let n = 0; for (let k = 0; k < px.length; k += 3) if (px[k] > 180 && px[k + 1] < 90 && px[k + 2] < 90) n++; return n; }, blue = (px) => { let n = 0; for (let k = 0; k < px.length; k += 3) if (px[k + 2] > 160 && px[k] < 90 && px[k + 1] < 110) n++; return n; };
     assert.ok(red(F.grab(o.file, 0.2, 270, 480)) > 1000 && blue(F.grab(o.file, 3.2, 270, 480)) > 1000, 'take 1, then take 2');
@@ -58,6 +64,15 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     assert.ok(F.diff(pic(o.file, 0.3), pic(o.file, 2.2)) > 1.5 && F.diff(pic(o.file, 0.3), pic(o.file, 2.7)) < 1.5, 'the words are on it, then gone when he said');
     if (process.env.SAMPLES) fs.copyFileSync(o.file, path.join(process.env.SAMPLES, 'edit-joined-written.mp4'));
     assert.deepStrictEqual(fs.readdirSync(at('jobs')), [], 'the working folder goes when it is done');
+
+    // Silent footage with something asked for in the notes: done, and what can't be is said.
+    world.songs = [{ id: id('SONG'), name: 'dark.mp3' }]; world.files[id('SONG')] = at('song.mp3');
+    await T.ff(['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=700:d=2', world.files[id('SONG')]]);
+    world.plan = '{"hook":"Watch this","music":"dark.mp3","title":"","left":"a slow zoom"}';
+    o = await edit(`${url('ONE')}, ${url('TWO')} | join | put "Watch this" on top, dark music, a slow zoom`);
+    assert.ok(/hook "Watch this"/.test(o.text) && /music: dark\.mp3/.test(o.text) && /not done: a slow zoom/.test(o.text), o.text); assert.ok(F.loud(o.file, 700, 0.5, 2) > 0.005, 'the song is on it');
+    const top = F.grab(o.file, 1, 270, 480); let white = 0; for (let y = 50; y < 90; y++) for (let x = 60; x < 210; x++) if (top[(y * 270 + x) * 3] > 235) white++; assert.ok(white > 600, `the line is on top: ${white}`);
+    world.songs = []; world.plan = '{}'; world.heard = 0; world.asked = 0;
 
     // Side by side in one picture, left alone otherwise.
     o = await edit(`${url('ONE')}, ${url('TWO')} | join: left from 1, right from 2 | as is`);
@@ -69,6 +84,7 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     world.plan = '{"keep":[0,1],"zoom":[1],"hook":"Where it began","keywords":["day"],"titles":[{"id":0,"text":"Day one"}],"title":"Day one"}';
     o = await edit(`${url('TALK')} | keep it tight | write: "Day one" on "day one", over 0.6s, middle, white`);
     assert.ok(/dead air cut/.test(o.text) && /captions, hook "Where it began", 1 punch-ins/.test(o.text) && /"Day one" \(written from 0\.8s/.test(o.text), o.text);
+    assert.strictEqual(rate(o.file), 30);
     i = await T.probe(o.file); assert.ok(i.dur > 1.9 && i.dur < 2.6, `cut as always: ${i.dur}`);
     // The same footage as is: whole, nothing added, and no transcript.
     world.heard = 0; world.asked = 0;
