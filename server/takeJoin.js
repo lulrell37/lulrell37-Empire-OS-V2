@@ -15,7 +15,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const ffmpegPath = require('ffmpeg-static');
 
-const FPS = 30, MAX_TAKES = 6, LONG = 2400;
+const FPS = 30, MAX_TAKES = 6, LONG = 1920;
 const EDGE = 1.5;          // seconds at each side of a join that may be looked at (and trimmed when quiet)
 const MIN_KEEP = 0.86;     // lining up may cost this much of the frame's edge at most
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
@@ -196,7 +196,7 @@ function align(ga, gb, w, h) {
     }).sort((x, y) => x[0] - y[0]).slice(0, Math.max(1, 3 - n));
   });
   const L = lv[lv.length - 1], [fit, p] = set[0], before = apart(L.A, L.B, L.w, L.h, [1, 0, 0, 0]);
-  return { p, fit, before, wide };
+  return before <= fit * 1.08 + 0.01 ? { p: [1, 0, 0, 0], fit: before, before, wide } : { p, fit, before, wide }; // already in place: left exactly there
 }
 const SAME = [1, 0, 0, 0];
 // Good enough to believe: clearly closer than chance.
@@ -272,7 +272,6 @@ function fitChain(p, rect, colour, w, h) {
   out.push('format=yuv420p');
   return out.join(',');
 }
-const ENC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart'];
 const moved = (p, w) => { const d = Math.hypot(p[2], p[3]) * w, z = Math.round((1 / p[0] - 1) * 1000) / 10, r = Math.abs(p[1]) * 180 / Math.PI; return [d >= 1 ? `moved ${Math.round(d)} pixels` : '', Math.abs(z) >= 0.4 ? `${Math.abs(z)}% ${z > 0 ? 'bigger' : 'smaller'}` : '', r >= 0.2 ? `turned ${r.toFixed(1)}°` : ''].filter(Boolean).join(', '); };
 
 // --- the join -----------------------------------------------------------------------------------
@@ -286,11 +285,21 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
   const k = Math.min(1, LONG / Math.max(info[0].w, info[0].h)), w = even(info[0].w * k), h = even(info[0].h * k);
   const notes = [];
   info.forEach((t, i) => { const r = (t.w / t.h) / (w / h); if (r > 1.03 || r < 0.97) notes.push(`take ${i + 1} is a different shape (${t.w}x${t.h}), so its edges are trimmed to match take 1`); });
-  // Every take on take 1's canvas, square pixels, 30 a second.
-  const norm = info.map(() => `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1`);
-  const q = 320 / Math.max(w, h), aw = Math.max(48, Math.round(w * q / 8) * 8), ah = Math.max(48, Math.round(h * q / 8) * 8); // the small size everything is measured at
-  const ctx = { files, info, norm, w, h, aw, ah, notes, signal, step, spec, out };
-  return spec.mode === 'area' ? inOnePicture(ctx) : oneAfterAnother(ctx);
+  // Every take on take 1's canvas, square pixels, 30 a second, one file at a time: a 4K take is opened
+  // once here, and the rest of the work never holds several of them in the server's memory together.
+  const small = [], norm = info.map(() => 'null');
+  try {
+    for (const [i, f] of files.entries()) {
+      step('Match the takes');
+      const to = `${out}.take${i + 1}.mkv`; small.push(to);
+      await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,setpts=PTS-STARTPTS,fps=${FPS}`,
+        '-af', 'aresample=48000:async=1:first_pts=0', '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast', '-crf', '14', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ac', '2', to], { signal });
+    }
+    const q = 320 / Math.max(w, h), aw = Math.max(48, Math.round(w * q / 8) * 8), ah = Math.max(48, Math.round(h * q / 8) * 8); // the small size everything is measured at
+    const ctx = { files: small, info, norm, w, h, aw, ah, notes, signal, step, spec, out };
+    const r = await (spec.mode === 'area' ? inOnePicture(ctx) : oneAfterAnother(ctx));
+    return { ...r, audio: info.some((t, i) => t.audio && (spec.sound === 'all' || spec.sound === i)) };
+  } finally { for (const f of small) fs.rmSync(f, { force: true }); }
 }
 
 const gap = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 2) s += Math.abs(a[i] - b[i]); return s / (a.length / 2); };
@@ -331,22 +340,30 @@ async function oneAfterAnother({ files, info, norm, w, h, aw, ah, notes, signal,
     const left = gap(a.g, warp(b.g, p, aw, ah, a.g));
     moves.push(p); colours.push(c); blend.push({ same, left, talk: qa < 0.12 || qb < 0.12 });
   }
-  // Each take against the first: the moves and the colours add up along the chain.
-  const total = [SAME], tint = [null];
-  for (let i = 1; i < n; i++) {
-    total.push(chain(total[i - 1], moves[i], w, h));
-    const c = colours[i], t = tint[i - 1];
-    tint.push(!blend[i - 1].same ? null : !t ? c : !c ? t : { gain: c.gain.map((g, j) => g * t.gain[j]), add: c.add.map((o, j) => o * t.gain[j] + t.add[j]) });
-    if (!blend[i - 1].same) total[i] = SAME;
+  // Each take against the first: the moves and the colours add up along the chain. Takes that drift
+  // too far for one frame to hold them all are let go at the join with the biggest move, one at a time.
+  let total, tint, rect;
+  for (;;) {
+    total = [SAME]; tint = [null];
+    for (let i = 1; i < n; i++) {
+      const c = colours[i], t = tint[i - 1], b = blend[i - 1];
+      total.push(!b.same || b.far ? SAME : chain(total[i - 1], moves[i], w, h));
+      tint.push(!b.same ? null : !t ? c : !c ? t : { gain: c.gain.map((g, j) => g * t.gain[j]), add: c.add.map((o, j) => o * t.gain[j] + t.add[j]) });
+    }
+    rect = common(total.map((p) => ({ p })), w, h);
+    const left = blend.filter((b) => b.same && !b.far);
+    if (rect || !left.length) break;
+    const size = (b) => { const p = moves[blend.indexOf(b) + 1]; return Math.hypot(p[2], p[3]) + Math.abs(p[0] - 1) + Math.abs(p[1]); };
+    left.reduce((x, y) => (size(y) > size(x) ? y : x)).far = true;
   }
-  let rect = common(total.map((p) => ({ p })), w, h);
-  if (!rect) { rect = { x: 0, y: 0, w, h }; for (let i = 1; i < n; i++) { if (total[i] !== SAME) { blend[i - 1].far = true; total[i] = SAME; } } }
-  const lens = info.map((_, i) => cutEnd[i] - cutStart[i]);
+  if (!rect) rect = { x: 0, y: 0, w, h };
+  // From here on in whole frames, so the pieces meet exactly.
+  const fr = (x) => Math.round(x * FPS), A0 = cutStart.map(fr), len = cutEnd.map((e, i) => Math.max(3, fr(e) - A0[i]));
   // How long each blend is: nearly nothing on matching frames, a little more when something moved.
   const D = blend.map((b, i) => {
     let d = b.same && !b.far ? (b.left < 6 ? 0.1 : 0.2) : 0.24;
     if (b.talk) d = Math.min(d, 0.08);
-    return Math.max(0.034, Math.min(d, lens[i] * 0.2, lens[i + 1] * 0.2));
+    return Math.max(1, Math.min(fr(d), Math.floor(len[i] * 0.2), Math.floor(len[i + 1] * 0.2)));
   });
   blend.forEach((b, i) => {
     const m = moved(moves[i + 1], w), c = colours[i + 1];
@@ -354,24 +371,40 @@ async function oneAfterAnother({ files, info, norm, w, h, aw, ah, notes, signal,
       : b.same ? `take ${i + 2} lined up with take ${i + 1}${m ? ` (${m})` : ' (already in place)'}${c ? ', its light and colour matched' : ''}`
         : `takes ${i + 1} and ${i + 2} don't show the same picture where they meet, so there is nothing to line up: a quick blend`);
   });
-  const parts = [], spans = [];
-  let at = 0;
-  for (let i = 0; i < n; i++) {
-    parts.push(`[${i}:v:0]fps=${FPS},${norm[i]},tpad=stop_mode=clone:stop_duration=1,trim=${cutStart[i].toFixed(3)}:${cutEnd[i].toFixed(3)},setpts=PTS-STARTPTS,${fitChain(total[i], rect, tint[i], w, h)},fps=${FPS},settb=AVTB[v${i}]`);
-    const hear = info[i].audio && spec.sound !== 'none' && (spec.sound === 'all' || spec.sound === i);
-    parts.push(`${hear ? `[${i}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo:sample_fmts=fltp,apad,atrim=${cutStart[i].toFixed(3)}:${cutEnd[i].toFixed(3)},asetpts=N/SR/TB` : `anullsrc=r=48000:cl=stereo,atrim=0:${lens[i].toFixed(3)},aformat=sample_fmts=fltp,asetpts=N/SR/TB`}[a${i}]`);
-    spans.push({ start: at, end: at + lens[i] });
-    if (i < n - 1) at += lens[i] - D[i];
-  }
-  const dur = at + lens[n - 1];
-  let v = 'v0', a = 'a0', acc = lens[0];
-  for (let i = 1; i < n; i++) {
-    parts.push(`[${v}][v${i}]xfade=transition=fade:duration=${D[i - 1].toFixed(3)}:offset=${(acc - D[i - 1]).toFixed(3)}[x${i}]`, `[${a}][a${i}]acrossfade=d=${D[i - 1].toFixed(3)}:c1=tri:c2=tri[y${i}]`);
-    acc += lens[i] - D[i - 1]; v = `x${i}`; a = `y${i}`;
-  }
+  // The picture is made in pieces (a take on its own, then the blend into the next) and put together
+  // without coding it again: two takes at most are ever open at once, however many there are.
   step('Join the takes');
-  await ff(['-loglevel', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', parts.join(';'), '-map', `[${v}]`, '-map', `[${a}]`, '-t', dur.toFixed(3), ...ENC, out], { signal });
-  return { file: out, w, h, dur, spans, notes, joins: blend.map((b, i) => ({ ...b, move: moves[i + 1], colour: colours[i + 1], at: spans[i + 1].start, secs: D[i] })) };
+  const bits = [], bit = async (inputs, graph, frames_) => {
+    const f = `${out}.bit${bits.length}.mkv`; bits.push(f);
+    await ff(['-loglevel', 'error', '-y', ...inputs, '-filter_complex', graph, '-map', '[v]', '-an', '-frames:v', String(frames_), '-c:v', 'libx264', '-threads', '3', '-preset', 'veryfast', '-crf', '15', '-bf', '0', '-pix_fmt', 'yuv420p', '-r', String(FPS), f], { signal });
+  };
+  const from = (i, f) => ['-threads', '2', '-ss', (Math.max(0, f - 0.4) / FPS).toFixed(4), '-i', files[i]];
+  const seen = (k, i, n_) => `[${k}:v:0]setpts=PTS-STARTPTS,fps=${FPS},tpad=stop_mode=clone:stop_duration=1.5,trim=end_frame=${n_},${fitChain(total[i], rect, tint[i], w, h)},setpts=N/${FPS}/TB,fps=${FPS},settb=AVTB`;
+  const spans = [];
+  let at = 0;
+  try {
+    for (let i = 0; i < n; i++) {
+      const head = i ? D[i - 1] : 0, tail = i < n - 1 ? D[i] : 0, body = len[i] - head - tail;
+      if (body > 0) await bit(from(i, A0[i] + head), `${seen(0, i, body)}[v]`, body);
+      if (tail) await bit([...from(i, A0[i] + len[i] - tail), ...from(i + 1, A0[i + 1])], `${seen(0, i, tail)}[p];${seen(1, i + 1, tail)}[q];[p][q]blend=all_expr='A*(1-(N+1)/${tail + 1})+B*(N+1)/${tail + 1}'[v]`, tail);
+      spans.push({ start: at / FPS, end: (at + len[i]) / FPS });
+      at += len[i] - tail;
+    }
+    const dur = at / FPS, list = `${out}.txt`; bits.push(list);
+    fs.writeFileSync(list, bits.slice(0, -1).map((f) => `file '${path.basename(f)}'\n`).join(''));
+    // The sound on its own: light work, so every take at once.
+    const parts = [];
+    let a = 'a0';
+    for (let i = 0; i < n; i++) {
+      const hear = info[i].audio && spec.sound !== 'none' && (spec.sound === 'all' || spec.sound === i), l = (len[i] / FPS).toFixed(4);
+      parts.push(`${hear ? `[${i}:a:0]aformat=channel_layouts=stereo:sample_fmts=fltp,apad,atrim=${(A0[i] / FPS).toFixed(4)}:${((A0[i] + len[i]) / FPS).toFixed(4)},asetpts=N/SR/TB` : `anullsrc=r=48000:cl=stereo,atrim=0:${l},aformat=sample_fmts=fltp,asetpts=N/SR/TB`}[a${i}]`);
+      if (i) { parts.push(`[${a}][a${i}]acrossfade=d=${(D[i - 1] / FPS).toFixed(4)}:c1=tri:c2=tri[y${i}]`); a = `y${i}`; }
+    }
+    const wav = `${out}.wav`; bits.push(wav);
+    await ff(['-loglevel', 'error', '-y', ...files.flatMap((f) => ['-vn', '-i', f]), '-filter_complex', parts.join(';'), '-map', `[${a}]`, '-t', dur.toFixed(4), wav], { signal });
+    await ff(['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], { signal });
+    return { file: out, w, h, dur, spans, notes, joins: blend.map((b, i) => ({ ...b, move: moves[i + 1], colour: colours[i + 1], at: spans[i + 1].start, secs: D[i] / FPS })) };
+  } finally { for (const f of bits) fs.rmSync(f, { force: true }); }
 }
 
 // The middle value of each pixel over a take (whoever walks through is gone), and how much it moves.
@@ -402,7 +435,7 @@ function seam(cost, n, m, lo, hi, want) {
 }
 
 async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, step, spec, out }) {
-  const look = async (i) => { const N = 9, d = info[i].dur; const f = await frames(files[i], norm[i], { from: 0, secs: d, fps: Math.min(FPS, N / Math.max(0.3, d)), w: aw, h: ah, rgb: true }); if (!f.length) throw new Error(`couldn't read take ${i + 1}`); return { all: f, ...still(f.slice(0, 15)) }; };
+  const look = async (i) => { const N = 9, d = info[i].dur; const f = await frames(files[i], norm[i], { from: 0, secs: d, fps: Math.min(FPS, N / Math.max(0.3, d)), w: aw, h: ah, rgb: true }); if (!f.length) throw new Error(`couldn't read the picture of take ${i + 1}`); return { all: f, ...still(f.slice(0, 15)) }; };
   step('Match the takes');
   const base = await look(0), bg = toGray(base.px), pieces = [];
   const drift = (t, i) => { if (t.all.length < 3) return; const r = align(toGray(t.all[0].px), toGray(t.all[t.all.length - 1].px), aw, ah); if (believes(r) && Math.hypot(r.p[2], r.p[3]) > 0.02) notes.push(`the camera moved during take ${i + 1}, so the line between the takes can show`); };
@@ -471,22 +504,33 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
   }
   const held = [[0, info[0].dur], ...pieces.map((x) => [x.i, x.at + info[x.i].dur])].filter(([, e]) => total - e > 0.1);
   for (const [i, e] of held) notes.push(`take ${i + 1} is ${(total - e).toFixed(1)}s shorter, so its last picture holds for that long`);
-  const n = files.length;
-  const pad = (i, at) => `[${i}:v:0]setpts=PTS-STARTPTS,fps=${FPS},${norm[i]},tpad=stop_mode=clone:stop_duration=${(total - at - info[i].dur + 1).toFixed(3)}`;
-  const parts = [`${pad(0, 0)},${fitChain(SAME, rect, null, w, h)}[b0]`];
-  pieces.forEach((x, j) => {
-    const fade = x.at > 0 ? `,fade=t=in:st=0:d=0.25:alpha=1` : '';
-    parts.push(`${pad(x.i, x.at)},${fitChain(x.p, rect, x.colour, w, h)}[p${j}]`, `[${n + j}:v]format=gray[m${j}]`, `[p${j}][m${j}]alphamerge${fade},setpts=PTS-STARTPTS+${x.at.toFixed(3)}/TB[q${j}]`, `[b${j}][q${j}]overlay=0:0:eof_action=pass[b${j + 1}]`);
-  });
-  const hear = info.map((t, i) => t.audio && spec.sound !== 'none' && (spec.sound === 'all' || spec.sound === i)), at = info.map((_, i) => (pieces.find((x) => x.i === i) || { at: 0 }).at);
-  hear.forEach((y, i) => { if (y) parts.push(`[${i}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo:sample_fmts=fltp,atrim=0:${info[i].dur.toFixed(3)},adelay=${Math.round(at[i] * 1000)}:all=1,apad,atrim=0:${total.toFixed(3)}[s${i}]`); });
-  const on = hear.map((y, i) => (y ? `[s${i}]` : '')).join(''), cnt = hear.filter(Boolean).length;
-  parts.push(cnt === 0 ? `anullsrc=r=48000:cl=stereo,atrim=0:${total.toFixed(3)}[a]` : cnt === 1 ? `${on}anull[a]` : `${on}amix=inputs=${cnt}:duration=longest:normalize=0,alimiter=limit=0.95:level=0[a]`);
+  // One take is laid in at a time, so however many there are, two at most are open at once.
   step('Join the takes');
+  const T = Math.round(total * FPS), dur = T / FPS, bits = [];
+  const run = (last, extra, graph, sound) => {
+    const f = last ? out : `${out}.bit${bits.length}.mkv`; if (!last) bits.push(f);
+    return ff(['-loglevel', 'error', '-y', ...extra, '-filter_complex', graph, '-map', '[v]', ...(sound ? ['-map', sound, '-c:a', 'aac', '-b:a', '192k'] : ['-an']), '-frames:v', String(T), '-c:v', 'libx264', '-threads', '3', '-preset', 'veryfast', '-crf', last ? '15' : '12', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart', f], { signal }).then(() => f);
+  };
+  const whole = (k, at) => `[${k}:v:0]setpts=PTS-STARTPTS,fps=${FPS},tpad=stop_mode=clone:stop_duration=${(dur + 1).toFixed(3)},trim=end_frame=${Math.max(1, T + 3 - Math.round(at * FPS))}`;
   try {
-    await ff(['-loglevel', 'error', '-y', ...files.flatMap((f) => ['-i', f]), ...masks.flatMap((f) => ['-i', f]), '-filter_complex', parts.join(';'), '-map', `[b${pieces.length}]`, '-map', '[a]', '-t', total.toFixed(3), ...ENC, out], { signal });
-  } finally { for (const f of masks) fs.rmSync(f, { force: true }); }
-  return { file: out, w, h, dur: total, spans: [{ start: 0, end: total }], notes, pieces: pieces.map((x) => ({ take: x.i, area: x.area, same: x.same, move: x.p, colour: x.colour, agree: x.agree, seam: x.at0 })) };
+    const wav = `${out}.wav`; bits.push(wav);
+    const parts = [], on = [];
+    info.forEach((t, i) => {
+      if (!t.audio || !(spec.sound === 'all' || spec.sound === i)) return;
+      const at = (pieces.find((x) => x.i === i) || { at: 0 }).at;
+      parts.push(`[${i}:a:0]aformat=channel_layouts=stereo:sample_fmts=fltp,atrim=0:${t.dur.toFixed(3)},adelay=${Math.round(at * 1000)}:all=1,apad,atrim=0:${dur.toFixed(4)}[s${i}]`); on.push(`[s${i}]`);
+    });
+    parts.push(!on.length ? `anullsrc=r=48000:cl=stereo,atrim=0:${dur.toFixed(4)}[a]` : on.length === 1 ? `${on[0]}anull[a]` : `${on.join('')}amix=inputs=${on.length}:duration=longest:normalize=0,alimiter=limit=0.95:level=0[a]`);
+    await ff(['-loglevel', 'error', '-y', ...files.flatMap((f) => ['-vn', '-i', f]), '-filter_complex', parts.join(';'), '-map', '[a]', wav], { signal });
+    let cur = files[0];
+    for (const [j, x] of pieces.entries()) {
+      const last = j === pieces.length - 1;
+      const under = j ? `[0:v]setpts=PTS-STARTPTS,fps=${FPS},tpad=stop_mode=clone:stop_duration=0.2[b]` : `${whole(0, 0)},${fitChain(SAME, rect, null, w, h)},setpts=N/${FPS}/TB[b]`;
+      const over = `${whole(1, x.at)},${fitChain(x.p, rect, x.colour, w, h)}[p];[2:v]format=gray[m];[p][m]alphamerge${x.at > 0 ? ',fade=t=in:st=0:d=0.25:alpha=1' : ''},setpts=N/${FPS}/TB+${(Math.round(x.at * FPS) / FPS).toFixed(4)}/TB[q]`;
+      cur = await run(last, ['-threads', '2', '-i', cur, '-threads', '2', '-i', files[x.i], '-i', masks[j], ...(last ? ['-i', wav] : [])], `${under};${over};[b][q]overlay=0:0:eof_action=repeat,fps=${FPS}[v]`, last ? '3:a' : '');
+    }
+  } finally { for (const f of [...bits, ...masks]) fs.rmSync(f, { force: true }); }
+  return { file: out, w, h, dur, spans: [{ start: 0, end: dur }], notes, pieces: pieces.map((x) => ({ take: x.i, area: x.area, same: x.same, move: x.p, colour: x.colour, agree: x.agree, seam: x.at0 })) };
 }
 
 module.exports = { MAX_TAKES, FPS, parseJoin, probe, frames, align, believes, go, chain, common, colourMatch, seam, shape, join, ff };

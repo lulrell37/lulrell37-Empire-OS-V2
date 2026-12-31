@@ -23,7 +23,7 @@ const font = () => (FONT = FONT || JSON.parse(fs.readFileSync(`${__dirname}/penF
 
 // --- what he asked for ---------------------------------------------------------
 
-const SECS = '(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\b';
+const SECS = '(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\b(?!\\s*%)';
 const secs = (s) => { const [a, b] = String(s).split(':'); return b === undefined ? Number(a) : Number(a) * 60 + Number(b); };
 const QUOTED = /["“”]([^"“”]+)["“”]/;
 
@@ -319,7 +319,7 @@ async function draw(item, file, { behind = null, signal = null } = {}) {
   const pad = Math.ceil(lay.pen * 2.2 + 20);
   const dx = item.x - lay.box.x0, dy = item.y - lay.box.y0; // layout -> frame
   let x0 = item.x - pad, y0 = item.y - pad, x1 = item.x + item.w + pad, y1 = item.y + item.h + pad;
-  if (spec.pen) { x1 += Math.ceil(PEN_LEN * PEN_DIR[0]) + 60; y0 += Math.floor(PEN_LEN * PEN_DIR[1]) - 60; }
+  if (spec.pen) { x1 += Math.ceil(PEN_LEN * PEN_DIR[0]) + 110; y1 += 40; y0 += Math.floor(PEN_LEN * PEN_DIR[1]) - 60; }
   x0 = Math.max(0, x0 & ~1); y0 = Math.max(0, y0 & ~1); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
   const w = (x1 - x0 + 1) & ~1, h = (y1 - y0 + 1) & ~1;
   const pts = lay.pts.map((p) => ({ x: p.x + dx - x0, y: p.y + dy - y0, t: p.t, r: p.r }));
@@ -381,7 +381,7 @@ async function draw(item, file, { behind = null, signal = null } = {}) {
       if (fade > 0) stamp(pic, w, h, nx, ny, fade);
     } else pic = Buffer.from(base); // ffmpeg may still be reading the last one
     if (!ff.stdin.write(pic)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), closed.catch(() => {})]);
-    if (f % 4 === 3) await new Promise((r) => setImmediate(r)); // the server has other things to do
+    await new Promise((r) => setImmediate(r)); // the server has other things to do
   }
   ff.stdin.end();
   await closed;
@@ -392,7 +392,7 @@ async function draw(item, file, { behind = null, signal = null } = {}) {
 function stamp(pic, w, h, nx, ny, fade) {
   const [ux, uy] = PEN_DIR, R = 34;
   const xs = [nx, nx + ux * PEN_LEN], ys = [ny, ny + uy * PEN_LEN];
-  const ax = Math.max(0, Math.floor(Math.min(...xs) - R)), bx = Math.min(w - 1, Math.ceil(Math.max(...xs) + R + 26)), ay = Math.max(0, Math.floor(Math.min(...ys) - R)), by = Math.min(h - 1, Math.ceil(Math.max(...ys) + R + 26));
+  const ax = Math.max(0, Math.floor(Math.min(...xs) - R)), bx = Math.min(w - 1, Math.ceil(Math.max(...xs) + R + 70)), ay = Math.max(0, Math.floor(Math.min(...ys) - R)), by = Math.min(h - 1, Math.ceil(Math.max(...ys) + R + 70));
   const over = (j, r, g, b, a) => {
     const back = pic[j + 3] / 255, o = a + back * (1 - a);
     if (o <= 0) return;

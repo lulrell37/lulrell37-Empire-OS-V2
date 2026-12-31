@@ -200,6 +200,7 @@ function parseFx(notes, count = 1) {
     o.parts.push(t);
   }
   if (!o.join && !o.writes.length) return { ...o, asIs: false, parts: [], rest: String(notes || '').trim() }; // an ordinary edit: its notes untouched
+  if (o.asIs && o.join && o.join.cut) throw new Error('"as is" and "cut" pull against each other: leave one out');
   o.rest = rest.join('|').trim();
   return o;
 }
@@ -460,7 +461,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
       const takes = saved && Array.isArray(saved.takes) ? saved.takes : [];
       if (!takes.length) for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
       const files = [];
-      let long = 0;
+      let long = 0, bytes = 0;
       for (const [i, l] of links.entries()) {
         if (!(takes[i] && takes[i].link === l && await good(takes[i].file))) {
           const into = path.join(dir, `take-${i + 1}`); fs.rmSync(into, { recursive: true, force: true }); fs.mkdirSync(into, { recursive: true });
@@ -472,6 +473,8 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
         files.push(path.join(dir, takes[i].file));
         const d = await clip.duration(files[i]);
         if (!d) throw new Error(`take ${i + 1}: couldn't read that file as a video`);
+        bytes += fs.statSync(files[i]).size;
+        if (bytes > clip.MAX_BYTES * 1.5) throw new Error(`those takes are over ${(clip.MAX_BYTES * 1.5 / 1e9).toFixed(1)} GB together; send smaller files or fewer takes`);
         long += d;
         if (long > MAX_MIN * 60) throw new Error(`those takes are over ${MAX_MIN} minutes together; that's the limit for one video`);
       }
@@ -483,7 +486,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
         const tmp = path.join(dir, 'joining.mp4');
         const r = await TJ.join(files, fx.join, tmp, { signal: () => job.checkpoint(), step: (x) => job.step(/^Match/.test(x) ? 'Match the takes' : x) });
         fs.renameSync(tmp, src);
-        shot = { raw: fx.join.raw, dur: r.dur, spans: r.spans, notes: r.notes, w: r.w, h: r.h };
+        shot = { audio: r.audio, raw: fx.join.raw, dur: r.dur, spans: r.spans, notes: r.notes, w: r.w, h: r.h };
         fs.writeFileSync(meta, JSON.stringify({ ...saved, shot }));
       }
     } else if (saved && await good(saved.file)) {
@@ -493,7 +496,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
       ({ file: src, name } = await get(link, src, dir));
       fs.writeFileSync(meta, JSON.stringify({ file: path.basename(src), name }));
     }
-    const info = shot ? { w: shot.w, h: shot.h, dur: shot.dur, audio: true } : special ? await TJ.probe(src) : null;
+    const info = shot ? { w: shot.w, h: shot.h, dur: shot.dur, audio: shot.audio !== false } : special ? await TJ.probe(src) : null;
     const total = info ? info.dur : await clip.duration(src);
     if (!total) throw new Error("couldn't read that file as a video");
     if (total > MAX_MIN * 60) throw new Error(`that's ${clip.mmss(total)} of footage; the limit is ${MAX_MIN} minutes a video`);

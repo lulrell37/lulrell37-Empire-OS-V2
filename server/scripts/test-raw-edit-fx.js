@@ -1,0 +1,104 @@
+// node server/scripts/test-raw-edit-fx.js — [RAW_EDIT] with a join and handwriting, end to end: the tag
+// goes in, the real editor makes the real video, and only Drive, Whisper, Claude and Telegram are stood in for.
+const assert = require('assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+const F = require('./fake-footage');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edit-fx-')), at = (n) => path.join(dir, n);
+process.env.RAW_EDIT_JOBS_DIR = at('jobs');
+const mock = (m, o) => { const p = require.resolve(`../${m}`); require.cache[p] = { id: p, filename: p, loaded: true, exports: o }; };
+const world = { files: {}, down: [], up: [], sent: [], words: [], heard: 0, plan: '{}', asked: 0, songs: [], failUp: false };
+mock('syncStore', { getSetting: async (k, d) => d, setSetting: async () => {} });
+mock('google', {
+  driveDownloadTo: async (id, to) => { world.down.push(id); if (!world.files[id]) throw new Error('google 404: no such file'); fs.copyFileSync(world.files[id], to); return `${id.slice(0, 5)}.mp4`; },
+  driveUploadFile: async (f, name) => { if (world.failUp) { world.failUp = false; throw new Error('google 500: try later'); } const to = at(`up-${world.up.length}.mp4`); fs.copyFileSync(f, to); world.up.push({ to, name }); return { link: 'https://drive.google.com/file/d/done/view' }; },
+  driveFolderAudio: async () => world.songs,
+});
+mock('llm', { transcribeWords: async () => { world.heard++; return world.words; }, claudeText: async () => { world.asked++; return world.plan; } });
+mock('telegram', { OWNER_ID: 1, botFor: () => ({ isConfigured: () => true, sendMessage: async (o, t) => { world.sent.push(t); }, sendFile: async (o, k, b) => { world.sent.push(b.length); } }) });
+const E = require('../rawEdit');
+const T = require('../takeJoin');
+const id = (n) => `${n}${'x'.repeat(28 - n.length)}`, url = (n) => `https://drive.google.com/file/d/${id(n)}/view?usp=sharing`;
+const wait = async (n) => { for (let i = 0; i < 1200 && world.sent.length < n; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 50)); };
+const edit = async (arg) => { world.sent = []; const said = await E.tag('RAW_EDIT', arg); await wait(1); await new Promise((r) => setTimeout(r, 150)); return { said, text: world.sent.find((x) => typeof x === 'string') || '', file: (world.up[world.up.length - 1] || {}).to }; };
+
+// --- which notes are orders and which are only notes
+const fx = (s, n = 2) => E.parseFx(s, n);
+for (const s of ['', 'join the two halves of the story', 'he wants one shot of the car at the end', 'keep the write up short', 'as is typical, keep it tight', 'style: tate, no captions', 'he says "write: this down" at the start', 'use the "join | us" line as the hook', 'writing: small captions', 'as is', 'this is a composite of ideas']) {
+  const r = fx(s); assert.ok(!r.join && !r.writes.length && !r.asIs && !r.parts.length, `only a note: ${s}`); assert.strictEqual(r.rest, s.trim(), 'and it reaches the editor word for word');
+}
+let r = fx('join | style: tate, keep it dark | write: "a | b" at 1s | as is');
+assert.ok(r.join && r.writes[0].text === 'a | b', 'a bar inside the quotes is his'); assert.strictEqual(r.rest, 'style: tate, keep it dark'); assert.ok(r.asIs);
+assert.deepStrictEqual(fx(r.parts.join(' | ')).parts, r.parts, 'the same order again after a restart');
+for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
+assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
+
+// --- the pieces
+assert.deepStrictEqual(E.keepSilent([{ start: 0.5, end: 2, zoom: true }], [{ start: 0, end: 3 }, { start: 2.9, end: 6 }], [{ start: 0.6, end: 1.9 }]), [{ start: 0.5, end: 2, zoom: true }, { start: 2.9, end: 6, zoom: false }], 'a take nobody talks in is not cut away as dead air');
+assert.strictEqual(E.unmap(2.5, [{ start: 1, end: 3 }, { start: 10, end: 12 }]), 10.5);
+assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.wholeFit({ w: 1440, h: 3120 })) && !/gblur/.test(E.wholeFit({ w: 1440, h: 3120 }, true)));
+
+(async () => {
+  try {
+    const room = F.room();
+    world.files[id('ONE')] = await F.film(at('1.mp4'), room, { secs: 2, who: (t) => ({ x: 30 + t * 20, y: 380, w: 50, h: 120, rgb: [230, 30, 30] }) });
+    world.files[id('TWO')] = await F.film(at('2.mp4'), room, { secs: 2, cam: { x: 458, y: 744, zoom: 1.03 }, who: () => ({ x: 260, y: 380, w: 50, h: 120, rgb: [30, 60, 230] }) });
+    world.files[id('TALK')] = await F.film(at('3.mp4'), room, { secs: 4, tone: 300, who: () => ({ x: 100, y: 380, w: 50, h: 120, rgb: [40, 200, 60] }) });
+
+    // Two silent recordings, one shot, two pieces of handwriting.
+    let o = await edit(`${url('ONE')}, ${url('TWO')} | join | write: "Built from scratch" at 0.5s, over 1s, top, gold, until 2.5s | write: "by hand" at 2.6s, bottom`);
+    assert.ok(/1 video now/.test(o.said) && /one after the other in the order of the links/.test(o.said) && /"Built from scratch" handwritten/.test(o.said), o.said);
+    assert.ok(/2 takes joined into one shot/.test(o.text) && /take 2 lined up with take 1/.test(o.text) && /handwritten on it: "Built from scratch"/.test(o.text) && /nobody talks in it/.test(o.text), o.text);
+    assert.strictEqual(world.sent.length, 2, 'one message and one video');
+    assert.deepStrictEqual([world.heard, world.asked], [0, 0], 'nothing to hear: no transcript or plan paid for');
+    let i = await T.probe(o.file); assert.deepStrictEqual([i.w, i.h, i.audio], [1080, 1920, true]); assert.ok(Math.abs(i.dur - 3.85) < 0.12, `both takes, whole: ${i.dur}`);
+    const red = (px) => { let n = 0; for (let k = 0; k < px.length; k += 3) if (px[k] > 180 && px[k + 1] < 90 && px[k + 2] < 90) n++; return n; }, blue = (px) => { let n = 0; for (let k = 0; k < px.length; k += 3) if (px[k + 2] > 160 && px[k] < 90 && px[k + 1] < 110) n++; return n; };
+    assert.ok(red(F.grab(o.file, 0.2, 270, 480)) > 1000 && blue(F.grab(o.file, 3.2, 270, 480)) > 1000, 'take 1, then take 2');
+    const pic = (file, t) => { const p = F.grab(file, t, 270, 480), g = Buffer.alloc(p.length / 3); for (let k = 0; k < g.length; k++) g[k] = (p[k * 3] + p[k * 3 + 1] + p[k * 3 + 2]) / 3; return g.subarray(0, 270 * 170); };
+    assert.ok(F.diff(pic(o.file, 0.3), pic(o.file, 2.2)) > 1.5 && F.diff(pic(o.file, 0.3), pic(o.file, 2.7)) < 1.5, 'the words are on it, then gone when he said');
+    if (process.env.SAMPLES) fs.copyFileSync(o.file, path.join(process.env.SAMPLES, 'edit-joined-written.mp4'));
+    assert.deepStrictEqual(fs.readdirSync(at('jobs')), [], 'the working folder goes when it is done');
+
+    // Side by side in one picture, left alone otherwise.
+    o = await edit(`${url('ONE')}, ${url('TWO')} | join: left from 1, right from 2 | as is`);
+    const p = F.grab(o.file, 1, 270, 480); assert.ok(red(p) > 1000 && blue(p) > 1000, 'both people in the same picture');
+    assert.ok(/the right comes from take 2/.test(o.text) && !/captions|hook|music/.test(o.text), o.text);
+
+    // Talking footage: the usual cut and captions, and the words written as he says them.
+    world.words = [['So', 0.3, 0.5], ['this', 0.5, 0.8], ['is', 0.8, 1], ['day', 1, 1.3], ['one.', 1.3, 1.6], ['Right', 3, 3.3], ['here.', 3.3, 3.7]].map(([word, start, end]) => ({ word, start, end }));
+    world.plan = '{"keep":[0,1],"zoom":[1],"hook":"Where it began","keywords":["day"],"titles":[{"id":0,"text":"Day one"}],"title":"Day one"}';
+    o = await edit(`${url('TALK')} | keep it tight | write: "Day one" on "day one", over 0.6s, middle, white`);
+    assert.ok(/dead air cut/.test(o.text) && /captions, hook "Where it began", 1 punch-ins/.test(o.text) && /"Day one" \(written from 0\.8s/.test(o.text), o.text);
+    i = await T.probe(o.file); assert.ok(i.dur > 1.9 && i.dur < 2.6, `cut as always: ${i.dur}`);
+    // The same footage as is: whole, nothing added, and no transcript.
+    world.heard = 0; world.asked = 0;
+    o = await edit(`${url('TALK')} | as is | write: "Day one" at 1s`);
+    i = await T.probe(o.file); assert.ok(Math.abs(i.dur - 4) < 0.1 && i.audio && !world.heard && !world.asked, 'whole, with its sound'); assert.ok(F.loud(o.file, 300, 0.5, 3.5) > 0.05);
+
+    // A silent recording joined to talking, tightened: the silent one stays, the pause in the talk goes.
+    world.words = [['This', 0.3, 0.5], ['is', 0.5, 0.8], ['it.', 0.8, 1.1]].map(([word, start, end]) => ({ word, start, end })); world.plan = '{"keep":[0]}';
+    o = await edit(`${url('TALK')}, ${url('ONE')} | join: cut`);
+    i = await T.probe(o.file); assert.ok(i.dur > 2.6 && i.dur < 3.1, `talk cut to its words, then the whole recording: ${i.dur}`); assert.ok(red(F.grab(o.file, 2, 270, 480)) > 1000);
+
+    // Several links without a join are still separate videos, and she is told why.
+    world.words = [['Hi.', 0.3, 0.8]].map(([word, start, end]) => ({ word, start, end }));
+    world.sent = []; const before = world.up.length;
+    let said = await E.tag('RAW_EDIT', `${url('TALK')}, ${url('ONE')} | make it one shot`);
+    assert.ok(/2 videos now/.test(said) && /"\| join" part/.test(said), said);
+    await assert.rejects(E.tag('RAW_EDIT', url('TALK')), /already running/);
+    await wait(3); assert.ok(world.sent.length >= 3, 'both came back');
+    // A mistake in the parts comes back at once: nothing starts, and the next edit is not blocked.
+    for (const bad of [`${url('ONE')} | join`, `${url('ONE')}, ${url('TWO')} | join: the pen over the arrows`, `${url('ONE')} | write: hello`]) await assert.rejects(E.tag('RAW_EDIT', bad));
+
+    // Cut off or failed half way: the takes and the join are there for the next go.
+    world.failUp = true; world.down = [];
+    const again = `${url('ONE')}, ${url('TWO')} | join | write: "Go" at 0.5s`;
+    o = await edit(again); assert.ok(/didn't work: google 500/.test(o.text), o.text); assert.strictEqual(world.down.length, 2);
+    o = await edit(again); assert.ok(/2 takes joined/.test(o.text) && world.down.length === 2, 'nothing is downloaded or joined twice');
+    // A take that can't be fetched is named.
+    o = await edit(`${url('ONE')}, ${url('GONE')} | join`); assert.ok(/take 2: google 404/.test(o.text), o.text);
+    // A restart carries the parts with it.
+    world.sent = []; await E.resumeEdit({ link: `${url('ONE')}, ${url('TWO')}`, fx: 'join: top from 1, bottom from 2' }); assert.ok(/resumed after the restart/.test(world.sent[0]) && /the bottom comes from take 2/.test(world.sent[0]), world.sent[0]);
+    console.log('raw edit, joined and handwritten: all checks passed');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
