@@ -208,8 +208,8 @@ function penAndNotes(t) {
   const pen = [first];
   for (const c of more) {
     const x = c.replace(/^[,;]\s*/, '').trim();
-    let nothing = false;
-    if (/[a-z]{3}/i.test(x) && !/\d/.test(x.replace(/\u0001\d+\u0001/g, '')) && pen.join('').includes('\u0001')) {
+    let nothing = /^(?:the |his |my )?(?:captions?|hook|titles?|title cards?|music|song|zooms?)\b/i.test(x); // "captions at the bottom" doesn't move the writing
+    if (!nothing && /[a-z]{3}/i.test(x) && !/\d/.test(x.replace(/\u0001\d+\u0001/g, '')) && pen.join('').includes('\u0001')) {
       try { const a = HW.parseWrite('"x"'), b = HW.parseWrite(`"x" ${back(x)}`); nothing = b.ignored.length > 0 && JSON.stringify({ ...a, ignored: [] }) === JSON.stringify({ ...b, ignored: [] }); } catch { /* the pen's own error, said below */ }
     }
     if (nothing) said.push(back(x)); else pen.push(c);
@@ -222,12 +222,12 @@ function parseFx(notes, count = 1) {
   const o = { join: null, writes: [], asIs: false, parts: [], rest: '' };
   const rest = [], beside = []; // beside: notes said next to the words of a write part
   // Orders run together with commas ("join, write: …") are still separate orders.
-  const parts = splitParts(notes).flatMap((p) => (/^\s*(?:join|composite|stitch|one (?:continuous |single )?shot|as one shot|as[- ]is|write|hand-?writ(?:e|ing))\s*(?:[:=,;."“]|$)/i.test(p) ? splitOrders(p) : WRITE_AFTER.test(p.replace(/["“”][^"“”]*["“”]/g, '""')) ? splitOrders(p, true) : [p]));
+  const parts = splitParts(notes).flatMap((p) => (/^\s*(?:join|composite|stitch|one (?:continuous |single )?shot|as one shot|as[- ]is|write|hand-?writ(?:e|ing))\s*(?:[:=,;."“]|$)/i.test(p) ? splitOrders(p) : WRITE_AFTER.test(p.replace(/["“”][^"“”]*["“”]/g, '""')) ? splitOrders(p, true).flatMap((x, i) => (i || JOIN.test(x.trim()) ? splitOrders(x) : [x])) : [p]));
   let how = null; // what the join is told, from its own part and from any part beside it that is only about the join
   for (const part of parts) {
     const t = part.trim();
     let m;
-    if ((m = t.match(JOIN)) && (!m[2] || aboutFrame(t) || framed(m[2], count)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side by side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
+    if ((m = t.match(JOIN)) && (!m[2] || aboutFrame(t) || /\b(?:top|left)\b[\s\S]*\b(?:bottom|right)\b/i.test(m[2]) || framed(m[2], count)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side by side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
       if (how) throw new Error('two join parts in one edit; put everything in one');
       if (count < 2) throw new Error('join needs two or more different links: the takes to make into one shot');
       if (count > TJ.MAX_TAKES) throw new Error(`one shot can join ${TJ.MAX_TAKES} takes at most; ${count} links were given`);
@@ -257,6 +257,7 @@ function parseFx(notes, count = 1) {
   if (o.asIs) o.parts.push('as is');
   if (!o.join && !o.writes.length) return { ...o, asIs: false, parts: [], rest: String(notes || '').trim() }; // an ordinary edit: its notes untouched
   if (o.asIs && o.join && o.join.cut) throw new Error('"as is" and "cut" pull against each other: leave one out');
+  o.told = rest.join('|'); o.beside = beside; // for the receipt
   o.rest = [...rest, ...beside].join('|').trim();
   return o;
 }
@@ -269,9 +270,14 @@ function fxLine(fx) {
   for (const w of fx.writes) out.push(`"${w.text.replace(/\n/g, ' ')}" handwritten on it${w.cue ? ` when he says "${w.cue}"` : w.last ? ` in the last ${w.last}s` : w.last === 0 ? ' at the end' : w.at != null ? ` at ${w.at}s` : ''}${w.left.length ? ` (without ${w.left.join('')}, a pen can't write emoji)` : ''}${w.ignored.length ? ` (not understood and left out: ${w.ignored.join(' ')})` : ''}`);
   if (fx.join && fx.join.cut) out.push('retakes and dead air cut out of it');
   if (fx.join && fx.join.fill) out.push('filling the frame');
-  const over = fx.asIs ? fx.rest.split('|').map((x) => x.trim()).filter((x) => x && !/^(?:no|without)\b/i.test(x)).join(', ') : '';
-  if (fx.asIs) out.push(`nothing else changed${over ? `, so this is not done: "${over.slice(0, 120)}"` : ''}`);
-  else if (fx.rest && (fx.join || fx.writes.length)) out.push(`the rest are notes for the edit: "${fx.rest.replace(/\|/g, ', ').slice(0, 120)}"`);
+  const beside = fx.beside || [], cut = (l) => l.map((x) => x.trim()).filter(Boolean).join(', ').slice(0, 160);
+  const unused = fx.asIs ? cut(fx.rest.split('|').filter((x) => !/^\s*(?:no|without)\b/i.test(x))) : '';
+  if (fx.asIs) out.push(`nothing else changed${unused ? ` (notes not used: "${unused}")` : ''}`);
+  else {
+    const own = cut((fx.told == null ? fx.rest : fx.told).split('|'));
+    if (own && (fx.join || fx.writes.length)) out.push(`the rest are notes for the edit: "${own}"`);
+    if (beside.length) out.push(`not something the pen does, so passed on only as a note for the edit: "${cut(beside)}"`);
+  }
   return out.join('; ');
 }
 
