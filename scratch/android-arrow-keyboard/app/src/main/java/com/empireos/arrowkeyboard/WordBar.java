@@ -234,7 +234,11 @@ final class WordBar {
         if (before == null) return false;
         Word w = Word.at(before, "");
         if (w.none() || !w.alone) return false;
-        if (w.all().equals(kept)) { learn(kept); kept = null; return false; }                // he took it back and goes on with it
+        if (w.all().equals(kept)) {                             // he took it back and goes on with it
+            if (w.trail.isEmpty()) learn(kept);                 // with a comma behind it he may only have wanted the Space gone: left as it is, but not learned
+            kept = null;
+            return false;
+        }
         kept = null;
         Words.Found f = w.all().equals(at.all()) ? found : words.find(w.all(), mine);
         if (f.best.isEmpty() || !goes(w, f)) return false;

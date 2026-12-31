@@ -538,6 +538,15 @@ public class KeyboardTest {
                 + " fuck shit damn duck hoodie signup login wifi ChatGPT asdfgh hmm ugh OK ok a").split(" ")) assertFalse(s, find(s).sure);
     }
 
+    @Test public void newerWordsAndPluralsAreLeftAlone() throws Exception {
+        for (String s : ("livestreams iphones iPhones jordans gmails ofc virality esports youtuber elote grindr laggy tmobile vaping vape barista pilates patreon opioids twerk situationship gaslighting"
+                + " airbnb hennessy walmart usted momento tiempo Thanos boseman weeknd fairytale backstory offseason southside swole thingies thanx lipo kickass imessage graphene hydrogel uploader lifelike"
+                + " instagrams snapchats tiktoks tomorrows brunches airpods").split(" ")) assertFalse(s + find(s).best, find(s).sure);
+        // The rule for plurals lets no ordinary slip through.
+        String[] all = "wass was thinhs things alwaya always peopke people becausr because thigns things somethinf something".split(" ");
+        for (int i = 0; i < all.length; i += 2) { assertTrue(all[i], find(all[i]).sure); assertEquals(all[i + 1], find(all[i]).best.get(0)); }
+    }
+
     @Test public void threeWordsNeverHisOwn() throws Exception {
         for (String s : "t th tge hel hello keyb Ab curremt suggwst xqzt tarell mov3 don'".split(" ")) {
             Words.Found f = find(s);

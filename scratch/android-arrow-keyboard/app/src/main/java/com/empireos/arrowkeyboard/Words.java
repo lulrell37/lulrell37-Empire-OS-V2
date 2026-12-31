@@ -35,7 +35,7 @@ final class Words {
 
     // What a slip costs. One whole step away on the keyboard is `near`; the score of a word is how common it is less WEIGHT for every point.
     private static final float NEAR = 0.55f, FAR = 1.15f, EXTRA = 0.85f, EXTRA_NEAR = 0.6f, LEFT_OUT = 0.8f, DOUBLE = 0.45f, SWAPPED = 0.6f, IE = 0.35f,
-            MARK = 0.12f, FIRST = 0.25f, SPLIT = 1.05f, WEIGHT = 75, MORE = 0.32f, LETTER = 0.02f, FLOOR = 25, GAP = 16;
+            MARK = 0.12f, FIRST = 0.25f, SPLIT = 1.05f, WEIGHT = 75, MORE = 0.32f, LETTER = 0.02f, FLOOR = 25, GAP = 16, PLURAL = 60;
 
     // The tree: for each node its letter, the word that ends there (-1 = none), its first child, its next brother, the most common word under it.
     private char[] letter = new char[1 << 19];
@@ -294,11 +294,19 @@ final class Words {
         return false;
     }
 
+    /** livestreams, iphones, jordans: a word on the list with an s is no slip, though the list hasn't got it. A doubled s is one: wass. */
+    private boolean more(String key) {
+        int n = key.length() - 1;
+        if (n < 4 || key.charAt(n) != 's' || key.charAt(n - 1) == 's') return false;
+        int x = look(key.substring(0, n));
+        return x >= 0 && Math.abs(common[x]) >= PLURAL;
+    }
+
     /** Close to one common word and clearly closer than to the next. */
     private boolean sure(String key, boolean capital, List<Object[]> all) {
         Object[] a = all.get(0);
         float cost = (Float) a[2], score = (Float) a[1];
-        if (cost < 0 || key.length() < 3 || key.indexOf('\'') >= 0 && cost > 0.3f) return false;
+        if (cost < 0 || key.length() < 3 || key.indexOf('\'') >= 0 && cost > 0.3f || more(key)) return false;
         // jayla, Kyla: a name that is not on the list is no slip for one that is.
         if (Character.isUpperCase(((String) a[0]).charAt(0)) && (key.length() < 7 || cost > 0.65f)) return false;
         // Cortez, Latrice: with a capital it can be a name instead of a rare word gone wrong. The first word of a sentence has one too, so

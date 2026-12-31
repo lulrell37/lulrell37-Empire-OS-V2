@@ -31,9 +31,9 @@ It lives under `scratch/` because `build.yml` skips `scratch/**`: a push here ne
 - **Autocorrect:** when the middle word is gold, Space puts it in place of what he typed. One Backspace right after brings his own
   word back; going on with that word, or tapping it on the left of the row, teaches it to the keyboard (Settings can forget them).
   Only Space corrects, never Enter or Send. Never: real words, slang, three of a letter (sooo), a capital in the middle of a
-  sentence, words with digits, tags and addresses, one-line boxes that didn't ask for it.
+  sentence, words with digits, tags and addresses, a word from the list with an s behind it (livestreams), one-line boxes that didn't ask for it.
 - No row in password, email, web address and number boxes, terminals, and where an app asks for no suggestions.
-- `assets/words.txt`: 161,000 English words, from Android's own open-source list (Apache 2.0) plus today's words
+- `assets/words.txt`: 162,000 English words, from Android's own open-source list (Apache 2.0) plus today's words
   (`tools/make-words.py`). A slip costs less the nearer the wrong key is to the right one. On the phone, nothing is sent. English only.
 - They also work in the keyboard's own boxes (translate from English, Write it for me).
 
@@ -47,7 +47,8 @@ The handles are claimed from Android's Back swipe (`setSystemGestureExclusionRec
 
 Every key and every button of the keyboard, by its own switch: it goes to the motor directly, so the phone's "touch vibration"
 setting doesn't silence it. Keys: `KeyboardView.press`; everything else in one place, `Board.dispatchTouchEvent`, so a new button
-has it by itself. In a list that scrolls, a tap vibrates and a scroll doesn't.
+has it by itself. In a list that scrolls, a tap vibrates and a scroll doesn't. The saved-login chips are the exception: Android draws
+them in the password app's own window, so the keyboard never hears of that tap.
 
 ## The keys
 

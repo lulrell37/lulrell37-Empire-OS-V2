@@ -204,7 +204,8 @@ final class Board extends FrameLayout {
             return new float[]{strip, all - strip - words, words};
         }
         // Sideways there is little height: never cover more than about half of the screen (a floating one covers less of its width).
-        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f)), k = Math.min(1, most / (strip + keys + words));
+        // The words get some room of their own there, or every key would be smaller for them.
+        float most = Math.max(170 * dp, screen * (floats ? 0.6f : 0.52f) + Math.min(words, 0.06f * screen)), k = Math.min(1, most / (strip + keys + words));
         return new float[]{strip * k, keys * k, words * k};
     }
 
