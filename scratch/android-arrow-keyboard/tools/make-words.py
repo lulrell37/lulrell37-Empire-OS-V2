@@ -41,7 +41,7 @@ Tarell 100|Burrus 100|Selene 85|Aisha 85
 FIX = """i>I|im>I'm|ive>I've|dont>don't|cant>can't|wont>won't|didnt>didn't|doesnt>doesn't|isnt>isn't|wasnt>wasn't|arent>aren't|werent>weren't|couldnt>couldn't
 wouldnt>wouldn't|shouldnt>shouldn't|havent>haven't|hasnt>hasn't|hadnt>hadn't|aint>ain't|yall>y'all|thats>that's|whats>what's|theres>there's|heres>here's|wheres>where's
 whos>who's|hes>he's|shes>she's|youre>you're|theyre>they're|youll>you'll|theyll>they'll|itll>it'll|youve>you've|theyve>they've|weve>we've|youd>you'd|theyd>they'd
-i'm>I'm|i've>I've|i'll>I'll|i'd>I'd|alot>a lot|teh>the|monday>Monday|tuesday>Tuesday|wednesday>Wednesday|thursday>Thursday|friday>Friday|saturday>Saturday|sunday>Sunday
+i'm>I'm|i've>I've|i'll>I'll|i'd>I'd|alot>a lot|infact>in fact|tobe>to be|noone>no one|aslong>as long|atleast>at least|eachother>each other|incase>in case|teh>the|monday>Monday|tuesday>Tuesday|wednesday>Wednesday|thursday>Thursday|friday>Friday|saturday>Saturday|sunday>Sunday
 january>January|february>February|april>April|june>June|july>July|august>August|september>September|october>October|november>November|december>December"""
 
 

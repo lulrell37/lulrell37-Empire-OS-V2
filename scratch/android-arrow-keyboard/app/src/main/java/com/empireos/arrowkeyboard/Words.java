@@ -276,7 +276,7 @@ final class Words {
             for (Object[] a : all) near |= (Float) a[2] >= 0 && (Float) a[2] < 0.9f && (Float) a[1] > 0;
             List<Object[]> pairs = new ArrayList<>();
             two(key, pairs);
-            for (Object[] p : pairs) if (near) p[1] = (Float) p[1] - 15;
+            for (Object[] p : pairs) if (near && !everyday((Float) p[1])) p[1] = (Float) p[1] - 15;
             all.addAll(pairs);
         }
         all.sort((a, b) -> Float.compare((Float) b[1], (Float) a[1]));
@@ -310,6 +310,11 @@ final class Words {
             if (score < (two ? 150 - WEIGHT * SPLIT : 100)) return false;
             if (two) for (Object[] o : all) if (((String) o[0]).indexOf(' ') < 0 && (Float) o[2] >= 0 && (Float) o[2] < 0.95f && (Float) o[1] > score - 40) return false;
         }
+        if (!two) for (Object[] o : all) {
+            String b = (String) o[0];
+            int gap = b.indexOf(' ');
+            if (gap > 0 && (Float) o[2] > 0 && everyday((Float) o[1] + (gap == 1 || gap == b.length() - 2 ? 30 : 0))) return false;
+        }
         float limit = key.length() == 3 ? 0.65f : key.length() == 4 ? 0.9f : key.length() <= 6 ? 1.25f : 1.75f;
         if (cost > limit || score < FLOOR) return false;
         for (int i = 1; i < all.size(); i++) {
@@ -335,6 +340,9 @@ final class Words {
         int x = part(a), y = part(b);
         if (x >= 0 && y >= 0) all.add(new Object[]{form[x] + " " + form[y], Math.min(common[x], common[y]) - (a.length() == 1 || b.length() == 1 ? 30 : 0) - WEIGHT * cost, cost});
     }
+
+    /** In fact, to be: two words so common that running them together is as likely as a slip in one. Not: hop fully. */
+    private static boolean everyday(float score) { return score + WEIGHT * SPLIT >= 138; }
 
     private int part(String s) {
         if (s.length() == 1 && !s.equals("a") && !s.equals("i")) return -1;

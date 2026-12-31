@@ -2,6 +2,8 @@ aint>ain't
 alot>a lot
 april>April
 arent>aren't
+aslong>as long
+atleast>at least
 august>August
 cant>can't
 couldnt>couldn't
@@ -9,6 +11,7 @@ december>December
 didnt>didn't
 doesnt>doesn't
 dont>don't
+eachother>each other
 february>February
 friday>Friday
 hadnt>hadn't
@@ -22,6 +25,8 @@ i'm>I'm
 i've>I've
 i>I
 im>I'm
+incase>in case
+infact>in fact
 isnt>isn't
 itll>it'll
 ive>I've
@@ -29,6 +34,7 @@ january>January
 july>July
 june>June
 monday>Monday
+noone>no one
 november>November
 october>October
 saturday>Saturday
@@ -44,6 +50,7 @@ theyll>they'll
 theyre>they're
 theyve>they've
 thursday>Thursday
+tobe>to be
 tuesday>Tuesday
 wasnt>wasn't
 wednesday>Wednesday

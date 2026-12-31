@@ -639,7 +639,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case Key.RIGHT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_RIGHT); else arrow(KeyEvent.KEYCODE_DPAD_RIGHT, false); break;
             case Key.DOWN: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
-                if (box) this.box.press(KeyEvent.KEYCODE_DEL); else { press(KeyEvent.KEYCODE_DEL); if (tool == null) kept = null; }
+                if (box) this.box.press(KeyEvent.KEYCODE_DEL); else { place.typed(SystemClock.uptimeMillis()); press(KeyEvent.KEYCODE_DEL); if (tool == null) kept = null; }
                 wordBar.rubbed(again);
                 updateCaps();
                 break;

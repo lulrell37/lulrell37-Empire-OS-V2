@@ -525,6 +525,14 @@ public class KeyboardTest {
         }
     }
 
+    @Test public void twoWordsRunTogetherNeverBecomeOneWrongOne() throws Exception {
+        for (String s : "infact tobe noone letus isaid aslong onmy weare heis inthe ofthe atleast".split(" ")) {
+            Words.Found f = find(s);
+            assertTrue(s + f.best, !f.sure || f.best.get(0).indexOf(' ') > 0);
+        }
+        assertEquals("hopefully", find("hopfully").best.get(0));
+    }
+
     @Test public void realWordsNamesAndSlangAreLeftAlone() throws Exception {
         for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled shoulda coulda woulda wifey turnt gpt grwm jayden Jayden Aaliyah mya Rae kyla Kaylani jaquan mucho donde vibing tonite matcha glutes innit bby Cortez cortez Latrice Montrell montrell haram noche nahh Dayvon Destinee Brooklynn Gunna"
                 + " fuck shit damn duck hoodie signup login wifi ChatGPT asdfgh hmm ugh OK ok a").split(" ")) assertFalse(s, find(s).sure);
