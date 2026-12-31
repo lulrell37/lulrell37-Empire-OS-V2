@@ -349,7 +349,7 @@ const tgr = express.Router();
 const USER_ERR = /not signed in|isn't connected|no Telegram API|phone number|no login waiting|code|password|bad chat|bad message id|empty|too long|too big|couldn't read that recording|no voice message there/;
 const tgFail = (res, e) => { const user = USER_ERR.test(e.message); if (!user) console.error(`tg user failed: ${e.message}`); res.status(user ? 400 : 502).json({ error: e.message }); };
 const tgCall = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { tgFail(res, e); } };
-tgr.get('/status', tgCall(async () => d().tgUser().status()));
+tgr.get('/status', tgCall(async () => { const u = d().tgUser(); return u.check ? u.check() : u.status(); }));
 tgr.post('/login', tgCall((req) => d().tgUser().login((req.body || {}).phone)));
 tgr.post('/code', tgCall((req) => d().tgUser().code((req.body || {}).code, (req.body || {}).password)));
 tgr.post('/logout', tgCall(() => d().tgUser().logout()));

@@ -201,6 +201,30 @@ async function attach(cl) {
 
 const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
 
+async function ended() {
+  await stop(); await dropSession();
+  state = { status: 'needs_login', error: 'Telegram ended this session (logged out from Devices?)', me: null };
+  console.error('tg user failed: session ended by Telegram; he has to sign in again from the game');
+  d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
+}
+// Telegram can end the sign-in while we are connected. Only its own "this sign-in is dead" answer counts, never a bad network: then the game gets the sign-in page, not the raw error
+// (owner, 2026-12-31: "401: AUTH_KEY_UNREGISTERED (caused by messages.GetDialogs)").
+const alive = (fn) => async (...a) => {
+  const cl = client;
+  try { return await fn(...a); } catch (e) {
+    if (!dead(e)) throw e;
+    if (cl && cl === client) await ended();
+    throw new Error('not signed in to your Telegram yet: Telegram signed you out. Open Telegram again to sign in');
+  }
+};
+let checkedAt = 0;
+async function check() {
+  if (client && client.connected && Date.now() - checkedAt > 60e3) {
+    checkedAt = Date.now(); let t;
+    await Promise.race([alive(() => need().getDialogs({ limit: 1 }))().catch(() => {}), new Promise((r) => { t = setTimeout(r, 6000); })]); clearTimeout(t);
+  }
+  return status();
+}
 async function connect() {
   if (!(await enabled())) { await stop(); state = { status: 'off', error: 'switched off', me: null }; return state; }
   if (client && client.connected) return state;
@@ -216,10 +240,7 @@ async function connect() {
     await attach(cl);
   } catch (e) {
     if (dead(e)) {
-      await stop(); await dropSession();
-      state = { status: 'needs_login', error: 'Telegram ended this session (logged out from Devices?)', me: null };
-      console.error('tg user failed: session ended by Telegram; he has to sign in again from the game');
-      d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
+      await ended();
     } else {
       state = { status: 'error', error: e.message, me: state.me };
       console.error(`tg user failed: connect: ${e.message}`);
@@ -452,4 +473,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, start, stop, connect, login, code, logout, dialogs, messages, send, react, sendVoice, media, photo, read, status, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, _client: () => client, start, stop, connect, login, code, logout, dialogs: alive(dialogs), messages: alive(messages), send: alive(send), react: alive(react), sendVoice: alive(sendVoice), media: alive(media), photo: alive(photo), read: alive(read), status, check, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { checkedAt = 0; photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
