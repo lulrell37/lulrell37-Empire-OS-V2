@@ -27,6 +27,20 @@ const workers = require('../workers');
   wt._setDeps({ sync, workers: { get: async () => null }, runtime: { findTags: (t) => [{ name: 'WORKER_INBOX', arg: '' }] } });
   assert.match(await wt.run('9', '[WORKER_INBOX]'), /nothing new/);
 
+  // Updates while it builds (2026-12-31): plain words to him at once, never doubled, never in a flood, never called a worker.
+  { const sent = []; let row = { id: '9', status: 'running', title: 'Blank map' }, down = false;
+    wt._setDeps({ sync, workers: { get: async () => row, sendUpdate: async (w, t) => { if (down) throw new Error('telegram down'); sent.push(t); } }, runtime: { findTags: (t) => [{ name: 'JOB_UPDATE', arg: /JOB_UPDATE: ([^\]]+)/.exec(t)[1] }] } });
+    assert.match(await wt.run('9', '[JOB_UPDATE: Found it: the road file never loaded. Fixing it now.]'), /sent to Mr\. Burrus/);
+    assert.deepStrictEqual(sent, ['🔧 Blank map\nFound it: the road file never loaded. Fixing it now.']);
+    assert.match(await wt.jobUpdate('9', 'Found it: the road file never loaded. Fixing it now.'), /already has/);
+    assert.match(await wt.jobUpdate('9', 'The map draws now.'), /NOT sent: the last one/);
+    wt._sentUpdates.get('9').at = 0;
+    assert.match(await wt.jobUpdate('9', 'The worker is testing it.'), /never "worker"/);
+    down = true; assert.match(await wt.run('9', '[JOB_UPDATE: The map draws now.]'), /NOT sent: telegram down/);
+    down = false; assert.match(await wt.jobUpdate('9', 'The map draws now.'), /sent/); assert.strictEqual(sent.length, 2, 'one that failed can be sent again');
+    row = { ...row, status: 'done' }; wt._sentUpdates.clear(); assert.match(await wt.jobUpdate('9', 'One more thing about it.'), /not running/); assert.strictEqual(sent.length, 2);
+    assert.match(require('../workers')._jobHow || '', /JOB_UPDATE/); }
+
   // [WORKER_MESSAGE] needs a running code worker.
   assert.match(await workers.message('no bar here'), /give the slot and the message/);
   assert.match(await workers.message('3 | hello'), /nothing of yours is running in slot 3/);

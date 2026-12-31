@@ -168,6 +168,7 @@ async function run(id, text) {
     // The phone line (owner, 2026-11-26): a worker asks J.A.R.V.I.S. mid-job, or reads
     // what he sent it, instead of guessing or stopping for Mr. Burrus.
     if (t.name === 'ASK_JARVIS') { out.push(await askJarvis(id, t.arg).catch((e) => `ASK_JARVIS failed: ${e.message}. Carry on with your best judgment.`)); continue; }
+    if (t.name === 'JOB_UPDATE') { out.push(await jobUpdate(id, t.arg).catch((e) => { console.error(`workers failed: #${id} update to him: ${e.message}`); return `JOB_UPDATE was NOT sent: ${e.message}. Carry on.`; })); continue; }
     if (t.name === 'WORKER_INBOX') { out.push(await readInbox(id).catch((e) => `WORKER_INBOX failed: ${e.message}`)); continue; }
     if (GATED.has(t.name)) {
       try {
@@ -251,6 +252,28 @@ async function workerRow(id) {
   try { return (d().workers || require('./workers')).get(id); } catch { return null; }
 }
 
+// While a job is being built he hears how it is going, in plain words, as it happens (owner, 2026-12-31: "when jarvus is building something
+// i would like hm to give me updates like this duing the buid"): what was found, what is being done about it, what broke. The job writes it
+// ([JOB_UPDATE: …], UPDATES_HOW in workers.js); it goes to his chat at once, as text, in the first person. Not the report: that still comes at the end.
+const UPDATE_GAP_MS = () => (Number(process.env.JOB_UPDATE_GAP_MIN) || 4) * 60e3;
+const sentUpdates = new Map(); // job id -> { at, texts }
+async function jobUpdate(id, text) {
+  if (process.env.JOB_UPDATES === 'off') return 'JOB_UPDATE: updates are switched off. Carry on.';
+  const t = String(text || '').replace(/<!--[^]*?-->/g, '').replace(/https?:\/\/github\.com\/\S+/g, '').replace(/\s+\n/g, '\n').trim();
+  if (t.length < 8) return 'JOB_UPDATE: say what happened, e.g. [JOB_UPDATE: Found why the map was blank: the road file never loaded. Fixing it now.]';
+  const w = await workerRow(id);
+  if (!w || w.status !== 'running') return 'JOB_UPDATE was NOT sent: this job is not running.';
+  if (/\bworkers?\b/i.test(t)) return 'JOB_UPDATE was NOT sent: say it as yourself ("I found…"), never "worker". Send it again.';
+  const s = sentUpdates.get(String(id)) || { at: 0, texts: [] }, now = Date.now(), key = t.toLowerCase().replace(/\W+/g, ' ').trim();
+  if (s.texts.includes(key)) return 'JOB_UPDATE: he already has that one. Carry on.';
+  if (now - s.at < UPDATE_GAP_MS()) return 'JOB_UPDATE was NOT sent: the last one was only a few minutes ago. Save it for the next one.';
+  sentUpdates.set(String(id), { at: now, texts: [...s.texts, key].slice(-30) });
+  const line = `🔧 ${w.title}\n${t.length > 700 ? `${t.slice(0, 700).replace(/\s+\S*$/, '')}…` : t}`;
+  try { await (d().workers || require('./workers')).sendUpdate(w, line); }
+  catch (e) { sentUpdates.set(String(id), s); throw e; }
+  return 'JOB_UPDATE: sent to Mr. Burrus.';
+}
+
 // Messages J.A.R.V.I.S. sent a running worker ([WORKER_MESSAGE] in workers.js), unread first.
 const INBOX = 'worker_inbox';
 async function readInbox(id) {
@@ -332,4 +355,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { inboxHandler, askJarvis, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { inboxHandler, askJarvis, jobUpdate, _sentUpdates: sentUpdates, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
