@@ -20,7 +20,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -42,7 +44,7 @@ final class Board extends FrameLayout {
     private final Sizer sizer;
     /** The place of the card when he took hold of it, and the height of what is sized with it (not the box row, not the bar). */
     private final Rect held = new Rect();
-    private float heldKeys, heldAll;
+    private float heldKeys;
     private boolean wordsOn;
     private final View tools;
     private final Map<Tool, ImageButton> buttons = new EnumMap<>(Tool.class);
@@ -246,8 +248,11 @@ final class Board extends FrameLayout {
 
     private static void size(View v, int height) {
         LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) v.getLayoutParams();
+        if (p.width == -1 && p.height == height) return;
         p.width = -1;
         p.height = height;
+        v.forceLayout();                            // or Android takes the sizes it measured last time
+        ((View) v.getParent()).forceLayout();
     }
 
     private Boolean painted;
@@ -273,6 +278,27 @@ final class Board extends FrameLayout {
         }
         card.layout(x, y, x + w, y + h);
         if (sizer.getVisibility() == VISIBLE) sizer.layout(x - over(), y - over(), x + w + over(), y + h + over());
+        if (Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(grips(x, y, x + w, y + h));
+    }
+
+    /**
+     * The places he pulls at: with the keyboard against the side of the screen, Android would take a pull inwards for its Back swipe.
+     * It gives up 200dp of each side at most, so the corners go first.
+     */
+    private List<Rect> grips(int x, int y, int x2, int y2) {
+        List<Rect> l = new ArrayList<>();
+        if (!floating()) return l;
+        int o = over(), at = Ui.px(getContext(), 56), half = Ui.px(getContext(), 26);
+        if (!sizing()) {
+            l.add(new Rect(x, y2 - Ui.px(getContext(), HANDLE_DP), x + Ui.px(getContext(), 48), y2));
+            return l;
+        }
+        for (int[] s : new int[][]{{x - o, x + at}, {x2 - at, x2 + o}}) {
+            l.add(new Rect(s[0], y - o, s[1], y + at));
+            l.add(new Rect(s[0], y2 - at, s[1], y2 + o));
+            l.add(new Rect(s[0], (y + y2) / 2 - half, s[1], (y + y2) / 2 + half));
+        }
+        return l;
     }
 
     private int over() { return Ui.px(getContext(), Sizer.OVER_DP); }
@@ -311,8 +337,6 @@ final class Board extends FrameLayout {
         float dp = getResources().getDisplayMetrics().density, screen = getResources().getConfiguration().screenHeightDp * dp;
         if (begin) {
             place(held);
-            float[] h = heights(getContext(), prefs);
-            heldAll = h[0] + h[1] + h[2];
             heldKeys = strip.getHeight() + body.getHeight() + (words.getVisibility() == VISIBLE ? words.getHeight() : 0);
             return;
         }
@@ -329,11 +353,14 @@ final class Board extends FrameLayout {
                 prefs.set(kept(getContext(), Prefs.FLOAT_W), w / dp);
             }
             if ((sides & (Sizer.TOP | Sizer.BOTTOM)) != 0) {
-                float rest = held.height() - heldKeys, part = heldAll / Math.max(1, heldKeys);          // the words can be away: a password box
+                float rest = held.height() - heldKeys, big = (STRIP_DP + WORDS_DP + KeyboardView.ROWS_DP) * dp;
+                boolean away = words.getVisibility() != VISIBLE && prefs.on(Prefs.WORDS, true);         // a password box: the words are not there, but count
                 float most = Math.min(MOST_HEIGHT * screen, ((sides & Sizer.TOP) != 0 ? bottom - t : roomB - top) - rest);
-                float all = Math.max(LEAST_HEIGHT_DP * dp, Math.min(most * part, (heldKeys + ((sides & Sizer.TOP) != 0 ? -dy : dy)) * part));
-                prefs.set(kept(getContext(), Prefs.FLOAT_H), Math.min(all, MOST_HEIGHT * screen) / dp);
-                float now = Math.min(all, MOST_HEIGHT * screen) / part + rest;
+                float all = Math.min(most, heldKeys + ((sides & Sizer.TOP) != 0 ? -dy : dy));
+                if (away) all = all + WORDS_DP * dp > big ? all + WORDS_DP * dp : all / (1 - WORDS_DP * dp / big);
+                all = Math.max(LEAST_HEIGHT_DP * dp, Math.min(MOST_HEIGHT * screen, all));
+                prefs.set(kept(getContext(), Prefs.FLOAT_H), all / dp);
+                float now = all - (away ? WORDS_DP * dp * Math.min(1, all / big) : 0) + rest;
                 if ((sides & Sizer.TOP) != 0) top = bottom - now; else bottom = top + now;
             }
         }
@@ -452,7 +479,7 @@ final class Board extends FrameLayout {
     /** Every button's name and place. Names only: nothing he typed or copied. */
     static void dump(View v, PrintWriter out) {
         if (v.getVisibility() != VISIBLE) return;
-        CharSequence name = v.getContentDescription();
+        CharSequence name = v.getTag() instanceof String ? (String) v.getTag() : v.getContentDescription();      // a tag where the words are his own
         Rect seen = new Rect();
         if (name != null && v.getGlobalVisibleRect(seen)) {
             int[] at = new int[2], in = new int[2];

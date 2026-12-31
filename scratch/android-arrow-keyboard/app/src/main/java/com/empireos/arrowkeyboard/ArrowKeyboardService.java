@@ -777,6 +777,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** A tap on a word goes behind what he wrote by hand before it, as every key does. */
     void pick(int i) { behindWords(() -> { wordBar.pick(i); updateCaps(); }, false, false); }
 
+    void forgot() { wordBar.fresh(); }
+
     /** The text the words are about; null = none now: nothing to suggest for, or something is selected. */
     WordBar.Spot spot() {
         if (tool != null && box == null) return null;

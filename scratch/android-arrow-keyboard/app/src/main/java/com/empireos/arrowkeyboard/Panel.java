@@ -147,6 +147,16 @@ final class Panel {
         flip(l, prefs, "Show the letter over my finger", Prefs.BUBBLE, true, k);
         flip(l, prefs, "Suggest three words while I type", Prefs.WORDS, true, k);
         flip(l, prefs, "Autocorrect when I tap Space", Prefs.CORRECT, true, k);
+        int own = prefs.words().size();
+        if (own > 0) {                              // one kept by mistake would never be put right again
+            LinearLayout[] mine = new LinearLayout[1];
+            mine[0] = line(c, "Words I taught autocorrect", own + " · Forget", false, v -> {
+                prefs.forgetWords();
+                k.forgot();
+                value(mine[0], "Words I taught autocorrect", "None");
+            });
+            l.addView(mine[0]);
+        }
         flip(l, prefs, "Capital letter at the start of a sentence", Prefs.CAPS, true, k);
         flip(l, prefs, "Keep what I copy in the clipboard", Prefs.CLIPS, true, k);
         String[] sizes = {"Low", "Standard", "Tall"};

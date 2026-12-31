@@ -76,6 +76,11 @@ final class Prefs {
         s.edit().putString(MINE, b.toString()).apply();
     }
 
+    void forgetWords() {
+        SharedPreferences s = locked(context) ? null : secret();
+        if (s != null) s.edit().remove(MINE).apply();
+    }
+
     void drop(String k) { open.edit().remove(k).apply(); }
 
     void connect(String server, String key) {

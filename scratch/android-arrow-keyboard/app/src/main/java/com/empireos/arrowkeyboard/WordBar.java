@@ -158,6 +158,7 @@ final class WordBar {
             t.setTextColor(goes && i == 1 ? Ui.GOLD : Ui.TEXT);
             t.setTypeface(i == 1 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             t.setClickable(s != null);
+            t.setTag(s == null ? null : goes && i == 0 ? "His word" : "Suggestion " + (i + 1));       // what the test script sees: never the word
             t.setContentDescription(s == null ? null : goes && i == 0 ? "Keep " + s : s);
         }
     }

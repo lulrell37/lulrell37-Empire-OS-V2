@@ -36,7 +36,7 @@ final class Buzz {
                 VibrationEffect e = Build.VERSION.SDK_INT >= 29 ? VibrationEffect.createPredefined(heavy ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK)
                         : VibrationEffect.createOneShot(heavy ? 30 : 18, VibrationEffect.DEFAULT_AMPLITUDE);
                 if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_PHYSICAL_EMULATION));
-                else v.vibrate(e, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build());
+                else v.vibrate(e, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
             } catch (RuntimeException e) { /* a phone without a motor, or one that says no: typing goes on */ }
         });
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Installs the signed keyboard on an emulator, turns it on through the real Settings screens, and types with it.
 
-  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|hand|ai|locked|restart|all] [folder for screenshots]
+  python3 -I test-on-emulator.py <serial> [setup|fields|edges|tools|hand|ai|words|slide|size|buzz|new|locked|restart|all] [folder for screenshots]
 
 Every key press is a real touch on the key's place on the screen; every check reads the text and the cursor back
 from the app being typed into (testapp), never from the keyboard.
@@ -644,7 +644,6 @@ def tools():
     show('multi'); press('Clipboard'); check('clipboard: nor after Clear all', not has('Clip 1'), list(views()))
 
     # ---- keyboard styles ----
-    def card(): return list(map(int, re.search(r'CARD (\d+) (\d+) (\d+) (\d+)', sh('dumpsys activity service ' + IME)).groups()))
     def style(n): press('Keyboard style'); press(n + ' keyboard', 1.5)
     show('multi', 'hello there', 5); full = card(); app = sh('dumpsys activity com.empireos.arrowtest/.TestActivity | grep -c .')
     press('Keyboard style')
@@ -858,6 +857,188 @@ def hand():
         check('pen: a palm, a comma, a word: in that order', f['text'] in (('ok, HI',) if sdk == 34 else ('ok, HI', 'ok HI')), f)
 
 
+def said():
+    """The words on the row, read off the screen as he sees them."""
+    sh('uiautomator dump --windows /sdcard/w.xml'); x = sh('cat /sdcard/w.xml')
+    out = []
+    for n in re.findall(r'<node [^>]*>', x):
+        d = re.search(r'package="%s"' % PKG, n) and re.search(r' text="([^"]+)"', n)
+        if d and 'TextView' in n: out.append(d.group(1).replace('&#8220;', '\u201c').replace('&apos;', "'"))
+    return out[:3]
+
+
+def drag(points, ms=16, tool=''):
+    """One finger along these points, with every point its own touch event."""
+    c = ['input %smotionevent DOWN %d %d' % (tool, *points[0])] + ['input %smotionevent MOVE %d %d' % (tool, *p) for p in points[1:]] + ['input %smotionevent UP %d %d' % (tool, *points[-1])]
+    sh('; '.join(c)); time.sleep(.6)
+
+
+def words():
+    """The three words on top, Space putting a slip right, Backspace taking that back."""
+    show('multi'); press('Settings')
+    if has('Words I taught'): press('Words I taught')          # an earlier run's
+    show('multi'); burst('tgere'); time.sleep(.5); w = said()
+    check('words: three of them, over the tool row', len(w) == 3 and w[1] == 'there' and views()['Suggestion 2'][1] < views()['Emoji'][1], (w, views()))
+    if SHOTS: shot('words')
+    seen = []
+    show('multi')
+    for c in 'about':
+        burst(c); time.sleep(.3); seen.append(tuple(said()))
+    check('words: new at every letter', len(set(seen)) == 5 and all(len(s) == 3 for s in seen) and 'about' in seen[2] + seen[3], seen)
+    show('multi'); burst('keyb'); time.sleep(.4); press('Suggestion 2'); f = field(); check('words: a tap puts one in, with a space', f['text'] == 'keyboard ' and f['at'] == 9, f)
+    burst(','); f = field(); check('words: a comma closes up to it', f['text'] == 'keyboard,', f)
+    show('multi'); burst('keyb'); time.sleep(.4); press('Suggestion 2'); burst([' ', 'o']); f = field(); check('words: his own Space after it is not a second one', f['text'] == 'keyboard o', f)
+    show('multi', 'one tgere two', 6); time.sleep(.6); press('Suggestion 2'); f = field(); check('words: cursor in the middle of a word: all of that word', f['text'] == 'one there two' and f['at'] == 9, f)
+    show('caps'); burst('tge'); time.sleep(.4); w = said(); check('words: with his capital', w[1] == 'The', w)
+
+    show('multi'); burst('tgere '); f = field(); check('autocorrect: Space puts a slip right', f['text'] == 'there ' and f['at'] == 6, f)
+    tap(DEL); f = field(); check('autocorrect: one Backspace brings his word back', f['text'] == 'tgere', f)
+    burst(' tgere '); f = field(); check('autocorrect: and now it is his word, everywhere', f['text'] == 'tgere tgere ', f)
+    show('multi'); burst('hsppen, wjat'); f = field(); check('autocorrect: also with a comma behind it', f['text'] == 'happen, wjat', f)
+    burst(' '); tap(DEL, DEL); f = field(); check('autocorrect: the second Backspace is an ordinary one', f['text'] == 'happen, wja', f)
+    show('multi'); burst('ypur'); time.sleep(.4); press('His word'); f = field(); check('words: his own, tapped, stays', f['text'] == 'ypur ', f)
+    burst('ypur '); f = field(); check('words: and is known from then on', f['text'] == 'ypur ypur ', f)
+    press('Settings'); press('Words I taught'); press('ABC'); burst('tgere '); f = field(); check('settings: forgets them again', f['text'] == 'ypur ypur there ', f)
+    show('multi'); burst('bsck agsin shoyld '); f = field(); check('autocorrect: a whole line typed fast', f['text'] == 'back again should ', f)
+    show('multi'); burst('lol nah bruh gonna hello the '); f = field(); check('autocorrect: leaves real words and slang alone', f['text'] == 'lol nah bruh gonna hello the ', f)
+    show('multi', '@', 1); burst('tgere '); f = field(); check('autocorrect: not a name behind an @', f['text'] == '@tgere ', f)
+    show('multi', 'a.', 2); burst('tgere '); f = field(); check('autocorrect: not a piece of an address', f['text'] == 'a.tgere ', f)
+    show('multi', 'my friend ', 10); tap(SHIFT, 't'); burst('gere '); f = field(); check('autocorrect: not a name he gave a capital', f['text'] == 'my friend Tgere ', f)
+    show('single'); burst('tgere'); time.sleep(.4); n = has('Suggestion 2'); burst(' '); f = field(); check('one-line box that did not ask for it: words, but nothing changed', n and f['text'] == 'tgere ', (n, f))
+    for kind in ('password', 'email', 'login', 'number', 'raw'):
+        show(kind); burst('123' if kind == 'number' else 'tge') if kind != 'raw' else None; time.sleep(.4)
+        check('words: no row in a %s box' % kind, not has('Suggestion') and 'WORDS 0' in sh('dumpsys activity service ' + IME), list(views()))
+    for kind in ('web', 'webedit', 'compose'):
+        show(kind); burst('tgere'); time.sleep(.8); n = has('Suggestion 2'); press('Suggestion 2'); f = field(); check(kind + ': a tap puts the word in', n and f['text'].rstrip('|').lower() in ('there ', 'there\xa0'), f)          # web boxes ask for a capital
+        burst('hsppen'); time.sleep(.5); burst(' '); time.sleep(.4); f = field(); print('      %s after Space: %r' % (kind, f['text']))
+        check(kind + ': Space works', f['text'].replace('\xa0', ' ').rstrip('|').lower() in ('there happen ', 'there hsppen '), f)
+    show('busy'); burst('tgere hsppen '); time.sleep(4); f = field(); check('a phone that stutters: no letter lost or doubled', f['text'] in ('there happen ', 'tgere happen ', 'there hsppen ', 'tgere hsppen '), f)
+    show('multi', 'hello there', 0, 5); time.sleep(.5); check('something selected: no words', not has('Suggestion'))
+    show('multi'); press('Settings'); press('Autocorrect when I tap Space: On'); press('ABC'); burst('tgere '); f = field(); check('settings: autocorrect off', f['text'] == 'tgere ', f)
+    press('Settings'); press('Autocorrect when I tap Space: Off'); press('Suggest three words while I type: On'); press('ABC'); burst('tge'); time.sleep(.4)
+    check('settings: words off, the row is gone', not has('Suggestion')); press('Settings'); press('Suggest three words while I type: Off'); press('ABC'); burst('r'); time.sleep(.4); check('settings: and back', has('Suggestion'))
+
+
+def slide():
+    """Holding the space bar and moving sideways moves the cursor."""
+    dp = int(re.findall(r'(\d+)', sh('wm density'))[-1]) / 160
+    def along(way, hold=True, dy=0, steps=12):
+        x, y = keys()[' ']; x -= int(max(-60, min(60, way / 2)) * dp)          # room on both sides
+        if hold: sh('input motionevent DOWN %d %d; sleep .5; ' % (x, y) + '; '.join('input motionevent MOVE %d %d' % (x + way * dp * i / steps, y + dy * dp * i / steps) for i in range(1, steps + 1)) + '; input motionevent UP %d %d' % (x + way * dp, y + dy * dp))
+        else: sh('input swipe %d %d %d %d 120' % (x, y, x + way * dp, y + dy * dp))
+        time.sleep(.6)
+    long = 'the quick brown fox jumps over the lazy dog and runs'
+    for kind in ('multi', 'single', 'compose', 'compose1', 'web', 'webinput', 'webedit', 'password'):
+        show(kind, long, 30); along(-60); a = field()
+        check('%s: slide left moves the cursor left, no space typed' % kind, a['at'] < 28 and a['at'] == a['end'] and a['text'] == long and a['in'], a)
+        along(90); b = field(); check('%s: slide right, back past it' % kind, b['at'] > a['at'] + 3 and b['text'] == long and b['in'], (a, b))
+        burst('x'); c = field(); check('%s: types where it stopped' % kind, c['text'] == long[:b['at']] + 'x' + long[b['at']:], (b, c))
+    show('multi', 'hello', 3); along(-160); cursor('never past the start', 0, 'hello'); along(170); cursor('never past the end', 5, 'hello')
+    along(60, dy=-90); cursor('up over the letters on the way: still only the cursor', 5, 'hello')
+    show('multi', 'a\U0001F600b\U0001F468\u200d\U0001F469\u200d\U0001F467c', 13); along(-34); f = field(); check('whole emoji at a time', f['at'] in (0, 1, 3, 4, 12), f)
+    show('multi', 'hello there', 2, 7); along(-14, steps=4); f = field(); check('something selected: lets go of it', f['at'] == f['end'] <= 2 and f['text'] == 'hello there', f)
+    show('multi', '\u05d0\u05d1\u05d2\u05d3\u05d4', 2); along(24); f = field(); check('Hebrew: right is towards its start', f['at'] < 2, f)
+    show('multi', 'ab', 2); tap(' '); f = field(); check('a tap is still a space', f['text'] == 'ab ', f)
+    hold(' ', 900); f = field(); check('held still and let go: a space', f['text'] == 'ab  ', f)
+    x, y = keys()[' ']; sh('input swipe %d %d %d %d 90' % (x, y, x + 14 * dp, y + 3 * dp)); time.sleep(.4); f = field(); check('a quick tap that drifts: a space, not a slide', f['text'] == 'ab   ', f)
+    show('raw'); along(-40); f = field(); check('terminal or game: arrows', f['text'].startswith('DPAD_LEFT DPAD_LEFT') and 'RIGHT' not in f['text'], f)
+    show('number', '123456789', 5); tap('1'); x, y = keys()[' ']; drag([(x, y)] + [(x - i * 4 * dp, y) for i in range(1, 10)]); f = field(); check('number pad: its space bar too', f['at'] < 6 and f['text'] == '1234516789', f)
+    show('multi', long, 30); press('Keyboard style'); press('Split keyboard', 1.5); along(-40); f = field(); check('split keyboard', f['at'] < 29 and f['text'] == long, f)
+    press('Keyboard style'); press('Standard keyboard', 1.5)
+    if SHOTS:
+        x, y = keys()[' ']; sh('input motionevent DOWN %d %d; sleep .5; input motionevent MOVE %d %d' % (x, y, x - 30 * dp, y)); shot('slide'); sh('input motionevent UP %d %d' % (x - 30 * dp, y))
+    show('frozen', long, 30); at = keys()[' ']; sh('input tap %d %d' % box(0)); time.sleep(1.5); sh('input swipe %d %d %d %d 900' % (*at, at[0] - 200, at[1])); time.sleep(14); f = field()
+    check('hung app: a slide does no harm', f['text'] == long and f['in'] and bool(keys()), f)
+
+
+def card(): return list(map(int, re.search(r'CARD (\d+) (\d+) (\d+) (\d+)', sh('dumpsys activity service ' + IME)).groups()))
+
+
+def sizing(): return 'SIZING' in sh('dumpsys activity service ' + IME)
+
+
+def size():
+    """The floating keyboard, pulled bigger and smaller."""
+    dp = int(re.findall(r'(\d+)', sh('wm density'))[-1]) / 160
+    show('multi', 'hello there', 5)
+    if has('Back to standard'): press('Back to standard')
+    full = card(); press('Keyboard style'); press('Floating keyboard', 1.5)
+    w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
+    x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 500' % (x, y, x, h * .8)); time.sleep(1)
+    press('Resize keyboard'); check('resize: the frame opens', sizing())
+    if has('Reset'): press('Reset')
+    a = card()
+    if SHOTS: shot('resize')
+    def pull(x, y, dx, dy): x = max(4, min(w - 5, x)); sh('input swipe %d %d %d %d 600' % (x, y, max(1, min(w - 2, x + dx * dp)), max(1, min(h - 2, y + dy * dp)))); time.sleep(.8); return card()
+    b = pull(a[2], a[1], -60, 0); check('resize: the right side in: narrower, the left stays', abs(b[2] - (a[2] - 60 * dp)) < 6 * dp and abs(b[0] - a[0]) <= 2 and abs(b[3] - a[3]) <= 2, (a, b))
+    c = pull(b[0], b[1], 0, -80); check('resize: the top up: taller, the bottom stays', abs(c[1] - (b[1] - 80 * dp)) < 6 * dp and abs(c[3] - b[3]) <= 2 and abs(c[2] - b[2]) <= 2, (b, c))
+    d = pull(c[0], c[3], 40, 60); check('resize: a corner does both at once', d[0] > c[0] + 20 and d[3] > c[3] + 20 and abs(d[1] - c[1]) <= 2 and abs(d[2] - c[2]) <= 2, (c, d))
+    e = pull((d[0] + d[2]) // 2, d[1] + 50 * dp, -20, -40); check('resize: by its middle it moves, same size', (e[2] - e[0], e[3] - e[1]) == (d[2] - d[0], d[3] - d[1]) and e[1] < d[1], (d, e))
+    if SHOTS: shot('resize-tall')
+    for _ in range(3): e = card(); e = pull(e[0] + 45 * dp, e[1] + 50 * dp, 400, 0)
+    s = pull(e[2], (e[1] + e[3]) // 2, -50, 0)
+    check('resize: against the edge of the screen a pull is not Back', sizing() and e[2] > w - 12 and abs(s[2] - (e[2] - 50 * dp)) < 8 * dp, (e, s)); e = s
+    press('Done'); check('resize: Done closes the frame', not sizing()); f = field(); check('resize: none of it typed anything', f['text'] == 'hello there' and f['in'], f)
+    tap('x'); f = field(); check('resize: the keys work at the new size', f['text'] == 'hellox there', f)
+    burst('qpalzm'); f = field(); check('resize: the outer keys too', f['text'] == 'helloxqpalzm there', f)
+    show('single', 'again'); check('resize: remembered', card() == e, (card(), e))
+    show('password'); g = card(); press('Resize keyboard'); g2 = pull(g[2], g[3], 0, 40); press('Done'); check('resize: in a password box, without the words, follows the finger too', abs(g2[3] - g[3] - 40 * dp) < 6 * dp and abs(g2[1] - g[1]) <= 2, (g, g2))
+    show('multi', 'hi', 2); press('Resize keyboard'); a = card(); b = pull(a[0], a[3], 600, -900); check('resize: never too small to type on', b[2] - b[0] >= 239 * dp and b[3] - b[1] >= 220 * dp, b)
+    if SHOTS: shot('resize-small')
+    press('Done'); burst('small'); f = field(); check('resize: smallest: types', f['text'] == 'hismall', f)
+    if SHOTS: shot('small')
+    press('Resize keyboard'); a = card(); b = pull(a[2], a[3], 900, 900); b = pull(b[0], b[1], -900, -1900)
+    check('resize: never off the screen', b[0] >= 0 and b[1] >= 0 and b[2] <= w and b[3] <= h and b[3] - b[1] < h * .85, b)
+    if SHOTS: shot('resize-big')
+    sh('input keyevent BACK'); time.sleep(1); check('resize: Back closes the frame, not the keyboard', not sizing() and bool(keys()))
+    burst('big'); f = field(); check('resize: biggest: types', f['text'] == 'hismallbig', f)
+    press('Resize keyboard'); press('Reset'); press('Done'); x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 500' % (x, y, x, y - 300)); time.sleep(1); a = card()
+    x, y = views()['Resize keyboard']; b = pull(x, y, -30 if a[0] > 40 * dp else 30, 40); check('resize: its corner button, pulled, sizes at once', b[3] > a[3] + 60 and abs(b[2] - a[2]) <= 2 and not sizing(), (a, b))
+    x, y = views()['Move keyboard']; sh('input swipe %d %d %d %d 500' % (x, y, x, y - 200)); time.sleep(1); c = card(); check('resize: moving it leaves the size', (c[2] - c[0], c[3] - c[1]) == (b[2] - b[0], b[3] - b[1]), (b, c))
+    press('Resize keyboard'); sh('input tap %d %d' % box(0)); time.sleep(1); check('resize: a tap on his text goes to the app', field()['in'] and bool(card()))
+    if sizing(): press('Done')
+    turn(1); time.sleep(1); s = card(); check('resize: sideways it has its own size and fits', s[3] - s[1] < min(w, h) * .85 and s[1] >= 0, s); turn(0); time.sleep(1); check('resize: upright again: his size', (card()[2] - card()[0], card()[3] - card()[1]) == (c[2] - c[0], c[3] - c[1]), (c, card()))
+    press('Back to standard'); check('resize: the standard keyboard is untouched', card() == full, (card(), full))
+
+
+def knocks():
+    """How often the phone's motor has been asked by this keyboard, and really played."""
+    d = sh('dumpsys vibrator_manager'); d = d if PKG in d else sh('dumpsys vibrator')
+    return [l for l in d.splitlines() if PKG in l and 'ignored' not in l.lower()]
+
+
+def buzz():
+    """A knock for every single press: each key, each button, with the phone's own touch vibration on or off."""
+    show('multi')
+    def one(name, act):
+        a = len(knocks()); full = a >= 40; last = knocks()[-1:] ; act(); time.sleep(.5); k = knocks(); return len(k) > a or full and k[-1:] != last
+    for off in (0, 1):
+        sh('settings put system haptic_feedback_enabled %d' % (1 - off)); sh('settings put system haptic_feedback_intensity %d' % (0 if off else 2)); time.sleep(.5)
+        quiet = []
+        for page in ('letters', 'symbols 1', 'symbols 2'):
+            if page == 'symbols 1': tap(SYM)
+            if page == 'symbols 2': tap(SYM2)
+            for k, at in keys().items():
+                if k in (ABC, SYM, SYM2, GLOBE): continue
+                if not one(k, lambda: sh('input tap %d %d' % at)): quiet.append((page, k))
+        for k in (SYM, SYM2, ABC):
+            if k not in keys(): tap(SYM if SYM in keys() else ABC)
+            if k in keys() and not one(k, lambda: sh('input tap %d %d' % keys()[k])): quiet.append(k)
+        check('vibration: every key on every page, phone\'s own touch vibration %s' % ('off' if off else 'on'), not quiet, quiet)
+    if ABC in keys(): tap(ABC)
+    show('multi'); burst('tge'); time.sleep(.5); quiet = []
+    def tapped(name): at = [v for n, v in views().items() if n.startswith(name)][0]; return one(name, lambda: sh('input tap %d %d' % at))
+    if not tapped('Suggestion 2'): quiet.append('a word')
+    for t in ('Emoji', 'Emoji 😀', 'Backspace', 'Flags', 'ABC', 'Clipboard', 'ABC', 'Keyboard style', 'ABC', 'Settings', 'ABC', 'AI writing tools', 'ABC', 'Handwriting', 'ABC', 'Saved logins', 'ABC', 'Translate', 'Close translate'):
+        if not tapped(t): quiet.append(t)
+        time.sleep(.5)
+    check('vibration: every button of the tools', not quiet, quiet)
+    g = keys(); a = one('globe', lambda: sh('input tap %d %d' % g[GLOBE])); sh('input keyevent BACK'); time.sleep(1); check('vibration: the globe key', a)
+    show('number'); quiet = [k for k, at in keys().items() if k not in (ABC, GLOBE) and not one(k, lambda: sh('input tap %d %d' % at))]; check('vibration: the number pad', not quiet, quiet)
+    show('multi'); press('Settings'); press('Vibrate on tap: On'); press('ABC'); check('vibration: off is off', not one('q', lambda: tap('q'))); press('Settings'); press('Vibrate on tap: Off'); press('ABC'); check('vibration: and on again', one('q', lambda: tap('q')))
+    sh('settings put system haptic_feedback_enabled 1'); sh('settings delete system haptic_feedback_intensity')
+
+
 def keyguard(): return bool(re.search(r'(KeyguardShowing|mIsShowing|showing)=true', sh('dumpsys window policy | grep -iE -A6 "keyguard"') + sh('dumpsys activity activities | grep -i keyguardshowing')))
 
 
@@ -923,6 +1104,10 @@ if __name__ == '__main__':
     if MODE in ('fields', 'all'): fields()
     if MODE in ('tools', 'all'): tools()
     if MODE == 'hand': hand()
+    if MODE in ('words', 'new', 'all'): words()
+    if MODE in ('slide', 'new', 'all'): slide()
+    if MODE in ('size', 'new', 'all'): size()
+    if MODE in ('buzz', 'new', 'all'): buzz()
     if MODE == 'ai': ai()
     if MODE in ('locked', 'all'): locked()
     if MODE == 'edges': edges()
