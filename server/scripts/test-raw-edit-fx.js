@@ -43,6 +43,15 @@ assert.deepStrictEqual(fx(fx('join | cut | write: "x"').parts.join(' | ')).join,
 for (const s of ['put the title at the top from 2 seconds', 'put the hook at the top, from 0 to 3s', 'captions in the middle from 2s on', 'cut out the middle part from 3s to 5s', 'top 3 moments from 2025', 'make the first line the hook', 'end on the last word', 'style: tate, no captions']) assert.strictEqual(fx(`join | ${s}`).rest, s, 'notes stay notes');
 assert.ok(/retakes and dead air cut/.test(E.fxLine(fx('join, cut'))) && /"keep it dark"/.test(E.fxLine(fx('join | keep it dark'))), 'the receipt says all of it');
 for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
+// Notes that only sound like orders stay notes; an order is one wherever the comma puts it; "no music" beside the words still counts.
+for (const n of [1, 2]) for (const s of ['join top creators as the hook', 'join top 5 creators', 'join left-handed people in the hook', 'handwriting: clean captions', 'write "Day one" as the hook, no music, no captions', 'write “Day one” on the cover', 'make it tight, write: the hook slowly', 'he says "a, write: b" twice']) { r = fx(s, n); assert.ok(!r.join && !r.writes.length && r.rest === s, `only a note: ${s}`); }
+for (const s of ['join top 1, bottom 2', 'join side by side, fill', 'join left from the first, right from the second', 'join box 10 55 80 40 from 2', 'join bottom 40% from 2 at 3s, sound from 1']) assert.strictEqual(fx(s).join.mode, 'area', s);
+assert.throws(() => fx('join top and bottom'), /which take/);
+for (const s of ['style: tate, write: "Built" at 2s', 'handwriting: "Built" at 2s', "write: 'Built' at 2s"]) assert.deepStrictEqual(fx(s, 1).writes.map((w) => [w.text, w.at]), [['Built', 2]], s);
+assert.strictEqual(fx('style: tate, write: "Built" at 2s', 1).rest, 'style: tate');
+r = fx('write: "Built" at 2s, gold, no pen, no captions, no music', 1); assert.deepStrictEqual([r.rest, r.writes[0].ignored, r.writes[0].pen, r.parts], ['no captions, no music', [], false, ['write: "Built" at 2s, gold, no pen']], 'what is said about the edit beside the words reaches the edit');
+r = fx('write: "no captions, no music" at 2s', 1); assert.deepStrictEqual([r.writes[0].text, r.rest], ['no captions, no music', ''], 'inside the quotes they are his words');
+assert.deepStrictEqual(fx(fx('write: "Built" at 2s, no captions', 1).parts.join(' | '), 1).writes.length, 1, 'and it survives a restart');
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
 
 // --- the pieces
