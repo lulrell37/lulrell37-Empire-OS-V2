@@ -8,8 +8,10 @@ const CSS=`#questui .stick,#questui .btn,#questui .out,#questui .belt,#tennis .r
 // [what, keys, controller]
 const FIGHT=[['Move','W A S D','Left stick'],['Look','Mouse','Right stick'],['Light blow','J','R1'],['Heavy blow','K','R2'],['Dodge · hold to run','Space · Shift','○'],['Guard','F','L1'],['Parry','G','L2'],['Lock on','Q','R3'],['Use','E','✕']];
 const MOVE=[['Steer, aim','A D or ← →','Left stick']],DO=(t,k='Space',c='✕')=>[t,k,c];
+// the Marches have his own (questPlay.js ui)
+const HIS={'Light blow':'Q','Dodge · hold to run':'Z · Shift','Guard':'Tab','Lock on':'J'};
 export const KEYS={
-  marches:[...FIGHT,['Drink','R','□'],['Use your power','C','△'],['Choose a power','Hold C, or 1 to 0','Hold △, or ← →'],['Horse','H','↑']],
+  marches:[...FIGHT.map(([t,k,c])=>[t,HIS[t]||k,c]),['Bag','B','–'],['Drink','R','□'],['Use your power','C','△'],['Choose a power','Hold C, or 1 to 0','Hold △, or ← →'],['Horse','H','↑']],
   gothcity:[...FIGHT,['Patch yourself up','R','□'],['Throw','C','△'],['Kit','B or Tab','Create']],
   savage:[...FIGHT,['Bandage','R','□'],['Eat','C','△'],['Weapon','1 to 9','← →'],['Bag, make, build','B or Tab','Create'],['Building: put down','J','R1'],['Building: up a floor','K','R2'],['Building: done','C','△']],
   spar:FIGHT,
