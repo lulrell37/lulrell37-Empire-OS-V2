@@ -59,7 +59,7 @@ function parseWrite(arg) {
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
-  s = s.replace(/\b(?:on|when (?:he|I|you) says?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
+  s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
   const m = s.match(QUOTED);
   if (!m) throw new Error('write: needs the words in quotation marks, e.g. write: "Built from scratch" at 2s');
   s = s.replace(m[0], ' ');
@@ -86,9 +86,9 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:over|taking|written in|write time)\\s+${SECS}`, 'i'), (_, v) => { o.over = secs(v); });
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
   take(new RegExp(`\\b(?:at|from|starts?(?: at)?|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
-  take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
+  take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)(?:e?d)?|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
   if (o.at == null && !o.cue) take(/(?:^|[\s,])(\d+:\d{2}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:seconds?|secs?|s)\b))\s*(?:seconds?|secs?|s)?\b/i, (_, v) => { o.at = secs(v); }); // a bare "2s"
-  o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
+  o.ignored = s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);

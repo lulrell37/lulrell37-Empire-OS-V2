@@ -72,6 +72,32 @@ for (const s of ['as is, but keep the captions', 'as is, no sound']) assert.stri
 assert.ok(/notes not used: "no sound"/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no sound', 1))) && !/not used/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no captions, no music', 1))), 'an order "as is" does not cover is said');
 for (const [s, y] of [['top, yellow captions', 'top'], ['top, big captions', 'top'], ['gold, with captions at the bottom', null], ['put the captions at the bottom', null]]) { r = fx(`write: "Built" at 1s, ${s}`, 1); assert.deepStrictEqual([r.writes[0].y, r.writes[0].size, !!r.writes[0].color, /captions/.test(r.rest)], [y, 1, /^gold/.test(s), true], `a word about the captions never changes the writing: ${s}`); }
 assert.strictEqual(fx('write: "Built" at 1s, at the top above the captions', 1).writes[0].y, 'top');
+// The same orders in other words, the way a persona really writes them.
+for (const s of ['join as one shot', 'join them into one continuous shot', 'join both into one video', 'join them in order', 'merge the clips into one video', 'combine both takes into one shot.', 'stitch the two clips together into one', 'join, in that order']) { r = fx(s); assert.ok(r.join && r.join.mode === 'after' && !r.rest, s); assert.deepStrictEqual(fx(r.parts.join(' | ')).parts, r.parts); assert.ok(!/^(?:join|merge|combine|stitch)/.test(s) || !fx(s, 1).join || /^join, in/.test(s), 'one link: a note'); }
+for (const s of ['join the two halves of the story', 'join in on the joke', 'combine the hook with the title', 'merge the first two lines', 'join one of the biggest trends', 'combine the best lines into one hook']) { r = fx(s); assert.ok(!r.join && r.rest === s, `only a note: ${s}`); }
+for (const [s, who] of [['use the audio from the first one', 0], ['sound only from take 2', 1], ['keep the sound of take 1', 0], ['mute the second', 0], ['mute take 1', 1], ['only the sound from the second clip', 1]]) for (const sep of [' | ', ': ']) assert.deepStrictEqual([fx(`join${sep}${s}`).join.sound, fx(`join${sep}${s}`).rest], [who, ''], `whose sound: ${s}`);
+for (const s of ['the sound of the drill opens it', 'make the music sound big', 'mute the background a little']) assert.strictEqual(fx(`join | ${s}`).join.sound, 'all', s);
+for (const s of ['write by hand: "Built" at 2s', 'write in print: "Built" at 2s', 'write this on the screen: "Built" at 2s', 'write the words "Built" at 2s', 'handwritten: "Built" at 2s', 'handwritten "Built" at 2s', 'add handwriting: "Built" at 2s', 'and then write "Built" across the video at 2s', 'write across the screen: "Built" at 2s', 'add some handwriting "Built" at 2s']) { r = fx(s, 1); assert.deepStrictEqual(r.writes.map((w) => [w.text, w.at, w.style]), [['Built', 2, /print/.test(s) ? 'print' : 'script']], s); assert.deepStrictEqual(fx(r.parts.join(' | '), 1).writes, r.writes, 'the same after a restart'); }
+for (const s of ['write the words "Day one" as the hook', 'write this "Day one" in the description', 'handwriting font for the captions', 'add handwriting style captions', 'write down what he says "live"', 'writing "x" is not needed', 'he wrote "Built" on the wall']) { r = fx(s, 1); assert.ok(!r.writes.length && r.rest === s, `only a note: ${s}`); }
+for (const s of ['write: "A" at 2s and write: "B" at 4s', 'write "A" at 2s, write "B" at 4s', 'write: "A" at 2s, then write: "B" at 4s', 'write "A" at 2s; and write "B" at 4s', 'join, write: "A" at 2s, write "B" at 4s', 'style: tate, write: "A" at 2s, write "B" at 4s']) assert.deepStrictEqual(fx(s).writes.map((w) => [w.text, w.at, w.ignored]), [['A', 2, []], ['B', 4, []]], s);
+for (const s of ['write: "A" and "B" at 2s', 'write: "A" at 2s, "B" at 4s', 'write "A", "B"', "write: 'A' at 2s; 'B' at 4s", 'write: "A" at 2s then "B" at 4s']) assert.throws(() => fx(s, 1), /one piece of words in each part/, s);
+assert.deepStrictEqual(fx('write: "salt and write: more, write x" at 2s', 1).writes.map((w) => w.text), ['salt and write: more, write x'], 'inside the quotes they are his words');
+for (const s of ['as he says "go"', 'while he says "go"', 'when he’s saying "go"', 'when he says "go"', 'on "go"', 'once you say "go"']) assert.strictEqual(fx(`write: "Built" ${s}, gold`, 1).writes[0].cue, 'go', s);
+assert.strictEqual(fx('write: "Built" at 2s, centered', 1).writes[0].y, 'middle');
+// Nothing he asks for is ever lost without a word: followed, sent back, or named in the receipt.
+{
+  const words = (s) => s.toLowerCase().match(/[a-z]{4,}/g) || [];
+  const odd = ['picture in picture', 'reverse the order', 'crossfade slowly', 'make it dreamy', 'in the left corner', 'underline them twice', 'teal and thick', 'when he picks up the hammer', 'right after he says "stop"', 'halfway through', 'behind his head', 'three times', 'use the song Rise', 'title card "Day 1"', 'speed it up double', 'put him over the background', 'start with the second take', 'mute the drill noise', 'zoom into the keyboard', 'split evenly'];
+  let n = 0;
+  for (const base of ['join', 'join, cut', 'join: top from 1, bottom from 2', 'write: "Built" at 2s', 'write "Built" on "go", gold', 'join | write: "Built" at 2s, top', 'write: "Built" at 2s | as is', 'join | as is']) for (const a of odd) for (const b of ['', ...odd]) for (const sep of [' | ', ', ', '; ']) {
+    if (a === b) continue;
+    let q; const s = [base, a, b].filter(Boolean).join(sep); n++;
+    try { q = fx(s); } catch (e) { assert.ok(/^(?:join|write)\b|^two|^"/.test(e.message), `${s} -> ${e.message}`); continue; }
+    const seen = `${E.fxLine(q)} ${q.rest}`.toLowerCase();
+    for (const w of [...words(a), ...words(b)]) if (!['with', 'them', 'into', 'over'].includes(w)) assert.ok(seen.includes(w), `"${w}" was lost: ${s}\n${seen}`);
+  }
+  assert.ok(n > 5000);
+}
 { const t0 = Date.now(); fx(`write: "x" at 2s, ${'no music, a b '.repeat(600)}`, 1); fx(' '.repeat(5000) + 'join top ' + 'a, '.repeat(1500)); fx(`write: "x" | as is${', no cuts'.repeat(900)} or`, 1); assert.ok(Date.now() - t0 < 3000, 'long notes are quick'); }
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
 

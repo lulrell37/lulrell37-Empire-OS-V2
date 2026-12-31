@@ -179,11 +179,15 @@ function splitParts(s) {
 }
 // "join, write: "a" at 2s; write: "b"" -> its orders, never split inside quotation marks.
 const AS_LEAD = '(?:(?:please )?(?:leave|keep) )?(?:(?:it|them|everything(?: else)?|the (?:rest|video|footage|clip|shot|takes?)(?: of (?:it|the (?:video|footage|clip|shot|takes)))?) )?(?:all )?(?:just |exactly )?as[- ]is\\b';
-const ORDER_AHEAD = new RegExp(`\\s*[,;]\\s*(?=(?:write|hand-?writ(?:e|ing))\\s*[:=]|${AS_LEAD})`, 'i');
+const ORDER_AHEAD = new RegExp(`\\s*[,;]\\s*(?:(?:and|then) )?(?=(?:write|hand-?writ(?:e|ing))\\s*[:=]|${AS_LEAD})`, 'i');
+// "write "A" at 1s, write "B" at 3s", "… and write: "B"": after a first piece of handwriting the next one needs no colon.
+const NEXT_WRITE = /\s*(?:[,;.]\s*(?:(?:and|then) )?|\b(?:and|then) )(?=(?:write|hand-?write)\s*(?:[:=]\s*)?\u0001)/i;
+// The front of a write part: "write:", "write "…"", "handwritten:", "write in cursive on the screen: "…"", "add handwriting: "…"".
+const WRITE_HEAD = /^\s*(?:(?:and|then|also|please|add|some) )*(?:write|hand-?writ(?:e|ing|ten))((?: (?:by hand|in (?:cursive|print|script)(?: letters)?|this|(?:the )?(?:words?|phrase)|(?:on|across|over) (?:it|(?:the )?(?:screen|video|footage|picture|frame))))*)\s*(?:[:=]\s*|(?=["“\u0001]))/i;
 function splitOrders(p, writeOnly = false) {
   const hide = [], bare = p.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${hide.push(q) - 1}\u0001`);
   if (writeOnly) return bare.split(/\s*[,;]\s*(?=(?:write|hand-?write)\s*[:=]\s*\u0001)/i).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
-  return bare.split(ORDER_AHEAD).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
+  return bare.split(ORDER_AHEAD).flatMap((x) => (WRITE_HEAD.test(x) ? x.split(NEXT_WRITE) : [x])).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
 }
 // "style: tate, write: "Built" at 2s": the order is one wherever the comma puts it.
 const WRITE_AFTER = /[,;]\s*(?:write|hand-?write)\s*[:=]\s*""/i;
@@ -192,6 +196,8 @@ const WRITE_AFTER = /[,;]\s*(?:write|hand-?write)\s*[:=]\s*""/i;
 // ordinary notes that use the words stay notes. count = how many links came with them.
 // -> { join, writes, asIs, parts (as written, for a restart), rest (the notes) }
 // "join" alone, with a colon or comma and how, "join them / the takes / together", or straight into the parts ("join top from 1, …").
+// (JOIN_SAID: the same said in a whole sentence: "join them into one continuous shot", "merge both clips into one video".)
+const JOIN_SAID = /^(?:please )?(?:(?:join|stitch|composite)(?= [^]*\b(?:one|single|together|order|up)\b)|(?:combine|merge)(?= [^]*\b(?:one|single|together)\b))(?: (?:these|them|the|both|all|of|two|three|four|five|six|\d|takes?|clips?|videos?|links?|recordings?|in|into|to|as|a|an|one|single|continuous|seamless|long|shot|piece|together|up|order|given|this|that|and|make|it|feel|look|like))+[.!]?$/i;
 const JOIN = /^(?:(?:join|stitch|composite)(?:\s+(?:(?:these|them|the|both|all|two|three)(?:\s+(?:takes|clips|videos|links|recordings|two))?(?:\s+together)?|together))?|one (?:continuous |single )?shot|as one shot)\s*(?:[.!]|[:=,;]\s*([\s\S]*)|\s((?=(?:the )?(?:top|bottom|left|right|middle|box|side by side|split screen)\b)[\s\S]*))?$/i;
 // "as is", "leave the rest as is", "as is, no captions, no cuts".
 const AS_START = new RegExp(`^${AS_LEAD}([\\s\\S]*)$`, 'i');
@@ -213,6 +219,8 @@ const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.
 function penAndNotes(t) {
   const said = [], hide = [], put = (q) => `\u0001${hide.push(q) - 1}\u0001`, back = (x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]);
   const bare = t.replace(/["“”][^"“”]*["“”]/g, put).replace(SINGLE, (_, a, q) => a + put(q)).replace(NO_THIS, (_, n) => { said.push(n); return ''; });
+  // Two pieces of words in one part: which time and place is whose is never guessed.
+  if (/\u0001\d+\u0001[^]*?(?:[,;&+]|\band|\bthen)\s*\u0001\d+\u0001/i.test(bare)) throw new Error('write: one piece of words in each part, e.g. write: "Built" at 2s | write: "By hand" at 4s');
   // After the words, a stretch between commas that tells the pen nothing ("keep it dark") is a note for the edit. One with a number in it stays: "50%, 30%".
   const [first, ...more] = bare.split(/(?=[,;])/);
   const pen = [first];
@@ -232,22 +240,23 @@ function parseFx(notes, count = 1) {
   const o = { join: null, writes: [], asIs: false, parts: [], rest: '' };
   const rest = [], beside = []; // beside: notes said next to the words of a write part
   // Orders run together with commas ("join, write: …") are still separate orders.
-  const parts = splitParts(notes).flatMap((p) => (/^\s*(?:join|composite|stitch|one (?:continuous |single )?shot|as one shot|as[- ]is|write|hand-?writ(?:e|ing))\s*(?:[:=,;."“]|$)/i.test(p) ? splitOrders(p) : WRITE_AFTER.test(p.replace(/["“”][^"“”]*["“”]/g, '""')) ? splitOrders(p, true).flatMap((x, i) => (i || JOIN.test(x.trim()) ? splitOrders(x) : [x])) : [p]));
+  const parts = splitParts(notes).flatMap((p) => (/^\s*(?:join|composite|stitch|one (?:continuous |single )?shot|as one shot|as[- ]is|write|hand-?writ(?:e|ing))\s*(?:[:=,;."“]|$)/i.test(p) || WRITE_HEAD.test(p) ? splitOrders(p) : WRITE_AFTER.test(p.replace(/["“”][^"“”]*["“”]/g, '""')) ? splitOrders(p, true).flatMap((x, i) => (i || JOIN.test(x.trim()) ? splitOrders(x) : [x])) : [p]));
   let how = null; // what the join is told, from its own part and from any part beside it that is only about the join
   for (const part of parts) {
-    const t = part.trim();
-    let m;
+    let t = part.trim(), m;
+    if (count > 1 && JOIN_SAID.test(t)) t = 'join';
     if ((m = t.match(JOIN)) && (!m[2] || aboutFrame(t) || /\b(?:top|left)\b[\s\S]*\b(?:bottom|right)\b/i.test(m[2]) || framed(m[2], count)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side by side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
       if (how) throw new Error('two join parts in one edit; put everything in one');
       if (count < 2) throw new Error('join needs two or more different links: the takes to make into one shot');
       if (count > TJ.MAX_TAKES) throw new Error(`one shot can join ${TJ.MAX_TAKES} takes at most; ${count} links were given`);
       how = [m[1] || m[2] || ''];
-    } else if ((m = t.match(/^(?:write|hand-?writ(?:e|ing))(?: on (?:it|screen|the video))?\s*(?:[:=]\s*|(?=["“]))([\s\S]*)$/i))
-      && (/["“”]|^[\s\S]*['‘]/.test(m[1]) || !/^hand-?writing/i.test(t)) // "handwriting: clean captions" is a note
-      && (/^\S+[^"“”]*[:=]|^hand|\bat \d/i.test(t.replace(/["“”][^"“”]*["“”]/g, '""')) || !/""\s*(?:as|for|in|on) (?:the |a |his |my )?(?:hook|titles?|title cards?|captions?|cover|description)\b/i.test(t.replace(/["“”][^"“”]*["“”]/g, '""')))) { // write "Day one" as the hook: a note
-      const [pen, said] = penAndNotes(t);
+    } else if ((m = t.match(WRITE_HEAD))
+      && (/["“”'‘]/.test(t.slice(m[0].length)) || /^write\s*[:=]/i.test(t)) // "handwriting: clean captions" is a note
+      && (/^\S+[^"“”]*[:=]|^(?:(?:and|then|also|please|add|some) )*hand|\bat \d/i.test(t.replace(/["“”][^"“”]*["“”]/g, '""')) || !/""\s*(?:as|for|in|on) (?:the |a |his |my )?(?:hook|titles?|title cards?|captions?|cover|description)\b/i.test(t.replace(/["“”][^"“”]*["“”]/g, '""')))) { // write "Day one" as the hook: a note
+      const style = (/\bin (print|script|cursive)\b/i.exec(m[1]) || [])[1];
+      const [pen, said] = penAndNotes(`write: ${t.slice(m[0].length)}${style ? `, ${style}` : ''}`);
       if (o.writes.length >= HW.MAX_WRITES) throw new Error(`${HW.MAX_WRITES} pieces of handwriting in one video at most`);
-      o.writes.push(HW.parseWrite(pen.replace(/^(?:write|hand-?writ(?:e|ing))(?: on (?:it|screen|the video))?\s*[:=]?\s*/i, ''))); o.parts.push(pen);
+      o.writes.push(HW.parseWrite(pen.replace(/^write: /, ''))); o.parts.push(pen);
       beside.push(...said);
     } else if (isAsIs(t)) o.asIs = true;
     else rest.push(part);
@@ -629,7 +638,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     if (whole) { pl.titles = pl.titles.filter((t) => ls[t.id]); pl.keep = [...Array(ls.length).keys()]; }
     let prefs = fx.asIs ? { captions: false, hook: false, zooms: false, titles: false, captionY: 1380 } : renderPrefs(prof);
     // "no captions" and the like, said for a joined or handwritten edit, are followed to the letter.
-    if (special) { const no = (w) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${w}`, 'i').test(notes); prefs = { ...prefs, captions: prefs.captions && !no('captions?'), hook: prefs.hook && !no('hooks?'), zooms: prefs.zooms && !no('(?:zooms?|punch-?ins?)'), titles: prefs.titles && !no('titles?') }; if (no('music')) pl.music = ''; }
+    if (special) { const no = (w) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${w}`, 'i').test(notes) || new RegExp(`\\b(?:don['’]?t|do not|never) (?:add|use|put|want|need|do|show|include)(?: in| on)?(?: any| the)? (?:[a-z]+ (?:or|and) )*${w}\\b|\\b${w} off\\b|\\bturn(?:ed)? off (?:the )?${w}\\b`, 'i').test(notes); prefs = { ...prefs, captions: prefs.captions && !no('captions?'), hook: prefs.hook && !no('hooks?'), zooms: prefs.zooms && !no('(?:zooms?|punch-?ins?)'), titles: prefs.titles && !no('titles?') }; if (no('music')) pl.music = ''; }
     let segs = whole ? [{ start: 0, end: total, zoom: false }] : segments(ls, pl.keep, prefs.zooms ? pl.zoom : []);
     if (shot && !whole) segs = keepSilent(segs, shot.spans, words);
     if (!segs.length) throw new Error('nothing was left after the cut');
@@ -782,14 +791,14 @@ function editBatch(arg) {
   const said = fxLine(fx), special = !!(fx.join || fx.writes.length);
   // Several links and a word like "one shot" in plain notes: they are edited one by one, so say so.
   const apart = !fx.join && many > 1 && /\b(?:join|stitch|composite|one (?:continuous |single )?shot|combine|merge|side by side|split screen)/i.test(notes) ? '. NOTE: these are being edited as separate videos; to make them one continuous shot the tag needs a "| join" part' : '';
-  const pen = !special && notes.split('|').some(isAsIs) ? '. NOTE: "as is" only works together with a join or write part; this is a normal edit, cut and captioned' : !fx.writes.length && /\bhand-?writ|\bwrite\s*[:=]|\bwrit(?:e|ten) (?:on|across|over|["“])/i.test(notes) ? '. NOTE: no handwriting was added; that needs a part like | write: "the words" at 2s' : '';
+  const pen = !special && notes.split('|').some(isAsIs) ? '. NOTE: "as is" only works together with a join or write part; this is a normal edit, cut and captioned' : !fx.writes.length && /\bhand-?writ|\bwrite\s*[:=]|\bwrit(?:e|ten) (?:on|across|over|["“])|\bwrit(?:e|ten|ing)\b[^"“”|]{0,40}["“]/i.test(notes) ? '. NOTE: no handwriting was added; that needs a part like | write: "the words" at 2s' : '';
   return `editing ${many} video${many === 1 ? '' : 's'} now${said ? ` (${said})` : ''}${many > 1 ? `, ${PARALLEL} at a time` : ''}; each comes to him from A.R.A. on Telegram, and to his Drive, as it finishes (${fx.join ? 'joining takes some minutes longer than a plain edit' : 'a few minutes each'})${apart}${pen}`;
 }
 
 const RAW_EDIT_TOOLS = ` - [RAW_EDIT: Drive link to his raw footage (several links, comma-separated, for a batch) | notes for this edit] — R.O.G.U.E. edits his own recordings into finished 9:16 videos: best take of each line, retakes and stumbles dropped, dead air cut, word-by-word captions, a hook, punch-in zooms, title cards, music from his Drive folder, all to his style profile. Runs in the background; each one comes to him from A.R.A. and lands in his Drive. Say it's started, never that it's done.
    Two more things she does inside any [RAW_EDIT], as extra | parts:
    · ONE SHOT OUT OF SEPARATE TAKES (compositing): [RAW_EDIT: link 1, link 2 | join] plays the takes one after the other as one continuous shot (the next one lined up with the last, light and colour matched, the cut hidden); the order is the order of the links. [RAW_EDIT: link 1, link 2 | join: top from 1, bottom from 2] makes one picture of takes that play together (top / bottom / left / right / middle, with a size like "bottom 40% from 2", or "box 10 55 80 40 from 2" = left, top, width, height in %; "from 2 at 3s" brings it in later; "sound from 1" picks whose sound). Up to 6 takes, any footage: talking, screen recordings, silent. A joined shot is not cut up; write "| join, cut" (one after the other only) to have retakes and dead air taken out too. Without | join, several links are separate videos.
-   · HANDWRITING THAT WRITES ITSELF: | write: "Built from scratch" at 2s, over 3s, middle, gold, with pen — the words are written stroke by stroke over the video. Words in quotation marks (English, 90 characters at most); everything after them is optional: when (at 2s in the finished video, or on "the words he says"), over = how long the writing takes, until 9s or for 4s = when it goes (else it stays), at the end = the last seconds, top / middle / bottom or 50% 30%, a colour or #hex (else the ink that reads best there), small / big / huge, print (else joined script), with pen (shows the pen). Up to 6 write parts.
+   · HANDWRITING THAT WRITES ITSELF: | write: "Built from scratch" at 2s, over 3s, middle, gold, with pen — the words are written stroke by stroke over the video. Words in quotation marks (English, 90 characters at most); everything after them is optional: when (at 2s in the finished video, or on "the words he says"), over = how long the writing takes, until 9s or for 4s = when it goes (else it stays), at the end = the last seconds, top / middle / bottom or 50% 30%, a colour or #hex (else the ink that reads best there), small / big / huge, print (else joined script), with pen (shows the pen). Up to 6 write parts, one piece of words in each.
    · | as is — with either of those, leaves the rest of the footage alone: no cuts, captions, hook or music.
  - [STYLE_LEARN: his Instagram handle, or links to his reels] — watch his newest 15 edits (or count=N, max 30, e.g. [STYLE_LEARN: tarellb01 count=15]) and build the style profile every edit follows. [STYLE_LEARN: tate: link, link] builds a separate named profile (here "tate") from videos he hand-picks (X posts with a video, Instagram, TikTok, YouTube links); a [RAW_EDIT: link | style: tate, notes] is then cut to that profile instead of his own. [STYLE_NOTE: a correction he gave] — add one of his style corrections ("no zooms", "captions in the middle", "shorter hooks"); [STYLE_NOTE: tate: correction] goes to the named profile.`
   + '\n' + require('./profileHistory').TOOLS;

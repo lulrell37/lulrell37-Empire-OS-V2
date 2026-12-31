@@ -32,6 +32,7 @@ function parseJoin(arg, count) {
   const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
   const said = o.raw.replace(/\b(?:side by side|split screen)\b/i, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
     .replace(new RegExp(`\\b(?:from|with) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, w) => `from ${nth[w.toLowerCase()]}`)
+    .replace(new RegExp(`\\b(of|mute) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, a, w) => `${a} ${nth[w.toLowerCase()]}`)
     .replace(new RegExp(`(^|[,;\\n]|\\band\\b)\\s*(?:the )?(?:take |clip |video |link |#)?(\\d+) (?:is |goes |sits )?(?:on|at|in) (?:the )?(${AREA})(?: half| side| part)?(?=\\s*(?:$|[,;\\n]|and\\b))`, 'gi'), (_, a, n, w) => `${a} ${w} from ${n}`);
   for (const c of said.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter(Boolean)) {
     let m;
@@ -42,10 +43,10 @@ function parseJoin(arg, count) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
-    } else if ((m = c.match(/^(?:sound|audio)\s*(?:from|=|:|is)?\s*(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
+    } else if ((m = c.match(/^(?:(?:use|keep|take|play|with|have|only|just) )*(?:the )?(?:sound|audio)(?: only)?\s*(?:from|of|=|:|is)?\s*(?:the )?(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
     else if (/^(?:silent|silence|mute(?:d| it| all| both)?|no (?:sound|audio)|without (?:sound|audio))$/i.test(c)) o.sound = 'none';
-    else if ((m = c.match(/^mute (?:take |clip |video |link |#)?(\d+)$/i)) && count === 2) o.sound = 1 - take(m[1]);
-    else if (/^(?:one after (?:the other|another)|in order|back to back|end to end|in sequence|one (?:continuous |single )?shot|a single shot|as one(?: shot)?)$/i.test(c)) o.after = true;
+    else if ((m = c.match(/^mute (?:the )?(?:take |clip |video |link |#)?(\d+)$/i)) && count === 2) o.sound = 1 - take(m[1]);
+    else if (/^(?:one after (?:the other|another)|in (?:the |this |that )?(?:same |given )?order|back to back|end to end|in sequence|one (?:continuous |single )?shot|a single shot|as one(?: shot)?)$/i.test(c)) o.after = true;
     else if (/^(?:cut|tighten|cut (?:the )?dead air|cut (?:the )?(?:pauses|retakes))$/i.test(c)) o.cut = true;
     else if (/^fill(?: the)?(?: frame| screen)?$/i.test(c)) o.fill = true;
     else extra.push(c);
