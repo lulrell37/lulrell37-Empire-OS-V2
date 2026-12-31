@@ -517,7 +517,7 @@ public class KeyboardTest {
     }
 
     @Test public void realWordsNamesAndSlangAreLeftAlone() throws Exception {
-        for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled shoulda coulda woulda wifey turnt gpt grwm jayden Jayden Aaliyah mya Rae kyla Kaylani jaquan mucho donde"
+        for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled shoulda coulda woulda wifey turnt gpt grwm jayden Jayden Aaliyah mya Rae kyla Kaylani jaquan mucho donde vibing tonite matcha glutes innit bby Cortez cortez Latrice Montrell montrell"
                 + " fuck shit damn duck hoodie signup login wifi ChatGPT asdfgh hmm ugh OK ok a").split(" ")) assertFalse(s, find(s).sure);
     }
 
@@ -573,6 +573,11 @@ public class KeyboardTest {
         at("\"tw", "", "tw", "", true, false);
         at("don't", "", "don't", "", true, false);
         at("'tis", "", "tis", "", true, false);
+        at("my parents'", "", "parents'", "", false, false);
+        at("runnin\u2019", "", "runnin\u2019", "", false, false);
+        at("said 'teh'", "", "teh", "'", true, false);
+        at("said \u2018hello\u2019", "", "hello", "\u2019", true, false);
+        at("''", "", "", "", false, false);
         at("one\u00a0tw", "", "tw", "", true, false);
         at("my friend Dion", "", "Dion", "", true, true);
         at("Yes. Dion", "", "Dion", "", true, false);

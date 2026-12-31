@@ -44,6 +44,8 @@ final class Field {
             + " com.sec.android.app.sbrowser com.sec.android.app.sbrowser.beta com.microsoft.emmx com.brave.browser"
             + " com.vivaldi.browser com.opera.browser ";
 
+    static boolean browser(String app) { return BROWSERS.contains(" " + app + " "); }
+
     /**
      * Can an arrow press at the edge of the text jump out of this field? Only there is it held back: a web terminal, a
      * number box or a page of one-digit boxes uses arrows that move no cursor.

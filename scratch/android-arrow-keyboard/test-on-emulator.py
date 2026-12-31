@@ -906,6 +906,12 @@ def words():
     press('Settings'); press('Words I taught'); press('ABC'); burst('tgere '); f = field(); check('settings: forgets them again', f['text'] == 'ypur ypur there ', f)
     show('multi'); burst('cant '); tap(DEL); burst(' cant '); f = field(); check('autocorrect: also takes no for an answer on its short list', f['text'] == 'cant cant ', f)
     press('Settings'); press('Words I taught'); press('ABC')
+    # Only what he is typing himself is put right: not a paste, not an old word he goes back to.
+    show('multi', 'suerte mucha', 12); burst(' '); f = field(); check('autocorrect: not words that were already there', f['text'] == 'suerte mucha ', f)
+    show('multi', '', 0, more="--es copy 'tgere'"); time.sleep(1.2); press('Clipboard'); press('Clip 1'); press('ABC'); burst(' '); f = field(); check('autocorrect: not what he pasted', f['text'] == 'tgere ', f)
+    show('multi', 'tgere', 5); tap(LEFT, RIGHT, ABC); burst(' '); f = field(); check('autocorrect: not a word he moved back to', f['text'] == 'tgere ', f)
+    show('multi', 'tge', 3); burst('re '); f = field(); check('autocorrect: a word he went on with is his', f['text'] == 'there ', f)
+    show('multi'); burst('my parents'); hold('c', 700); burst(' '); f = field(); check("autocorrect: parents' keeps its mark", f['text'] == "my parents' ", f)
     # The cursor moved away after a word went in: what is there is another word and another space.
     def to(at): b = box(0); cur = field()['at']; tap(*([LEFT] * (cur - at))); tap(ABC)
     show('multi', 'the best one ', 13); burst('tgere '); to(4); tap(DEL); f = field(); check('autocorrect: Backspace somewhere else is an ordinary one', f['text'] == 'thebest one there ', f)
@@ -930,8 +936,8 @@ def words():
     show('multi'); press('Translate', 2); until(lambda: has('Type here') or has('Download'))
     if has('Download'): press('Download'); until(lambda: has('Type here'), 150)
     burst('hsppy'); time.sleep(.5); n = has('Suggestion 2'); burst(' '); until(lambda: field()['text'].lower().startswith('feliz'), 6); f = field(); check('translate bar: words there too, and Space puts a slip right', n and f['text'].lower().startswith('feliz'), (n, f))
-    tap(DEL); time.sleep(1); f = field()
-    sh('uiautomator dump --windows /sdcard/w.xml'); check('translate bar: Backspace brings it back', 'text="hsppy"' in sh('cat /sdcard/w.xml'), f); press('Close translate')
+    tap(DEL); until(lambda: field()['text'].lower() == 'hsppy', 5); f = field()
+    check('translate bar: Backspace brings it back', f['text'].lower() == 'hsppy', f); press('Close translate')
     show('multi'); press('Settings'); press('Autocorrect when I tap Space: On'); press('ABC'); burst('tgere '); f = field(); check('settings: autocorrect off', f['text'] == 'tgere ', f)
     press('Settings'); press('Autocorrect when I tap Space: Off'); press('Suggest three words while I type: On'); press('ABC'); burst('tge'); time.sleep(.4)
     check('settings: words off, the row is gone', not has('Suggestion')); press('Settings'); press('Suggest three words while I type: Off'); press('ABC'); burst('r'); time.sleep(.4); check('settings: and back', has('Suggestion'))

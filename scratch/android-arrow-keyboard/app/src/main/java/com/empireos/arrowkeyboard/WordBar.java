@@ -79,6 +79,10 @@ final class WordBar {
     private Place.Mark actedIn;
     private long acted;
     private int rests;
+    /** The word before the cursor was typed by him, just now: only that one Space may put right, never a translation, a paste or an old word. */
+    private boolean typing;
+    private int cursor = -1;
+    private long key;
 
     WordBar(ArrowKeyboardService k, Context c, Prefs prefs) {
         this.k = k;
@@ -116,8 +120,7 @@ final class WordBar {
     /** Another text box. */
     void fresh() {
         mine = prefs.words();
-        touched();
-        kept = null;
+        away();
         clear();
     }
 
@@ -160,7 +163,7 @@ final class WordBar {
     }
 
     /** Will Space put the first one in? */
-    private boolean goes(Word w, Words.Found f) { return f.sure && w.alone && !w.name && w.on.isEmpty() && k.corrects() && !w.all().equals(kept); }
+    private boolean goes(Word w, Words.Found f) { return f.sure && typing && w.alone && !w.name && w.on.isEmpty() && k.corrects() && !w.all().equals(kept); }
 
     private void show(Word w, Words.Found f) {
         at = w;
@@ -245,6 +248,21 @@ final class WordBar {
         return true;
     }
 
+    /** He typed this himself, with the keys. */
+    void typed(String s) {
+        key = SystemClock.uptimeMillis();
+        char c = s.charAt(0);
+        if (Character.isLetter(c)) typing = true;
+        else if (Word.gap(c) || Character.isDigit(c)) typing = false;
+    }
+
+    /** Other words went in, or he went somewhere else: what stands before the cursor now is not what he is typing. */
+    void away() {
+        typing = false;
+        kept = null;
+        touched();
+    }
+
     /** Backspace. True: it brought back the word Space had just changed. */
     boolean back() {
         String now = fixed, old = was;
@@ -256,6 +274,7 @@ final class WordBar {
         if (there == null || there.isEmpty() || !Word.gap(there.charAt(0))) return false;
         if (!spot.swap(now.substring(0, now.length() - 1) + there, old, 0)) return false;
         kept = Word.at(old, "").all();
+        typing = true;
         return true;
     }
 
@@ -263,13 +282,18 @@ final class WordBar {
         touched();
         actedIn = k.mark();
         acted = SystemClock.uptimeMillis();
-        rests = -1;
+        rests = k.boxCursor();                              // the keyboard's own box says so at once, his app a moment later
+        key = acted;
+        typing = false;
     }
 
     /** The app says where the cursor is: right after a word went in that is where it belongs, any other place later on is his doing. */
     void moved(int cursor) {
+        long now = SystemClock.uptimeMillis();
+        if (Math.abs(cursor - this.cursor) > 1 && now - key > 400) typing = false;           // a tap; typing goes one by one
+        this.cursor = cursor;
         if (fixed == null && !ownSpace) return;
-        if (rests < 0 || SystemClock.uptimeMillis() - acted < 400) rests = cursor;
+        if (rests < 0 || k.boxCursor() < 0 && now - acted < 400) rests = cursor;
         else if (cursor != rests) touched();
     }
 

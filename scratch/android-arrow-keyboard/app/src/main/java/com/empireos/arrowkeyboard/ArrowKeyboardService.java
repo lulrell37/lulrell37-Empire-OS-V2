@@ -285,6 +285,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     private void closeTool() {
         if (tool == null) return;
+        if (wordBar != null) wordBar.away();
         if (tool == Tool.AI) {
             if (box != null) kept = box.length() == 0 ? null : new Kept(Ai.Job.COMPOSE, null, box.getText().toString(), true).after(kept);
             if (kept != null) kept.closed(app(), SystemClock.elapsedRealtime());
@@ -310,6 +311,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
 
     /** Opens (or with a null box closes) the text box inside the keyboard; `row` is what its line shows. */
     void box(Box b, View row) {
+        wordBar.away();
         box = b;
         if (b != null) b.moved = () -> { if (box == b) { wordBar.moved(b.getSelectionStart()); updateCaps(); } };
         boxEnter = null;
@@ -391,6 +393,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         InputConnection ic = getCurrentInputConnection();
         typed();
         if (ic != null) ic.commitText(text, 1);
+        if (wordBar != null && box == null) wordBar.away();
         updateCaps();
     }
 
@@ -600,6 +603,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             updateCaps();
             return;
         }
+        if (write == null && !text.isEmpty()) wordBar.typed(text);
         if (box != null) {
             box.type(text);
             updateCaps();
@@ -626,7 +630,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (!again) past = translate != null && translate.idle();
         boolean box = this.box != null && !past;
         if (code == Key.DELETE && !again && !past && wordBar.back()) { updateCaps(); return; }
-        if (code != Key.SHIFT && code != Key.DELETE && code != Key.SYMBOLS && code != Key.SYMBOLS2 && code != Key.LETTERS) wordBar.touched();     // "hello " !#1 "!"
+        if (code != Key.SHIFT && code != Key.DELETE && code != Key.SYMBOLS && code != Key.SYMBOLS2 && code != Key.LETTERS) wordBar.away();     // "hello " !#1 "!"
         switch (code) {
             case Key.LEFT: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_LEFT); else arrow(KeyEvent.KEYCODE_DPAD_LEFT, true); break;
             case Key.UP: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_UP); else arrow(KeyEvent.KEYCODE_DPAD_UP, true); break;
@@ -778,6 +782,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     /** A tap on a word goes behind what he wrote by hand before it, as every key does. */
     void pick(String word, Word at) { behindWords(() -> { wordBar.pick(word, at); updateCaps(); }, false, false); }
 
+    /** Where the cursor stands in the keyboard's own box; -1 = he is in his own text box. */
+    int boxCursor() { return box == null ? -1 : box.getSelectionStart(); }
+
     void forgot() { wordBar.fresh(); }
 
     /** The text the words are about; null = none now: nothing to suggest for, or something is selected. */
@@ -823,7 +830,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         slideAt = null;
         slideKeys = false;
         if (!on) { updateCaps(); return; }
-        wordBar.touched();
+        wordBar.away();
         if (words.busy() || frozen()) return;               // a word he wrote is still on its way in: the cursor is not his yet
         slideAt = place.mark();
         if (box != null && !(translate != null && translate.idle())) { slideBox = box; slide = box.slide(); return; }
@@ -887,6 +894,8 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         if (ic == null || !cursorKnown || info == null || !Field.web(info.inputType) || selStart != selEnd) return false;
         CharSequence a = near(ic, true, 1000), b = near(ic, false, 1000);
         if (a == null || b == null) return false;
+        // Looks empty: in a browser that can be a terminal, which wants the presses; in an app's own page they would leave the box.
+        if (a.length() + b.length() == 0) return !Field.browser(info.packageName);
         return (left != Field.rightToLeft(a, b) ? a : b).length() == 0;
     }
 

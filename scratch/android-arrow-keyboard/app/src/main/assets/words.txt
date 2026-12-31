@@ -2732,6 +2732,7 @@ airframes	84
 airfreight	47
 airfreighted	18
 airfreighting	10
+airfryer	75
 airglow	51
 airgun	58
 airguns	54
@@ -6327,6 +6328,8 @@ approximation's	10
 approximations	88
 approximative	41
 apps	125
+appt	85
+appts	85
 appurtenance	41
 appurtenances	57
 appurtenant	44
@@ -11516,6 +11519,7 @@ BBC's	107
 bbl	63
 BBQ	110
 BBS	91
+bby	85
 BC	137
 BCD	72
 bday	85
@@ -15201,6 +15205,7 @@ Boaz's	1
 Bob	122
 Bob's	77
 bob's	10
+boba	85
 Bobbe	18
 bobbed	60
 bobber	40
@@ -15282,7 +15287,7 @@ Bod's	15
 Bodansky	21
 bode	62
 boded	46
-bodega	53
+bodega	85
 bodega's	1
 bodegas	50
 Bodenheim	38
@@ -19136,6 +19141,7 @@ buss	42
 Buss's	1
 bussed	70
 busses	73
+bussin	85
 bussing	49
 bust	105
 bust's	21
@@ -22427,7 +22433,7 @@ CEDI's	15
 cedilla	61
 cedillas	27
 ceding	82
-Cedric	81
+Cedric	85
 Cedric's	41
 cees	10
 ceiba	45
@@ -31045,6 +31051,7 @@ Cortes's	10
 cortex	106
 cortex's	25
 cortexes	35
+Cortez	85
 Cortez's	35
 corti	27
 cortical	92
@@ -32273,6 +32280,7 @@ creatable	15
 create	143
 created	154
 creates	121
+creatine	90
 creatine's	10
 creating	135
 creatinine	74
@@ -32585,7 +32593,7 @@ crimson	89
 crimson's	1
 crimsoned	10
 crimsons	10
-cringe	64
+cringe	90
 cringed	36
 cringer	10
 Cringer's	1
@@ -34694,7 +34702,7 @@ daringly	60
 Darings	10
 Dario	75
 Dario's	15
-Darius	30
+Darius	90
 Darius's	43
 Darjeeling	77
 Darjeeling's	21
@@ -34877,6 +34885,7 @@ dauphine	37
 dauphine's	10
 dauphins	35
 Dav	41
+Davante	75
 Davao	77
 Dave	116
 Dave's	106
@@ -35066,6 +35075,8 @@ deadhouses	18
 Deadish	1
 deadlier	56
 deadliest	90
+deadlift	90
+deadlifts	85
 deadlight	1
 deadlights	35
 deadline	106
@@ -36603,6 +36614,7 @@ Deltiologists	1
 deltiology	18
 deltoid	67
 deltoids	46
+delts	75
 delude	49
 deluded	72
 deluder	15
@@ -36614,6 +36626,7 @@ Deluge's	1
 deluged	60
 deluges	34
 deluging	25
+delulu	75
 delusion	84
 Delusion's	1
 delusional	82
@@ -38140,6 +38153,7 @@ devaluing	59
 Devan	50
 Devanagari	73
 Devanagari's	1
+Devante	75
 devas	77
 devastate	72
 devastated	111
@@ -41386,6 +41400,7 @@ Donovan	92
 Donovan's	66
 dons	81
 Dons	76
+Donte	80
 donut	72
 Donut's	15
 donuts	69
@@ -41421,6 +41436,7 @@ dooming	58
 dooms	48
 doomsayer	18
 doomsayers	18
+doomscrolling	70
 doomsday	76
 Doomsday's	39
 doomsdays	1
@@ -42345,7 +42361,7 @@ drinkers	81
 drinking	123
 drinks	112
 Drinkwater	55
-drip	83
+drip	95
 dripless	15
 dripped	64
 dripper	30
@@ -52819,7 +52835,7 @@ Fleury's	41
 flew	124
 Flew's	15
 flews	31
-flex	90
+flex	95
 flexed	74
 flexes	63
 flexibilities	40
@@ -58987,6 +59003,7 @@ gluten	88
 gluten's	1
 glutenous	18
 glutens	48
+glutes	95
 gluteus	65
 glutinous	50
 glutinously	1
@@ -61894,6 +61911,7 @@ Gwyneth's	1
 Gwynne	66
 Gwynne's	33
 gyani	23
+gyat	75
 gybe	39
 gym	109
 gym's	45
@@ -65175,7 +65193,7 @@ hiatus	112
 hiatuses	52
 Hiawatha	72
 Hiawatha's	33
-hibachi	46
+hibachi	85
 hibachis	15
 Hibbard	54
 hibernacula	53
@@ -65370,6 +65388,7 @@ highwayman's	30
 highwaymen	68
 Highwaymen's	15
 highways	118
+hiit	80
 hijack	78
 hijacked	90
 hijacker	74
@@ -65897,6 +65916,8 @@ hodgepodges	1
 Hodges	84
 Hodgkin	64
 Hodgkin's	64
+hodl	80
+hodling	70
 Hodman's	1
 hods	15
 hoe	-72
@@ -71359,6 +71380,7 @@ innings	126
 Innis	67
 Innis's	36
 Inniskilling	52
+innit	85
 innkeeper	77
 innkeeper's	51
 innkeepers	56
@@ -74732,7 +74754,7 @@ jerks	66
 jerkwater	15
 jerky	76
 Jermain	50
-Jermaine	75
+Jermaine	85
 Jermaine's	21
 Jeroboam	50
 jeroboam	18
@@ -76642,7 +76664,7 @@ Kendell	41
 kendo	76
 kendo's	1
 Kendos	1
-Kendra	71
+Kendra	85
 Kendra's	37
 Kendrick	85
 Kendrick's	37
@@ -76808,6 +76830,7 @@ ketchup	81
 Ketchup's	1
 ketchups	30
 ketene	49
+keto	90
 ketone	85
 ketonic	38
 ketoses	46
@@ -76890,6 +76913,7 @@ keys	116
 Keyser	64
 keyset	23
 keysets	23
+Keyshawn	75
 keystone	81
 keystone's	1
 keystones	59
@@ -78922,7 +78946,7 @@ lammas	21
 lammergeyer	15
 lammergeyers	1
 lamming	1
-Lamont	80
+Lamont	85
 Lamont's	43
 LaMotta	66
 Lamour	53
@@ -79435,6 +79459,7 @@ LaserWriter	57
 lases	28
 lash	75
 Lash's	28
+Lashawn	75
 lashed	84
 lasher	28
 Lasher's	10
@@ -79565,7 +79590,7 @@ Latino's	21
 Latinos	77
 Latins	65
 latish	10
-Latisha	25
+Latisha	75
 Latisha's	1
 latitude	110
 Latitude's	1
@@ -79581,6 +79606,7 @@ Latour	64
 Latour's	30
 Latoya	80
 latria	49
+Latrice	80
 latrine	67
 latrines	71
 Latrobe	73
@@ -84249,7 +84275,7 @@ macrons	47
 macrophage	39
 macrophage's	12
 macrophages	87
-macros	82
+macros	90
 macroscopic	71
 macroscopically	36
 macrosimulation	1
@@ -86692,6 +86718,7 @@ Matanzas	63
 Matawan	52
 match	148
 match's	57
+matcha	95
 matchable	18
 matchboard	18
 matchboards	1
@@ -92103,6 +92130,7 @@ Monte's	43
 Montefiore	63
 Montefiore's	21
 Monteith	56
+Montell	80
 Montenegrin	84
 Montenegrin's	1
 Montenegro	98
@@ -92158,6 +92186,7 @@ Montpellier's	25
 Montrachet	23
 Montreal	116
 Montreal's	76
+Montrell	75
 Montreuil	63
 Montreuil's	1
 Montreux	74
@@ -96198,6 +96227,7 @@ nit	59
 NIT's	37
 Nita	64
 Nita's	36
+nite	95
 niter	51
 Niton's	1
 nitpick	32
@@ -96347,6 +96377,7 @@ Noddles	1
 noddy	41
 node	113
 node's	60
+nodejs	70
 nodes	112
 nodical	18
 nodose	23
@@ -105193,6 +105224,7 @@ periodontist's	1
 periodontists	28
 periodontology	30
 periods	128
+periodt	85
 perioral	31
 periorbital	44
 peripatetic	66
@@ -107543,7 +107575,8 @@ PJs	54
 pk	58
 PKB	61
 PKC	70
-pkg	44
+pkg	75
+pkgs	75
 PKI	80
 PKK	83
 PKP	78
@@ -111143,6 +111176,7 @@ prewar	85
 prewarmed	1
 prewash	25
 prewashed	18
+preworkout	80
 prey	119
 prey's	54
 preyed	83
@@ -113891,7 +113925,7 @@ quadruplication	39
 quadrupling	63
 quadruply	28
 quadrupole	42
-quads	72
+quads	85
 quadwords	18
 quaesitum	27
 quaff	30
@@ -115145,7 +115179,7 @@ Rameau	61
 Rameau's	53
 ramekin	28
 ramekins	27
-ramen	79
+ramen	90
 ramenta	1
 Rameses	52
 ramie	49
@@ -115877,6 +115911,7 @@ reactively	35
 reactiveness	15
 reactivities	41
 reactivity	88
+reactjs	70
 reactor	113
 reactor's	60
 reactors	105
@@ -117894,7 +117929,7 @@ Reges's	1
 reggae	107
 reggae's	37
 Reggi	23
-Reggie	88
+Reggie	90
 Reggie's	48
 Reggy	15
 regicidal	21
@@ -119516,7 +119551,7 @@ reprover	21
 reproves	44
 reproving	43
 reprovingly	10
-reps	71
+reps	95
 reptile	91
 reptile's	35
 reptiles	104
@@ -121824,6 +121859,7 @@ riyal	53
 riyals	37
 Rizal	79
 Rizal's	47
+rizz	85
 Rizzio	39
 Rizzio's	10
 RJ	82
@@ -121919,6 +121955,7 @@ roarings	15
 Roarke	60
 Roarke's	38
 roars	70
+roas	75
 roast	89
 roasted	94
 roaster	57
@@ -130945,6 +130982,7 @@ skews	50
 ski	118
 ski's	31
 skiable	61
+skibidi	75
 skibob	1
 skibobs	1
 skid	86
@@ -143479,6 +143517,7 @@ Teutonism	1
 teutonized	15
 Teutons	45
 Tevet	39
+Tevin	75
 Tewkesbury	66
 Tewkesbury's	10
 TeX	79
@@ -144633,6 +144672,7 @@ Tiki's	18
 tikis	30
 Tikoloshe	1
 TikTok	120
+tiktoks	80
 til	88
 tilapia	74
 Tilapia's	1
@@ -145560,6 +145600,7 @@ toning	67
 Tonio	52
 Tonio's	18
 tonish	1
+tonite	95
 tonka	25
 Tonkin	78
 Tonkin's	21
@@ -147124,6 +147165,7 @@ travesty	68
 Travis	96
 Travis's	46
 travois	48
+Travon	75
 trawl	71
 trawled	47
 trawler	84
@@ -149221,6 +149263,7 @@ Tyrell	80
 tyres	48
 Tyrese	80
 tyrian	21
+Tyrique	75
 tyro	37
 Tyro's	1
 Tyrol	85
@@ -154811,6 +154854,8 @@ Viareggio's	1
 vibe	105
 Viber	25
 vibes	105
+vibin	85
+vibing	95
 vibist	39
 vibists	10
 Viborg	64
@@ -160638,9 +160683,11 @@ Yarran	15
 yarrow	60
 Yarrow's	23
 Yarrows	32
+yas	85
 yashmak	27
 Yasmin	63
 Yasmin's	30
+yass	80
 Yastrzemski	53
 yataghan	31
 Yates	88
@@ -160706,6 +160753,8 @@ yeasts	75
 yeasty	39
 Yeats	78
 Yeats's	45
+yeet	80
+yeeted	75
 yegg	10
 Yeggs	-10
 Yehuda	75

@@ -276,7 +276,7 @@ final class Words {
         for (Object[] a : all) if (out.size() < 3) out.add(cased((String) a[0], typed, shout));
         out.remove(typed);
         List<String> best = new ArrayList<>(out);
-        boolean plainly = fix != null || !known && !shout && !odd(typed) && !all.isEmpty() && sure(key, all);
+        boolean plainly = fix != null || !known && !shout && !odd(typed) && !all.isEmpty() && sure(key, Character.isUpperCase(typed.charAt(0)), all);
         return new Found(best, known, plainly && !best.isEmpty());
     }
 
@@ -288,12 +288,14 @@ final class Words {
     }
 
     /** Close to one common word and clearly closer than to the next. */
-    private boolean sure(String key, List<Object[]> all) {
+    private boolean sure(String key, boolean capital, List<Object[]> all) {
         Object[] a = all.get(0);
         float cost = (Float) a[2], score = (Float) a[1];
         if (cost < 0 || key.length() < 3 || key.indexOf('\'') >= 0 && cost > 0.3f) return false;
         // jayla, Kyla: a name that is not on the list is no slip for one that is.
-        if (Character.isUpperCase(((String) a[0]).charAt(0)) && key.length() < 7) return false;
+        if (Character.isUpperCase(((String) a[0]).charAt(0)) && (key.length() < 7 || cost > 0.65f)) return false;
+        // Cortez, Latrice: with a capital it is as likely a name as a rare word gone wrong. Tgere is not.
+        if (capital && score + WEIGHT * cost < 128) return false;
         boolean two = ((String) a[0]).indexOf(' ') >= 0;
         if (two || key.length() == 3) {                     // sign up, seo: most of these he means just so
             if (score < (two ? 150 - WEIGHT * SPLIT : 100)) return false;

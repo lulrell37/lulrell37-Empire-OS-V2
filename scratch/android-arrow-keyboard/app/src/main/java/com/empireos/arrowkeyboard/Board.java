@@ -386,18 +386,18 @@ final class Board extends FrameLayout {
                 new FrameLayout.LayoutParams(Ui.px(c, 48), -1, Gravity.END));
         ImageButton size = Ui.icon(c, R.drawable.ic_resize, "Resize keyboard", v -> sizing(true));
         float[] from = new float[2];
-        boolean[] pulled = {false};
+        boolean[] pulled = {false}, gone = {false};
         size.setOnTouchListener((v, e) -> {
             float dx = e.getRawX() - from[0], dy = e.getRawY() - from[1];
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 from[0] = e.getRawX();
                 from[1] = e.getRawY();
-                pulled[0] = false;
+                pulled[0] = gone[0] = false;
                 pull(Sizer.LEFT | Sizer.BOTTOM, 0, 0, true);
             } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                 if (Math.hypot(dx, dy) > Ui.px(c, 10)) pulled[0] = true;
-                if (pulled[0]) pull(Sizer.LEFT | Sizer.BOTTOM, dx, dy, false);
-            }
+                if (pulled[0] && !gone[0]) pull(Sizer.LEFT | Sizer.BOTTOM, dx, dy, false);
+            } else if (e.getActionMasked() == MotionEvent.ACTION_POINTER_UP && e.getActionIndex() == 0) gone[0] = pulled[0] = true;
             if (pulled[0] && e.getActionMasked() == MotionEvent.ACTION_UP) { v.setPressed(false); return true; }     // it was a pull, not a tap
             return pulled[0];
         });

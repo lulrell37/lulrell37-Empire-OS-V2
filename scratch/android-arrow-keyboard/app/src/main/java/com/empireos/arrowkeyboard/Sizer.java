@@ -76,9 +76,12 @@ final class Sizer extends FrameLayout {
                 fromY = e.getRawY();
                 pull.pull(sides, 0, 0, true);
                 break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (e.getActionIndex() == 0) sides = 0;         // the finger that pulled is gone; the other one is somewhere else
+                break;
             case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_UP:
-                pull.pull(sides, e.getRawX() - fromX, e.getRawY() - fromY, false);
+                if (sides != 0) pull.pull(sides, e.getRawX() - fromX, e.getRawY() - fromY, false);
                 break;
         }
         return true;

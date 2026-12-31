@@ -38,6 +38,14 @@ final class Word {
         while (start < end && (before.charAt(start) == '\'' || before.charAt(start) == '’')) start++;
         if (start == end && (on == 0 || behind)) return NONE;
         if (start == 0 && before.length() >= LOOK || on == after.length() && on >= LOOK) return NONE;
+        // A quote closed behind the word: 'hello'. Without one in front it belongs to the word: parents', runnin'.
+        boolean quoted = start > 0 && "'\u2019\u2018".indexOf(before.charAt(start - 1)) >= 0, open = false;
+        if (on == 0) for (int i = end; i > start && (before.charAt(i - 1) == '\'' || before.charAt(i - 1) == '\u2019'); i--) {
+            if (!quoted) { open = true; break; }
+            end = i - 1;
+            behind = true;
+        }
+        if (start == end && on == 0) return NONE;
         String back = before.substring(start, end), rest = after.substring(0, on);
         boolean any = false, number = false;
         for (char c : (back + rest).toCharArray()) {
@@ -49,7 +57,7 @@ final class Word {
         }
         char left = start == 0 ? ' ' : before.charAt(start - 1), right = on == after.length() ? ' ' : after.charAt(on);
         if (!any || "@#/\\_=&%~$".indexOf(left) >= 0 || left == '.' && start > 1 && !gap(before.charAt(start - 2)) || "@/\\_".indexOf(right) >= 0) return NONE;
-        boolean alone = !number && (gap(left) || "\"'(“‘[*¿¡".indexOf(left) >= 0) && !Character.isLetterOrDigit(right);
+        boolean alone = !number && !open && (gap(left) || "\"'(“‘[*¿¡".indexOf(left) >= 0) && !Character.isLetterOrDigit(right);
         int s = start;
         while (s > 0 && (before.charAt(s - 1) != '\n' && gap(before.charAt(s - 1)) || "\"'(“‘[*¿¡".indexOf(before.charAt(s - 1)) >= 0)) s--;
         boolean first = s == 0 || ".!?…\n:".indexOf(before.charAt(s - 1)) >= 0;
