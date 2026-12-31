@@ -271,7 +271,14 @@ final class Words {
         for (int[] f : w.found) if (!plain(form[f[0]]).equals(key) || !typed.equals(cased(form[f[0]], typed, shout))) all.add(new Object[]{form[f[0]], f[1] / 100f, f[2] / 1000f});
         for (Map.Entry<String, String> m : mine.entrySet()) if (m.getKey().startsWith(key) && !m.getKey().equals(key))
             all.add(new Object[]{m.getValue(), 110 - WEIGHT * MORE, -1f});
-        if (!known) two(key, all);
+        if (!known) {
+            boolean near = false;                               // one word a slip away is likelier than two run together: hopfully
+            for (Object[] a : all) near |= (Float) a[2] >= 0 && (Float) a[2] < 0.9f && (Float) a[1] > 0;
+            List<Object[]> pairs = new ArrayList<>();
+            two(key, pairs);
+            for (Object[] p : pairs) if (near) p[1] = (Float) p[1] - 15;
+            all.addAll(pairs);
+        }
         all.sort((a, b) -> Float.compare((Float) b[1], (Float) a[1]));
         for (Object[] a : all) if (out.size() < 3) out.add(cased((String) a[0], typed, shout));
         out.remove(typed);
@@ -294,17 +301,20 @@ final class Words {
         if (cost < 0 || key.length() < 3 || key.indexOf('\'') >= 0 && cost > 0.3f) return false;
         // jayla, Kyla: a name that is not on the list is no slip for one that is.
         if (Character.isUpperCase(((String) a[0]).charAt(0)) && (key.length() < 7 || cost > 0.65f)) return false;
-        // Cortez, Latrice: with a capital it is as likely a name as a rare word gone wrong. Tgere is not.
-        if (capital && score + WEIGHT * cost < 128) return false;
+        // Cortez, Latrice: with a capital it can be a name instead of a rare word gone wrong. The first word of a sentence has one too, so
+        // only when the word is rare or far off: Tgere, Definately and Thansk are put right.
+        float base = score + WEIGHT * cost;
+        if (capital && base < 128 && (cost > 0.85f || base < (key.length() < 7 ? 115 : 85))) return false;
         boolean two = ((String) a[0]).indexOf(' ') >= 0;
         if (two || key.length() == 3) {                     // sign up, seo: most of these he means just so
             if (score < (two ? 150 - WEIGHT * SPLIT : 100)) return false;
+            if (two) for (Object[] o : all) if (((String) o[0]).indexOf(' ') < 0 && (Float) o[2] >= 0 && (Float) o[2] < 0.95f && (Float) o[1] > score - 40) return false;
         }
         float limit = key.length() == 3 ? 0.65f : key.length() == 4 ? 0.9f : key.length() <= 6 ? 1.25f : 1.75f;
         if (cost > limit || score < FLOOR) return false;
         for (int i = 1; i < all.size(); i++) {
             String b = (String) all.get(i)[0];
-            if (b.equalsIgnoreCase((String) a[0])) continue;
+            if (b.equalsIgnoreCase((String) a[0]) || !two && cost < 0.9f && b.indexOf(' ') >= 0) continue;
             // "receive" and "received": the same word further on is no second meaning, when the first is clearly the nearer one.
             float far = (Float) all.get(i)[2];
             if (b.startsWith((String) a[0]) && (far < 0 || far - cost >= 0.3f)) continue;

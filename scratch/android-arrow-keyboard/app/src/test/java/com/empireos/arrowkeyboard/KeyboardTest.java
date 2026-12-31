@@ -516,8 +516,17 @@ public class KeyboardTest {
         for (String[] a : all) { Words.Found f = find(a[0]); assertEquals(a[0], a[1], f.best.get(0)); assertTrue(a[0], f.sure); }
     }
 
+    @Test public void theFirstWordOfASentenceIsPutRightToo() throws Exception {
+        String[] all = "Definately Definitely Tomorrpw Tomorrow Thansk Thanks Yesterdsy Yesterday Honestlt Honestly Remebmer Remember Exaclty Exactly Seriosly Seriously Hsppy Happy Tongiht Tonight Hopfully Hopefully Appreciste Appreciate".split(" ");
+        for (int i = 0; i < all.length; i += 2) for (int low = 0; low < 2; low++) {
+            Words.Found f = find(low == 0 ? all[i] : all[i].toLowerCase());
+            assertEquals(all[i], low == 0 ? all[i + 1] : all[i + 1].toLowerCase(), f.best.get(0));
+            assertTrue(all[i] + low, f.sure);
+        }
+    }
+
     @Test public void realWordsNamesAndSlangAreLeftAlone() throws Exception {
-        for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled shoulda coulda woulda wifey turnt gpt grwm jayden Jayden Aaliyah mya Rae kyla Kaylani jaquan mucho donde vibing tonite matcha glutes innit bby Cortez cortez Latrice Montrell montrell"
+        for (String s : ("hello the I may ill well id its lets were lol lmao bruh gonna finna tryna nah yeah y'all ain't Tarell Burrus Jarvis bitcoin TikTok iphone etsy sooo yesss McDonald iPad SEO colour cancelled shoulda coulda woulda wifey turnt gpt grwm jayden Jayden Aaliyah mya Rae kyla Kaylani jaquan mucho donde vibing tonite matcha glutes innit bby Cortez cortez Latrice Montrell montrell haram noche nahh Dayvon Destinee Brooklynn Gunna"
                 + " fuck shit damn duck hoodie signup login wifi ChatGPT asdfgh hmm ugh OK ok a").split(" ")) assertFalse(s, find(s).sure);
     }
 

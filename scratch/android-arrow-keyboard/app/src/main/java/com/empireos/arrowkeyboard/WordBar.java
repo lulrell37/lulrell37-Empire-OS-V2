@@ -256,6 +256,13 @@ final class WordBar {
         else if (Word.gap(c) || Character.isDigit(c)) typing = false;
     }
 
+    /** Backspace went on past the word he was typing (or is held): what stands there now is an older one. */
+    void rubbed(boolean held) {
+        if (!typing) return;
+        String c = held ? " " : k.spot() == null ? null : k.spot().before(1);
+        if (c == null || c.isEmpty() || Word.gap(c.charAt(0))) typing = false;
+    }
+
     /** Other words went in, or he went somewhere else: what stands before the cursor now is not what he is typing. */
     void away() {
         typing = false;
@@ -290,10 +297,10 @@ final class WordBar {
     /** The app says where the cursor is: right after a word went in that is where it belongs, any other place later on is his doing. */
     void moved(int cursor) {
         long now = SystemClock.uptimeMillis();
-        if (Math.abs(cursor - this.cursor) > 1 && now - key > 400) typing = false;           // a tap; typing goes one by one
+        if (Math.abs(cursor - this.cursor) > 1 && now - key > (slow ? 2000 : 400)) typing = false;           // a tap; typing goes one by one
         this.cursor = cursor;
         if (fixed == null && !ownSpace) return;
-        if (rests < 0 || k.boxCursor() < 0 && now - acted < 400) rests = cursor;
+        if (rests < 0 || k.boxCursor() < 0 && now - acted < (slow ? 2000 : 400)) rests = cursor;
         else if (cursor != rests) touched();
     }
 

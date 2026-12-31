@@ -105,7 +105,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
         selStart = Math.min(info.initialSelStart, info.initialSelEnd);
         selEnd = Math.max(info.initialSelStart, info.initialSelEnd);
         // A web page or Compose screen says "the same box again" for every box on it; another kind of box is another box.
+        Place.Mark was = place.mark();
         place.started(restarting && info.inputType == lastType && info.fieldId == lastField, SystemClock.uptimeMillis());
+        if (wordBar != null && box == null && !place.still(was)) wordBar.away();         // another box of the same page
         if (slideAt != null && !place.still(slideAt)) { slide = null; slideKeys = false; }
         lastType = info.inputType;
         lastField = info.fieldId;
@@ -638,6 +640,7 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
             case Key.DOWN: if (box) this.box.press(KeyEvent.KEYCODE_DPAD_DOWN); else arrow(KeyEvent.KEYCODE_DPAD_DOWN, false); break;
             case Key.DELETE:
                 if (box) this.box.press(KeyEvent.KEYCODE_DEL); else { press(KeyEvent.KEYCODE_DEL); if (tool == null) kept = null; }
+                wordBar.rubbed(again);
                 updateCaps();
                 break;
             case Key.ENTER: enter(); break;

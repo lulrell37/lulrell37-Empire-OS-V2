@@ -17832,6 +17832,7 @@ Brookline	72
 Brookline's	15
 Brooklyn	113
 Brooklyn's	65
+Brooklynn	75
 Brookmont	15
 Brookmont's	1
 Brooks	105
@@ -34970,6 +34971,7 @@ Dayton	96
 Dayton's	58
 Daytona	93
 Daytona's	30
+Dayvon	75
 daze	62
 Daze's	10
 dazed	75
@@ -37881,6 +37883,7 @@ destination's	33
 destinations	115
 destine	30
 destined	106
+Destinee	75
 destines	33
 destinies	73
 destining	25
@@ -61696,6 +61699,7 @@ gunmen	92
 gunmen's	32
 gunmetal	53
 Gunmetal's	1
+Gunna	80
 Gunnar	80
 Gunnar's	34
 gunned	89
@@ -62332,7 +62336,7 @@ Hakodate	63
 Hakodate's	10
 Hal's	53
 halakah	34
-halal	74
+halal	85
 halation	35
 halberd	66
 halberdier	23
@@ -62940,6 +62944,7 @@ hara	62
 harakiri	33
 Harald	86
 Harald's	51
+haram	75
 harambee	18
 harangue	53
 harangued	52
@@ -94248,6 +94253,7 @@ Nagy's	40
 nah	125
 Naha	65
 Naha's	10
+nahh	85
 Nahuatl	77
 Nahuatl's	1
 Nahuatls	1
@@ -96350,6 +96356,7 @@ nobodies	39
 nobody	106
 nobody's	62
 nobs	18
+noche	85
 noches	75
 nock	41
 Nock's	21
@@ -160725,6 +160732,7 @@ yea	115
 Yeager	67
 Yeager's	37
 yeah	135
+yeahh	80
 yeaned	1
 year	169
 year's	117

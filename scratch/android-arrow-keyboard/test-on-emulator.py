@@ -909,6 +909,9 @@ def words():
     # Only what he is typing himself is put right: not a paste, not an old word he goes back to.
     show('multi', 'suerte mucha', 12); burst(' '); f = field(); check('autocorrect: not words that were already there', f['text'] == 'suerte mucha ', f)
     show('multi', '', 0, more="--es copy 'tgere'"); time.sleep(1.2); press('Clipboard'); press('Clip 1'); press('ABC'); burst(' '); f = field(); check('autocorrect: not what he pasted', f['text'] == 'tgere ', f)
+    show('multi', 'tgere', 5); burst(' x'); tap(DEL, DEL); burst(' '); f = field(); check('autocorrect: nor one he comes back to with Backspace', f['text'] == 'tgere ', f)
+    show('caps'); burst('yesterdsy '); f = field(); check('autocorrect: a one-line box that did not ask: not even with a capital', f['text'] == 'Yesterdsy ', f)
+    show('web'); burst('hello'); n = field()['text']; check('web box: his capital by itself', n.lower().startswith('hello'), n)
     show('multi', 'tgere', 5); tap(LEFT, RIGHT, ABC); burst(' '); f = field(); check('autocorrect: not a word he moved back to', f['text'] == 'tgere ', f)
     show('multi', 'tge', 3); burst('re '); f = field(); check('autocorrect: a word he went on with is his', f['text'] == 'there ', f)
     show('multi'); burst('my parents'); hold('c', 700); burst(' '); f = field(); check("autocorrect: parents' keeps its mark", f['text'] == "my parents' ", f)
