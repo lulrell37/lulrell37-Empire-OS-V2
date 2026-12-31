@@ -30,7 +30,11 @@ function parseJoin(arg, count) {
   const extra = [];
   // "side by side", "take 1 on the left", "from the second": the same thing in other words.
   const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
-  const said = o.raw.replace(/\b(?:side by side|split screen)\b/i, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
+  // Said on its own, that is left and right. Beside named parts it only describes them ("split screen, top from 1, bottom from 2").
+  const SPLIT = /\b(?:side by side|split screen)\b/i, others = o.raw.replace(SPLIT, ' ').split(/[,;\n]+|\band\b/i);
+  const named = SPLIT.test(o.raw) && others.some((c) => new RegExp(`\\b(?:${AREA})\\b.*(?:\\d|\\b(?:${Object.keys(nth).join('|')})\\b)|(?:\\d|\\b(?:${Object.keys(nth).join('|')})\\b).*\\b(?:${AREA})\\b`, 'i').test(c));
+  if (named && /side by side/i.test(o.raw) && /\b(?:top|bottom)\b/i.test(others.join(','))) throw new Error('join: side by side is left and right; for one above the other write join: top from 1, bottom from 2');
+  const said = (named ? o.raw.replace(SPLIT, ',') : o.raw).replace(SPLIT, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
     .replace(new RegExp(`\\b(?:from|with) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, w) => `from ${nth[w.toLowerCase()]}`)
     .replace(new RegExp(`\\b(of|mute) (?:the )?(${Object.keys(nth).join('|')})\\b(?: (?:one|take|clip|video|link))?`, 'gi'), (_, a, w) => `${a} ${nth[w.toLowerCase()]}`)
     .replace(new RegExp(`(^|[,;\\n]|\\band\\b)\\s*(?:the )?(?:take |clip |video |link |#)?(\\d+) (?:is |goes |sits )?(?:on|at|in) (?:the )?(${AREA})(?: half| side| part)?(?=\\s*(?:$|[,;\\n]|and\\b))`, 'gi'), (_, a, n, w) => `${a} ${w} from ${n}`);

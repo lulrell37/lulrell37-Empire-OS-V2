@@ -84,6 +84,17 @@ for (const s of ['write: "A" and "B" at 2s', 'write: "A" at 2s, "B" at 4s', 'wri
 assert.deepStrictEqual(fx('write: "salt and write: more, write x" at 2s', 1).writes.map((w) => w.text), ['salt and write: more, write x'], 'inside the quotes they are his words');
 for (const s of ['as he says "go"', 'while he says "go"', 'when he’s saying "go"', 'when he says "go"', 'on "go"', 'once you say "go"']) assert.strictEqual(fx(`write: "Built" ${s}, gold`, 1).writes[0].cue, 'go', s);
 assert.strictEqual(fx('write: "Built" at 2s, centered', 1).writes[0].y, 'middle');
+// "split screen" beside named parts only describes them; alone it is left and right.
+for (const [s, want] of [['join: split screen, top from 1, bottom from 2', 'bottom'], ['join: split screen, 1 on top, 2 on the bottom', 'bottom'], ['join: top from 1, bottom from 2, split screen', 'bottom'], ['join: split screen, top 60% from 1, bottom 40% from 2', 'bottom'], ['join | split screen top from 1, bottom from 2', 'bottom'], ['join: side by side, left from 1, right from 2', 'right'], ['join: split screen, left from the first, right from the second', 'right'], ['join: split screen', 'right'], ['join: side by side, no captions', 'right'], ['join: split screen, sound from 1', 'right'], ['join: side by side, 2 on the left, 1 on the right', 'left']]) assert.deepStrictEqual(fx(s).join.parts.map((p) => [p.area, p.take]), [[want, 1]], s);
+assert.throws(() => fx('join: side by side, top from 1, bottom from 2'), /left and right/);
+// "gone after 2s" counts from when the writing starts; "gone at 9s" is the clock.
+for (const s of ['gone after 2s', 'fades out after 2s', 'disappears in 2 seconds', 'gone 2s later', 'fades 2 seconds after']) for (const start of ['on "scratch"', 'at 10s']) { const w = fx(`write: "Built" ${start}, ${s}`, 1).writes[0]; assert.deepStrictEqual([w.hold, w.until, w.at, w.ignored], [2, null, start === 'at 10s' ? 10 : null, []], `${start}, ${s}`); }
+for (const s of ['gone at 9s', 'gone by 9s', 'until 9s', 'fades out at 9s']) assert.deepStrictEqual([fx(`write: "Built" at 2s, ${s}`, 1).writes[0].until, fx(`write: "Built" at 2s, ${s}`, 1).writes[0].hold], [9, null], s);
+{
+  const H = require('../handwriting'), say = [{ word: 'scratch', start: 5.4, end: 5.9 }];
+  let p = H.place([H.parseWrite('"Built" on "scratch", gone after 3s')], 12, { words: say }); assert.ok(Math.abs(p.items[0].start - 5.4) < 0.01 && Math.abs(p.items[0].end - 8.4) < 0.01 && !p.notes.length, 'up for the three seconds he asked for');
+  p = H.place([H.parseWrite('"Built" on "scratch", until 4s')], 12, { words: say }); assert.ok(/can't be gone by 4.0s/.test(p.notes.join()), 'a time that had already passed is said');
+}
 // Nothing he asks for is ever lost without a word: followed, sent back, or named in the receipt.
 {
   const words = (s) => s.toLowerCase().match(/[a-z]{4,}/g) || [];

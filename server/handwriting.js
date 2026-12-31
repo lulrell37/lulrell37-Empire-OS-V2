@@ -77,7 +77,11 @@ function parseWrite(arg) {
   take(/\b(?:until|till|to|through) (?:the )?(?:very )?end\b/i, () => {}); // it stays anyway
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
   take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
-  take(new RegExp(`\\b(?:gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at| after)?\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
+  // "gone after 2s", "fades out 3s later": counted from when it starts, not a time on the clock.
+  const GO = '(?:gone|disappear(?:s|ing)?|vanish(?:es)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)';
+  take(new RegExp(`\\b${GO}\\s+(?:after|in)\\s+${SECS}(?: later)?`, 'i'), (_, v) => { o.hold = secs(v); });
+  take(new RegExp(`\\b${GO}\\s+${SECS}\\s*(?:later|after(?:wards)?)\\b`, 'i'), (_, v) => { o.hold = secs(v); });
+  take(new RegExp(`\\b(?:gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at)?\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
   take(new RegExp(`(?:\\b(?:at|starting)\\s+)?\\b${SECS} (?:before|from|to) (?:the )?(?:very )?end\\b`, 'i'), (_, v) => { o.last = secs(v); });
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?last\\s+${SECS}`, 'i'), (_, v) => { o.last = secs(v); });
   take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
@@ -267,7 +271,9 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
       if (was - start > 0.05) notes.push(`the video is ${dur.toFixed(1)}s long, so ${name} starts at ${start.toFixed(1)}s instead of ${was.toFixed(1)}s to finish in time`);
     }
     let end = spec.gone != null ? dur - spec.gone : spec.until != null ? spec.until : spec.hold != null ? start + spec.hold : dur;
+    const asked = end;
     end = Math.min(dur, Math.max(end, start + 0.8));
+    if (end - asked > 0.05) notes.push(`${name} starts at ${start.toFixed(1)}s, so it can't be gone by ${Math.max(0, asked).toFixed(1)}s as asked; it is up until ${end.toFixed(1)}s`);
     const room = end - start - Math.min(0.6, (end - start) * 0.2);
     if (over > room) { if (spec.over && spec.over - room > 0.05) notes.push(`${name} is written in ${room.toFixed(1)}s, not ${spec.over}s: that's all the time there is`); over = room; }
     const wantY = typeof spec.y === 'number' ? spec.y * H : { top: 420, middle: 900, bottom: 1440 }[spec.y || 'middle'];
