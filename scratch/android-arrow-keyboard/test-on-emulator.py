@@ -1108,10 +1108,18 @@ def buzz():
         if not tapped(t): quiet.append(t)
         time.sleep(.5)
     check('vibration: every button of the tools', not quiet, quiet)
+    if not seconds:
+        def count(act): last = (knocks() or [''])[-1]; act(); time.sleep(.7); return len([k for k in knocks() if k > last])
+        press('Emoji'); press('People'); y = [at for n, at in views().items() if n == 'Emoji 👋'][0]
+        n = count(lambda: sh('input swipe %d %d %d %d 900' % (*y, *y))); check('vibration: an emoji held for its other colours, once', n == 1 and has('Found 👋🏽'), (n, list(views())[:30])); press('ABC')
+        if int(sh('getprop ro.build.version.sdk')) >= 30:
+            was = sh('settings get secure autofill_service').strip(); sh('settings put secure autofill_service com.empireos.arrowtest/.LoginService'); time.sleep(1); show('signin')
+            check('vibration: a saved login', until(lambda: has('Saved login') and not has('Saved logins')) and (time.sleep(1.5) or count(lambda: press('Saved login')) == 1) and bool(field()['text']), field())
+            sh('settings put secure autofill_service %s' % was if was not in ('', 'null') else 'settings delete secure autofill_service')
     g = keys(); a = one('globe', lambda: sh('input tap %d %d' % g[GLOBE])); sh('input keyevent BACK'); time.sleep(1); check('vibration: the globe key', a)
     show('number'); quiet = [k for k, at in keys().items() if k not in (ABC, GLOBE) and not one(k, lambda: sh('input tap %d %d' % at))]; check('vibration: the number pad', not quiet, quiet)
     sh('cmd audio set-ringer-mode SILENT'); show('multi'); check('vibration: also with the phone on silent', one('q', lambda: tap('q'))); sh('cmd audio set-ringer-mode NORMAL')
-    show('multi'); press('Settings'); press('Vibrate on tap: On'); press('ABC'); check('vibration: off is off', not one('q', lambda: tap('q'))); press('Settings'); press('Vibrate on tap: Off'); press('ABC'); check('vibration: and on again', one('q', lambda: tap('q')))
+    show('multi'); press('Settings'); press('Vibrate on tap: On'); press('ABC'); check('vibration: off is off', not one('q', lambda: tap('q'))); press('Settings'); check('vibration: turning it on is felt', tapped('Vibrate on tap: Off')); press('ABC'); check('vibration: and on again', one('q', lambda: tap('q')))
     sh('settings put system haptic_feedback_enabled 1'); sh('settings delete system haptic_feedback_intensity')
 
 

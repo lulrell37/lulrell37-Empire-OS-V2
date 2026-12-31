@@ -442,7 +442,7 @@ final class Board extends FrameLayout {
         @Override public boolean onTouch(View v, MotionEvent e) {
             int slop = ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
             float x = e.getX(), y = e.getY();
-            if (x < -slop || y < -slop || x >= v.getWidth() + slop || y >= v.getHeight() + slop) left = true;
+            if (e.getActionMasked() == MotionEvent.ACTION_MOVE && (x < -slop || y < -slop || x >= v.getWidth() + slop || y >= v.getHeight() + slop)) left = true;
             if (e.getActionMasked() == MotionEvent.ACTION_UP && !left) Buzz.tap(v.getContext());
             return false;
         }

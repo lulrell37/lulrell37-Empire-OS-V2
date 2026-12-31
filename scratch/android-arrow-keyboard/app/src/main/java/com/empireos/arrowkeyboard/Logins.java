@@ -80,9 +80,16 @@ final class Logins {
             place.setPadding(Ui.px(c, 3), 0, Ui.px(c, 3), 0);         // each keeps its place, whichever is drawn first
             in.addView(place);
             x.inflate(c, new Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), c.getMainExecutor(),
-                    v -> { if (v != null) { place.addView(v); v.addOnLayoutChangeListener((w, a, b, d, e, f, g, h, i) -> cut.run()); place.setContentDescription("Saved login"); } });
+                    v -> { if (v != null) { knock(v); place.addView(v); v.addOnLayoutChangeListener((w, a, b, d, e, f, g, h, i) -> cut.run()); place.setContentDescription("Saved login"); } });
         }
         return Ui.row(c, Ui.size(Ui.icon(c, R.drawable.ic_tools, "Show tools", v -> tools.run()), 44, -1), Ui.grow(s, false));
+    }
+
+    /** The finger lands on Android's own surface, not on this keyboard; it does tell the view here that it was tapped. */
+    @TargetApi(30)
+    private static void knock(View v) {
+        v.setOnClickListener(w -> Buzz.tap(w.getContext()));
+        v.setClickable(false);                      // or Board would count it a second time
     }
 
     // ---- the panel ----

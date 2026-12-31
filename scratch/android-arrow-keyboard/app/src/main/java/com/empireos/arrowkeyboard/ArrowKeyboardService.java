@@ -332,7 +332,9 @@ public class ArrowKeyboardService extends InputMethodService implements Keyboard
     }
 
     void settingsChanged() {
+        boolean was = Buzz.on;
         Buzz.on = prefs.on(Prefs.VIBRATE, true);
+        if (Buzz.on && !was) Buzz.tap(this);            // he just turned it on
         view.sound = prefs.on(Prefs.SOUND, false);
         view.bubble = prefs.on(Prefs.BUBBLE, true);
         board.requestLayout();

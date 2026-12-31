@@ -129,7 +129,7 @@ final class EmojiPanel {
                 t.setContentDescription(o == null ? null : "Emoji " + o.emoji);
                 t.setOnClickListener(o == null ? null : v -> k.emoji(o.emoji));
                 t.setClickable(o != null);
-                t.setOnLongClickListener(o == null || o.tones.length == 0 ? null : v -> { k.board().setTop(strip(k, c, tones(o), k::showTools)); return true; });
+                t.setOnLongClickListener(o == null || o.tones.length == 0 ? null : v -> { Buzz.hold(c); v.setOnTouchListener(null); /* the lift is no tap */ k.board().setTop(strip(k, c, tones(o), k::showTools)); return true; });
                 t.setLongClickable(o != null && o.tones.length > 0);
             }
             return r;
