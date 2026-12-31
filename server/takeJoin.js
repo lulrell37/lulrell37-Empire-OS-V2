@@ -31,7 +31,7 @@ function parseJoin(arg, count) {
   // "side by side", "take 1 on the left", "from the second": the same thing in other words.
   const nth = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
   // Said on its own, that is left and right. Beside named parts it only describes them ("split screen, top from 1, bottom from 2").
-  const SPLIT = /\b(?:side by side|split screen)\b/i, others = o.raw.replace(SPLIT, ' ').split(/[,;\n]+|\band\b/i);
+  const SPLIT = /\b(?:side[- ]by[- ]side|split[- ]?screen)\b/i, others = o.raw.replace(SPLIT, ' ').split(/[,;\n]+|\band\b/i);
   const named = SPLIT.test(o.raw) && others.some((c) => new RegExp(`\\b(?:${AREA})\\b.*(?:\\d|\\b(?:${Object.keys(nth).join('|')})\\b)|(?:\\d|\\b(?:${Object.keys(nth).join('|')})\\b).*\\b(?:${AREA})\\b`, 'i').test(c));
   if (named && /side by side/i.test(o.raw) && /\b(?:top|bottom)\b/i.test(others.join(','))) throw new Error('join: side by side is left and right; for one above the other write join: top from 1, bottom from 2');
   const said = (named ? o.raw.replace(SPLIT, ',') : o.raw).replace(SPLIT, count === 2 ? 'left from 1, right from 2' : count === 3 ? 'left from 1, middle from 2, right from 3' : '$&')
@@ -47,12 +47,15 @@ function parseJoin(arg, count) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
-    } else if ((m = c.match(/^(?:(?:use|keep|take|play|with|have|only|just) )*(?:the )?(?:sound|audio)(?: only)?\s*(?:from|of|=|:|is)?\s*(?:the )?(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
+    } else if ((m = c.match(/^(?:(?:use|keep|take|play|with|have|only|just) )*(?:the |his )?(?:sound|audio|voice)(?: only)?\s*(?:from|of|=|:|is)?\s*(?:the )?(?:take|clip|video|link|#)?\s*(\d+|all|both|none|off)(?: only)?$/i))) o.sound = /^\d/.test(m[1]) ? take(m[1]) : /none|off/i.test(m[1]) ? 'none' : 'all';
+    else if ((m = c.match(/^(?:(?:use|keep|only|just) )*(?:take |clip |video )?(\d+)['’]?s (?:sound|audio|voice)(?: only)?$/i))) o.sound = take(m[1]);
+    else if (/^(?:keep |use )?(?:all|both)(?: the)? (?:sounds?|audios?|voices)$/i.test(c)) o.sound = 'all';
     else if (/^(?:silent|silence|mute(?:d| it| all| both)?|no (?:sound|audio)|without (?:sound|audio))$/i.test(c)) o.sound = 'none';
     else if ((m = c.match(/^mute (?:the )?(?:take |clip |video |link |#)?(\d+)$/i)) && count === 2) o.sound = 1 - take(m[1]);
     else if (/^(?:one after (?:the other|another)|in (?:the |this |that )?(?:same |given )?order|back to back|end to end|in sequence|one (?:continuous |single )?shot|a single shot|as one(?: shot)?)$/i.test(c)) o.after = true;
-    else if (/^(?:cut|tighten|cut (?:the )?dead air|cut (?:the )?(?:pauses|retakes))$/i.test(c)) o.cut = true;
-    else if (/^fill(?: the)?(?: frame| screen)?$/i.test(c)) o.fill = true;
+    else if (/^(?:cut|tighten|(?:cut|remove|trim|take)(?: out)? (?:the |all |any )?(?:dead air|pauses|silences?|retakes))$/i.test(c)) o.cut = true;
+    else if (o.cut && /^(?:the )?(?:dead air|pauses|silences?|retakes)$/i.test(c)) { /* "cut the pauses and the retakes" */ }
+    else if (/^(?:(?:crop to )?fill(?: the)?(?: frame| screen)?|full ?screen|no (?:black )?bars)$/i.test(c)) o.fill = true;
     else extra.push(c);
   }
   // Words that name a part of the frame but don't say which take: never guessed.
@@ -60,7 +63,7 @@ function parseJoin(arg, count) {
   // An order said in words is not followed quietly the other way round.
   if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw new Error('join: the takes play in the order of their links; put the links in the order you want and write just join');
   // Anything else that sounds like an order (where, whose sound, which first) is never let slip into the notes.
-  const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|picture in picture|side|sound|audio|silent|mute|from)\b/i.test(c));
+  const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|swap(?:ped)?|stack(?:ed)?|halves|half|picture in picture|side|sound|audio|voice|silent|mute|from)\b/i.test(c));
   if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; from 2 at 3s), with sound from 1, or sound none`);
   o.extra = extra.join(', ');
   if (o.parts.length) {

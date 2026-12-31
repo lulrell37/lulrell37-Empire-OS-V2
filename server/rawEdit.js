@@ -198,7 +198,7 @@ const WRITE_AFTER = /[,;]\s*(?:write|hand-?write)\s*[:=]\s*""/i;
 // "join" alone, with a colon or comma and how, "join them / the takes / together", or straight into the parts ("join top from 1, …").
 // (JOIN_SAID: the same said in a whole sentence: "join them into one continuous shot", "merge both clips into one video".)
 const JOIN_SAID = /^(?:please )?(?:(?:join|stitch|composite)(?= [^]*\b(?:one|single|together|order|up)\b)|(?:combine|merge)(?= [^]*\b(?:one|single|together)\b))(?: (?:these|them|the|both|all|of|two|three|four|five|six|\d|takes?|clips?|videos?|links?|recordings?|in|into|to|as|a|an|one|single|continuous|seamless|long|shot|piece|together|up|order|given|this|that|and|make|it|feel|look|like))+[.!]?$/i;
-const JOIN = /^(?:(?:join|stitch|composite)(?:\s+(?:(?:these|them|the|both|all|two|three)(?:\s+(?:takes|clips|videos|links|recordings|two))?(?:\s+together)?|together))?|one (?:continuous |single )?shot|as one shot)\s*(?:[.!]|[:=,;]\s*([\s\S]*)|\s((?=(?:the )?(?:top|bottom|left|right|middle|box|side by side|split screen)\b)[\s\S]*))?$/i;
+const JOIN = /^(?:(?:join|stitch|composite)(?:\s+(?:(?:these|them|the|both|all|two|three)(?:\s+(?:takes|clips|videos|links|recordings|two))?(?:\s+together)?|together))?|one (?:continuous |single )?shot|as one shot)\s*(?:[.!]|[:=,;]\s*([\s\S]*)|\s((?=(?:the )?(?:top|bottom|left|right|middle|box|side[- ]by[- ]side|split[- ]?screen)\b)[\s\S]*))?$/i;
 // "as is", "leave the rest as is", "as is, no captions, no cuts".
 const AS_START = new RegExp(`^${AS_LEAD}([\\s\\S]*)$`, 'i');
 const AS_WORDS = /\b(?:and|or|with|no|without|any|nothing|else|changed|otherwise|please|captions?|cuts?|cutting|hooks?|music|titles?|cards?|zooms?|punch-?ins?|graphics|edits?|editing|changes?)\b/gi;
@@ -216,18 +216,30 @@ const aboutFrame = (t) => /\b(?:from|with) (?:the )?(?:take |clip |video |link |
 const NOT_ON_IT = '(?:captions?|music|hooks?|zooms?|punch-?ins?|title cards?|titles?|cuts?)';
 const NO_THIS = new RegExp(`[,;.]?\\s*(?:\\b(?:and|with|but)\\s+)?\\b((?:no|without(?: any)?)\\s+${NOT_ON_IT}(?:(?:\\s*,\\s*|\\s+)(?:(?:and|or)\\s+)?(?:no\\s+)?${NOT_ON_IT})*)\\b(?=\\s*(?:$|[,;.]|and\\b))`, 'gi');
 const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.;]|$)/gu; // his words in single quotes, as handwriting.js reads them
+// Is one of these switched off in the notes? "no captions or hook", "don't add captions", "captions off". Only when the
+// words end there: "no captions over the writing", "don't show the hook until 3 seconds" are about where and when, and stay notes.
+const FEATURE = '(?:captions?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
+const SOME = `${FEATURE}(?:(?:\\s*,\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:(?:no|any|the|a)\\s+)?${FEATURE})*`;
+const ENDS = "(?=\\s*(?:$|[|,;.!()–—]|-\\s|or\\b(?![^|,;.]*\\b(?:over|under|until|till|before|after|when|while|during|at|in|on)\\b)|(?:and|but|please|at all|either|whatsoever|on it|in it|this time|for this|here|on this|on the video|in the video)\\b))";
+const OFF = [`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?|leave out(?: the)?)\\s+(?:(?!the\\b)[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*(${SOME})${ENDS}`,
+  `(?:^|[|,;.]|\\b(?:and|but|please)\\b)\\s*(?:please\\s+)?(?:don['’]?t|do not|never)\\s+(?:add|use|put|include|want|need|do|show)(?:\\s+(?:in|on))?(?:\\s+(?:any|the|a))?\\s+(${SOME})${ENDS}`,
+  `(?:^|[|,;.]|\\b(?:and|but|with)\\b)\\s*(?:keep\\s+|turn\\s+|leave\\s+)?(?:the\\s+)?(${SOME})\\s+off${ENDS}`,
+  `\\bturn(?:ed)? off\\s+(?:the\\s+)?(${SOME})${ENDS}`].map((x) => new RegExp(x, 'gi'));
+const saysOff = (notes, w) => OFF.some((re) => [...String(notes || '').matchAll(re)].some((m) => new RegExp(`\\b${w}\\b`, 'i').test(m[0])));
+const EDIT_WORD = '(?:(?:please|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)\\s+)*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\\b';
+const EDIT_OFF = `(?:(?:no|without(?: any)?|don['’]?t [a-z]+(?: in| on)?(?: the| any| a)?|do not [a-z]+(?: the| any| a)?|turn (?:off |down |up )?(?:the |his )?)\\s*${FEATURE}\\b|(?:the )?${SOME} off\\b)`;
+const EDIT_DO = `(?:(?:please|also)\\s+)*(?:(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out)\\b|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\\b|writing\\b|handwriting\\b|text\\b|very\\b)|with\\b)|(?:open|end) on\\b|(?:start|begin) on (?!["\u0001])|${EDIT_OFF})`;
 function penAndNotes(t) {
   const said = [], hide = [], put = (q) => `\u0001${hide.push(q) - 1}\u0001`, back = (x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]);
   const bare = t.replace(/["“”][^"“”]*["“”]/g, put).replace(SINGLE, (_, a, q) => a + put(q)).replace(NO_THIS, (_, n) => { said.push(n); return ''; });
   // Two pieces of words in one part: which time and place is whose is never guessed.
   if (/\u0001\d+\u0001[^]*?(?:[,;&+]|\band|\bthen)\s*\u0001\d+\u0001/i.test(bare)) throw new Error('write: one piece of words in each part, e.g. write: "Built" at 2s | write: "By hand" at 4s');
   // After the words, a stretch between commas that tells the pen nothing ("keep it dark") is a note for the edit. One with a number in it stays: "50%, 30%".
-  const [first, ...more] = bare.split(/(?=[,;])/);
+  const [first, ...more] = bare.split(new RegExp(`(?=[,;])|(?=\\.?\\s+(?:and|with|but|then|plus)\\s+(?:${EDIT_WORD}|${EDIT_DO}))|(?=\\.\\s+(?:${EDIT_WORD}|${EDIT_DO}))|(?=\\s${EDIT_OFF})`, 'i'));
   const pen = [first];
   for (const c of more) {
-    const x = c.replace(/^[,;]\s*/, '').trim();
-    let nothing = /^(?:(?:and|with|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y) )*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\b/i.test(x) // "captions at the bottom" doesn't move the writing
-      || /^(?:(?:and|then|also|please) )*(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\b|writing\b|handwriting\b|text\b|very\b)|on\b|with\b))/i.test(x); // nor "cut the first 3 seconds" say when it goes
+    const x = c.replace(/^\s*[,;.]?\s*(?:(?:and|with|but|then|also|plus)\s+)*/i, '').trim();
+    let nothing = new RegExp(`^(?:${EDIT_WORD}|${EDIT_DO})`, 'i').test(x); // "captions at the bottom" doesn't move the writing, nor does "cut the first 3 seconds" say when it goes
     if (!nothing && /[a-z]{3}/i.test(x) && !/\d/.test(x.replace(/\u0001\d+\u0001/g, '')) && pen.join('').includes('\u0001')) {
       try { const a = HW.parseWrite('"x"'), b = HW.parseWrite(`"x" ${back(x)}`); nothing = b.ignored.length > 0 && JSON.stringify({ ...a, ignored: [] }) === JSON.stringify({ ...b, ignored: [] }); } catch { /* the pen's own error, said below */ }
     }
@@ -235,8 +247,14 @@ function penAndNotes(t) {
   }
   return [back(pen.join('')).trim(), said];
 }
+const ABOUT_TAKES = /^(?:\s|[/,:%'’-]|\d|\b(?:use|play|put|start|show|with|in|the|take|clip|video|link|one|first|second|third|last|then|before|after|order|reversed?|swap(?:ped)?|them|and|to|top|bottom|left|right|corner|small|box|picture|pip|over|on|split|screen|side|by|stack(?:ed)?|half|halves|equal|from|sound|audio|voice|his|only|of|lower|mute|s)\b)+$/i;
 // Does the join read parts of a picture in it? ("side by side, keep it dark")
 const framed = (how, count) => { try { return TJ.parseJoin(how, count).parts.length > 0; } catch { return false; } };
+// "join the two clips together" with three links: which two is never guessed.
+function howMany(t, count) {
+  const m = /\b(both|two|three|four|five|six)\b/i.exec(t), n = m && { both: 2, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1].toLowerCase()];
+  if (n && n !== count) throw new Error(`"${t.trim().slice(0, 80)}": ${count} links were given, and a join makes one shot of all of them; give only the links it is made of`);
+}
 function parseFx(notes, count = 1) {
   const o = { join: null, writes: [], asIs: false, parts: [], rest: '' };
   const rest = [], beside = []; // beside: notes said next to the words of a write part
@@ -245,11 +263,16 @@ function parseFx(notes, count = 1) {
   let how = null; // what the join is told, from its own part and from any part beside it that is only about the join
   for (const part of parts) {
     let t = part.trim(), m;
-    if (count > 1 && JOIN_SAID.test(t)) t = 'join';
-    if ((m = t.match(JOIN)) && (!m[2] || aboutFrame(t) || /\b(?:top|left)\b[\s\S]*\b(?:bottom|right)\b/i.test(m[2]) || framed(m[2], count)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side by side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
+    if (count > 1 && JOIN_SAID.test(t)) {
+      const nums = (t.match(/\d+/g) || []).map(Number);
+      if (nums.length && nums.join() !== Array.from({ length: count }, (_, i) => i + 1).join()) throw new Error(`"${t.slice(0, 80)}": one shot is made of every link given (${count}), in the order of the links. Give only the links it is made of, in the order you want, and write just | join`);
+      howMany(t, count); t = 'join';
+    }
+    if ((m = t.match(JOIN)) && (!m[2] || aboutFrame(t) || /\b(?:top|left)\b[\s\S]*\b(?:bottom|right)\b/i.test(m[2]) || framed(m[2], count)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side[- ]by[- ]side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
       if (how) throw new Error('two join parts in one edit; put everything in one');
       if (count < 2) throw new Error('join needs two or more different links: the takes to make into one shot');
       if (count > TJ.MAX_TAKES) throw new Error(`one shot can join ${TJ.MAX_TAKES} takes at most; ${count} links were given`);
+      howMany(t.split(/[:=,;]/)[0], count);
       how = [m[1] || m[2] || ''];
     } else if ((m = t.match(WRITE_HEAD))
       && (/["“”'‘]/.test(t.slice(m[0].length)) || /^write\s*[:=]/i.test(t)) // "handwriting: clean captions" is a note
@@ -267,10 +290,13 @@ function parseFx(notes, count = 1) {
     for (const part of rest.slice()) {
       let j = null;
       try { j = TJ.parseJoin(part, count); } catch (e) { if (/\b(?:top|bottom|left|right|middle)(?: half| third| quarter| part| side)?(?: \d{1,2} ?%?)? from (?:take |clip |video |link |#)?\d\b(?!\s*(?:s\b|sec|min|to\b|[-–:.%]))/i.test(part)) throw e; /* meant for the join, and wrong; a time ("from 2s") is only a note */ }
+      // A part that is only about which take goes where, whose sound or which first, and that no join can follow: never made another way.
+      if (!j && part.trim() && ABOUT_TAKES.test(part) && /\d|\b(?:reversed?|swap|split|side|stack(?:ed)?|picture in picture|pip|corner|halves)\b/i.test(part)) TJ.parseJoin(part, count);
       if (j && part.trim() && !j.extra) { how.push(part.trim()); rest.splice(rest.indexOf(part), 1); }
     }
     const all = how.filter(Boolean).join(', ');
     o.join = TJ.parseJoin(all, count);
+    if (isAsIs(o.join.extra)) { o.asIs = true; o.join.extra = ''; } // "join: as is"
     if (o.join.extra) rest.push(o.join.extra);
     o.parts.unshift(all ? `join: ${all}` : 'join');
   }
@@ -639,7 +665,8 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     if (whole) { pl.titles = pl.titles.filter((t) => ls[t.id]); pl.keep = [...Array(ls.length).keys()]; }
     let prefs = fx.asIs ? { captions: false, hook: false, zooms: false, titles: false, captionY: 1380 } : renderPrefs(prof);
     // "no captions" and the like, said for a joined or handwritten edit, are followed to the letter.
-    if (special) { const no = (w) => new RegExp(`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?)\\s+(?:[a-z]+(?:,? or(?: no)?|,? and no|, no)\\s+)*${w}`, 'i').test(notes) || new RegExp(`\\b(?:don['’]?t|do not|never) (?:add|use|put|want|need|do|show|include)(?: in| on)?(?: any| the)? (?:[a-z]+ (?:or|and) )*${w}\\b|\\b${w} off\\b|\\bturn(?:ed)? off (?:the )?${w}\\b`, 'i').test(notes); prefs = { ...prefs, captions: prefs.captions && !no('captions?'), hook: prefs.hook && !no('hooks?'), zooms: prefs.zooms && !no('(?:zooms?|punch-?ins?)'), titles: prefs.titles && !no('titles?') }; if (no('music')) pl.music = ''; }
+    if (special) prefs = { ...prefs, captions: prefs.captions && !saysOff(notes, 'captions?'), hook: prefs.hook && !saysOff(notes, 'hooks?'), zooms: prefs.zooms && !saysOff(notes, '(?:zooms?|punch-?ins?)'), titles: prefs.titles && !saysOff(notes, 'title(?:s| cards?)?') };
+    if (special && saysOff(notes, 'music')) pl.music = '';
     let segs = whole ? [{ start: 0, end: total, zoom: false }] : segments(ls, pl.keep, prefs.zooms ? pl.zoom : []);
     if (shot && !whole) segs = keepSilent(segs, shot.spans, words);
     if (!segs.length) throw new Error('nothing was left after the cut');
@@ -792,7 +819,7 @@ function editBatch(arg) {
   const said = fxLine(fx), special = !!(fx.join || fx.writes.length);
   // Several links and a word like "one shot" in plain notes: they are edited one by one, so say so.
   const apart = !fx.join && many > 1 && /\b(?:join|stitch|composite|one (?:continuous |single )?shot|combine|merge|side by side|split screen)/i.test(notes) ? '. NOTE: these are being edited as separate videos; to make them one continuous shot the tag needs a "| join" part' : '';
-  const pen = !special && notes.split('|').some(isAsIs) ? '. NOTE: "as is" only works together with a join or write part; this is a normal edit, cut and captioned' : !fx.writes.length && /\bhand-?writ|\bwrite\s*[:=]|\bwrit(?:e|ten) (?:on|across|over|["“])|\bwrit(?:e|ten|ing)\b[^"“”|]{0,40}["“]/i.test(notes) ? '. NOTE: no handwriting was added; that needs a part like | write: "the words" at 2s' : '';
+  const pen = !special && notes.split('|').some(isAsIs) ? '. NOTE: "as is" only works together with a join or write part; this is a normal edit, cut and captioned' : !fx.writes.length && /\bhand-?writ|\bwrite\s*[:=]|\bwrit(?:e|ten) (?:on|across|over|["“])|\bwrit(?:e|ten|ing)\b(?:(?!caption|hook|title|description)[^"“”|]){0,30}["“]/i.test(notes) ? '. NOTE: no handwriting was added; that needs a part like | write: "the words" at 2s' : '';
   return `editing ${many} video${many === 1 ? '' : 's'} now${said ? ` (${said})` : ''}${many > 1 ? `, ${PARALLEL} at a time` : ''}; each comes to him from A.R.A. on Telegram, and to his Drive, as it finishes (${fx.join ? 'joining takes some minutes longer than a plain edit' : 'a few minutes each'})${apart}${pen}`;
 }
 
@@ -811,4 +838,4 @@ async function tag(name, arg) {
   return '';
 }
 
-module.exports = { parseFx, splitParts, fxLine, wholeFit, keepSilent, unmap, editOneInner, editBatch, splitCount, STYLE_LEARN_COUNT, learnStyleInner, resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };
+module.exports = { parseFx, saysOff, splitParts, fxLine, wholeFit, keepSilent, unmap, editOneInner, editBatch, splitCount, STYLE_LEARN_COUNT, learnStyleInner, resumeEdit, resumeStyleLearn, editDirFor, splitProfile, keyFor, tag, lines, parsePlan, segments, remap, cutLength, videoChain, audioChain, titleAss, renderPrefs, styleText, RAW_EDIT_TOOLS, enabled, TAIL };
