@@ -773,7 +773,7 @@ def tools():
     for rot in (1, 0):
         show('multi', 'Bob', 3) if rot else None
         if rot: press('Translate', 2); until(lambda: has('Type here')); burst('dog'); time.sleep(2)
-        sh('settings put system user_rotation %d' % rot); until(lambda: 'q' in keys()); time.sleep(3)
+        turn(rot)
         for n in ('Emoji', 'Clipboard', 'Keyboard style', 'Settings', 'Handwriting'):
             press(n); check('%s: %s opens and closes' % ('sideways' if rot else 'upright', n), has('ABC')); press('ABC')
         if rot and SHOTS: press('Emoji', 2); shot('sideways-emoji'); press('Emoji')
