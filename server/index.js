@@ -81,6 +81,7 @@ app.use('/sync', auth, json, require('./routes/sync'));
 app.use('/push', auth, json, require('./routes/push'));
 app.use('/google', auth, json, require('./routes/google'));
 app.use('/trade', auth, json, require('./routes/trade'));
+app.use('/osapp', auth, require('./routes/osapp').router()); // the app's screens in a browser: a short-lived Google key, and calls to services that refuse web pages
 app.use('/health', auth, json, require('./routes/health')); // the watch's daily summaries (Health Connect, from the app)
 app.use('/council', auth, json, require('./routes/council'));
 app.use('/stephanie', auth, json, require('./routes/stephanie'));

@@ -1,0 +1,20 @@
+const assert = require('assert'), express = require('express'), http = require('http');
+const { router, target, headersOf } = require('../routes/osapp');
+(async () => {
+  assert.throws(() => target('http://demo.tradelocker.com/x')); assert.throws(() => target('https://evil.example/x')); assert.throws(() => target('https://demo.tradelocker.com.evil.example/')); assert.throws(() => target('https://a:b@api.mem0.ai/')); assert.throws(() => target('https://169.254.169.254/')); assert.throws(() => target(''));
+  assert.deepStrictEqual(headersOf('{"Authorization":"Bearer x","Host":"y","Cookie":"z","accNum":2}'), { Authorization: 'Bearer x', accNum: '2' });
+  const seen = []; let next = () => new Response('{"ok":1}', { status: 201, headers: { 'content-type': 'application/json', 'set-cookie': 'a=b' } });
+  const f = async (u, o) => { seen.push({ u: String(u), ...o, headers: { ...o.headers } }); return next(String(u)); }; let tok = 'short';
+  const auth = (q, r, n) => q.get('authorization') === 'Bearer key' ? n() : r.status(401).end();
+  const app = express(); app.use('/osapp', auth, router({ fetch: f, token: async () => { if (tok instanceof Error) throw tok; return tok; } })); const s = http.createServer(app).listen(0); const B = `http://127.0.0.1:${s.address().port}/osapp`, K = { authorization: 'Bearer key' };
+  assert.strictEqual((await fetch(B + '/google')).status, 401); assert.deepStrictEqual(await (await fetch(B + '/google', { headers: K })).json(), { accessToken: 'short' });
+  tok = null; assert.strictEqual((await fetch(B + '/google', { headers: K })).status, 404); tok = new Error('expired'); assert.strictEqual((await fetch(B + '/google', { headers: K })).status, 502);
+  let r = await fetch(B + '/relay', { method: 'POST', headers: { ...K, 'x-relay-url': 'https://demo.tradelocker.com/backend-api/x', 'x-relay-headers': '{"Authorization":"Bearer his","Content-Type":"application/json"}' }, body: '{"a":1}' });
+  assert.strictEqual(r.status, 201); assert.deepStrictEqual(await r.json(), { ok: 1 }); assert.strictEqual(r.headers.get('set-cookie'), null);
+  assert.strictEqual(seen[0].headers.Authorization, 'Bearer his'); assert.strictEqual(String(seen[0].body), '{"a":1}'); assert(!JSON.stringify(seen[0].headers).includes('Bearer key'), 'the server key never leaves');
+  assert.strictEqual((await fetch(B + '/relay', { headers: { ...K, 'x-relay-url': 'https://example.com/' } })).status, 400); assert.strictEqual(seen.length, 1);
+  assert.strictEqual((await fetch(B + '/relay', { headers: { 'x-relay-url': 'https://api.mem0.ai/' } })).status, 401);
+  next = (u) => /reddit\.com\/a/.test(u) ? new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }) : new Response('x'); r = await fetch(B + '/relay', { headers: { ...K, 'x-relay-url': 'https://www.reddit.com/a' } }); assert.strictEqual(r.status, 502); assert.strictEqual(seen.filter((q) => /evil/.test(q.u)).length, 0);
+  next = (u) => /reddit\.com\/b/.test(u) ? new Response(null, { status: 302, headers: { location: 'https://i.ytimg.com/' } }) : new Response('pic'); r = await fetch(B + '/relay', { headers: { ...K, 'x-relay-url': 'https://www.reddit.com/b', 'x-relay-headers': '{"Authorization":"s"}' } }); assert.strictEqual(await r.text(), 'pic'); assert.strictEqual(seen.at(-1).headers.Authorization, undefined);
+  s.close(); console.log('osapp: all pass');
+})().catch((e) => { console.error(e); process.exit(1); });
