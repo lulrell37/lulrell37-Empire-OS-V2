@@ -227,27 +227,29 @@ const SPOT = '(?:the\\s+(?!final|whole|joined|full|entire|finished|edited|new|ac
 const PLACED = new RegExp(`^\\s+(?:(?:right|just|only|directly)\\s+)?(?:(?:over|on\\s+top\\s+of|above|below|under(?:neath)?|behind|near|next\\s+to|across\\s+${SPOT}|around|until|till|before|after|when|while|whenever|where|during|between|past|than|other|except|unless|if|beyond|overlapping|getting|too|that|which|so\\s+(?:big|small|loud|long|close|low|high)|cards?|cover\\w*|block\\w*|bigger|smaller|longer|shorter|larger|louder|backgrounds?|shadows?|box(?:es)?|animations?|outlines?|colou?rs?|fonts?|styles?|emojis?|case|at|from|like)\\b|(?:on|in|for|through|throughout|to|by)\\s+${SPOT}|with\\s+(?:a|an|any|emojis?|colou?rs?|shadows?|box(?:es)?|backgrounds?|outlines?|animations?|${SPOT})\\b)`, 'i');
 const UNDER_HIM = /^\s+(?:over|under(?:neath)?|behind|below)\s+(?:it|him|me|his voice|my voice|the voice|his talking|the talking)\b/i; // "no music under his voice" is no music
 const allOfIt = (t, thing) => ITSELF.test(t) || (/^music$/i.test(thing) && UNDER_HIM.test(t)) || (/^\s+(?:throughout\b|(?:on|in|for|to|through)\s+[a-z])/i.test(t) && !PLACED.test(t));
-const isOff = (t, thing) => allOfIt(t, thing) || !PLACED.test(t);
+const BESIDE = new RegExp(`^\\s*,?\\s+(?:with|except(?: for)?|besides|other than|apart from)\\s+(?:(?:the|a|just|only)\\s+)*${FEATURE}(?![a-z])`, 'i'); // "no captions with the hook": the hook is what stays
+const isOff = (t, thing) => allOfIt(t, thing) || BESIDE.test(t) || !PLACED.test(t);
 const NEG = /(?:^|\s)(?:(?:no|without(?: any)?|skip(?: the)?|leave (?:off|out)(?: the)?|turn(?:ed)? off(?: the)?)|(?:don['’]?t|do not|never)\s+(add|use|include|want|need|put|do|show)(?:\s+(?:in|on))?(?:\s+(?:any|the|a))?)(?=\s)/i;
+const NOT_NEG = /\bnot without\b|\b(?:don['’]?t|do not|never)\s+(?:skip|leave|turn)\b/i; // "don't turn off the captions"
 const THING = new RegExp(`^\\s*(?:(?:the|any|a|background|on-?screen|auto(?:matic)?|burn(?:ed|t)?[- ]in|word[- ]by[- ]word|intro|opening)\\s+)*(${FEATURE})(?![a-z])([^]*)$`, 'i'), THING_OFF = new RegExp(`^\\s*(?:(?:and|but|then|please|with|have|keep|turn|leave)\\s+)*(?:the\\s+)?(${FEATURE})(?:\\s*[:=]\\s*|\\s+)(?:off|none)(?!\\s+the\\b)\\b([^]*)$`, 'i');
 function switchedOff(notes) {
   const off = new Set();
   for (const clause of String(notes || '').replace(/["“”][^"“”]*["“”]/g, '""').split(/[|;!()\n–—]|\.(?!\d)|\s-\s/)) {
     const bits = clause.split(/(\s*[,/&+]\s*(?:(?:and|or|nor|but)\b)?|\s+(?:and|or|nor|but)\b|\s+(?=(?:no|without|don['’]?t)\s))/i); // item, what joins it to the next, item, …
-    let run = [], maybe = [], no = false, named = false; // run: what this "no" has reached so far; maybe: only if an "or" comes ("no cuts, captions or music")
+    let run = [], maybe = [], no = false, named = false; // run: what this "no" has reached so far; maybe: reached only if an "or" comes after it ("no captions, hook or music"). A "no" never goes past a "but", an "and" or a plain comma by itself
     const close = () => { run.forEach((x) => off.add(x)); run = []; maybe = []; };
     for (let i = 0; i < bits.length; i += 2) {
-      const item = bits[i], tie = i ? bits[i - 1] : '', or = /\bn?or\b|\//i.test(tie), neg = NEG.exec(item);
+      const item = bits[i], tie = i ? bits[i - 1] : '', or = /\bn?or\b|\//i.test(tie), neg = NOT_NEG.test(item) ? null : NEG.exec(item);
       const m = THING.exec(neg ? item.slice(neg.index + neg[0].length) : item);
       if (neg) {
         close(); no = true; named = !!m;
         if (m && (/^(?:put|do|show)$/i.test(neg[1] || '') ? allOfIt(m[2], m[1]) : isOff(m[2], m[1]))) run = [m[1]]; else if (m) no = false;
-      } else if (no && m && (or ? allOfIt(m[2], m[1]) : named && ITSELF.test(m[2]))) { run.push(...maybe, m[1]); maybe = []; named = true; } // "no captions, hook or music"
-      else if (no && !named && m && ITSELF.test(m[2])) maybe.push(m[1]);
+      } else if (no && m && or && allOfIt(m[2], m[1])) { run.push(...maybe, m[1]); maybe = []; named = true; }
+      else if (no && m && /^\s*,\s*$/.test(tie) && !m[2].trim()) maybe.push(m[1]);
       else if (no && or && m && PLACED.test(m[2])) { run = []; no = false; } // "no captions or hook until 3s"
       else if (!(no && or)) { close(); no = false; } // "or stickers" leaves the list open
       const o = THING_OFF.exec(item);
-      if (o && isOff(o[2], o[1])) { off.add(o[1]); for (let k = i - 2; k >= 0; k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
+      if (o && isOff(o[2], o[1])) { off.add(o[1]); for (let k = i - 2; k >= 0 && /\band\b|[&+/]/i.test(bits[k + 1]); k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
     }
     close();
   }
