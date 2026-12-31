@@ -12,10 +12,13 @@ EV = {}
 
 class Take:
     def __init__(s, name, n, shot=None):
-        s.dir = f'{W}/takes/{name}/'; s.log = json.load(open(s.dir + 'log.json')); s.n, s.shot, s.at, s.ev = n, shot or name, [], []
+        s.dir = f'{W}/takes/{name}/'; s.log = json.load(open(s.dir + 'log.json')); s.n, s.shot, s.at, s.ev, s.last = n, shot or name, [], [], 0
     def find(s, tag, k=0, frm=0): return [i for i, l in enumerate(s.log) if l['tag'] == tag and i >= frm][k]
-    def show(s, f, i): s.at.append((f, i if isinstance(i, str) else s.dir + s.log[i]['f']))
-    def hit(s, f, kind): s.ev.append((f, kind))
+    def show(s, f, i):
+        if not isinstance(i, str): s.last = i
+        s.at.append((f, i if isinstance(i, str) else s.dir + s.log[i]['f']))
+    def hit(s, f, kind):
+        l = s.log[s.last]; s.ev.append((f, kind, l.get('x', 0), l.get('y', 0)))
     def type(s, f, i, j, step=2, kind='key'):
         """Frames i..j of the take from video frame f: finger down, finger up, one video frame each."""
         for q in range(i, j + 1):
@@ -39,16 +42,16 @@ def lit(t, step, held, name):
 
 t = Take('arrows', 84); s0 = t.find('s:down'); h = t.find('h'); sym = t.find('6'); L1, L2 = t.find('8'), t.find('8', 1); abc = t.find('5'); T = t.find('t', 0, abc); R1, R2 = t.find('11'), t.find('11', 1)
 t.show(0, s0 - 1); t.type(4, s0, h); t.show(22, sym - 1); t.hit(22, 'key'); t.show(24, sym)
-for f, i, held in ((36, L1, 'held-left'), (42, L2, 'held-left')): t.show(f, lit(t, i, held, f'lit{f}')); t.hit(f, 'arrow'); t.show(f + 3, i)
+for f, i, held in ((36, L1, 'held-left'), (42, L2, 'held-left')): t.show(f + 3, i); t.show(f, lit(t, i, held, f'lit{f}')); t.hit(f, 'arrow')
 t.show(49, abc - 1); t.hit(49, 'key'); t.show(51, abc); t.show(58, T - 1); t.hit(58, 'key'); t.show(60, T); t.show(66, t.find('6:down', 1)); t.hit(66, 'key'); t.show(68, t.find('6', 1))
-for f, i, held in ((72, R1, 'held-right'), (78, R2, 'held-right')): t.show(f, lit(t, i, held, f'lit{f}')); t.hit(f, 'arrow'); t.show(f + 3, i)
+for f, i, held in ((72, R1, 'held-right'), (78, R2, 'held-right')): t.show(f + 3, i); t.show(f, lit(t, i, held, f'lit{f}')); t.hit(f, 'arrow')
 t.done()
 
 t = Take('ai', 84); sp = t.find('spell'); s0 = sp - 8
 t.show(0, s0 - 1); t.type(2, s0, sp - 1); t.show(10, sp); i = t.find('AI writing tools:down'); t.show(18, i); t.hit(18, 'tap'); t.show(20, i + 1)
 i = t.find('Spelling and grammar:down'); t.show(36, i); t.hit(36, 'tap'); t.show(38, t.find('think')); t.show(48, t.find('answer')); t.hit(48, 'chime'); i = t.find('Replace:down'); t.show(64, i); t.hit(64, 'tap'); t.show(66, t.find('done')); t.done()
 
-t = Take('translate', 72); i = t.find('Translate:down'); t.show(0, i); t.hit(1, 'tap'); t.show(2, i + 1); end = t.type(8, i + 2, t.find('done') - 1); t.show(end, t.find('done')); print('translate typed by', end); t.done()
+t = Take('translate', 72); i = t.find('Translate:down'); t.show(0, i); t.hit(1, 'tap'); t.show(4, i + 1); end = t.type(8, i + 2, t.find('done') - 1); t.show(end, t.find('done')); print('translate typed by', end); t.done()
 
 t = Take('emoji', 60); i = t.find('Emoji:down'); t.show(0, i); t.hit(1, 'tap'); t.show(2, i + 1)
 a = [q for q, l in enumerate(t.log) if l['tag'] == 'scroll'][3:]; [t.show(6 + n, q) for n, q in enumerate(a)]

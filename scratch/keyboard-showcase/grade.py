@@ -65,9 +65,23 @@ KERN = [0, 1.2, 2.4, 4.8, 9.6, 19.2]
 DISC = {r: disc(r) for r in KERN if r}
 
 
+@lru_cache(1)
+def events(): return json.load(open(WORK + '/screens/events.json'))
+
+
+def pulse(src, shot, f):
+    """A soft ring where the finger lands on a button, so it is clear what was tapped."""
+    for at, kind, x, y in events().get(shot, []):
+        u = (f - at + 1) / 11
+        if kind in ('tap', 'pop', 'arrow') and 0 < u < 1:
+            r = 46 + 92 * (1 - (1 - u) ** 3); q = int(r) + 8; x0, y0 = max(0, x - q), max(0, y - q); src = src.copy(); s = src[y0:y + q, x0:x + q]; v, h = np.mgrid[y0:y0 + s.shape[0], x0:x0 + s.shape[1]]; d = np.hypot(h - x, v - y)
+            a = (np.clip(r - d, 0, 1) * .05 + np.clip(1 - np.abs(d - r + 5) / 5, 0, 1) * .55) * (1 - u) ** 1.5; s += (1 - s) * a[:, :, None].astype(np.float32)
+    return src
+
+
 def screen(shot, f, pic):
     """The app's picture as this camera sees it: perspective, movement during the shutter, focus."""
-    src = picture(pic); acc = 0; G = np.array([[2, 0, .5], [0, 2, .5], [0, 0, 1.]])
+    src = pulse(picture(pic), shot, f); acc = 0; G = np.array([[2, 0, .5], [0, 2, .5], [0, 0, 1.]])
     a, b = plane(shot, f - SHUTTER / 2)[0], plane(shot, f + SHUTTER / 2)[0]
     c = np.array([[0, 1440, 1440, 0], [1500, 1500, 3120, 3120], [1] * 4], float); pa, pb = a @ c, b @ c; move = np.abs(pa[:2] / pa[2] - pb[:2] / pb[2]).max()
     n = int(np.clip(math.ceil(move / 1.5), 1, 9))
@@ -154,23 +168,23 @@ def titles(img, shot, f, n):
         a, b = LABEL[shot]; s, w = fit(a, 118, 850, 118, .0, 900); shade(img, .74 * quint((f + 8) / 12)); t = 2 if n > 40 else 1
         bar(img, 90, 286, 96, f, t, n + 9); put(img, a, 88, 306, f, t, n + 9, s, 850, 118, 0); put(img, b, 90, 306 + s * 1.22, f, t + 4, n + 9, 46, 500, 104, .005, SOFT)
     if shot == 'hook':
-        shade(img, .55); s, _ = fit('ARROW KEYS.', 140, 880, 122, 0, 900); put(img, 'I NEEDED', 88, 300, f, 0, n + 9, 74, 600, 112, .02, SOFT); put(img, 'ARROW KEYS.', 86, 384, f, 6, n + 9, s, 880, 122, 0, GOLD)
+        shade(img, .55); s, _ = fit('ARROW KEYS.', 140, 880, 122, 0, 900); put(img, 'I NEEDED', 88, 300, f, -7, n + 9, 74, 600, 112, .02, SOFT); put(img, 'ARROW KEYS.', 86, 384, f, 1, n + 9, s, 880, 122, 0, GOLD)
     if shot == 'build':
         shade(img, .6 * min(1, (100 - f) / 10) if f < 100 else 0); s, _ = fit('MY OWN KEYBOARD.', 140, 880, 122, 0, 904)
         put(img, 'SO I BUILT', 88, 300, f, 6, 98, 74, 600, 112, .02, SOFT); put(img, 'MY OWN KEYBOARD.', 86, 390, f, 14, 98, s, 880, 122, 0, WHITE)
     if shot == 'final':
         g = quint((f - 44) / 20) if f > 44 else 0; shade(img, .5 * g, 520, 860); s, _ = fit('ARROW KEYBOARD', 150, 880, 122, 0, 920)
-        put(img, 'ARROW KEYBOARD', W / 2, 330, f, 48, 999, s, 880, 122, 0, WHITE, 'c'); put(img, 'BUILT FROM SCRATCH', W / 2, 330 + s * 1.3, f, 56, 999, 40, 600, 112, .22, GOLD, 'c')
+        put(img, 'ARROW KEYBOARD', W / 2, 296, f, 48, 999, s, 880, 122, 0, WHITE, 'c'); put(img, 'BUILT FROM SCRATCH', W / 2, 296 + s * 1.3, f, 56, 999, 40, 600, 112, .22, GOLD, 'c')
 
 
 # ---- the look ----
 VY, VX = np.mgrid[0:H, 0:W].astype(np.float32); VIG = 1 - .34 * np.clip(np.hypot((VX - W / 2) / W * .95, (VY - H / 2) / H) * 1.45, 0, 1.2) ** 2.4
 
 
-def look(a, seed):
-    a = a * 1.12
+def look(a, up=1.):
+    a = a * 1.12 * up
     lo = cv2.resize(a, (W // 4, H // 4), interpolation=cv2.INTER_AREA); br = lo * np.clip((lo.max(2, keepdims=True) - .42) / .6, 0, 1); glow = 0
-    for s, k in ((3, .30), (9, .20), (28, .16)): glow = glow + cv2.GaussianBlur(br, (0, 0), s) * k
+    for s, k in ((3, .06), (10, .07), (30, .08)): glow = glow + cv2.GaussianBlur(br, (0, 0), s) * k
     a = a + cv2.resize(glow, (W, H), interpolation=cv2.INTER_LINEAR) * np.array([1.05, .96, .82], np.float32)
     a = a * VIG[:, :, None]
     a = np.where(a > .7, .7 + .3 * (1 - np.exp(-(a - .7) / .3)), a)                # bright light rolls off instead of clipping
@@ -184,9 +198,10 @@ def frame(shot, f):
     if m.max() > .01 and k:
         q = json.load(open(pics)); pic = q[min(f, len(q) - 1)]
         a = a + screen(shot, f, pic) * m[:, :, None] * k * 1.0
-    a = look(a, f); titles(a, shot, f, dict(CUT)[shot])
+    up = 1.4 - .4 * min(1, max(0, (f - 60) / 36)) if shot == 'build' else 1.
+    a = look(a, up); titles(a, shot, f, dict(CUT)[shot])
     rnd = np.random.default_rng(hash((shot, f)) & 0xffff if False else f * 31 + [c[0] for c in CUT].index(shot) * 7919); g = rnd.normal(0, 1, (H // 2, W // 2)).astype(np.float32); g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
-    a = a + (g * .011 + rnd.normal(0, .006, (H, W)).astype(np.float32))[:, :, None] * (1 - .5 * a)
+    a = a + (g * .008 + rnd.normal(0, .005, (H, W)).astype(np.float32))[:, :, None] * (1 - .5 * a)
     return (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
 
 

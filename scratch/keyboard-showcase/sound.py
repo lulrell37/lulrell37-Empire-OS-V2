@@ -119,7 +119,7 @@ at = T('final', 48); add('drums', at, boom(2.4, 36), .85, wet=.2); add('fx', at,
 for i, m in enumerate((62, 65, 69, 74)): add('keys', T('final', 72) + i * BEAT / 2, cap_(1.8), .55, (-.5, -.2, .2, .5)[i], .4); add('keys', T('final', 72) + i * BEAT / 2, gold(m), .40, (-.4, -.1, .1, .4)[i], .6)
 # what the fingers do
 for shot, ev in json.load(open(W + '/screens/events.json')).items():
-    for f, kind in ev:
+    for f, kind, *_ in ev:
         at = T(shot, f)
         if kind == 'key': add('keys', at, tap(), .40, rng.uniform(-.3, .3), .08)
         if kind == 'tap': add('keys', at, cap_(1.), .50, 0, .15)
