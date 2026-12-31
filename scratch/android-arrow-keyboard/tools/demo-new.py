@@ -25,11 +25,11 @@ def moves(points, wait=.03):
 
 
 def words_():
-    for c in 'meet me': tap(c, wait=.15)
+    for c in 'see you': tap(c, wait=.15)
     tap(' ', wait=.3)
-    for c in 'tgere': tap(c, wait=.45)
+    for c in 'agsin': tap(c, wait=.45)
     time.sleep(1); tap(' ', wait=1.2)
-    for c in 'tomo': tap(c, wait=.45)
+    for c in 'tomor': tap(c, wait=.45)
     time.sleep(.8); press('Suggestion 2', 1.2)
 
 
