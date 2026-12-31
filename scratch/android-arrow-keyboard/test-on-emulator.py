@@ -857,8 +857,22 @@ def hand():
         check('pen: a palm, a comma, a word: in that order', f['text'] in (('ok, HI',) if sdk == 34 else ('ok, HI', 'ok HI')), f)
 
 
+def read():
+    """Older phones' uiautomator can't see a keyboard: the words are read from a picture of the screen (tesseract, ImageMagick)."""
+    v = views(); at = [v[n] for n in v if n == 'His word' or n.startswith('Suggestion ')]; png = adb('exec-out', 'screencap', '-p', raw=True); out = []
+    for x, y in at:
+        im = subprocess.run(['convert', 'png:-', '-crop', '330x84+%d+%d' % (x - 165, y - 42), '+repage', '-alpha', 'off', '-colorspace', 'gray', '-negate', '-resize', '300%', '-bordercolor', 'white', '-border', '40', 'png:-'], input=png, capture_output=True).stdout
+        for how in ('7', '8', '13'):       # one line; one word; as it comes
+            t = subprocess.run(['tesseract', '-', '-', '--psm', how, '-l', 'eng'], input=im, capture_output=True).stdout.decode().strip().replace('\u2019', "'")
+            t = re.sub(r'(?<=\w) (?=\w\b)', '', t) if re.fullmatch(r'\W*\w( \w)+\W*', t) else t
+            if t: break
+        if t: out.append(re.sub('^["\u201c\u201d]+(.*?)["\u201c\u201d]+$', '\u201c\\1\u201d', t))
+    return out
+
+
 def said():
     """The words on the row, read off the screen as he sees them."""
+    if int(sh('getprop ro.build.version.sdk')) < 30: return read()
     sh('uiautomator dump --windows /sdcard/w.xml'); x = sh('cat /sdcard/w.xml')
     out = []
     for n in re.findall(r'<node [^>]*>', x):
@@ -1039,11 +1053,14 @@ def size():
 
 def knocks():
     """When the phone's motor was asked by this keyboard, and really played."""
-    d = sh('dumpsys vibrator_manager'); d = d if PKG in d else sh('dumpsys vibrator')
+    d = sh('dumpsys vibrator_manager')
+    if 'startTime' not in d and 'mCurrentVibration' not in d and int(sh('getprop ro.build.version.sdk')) < 31:
+        # Before Android 12 the list also holds the ones that were refused: only the one playing now counts (its silent tail is 5 s).
+        return [l.split('startTime')[-1] for l in sh('dumpsys vibrator').splitlines() if 'mCurrentVibration=' in l and PKG in l]
     lines = [l for l in d.splitlines() if PKG in l and 'ignored' not in l.lower()]
     # From Android 12 they are listed apart by kind: put in the order they were played, by the first clock time on each line.
     times = [re.search(r'\d\d:\d\d:\d\d\.\d+', l) for l in lines]
-    return sorted({t.group(0) for t in times}) if all(times) else [l.split('startTime')[-1] for l in lines]
+    return sorted({t.group(0) for t in times if t})
 
 
 def buzz():
@@ -1072,7 +1089,10 @@ def buzz():
     # Two thumbs: the next press comes before the last knock has ended, and still gets its own.
     show('multi'); a, b = keys()['q'], keys()['p']; log = lambda: sh('dumpsys vibrator_manager; dumpsys vibrator').lower().count('ignored_for'); was = log()
     for _ in range(8): sh('input tap %d %d & input tap %d %d & input tap %d %d & wait' % (*a, *b, *a)); time.sleep(.1)
-    check('vibration: fast typing, no knock blocks the next', log() == was, (was, log()))
+    if seconds: print('NOT CHECKED HERE  vibration in fast typing: this Android does not write down the ones it refused')
+    else: check('vibration: fast typing, no knock blocks the next', log() == was and len(knocks()) > 0, (was, log()))
+    sh('cmd battery unplug; settings put global low_power 1'); time.sleep(2); saver = 'mLowPowerMode=true' in sh('dumpsys vibrator_manager; dumpsys vibrator') or sh('settings get global low_power').strip() == '1'
+    check('vibration: also with battery saver on', saver and one('q', lambda: sh('input tap %d %d' % a)), saver); sh('settings put global low_power 0; cmd battery reset')
     show('multi'); burst('tge'); time.sleep(.5); quiet = []
     def tapped(name): at = [v for n, v in views().items() if n.startswith(name)][0]; return one(name, lambda: sh('input tap %d %d' % at))
     if not tapped('Suggestion 2'): quiet.append('a word')

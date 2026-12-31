@@ -39,8 +39,9 @@ final class Buzz {
                 }
                 // Before Android 13 anything shorter than 5 seconds counts as "touch vibration", and stays still with that setting off.
                 // So the knock has a silent tail. Not called an alarm: Android 12 lets nothing in while an alarm plays, the next key's knock included.
+                // Called accessibility, which battery saver and Do Not Disturb let through; a game's or a plain one they don't.
                 v.vibrate(VibrationEffect.createWaveform(new long[]{heavy ? 30 : 18, 5000}, new int[]{VibrationEffect.DEFAULT_AMPLITUDE, 0}, -1),
-                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
+                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY).build());
             } catch (RuntimeException e) { /* a phone without a motor, or one that says no: typing goes on */ }
         });
     }
