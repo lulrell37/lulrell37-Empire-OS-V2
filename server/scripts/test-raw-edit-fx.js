@@ -36,11 +36,11 @@ assert.strictEqual(fx('write "Day one" at 1s', 1).writes.length, 1, 'no colon ne
 assert.ok(!fx('join: the newsletter call to action goes last', 1).join && fx('join: the newsletter call to action goes last', 1).rest);
 assert.ok(!fx('one shot', 1).join, 'a note about a single video stays a note');
 for (const s of ['as is.', 'as is, no captions', 'leave the rest as is', 'leave it as is', 'As is, no cuts, no music']) assert.ok(fx(`write: "Hi" at 0s | ${s}`, 1).asIs && fx(`join | ${s}`).asIs, s);
-assert.ok(fx('join, as is, no captions').asIs);
+assert.ok(fx('join, as is, no captions').asIs && fx('join, keep everything as is').asIs && fx('join, leave the rest as is').asIs);
 assert.deepStrictEqual([fx('join | cut').join.cut, fx('join | sound from 1').join.sound, fx('join | mute | keep it dark').join.sound, fx('join | mute | keep it dark').rest, fx('join | top from 1, bottom from 2').join.mode, fx('side by side | join').join.mode], [true, 0, 'none', 'keep it dark', 'area', 'area'], 'told in a part of its own is told all the same');
 assert.throws(() => fx('join | top from 1, bottom from 3'), /no take 3/);
 assert.deepStrictEqual(fx(fx('join | cut | write: "x"').parts.join(' | ')).join, fx('join: cut').join, 'and it survives a restart');
-for (const s of ['make the first line the hook', 'end on the last word', 'style: tate, no captions']) assert.strictEqual(fx(`join | ${s}`).rest, s, 'notes stay notes');
+for (const s of ['put the title at the top from 2 seconds', 'put the hook at the top, from 0 to 3s', 'captions in the middle from 2s on', 'cut out the middle part from 3s to 5s', 'top 3 moments from 2025', 'make the first line the hook', 'end on the last word', 'style: tate, no captions']) assert.strictEqual(fx(`join | ${s}`).rest, s, 'notes stay notes');
 assert.ok(/retakes and dead air cut/.test(E.fxLine(fx('join, cut'))) && /"keep it dark"/.test(E.fxLine(fx('join | keep it dark'))), 'the receipt says all of it');
 for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
@@ -50,6 +50,8 @@ assert.deepStrictEqual(E.keepSilent([{ start: 0.5, end: 2, zoom: true }], [{ sta
 const W = (list) => list.map(([start, end]) => ({ start, end })), two = [{ start: 0, end: 4 }, { start: 3.93, end: 12 }], ends = (segs) => segs.map((s) => [+s.start.toFixed(2), +s.end.toFixed(2)]);
 for (const last of [3.85, 4.0, 4.15, 4.4]) { const k = E.keepSilent([{ start: 0.3, end: last + 0.08 }], two, W([[0.3, 0.8], [3.4, last]])); assert.ok(k[k.length - 1].end === 12 && k[k.length - 1].start <= 4, `a word heard late (${last}) never costs him the recording after it: ${ends(k)}`); }
 assert.deepStrictEqual(ends(E.keepSilent([{ start: 7.87, end: 10 }], [{ start: 0, end: 8 }, { start: 7.93, end: 12 }], W([[7.93, 8.2], [8.3, 9.9]]))), [[0, 8], [8, 10]], 'nor the one before it');
+const three = [{ start: 0, end: 4 }, { start: 3.9, end: 6.9, heard: false }, { start: 6.8, end: 11.8 }];
+assert.deepStrictEqual(ends(E.keepSilent([{ start: 0.24, end: 10.68 }], three, W([[0.3, 3.7], [3.8, 7.4], [7.5, 10.6]]))), [[0.24, 3.9], [3.9, 6.9], [6.9, 10.68]], 'one stretch of talk running across a silent take keeps both its sides');
 assert.deepStrictEqual(ends(E.keepSilent([{ start: 0.3, end: 2 }, { start: 5, end: 6 }], two, W([[0.3, 2], [5, 5.4], [5.4, 6]]))), [[0.3, 2], [5, 6]], 'a take he does talk in is cut to his words');
 assert.strictEqual(E.unmap(2.5, [{ start: 1, end: 3 }, { start: 10, end: 12 }]), 10.5);
 assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.wholeFit({ w: 1440, h: 3120 })) && !/gblur/.test(E.wholeFit({ w: 1440, h: 3120 }, true)));
@@ -113,6 +115,10 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     world.files[id('STILL')] = still;
     o = await edit(`${url('STILL')} | as is | write: "Hi" at 0.2s`); i = await T.probe(o.file);
     assert.ok(Math.abs(i.dur - 3) < 0.1 && F.loud(o.file, 600, 2.2, 2.9) > 0.05 && /last picture holds till the sound ends/.test(o.text), `${i.dur} ${o.text}`);
+    // Ink for a held picture is picked from that picture: dark on a white screen.
+    const paper = at('paper.mp4'); await T.ff(['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=white:s=360x640:r=30:d=1', '-f', 'lavfi', '-i', 'sine=600:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', paper]); world.files[id('PAPER')] = paper;
+    o = await edit(`${url('PAPER')} | as is | write: "Built" at 2s, over 0.5s`);
+    const ink = F.grab(o.file, 3.5, 270, 480); let dark = 0; for (let k = 0; k < ink.length; k += 3) if (ink[k] < 80) dark++; assert.ok(dark > 400, `it can be read: ${dark}`);
     o = await edit(`${url('STILL')}, ${url('ONE')} | join | as is`); i = await T.probe(o.file);
     assert.ok(i.dur > 4.7 && F.loud(o.file, 600, 2.2, 2.8) > 0.05 && /picture in take 1 stops 2\.0s before its sound/.test(o.text), `${i.dur} ${o.text}`);
     // "No captions" said beside a join is followed.

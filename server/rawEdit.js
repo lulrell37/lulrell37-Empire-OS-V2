@@ -180,7 +180,7 @@ function splitParts(s) {
 // "join, write: "a" at 2s; write: "b"" -> its orders, never split inside quotation marks.
 function splitOrders(p) {
   const hide = [], bare = p.replace(/["“”][^"“”]*["“”]/g, (q) => `\u0001${hide.push(q) - 1}\u0001`);
-  return bare.split(/\s*[,;]\s*(?=(?:write|hand-?writ(?:e|ing))\s*[:=]|(?:leave (?:it|the rest) )?as[- ]is\b)/i).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
+  return bare.split(/\s*[,;]\s*(?=(?:write|hand-?writ(?:e|ing))\s*[:=]|(?:(?:leave|keep) (?:it|them|the rest|everything|everything else) (?:all )?(?:just |exactly )?)?as[- ]is\b)/i).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]));
 }
 // The parts that are orders to the editor, taken out of the notes. Only these exact forms
 // count (a part that IS "join" / "one shot" / "as is", or starts "join:" / "write:"), so
@@ -214,7 +214,7 @@ function parseFx(notes, count = 1) {
     // "join | cut", "join | sound from 1", "join | top from 1, bottom from 2": the same as after the colon.
     for (const part of rest.slice()) {
       let j = null;
-      try { j = TJ.parseJoin(part, count); } catch (e) { if (/\b(?:top|bottom|left|right|middle|box)\b[^|]*\bfrom\s+(?:take |clip |video |link |#)?\d/i.test(part)) throw e; }
+      try { j = TJ.parseJoin(part, count); } catch (e) { if (/\b(?:top|bottom|left|right|middle)(?: half| third| quarter| part| side)?(?: \d{1,2} ?%?)? from (?:take |clip |video |link |#)?\d\b(?!\s*(?:s\b|sec|min|to\b|[-–:.%]))/i.test(part)) throw e; /* meant for the join, and wrong; a time ("from 2s") is only a note */ }
       if (j && part.trim() && !j.extra) { how.push(part.trim()); rest.splice(rest.indexOf(part), 1); }
     }
     const all = how.filter(Boolean).join(', ');
@@ -261,7 +261,8 @@ function keepSilent(segs, spans, words) {
     return s.heard === false || !own.length || (own.length === 1 && ((i && own[0] - edge[i] < 0.4) || (i + 1 < spans.length && to - own[0] < 0.4)));
   }).map((s) => ({ start: s.start, end: s.end, zoom: false }));
   // The silent take comes whole: a word spilling over from the talk beside it gives way.
-  segs = segs.map((s) => quiet.reduce((x, q) => (x.start >= q.start && x.end <= q.end ? { ...x, end: x.start } : x.start < q.start && x.end > q.start ? { ...x, end: q.start } : x.end > q.end && x.start < q.end ? { ...x, start: q.end } : x), s)).filter((s) => s.end - s.start > 0.05);
+  // (One stretch of talk can run right across it, when a word is heard early: both sides of it are kept.)
+  for (const q of quiet) segs = segs.flatMap((s) => (s.end <= q.start || s.start >= q.end ? [s] : [{ ...s, end: Math.min(s.end, q.start) }, { ...s, start: Math.max(s.start, q.end) }])).filter((s) => s.end - s.start > 0.05);
   const out = [];
   for (const s of [...segs, ...quiet].sort((a, b) => a.start - b.start)) { const last = out[out.length - 1]; const start = last ? Math.max(s.start, last.end) : s.start; if (s.end - start > 0.05) out.push({ ...s, start }); }
   return out;
@@ -273,7 +274,7 @@ function unmap(t, segs) { let acc = 0; for (const s of segs) { const d = s.end -
 async function behind(src, it, segs, fit, end) {
   const v = [];
   for (const f of [0.1, 0.5, 0.9]) {
-    const at = Math.max(0, Math.min(end - 0.1, unmap(it.start + (it.end - it.start) * f, segs)));
+    const at = Math.max(0, Math.min(end - 0.15, unmap(it.start + (it.end - it.start) * f, segs)));
     const b = await TJ.ff(['-loglevel', 'error', '-ss', at.toFixed(2), '-i', src, '-frames:v', '1', '-filter_complex', `[0:v]${fit},crop=${Math.min(W - it.x, it.w)}:${Math.min(H - it.y, it.h)}:${it.x}:${it.y},scale=24:12:flags=area,format=gray[o]`, '-map', '[o]', '-f', 'rawvideo', 'pipe:1'], { out: true }).catch((e) => { if (jobs.isCancel(e)) throw e; return Buffer.alloc(0); });
     v.push(...b);
   }
@@ -601,7 +602,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
       for (const [i, it] of ink.entries()) {
         let behindIt = null;
         it.fades = it.end < dur - 0.05;
-        it.drawn = await HW.draw(it, path.join(dir, `ink-${i}.mov`), { behind: behindIt = await behind(src, it, segs, fit || (size && size.w > size.h ? `crop=ih*${W}/${H}:ih,scale=${W}:${H}` : `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`), total), signal: () => job.checkpoint() });
+        it.drawn = await HW.draw(it, path.join(dir, `ink-${i}.mov`), { behind: behindIt = await behind(src, it, segs, fit || (size && size.w > size.h ? `crop=ih*${W}/${H}:ih,scale=${W}:${H}` : `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`), total - (info.hold || 0)), signal: () => job.checkpoint() });
         const real = HW.inkFor(it.spec.color, behindIt, it.spec.exact).ink;
         if (it.spec.color && real.some((c, k) => Math.abs(c - it.spec.color[k]) > 30)) notesOut.push(`"${it.spec.text.replace(/\n/g, ' ').slice(0, 30)}" is a deeper shade of the colour he asked for, so it can be read on the light picture (a #colour is used exactly)`);
       }

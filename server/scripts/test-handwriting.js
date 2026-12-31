@@ -27,6 +27,8 @@ assert.strictEqual(W('"$1,997 / month?"').text, '$1,997 / month?', 'a slash he w
 assert.strictEqual(W('"one\ntwo"').text, 'one\ntwo');
 assert.deepStrictEqual([W("'Don't stop' when he says 'day one'").text, W("'Don't stop' when he says 'day one'").cue], ["Don't stop", 'day one'], 'single quotes work, apostrophes are letters');
 assert.deepStrictEqual([W('"x" at 1.5 minutes').at, W('"x" at 1m30s').at, W('"x" in the last 3 seconds').last, W('"x" 5 seconds from the end').last, W('"x" at the end').last, W('"x" at 2s, top').at], [90, 90, 3, 5, 0, 2]);
+assert.deepStrictEqual(['until 1s before the end', 'gone 1 second before the end', 'at 0.5s, ends at 1s before the end'].map((s) => [W(`"x" ${s}`).gone, W(`"x" ${s}`).last, W(`"x" ${s}`).ignored.length]), [[1, null, 0], [1, null, 0], [1, null, 0]]);
+assert.strictEqual(H.place([W('"x" at 0.5s until 1s before the end')], 8).items[0].end, 7);
 assert.deepStrictEqual([W('"x" size 2').at, W('"x" size 2').ignored], [null, ['2']], 'a bare number is not a time');
 for (const [s, a, u] of [['for the first 3 seconds', 0, 3], ['between 2s and 5s', 2, 5], ['2s-5s', 2, 5], ['from 2s to 5s', 2, 5], ['at 2s, gone by 5s', 2, 5], ['at 2s, disappears at 5s', 2, 5], ['at 2s until the end', 2, null]]) { const v = W(`"x" ${s}, top`); assert.deepStrictEqual([v.at, v.until, v.y, v.ignored], [a, u, 'top', []], s); }
 for (const s of ["don't show the pen", 'hide the pen', 'without the pen', 'pen off']) assert.strictEqual(W(`"x" ${s}`).pen, false, s);

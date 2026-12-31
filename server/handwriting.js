@@ -64,7 +64,7 @@ function parseWrite(arg) {
   if (!m) throw new Error('write: needs the words in quotation marks, e.g. write: "Built from scratch" at 2s');
   s = s.replace(m[0], ' ');
   s = s.replace(/\b(at|from|over|until|for|colou?r|ink|position|size|style|pen)\s*[=:]\s*/gi, ' $1 ');
-  const o = { text: '', at: null, cue, last: null, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
+  const o = { text: '', at: null, cue, last: null, gone: null, over: null, until: null, hold: null, y: null, x: null, color: null, size: 1, style: 'script', pen: false, left: [], ignored: [] };
   const take = (re, fn) => { s = s.replace(re, (...a) => { fn(...a); return ' '; }); };
   take(/\b(?:in )?(print|script|cursive)(?: (?:letters|style|writing))?\b/i, (_, v) => { o.style = v.toLowerCase() === 'print' ? 'print' : 'script'; });
   take(/\b(?:(?:no|without|hide|hiding|(?:don['’]?t|do not|not|never) (?:show|showing|with|draw))(?: a| the| any)? pen|pen (?:no|off|false|none|hidden|not (?:shown|showing)))\b/i, () => { o.pen = false; });
@@ -73,6 +73,7 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:in )?(${Object.keys(COLORS).join('|')})(?: ink)?\\b`, 'i'), (_, c) => { if (!o.color) o.color = COLORS[c.toLowerCase()]; });
   take(new RegExp(`\\b(${Object.keys(SIZES).join('|')})\\b`, 'i'), (_, v) => { o.size = SIZES[v.toLowerCase()]; });
   take(/\b(\d{1,3}(?:\.\d+)?)%\s*[, ]\s*(\d{1,3}(?:\.\d+)?)%/, (_, x, y) => { o.x = Math.min(100, Number(x)) / 100; o.y = Math.min(100, Number(y)) / 100; });
+  take(new RegExp(`\\b(?:until|till|to|gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at)?\\s+${SECS} (?:before|from) (?:the )?(?:very )?end\\b`, 'i'), (_, v) => { o.gone = secs(v); });
   take(/\b(?:until|till|to|through) (?:the )?(?:very )?end\b/i, () => {}); // it stays anyway
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
   take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
@@ -265,7 +266,7 @@ function place(specs, dur, { words = [], busy = () => [], margin = 70 } = {}) {
       const was = start; start = Math.max(0, dur - need);
       if (was - start > 0.05) notes.push(`the video is ${dur.toFixed(1)}s long, so ${name} starts at ${start.toFixed(1)}s instead of ${was.toFixed(1)}s to finish in time`);
     }
-    let end = spec.until != null ? spec.until : spec.hold != null ? start + spec.hold : dur;
+    let end = spec.gone != null ? dur - spec.gone : spec.until != null ? spec.until : spec.hold != null ? start + spec.hold : dur;
     end = Math.min(dur, Math.max(end, start + 0.8));
     const room = end - start - Math.min(0.6, (end - start) * 0.2);
     if (over > room) { if (spec.over && spec.over - room > 0.05) notes.push(`${name} is written in ${room.toFixed(1)}s, not ${spec.over}s: that's all the time there is`); over = room; }
