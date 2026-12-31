@@ -124,12 +124,16 @@ async function probe(file) {
   const input = e.split(/Output #0/)[0], outp = e.split(/Output #0/)[1] || '';
   const m = /Video: wrapped_avframe[^\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(outp);
   if (!m) throw new Error("couldn't read a picture in that file");
-  const t = await ff(['-i', file, '-map', '0:v:0', '-c', 'copy', '-f', 'null', '-']);
-  const all = [...t.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop();
+  const ends = async (track) => [...(await ff(['-i', file, '-map', track, '-c', 'copy', '-f', 'null', '-'])).matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop();
+  const all = await ends('0:v:0'), audio = /Stream #[^\n]*Audio:/.test(input);
   const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(input);
   const s = (x) => (x ? Number(x[1]) * 3600 + Number(x[2]) * 60 + Number(x[3]) : 0);
   const pic = s(all), box = s(d), tick = 1 / (Number((/, (\d+(?:\.\d+)?) fps/.exec(input) || [])[1]) || FPS); // the last picture stays up for one tick
-  return { w: Number(m[1]), h: Number(m[2]), dur: pic > 0 && box > 0 && box - pic - tick > 0.15 ? pic + tick : box || pic, audio: /Stream #[^\n]*Audio:/.test(input) };
+  const seen = pic > 0 && box > 0 && box - pic - tick > 0.15 ? pic + tick : box || pic; // how long there is a picture
+  // A screen recorder stops writing pictures while nothing moves on the screen; the talking goes on. The
+  // last picture is held as long as there is sound, so not a word is lost.
+  const heard = audio && box - seen > 0.15 ? s(await ends('0:a:0').catch(() => null)) : 0, dur = Math.max(seen, heard);
+  return { w: Number(m[1]), h: Number(m[2]), dur, hold: dur - seen > 0.3 ? dur - seen : 0, audio };
 }
 
 // Frames as raw pixels, small: [{ t, px }]. Shaped like the canvas first (norm).
@@ -314,6 +318,9 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
   const k = Math.min(1, LONG / Math.max(info[0].w, info[0].h)), w = even(info[0].w * k), h = even(info[0].h * k);
   const notes = [];
   info.forEach((t, i) => { const r = (t.w / t.h) / (w / h); if (r > 1.03 || r < 0.97) notes.push(`take ${i + 1} is a different shape from take 1 (${t.w}x${t.h}), so only the middle ${Math.round(100 * Math.min(r, 1 / r))}% of its ${r > 1 ? 'width' : 'height'} is in the shot`); });
+  info.forEach((t, i) => { if (t.hold) notes.push(`the picture in take ${i + 1} stops ${t.hold.toFixed(1)}s before its sound does, so its last picture holds till the sound ends`); });
+  for (const p of spec.parts) if (p.at > info[0].dur) throw new Error(`join: take ${p.take + 1} is to come in at ${p.at}s, but take 1 is only ${info[0].dur.toFixed(1)}s long`);
+  if (typeof spec.sound === 'number' && !info[spec.sound].audio) notes.push(`take ${spec.sound + 1} has no sound of its own, so there is none on it`);
   // Every take on take 1's canvas, square pixels, 30 a second, one file at a time: a 4K take is opened
   // once here, and the rest of the work never holds several of them in the server's memory together.
   const small = [], norm = info.map(() => 'null');
@@ -321,7 +328,7 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
     for (const [i, f] of files.entries()) {
       step('Match the takes');
       const to = `${out}.take${i + 1}.mkv`; small.push(to);
-      await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,fps=${FPS}:start_time=0`,
+      await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,fps=${FPS}:start_time=0,tpad=stop_mode=clone:stop_duration=${(info[i].hold + 0.2).toFixed(3)}`,
         '-af', 'aresample=48000:async=1:first_pts=0', '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast', '-crf', '16', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ac', '2', to], { signal });
     }
     const q = 320 / Math.max(w, h), aw = Math.max(48, Math.round(w * q / 8) * 8), ah = Math.max(48, Math.round(h * q / 8) * 8); // the small size everything is measured at
@@ -416,7 +423,7 @@ async function oneAfterAnother({ files, info, norm, w, h, aw, ah, notes, signal,
       const head = i ? D[i - 1] : 0, tail = i < n - 1 ? D[i] : 0, body = len[i] - head - tail;
       if (body > 0) await bit(from(i, A0[i] + head), `${seen(0, i, body)}[v]`, body);
       if (tail) await bit([...from(i, A0[i] + len[i] - tail), ...from(i + 1, A0[i + 1])], `${seen(0, i, tail)}[p];${seen(1, i + 1, tail)}[q];[p][q]blend=all_expr='A*(1-(N+1)/${tail + 1})+B*(N+1)/${tail + 1}'[v]`, tail);
-      spans.push({ start: at / FPS, end: (at + len[i]) / FPS });
+      spans.push({ start: at / FPS, end: (at + len[i]) / FPS, heard: info[i].audio && spec.sound !== 'none' && (spec.sound === 'all' || spec.sound === i) });
       at += len[i] - tail;
     }
     const dur = at / FPS, list = `${out}.txt`; bits.push(list);
@@ -535,7 +542,7 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
     const mv = moved(x.p, w);
     notes.push(`the ${x.area === 'box' ? 'boxed part' : x.area} comes from take ${x.i + 1}${x.same ? `, lined up with take 1${mv ? ` (${mv})` : ' (already in place)'}${x.colour ? ', light and colour matched' : ''}` : x.far ? '; it is framed too differently from take 1 to line up, so it goes in as it is' : "; the two takes don't show the same scene, so there was nothing to line up"}${agree >= 45 ? '; the pictures differ along the line between them, so the straight line can be seen' : agree >= 20 ? '; something moves across the line between the takes, so look at that spot' : ''}`);
   }
-  const held = [[0, info[0].dur], ...pieces.map((x) => [x.i, x.at + info[x.i].dur])].filter(([, e]) => total - e > 0.1);
+  const held = [...new Map([[0, info[0].dur], ...pieces.map((x) => [x.i, x.at + info[x.i].dur])])].filter(([, e]) => total - e > 0.1);
   for (const [i, e] of held) notes.push(`take ${i + 1} is ${(total - e).toFixed(1)}s shorter, so its last picture holds for that long`);
   // One take is laid in at a time, so however many there are, two at most are open at once.
   step('Join the takes');

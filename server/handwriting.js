@@ -77,6 +77,7 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
   take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
   take(new RegExp(`\\b(?:gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at| after)?\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
+  take(new RegExp(`(?:\\b(?:at|starting)\\s+)?\\b${SECS} (?:before|from|to) (?:the )?(?:very )?end\\b`, 'i'), (_, v) => { o.last = secs(v); });
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?last\\s+${SECS}`, 'i'), (_, v) => { o.last = secs(v); });
   take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
   take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
@@ -85,7 +86,7 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
   take(new RegExp(`\\b(?:at|from|starts?(?: at)?|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
   take(/\b(?:at |in |on |near )?(?:the )?(top|upper|middle|cent(?:er|re)|bottom|lower)(?: of (?:the )?(?:screen|frame|picture))?(?: third| half)?\b/i, (_, v) => { if (o.y == null) o.y = /top|upper/i.test(v) ? 'top' : /bottom|lower/i.test(v) ? 'bottom' : 'middle'; });
-  if (o.at == null && !o.cue) take(new RegExp(`(?:^|[\\s,])${SECS}`, 'i'), (_, v) => { o.at = secs(v); }); // a bare "2s"
+  if (o.at == null && !o.cue) take(/(?:^|[\s,])(\d+:\d{2}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:seconds?|secs?|s)\b))\s*(?:seconds?|secs?|s)?\b/i, (_, v) => { o.at = secs(v); }); // a bare "2s"
   o.ignored = s.replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|picture|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean);
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');

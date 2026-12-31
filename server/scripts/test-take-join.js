@@ -93,6 +93,9 @@ for (const [s, n, why] of [['top from 3', 2, /no take 3/], ['the pen over the ar
     for (let y = 250; y < 316; y += 5) assert.ok(row(S, a1, y) < 70 && F.diff(S.subarray(y * 1080, y * 1080 + 1080), a1.subarray(y * 1080, y * 1080 + 1080)) < 6, `above the line it is all take 1 (row ${y})`);
     for (let y = 325; y < 400; y += 5) assert.ok(F.diff(S.subarray(y * 1080, y * 1080 + 1080), c1.subarray(y * 1080, y * 1080 + 1080)) < 6, `below it, all take 2 (row ${y})`);
 
+    await assert.rejects(J.join([A, B], P('left from 1, right from 2 at 600s'), f('x.mp4')), /take 1 is only 2\.0s long/);
+    const twice = await J.join([B, A], P('left from 2, right from 2'), f('tw.mp4')); assert.strictEqual(twice.notes.filter((n) => /last picture holds/.test(n)).length, 1, 'said once');
+
     // Odd files: another shape and speed, sideways like a phone's, no sound beside sound; three takes, the middle one brief.
     const W = await F.film(f('w.mp4'), r, { w: 640, h: 360, fps: 24, secs: 1 });
     const phone = f('phone.mp4');
