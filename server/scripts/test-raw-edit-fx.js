@@ -52,6 +52,16 @@ assert.strictEqual(fx('style: tate, write: "Built" at 2s', 1).rest, 'style: tate
 r = fx('write: "Built" at 2s, gold, no pen, no captions, no music', 1); assert.deepStrictEqual([r.rest, r.writes[0].ignored, r.writes[0].pen, r.parts], ['no captions, no music', [], false, ['write: "Built" at 2s, gold, no pen']], 'what is said about the edit beside the words reaches the edit');
 r = fx('write: "no captions, no music" at 2s', 1); assert.deepStrictEqual([r.writes[0].text, r.rest], ['no captions, no music', ''], 'inside the quotes they are his words');
 assert.deepStrictEqual(fx(fx('write: "Built" at 2s, no captions', 1).parts.join(' | '), 1).writes.length, 1, 'and it survives a restart');
+for (const [s, left] of [['join side by side, no captions', 'no captions'], ['join side by side, keep it dark', 'keep it dark'], ['join top 1, bottom 2, keep it dark', 'keep it dark'], ['join split screen, no music', 'no music'], ['join left 1 and right 2, tighten it up', 'tighten it up']]) { r = fx(s); assert.deepStrictEqual([r.join && r.join.mode, r.rest], ['area', left], `a note beside a join never costs the join: ${s}`); }
+assert.strictEqual(fx('write: "Built" at 2s, no music | style: tate', 1).rest, 'style: tate|no music', 'the style stays first, where the editor looks for it');
+for (const s of ['write "As the hook says" at 2s', 'write "In the title"', 'write "Built" on "in the title he says"', 'handwrite "Built" as a title', 'write "Built" on the cover of the book at 2s']) assert.strictEqual(fx(s, 1).writes.length, 1, s);
+for (const w of ['Day 1, no cuts, just work', 'no captions, no music', "don't stop, no music"]) { r = fx(`write: '${w}' at 2s`, 1); assert.deepStrictEqual([r.writes[0].text, r.rest], [w, ''], 'words in single quotes are his too'); }
+r = fx('style: tate, write: "Built" at 2s, gold, keep it dark, end on the last word', 1); assert.deepStrictEqual([r.writes[0].at, !!r.writes[0].color, r.writes[0].ignored, r.rest], [2, true, [], 'style: tate|keep it dark|end on the last word']);
+r = fx('make it tight, write: "Built" at 2s, use the song Rise, title card "Day 1"', 1); assert.deepStrictEqual([r.writes.length, r.rest], [1, 'make it tight|use the song Rise|title card "Day 1"']);
+r = fx('write: "Built" at 2s, 50%, 30%, over 3s, big, with pen, until 9s', 1).writes[0]; assert.deepStrictEqual([r.x, r.y, r.over, r.pen, r.until, r.ignored], [0.5, 0.3, 3, true, 9, []], 'what the pen is told stays with the pen');
+r = fx('cut the pauses, leave the rest as is, write: "Built" at 2s', 1); assert.deepStrictEqual([r.asIs, r.rest, r.writes.length], [false, 'cut the pauses, leave the rest as is', 1], 'a note is not turned into "as is"');
+assert.ok(/not done: "keep it dark"/.test(E.fxLine(fx('join | as is | keep it dark'))) && !/not done/.test(E.fxLine(fx('join | as is | no music'))), 'a note "as is" overrules is said');
+{ const t0 = Date.now(); fx(`write: "x" at 2s, ${'no music, a b '.repeat(600)}`, 1); fx(' '.repeat(5000) + 'join top ' + 'a, '.repeat(1500)); assert.ok(Date.now() - t0 < 3000, 'long notes are quick'); }
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
 
 // --- the pieces
