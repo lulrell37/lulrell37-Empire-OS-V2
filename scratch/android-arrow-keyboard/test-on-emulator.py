@@ -1099,7 +1099,11 @@ def buzz():
     check('vibration: also with battery saver on', saver and one('q', lambda: sh('input tap %d %d' % a)), saver); sh('cmd power set-mode 0; settings put global low_power 0; settings delete global battery_saver_constants; cmd battery reset; dumpsys battery reset')
     for mode in ('priority', 'none'):         # Do Not Disturb, and its total silence
         sh('cmd notification set_dnd ' + mode); time.sleep(1); zen = sh('settings get global zen_mode').strip() in ('1', '2', '3')
-        check('vibration: also in Do Not Disturb (%s)' % mode, zen and one('q', lambda: sh('input tap %d %d' % a)), zen)
+        if seconds or int(sh('getprop ro.build.version.sdk')) < 31: check('vibration: also in Do Not Disturb (%s)' % mode, zen and one('q', lambda: sh('input tap %d %d' % a)), zen); continue
+        last, had = (knocks() or [''])[-1], len(field()['text'])
+        for _ in range(8): sh('input tap %d %d' % a); time.sleep(.3)
+        time.sleep(1); new, typed = len([k for k in knocks() if k > last]), len(field()['text']) - had
+        check('vibration: also in Do Not Disturb (%s), a knock for every letter' % mode, zen and typed >= 6 and new == typed, (zen, new, typed))
     sh('cmd notification set_dnd off')
     show('multi'); burst('tge'); time.sleep(.5); quiet = []
     def tapped(name): at = [v for n, v in views().items() if n.startswith(name)][0]; return one(name, lambda: sh('input tap %d %d' % at))
