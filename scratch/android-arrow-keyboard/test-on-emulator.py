@@ -408,7 +408,7 @@ def fields():
         if not until(keys, 8):                           # the test screen asked for the keyboard while Android was still turning, and Android dropped it
             print('      (tapping the box to get the keyboard back)'); sh('input tap %d %d' % box(0)); until(keys, 8)
         f = field()
-        if f['at'] != 5: burst([RIGHT] * (5 - f['at']))  # turning opens the test screen anew, with its first cursor
+        if f['at'] != 5: burst([RIGHT] * (5 - f['at']) if f['at'] < 5 else [LEFT] * (f['at'] - 5))  # turning opens the test screen anew, with its first cursor; a tap on the box puts it at the end
         tap(LEFT)
         cursor('sideways: Left' if rot else 'upright again: Left', 4, 'hello there')
         out = sh('dumpsys activity service ' + IME); m = re.search(r'KEYBOARD (\d+) (\d+)x(\d+)', out)
