@@ -56953,7 +56953,6 @@ ganister	39
 ganja	55
 Ganja's	1
 Ganjas	1
-ganna	80
 gannet	50
 gannet's	10
 gannets	76
@@ -89667,7 +89666,6 @@ Michaelson	50
 Michaelson's	18
 Michal	67
 Michale	41
-Micheal	80
 Michel	101
 Michel's	50
 Michelangelo	82
@@ -91880,7 +91878,6 @@ modus	82
 Moe's	64
 Moen	59
 Moen's	25
-Moet	80
 Moffitt	57
 Moffitt's	18
 mog	23
@@ -99540,7 +99537,6 @@ Oland	51
 Oland's	18
 Olav	76
 Olav's	45
-Olay	80
 Olcott	63
 Olcott's	28
 old	156
@@ -158215,7 +158211,6 @@ weekends	111
 weeklies	77
 weeklong	65
 weekly	130
-weeknd	80
 weeknight	87
 weeknight's	1
 weeknights	87
@@ -161856,7 +161851,6 @@ zags	57
 Zahara	40
 zaibatsu	68
 zaibatsu's	1
-Zaid	80
 Zaire	75
 Zaire's	39
 Zairian	48

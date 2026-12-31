@@ -299,7 +299,7 @@ final class Words {
         int n = key.length() - 1;
         if (n < 4 || key.charAt(n) != 's' || key.charAt(n - 1) == 's') return false;
         int x = look(key.substring(0, n));
-        return x >= 0 && Math.abs(common[x]) >= PLURAL;
+        return x >= 0 && Math.abs(common[x]) >= PLURAL && common[x] < 150;                   // woulds, saids: those are slips
     }
 
     /** Close to one common word and clearly closer than to the next. */
@@ -321,11 +321,12 @@ final class Words {
         // iknow, todayi: his I or a is no letter too many (asay, goi: it may be, right beside the next one).
         String best = plain((String) a[0]);
         int n = key.length();
-        if ((key.charAt(0) == 'i' || key.charAt(0) == 'a' && wrong('a', key.charAt(1)) > NEAR + 0.05f) && key.substring(1).equals(best)) return false;
+        if ((key.charAt(0) == 'i' && key.charAt(1) != 'i' || key.charAt(0) == 'a' && wrong('a', key.charAt(1)) > NEAR + 0.05f) && key.substring(1).equals(best)) return false;
         if (key.charAt(n - 1) == 'i' && key.substring(0, n - 1).equals(best) && wrong('i', key.charAt(n - 2)) > NEAR + 0.05f) return false;
         // theman: "the man" or "them an", both with every letter of his. He says which.
         int ways = 0;
-        if (two) for (Object[] o : all) if (((String) o[0]).indexOf(' ') > 0 && plain((String) o[0]).replace(" ", "").equals(key) && ++ways > 1) return false;
+        float close = score - GAP - (best.startsWith("the ") ? 40 : 0);          // not "fort he" for "for the": hardly anyone means that
+        if (two) for (Object[] o : all) if ((Float) o[1] > close && plain((String) o[0]).replace(" ", "").equals(key) && ++ways > 1) return false;
         if (!two) for (Object[] o : all) {
             String b = (String) o[0];
             int gap = b.indexOf(' ');

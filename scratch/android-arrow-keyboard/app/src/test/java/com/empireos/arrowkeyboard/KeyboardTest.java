@@ -538,7 +538,7 @@ public class KeyboardTest {
             assertTrue(all[i] + f.best, !f.sure || f.best.get(0).equals(all[i + 1].replace('_', ' ')));
             assertTrue(all[i] + f.best, f.best.contains(all[i + 1].replace('_', ' ')));
         }
-        for (String s : "isnice inbthe forbyou youcan inthe".split(" ")) assertTrue(s, find(s).sure);
+        for (String s : "isnice inbthe forbyou youcan inthe forthe forthis towhat dothat withit notall allyour iinteresting".split(" ")) assertTrue(s, find(s).sure);
         for (String s : "theman ishirt ibought todayi amwith amthis".split(" ")) { Words.Found f = find(s); assertFalse(s + f.best, f.sure); }
         assertEquals("the man", find("theman").best.get(0));
         for (String s : "know think look have want need dont".split(" ")) {
@@ -555,10 +555,10 @@ public class KeyboardTest {
 
     @Test public void newerWordsAndPluralsAreLeftAlone() throws Exception {
         for (String s : ("livestreams iphones iPhones jordans gmails ofc virality esports youtuber elote grindr laggy tmobile vaping vape barista pilates patreon opioids twerk situationship gaslighting"
-                + " airbnb hennessy walmart usted momento tiempo Thanos boseman weeknd fairytale backstory offseason southside swole thingies thanx lipo kickass imessage graphene hydrogel uploader lifelike"
+                + " airbnb hennessy walmart usted momento tiempo Thanos boseman fairytale backstory offseason southside swole thingies thanx lipo kickass imessage graphene hydrogel uploader lifelike"
                 + " instagrams snapchats tiktoks tomorrows brunches airpods").split(" ")) assertFalse(s + find(s).best, find(s).sure);
         // The rule for plurals lets no ordinary slip through.
-        String[] all = "wass was thinhs things alwaya always peopke people becausr because thigns things somethinf something".split(" ");
+        String[] all = "wass was thinhs things alwaya always peopke people becausr because thigns things somethinf something woulds would becauses because weeknd weekend".split(" ");
         for (int i = 0; i < all.length; i += 2) { assertTrue(all[i], find(all[i]).sure); assertEquals(all[i + 1], find(all[i]).best.get(0)); }
     }
 
