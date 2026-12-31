@@ -33,11 +33,14 @@ final class Buzz {
             try {
                 Vibrator v = Build.VERSION.SDK_INT >= 31 ? app.getSystemService(VibratorManager.class).getDefaultVibrator() : app.getSystemService(Vibrator.class);
                 if (v == null || !v.hasVibrator()) return;
-                VibrationEffect e = Build.VERSION.SDK_INT >= 29 ? VibrationEffect.createPredefined(heavy ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK)
-                        : VibrationEffect.createOneShot(heavy ? 30 : 18, VibrationEffect.DEFAULT_AMPLITUDE);
-                if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_PHYSICAL_EMULATION));
-                // Before Android 13 every short knock counts as "touch vibration", and stays still with that setting off, unless it is called an alarm.
-                else v.vibrate(e, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+                if (Build.VERSION.SDK_INT >= 33) {
+                    v.vibrate(VibrationEffect.createPredefined(heavy ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_PHYSICAL_EMULATION));
+                    return;
+                }
+                // Before Android 13 anything shorter than 5 seconds counts as "touch vibration", and stays still with that setting off.
+                // So the knock has a silent tail. Not called an alarm: Android 12 lets nothing in while an alarm plays, the next key's knock included.
+                v.vibrate(VibrationEffect.createWaveform(new long[]{heavy ? 30 : 18, 5000}, new int[]{VibrationEffect.DEFAULT_AMPLITUDE, 0}, -1),
+                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
             } catch (RuntimeException e) { /* a phone without a motor, or one that says no: typing goes on */ }
         });
     }

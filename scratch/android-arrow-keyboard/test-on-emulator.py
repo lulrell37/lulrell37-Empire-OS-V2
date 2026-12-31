@@ -1038,9 +1038,12 @@ def size():
 
 
 def knocks():
-    """How often the phone's motor has been asked by this keyboard, and really played."""
+    """When the phone's motor was asked by this keyboard, and really played."""
     d = sh('dumpsys vibrator_manager'); d = d if PKG in d else sh('dumpsys vibrator')
-    return [l for l in d.splitlines() if PKG in l and 'ignored' not in l.lower()]
+    lines = [l for l in d.splitlines() if PKG in l and 'ignored' not in l.lower()]
+    # From Android 12 they are listed apart by kind: put in the order they were played, by the first clock time on each line.
+    times = [re.search(r'\d\d:\d\d:\d\d\.\d+', l) for l in lines]
+    return sorted({t.group(0) for t in times}) if all(times) else [l.split('startTime')[-1] for l in lines]
 
 
 def buzz():
@@ -1048,8 +1051,10 @@ def buzz():
     standard(); tap('q'); time.sleep(.5)
     if not knocks() and int(sh('getprop ro.build.version.sdk')) < 31:      # Android 10's emulator: no motor (hwservicemanager: no IVibrator), so nothing to count
         print('NOT CHECKED HERE  vibration: this phone has no motor'); return
+    seconds = any('.' not in k[:20] for k in knocks()[-1:])      # Android 11 writes whole seconds down: one press per second there
     def one(name, act):
-        a = len(knocks()); full = a >= 40; last = knocks()[-1:] ; act(); time.sleep(.5); k = knocks(); return len(k) > a or full and k[-1:] != last
+        if seconds: time.sleep(1.1)
+        last = knocks()[-1:]; act(); time.sleep(.5); return knocks()[-1:] != last
     for off in (0, 1):
         sh('settings put system haptic_feedback_enabled %d' % (1 - off)); sh('settings put system haptic_feedback_intensity %d' % (0 if off else 2)); time.sleep(.5)
         quiet = []
@@ -1064,6 +1069,10 @@ def buzz():
             if k in keys() and not one(k, lambda: sh('input tap %d %d' % keys()[k])): quiet.append(k)
         check('vibration: every key on every page, phone\'s own touch vibration %s' % ('off' if off else 'on'), not quiet, quiet)
     if ABC in keys(): tap(ABC)
+    # Two thumbs: the next press comes before the last knock has ended, and still gets its own.
+    show('multi'); a, b = keys()['q'], keys()['p']; log = lambda: sh('dumpsys vibrator_manager; dumpsys vibrator').lower().count('ignored_for'); was = log()
+    for _ in range(8): sh('input tap %d %d & input tap %d %d & input tap %d %d & wait' % (*a, *b, *a)); time.sleep(.1)
+    check('vibration: fast typing, no knock blocks the next', log() == was, (was, log()))
     show('multi'); burst('tge'); time.sleep(.5); quiet = []
     def tapped(name): at = [v for n, v in views().items() if n.startswith(name)][0]; return one(name, lambda: sh('input tap %d %d' % at))
     if not tapped('Suggestion 2'): quiet.append('a word')
