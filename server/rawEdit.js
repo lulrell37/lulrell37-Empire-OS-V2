@@ -216,20 +216,38 @@ const aboutFrame = (t) => /\b(?:from|with) (?:the )?(?:take |clip |video |link |
 const NOT_ON_IT = '(?:captions?|music|hooks?|zooms?|punch-?ins?|title cards?|titles?|cuts?)';
 const NO_THIS = new RegExp(`[,;.]?\\s*(?:\\b(?:and|with|but)\\s+)?\\b((?:no|without(?: any)?)\\s+${NOT_ON_IT}(?:(?:\\s*,\\s*|\\s+)(?:(?:and|or)\\s+)?(?:no\\s+)?${NOT_ON_IT})*)\\b(?=\\s*(?:$|[,;.]|and\\b))`, 'gi');
 const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.;]|$)/gu; // his words in single quotes, as handwriting.js reads them
-// Is one of these switched off in the notes? "no captions or hook", "don't add captions", "captions off", with whatever reason
-// after it; but not when the next words say where, when or what kind: "no captions over the writing", "no hook until 3s".
+// Which of these are switched off in the notes, read item by item: "no captions or hook", "don't add captions", "captions off",
+// with whatever reason after it; but not when the next words say where, when or what kind ("no captions over the writing", "no
+// hook until 3s"), and never for one he describes ("no music, hook about the keyboard" switches off the music only).
 const FEATURE = '(?:captions?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
-const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:(?:no|any|the|a)\\s+)?${FEATURE})*`;
-const WHOLE = "\\s+(?:(?:in|on|with|for|under)\\s+(?:it|this|here|(?:this|the|that)\\s+(?:one|video|edit|clip|time|footage|shot|whole\\s+[a-z]+|entire\\s+[a-z]+))|on\\s+(?:the\\s+)?screen|with\\s+(?:the\\s+|my\\s+|his\\s+)?(?:hand)?writing|at\\s+all|for\\s+(?:now|once|me)|from\\s+(?:now\\s+on|me)|by\\s+default|like\\s+(?:last\\s+time|before|always|usual))(?=\\s*(?:$|[|,;.!&+/]|(?:and|but|please|just|only|so)\\b))";
-const LIMITED = `(?![a-z])(?!\\s*(?:/|\\bn?or\\b)[^|,;.]*\\b(?:over|until|till|before|after|when|while|during|at the|on (?:the (?!video|edit|clip)|take|clip))\\b)(?=${WHOLE}|(?!\\s+(?:(?:right|just|only|directly)\\s+)?(?:over|on|above|below|under(?:neath)?|behind|near|next\\s+to|across|around|until|till|before|after|when|while|whenever|where|during|between|past|from|through|by|at|in|for|with|that|which|to\\s+(?:the|\\d)|than|other|like|except|unless|if|beyond|overlapping|getting|too|so\\s+(?:big|small|loud|long|close|low|high)|cards?|cover\\w*|block\\w*|bigger|smaller|longer|shorter|larger|louder|background|shadow|box|animation|outline|colou?r|font|style|emoji|case)s?\\b))`;
-const ENDS = "(?=\\s*(?:$|[|,;.!()–—&+/]|-\\s|or\\b(?![^|,;.]*\\b(?:over|under|until|till|before|after|when|while|during|at|in|on)\\b)|(?:and|but|please|at all|either|whatsoever|in it|this time|for this|here|on this|on the video|in the video)\\b))";
-const START = "(?:^|[|,;.&+/]|\\b(?:and|but|please|with)\\b)\\s*";
-const OFF = [`\\b(?:no|without(?: any)?|skip(?: the)?|leave off(?: the)?|leave out(?: the)?)\\s+(?:(?!the\\b)[a-z]+(?:,? or(?: no)?|,? and no|, no|\\s*[/&+]\\s*(?:no)?)\\s*)*(${SOME})${LIMITED}`,
-  `${START}(?:please\\s+)?(?:don['’]?t|do not|never)\\s+(?:add|use|include|want|need)(?:\\s+(?:in|on))?(?:\\s+(?:any|the|a))?\\s+(${SOME})${LIMITED}`,
-  `${START}(?:please\\s+)?(?:don['’]?t|do not|never)\\s+(?:put|do|show)(?:\\s+(?:in|on))?(?:\\s+(?:any|the|a))?\\s+(${SOME})${ENDS}`,
-  `${START}(?:keep\\s+|turn\\s+|leave\\s+)?(?:the\\s+)?(${SOME})\\s+off(?!\\s+the\\b)${LIMITED}`,
-  `\\bturn(?:ed)? off\\s+(?:the\\s+)?(${SOME})${LIMITED}`].map((x) => new RegExp(x, 'gi'));
-const saysOff = (notes, w) => OFF.some((re) => [...String(notes || '').matchAll(re)].some((m) => new RegExp(`\\b${w}\\b`, 'i').test(m[0])));
+const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:the\\s+)?${FEATURE})*`;
+const ITSELF = /^\s*(?:(?:(?:at all|please|thanks|either|whatsoever|anywhere|(?:in|on|with|for|under)\s+(?:it|this|here|(?:this|the|that)\s+(?:one|video|edit|clip|time|footage|shot|whole\s+[a-z]+|entire\s+[a-z]+))|on\s+(?:the\s+)?screen|with\s+(?:the\s+|my\s+|his\s+)?(?:hand)?writing|for\s+(?:now|once|me)|this time|from\s+(?:now\s+on|me)|by\s+default|like\s+(?:last\s+time|before|always|usual)|needed|necessary)\b\s*)+|$)/i;
+const PLACED = /^\s+(?:(?:right|just|only|directly)\s+)?(?:over|on|above|below|under(?:neath)?|behind|near|next\s+to|across|around|until|till|before|after|when|while|whenever|where|during|between|past|from|through|by|at|in|for|with|that|which|to\s+(?:the|\d)|than|other|like|except|unless|if|beyond|overlapping|getting|too|so\s+(?:big|small|loud|long|close|low|high)|cards?|cover\w*|block\w*|bigger|smaller|longer|shorter|larger|louder|backgrounds?|shadows?|box(?:es)?|animations?|outlines?|colou?rs?|fonts?|styles?|emojis?|case)\b/i;
+const NEG = /(?:^|\s)(?:(?:no|without(?: any)?|skip(?: the)?|leave (?:off|out)(?: the)?|turn(?:ed)? off(?: the)?)|(?:don['’]?t|do not|never)\s+(add|use|include|want|need|put|do|show)(?:\s+(?:in|on))?(?:\s+(?:any|the|a))?)(?=\s)/i;
+const THING = new RegExp(`^\\s*(?:(?:the|any|a)\\s+)?(${FEATURE})(?![a-z])([^]*)$`, 'i'), THING_OFF = new RegExp(`^\\s*(?:(?:and|but|then|please|with|have|keep|turn|leave)\\s+)*(?:the\\s+)?(${FEATURE})\\s+off(?!\\s+the\\b)\\b([^]*)$`, 'i');
+function switchedOff(notes) {
+  const off = new Set();
+  for (const clause of String(notes || '').replace(/["“”][^"“”]*["“”]/g, '""').split(/[|;!()\n–—]|\.(?!\d)|\s-\s/)) {
+    const bits = clause.split(/(\s*[,/&+]\s*(?:(?:and|or|nor|but)\b)?|\s+(?:and|or|nor|but)\b|\s+(?=(?:no|without|don['’]?t)\s))/i); // item, what joins it to the next, item, …
+    let run = [], no = false, named = false; // run: what this "no" has reached so far
+    const close = () => { run.forEach((x) => off.add(x)); run = []; };
+    for (let i = 0; i < bits.length; i += 2) {
+      const item = bits[i], tie = i ? bits[i - 1] : '', or = /\bn?or\b|\//i.test(tie), neg = NEG.exec(item);
+      const m = THING.exec(neg ? item.slice(neg.index + neg[0].length) : item);
+      if (neg) {
+        close(); no = true; named = !!m;
+        if (m && (/^(?:put|do|show)$/i.test(neg[1] || '') ? ITSELF.test(m[2]) && !m[2].replace(ITSELF, '').trim() : ITSELF.test(m[2]) || !PLACED.test(m[2]))) run = [m[1]]; else if (m) no = false;
+      } else if (no && m && (or || named) && ITSELF.test(m[2])) { run.push(m[1]); named = true; } // "no captions, hook or music"
+      else if (no && or && m && PLACED.test(m[2])) { run = []; no = false; } // "no captions or hook until 3s"
+      else if (!(no && or)) { close(); no = false; } // "or stickers" leaves the list open
+      const o = THING_OFF.exec(item);
+      if (o && (ITSELF.test(o[2]) || !PLACED.test(o[2]))) { off.add(o[1]); for (let k = i - 2; k >= 0; k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
+    }
+    close();
+  }
+  return [...off].map((x) => x.toLowerCase());
+}
+const saysOff = (notes, w) => switchedOff(notes).some((x) => new RegExp(`^${w}$`, 'i').test(x));
 const EDIT_WORD = '(?:(?:please|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)\\s+)*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\\b';
 const EDIT_OFF = `(?:(?:no|without(?: any)?|don['’]?t [a-z]+(?: in| on)?(?: the| any| a)?|do not [a-z]+(?: the| any| a)?|turn (?:off |down |up )?(?:the |his )?)\\s*${FEATURE}\\b|(?:the )?${SOME} off\\b)`;
 const EDIT_DO = `(?:(?:please|also)\\s+)*(?:(?:cut|trim|crop|zoom|punch|speed|slow (?:it |the video )?down|mute|skip|tighten|shorten|take out)\\b|(?:remove|delete|drop|start|open|end|begin) (?:the (?!words?\\b|writing\\b|handwriting\\b|text\\b|very\\b)|with\\b)|(?:open|end) on\\b|(?:start|begin) on (?!["\u0001])|${EDIT_OFF})`;
