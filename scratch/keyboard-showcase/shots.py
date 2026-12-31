@@ -97,13 +97,13 @@ def pen():
     def stylus():
         parts = []; root = bpy.data.objects.new('pen', None); sc.collection.objects.link(root); root.rotation_mode = 'QUATERNION'
         for r0, r1, z0, z1, m in ((.022, .05, 0, .16, DARK), (.05, .15, .16, .62, GOLDM), (.165, .19, .62, 1.6, DARK), (.19, .19, 1.6, 8.6, mat('barrel', (.012, .011, .01), .3, .2, 1)), (.195, .195, 1.75, 1.83, GOLDM), (.195, .195, 8.3, 8.6, GOLDM)):
-            bpy.ops.mesh.primitive_cone_add(radius1=r0, radius2=r1, depth=z1 - z0, location=(0, 0, (z0 + z1) / 2), vertices=64); o = bpy.context.object; o.data.materials.append(m); bpy.ops.object.shade_smooth_by_angle(); o.parent = root; parts.append(o)
+            bpy.ops.mesh.primitive_cone_add(radius1=r0, radius2=r1, depth=z1 - z0, location=(0, 0, (z0 + z1) / 2), vertices=64); o = bpy.context.object; o.data.materials.append(m); bpy.ops.object.shade_smooth_by_angle(); o.parent = root; o.visible_glossy = False; parts.append(o)      # its reflection in the glass read as a scratch
         def at(f):
             x, y, lift = P[min(max(int(f), 0), len(P) - 1)]; p = px(x, y, .012 + lift); root.location = p
             d = Vector((.62 + .05 * math.sin(f * .21), -.50 + .05 * math.sin(f * .33), .74)).normalized(); root.rotation_quaternion = d.to_track_quat('Z', 'Y')
         return at, [root]
     a, b = (lambda i: px(P[i][0], P[i][1]))(8), (lambda i: px(P[i][0], P[i][1]))(70)
-    return feature([(0, (a.x + .5, a.y + .6, 0, 7.6, -30, 46, -10, .10)), (34, (-.5, a.y + .75, 0, 8.2, -20, 42, -7, .09)), (56, (-.1, a.y + .95, 0, 10.6, -9, 36, -3, .09)), (74, (0, -2.9, 0, 15.2, -1, 28, 0, .10)), (96, (0, -2.7, 0, 15.6, 4, 23, 1, .10))], extra=stylus)
+    return feature([(0, (a.x + .5, a.y + .6, 0, 7.6, -30, 46, -10, .10)), (34, (-1.0, a.y + .85, 0, 9.5, -19, 40, -6, .09)), (56, (-.3, a.y + .95, 0, 12.4, -9, 34, -3, .09)), (74, (0, -2.9, 0, 15.2, -1, 28, 0, .10)), (96, (0, -2.7, 0, 15.6, 4, 23, 1, .10))], extra=stylus)
 
 
 def layouts():

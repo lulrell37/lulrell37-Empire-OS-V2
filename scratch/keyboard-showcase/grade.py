@@ -65,6 +65,10 @@ KERN = [0, 1.2, 2.4, 4.8, 9.6, 19.2]
 DISC = {r: disc(r) for r in KERN if r}
 
 
+@lru_cache(16)
+def shown(shot): return json.load(open(f'{WORK}/screens/{shot}.json'))
+
+
 @lru_cache(1)
 def events(): return json.load(open(WORK + '/screens/events.json'))
 
@@ -72,7 +76,8 @@ def events(): return json.load(open(WORK + '/screens/events.json'))
 def pulse(src, shot, f):
     """A soft ring where the finger lands on a button, so it is clear what was tapped."""
     for at, kind, x, y in events().get(shot, []):
-        u = (f - at + 1) / 11
+        pics = shown(shot); end = next((q for q in range(at, at + 11) if q < len(pics) and pics[q] != pics[at]), at + 11) if kind == 'tap' else at + 11      # gone the moment the screen answers
+        u = (f - at + 1) / (end - at + 1)
         if kind in ('tap', 'pop', 'arrow') and 0 < u < 1:
             r = 46 + 92 * (1 - (1 - u) ** 3); q = int(r) + 8; x0, y0 = max(0, x - q), max(0, y - q); src = src.copy(); s = src[y0:y + q, x0:x + q]; v, h = np.mgrid[y0:y0 + s.shape[0], x0:x0 + s.shape[1]]; d = np.hypot(h - x, v - y)
             a = (np.clip(r - d, 0, 1) * .05 + np.clip(1 - np.abs(d - r + 5) / 5, 0, 1) * .55) * (1 - u) ** 1.5; s += (1 - s) * a[:, :, None].astype(np.float32)
@@ -103,6 +108,7 @@ def filmed(shot, f):
     ch = OpenEXR.File(f'{FRAMES}/{shot}/{f:04d}.exr').channels(); g = {k: v.pixels for k, v in ch.items()}
     k = [k for k in g if 'Combined' in k][0]; m = [k for k in g if 'scr' in k][0]; a, m = g[k][:, :, :3].astype(np.float32), g[m].astype(np.float32)
     m = m[:, :, 0] if m.ndim == 3 else m
+    e = cv2.dilate(((m > .03) & (m < .97)).astype(np.float32), np.ones((5, 5))); e = cv2.GaussianBlur(e, (0, 0), 1.5)[:, :]; m = m + (cv2.GaussianBlur(cv2.medianBlur(m, 5), (0, 0), 2.0) - m) * e      # few samples make a blurred edge speckle
     return np.maximum(cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC), 0), np.clip(cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), 0, 1)
 
 
@@ -148,7 +154,7 @@ def put(img, text, x, y, f, t0, t1, size, wght=800, wdth=112, tr=.01, color=WHIT
 RAMP = np.arange(H, dtype=np.float32)
 
 
-def shade(img, amount, y0=450, y1=670):
+def shade(img, amount, y0=555, y1=690):
     """Room for the title: the top of the frame falls out of focus and into the dark."""
     if amount <= 0: return
     g = np.clip((y1 - RAMP) / (y1 - y0), 0, 1); g = (g * g * (3 - 2 * g))[:, None, None]; lo = cv2.GaussianBlur(cv2.resize(img, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 5.5)
@@ -159,13 +165,13 @@ def bar(img, x, y, w, f, t0, t1):
     if t0 <= f < t1: q = int(w * quint((f - t0) / 12)); g = min(1, (t1 - f) / 4); s = img[y:y + 5, x:x + q]; s += (np.array(GOLD, np.float32) / 255 - s) * g
 
 
-LABEL = dict(arrows=('ARROW KEYS', 'Go straight to the typo.'), ai=('AI BUILT IN', 'Fix it in one tap.'), translate=('TRANSLATE', 'As you type.'), emoji=('EVERY EMOJI', 'Search it. Drop it.'),
+LABEL = dict(arrows=('ARROW KEYS', 'Go straight to the typo.'), ai=('AI BUILT IN', 'It fixes what you typed.'), translate=('TRANSLATE', 'As you type.'), emoji=('EVERY EMOJI', 'Search it. Drop it.'),
              pen=('PEN TO TEXT', 'Write it. It types.'), layouts=('SPLIT. FLOAT.', 'Put it where you want it.'), clip=('CLIPBOARD', 'Copy once. Paste anytime.'), settings=('SETTINGS', 'Set it your way.'))
 
 
 def titles(img, shot, f, n):
     if shot in LABEL:
-        a, b = LABEL[shot]; s, w = fit(a, 118, 850, 118, .0, 900); shade(img, .74 * quint((f + 8) / 12)); t = 2 if n > 40 else 1
+        a, b = LABEL[shot]; s, w = fit(a, 118, 850, 118, .0, 900); shade(img, .90 * quint((f + 8) / 12)); t = 2 if n > 40 else 1
         bar(img, 90, 286, 96, f, t, n + 9); put(img, a, 88, 306, f, t, n + 9, s, 850, 118, 0); put(img, b, 90, 306 + s * 1.22, f, t + 4, n + 9, 46, 500, 104, .005, SOFT)
     if shot == 'hook':
         shade(img, .55); s, _ = fit('ARROW KEYS.', 140, 880, 122, 0, 900); put(img, 'I NEEDED', 88, 300, f, -7, n + 9, 74, 600, 112, .02, SOFT); put(img, 'ARROW KEYS.', 86, 384, f, 1, n + 9, s, 880, 122, 0, GOLD)
@@ -197,10 +203,11 @@ def frame(shot, f):
     a, m = filmed(shot, f); pics = f'{WORK}/screens/{shot}.json'; k = lit(shot, f)
     if m.max() > .01 and k:
         q = json.load(open(pics)); pic = q[min(f, len(q) - 1)]
-        a = a + screen(shot, f, pic) * m[:, :, None] * k * 1.0
+        if shot == 'final': a = a * (1 - m[:, :, None] * .7 * min(1, max(0, (f - 30) / 30)))       # the end card's glass is clean
+        a = a + screen(shot, f, pic) * m[:, :, None] * k
     up = 1.4 - .4 * min(1, max(0, (f - 60) / 36)) if shot == 'build' else 1.
     a = look(a, up); titles(a, shot, f, dict(CUT)[shot])
-    rnd = np.random.default_rng(hash((shot, f)) & 0xffff if False else f * 31 + [c[0] for c in CUT].index(shot) * 7919); g = rnd.normal(0, 1, (H // 2, W // 2)).astype(np.float32); g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
+    rnd = np.random.default_rng(f * 31 + [c[0] for c in CUT].index(shot) * 7919); g = rnd.normal(0, 1, (H // 2, W // 2)).astype(np.float32); g = cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)
     a = a + (g * .008 + rnd.normal(0, .005, (H, W)).astype(np.float32))[:, :, None] * (1 - .5 * a)
     return (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
 
