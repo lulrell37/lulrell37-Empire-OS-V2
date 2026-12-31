@@ -61,7 +61,7 @@ function parseWrite(arg) {
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
     .replace(new RegExp(`\\b(${NUM})(?=(?:\\s*(?:to|or|-|–|—)\\s*(?:${NUM}|\\d+(?:\\.\\d+)?))?(?:\\s+more)?[\\s-]+(?:seconds?|secs?)\\b)`, 'gi'), (_, w) => SAID[w.toLowerCase().replace(/ of$/, '')]).replace(/(\d) more (?=(?:seconds?|secs?)\b)/gi, '$1 ') // "three seconds"
     .replace(/(?:\b(?:about|around|roughly|approximately|approx\.?|exactly|maybe|another|just|only)\s+|~\s*)(?=\d)/gi, '').replace(/\b(?:right|exactly|just) (?=(?:at|on|when|as)\b)/gi, '') // "for about 4s"
-    .replace(/\b(over|taking|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
+    .replace(/\b(over|taking|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
@@ -466,4 +466,5 @@ function overlayChain(items, first, from, to) {
   }).join(';');
 }
 
-module.exports = { W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
+const colorName = (c) => Object.keys(COLORS).find((k) => COLORS[k].join() === c.join()) || `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+module.exports = { colorName, W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
