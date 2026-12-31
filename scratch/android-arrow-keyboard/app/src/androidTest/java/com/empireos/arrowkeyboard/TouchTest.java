@@ -75,8 +75,8 @@ public class TouchTest implements KeyboardView.Listener {
             n++;
         }
         long now = clock += 40;
-        MotionEvent e = MotionEvent.obtain(start, now, action | idx << MotionEvent.ACTION_POINTER_INDEX_SHIFT, n, pp, pc, 0, 0, 1, 1, 0, 0, 0, 0);
-        ins.runOnMainSync(() -> v.dispatchTouchEvent(e));
+        MotionEvent e = MotionEvent.obtain(start, now, action | idx << MotionEvent.ACTION_POINTER_INDEX_SHIFT, n, pp, pc, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+        ins.runOnMainSync(() -> (board == null ? v : board).dispatchTouchEvent(e));
     }
 
     private void down(int f, Object k) {
@@ -339,5 +339,52 @@ public class TouchTest implements KeyboardView.Listener {
         down(0, " "); clock += 300; slide(0, -100, 0); up(0);
         slidOnly("");
         assertTrue("" + slid, slid < 0);
+    }
+
+    private Board board;
+
+    /** Two thumbs in a list of buttons (emoji): each tap that puts something in has its own knock; a finger that scrolls has none. */
+    @Test public void everyTapInAListKnocksAlsoWithTwoThumbs() {
+        int[] taps = {0};
+        android.view.View[] two = new android.view.View[2];
+        ins.runOnMainSync(() -> {
+            ((android.view.ViewGroup) v.getParent()).removeView(v);
+            Board b = new Board(activity, new Prefs(activity), v, x -> { }, () -> { });
+            android.widget.LinearLayout col = Ui.column(activity);
+            for (int i = 0; i < 30; i++) {
+                android.widget.LinearLayout r = Ui.row(activity);
+                for (int j = 0; j < 4; j++) r.addView(Ui.grow(Ui.icon(activity, R.drawable.ic_enter, "x", w -> taps[0]++), false));
+                col.addView(Ui.size(r, -1, 44));
+                if (i == 1) { two[0] = r.getChildAt(0); two[1] = r.getChildAt(3); }
+            }
+            b.setPanel(Ui.scroll(activity, col));
+            activity.setContentView(b);
+            board = b;
+        });
+        ins.waitForIdleSync();
+        SystemClock.sleep(300);
+        Buzz.on = true;
+        float[][] on = new float[2][];
+        for (int i = 0; i < 2; i++) {
+            android.graphics.Rect in = new android.graphics.Rect(0, 0, two[i].getWidth(), two[i].getHeight());
+            board.offsetDescendantRectToMyCoords(two[i], in);
+            on[i] = new float[]{in.exactCenterX(), in.exactCenterY()};
+        }
+        int was = Buzz.asked;
+        for (int lastUp = 0; lastUp < 2; lastUp++) {         // either thumb can leave first
+            touch(0, on[0][0], on[0][1]); touch(1, on[1][0], on[1][1]); up(1 - lastUp); up(lastUp);
+        }
+        SystemClock.sleep(300);
+        assertEquals("taps", 4, taps[0]);
+        assertEquals("knocks", 4, Buzz.asked - was);
+        touch(0, on[0][0], on[0][1]); for (int i = 0; i < 8; i++) slide(0, 0, -25); up(0);
+        SystemClock.sleep(300);
+        assertEquals("a scroll puts nothing in", 4, taps[0]);
+        assertEquals("a scroll does not knock", 4, Buzz.asked - was);
+    }
+
+    private void touch(int f, float x, float y) {
+        at[f] = new float[]{x, y};
+        if (down++ == 0) { start = clock; send(MotionEvent.ACTION_DOWN, f); } else send(MotionEvent.ACTION_POINTER_DOWN, f);
     }
 }

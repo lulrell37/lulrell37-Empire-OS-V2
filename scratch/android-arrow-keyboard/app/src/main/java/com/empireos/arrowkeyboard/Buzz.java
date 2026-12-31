@@ -1,5 +1,6 @@
 package com.empireos.arrowkeyboard;
 
+import android.app.NotificationManager;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.os.Build;
@@ -19,6 +20,9 @@ final class Buzz {
     private static final Executor AWAY = Executors.newSingleThreadExecutor();       // asking the phone never holds up a key
     static volatile boolean on = true;
 
+    /** How many were asked for (TouchTest counts them). */
+    static volatile int asked;
+
     private Buzz() {}
 
     static void tap(Context c) { go(c, false); }
@@ -28,13 +32,15 @@ final class Buzz {
 
     private static void go(Context c, boolean heavy) {
         if (!on) return;
+        asked++;
         Context app = c.getApplicationContext();
         AWAY.execute(() -> {
             try {
                 Vibrator v = Build.VERSION.SDK_INT >= 31 ? app.getSystemService(VibratorManager.class).getDefaultVibrator() : app.getSystemService(Vibrator.class);
                 if (v == null || !v.hasVibrator()) return;
                 if (Build.VERSION.SDK_INT >= 33) {
-                    v.vibrate(VibrationEffect.createPredefined(heavy ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_PHYSICAL_EMULATION));
+                    v.vibrate(VibrationEffect.createPredefined(heavy ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK), VibrationAttributes.createForUsage(
+                            strict(app) ? VibrationAttributes.USAGE_COMMUNICATION_REQUEST : VibrationAttributes.USAGE_PHYSICAL_EMULATION));
                     return;
                 }
                 // Before Android 13 anything shorter than 5 seconds counts as "touch vibration", and stays still with that setting off.
@@ -44,5 +50,11 @@ final class Buzz {
                         new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY).build());
             } catch (RuntimeException e) { /* a phone without a motor, or one that says no: typing goes on */ }
         });
+    }
+
+    /** Do Not Disturb without media, or total silence, keeps a plain knock still; that kind of vibration it always lets through. */
+    private static boolean strict(Context c) {
+        NotificationManager n = c.getSystemService(NotificationManager.class);
+        return n != null && n.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL;
     }
 }

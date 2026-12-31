@@ -1066,12 +1066,12 @@ def knocks():
 def buzz():
     """A knock for every single press: each key, each button, with the phone's own touch vibration on or off."""
     standard(); tap('q'); time.sleep(.5)
-    if not knocks() and int(sh('getprop ro.build.version.sdk')) < 31:      # Android 10's emulator: no motor (hwservicemanager: no IVibrator), so nothing to count
+    if not knocks() and int(sh('getprop ro.build.version.sdk')) < 31 and PKG not in sh('dumpsys vibrator'):      # Android 10's emulator: no motor (hwservicemanager: no IVibrator), so nothing to count
         print('NOT CHECKED HERE  vibration: this phone has no motor'); return
     seconds = any('.' not in k[:20] for k in knocks()[-1:])      # Android 11 writes whole seconds down: one press per second there
     def one(name, act):
         if seconds: time.sleep(1.1)
-        last = knocks()[-1:]; act(); time.sleep(.5); return knocks()[-1:] != last
+        last = knocks()[-1:]; act(); time.sleep(.5); now = knocks()[-1:]; return bool(now) and now != last
     for off in (0, 1):
         sh('settings put system haptic_feedback_enabled %d' % (1 - off)); sh('settings put system haptic_feedback_intensity %d' % (0 if off else 2)); time.sleep(.5)
         quiet = []
@@ -1087,12 +1087,20 @@ def buzz():
         check('vibration: every key on every page, phone\'s own touch vibration %s' % ('off' if off else 'on'), not quiet, quiet)
     if ABC in keys(): tap(ABC)
     # Two thumbs: the next press comes before the last knock has ended, and still gets its own.
-    show('multi'); a, b = keys()['q'], keys()['p']; log = lambda: sh('dumpsys vibrator_manager; dumpsys vibrator').lower().count('ignored_for'); was = log()
+    show('multi'); a, b = keys()['q'], keys()['p']; last = (knocks() or [''])[-1]
     for _ in range(8): sh('input tap %d %d & input tap %d %d & input tap %d %d & wait' % (*a, *b, *a)); time.sleep(.1)
-    if seconds: print('NOT CHECKED HERE  vibration in fast typing: this Android does not write down the ones it refused')
-    else: check('vibration: fast typing, no knock blocks the next', log() == was and len(knocks()) > 0, (was, log()))
-    sh('cmd battery unplug; settings put global low_power 1'); time.sleep(2); saver = 'mLowPowerMode=true' in sh('dumpsys vibrator_manager; dumpsys vibrator') or sh('settings get global low_power').strip() == '1'
-    check('vibration: also with battery saver on', saver and one('q', lambda: sh('input tap %d %d' % a)), saver); sh('settings put global low_power 0; cmd battery reset')
+    time.sleep(.5); new = len([k for k in knocks() if k > last]); typed = len(field()['text'])       # (taps this close together can cancel each other: as many knocks as letters)
+    if seconds: print('NOT CHECKED HERE  vibration in fast typing: this Android writes whole seconds down')
+    else: check('vibration: fast typing, a knock for every letter', typed > 12 and new >= typed, (new, typed))
+    # On newer ones battery saver leaves vibration alone unless its maker says so: made to say so here.
+    sh('settings put global battery_saver_constants vibration_disabled=true,disable_vibration=true; cmd battery unplug; dumpsys battery unplug; cmd power set-mode 1; settings put global low_power 1'); time.sleep(3); d = sh('dumpsys vibrator_manager; dumpsys vibrator')
+    said = re.search(r'(mLowPowerMode|mBatterySaverMode|batterySaverMode) ?= ?(\w+)', d)               # what the motor's own service thinks
+    saver = bool(said) and said.group(2) == 'true'
+    check('vibration: also with battery saver on', saver and one('q', lambda: sh('input tap %d %d' % a)), saver); sh('cmd power set-mode 0; settings put global low_power 0; settings delete global battery_saver_constants; cmd battery reset; dumpsys battery reset')
+    for mode in ('priority', 'none'):         # Do Not Disturb, and its total silence
+        sh('cmd notification set_dnd ' + mode); time.sleep(1); zen = sh('settings get global zen_mode').strip() in ('1', '2', '3')
+        check('vibration: also in Do Not Disturb (%s)' % mode, zen and one('q', lambda: sh('input tap %d %d' % a)), zen)
+    sh('cmd notification set_dnd off')
     show('multi'); burst('tge'); time.sleep(.5); quiet = []
     def tapped(name): at = [v for n, v in views().items() if n.startswith(name)][0]; return one(name, lambda: sh('input tap %d %d' % at))
     if not tapped('Suggestion 2'): quiet.append('a word')

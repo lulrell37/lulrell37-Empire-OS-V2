@@ -7,6 +7,7 @@ import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -424,30 +425,29 @@ final class Board extends FrameLayout {
 
     // ---- the knock under his finger ----
 
-    private View under;
-    private float downX, downY;
-    private boolean waits;
+    /** Fingers on something in a list, and where each came down: one can be there to scroll, so only a tap knocks. */
+    private final SparseArray<float[]> waiting = new SparseArray<>();
 
     /** Every button on the keyboard answers the finger the way the keys do (those knock by themselves: KeyboardView). */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        int i = e.getActionIndex(), finger = e.getPointerId(i);
+        float x = e.getX(i), y = e.getY(i);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = e.getX();
-                downY = e.getY();
-                under = button(this, downX, downY);
-                waits = under != null && scrolls(under);       // in a list a finger can be there to scroll: only a tap knocks
-                if (under != null && !waits) Buzz.tap(getContext());
-                break;
+                waiting.clear();
             case MotionEvent.ACTION_POINTER_DOWN:                // the other thumb
-                View second = button(this, e.getX(e.getActionIndex()), e.getY(e.getActionIndex()));
-                if (second != null && !scrolls(second)) Buzz.tap(getContext());
+                View on = button(this, x, y);
+                if (on == null) break;
+                if (scrolls(on)) waiting.put(finger, new float[]{x, y}); else Buzz.tap(getContext());
                 break;
             case MotionEvent.ACTION_UP:
-                if (under != null && waits && Math.hypot(e.getX() - downX, e.getY() - downY) < ViewConfiguration.get(getContext()).getScaledTouchSlop()) Buzz.tap(getContext());
-                under = null;
+            case MotionEvent.ACTION_POINTER_UP:
+                float[] from = waiting.get(finger);
+                if (from != null && Math.hypot(x - from[0], y - from[1]) < ViewConfiguration.get(getContext()).getScaledTouchSlop()) Buzz.tap(getContext());
+                waiting.remove(finger);
                 break;
             case MotionEvent.ACTION_CANCEL:
-                under = null;
+                waiting.clear();
                 break;
         }
         return super.dispatchTouchEvent(e);
