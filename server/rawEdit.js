@@ -196,7 +196,7 @@ function parseFx(notes, count = 1) {
   for (const part of parts) {
     const t = part.trim();
     let m;
-    if ((m = t.match(JOIN)) && (count > 1 || /^join/i.test(t))) { // one link and "one shot" is only a note
+    if ((m = t.match(JOIN)) && (count > 1 || /^join(?:\s+(?:them|these|the takes|together))?\s*[.!]?$|^join\b[^a-z]*(?:top|bottom|left|right|middle|box|side by side|cut)\b/i.test(t))) { // one link and "one shot", or "join: the newsletter…", is only a note
       if (o.join) throw new Error('two join parts in one edit; put everything in one');
       if (count < 2) throw new Error('join needs two or more different links: the takes to make into one shot');
       if (count > TJ.MAX_TAKES) throw new Error(`one shot can join ${TJ.MAX_TAKES} takes at most; ${count} links were given`);
@@ -218,6 +218,7 @@ function parseFx(notes, count = 1) {
 function fxLine(fx) {
   const out = [];
   if (fx.join) out.push(fx.join.mode === 'after' ? 'the takes joined into one shot, one after the other in the order of the links' : `one picture made of the takes: ${fx.join.parts.map((p) => `${p.area === 'box' ? 'a box' : `the ${p.area}`} from take ${p.take + 1}`).join(', ')}, the rest from take 1`);
+  if (fx.join && fx.join.sound !== 'all') out.push(fx.join.sound === 'none' ? 'no sound' : `only take ${fx.join.sound + 1}'s sound`);
   if (fx.join && fx.join.extra) out.push(`"${fx.join.extra}" is passed on as a note, not as part of the join`);
   for (const w of fx.writes) out.push(`"${w.text.replace(/\n/g, ' ')}" handwritten on it${w.cue ? ` when he says "${w.cue}"` : w.last ? ` in the last ${w.last}s` : w.last === 0 ? ' at the end' : w.at != null ? ` at ${w.at}s` : ''}${w.left.length ? ` (without ${w.left.join('')}, a pen can't write emoji)` : ''}${w.ignored.length ? ` (not understood and left out: ${w.ignored.join(' ')})` : ''}`);
   if (fx.asIs) out.push('nothing else changed');
@@ -231,7 +232,7 @@ function wholeFit(info, fill = false) {
   if (fill || (r > 0.97 && r < 1.03)) return `${sq},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bicubic,crop=${W}:${H},setsar=1`;
   return `${sq},split=2[wa][wb];[wa]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=40,eq=brightness=-0.18,setsar=1[wbg];[wb]scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bicubic,setsar=1[wfg];[wbg][wfg]overlay=(W-w)/2:(H-h)/2,setsar=1`;
 }
-const wholeChain = (info, dur, fill) => `[0:v]fps=30,tpad=stop_mode=clone:stop_duration=1,trim=0:${dur.toFixed(3)},setpts=PTS-STARTPTS,${wholeFit(info, fill)}`;
+const wholeChain = (info, dur, fill) => `[0:v]fps=30:start_time=0,tpad=stop_mode=clone:stop_duration=1,trim=0:${dur.toFixed(3)},setpts=PTS-STARTPTS,${wholeFit(info, fill)}`;
 
 // The cut of a joined shot he wanted tightened: a take nobody talks in (a screen recording) stays whole.
 function keepSilent(segs, spans, words) {
@@ -576,7 +577,9 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
         const real = HW.inkFor(it.spec.color, behindIt, it.spec.exact).ink;
         if (it.spec.color && real.some((c, k) => Math.abs(c - it.spec.color[k]) > 30)) notesOut.push(`"${it.spec.text.replace(/\n/g, ' ').slice(0, 30)}" is a deeper shade of the colour he asked for, so it can be read on the light picture (a #colour is used exactly)`);
       }
+      const had = titles.length;
       titles = titles.filter((t) => !ink.some((it) => it.start < t.at + 2.2 && it.end > t.at && it.y < 780 && it.y + it.h > 600));
+      if (titles.length < had) notesOut.push(`${had - titles.length} title card${had - titles.length === 1 ? '' : 's'} left off to give the handwriting its place`);
     }
     ass = titleAss(ass, titles);
     const assFile = path.join(dir, 'edit.ass');
@@ -593,7 +596,7 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     const inkAt = songFile ? 2 : 1;
     const withInk = (tail) => (ink.length ? `${picture(true)}[pre];${HW.overlayChain(ink, inkAt, 'pre', 'inked')};[inked]${tail || 'null'}[v]` : `${picture(true)}${tail ? `,${tail}` : ''}[v]`);
     const v = withInk(subs);
-    const aud = `${!special ? audioChain(segs) : !info.audio ? `anullsrc=r=48000:cl=stereo,atrim=0:${dur.toFixed(3)}` : whole ? `[0:a]apad,atrim=0:${dur.toFixed(3)},asetpts=N/SR/TB` : audioChain(segs)}[voice]`;
+    const aud = `${!special ? audioChain(segs) : !info.audio ? `anullsrc=r=48000:cl=stereo,atrim=0:${dur.toFixed(3)}` : whole ? `[0:a]aresample=48000:async=1:first_pts=0,apad,atrim=0:${dur.toFixed(3)},asetpts=N/SR/TB` : audioChain(segs)}[voice]`;
     const mix = songFile ? `;[1:a]volume=0.12,atrim=0:${dur.toFixed(2)},afade=t=out:st=${Math.max(0, dur - 1.5).toFixed(2)}:d=1.5[m];[voice][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]` : ';[voice]anull[a]';
     const enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart'];
     const inputs = ['-i', src, ...(songFile ? ['-stream_loop', '-1', '-i', songFile] : []), ...ink.flatMap((it) => ['-i', it.drawn.file])];
@@ -621,8 +624,9 @@ async function editOneInner(link, notes = '', job = NOJOB, profile = '', fxText 
     const summary = [
       special && whole ? `"${base}": ${clip.mmss(dur)}, ${shot ? `${links.length} takes joined into one shot` : 'kept whole'}` : `"${base}": ${clip.mmss(total)} of raw footage cut to ${clip.mmss(dur)}${shot ? `, ${links.length} takes joined into one shot` : ''}`,
       ...(shot ? shot.notes : []),
+      fx.join && fx.join.sound !== 'all' ? (fx.join.sound === 'none' ? 'no sound on it, as asked' : `only take ${fx.join.sound + 1}'s sound is on it, as asked`) : '',
       ink.length ? `handwritten on it: ${ink.map((it) => `"${it.spec.text.replace(/\n/g, ' ')}" (written from ${it.start.toFixed(1)}s to ${(it.start + it.over).toFixed(1)}s${it.fades ? `, gone at ${it.end.toFixed(1)}s` : ''})`).join(', ')}` : '',
-      special && whole ? (!words.length && !fx.asIs ? 'nobody talks in it, so there is nothing to caption or cut' : '') : `${pl.planned ? `${cutLines} line${cutLines === 1 ? '' : 's'} dropped (retakes, stumbles)` : 'the take picker failed, so every line was kept'}, dead air cut`,
+      special && whole ? (words.length || fx.asIs ? '' : !info.audio && fx.join && fx.join.sound !== 'all' ? 'its sound is off, so there are no captions' : 'nobody talks in it, so there is nothing to caption or cut') : `${pl.planned ? `${cutLines} line${cutLines === 1 ? '' : 's'} dropped (retakes, stumbles)` : 'the take picker failed, so every line was kept'}, dead air cut`,
       own ? [prefs.captions && cutWords.length ? 'captions' : '', prefs.hook && pl.hook ? `hook "${pl.hook}"` : '', segs.some((s) => s.zoom) ? `${segs.filter((s) => s.zoom).length} punch-ins` : '', titles.length ? `${titles.length} title card${titles.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') : '',
       special && (fx.asIs || (!words.length && !(song && songFile))) ? '' : song && songFile ? `music: ${song.name}` : music.files.length ? 'no music (none fit)' : `no music (no "${music.name}" folder in his Drive yet)`,
       special && (fx.asIs || !words.length) ? '' : prof ? `cut to ${profile ? `the ${profile}` : 'his'} style profile` : `no ${profile ? `${profile} ` : ''}style profile yet`,

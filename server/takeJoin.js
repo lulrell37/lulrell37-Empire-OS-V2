@@ -35,9 +35,9 @@ function parseJoin(arg, count) {
     .replace(new RegExp(`(^|[,;\\n]|\\band\\b)\\s*(?:the )?(?:take |clip |video |link |#)?(\\d+) (?:is |goes |sits )?(?:on|at|in) (?:the )?(${AREA})(?: half| side| part)?(?=\\s*(?:$|[,;\\n]|and\\b))`, 'gi'), (_, a, n, w) => `${a} ${w} from ${n}`);
   for (const c of said.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter(Boolean)) {
     let m;
-    if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: half| part| side| third)?\\s*(?:(\\d{1,2})\\s*%)?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
+    if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: (half|third|quarter)| part| side)?\\s*(?:(\\d{1,2})\\s*(?:%|percent\\b|(?=\\s+from\\b)))?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
       const area = m[1].toLowerCase().replace(/^cent(er|re)$/, 'middle');
-      o.parts.push({ area, pct: m[2] ? Math.min(90, Math.max(5, Number(m[2]))) / 100 : null, take: take(m[3]), at: m[4] ? Number(m[4]) : 0 });
+      o.parts.push({ area, pct: m[3] ? Math.min(90, Math.max(5, Number(m[3]))) / 100 : m[2] ? { half: 1 / 2, third: 1 / 3, quarter: 1 / 4 }[m[2].toLowerCase()] : null, take: take(m[4]), at: m[5] ? Number(m[5]) : 0 });
     } else if ((m = c.match(/^box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
@@ -321,7 +321,7 @@ async function join(files, spec, out, { signal = null, step = () => {} } = {}) {
     for (const [i, f] of files.entries()) {
       step('Match the takes');
       const to = `${out}.take${i + 1}.mkv`; small.push(to);
-      await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,setpts=PTS-STARTPTS,fps=${FPS}`,
+      await ff(['-loglevel', 'error', '-y', '-threads', '2', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', '-vf', `scale='iw*if(gt(sar,0),sar,1)':ih,setsar=1,scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bicubic,crop=${w}:${h},setsar=1,fps=${FPS}:start_time=0`,
         '-af', 'aresample=48000:async=1:first_pts=0', '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast', '-crf', '16', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-ac', '2', to], { signal });
     }
     const q = 320 / Math.max(w, h), aw = Math.max(48, Math.round(w * q / 8) * 8), ah = Math.max(48, Math.round(h * q / 8) * 8); // the small size everything is measured at
@@ -509,6 +509,9 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
       if (x.lo > 0.001) lines.push({ ...(x.under[0] ? flatLine(x.lo - x.room - 0.03) : cut(x.lo)), keep: 1 });
       if (x.hi < 0.999) lines.push({ ...(x.under[1] ? flatLine(x.hi + x.room + 0.03) : cut(x.hi)), keep: -1 });
       agree = Math.max(...lines.map((l) => l.cost));
+      // Two different scenes, or no clean place to be found: a dead straight line where he asked for it,
+      // never one that wanders through both pictures.
+      if (!x.same || agree >= 45) lines.forEach((l, q) => { const at = q || !(x.lo > 0.001) ? x.hi : x.lo; if (!x.under[at === x.lo ? 0 : 1]) l.path.fill(at * M - 0.5); });
       x.at0 = lines.map((l) => l.path.reduce((s, v) => s + v, 0) / N / M);
       const len = flat ? w : h, across = flat ? h : w, F = agree < 20 ? Math.round(across * SOFT) : agree < 45 ? Math.round(across * SOFT / 3) : 2; // soft where they agree, clean where they don't
       for (let i = 0; i < len; i++) {
@@ -530,7 +533,7 @@ async function inOnePicture({ files, info, norm, w, h, aw, ah, notes, signal, st
     for (let yy = 0; yy < ah; yy++) for (let xx = 0; xx < aw; xx++) { const v = m[Math.min(h - 1, Math.floor((yy + 0.5) / ah * h)) * w + Math.min(w - 1, Math.floor((xx + 0.5) / aw * w))] / 255; if (v) for (let q = 0; q < 3; q++) { const k = (yy * aw + xx) * 3 + q; below.px[k] += (B[k] - below.px[k]) * v; below.move[k] += (MB[k] - below.move[k]) * v; } }
     x.agree = agree;
     const mv = moved(x.p, w);
-    notes.push(`the ${x.area === 'box' ? 'boxed part' : x.area} comes from take ${x.i + 1}${x.same ? `, lined up with take 1${mv ? ` (${mv})` : ' (already in place)'}${x.colour ? ', light and colour matched' : ''}` : x.far ? '; it is framed too differently from take 1 to line up, so it goes in as it is' : "; the two takes don't show the same scene, so there was nothing to line up"}${agree >= 45 ? '; the pictures differ along the line between them, so the line can be seen' : agree >= 20 ? '; something moves across the line between the takes, so look at that spot' : ''}`);
+    notes.push(`the ${x.area === 'box' ? 'boxed part' : x.area} comes from take ${x.i + 1}${x.same ? `, lined up with take 1${mv ? ` (${mv})` : ' (already in place)'}${x.colour ? ', light and colour matched' : ''}` : x.far ? '; it is framed too differently from take 1 to line up, so it goes in as it is' : "; the two takes don't show the same scene, so there was nothing to line up"}${agree >= 45 ? '; the pictures differ along the line between them, so the straight line can be seen' : agree >= 20 ? '; something moves across the line between the takes, so look at that spot' : ''}`);
   }
   const held = [[0, info[0].dur], ...pieces.map((x) => [x.i, x.at + info[x.i].dur])].filter(([, e]) => total - e > 0.1);
   for (const [i, e] of held) notes.push(`take ${i + 1} is ${(total - e).toFixed(1)}s shorter, so its last picture holds for that long`);

@@ -24,6 +24,7 @@ assert.deepStrictEqual(share('top from 1, middle from 2, bottom from 3', 3), [[2
 assert.deepStrictEqual(share('top 30% from 1, middle from 2, bottom from 3', 3), [[2, 0.3, 0.65], [3, 0.65, 1]], 'one size given: the others share the rest, nobody is covered');
 assert.deepStrictEqual(share('bottom from 3, top from 2, middle from 1', 3).sort(), [[2, 0, 0.33], [3, 0.67, 1]]);
 assert.deepStrictEqual(share('left from 2, right from 3', 3), [[2, 0, 0.33], [3, 0.67, 1]], 'take 1 shows between them');
+assert.deepStrictEqual([share('bottom third from 2')[0], share('right quarter from 2')[0], share('top 60 from 1, bottom 40 from 2')[0]], [[2, 0.67, 1], [2, 0.75, 1], [2, 0.6, 1]], 'a size said in words, or without its %');
 for (const quiet of ['no sound', 'silent', 'mute', 'sound none']) assert.strictEqual(P(quiet).sound, 'none', quiet);
 assert.strictEqual(P('mute 2').sound, 0);
 for (const s of ['picture in picture, 2 in the corner', 'background from 1, phone from 2', 'hand from 2, screen from 1', 'reverse order', 'second one first', 'start with the second', 'top from 1 at 3s, bottom from 2', 'loud sound please']) assert.throws(() => P(s), /join:/, `an order that can't be followed is never let slip: ${s}`);
@@ -84,6 +85,13 @@ for (const [s, n, why] of [['top from 3', 2, /no take 3/], ['the pen over the ar
     const C = await F.film(f('c.mp4'), F.room(900, 1500, 99), { secs: 1 });
     const d = await J.join([A, C], P(''), f('ac.mp4'));
     assert.ok(!d.joins[0].same && d.joins[0].move.join() === '1,0,0,0' && !d.joins[0].colour && d.notes.some((n) => /nothing to line up/.test(n)), d.notes.join('; '));
+
+    // Two different places in one picture: the line between them is dead straight, where he asked.
+    const split = await J.join([A, C], P('top from 1, bottom from 2'), f('split.mp4'));
+    assert.ok(!split.pieces[0].same && split.notes.some((n) => /straight line can be seen/.test(n)), split.notes.join('; '));
+    const S = F.grab(split.file, 0.5, 360, 640), a1 = F.grab(A, 0.5, 360, 640), c1 = F.grab(C, 0.5, 360, 640), row = (P1, P2, y) => { let d = 0; for (let k = y * 1080; k < (y + 1) * 1080; k++) d = Math.max(d, Math.abs(P1[k] - P2[k])); return d; };
+    for (let y = 250; y < 316; y += 5) assert.ok(row(S, a1, y) < 70 && F.diff(S.subarray(y * 1080, y * 1080 + 1080), a1.subarray(y * 1080, y * 1080 + 1080)) < 6, `above the line it is all take 1 (row ${y})`);
+    for (let y = 325; y < 400; y += 5) assert.ok(F.diff(S.subarray(y * 1080, y * 1080 + 1080), c1.subarray(y * 1080, y * 1080 + 1080)) < 6, `below it, all take 2 (row ${y})`);
 
     // Odd files: another shape and speed, sideways like a phone's, no sound beside sound; three takes, the middle one brief.
     const W = await F.film(f('w.mp4'), r, { w: 640, h: 360, fps: 24, secs: 1 });

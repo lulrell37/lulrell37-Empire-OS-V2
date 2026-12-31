@@ -33,6 +33,7 @@ r = fx('join, write: "one, write: two" at 2s; write: "three" at 4s'); assert.dee
 for (const s of ['join, cut', 'Join.', 'join these', 'stitch them together', 'join top from 1, bottom from 2', 'join: side by side', 'one shot']) assert.ok(fx(s).join, s);
 assert.strictEqual(fx('join, cut').join.cut, true, 'the way the tool text says it');
 assert.strictEqual(fx('write "Day one" at 1s', 1).writes.length, 1, 'no colon needed before the words');
+assert.ok(!fx('join: the newsletter call to action goes last', 1).join && fx('join: the newsletter call to action goes last', 1).rest);
 assert.ok(!fx('one shot', 1).join, 'a note about a single video stays a note');
 for (const [s, n, why] of [['join', 1, /two or more/], ['join', 7, /6 takes at most/], ['join | one shot', 2, /two join parts/], ['join: cut | as is', 2, /against each other/], ['write: no quotes here', 1, /quotation marks/], [Array(7).fill('write: "x"').join('|'), 1, /at most/]]) assert.throws(() => fx(s, n), why, s);
 assert.ok(/\| join/.test(E.RAW_EDIT_TOOLS) && /write: "/.test(E.RAW_EDIT_TOOLS), 'she is told she can');
@@ -90,6 +91,15 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     world.heard = 0; world.asked = 0;
     o = await edit(`${url('TALK')} | as is | write: "Day one" at 1s`);
     i = await T.probe(o.file); assert.ok(Math.abs(i.dur - 4) < 0.1 && i.audio && !world.heard && !world.asked, 'whole, with its sound'); assert.ok(F.loud(o.file, 300, 0.5, 3.5) > 0.05);
+
+    // Sound that starts late, or has a hole in it, stays with its picture.
+    const late = at('late.mp4'); await T.ff(['-loglevel', 'error', '-y', '-i', world.files[id('ONE')], '-itsoffset', '1', '-f', 'lavfi', '-i', 'sine=900:d=1', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', late]);
+    world.files[id('LATE')] = late;
+    o = await edit(`${url('LATE')} | as is | write: "Hi" at 0s`);
+    assert.ok(F.loud(o.file, 900, 0.1, 0.8) < 0.01 && F.loud(o.file, 900, 1.2, 1.9) > 0.04, 'a sound that starts at 1s still starts at 1s');
+    // Sound turned off: said as it is, never as "nobody talks".
+    o = await edit(`${url('TALK')}, ${url('ONE')} | join, sound none`);
+    assert.ok(/no sound on it, as asked/.test(o.text) && /its sound is off, so there are no captions/.test(o.text) && !/nobody talks/.test(o.text), o.text);
 
     // A silent recording joined to talking, tightened: the silent one stays, the pause in the talk goes.
     world.words = [['This', 0.3, 0.5], ['is', 0.5, 0.8], ['it.', 0.8, 1.1]].map(([word, start, end]) => ({ word, start, end })); world.plan = '{"keep":[0]}';

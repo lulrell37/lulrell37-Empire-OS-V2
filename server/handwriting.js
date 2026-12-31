@@ -73,6 +73,10 @@ function parseWrite(arg) {
   take(new RegExp(`\\b(?:in )?(${Object.keys(COLORS).join('|')})(?: ink)?\\b`, 'i'), (_, c) => { if (!o.color) o.color = COLORS[c.toLowerCase()]; });
   take(new RegExp(`\\b(${Object.keys(SIZES).join('|')})\\b`, 'i'), (_, v) => { o.size = SIZES[v.toLowerCase()]; });
   take(/\b(\d{1,3}(?:\.\d+)?)%\s*[, ]\s*(\d{1,3}(?:\.\d+)?)%/, (_, x, y) => { o.x = Math.min(100, Number(x)) / 100; o.y = Math.min(100, Number(y)) / 100; });
+  take(/\b(?:until|till|to|through) (?:the )?(?:very )?end\b/i, () => {}); // it stays anyway
+  take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?first\\s+${SECS}`, 'i'), (_, v) => { o.at = 0; o.until = secs(v); });
+  take(new RegExp(`(?:\\b(?:between|from)\\s+)?(\\d+(?::\\d{1,2})?(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)?\\s*(?:-|–|—|to|and)\\s*${SECS}`, 'i'), (_, a, b) => { o.at = secs(a); o.until = secs(b); });
+  take(new RegExp(`\\b(?:gone|disappear(?:s|ing)?|end(?:s|ing)?|fad(?:es?|ing)(?: out)?|leav(?:es?|ing)|off)(?: by| at| after)?\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
   take(new RegExp(`\\b(?:in |for |during |over )?(?:the )?last\\s+${SECS}`, 'i'), (_, v) => { o.last = secs(v); });
   take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
   take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
