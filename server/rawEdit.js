@@ -219,33 +219,39 @@ const SINGLE = /(^|[\s,:=])(['‘](?:[^'‘’]|['’](?=\p{L}))+['’])(?=[\s,.
 // Which of these are switched off in the notes, read item by item: "no captions or hook", "don't add captions", "captions off",
 // with whatever reason after it; but not when the next words say where, when or what kind ("no captions over the writing", "no
 // hook until 3s"), and never for one he describes ("no music, hook about the keyboard" switches off the music only).
-const FEATURE = '(?:captions?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
+const FEATURE = '(?:captions?|subtitles?|hooks?|zooms?|punch-?ins?|title cards?|titles?|music)';
 const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:the\\s+)?${FEATURE})*`;
-const ITSELF = /^\s*(?:(?:(?:at all|please|thanks|either|whatsoever|anywhere|(?:in|on|with|for|under)\s+(?:it|this|here|(?:this|the|that)\s+(?:one|video|edit|clip|time|footage|shot|whole\s+[a-z]+|entire\s+[a-z]+))|on\s+(?:the\s+)?screen|with\s+(?:the\s+|my\s+|his\s+)?(?:hand)?writing|for\s+(?:now|once|me)|this time|from\s+(?:now\s+on|me)|by\s+default|like\s+(?:last\s+time|before|always|usual)|needed|necessary)\b\s*)+|$)/i;
-const PLACED = /^\s+(?:(?:right|just|only|directly)\s+)?(?:over|on|above|below|under(?:neath)?|behind|near|next\s+to|across|around|until|till|before|after|when|while|whenever|where|during|between|past|from|through|by|at|in|for|with|that|which|to\s+(?:the|\d)|than|other|like|except|unless|if|beyond|overlapping|getting|too|so\s+(?:big|small|loud|long|close|low|high)|cards?|cover\w*|block\w*|bigger|smaller|longer|shorter|larger|louder|backgrounds?|shadows?|box(?:es)?|animations?|outlines?|colou?rs?|fonts?|styles?|emojis?|case)\b/i;
+const ITSELF = /^\s*(?:(?:(?:at all|please|thanks|either|whatsoever|anywhere|(?:in|on|with|for)\s+(?:it|this|here|(?:this|the|that)\s+(?:one|video|edit|clip|time|footage|shot|whole\s+[a-z]+|entire\s+[a-z]+))|on\s+(?:the\s+)?screen(?!\s+rec)|with\s+(?:the\s+|my\s+|his\s+)?(?:hand)?writing|for\s+(?:now|once|me)|this time|from\s+(?:now\s+on|me)|by\s+default|like\s+(?:last\s+time|before|always|usual)|needed|necessary)\b\s*)+|$)/i;
+// A place, a time or a look ("on take 2", "for the first 3s", "in caps"); "on the reel", "for Instagram", "on both takes" is all of it.
+const SPOT = '(?:the\\s+(?!final|whole|joined|full|entire|finished|edited|new|actual)[a-z]+\\s+(?:takes?|parts?|clips?)\\b|a box|emojis|one line|(?:(?:the|his|my|that|all|just|only|about|very)\\s+)*(?:first|second|third|last|next|middle|corners?|edges?|sides?|intro|outro|opening|ending|beginning|start|end|top|bottom|left|right|cent(?:er|re)|lower|upper|hook|titles?|(?:hand)?writing|words?|face|mouth|chest|hands?|keyboard|screen recording|(?:take|clip|video|link)\\s*(?:#?\\d|one|two|three)|line|lines|part|parts|half|moment|scene|\\d|one word|two|three|four|five|six|seven|eight|nine|ten|a few|a couple|a (?:second|moment|bit|while|different|new|bigger|smaller)|caps|capitals?|capital letters|upper ?case|lower ?case|bold|italics?|cursive|print|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y|big|small|large|huge))\\b';
+const PLACED = new RegExp(`^\\s+(?:(?:right|just|only|directly)\\s+)?(?:(?:over|on\\s+top\\s+of|above|below|under(?:neath)?|behind|near|next\\s+to|across\\s+${SPOT}|around|until|till|before|after|when|while|whenever|where|during|between|past|than|other|except|unless|if|beyond|overlapping|getting|too|that|which|so\\s+(?:big|small|loud|long|close|low|high)|cards?|cover\\w*|block\\w*|bigger|smaller|longer|shorter|larger|louder|backgrounds?|shadows?|box(?:es)?|animations?|outlines?|colou?rs?|fonts?|styles?|emojis?|case|at|from|like)\\b|(?:on|in|for|through|throughout|to|by)\\s+${SPOT}|with\\s+(?:a|an|any|emojis?|colou?rs?|shadows?|box(?:es)?|backgrounds?|outlines?|animations?|${SPOT})\\b)`, 'i');
+const UNDER_HIM = /^\s+(?:over|under(?:neath)?|behind|below)\s+(?:it|him|me|his voice|my voice|the voice|his talking|the talking)\b/i; // "no music under his voice" is no music
+const allOfIt = (t, thing) => ITSELF.test(t) || (/^music$/i.test(thing) && UNDER_HIM.test(t)) || (/^\s+(?:throughout\b|(?:on|in|for|to|through)\s+[a-z])/i.test(t) && !PLACED.test(t));
+const isOff = (t, thing) => allOfIt(t, thing) || !PLACED.test(t);
 const NEG = /(?:^|\s)(?:(?:no|without(?: any)?|skip(?: the)?|leave (?:off|out)(?: the)?|turn(?:ed)? off(?: the)?)|(?:don['’]?t|do not|never)\s+(add|use|include|want|need|put|do|show)(?:\s+(?:in|on))?(?:\s+(?:any|the|a))?)(?=\s)/i;
-const THING = new RegExp(`^\\s*(?:(?:the|any|a)\\s+)?(${FEATURE})(?![a-z])([^]*)$`, 'i'), THING_OFF = new RegExp(`^\\s*(?:(?:and|but|then|please|with|have|keep|turn|leave)\\s+)*(?:the\\s+)?(${FEATURE})\\s+off(?!\\s+the\\b)\\b([^]*)$`, 'i');
+const THING = new RegExp(`^\\s*(?:(?:the|any|a|background|on-?screen|auto(?:matic)?|burn(?:ed|t)?[- ]in|word[- ]by[- ]word|intro|opening)\\s+)*(${FEATURE})(?![a-z])([^]*)$`, 'i'), THING_OFF = new RegExp(`^\\s*(?:(?:and|but|then|please|with|have|keep|turn|leave)\\s+)*(?:the\\s+)?(${FEATURE})(?:\\s*[:=]\\s*|\\s+)(?:off|none)(?!\\s+the\\b)\\b([^]*)$`, 'i');
 function switchedOff(notes) {
   const off = new Set();
   for (const clause of String(notes || '').replace(/["“”][^"“”]*["“”]/g, '""').split(/[|;!()\n–—]|\.(?!\d)|\s-\s/)) {
     const bits = clause.split(/(\s*[,/&+]\s*(?:(?:and|or|nor|but)\b)?|\s+(?:and|or|nor|but)\b|\s+(?=(?:no|without|don['’]?t)\s))/i); // item, what joins it to the next, item, …
-    let run = [], no = false, named = false; // run: what this "no" has reached so far
-    const close = () => { run.forEach((x) => off.add(x)); run = []; };
+    let run = [], maybe = [], no = false, named = false; // run: what this "no" has reached so far; maybe: only if an "or" comes ("no cuts, captions or music")
+    const close = () => { run.forEach((x) => off.add(x)); run = []; maybe = []; };
     for (let i = 0; i < bits.length; i += 2) {
       const item = bits[i], tie = i ? bits[i - 1] : '', or = /\bn?or\b|\//i.test(tie), neg = NEG.exec(item);
       const m = THING.exec(neg ? item.slice(neg.index + neg[0].length) : item);
       if (neg) {
         close(); no = true; named = !!m;
-        if (m && (/^(?:put|do|show)$/i.test(neg[1] || '') ? ITSELF.test(m[2]) && !m[2].replace(ITSELF, '').trim() : ITSELF.test(m[2]) || !PLACED.test(m[2]))) run = [m[1]]; else if (m) no = false;
-      } else if (no && m && (or || named) && ITSELF.test(m[2])) { run.push(m[1]); named = true; } // "no captions, hook or music"
+        if (m && (/^(?:put|do|show)$/i.test(neg[1] || '') ? allOfIt(m[2], m[1]) : isOff(m[2], m[1]))) run = [m[1]]; else if (m) no = false;
+      } else if (no && m && (or ? allOfIt(m[2], m[1]) : named && ITSELF.test(m[2]))) { run.push(...maybe, m[1]); maybe = []; named = true; } // "no captions, hook or music"
+      else if (no && !named && m && ITSELF.test(m[2])) maybe.push(m[1]);
       else if (no && or && m && PLACED.test(m[2])) { run = []; no = false; } // "no captions or hook until 3s"
       else if (!(no && or)) { close(); no = false; } // "or stickers" leaves the list open
       const o = THING_OFF.exec(item);
-      if (o && (ITSELF.test(o[2]) || !PLACED.test(o[2]))) { off.add(o[1]); for (let k = i - 2; k >= 0; k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
+      if (o && isOff(o[2], o[1])) { off.add(o[1]); for (let k = i - 2; k >= 0; k -= 2) { const p = THING.exec(bits[k].replace(/^\s*(?:(?:turn|keep|leave|with|have)\s+)?/i, '')); if (!p || p[2].trim()) break; off.add(p[1]); } } // "captions and hook off"
     }
     close();
   }
-  return [...off].map((x) => x.toLowerCase());
+  return [...off].map((x) => x.toLowerCase().replace(/^subtitles?$/, 'captions'));
 }
 const saysOff = (notes, w) => switchedOff(notes).some((x) => new RegExp(`^${w}$`, 'i').test(x));
 const EDIT_WORD = '(?:(?:please|put|keep|use|make|add|have|show|the|his|my|a|small|big|large|huge|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)\\s+)*(?:captions?|hook|titles?|title cards?|music|song|zooms?)\\b';
