@@ -1025,7 +1025,7 @@ async function onItsBranch(w) {
 }
 // Is a push of it under way this second (its last check, or a clash being fixed)? Then his report doesn't ask him to push.
 async function goingOut(w) {
-  const on = (all, st) => Object.values(all || {}).some((b) => b.state === st && (b.ids || []).map(String).includes(String(w.id)) && (!b.runs || !b.runs[w.id] || b.runs[w.id] === runOf(w))); // that push took this very run
+  const on = (all, st) => Object.values(all || {}).some((b) => b.state === st && [...(b.ids || []), ...(b.stands || [])].map(String).includes(String(w.id)) && (!b.runs || !b.runs[w.id] || b.runs[w.id] === runOf(w))); // that push took this very run
   return w.kind === 'code' && !w.shipped && (on(await loadPending().catch(() => ({})), 'fixing') || on(await loadIntegration().catch(() => ({})), 'checking'));
 }
 function waitForBranch(w, kind = '') { // kind: a grade just came that isn't acted on now; it is given again after the fix, so it isn't counted
@@ -2280,7 +2280,8 @@ async function integrationBegin(pick, state, tmp, ctx) {
   const files = new Set(); let server = false, app = false;
   for (const s of state) for (const f of (s.already ? [] : s.files || [])) files.add(f);
   for (const f of files) { if (/^server\//.test(f) || /^site\//.test(f)) server = true; if (!NO_APK.test(f)) app = true; }
-  const b = { id, branch: tmp, refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), runs: runsOf(state.map((s) => s.w)), titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
+  const pb = ctx.batch ? (await loadPending())[ctx.batch] || {} : {}; // a combined branch stands for these jobs, at these runs
+  const b = { id, branch: tmp, stands: pb.ids || [], refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), runs: { ...(pb.runs || {}), ...runsOf(state.map((s) => s.w)) }, titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
   const fx = await start({ kind: 'code', title: `Integration check: ${b.refs.length === 1 ? b.refs[0] : `${b.refs.length} branches`}`.slice(0, 80), task: integrationTask(b, 1, ''), purpose: 'integration', branch: tmp });
   b.workerId = fx.id;
   const all = await loadIntegration(); all[id] = b; await saveIntegration(all);
