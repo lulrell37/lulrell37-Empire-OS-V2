@@ -42,7 +42,7 @@ global.fetch = async (url, init = {}) => {
     tg.push({ bot: m[1].slice(2), method: m[2], voice, text });
     return J({ ok: true, result: { message_id: tg.length } });
   }
-  if (/api\.elevenlabs\.io/.test(url)) { tts.push({ who: 'eleven' }); return eleven === 'ok' ? sound() : no(401, '{"detail":{"code":"quota_exceeded","message":"You have 0 credits remaining"}}'); }
+  if (/api\.elevenlabs\.io/.test(url)) { tts.push({ who: 'eleven' }); if (eleven === 'hang') return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))); return eleven === 'ok' ? sound() : no(401, '{"detail":{"code":"quota_exceeded","message":"You have 0 credits remaining"}}'); }
   if (/api\.openai\.com\/v1\/audio\/speech/.test(url)) { const b = JSON.parse(init.body); tts.push({ who: 'openai', voice: b.voice, input: b.input, model: b.model }); return openai === 'ok' ? sound() : no(429, 'insufficient_quota'); }
   throw new Error(`unexpected address ${url}`);
 };
@@ -104,6 +104,21 @@ const isOgg = (b) => Buffer.isBuffer(b) && b.slice(0, 4).toString() === 'OggS' &
   reset(); delete process.env.OPENAI_API_KEY; assert.strictEqual((await P.voiceNote('ara', 'Hi.', { scripted: true })).ogg, null); assert.match(told[0][1], /OPENAI_API_KEY not set/); process.env.OPENAI_API_KEY = 'oa';
   reset(); assert.strictEqual((await P.voiceNote('ara', ' ❤️ ')).ogg, null); assert.ok(!tts.length && !told.length, 'nothing to say = nothing tried, no alarm');
   assert.strictEqual(grok, 0, 'her Grok voice was never used');
+
+  // 5b. ElevenLabs hangs instead of refusing (the clock runs 200x faster): her own job report still comes with ONE voice note, before its
+  // text, and so does a plain message of hers. And a voice that comes back after the limit is dropped, never sent on top.
+  const W = require('../workers'), realSet = global.setTimeout, realAbort = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => { const c = new AbortController(); realSet(() => c.abort(new Error('The operation was aborted due to timeout')), ms / 200); return c.signal; };
+  global.setTimeout = (f, ms, ...a) => realSet(f, ms > 2000 ? ms / 200 : ms, ...a);
+  const report = `DONE\n${'I fixed the calendar page and checked every link on it. '.repeat(12)}`;
+  const job = { id: '9', owner: 'ara', title: 'Calendar page', kind: 'code', status: 'done', spoken: "I've finished the calendar page." };
+  reset(); eleven = 'hang'; await W._voiceThenText(job, report); await new Promise((r) => realSet(r, 700));
+  assert.strictEqual(kinds(), 'VT', 'a hang: one voice note, then her report'); assert.deepStrictEqual(stock().map((x) => x.voice), ['shimmer']);
+  reset(); eleven = 'hang'; await bot.sendMessage('42', longText); assert.strictEqual(kinds(), 'VT', 'a hang: her own message');
+  const limitFor = VA.limitFor; VA.limitFor = () => 4000; // 20 ms here: the limit passes first
+  reset(); eleven = 'hang'; await W._voiceThenText({ ...job }, 'DONE, short report.'); await new Promise((r) => realSet(r, 700));
+  assert.strictEqual((kinds().match(/V/g) || []).length <= 1, true); assert.ok(!/TV/.test(kinds()), `no voice note after its text: ${kinds()}`);
+  VA.limitFor = limitFor; global.setTimeout = realSet; AbortSignal.timeout = realAbort;
 
   // 6. The old saved rule that said the opposite is out of every prompt; other lines about her voice stay.
   const O = require('../ownerProfile');

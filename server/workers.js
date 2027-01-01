@@ -92,13 +92,14 @@ function d() {
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) throw new Error('no Telegram bot to send it on');
       await bot.sendMessage(tg.OWNER_ID, id === owner || owner === 'ara' ? text : `${require('./jobProgress').personaName(owner)}:\n${text}`, { ...(opts && opts.spoken ? { spoken: opts.spoken } : {}), ...(opts && opts.voice ? { voice: true } : {}), ...(opts && opts.alert ? { alert: true } : {}) });
     },
-    voice: async (spoken, owner = 'jarvis') => {
+    voice: async (spoken, owner = 'jarvis', isLate = () => false) => {
       const tg = require('./telegram');
       const who = owner === 'ara' ? 'ara' : 'jarvis';
       const bot = tg.botFor(who);
       if (!bot || !bot.isConfigured() || !tg.OWNER_ID) return false; // no bot for that persona: the text path decides where it goes
       const { ogg, error } = await require('./personaVoice').voiceNote(who, spoken);
       if (!ogg) throw new Error(error || 'no audio');
+      if (who === 'ara' && isLate()) return false; // her text already went on without it: never a second voice note
       await bot.sendVoice(tg.OWNER_ID, ogg);
       return true;
     },
@@ -1220,8 +1221,9 @@ async function voiceThenText(w, text) {
   if (send && voiceEnabled() && spoken) {
     let timer, late = false;
     try {
-      const limit = voiceTimeoutMs(spoken);
-      const job = Promise.resolve().then(() => send(spoken, ownerOf(w)));
+      // Hers leaves room for her backup voice after ElevenLabs hangs, the same limit as the rest of what she sends (voiceAll.js).
+      const limit = ownerOf(w) === 'ara' ? require('./voiceAll').limitFor(spoken, 'ara') : voiceTimeoutMs(spoken);
+      const job = Promise.resolve().then(() => send(spoken, ownerOf(w), () => late));
       job.catch(() => {});
       await Promise.race([job, new Promise((_, rej) => { timer = setTimeout(() => { late = true; rej(new Error(`timed out after ${Math.round(limit / 1000)}s`)); }, limit); })]);
     } catch (e) {
@@ -2581,5 +2583,5 @@ async function kick() { await load(); boardKick(); }
 const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
-module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
+module.exports = { _voiceThenText: voiceThenText, _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
 Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
