@@ -99,6 +99,11 @@ const ORDER = "That's what I want changed: a go-ahead I gave you earlier has to 
   note = await PR.turn('Why is the map fix still waiting, I need it now', 'jarvis'); assert.deepStrictEqual(begun, [4]); assert.match(note, /"Map fix" is what he has been on, so it is now FIRST in line: "Running 8"/); assert.strictEqual(W._queued()[0].title, 'Map fix');
   front = () => []; begun = []; assert.strictEqual(await PR.item(5, 'add hats some time'), ''); assert.deepStrictEqual(begun, []); front = (u) => [waitsId(u, 'Hats')]; assert.match(await PR.item(5, 'hats now, I keep telling you'), /FIRST in line/); ok('on his list');
 
+  // ── A.R.A.'s own line: the one of hers that makes room is saved and picks back up too, never ended by its board line closing
+  await setup({ run: 0, extra: Array.from({ length: 8 }, (_, k) => ({ id: String(k + 1), title: `Hers ${k + 1}`, owner: 'ara', prio: 0, createdAt: NOW - (300 - k) * MIN, startedAt: NOW - (300 - k) * MIN })).concat([{ id: '70', title: 'Her urgent one', owner: 'ara', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }]), answer: (u) => [waitsId(u, 'Her urgent one')] });
+  for (let k = 1; k <= 8; k++) L()[k].issue = k; L()[70].status = 'queued'; note = await PR.turn('Ara I need that one now', 'ara'); assert.match(note, /"Hers 8"/); comments[8] = [{ body: '<!-- worker-result status=continue leg=1 -->\nCONTINUE\nrest' }];
+  await until(() => L()[70].status === 'running', 'hers takes the place'); assert.strictEqual(L()[8].status, 'queued', 'saved and waiting, not stopped'); ok("A.R.A.'s line");
+
   // ── first once, not for good: sent back to be redone much later, it waits its turn and nobody gives up a place for it
   await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] });
   await PR.turn('I need that now', 'jarvis'); comments[8] = [{ body: '<!-- worker-result status=continue leg=1 -->\nCONTINUE\nrest' }]; await until(() => L()[60].status === 'running', 'it got its place'); assert.ok(!L()[60].front && L()[60].wasFront); ok('first once');

@@ -84,7 +84,7 @@ function lineOf(i, jobs, only) {
   const j = jobs && jobs[i.jobs[i.jobs.length - 1]];
   const far = i.status === 'working' && j ? (j.status === 'queued' ? (rest ? ' (saved, waiting for you to say keep going)' : ' (waiting for a free place)') : j.percent != null ? ` (${j.percent}%${j.current ? `, on: ${short(j.current, 60)}` : ''})` : '') : '';
   const note = i.status === 'hold' ? (i.left ? ` — left to do: ${short(i.left)}` : i.note ? ` — ${short(i.note)}` : '') : i.status !== 'working' && i.note ? ` — ${short(i.note)}` : '';
-  return `#${i.n} ${i.title}${far}${note}${j && !CLOSED.includes(i.status) ? require('./pushAhead').tagText(j) : ''}`;
+  return `#${i.n} ${i.title}${far}${note}${!CLOSED.includes(i.status) ? require('./pushAhead').tagText(i.ahead ? { ahead: i.ahead, status: 'queued' } : j || {}) : ''}`;
 }
 function render(st, jobs, { project = '', live = 5 } = {}) {
   const want = String(project || '').trim().toLowerCase();
@@ -198,7 +198,8 @@ async function begin(n) {
     const last = i.jobs[i.jobs.length - 1], old = last && (await jobsNow())[last];
     if (old && old.status === 'held') { const r = await D().W.resume(last); if (!r.ok) throw new Error(r.text); return { ok: true, job: last, resumed: true }; }
     const more = i.branch ? `\n\nEARLIER WORK ON THIS is on this branch already: keep it and carry on from it.${i.left ? ` What was left: ${i.left}` : ''}` : '';
-    const w = await D().W.start({ kind: i.kind || 'code', title: i.title, task: `${i.task || i.title}${more}`, said: i.said || '', askedBy: i.askedBy || '', lead: n, ...(i.branch && i.kind === 'code' ? { branch: i.branch } : {}) });
+    const w = await D().W.start({ kind: i.kind || 'code', title: i.title, task: `${i.task || i.title}${more}`, said: i.said || '', askedBy: i.askedBy || '', lead: n, ahead: i.ahead || null, ...(i.branch && i.kind === 'code' ? { branch: i.branch } : {}) });
+    if (i.ahead) await sayAhead(n, null); // it is on the job now
     return { ok: true, job: w.id };
   } catch (e) {
     console.error(`jarvis lead failed: starting #${n}: ${e.message}`);
@@ -210,6 +211,10 @@ async function begin(n) {
 // Waiting on the list with no job yet, because every place is taken (pressing.js reads these next to the waiting jobs).
 const waitingItems = async () => { const st = await read(); return st.items.filter((i) => i.status === 'next' && (!st.only || st.only.includes(i.n))).sort(byPos); };
 require('./pressing').lead({ waitingItems, begin });
+// "When the map fix is done, push it", said while it is only on the list: kept on the item, and the job it starts carries it (pushAhead.js).
+const noJobYet = async () => (await read()).items.filter((i) => ['next', 'hold'].includes(i.status) && i.kind === 'code' && !i.jobs.length);
+const sayAhead = (n, a) => change((st) => { const i = st.items.find((x) => x.n === n); if (i) i.ahead = a ? { ...a, state: 'waiting' } : null; return !!i; });
+require('./pushAhead').lead({ noJobYet, sayAhead });
 
 // ---- the half-hour look ------------------------------------------------------------------------------------------------------------------
 async function tick() {

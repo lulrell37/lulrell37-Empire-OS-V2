@@ -20,7 +20,9 @@ const WHO = new Set(['jarvis', 'ara']);
 const OWN_WAY = new Set(['rebase', 'integration', 'feature', 'autofix']); // these have their own way in, or are part of a push already
 const OPEN = ['queued', 'running', 'held', 'unfinished', 'done', 'needs_you', 'failed'];
 
-let deps = null, E = {}; // E: what workers.js lends this file (it registers on load)
+let deps = null, E = {}, LEAD = null; // E: what workers.js lends this file, LEAD: his list (theLead.js); each registers on load
+const leadOf = () => { if (deps) return deps.lead; require('./theLead'); return LEAD; };
+const LIST = 900000; // what is only on his list has no job number yet: its list number plus this
 const D = () => deps || {
   W: Object.assign({}, require('./workers'), E), query: (...a) => require('./db').query(...a), now: () => Date.now(),
   ask: (system, user, spot) => require('./intentJudge').ask(system, user, { spot, model: MODEL(), maxTokens: 300, timeoutMs: 20000 }),
@@ -66,7 +68,9 @@ function parse(raw, ids) {
 }
 async function twice(fn) { try { return await fn(); } catch (e) { console.error(`push ahead failed: reading it, trying once more: ${e.message}`); return fn(); } }
 
-async function openJobs() { return Object.values(await D().W.list() || {}).filter((w) => w.kind === 'code' && !w.shipped && !w.dropped && !OWN_WAY.has(w.purpose || '') && OPEN.includes(w.status)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+const openJobs = async () => [...(await openOnes()), ...(!leadOf() ? [] : (await leadOf().noJobYet().catch((e) => { console.error(`push ahead failed: reading his list: ${e.message}`); return []; })).map((i) => ({ id: String(LIST + i.n), n: i.n, kind: 'code', title: i.title, task: i.task || i.title, status: 'queued', createdAt: i.addedAt, ahead: i.ahead })))];
+const keep = (w, a) => (w.n ? leadOf().sayAhead(w.n, a) : D().W.setAhead(w.id, a));
+async function openOnes() { return Object.values(await D().W.list() || {}).filter((w) => w.kind === 'code' && !w.shipped && !w.dropped && !OWN_WAY.has(w.purpose || '') && OPEN.includes(w.status)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
 async function talk(persona, text) {
   const { rows } = await D().query('SELECT role, content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 14', [persona, D().now() - 6 * 3600e3]);
   const said = (rows || []).slice().reverse().map((r) => ({ role: r.role, text: r.role === 'user' ? spoken(r.content) : String(r.content || '').replace(/^\[SENT ON YOUR OWN[^\]]*\]\s*/, '').trim() })).filter((r) => r.text);
@@ -111,12 +115,12 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     const last = [...before].reverse().find((m) => m.role === 'assistant');
     if (!force && !worth(text, last && last.text, jobs.some(live))) return null;
     const q = W.quotedReply ? W.quotedReply(asked) : null;
-    const user = `THE JOBS:\n${jobs.slice(-40).map((w) => jobLine(w, at)).join('\n')}\n\nTHE CONVERSATION, oldest first:\n${before.map((m) => `${m.role === 'user' ? 'MR. BURRUS' : 'ASSISTANT'}: ${ends(m.text)}`).join('\n') || convo || '(none)'}${q ? `\n\nHE USED REPLY ON THIS MESSAGE, so "it" is about that:\n${q.body.slice(0, 1500)}` : ''}\n\nHIS NEW MESSAGE:\n"""${text}"""`;
+    const user = `THE JOBS:\n${jobs.slice(-50).map((w) => jobLine(w, at)).join('\n')}\n\nTHE CONVERSATION, oldest first:\n${before.map((m) => `${m.role === 'user' ? 'MR. BURRUS' : 'ASSISTANT'}: ${ends(m.text)}`).join('\n') || convo || '(none)'}${q ? `\n\nHE USED REPLY ON THIS MESSAGE, so "it" is about that:\n${q.body.slice(0, 1500)}` : ''}\n\nHIS NEW MESSAGE:\n"""${text}"""`;
     const r = await twice(async () => parse(await D().ask(SYSTEM, user, 'push when done'), new Set(jobs.map((w) => w.id))));
     const back = [], saved = [];
     for (const w of jobs) {
-      if (r.takeBack.includes(w.id) && live(w)) { if (save) await W.setAhead(w.id, null); back.push(w); }
-      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await W.setAhead(w.id, { at, said: text, to: persona }); saved.push(w); }
+      if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
     if (!saved.length && !back.length && !(!r.now && ['new', 'unclear', 'general'].includes(r.which) && LATER.test(text))) return remember(text, null);
@@ -223,4 +227,4 @@ function line(w, aloud = false) {
 // After a job's name wherever a persona reads the job list.
 const tagText = (w) => { const a = w.ahead; return !a || w.shipped || w.status === 'stopped' || a.recall ? '' : a.state === 'waiting' && (w.partial || ['needs_you', 'failed'].includes(w.status)) ? ` — he said to push this one when it is done (${quote(a)}), but it is NOT done: it goes out only if it is picked back up and finished` : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
 
-module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };
+module.exports = { lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };

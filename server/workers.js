@@ -190,7 +190,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false, ahead = null }) {
   // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
   if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
   if (askedBy === 'jarvis') askedBy = '';
@@ -221,12 +221,13 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     const was = Object.values(list).filter((x) => x.id !== id && x.branch === branch && x.ahead && x.ahead.state === 'waiting' && !x.shipped && ['needs_you', 'failed', 'held', 'unfinished', 'done'].includes(x.status)).pop();
     if (was) { list[id].ahead = { ...was.ahead, after: '' }; was.ahead = null; }
   }
+  if (ahead && kind === 'code') list[id].ahead = { ...ahead, state: 'waiting' }; // he said it while this was only on his list
   await save();
   { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (!purpose && (said || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
-    const [push, first] = await Promise.all([require('./pushAhead').forNew(list[id], said), require('./pressing').filed(list[id], said)]);
+    const [push, first] = await Promise.all([list[id].ahead ? { text: '' } : require('./pushAhead').forNew(list[id], said), require('./pressing').filed(list[id], said)]);
     list[id].pushSaid = (push && push.text) || ''; list[id].receipt = first + list[id].pushSaid; // for the start receipts (below and theLead.js); never acted on
   }
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
@@ -376,7 +377,7 @@ function mirror(w) {
       if (!live || live.status !== 'running') {
         w.jobId = J.start(who, hers ? `J.A.R.V.I.S.: ${w.title}` : w.title, names, null, { kind: 'background', noEnter: true, ...(hers ? { via: 'jarvis', root: who } : {}) });
         // "cancel" on her board's job stops the real job too (never a board line left behind a job still running).
-        if (w.jobId) J.onCancel(w.jobId, () => { (hers ? stopById(w.id) : stop(w.id, 'ara')).catch(() => {}); });
+        if (w.jobId) J.onCancel(w.jobId, () => { if (w.status === 'held') return; /* only its board line ends: on hold, or making room, is not stopped */ (hers ? stopById(w.id) : stop(w.id, 'ara')).catch(() => {}); });
       }
       else J.plan(w.jobId, names, doneCount);
       if (w.jobId && w.progress) J.note(w.jobId, w.progress);
@@ -2246,6 +2247,9 @@ async function shipRun(ref, ctx) {
     for (const w of going) { pick.splice(pick.indexOf(w), 1); if (w.ahead.recall) update(w, { ahead: null }); } // he had called it back and now says push: this word counts, the check goes on
     if (!pick.length) return `ALREADY ON ITS WAY — ${going.map((w) => `"${w.title}"`).join(', ')} is being checked and pushed right now. Nothing more to do; he hears when it is in.`;
   }
+  return during(pick, () => shipPicked(pick, ctx));
+}
+async function shipPicked(pick, ctx) {
   // A branch already in main is skipped with a receipt line, never a failure for the batch.
   const skipped = [];
   for (let i = pick.length - 1; i >= 0; i--) {
@@ -2263,13 +2267,13 @@ async function shipRun(ref, ctx) {
   }
   return shipRunPick(pick, ctx);
 }
-async function shipRunPick(pick, ctx) {
+async function during(pick, fn) { // marks them as going in for as long as it runs, before the first wait
   const ids = pick.map((w) => String(w.id)).filter(Boolean);
   for (const i of ids) goingIn.set(i, (goingIn.get(i) || 0) + 1);
-  try { return await shipNow(pick, ctx); }
+  try { return await fn(); }
   finally { for (const i of ids) { const n = goingIn.get(i) - 1; if (n > 0) goingIn.set(i, n); else goingIn.delete(i); } }
 }
-async function shipNow(pick, ctx) {
+async function shipRunPick(pick, ctx) {
   if (pick.length > 1 || (pick.length === 1 && await integrationOn())) {
     pick.sort((a, b) => a.createdAt - b.createdAt);
     return shipBatch(pick, ctx);
@@ -2347,7 +2351,8 @@ async function carriesOther(w) {
   }
   return { title: 'earlier work' };
 }
-async function shipJob(w, ctx = {}) { // exactly this job: never by a name or number another one could match
+const shipJob = (w, ctx = {}) => during([w], () => shipOne(w, ctx));
+async function shipOne(w, ctx) { // exactly this job: never by a name or number another one could match
   mergedCache.delete(w.branch);
   const m = await mergedInMain(w);
   if (m === true) { update(w, { shipped: Date.now() }); return 'already in main'; }
@@ -2380,7 +2385,7 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
     let why = '';
     if (!/pushed/.test(w.pushed || '') || !w.branch) aheadSet(w, { state: 'nothing' });
     else {
-      why = await PA.notYet(w);
+      why = verdictOf(w.result).verdict === 'CONTINUE' ? 'its own report says there is work left' : await PA.notYet(w);
       if (!why) {
         const x = await carriesOther(w);
         if (x && comesFirst(x)) { aheadSet(w, { state: 'waiting', after: String(x.id) }); if (tell) await sayAhead(w); return; } // he OK'd both: that one first
@@ -2389,8 +2394,9 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
       if (!why && w.status !== 'done') why = 'it was started again or stopped in the meantime';
       if (w.ahead.recall) why = PA.TAKEN;
       if (why) aheadSet(w, { state: 'held', why, end: w.endedAt, taken: why === PA.TAKEN });
+      else if (goingIn.has(String(w.id))) { update(w, { ahead: null }); return; } // he said push while this was being decided: that one has it
       else {
-        aheadSet(w, { state: 'shipping' }); await saving;
+        aheadSet(w, { state: 'shipping' });
         console.log(`workers: "${w.title}" is being pushed on what he said at ${new Date(w.ahead.at).toISOString()}`);
         const out = await shipJob(w);
         if (!w.shipped && !/^(INTEGRATION CHECK running|NOTHING merged yet)/.test(out)) aheadSet(w, { state: 'failed', why: `the push didn't go through (${oneLine(out, 220)})` });

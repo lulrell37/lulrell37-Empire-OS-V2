@@ -78,4 +78,4 @@ async function turn(asked, persona, { save = true } = {}) {
     return out.some(Boolean) ? `[MOVED TO THE FRONT — the code read in the conversation that he needs this now and already did it, no tag needed:${out.join('')} Tell him so in a few words. Never stop a job to make room: that ends it for good.]` : '';
   } catch (e) { console.error(`pressing failed: ${e.message}`); return ''; }
 }
-module.exports = { lead: (x) => { LEAD = x; }, item, engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { lead: (x) => { LEAD = x; }, _lead: () => LEAD, item, engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };

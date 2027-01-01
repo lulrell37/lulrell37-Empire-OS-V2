@@ -216,6 +216,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   const held = async (x, re, patch = {}) => { await setup([job('10', 'Job A', patch), job('11', 'Other job', { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed' })], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); if (x.commits) commits = x.commits; if (x.refs) refs = x.refs; delete x.refs; if (x.at) W._list()[10].ahead.at = x.at; delete x.commits; finish(W._list()[10], x); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0, String(re)); assert.match(all(), re); assert.ok(!W._list()[10].shipped); };
   await held({ status: 'needs_you', partial: true, result: 'PARTLY DONE\nHalf.' }, /It isn't done, so it was NOT pushed/); assert.strictEqual(W._list()[10].ahead.state, 'waiting');
   await held({ status: 'failed', result: 'FAILED\nNo.' }, /It isn't done, so it was NOT pushed/);
+  await held({ result: 'CONTINUE\nHalf is left.' }, /its own report says there is work left/);
   await held({ checks: ['A+', 'B'] }, /the check on it still says B, not A\+/);
   await held({ grades: ['C'] }, /A\.R\.A\. still gives it C/);
   await held({ checkNote: 'not checked' }, /could not be checked/);
@@ -262,6 +263,9 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   let open; const gate = new Promise((r) => { open = r; });
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: () => gate.then(() => 'KEPT') } }); await say('push A when it is done'); rows.push({ persona: 'jarvis', role: 'user', content: 'hm', ts: AT + 90e3 });
   finish(W._list()[10]); await until(() => W._list()[10].ahead.state === 'checking'); const lit = W.ship('10'); await still(); open(); assert.match(await lit, /ALREADY ON ITS WAY/); await until(() => told.length); assert.strictEqual(merged().length, 1);
+  // ...and in the very first moment of it, while GitHub is asked whether it is in main already
+  let go0; const slow0 = new Promise((r) => { go0 = r; }); let first = true; await setup([job('10', 'Job A', { ahead: { at: AT, said: 'push A when it is done', to: 'jarvis', state: 'waiting' } })], { behave: (p) => (first && /compare\/main/.test(p) ? (first = false, slow0.then(() => ({ ahead_by: 1, files: [], commits: [{ sha: 'a' }] }))) : undefined) });
+  Object.assign(W._list()[10], { status: 'done', endedAt: Date.now(), result: 'DONE\nok', pushed: 'pushed' }); const l0 = W.ship('10'); await still(); W._report(W._list()[10]); await still(); go0(); await l0; await until(() => told.length); await still(); assert.strictEqual(merged().length, 1); assert.strictEqual(checks().length, 1);
   // he says push while it is still being checked, and the report lands in the middle of that push
   let go; const slow = new Promise((r) => { go = r; }); await setup([job('10', 'Job A', { ahead: { at: AT, said: 'push A when it is done', to: 'jarvis', state: 'waiting' } })], { behave: (p, o) => (/\/merges$/.test(p) ? slow.then(() => ({ sha: 's' })) : undefined) });
   Object.assign(W._list()[10], { status: 'done', endedAt: Date.now(), result: 'DONE\nok', pushed: 'pushed' }); const l2 = W.ship('10'); await until(() => merged().length); W._report(W._list()[10]); await still(); go(); await l2; await until(() => told.length); await still(); assert.strictEqual(merged().length, 1); assert.strictEqual(checks().length, 1);
@@ -360,6 +364,14 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
     rows = [{ persona: 'ara', role: 'user', content: 'Morning', ts: NOW - 400e3 }, { persona: 'ara', role: 'user', content: `${SAID}\n\n[NOT Mr. Burrus's words — x]`, ts: NOW - 300e3 }]; f = await PA.forNew(W._list()[20], s0); assert.match(f.text, /SAVED/, s0); assert.deepStrictEqual([W._list()[20].ahead.said, W._list()[20].ahead.at], [SAID, NOW - 300e3]);
   }
   ok('a new job');
+
+  // ── it is only on his list, with no job yet (every place is taken): his word is kept there and the job it starts carries it
+  const L2 = require('../theLead'); await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: (u) => JSON.stringify({ which: 'named', when_done: [/\[id (\d+)\] "Map fix"/.exec(u)[1]], now: false, take_back: [] }) } });
+  settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Map fix', task: 'fix the map', kind: 'code', status: 'next', jobs: [], project: '', note: '', addedAt: NOW, said: 'Fix the map, the rivers are in the wrong place and the bridges are missing on the east side' }] });
+  PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) });
+  out = await PA.turn('When the map fix is done, push it', 'jarvis'); assert.match(out.note, /SAVED on "Map fix"/); assert.match(await L2.block(), /Map fix.*HE ALREADY SAID TO PUSH THIS ONE/); assert.ok(!W._list()[10].ahead);
+  settings.workers_seq = '60'; const bg = await require('../pressing')._lead().begin(2); assert.ok(bg.ok, JSON.stringify(bg)); assert.strictEqual(W._list()[bg.job].ahead.said, 'When the map fix is done, push it'); assert.strictEqual(W._list()[bg.job].ahead.state, 'waiting'); assert.ok(!(await L2.read()).items[0].ahead);
+  finish(W._list()[bg.job], { branch: 'worker/61-map' }); await until(() => merged().length); assert.deepStrictEqual(merged(), ['worker/61-map']); ok('only on his list');
 
   // ── his 9 PM report: a job he puts off there never goes out by itself, not even one already being checked for it.
   const JN = require('../jarvisNightly');
