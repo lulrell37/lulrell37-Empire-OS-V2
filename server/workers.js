@@ -2394,7 +2394,7 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
   aheadSet(w, { state: 'checking', after: '' });
   try {
     let why = '';
-    if (/fail/i.test(w.pushed || '')) aheadSet(w, { state: 'held', end: w.endedAt, why: 'its finished work could not be saved to GitHub, so there was nothing to push from yet' });
+    if (/^push of\b.*\bFAILED\b/.test(w.pushed || '')) aheadSet(w, { state: 'held', end: w.endedAt, why: 'its finished work could not be saved to GitHub, so there was nothing to push from yet' });
     else if (!/pushed/.test(w.pushed || '') || !w.branch) aheadSet(w, { state: 'nothing' });
     else {
       why = verdictOf(w.result).verdict === 'CONTINUE' ? 'its own report says there is work left' : await PA.notYet(w);

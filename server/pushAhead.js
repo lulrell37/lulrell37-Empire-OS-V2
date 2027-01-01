@@ -109,7 +109,7 @@ const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${s
 // He typed it in the app (or said it on a live call): that reply is written on the phone, so the server reads his words here and answers him itself.
 async function typed(text, persona) {
   const out = await turn(text, persona, { again: true, saidAt: D().now() });
-  const say = out && (out.him || (out.failed && "I couldn't read whether you want a job pushed when it's done, so nothing is saved. Say it once more.") || (out.text === LONG && "If you want a job pushed by itself when it's done, say that once more in a short message with its name. In a message that long it isn't saved."));
+  const say = out && (out.him || (out.failed && !out.only && "I couldn't read whether you're taking a push back. I look at it again right before anything goes out.") || (out.failed && "I couldn't read whether you want a job pushed when it's done, so nothing is saved. Say it once more.") || (out.text === LONG && "If you want a job pushed by itself when it's done, say that once more in a short message with its name. In a message that long it isn't saved."));
   if (say) await D().W.tellOwner(say, persona);
 }
 const LATER = /\b(?:when|whenever|once|as soon as|as (?:it|they|each|every\w*)|after|until|till|the (?:moment|minute|second)|by itself|from now on|finish\w*|done|ready|through|later|whatever|everything)\b/i;
@@ -158,6 +158,8 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     console.error(`push ahead failed: ${e.message}`);
     // Nothing is guessed. A "when / once / after" in it = it may be about later, so nothing goes out on it either.
     const later = /\b(?:when|whenever|once|if|as soon as|after|until|till|the (?:moment|minute|second))\b/i.test(text), said = 'the check that reads whether he means now or later did not answer, so nothing was saved and nothing was pushed. If he wants a job pushed when it is done, tell him plainly it did not save and ask him to say it once more.';
+    const stop = !later && STOPPY.test(text) && MAYBE.test(text), lost = 'the check that reads whether he is taking a push back did not answer. It is looked at again right before anything goes out, but tell him plainly you could not confirm it.';
+    if (stop) return remember(text, { failed: true, only: false, text: lost, saved: [], note: `[PUSH WHEN IT'S DONE: ${lost}]` });
     return later ? remember(text, { failed: true, only: true, text: said, saved: [], note: `[PUSH WHEN IT'S DONE: ${said}]` }) : null;
   }
 }
@@ -226,7 +228,7 @@ async function stands(w) {
     return await twice(async () => {
       const { rows } = await D().query("SELECT persona, content, ts FROM tg_messages WHERE role = 'user' AND ts > $1 ORDER BY ts ASC, id ASC LIMIT 6000", [a.at]);
       if ((rows || []).length >= 6000) throw new Error('too many messages since to read them all'); // the newest would be missing: not read = not pushed
-      const early = (r) => Number(r.ts) < a.at + 30 * 60e3 && (a.prior || []).includes(norm(spoken(r.content)).slice(0, 300)); // he said it before, it was only answered after
+      const prior = [...(a.prior || [])], early = (r) => { const k = prior.indexOf(norm(spoken(r.content)).slice(0, 300)); if (k < 0 || Number(r.ts) >= a.at + 30 * 60e3) return false; prior.splice(k, 1); return true; }; // he said it before, it was only answered after: that one copy. The same words again are new
       const said = (rows || []).filter((r) => !early(r)).map((r) => spoken(r.content)).filter(Boolean), have = new Set(said.map(norm));
       for (const x of require('./newestWord').recent(a.at)) { const t = spoken(x); if (t && !have.has(norm(t))) said.push(t); } // being answered this second, so not in the thread yet
       const later = said.filter((t) => norm(t) !== norm(a.said) && /[a-z]/i.test(t));
