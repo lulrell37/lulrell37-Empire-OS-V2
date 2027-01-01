@@ -99,7 +99,7 @@ class HandsService : AccessibilityService() {
     if (!b.isEmpty) out["pill"] = listOf(pct(b.left, s.w), pct(b.top, s.h), pct(b.right, s.w), pct(b.bottom, s.h))
     // a screen with next to nothing in its list (a permission box hides itself, a game is one big picture) is worked from the picture alone: a
     // ruler drawn on it is what lets him aim (without it he was 5% off, past the button)
-    val ruler = s.items.count { it.label.isNotEmpty() } < 4
+    val ruler = s.items.none { it.label.isNotEmpty() && it.role != "text" && it.role != "picture" }
     if (picture && !lock) picture(ruler)?.let { out["image"] = it; if (ruler) out["ruler"] = true }
     beat()
     return out

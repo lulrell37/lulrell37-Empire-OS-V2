@@ -29,6 +29,18 @@ export function handsWhy(e){
   return m.slice(0,160)||'no reason given';
 }
 
+// What a press changed, in words, for the next step: "Turn on now" gone and "Turn off now" in its place says it worked (the quick model
+// pressed it straight back off, twice, when it only saw the new screen). '' = a different app or too much changed to say.
+export function changed(a,b){
+  if(!a||!b||a.pkg!==b.pkg)return'';
+  const words=s=>new Map(s.items.filter(i=>i.label||i.value).map(i=>{const t=`${i.label||''}${i.value?` holding "${i.value}"`:''}${(i.state||[]).filter(x=>x!=='typing here').map(x=>` (${x})`).join('')}`.slice(0,90);return[t,1];}));
+  const A=words(a),B=words(b),fresh=[...B.keys()].filter(k=>!A.has(k)),gone=[...A.keys()].filter(k=>!B.has(k));
+  if(!fresh.length&&!gone.length)return' -> nothing on the screen changed';
+  if(fresh.length>6||gone.length>6)return'';
+  return` -> ${[gone.length&&`gone: ${gone.slice(0,4).map(x=>`"${x}"`).join(', ')}`,fresh.length&&`now there: ${fresh.slice(0,4).map(x=>`"${x}"`).join(', ')}`].filter(Boolean).join('; ')}`;
+}
+export const bare=x=>String(x).split(' -> ')[0];
+
 export function createHands({phone,think,judge,tell,note,noisy=async()=>false,onState=()=>{}}){
   let run=0,token=0,job=null,pending=null,last=null,apps=null,beat=null,on=true,dead=false,inFront=true,stoppedAt=0;
   const live=my=>my===run&&!!run&&!dead;
@@ -55,13 +67,15 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
       beat=setInterval(()=>{try{phone.beat();}catch{}},4000);
       if(!apps)apps=await phone.apps().catch(()=>null);
       let plan='',planned=-1;
-      const t0=Date.now();let fails=0,granted='',rethink=0,idle=0,redos=0,asked='';
+      const t0=Date.now();let fails=0,granted='',rethink=0,idle=0,redos=0,asked='',before=null;
       for(let n=0;live(my);n++){
         if(n>=MAX_STEPS||Date.now()-t0-idle>MAX_MS)return finish(my,`${S}You have been at it for a long while and it still isn't done. Tell him so, with how far you got: ${job.did.slice(-3).join('; ')}. Ask if you should keep going.${gone()}`);
         let scr=await phone.look(token,true,job.did.length||n?SETTLE_MS:0);
         for(let w=0;w<2&&live(my)&&!scr.locked&&!scr.items.length;w++){await new Promise(res=>setTimeout(res,500));if(live(my))scr=await phone.look(token,true,900);} // still coming up; a permission box stays empty and is worked from its picture
         if(!live(my))return;
         if(scr.locked)return finish(my,`${S}His phone is locked, so you can't do anything on it. Ask him to unlock it and say go.`);
+        if(before&&job.did.length===before.n){const d=changed(before.s,scr);if(d)job.did[before.n-1]+=d;}
+        before=null;
         const{image,...screen}=scr,heardAt=job.said.length,words=job.words,ver=job.ver;
         if(planned!==ver){ // thought out properly once, while the first app is opening
           planned=ver;plan='';
@@ -96,6 +110,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           if(v==='change'){job.did.push(`asked him "${r.ask}" and he wants it changed`);show('work','Changing it');continue;}
           job.did.push(`asked him "${r.ask}": he said yes`);show('work','On it');granted=r.action.say;asked=`"${r.ask}"`;acts=[r.action];
         }
+        const mark=job.did.length;
         for(const a of acts){
           if(!live(my))return;
           try{
@@ -105,9 +120,10 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           }
           catch(e){if(!live(my))return;job.did.push(`${a.say}: it did NOT work (${handsWhy(e)})`);break;}
         }
+        if(job.did.length>mark&&!/did NOT work/.test(job.did[job.did.length-1]))before={s:screen,n:job.did.length};
         if(r.then&&live(my)){if(/did NOT work/.test(job.did.slice(-1)[0]))continue;return finish(my,`${S}Done. Tell him now, in a few words of your own: ${r.then}`);}
         const d=job.did,end=d.slice(-SAME);
-        if(end.length===SAME&&end.every(x=>x===end[0])&&!/^scrolled|^did wait/.test(end[0]))return finish(my,`${S}You kept trying the same thing and it changed nothing: ${end[0]}. Tell him you're stuck there.${gone()}`);
+        if(end.length===SAME&&end.every(x=>bare(x)===bare(end[0]))&&!/^scrolled|^did wait|"[^"]{1,2}"/.test(end[0]))return finish(my,`${S}You kept trying the same thing and it changed nothing: ${bare(end[0])}. Tell him you're stuck there.${gone()}`);
       }
     }catch(e){if(live(my))finish(my,`${S}You had to let go of the phone: ${handsWhy(e)}. Tell him plainly; whatever you were doing is not finished.${gone()}`);}
   }

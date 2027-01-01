@@ -46,6 +46,18 @@ object ScreenReader {
     return sb.toString().take(MAX_TEXT)
   }
 
+  // A switch or a picture with no words of its own is named after the row it sits in ("beside: Do Not Disturb").
+  private fun beside(n: AccessibilityNodeInfo): String {
+    var p = n.parent; var d = 0
+    while (p != null && d < 3) {
+      val sb = StringBuilder(own(p)); inside(p, sb, 0)
+      if (sb.isEmpty()) for (i in 0 until p.childCount) { val c = p.getChild(i) ?: continue; if (c != n && c.isVisibleToUser) { val t = label(c); if (t.isNotEmpty()) { sb.append(t); break } } }
+      if (sb.isNotEmpty()) return "beside: " + sb.toString().take(120)
+      p = p.parent; d++
+    }
+    return ""
+  }
+
   private fun role(n: AccessibilityNodeInfo): String {
     val c = n.className?.toString().orEmpty()
     return when {
@@ -71,7 +83,7 @@ object ScreenReader {
     if (!n.isEnabled) st.add("greyed out")
     val hint = if (Build.VERSION.SDK_INT >= 26) clean(n.hintText) else ""
     val value = if (n.isEditable && !n.isPassword && !(Build.VERSION.SDK_INT >= 26 && n.isShowingHintText)) clean(n.text).take(1500) else ""
-    val lab = if (n.isEditable) (clean(n.contentDescription).ifEmpty { hint }).take(MAX_TEXT) else label(n)
+    val lab = (if (n.isEditable) (clean(n.contentDescription).ifEmpty { hint }).take(MAX_TEXT) else label(n)).ifEmpty { if (acts(n)) beside(n) else "" }
     return Item(n, role(n), lab, box, st, value, n.isPassword, clean(n.viewIdResourceName).substringAfterLast('/'))
   }
 
