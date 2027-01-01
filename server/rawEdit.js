@@ -398,6 +398,8 @@ function penAndNotes(t) {
   const said = [], hide = [], put = (q) => `\u0001${hide.push(q) - 1}\u0001`, back = (x) => x.replace(/\u0001(\d+)\u0001/g, (_, n) => hide[n]);
   let bare = t.replace(/["“”][^"“”]*["“”]/g, put).replace(SINGLE, (_, a, q) => a + put(q)).replace(UNTIL_NO, (_, n) => { said.push(back(n).trim()); return ''; }).replace(NO_THIS, (_, n) => { said.push(n); return ''; });
   bare = thirdIsPlace(bare.replace(LABEL_BEFORE, '$1').replace(LABEL_AFTER, '$1'));
+  // "big gold for the hook at 1s", said in one breath with the words: the writing is the hook, and all of it is the pen's.
+  bare = bare.replace(/^((?:\s*write:)?\s*\u0001\d+\u0001[^,;]*?)\s+(for\s+(?:the|his|my|a)\s+(?:hook|title))\b(?!\s+(?:cards?|text|font)\b)/i, (_, a, x) => { said.push(x); return a; });
   const theirs = (x) => { const y = x.trim(); if (!y || !isTheirs(y)) return x; said.push(back(y)); return ' '; };
   bare = bare.replace(/(?<=[,;]\s*|\.\s+|[,;][^,;\u0001]*\s(?:and|with|but|then)\s+)(?!(?:and|with|but|then)\s)[^,;\s\u0001](?:(?!\s(?:and|but|then)\s|\.\s)[^,;\u0001])*/gi, (x) => (!new RegExp(`^(?:(?:an?|the|put|add|use)\\s+)*(?:${ADJ}\\s+)*${LOOKS}\\b`, 'i').test(x) ? x : theirs(x))) // "white text with a black outline for the captions"
     .replace(/(?<=[,;]\s*|\.\s+|[,;][^,;\u0001]*\s(?:and|with|but|then)\s+)(?!(?:and|with|but|then)\s)[^,;\s\u0001](?:(?!\s(?:and|with|but|then)\s|\.\s)[^,;\u0001])*/gi, theirs);
@@ -475,7 +477,7 @@ function readFx(notes, count) {
     const bare = t.replace(/["“”][^"“”]*["“”]/g, '""').replace(SINGLE, (_, a) => `${a}""`);
     // "join them as is", "join and leave the rest alone": the join, and what is said after it.
     const more = count > 1 && /^(?:join|stitch|composite|combine|merge|one|as one)\b/i.test(t) && (new RegExp(`^([^|,;:=]*?)\\s+(?:(?:and|but|then)\\s+)?(${AS_LEAD}[^]*)$`, 'i').exec(t) || /^([^|,;:=]*?)\s+(?:(?:and|but|then|with)\s+|(?=without\b))([^]*)$/i.exec(t));
-    if (more && (plainJoin(more[1]) || JOIN_SAID.test(more[1])) && (isAsIs(more[2]) || isAsIsMuted(more[2]) || new RegExp(`^(?:${ALONE.source})`, 'i').test(more[2]) || BARE_NO.test(more[2]) || ABOUT_SOUND.test(unquoted(more[2]).split(/[,;.]|\band\b/)[0]))) { t = more[1]; if (isAsIs(more[2])) o.asIs = true; else if (isAsIsMuted(more[2])) { o.asIs = true; rest.push('no sound'); } else rest.push(more[2]); }
+    if (more && (plainJoin(more[1]) || JOIN_SAID.test(more[1])) && (isAsIs(more[2]) || isAsIsMuted(more[2]) || new RegExp(`^(?:${ALONE.source})`, 'i').test(more[2]) || (!framed(more[1].replace(/^\S+\s+/, ''), count) && (BARE_NO.test(more[2]) || ABOUT_SOUND.test(unquoted(more[2]).split(/[,;.]|\band\b/)[0]))))) { t = more[1]; if (isAsIs(more[2])) o.asIs = true; else if (isAsIsMuted(more[2])) { o.asIs = true; rest.push('no sound'); } else rest.push(more[2]); }
     const said = count > 1 && /^([^,;:=|]*?)(?:\s*[,;]\s*|\s+(?=as[- ]is\b))([^]+)$/i.exec(t); // "join them into one shot, leave the rest alone", "join them as is, sound from 2"
     if (said && (JOIN_SAID.test(said[1]) || (/^as/i.test(said[2]) && plainJoin(said[1])))) {
       const nums = (said[1].match(/\d+/g) || []).map(Number); howMany(said[1], count);
@@ -562,11 +564,14 @@ function readFx(notes, count) {
   if (loud || quiet) throw new Error(`"${(loud || quiet).trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or leave it out`);
   // "as is, but …": half of it followed would be a wrong video, so it comes back.
   const but = o.asIs ? '' : rest.find((x) => { const m = x.trim().match(AS_START); return m && /^\s*(?:[,.;:(–—]|-|(?:but|except|and|with|without|no)\b)/i.test(m[1]); });
-  if (but && /\b(?:sound|audio|volume|mute[ds]?|silent|silence)\b/i.test(unquoted(but)) && !new RegExp(`${ON_TEXT}|\\bcuts?\\b`, 'i').test(but)) throw new Error(`"${but.trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or just | as is`);
+  if (but && /\b(?:sound|audio|volume|mute[ds]?|silent|silence)\b/i.test(unquoted(but)) && !new RegExp(`${ON_TEXT}|\\bcuts?\\b`, 'i').test(soundSaid(but))) throw new Error(`"${but.trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or just | as is`);
   if (but) throw new Error(`"${but.trim().slice(0, 80)}": "as is" means no cuts, captions, hook or music at all; write just | as is, or leave it out and say what to change`);
   if (!o.asIs && o.join && o.join.cut && bareOff([...rest, ...beside].join('|')).includes('cuts')) throw new Error('"cut" and "no cuts" pull against each other: leave one out');
   o.told = rest.join('|'); o.beside = beside; // for the receipt
-  o.rest = [...rest, ...beside].join('|').trim();
+  // The style stays first, where the editor looks for it ("join, cut, no music | style: tate").
+  const named = new RegExp(`^\\s*(?:style\\s*[:=]\\s*[a-z]|(?:${KNOWN_PROFILES.join('|')})\\s+style\\b)`, 'i'), all = [...rest, ...beside], first = all.findIndex((x) => named.test(x));
+  if (first > 0) all.unshift(...all.splice(first, 1));
+  o.rest = all.join('|').trim();
   return o;
 }
 // One line of what was understood, for the receipt.

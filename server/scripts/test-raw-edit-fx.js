@@ -405,6 +405,12 @@ for (const [s, who] of [["take 2 has wind noise so just use take 1's sound", 0],
 // "from 2 at 3s" names no part of the picture: sent back with one that does, wherever it is said; what the reason teaches works as written.
 for (const s of ['join: from 2 at 3s', 'join | from 2 at 3s', 'join | take 2 at 5s']) assert.throws(() => fx(s), /bottom from 2 at 3s/, s);
 assert.deepStrictEqual(fx('join: bottom from 2 at 3s').join.parts.map((p) => [p.area, p.take, p.at]), [['bottom', 1, 3]]);
+// The last review: a style named beside a join still counts, "for the hook" in one breath leaves the pen its own, a box "from the second one and mute" is both.
+for (const s of ['join, cut, no music | style: tate', 'join, style: tate, no captions', 'join, no captions, tate style', 'join: top from 1, bottom from 2, no captions | style: tate']) assert.ok(/^\s*(?:style: tate|tate style)/.test(fx(s).rest), `${s} -> ${fx(s).rest}`);
+assert.ok(!/^same style/.test(fx('join, no captions, same style as before').rest), 'only a style he has');
+for (const [s, at, c, size] of [['big gold for the hook at 1s', 1, 240, 1.35], ['for the hook in gold at 1s', 1, 240, 1], ['at 1s for the hook in big white letters', 1, 250, 1.35], ['from 0 to 3s for the hook in gold', 0, 240, 1], ['big and gold for the hook', null, 240, 1.35], ['at 2s, gold for the hook', 2, null, 1]]) { const w = fx(`write: "Stop" ${s}`, 1).writes[0]; assert.deepStrictEqual([w.at, w.color ? w.color[0] : null, w.size], [at, c, size], s); }
+for (const s of ['join, box 55 5 40 40 from the second one and mute', 'join: box 55 5 40 40 from the second one and no sound', 'join box 5 5 40 40 from 2 and no sound and keep it dark']) assert.deepStrictEqual([fx(s).join.parts.length, fx(s).join.sound], [1, 'none'], s);
+assert.throws(() => fx("write: \"L\" at 3s | as is, there's wind in the audio so cut the sound", 1), /as is, no sound/);
 // Whose place, colour and time it is, checked against orders put together from pieces with a known meaning: the writing keeps every one that is its
 // own, takes none that is something else's, and what is said of the other thing is always named. What nobody could say for sure comes back.
 {
