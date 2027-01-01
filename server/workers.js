@@ -2317,7 +2317,7 @@ const aheadLock = new Map(); // id -> the settling that is going on right now: n
 async function setAhead(id, a) {
   await load();
   const w = list[String(id)]; if (!w) return false;
-  if (a) w.spoke = [...(w.spoke || []), { t: a.said, at: a.at, ...(a.fresh ? { fresh: true } : {}) }].slice(-10); // used on this job, for good: never read as an order about another one
+  if (a) w.spoke = [...(w.spoke || []), { t: a.said, at: a.at, ...(a.fresh ? { fresh: true } : {}), ...(a.order ? { order: a.order } : {}) }].slice(-10); // used on this job, for good: never read as an order about another one
   if (w.ahead && AHEAD_BUSY.includes(w.ahead.state)) aheadSet(w, a ? { ...a, recall: false } : { recall: true });
   else update(w, { ahead: a ? { ...a, state: 'waiting' } : null });
   await saving; return true;

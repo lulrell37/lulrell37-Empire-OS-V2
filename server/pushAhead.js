@@ -102,7 +102,7 @@ const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${s
   !saved.length && ['unclear', 'general'].includes(r.which) && "You want something pushed when it's done, but I can't tell which job you mean, so nothing is saved. Say it once more with the job's name."].filter(Boolean).join('\n');
 // He typed it in the app (or said it on a live call): that reply is written on the phone, so the server reads his words here and answers him itself.
 async function typed(text, persona) {
-  const out = await turn(text, persona, { again: true });
+  const out = await turn(text, persona, { again: true, saidAt: D().now() });
   const say = out && (out.him || (out.failed && "I couldn't read whether you want a job pushed when it's done, so nothing is saved. Say it once more.") || (out.text === LONG && "If you want a job pushed by itself when it's done, say that once more in a short message with its name. In a message that long it isn't saved."));
   if (say) await D().W.tellOwner(say, persona);
 }
@@ -112,7 +112,7 @@ const seen = new Map(); // his words -> { at, out }: the push tag in the same tu
 const remember = (text, out) => { seen.set(norm(text), { at: D().now(), out }); if (seen.size > 60) seen.delete(seen.keys().next().value); return out; };
 
 // null = nothing of the kind. Else { only, text, note, saved, failed }: only = the message is about later, so nothing is pushed now for it.
-async function turn(asked, persona, { force = false, convo = '', save = true, again = false } = {}) {
+async function turn(asked, persona, { force = false, convo = '', save = true, again = false, saidAt = 0 } = {}) {
   if (!enabled() || !WHO.has(persona)) return null;
   if (/^\s*\[The server restarted/.test(String(asked || ''))) return null; // re-sent after a restart: it was read when he said it, and he may have taken it back since
   const text = mine(asked), W = D().W, key = norm(text || spoken(asked)), same = seen.get(key);
@@ -120,16 +120,22 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
   seen.delete(key); newest = key;
   if (text && asks(text)) return null; // a question starts nothing (his rule, 2026-12-19)
   if (!text) { const l = long(asked); return l && (await openJobs().catch(() => [])).length ? remember(spoken(asked), l) : null; }
-  const at = require('./newestWord').heardAt(text) || D().now(); // when he said it, not when they got to it
+  let at = saidAt || require('./newestWord').heardAt(text); // when he said it, not when they got to it
   try {
     const jobs = await openJobs();
     if (!jobs.length) return null;
+    if (!at) { // not heard just now: an old message being gone over again (work she carried on). Already acted on = left alone, he may have taken it back since
+      const row = await D().query("SELECT content, ts FROM tg_messages WHERE persona = $1 AND ts > $2 ORDER BY ts DESC, id DESC LIMIT 60", [persona, D().now() - 6 * 3600e3]).then(({ rows }) => (rows || []).find((x) => x.role !== 'assistant' && norm(mine(x.content)) === norm(text))).catch(() => null);
+      if (row && spent(text, Number(row.ts), await W.list())) return null;
+      at = row ? Number(row.ts) : D().now();
+    }
     const before = await talk(persona, text).catch((e) => { console.error(`push ahead failed: reading the conversation: ${e.message}`); return []; });
     const last = [...before].reverse().find((m) => m.role === 'assistant');
     if (!force && !worth(text, last && last.text, jobs.some(live))) return null;
     const q = W.quotedReply ? W.quotedReply(asked) : null;
     const user = `THE JOBS:\n${jobs.slice(-50).map((w) => jobLine(w, at)).join('\n')}\n\nTHE CONVERSATION, oldest first:\n${before.map((m) => `${m.role === 'user' ? 'MR. BURRUS' : 'ASSISTANT'}: ${ends(m.text)}`).join('\n') || convo || '(none)'}${q ? `\n\nHE USED REPLY ON THIS MESSAGE, so "it" is about that:\n${q.body.slice(0, 1500)}` : ''}\n\nHIS NEW MESSAGE:\n"""${text}"""`;
     const r = await twice(async () => parse(await D().ask(SYSTEM, user, 'push when done'), new Set(jobs.map((w) => w.id))));
+    if (/\?\s*$/.test(text) && !/\b(?:don'?t|not|hold (?:off|up|that|it)|stop|cancel|never ?mind|first|instead|before|back)\b/i.test(text)) r.takeBack = []; // "Wait, what is that job again?" is a question: it takes nothing back
     const back = [], saved = [];
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
@@ -169,13 +175,14 @@ Answer with JSON only: {"push":true|false,"message":<the number of the message t
 // in `used`; what was kept on a job (also one that is live, stopped or taken back since) is on the job itself (`w.spoke`), so a restart forgets nothing.
 const used = new Map(); // his words -> when
 const spend = (text, at) => { used.set(norm(text), at); if (used.size > 200) used.delete(used.keys().next().value); };
-function spent(t, ts, all) {
+// order: a word kept on a NEW job counts for the others ordered in that same message ("build a resort and a court, push both when they're done").
+function spent(t, ts, all, order = false) {
   const near = (at) => !ts || (ts >= at - 60e3 && ts <= at + 30 * 60e3), n = norm(t); // the thread has it a little later than he said it; the same words said again hours later are new
-  return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => !y.fresh && norm(y.t) === n && near(y.at)));
+  return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => !y.fresh && !(y.order && (order || D().now() - y.order < 3 * 60e3)) && norm(y.t) === n && near(y.at)));
 }
 async function forNew(w, said) {
   if (!enabled() || !w || w.kind !== 'code' || w.purpose) return null;
-  let msgs = String(said || '').split('\n---\n').map((t) => ({ t: t.trim(), ts: 0 })).filter((x) => x.t);
+  let msgs = String(said || '').split('\n---\n').map((t) => ({ t: t.trim(), ts: 0 })).filter((x) => x.t); const ordered = msgs.length ? norm(msgs[msgs.length - 1].t) : '';
   try {
     // Started on a short "yes, go" or a tap on the card: what he said before it, to either of them, is part of the order.
     if (msgs.length !== 1 || msgs[0].t.split(/\s+/).length <= 12) {
@@ -187,7 +194,7 @@ async function forNew(w, said) {
     const NW = require('./newestWord'), order = msgs.length ? NW.heardAt(mine(msgs[msgs.length - 1].t) || msgs[msgs.length - 1].t) : 0;
     if (order) for (const x of NW.recent(order)) { const t = spoken(x); if (t && !msgs.some((y) => norm(y.t) === norm(t))) msgs.push({ t, ts: NW.heardAt(t) }); } // "and push it when it's done", said right after the order while it was being read
     const open = await openJobs(), all = { ...(await D().W.list()), ...Object.fromEntries(open.filter((x) => x.n && x.ahead).map((x) => [x.id, { spoke: [{ t: x.ahead.said, at: x.ahead.at, fresh: x.ahead.fresh }] }])) };
-    msgs = msgs.filter((x) => x.them || !spent(x.t, x.ts || NW.heardAt(mine(x.t)), all));
+    msgs = msgs.filter((x) => x.them || !spent(x.t, x.ts || NW.heardAt(mine(x.t)), all, norm(x.t) === ordered));
     if (!msgs.some((x) => !x.them && MAYBE.test(x.t))) return null;
     const others = open.filter((x) => x.id !== w.id), cutTo = (t) => (t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t);
     const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first (numbered), with what they answered in between:\n${msgs.map((x, i) => (x.them ? `   (they: ${short(x.t, 200)})` : `${i + 1}. """${cutTo(x.t)}"""`)).join('\n')}`;
@@ -198,7 +205,7 @@ async function forNew(w, said) {
     // When he said it, for real: a take-back since then has to be seen. An order he gave long ago and can't be placed saves nothing.
     const at = require('./newestWord').heardAt(mine(t)) || await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 1000", [D().now() - MAX_AGE_MS]).then(({ rows }) => { const r = (rows || []).find((x) => norm(mine(x.content)) === norm(mine(t))); return r ? Number(r.ts) : 0; });
     if (!at) return { lost: true, text: ' His order says to push it when it is done, but it could not be seen when he said that, so it did NOT save: ask him in one short line whether it should go out by itself when it is done.' };
-    await D().W.setAhead(w.id, { at, said: mine(t), to: w.askedBy || 'jarvis' });
+    await D().W.setAhead(w.id, { at, said: mine(t), to: w.askedBy || 'jarvis', order: D().now() });
     return { saved: true, text: ` His order says to push it when it is done, and that is ✓ SAVED on this job only: when it is finished and has passed its checks it goes out by itself and he is told. Say so, and don't ask him to say push for it.` };
   } catch (e) { console.error(`push ahead failed: "${w.title}": ${e.message}`); return { lost: true, text: ' If his order said to push it when it is done, that did NOT save (the check did not answer): ask him in one short line.' }; }
 }

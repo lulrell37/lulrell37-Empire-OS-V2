@@ -208,6 +208,8 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: () => new Error('limit') } });
   await say('push A when it is done'); rows.push({ persona: 'jarvis', role: 'user', content: 'ok cool', ts: AT + 90e3 });
   finish(W._list()[10]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /it couldn't be checked whether you changed your mind since/);
+  // a question never takes it back, whatever the model says; asking them to hold off does
+  for (const [q, gone] of [['Wait, what is that job again?', false], ['Hold on, which one is that?', false], ['Can you hold off on pushing that?', true], ['Can you not push that one?', true]]) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); model[PA.SYSTEM] = () => '{"which":"none","when_done":[],"now":false,"take_back":["10"]}'; await PA.turn(q, 'jarvis', { force: true }); assert.strictEqual(!W._list()[10].ahead, gone, q); }
   ok('taken back');
   // he calls it back while it is being checked, then says push after all: that word counts
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); await until(() => checks()[0].status === 'running');
@@ -409,7 +411,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   const BOTH = "Push the map fix when it's done, and build a snow resort by the mountains with two ski lifts and push that when it's done too";
   await setup([job('10', 'Map fix')], { answers: { [PA.SYSTEM]: () => '{"which":"named","when_done":["10"],"new":true,"now":false,"take_back":[]}', [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); NW.hear(BOTH, 'jarvis');
   out = await PA.turn(BOTH, 'jarvis'); assert.match(out.note, /SAVED on "Map fix"/); assert.match(out.note, /new work he is ordering/); W._list()[20] = job('20', 'Snow resort', { status: 'queued' });
-  assert.match((await PA.forNew(W._list()[20], BOTH)).text, /SAVED/); W._list()[21] = job('21', 'Third', { status: 'queued' }); assert.strictEqual(await PA.forNew(W._list()[21], BOTH), null, 'and then it is used');
+  assert.match((await PA.forNew(W._list()[20], BOTH)).text, /SAVED/); W._list()[21] = job('21', 'Third', { status: 'queued' }); assert.match((await PA.forNew(W._list()[21], BOTH)).text, /SAVED/, 'two new jobs ordered in one message: both'); // what it says about each is the model's to read
+  W._list()[20].spoke[0].order = W._list()[21].spoke[0].order = Date.now() - 20 * 60e3; W._list()[22] = job('22', 'Later one', { status: 'queued' }); rows = [{ persona: 'jarvis', role: 'user', content: BOTH, ts: Date.now() - 5e3 }]; assert.strictEqual(await PA.forNew(W._list()[22], 'yes, go'), null, 'a later order never picks it up');
+  // an old message gone over again after he took it back: left alone
+  await setup([job('10', 'Map fix')], { answers: { [PA.SYSTEM]: named('10') } }); await say('When the map job is done push it', 'ara', NOW - 20 * 60e3); await W.setAhead('10', null); assert.strictEqual(await PA.turn('When the map job is done push it', 'ara'), null); assert.ok(!W._list()[10].ahead);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8'), /!resumes && !savedAsk;/);
   await setup([], { answers: { [PA.SYSTEM_NEW]: (u) => { const m = /(\d+)\. """And push it when/.exec(u); return JSON.stringify({ push: !!m, message: m ? Number(m[1]) : 0 }); } } });
   const LO = 'Build me a snow resort by the mountains with two ski lifts, a lodge and real snow on everything'; NW.hear(LO, 'jarvis'); await still(); NW.hear("And push it when it's done", 'jarvis'); W._list()[20] = job('20', 'Snow resort', { status: 'queued' });
   assert.match((await PA.forNew(W._list()[20], LO)).text, /SAVED/); assert.strictEqual(W._list()[20].ahead.said, "And push it when it's done"); ok('both in one message, and right after the order');

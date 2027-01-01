@@ -2183,7 +2183,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
   // What his words do to the jobs, read in code while the rest loads: "when that one finishes, push it" (pushAhead.js), and a waiting job he keeps
   // pushing on goes first (pressing.js). A re-sent, bot-sent or replayed turn never does either again.
-  const jobTalk = ['jarvis', 'ara'].includes(personaId) && !wasGiven && !replay && !queue && !resumes;
+  const jobTalk = ['jarvis', 'ara'].includes(personaId) && !wasGiven && !replay && !queue && !resumes && !savedAsk; // savedAsk: an older message of his gone over again
   const earlySoon = jobTalk ? require('./pushAhead').turn(userText, personaId).catch((e) => { console.error(`push ahead failed: ${e.message}`); return null; }) : null;
   const firstSoon = jobTalk ? require('./pressing').turn(userText, personaId).catch((e) => { console.error(`pressing failed: ${e.message}`); return ''; }) : null;
   if (!wasGiven && !group) userText = await require('./autos').expand(ROSTER[personaId] ? personaId : 'ara', userText); // a phrase he taught this persona
