@@ -109,6 +109,16 @@ t._setDeps({
   await assert.rejects(t.react('55', 'x', '👍'), /no such message/);
   assert.deepStrictEqual(await t.read('55'), { ok: true });
 
+  // Telegram ends the sign-in while we are connected: the sign-in page, never the raw error; a bad network changes nothing.
+  const P = t._client().constructor.prototype, was = P.getDialogs, kept = db.session;
+  P.getDialogs = async () => { throw new Error('Not connected: network'); };
+  assert.strictEqual((await t.check()).status, 'connected'); await assert.rejects(t.dialogs(), /network/); assert.strictEqual(db.session, kept);
+  P.getDialogs = async () => { throw Object.assign(new Error('401: AUTH_KEY_UNREGISTERED (caused by messages.GetDialogs)'), { errorMessage: 'AUTH_KEY_UNREGISTERED' }); };
+  await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(t.status().status, 'needs_login'); assert.strictEqual(db.session, null); assert.strictEqual(told.filter((x) => /Sign in again/.test(x)).length, 1);
+  await assert.rejects(t.dialogs(), /not signed in/);
+  t._reset(); db.session = kept; assert.strictEqual((await t.connect()).status, 'connected'); assert.strictEqual((await t.check()).status, 'needs_login', 'opening Telegram finds it out by itself');
+  P.getDialogs = was; told.length = 0; db.session = kept;
+
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.
   t._reset();
   authorized = false;
