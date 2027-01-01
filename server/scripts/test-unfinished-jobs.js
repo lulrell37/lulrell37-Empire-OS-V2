@@ -80,6 +80,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   assert.deepStrictEqual(st('DONE\nAll good.\nRounds run: 2; the final round found nothing new.'), ['done', false, false]);
   assert.deepStrictEqual(st('CONTINUE\nThe door is not built yet.'), ['unfinished', true, false], 'out of runs and still not through is not finished');
   assert.deepStrictEqual(st('FAILED\nx'), ['failed', false, false]);
+  for (const p of ['rebase', 'integration']) { const c = (r) => W.codeStatus({ status: 'done', result: r }, p).status; assert.strictEqual(c('DONE\nRounds run: 4; the last one found three small things, now fixed.'), 'done', 'his push is never stopped by that'); assert.strictEqual(c('PARTLY DONE\nx'), 'unfinished'); }
   for (const s of ['needs_you', 'stopped', 'failed']) assert.deepStrictEqual(st('PARTLY DONE', s), [s, false, false], 'only a run that says it ended is read');
 
   // ── the check itself, on an unfinished job ──
@@ -175,6 +176,9 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   delete settings.switch_redo_his_orders; script = ['DONE\nok']; checks = [{ g: 'A+' }]; W._setDeps(deps({ lead: L0 })); await W.list(); { const t = await say(); assert.match(t, /"Older half job"/); assert.ok(!/Older one on him/.test(t)); } await sleep(60);
   // one that failed while the hold was on goes back too
   delete settings.switch_redo_his_orders; w = await go({ title: 'Chimney cap photo', task: 'build the chimney cap photo page' }, ['FAILED\nthe login page test breaks', 'DONE\nok'], [{ g: 'A+' }], { lead: L0 }); assert.ok(await until(() => told.length)); await sleep(30); assert.strictEqual(w.status, 'failed'); told.length = 0; assert.match(await say(), /Sent back to be fixed now: [^.]*"Chimney cap photo"/); assert.ok(await until(() => told.length)); assert.match(told[0].t, /^✅/);
+  // and one the hold stopped while it waited to run again (a usage limit, or the gap after a failure)
+  delete settings.switch_redo_his_orders; delete settings.switch_auto_builds; w = await go({ title: 'Gutter guard photo', task: 'build the gutter guard photo page' }, ["FAILED\nYou've hit your weekly limit · resets in 3 hours", 'DONE\nok'], [{ g: 'A+' }], { lead: L0 }); assert.ok(await until(() => w.status === 'queued' && w.rerunKind === 'limit')); await S.set(['auto_builds'], false); w.rerunAt = Date.now() - 1; await W.setPrio({}); assert.ok(await until(() => told.length)); await sleep(30); assert.strictEqual(w.status, 'failed'); told.length = 0;
+  assert.match(await say(), /Sent back to be fixed now: [^.]*"Gutter guard photo"/); assert.ok(await until(() => told.length)); assert.match(told[0].t, /^✅/);
   // one whose job is already gone from the job list is named, not called "nothing waiting"
   { const st = await L0.read(); st.items.push({ n: ++st.seq, pos: 99, project: '', kind: 'code', title: 'Two days old', task: '', status: 'stuck', note: 'NOT ready.', jobs: ['5555'], addedAt: 1 }); settings[L0.KEY] = JSON.stringify(st); assert.match(await say(), /too old to go back by themselves: [^.]*"Two days old"/); }
   // he dropped it from his list, or started it again since: left alone

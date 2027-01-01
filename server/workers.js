@@ -446,7 +446,7 @@ async function launch(w) {
   if (w.holdAsk && out.status === 'stopped' && w.kind === 'research') out = { status: 'held', left: 'all of it: research starts over' };
   if (out.status === 'held') { await nowHeld(w, out); pump(); return; }
   if (w.holdAsk) update(w, { holdAsk: null, holdAuto: null }); // it finished (or he stopped it) before it could be put on hold
-  if (w.kind === 'code') out = codeStatus(out);
+  if (w.kind === 'code') out = codeStatus(out, w.purpose);
   // One that says itself it isn't finished goes through the same check as finished work (report → checkedBack / gradedBack); only where
   // there is no check for it (a usage limit, his stop, jobs with their own rounds or report) is it run again or handed over right here.
   const look = out.status === 'unfinished' && !ctrl.signal.aborted && canLook(w, out);
@@ -481,7 +481,7 @@ async function rerunSwitchedOff(w) {
     report(w);
     return true;
   }
-  update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
+  update(w, { rerunAt: null, heldBack: !w.purpose, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
   return true;
 }
@@ -572,14 +572,15 @@ function contradictory(text) {
   const line = String(text || '').trim().split('\n')[0];
   return /^DONE\b/i.test(line) && /\b(FAILED|PARTLY DONE)\b/.test(line) || /\b(did not pass|didn'?t pass|not passed)\b/i.test(line);
 }
-function codeStatus(out) {
+function codeStatus(out, purpose = '') {
   if (out.status !== 'done') return out;
   const { verdict } = verdictOf(out.result), text = String(out.result || '').trim();
   if (verdict === 'FAILED') return { ...out, status: 'failed' };
   const unfinished = { ...out, status: 'unfinished', partial: true };
   if (verdict === 'PARTLY DONE' || verdict === 'CONTINUE') return unfinished; // CONTINUE here = it used up its runs and still wasn't through
   // DONE on top while its own list says something isn't, or its last round still found something: a half-done job.
-  if (U.open(text).length) return unfinished;
+  // (A conflict fix or an integration check has rounds of its own and nothing that sends it back: there only its list counts, as before.)
+  if ((require('./workerRerun').NO_RERUN_PURPOSE.has(purpose) ? U.notDone(text) : U.open(text)).length) return unfinished;
   // A first line that says DONE and FAILED / not passed in the same line contradicts itself (2026-12-07): never a clean done.
   if (contradictory(text)) return unfinished;
   // No verdict at all (2026-12-12: a run cut off mid-render ended "still rendering, waiting on it" and was announced as
