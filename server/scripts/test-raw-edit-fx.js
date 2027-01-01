@@ -67,9 +67,47 @@ r = fx('style: tate | write: "Built" at 2s, teal, right after he says "go"', 1);
 r = fx('write: "Built" at 2s, gold, captions at the bottom, hook at the top', 1); assert.deepStrictEqual([r.writes[0].y, r.rest], [null, 'captions at the bottom|hook at the top'], 'where the captions go does not move the writing');
 for (const s of ['as is, no cuts, captions, hook or music', 'as is — no cuts, no captions', 'as is: no cuts, no captions', 'as is (no cuts, no captions)', 'as is, no cuts or captions', 'leave the rest of the footage as is', 'leave the video as is', 'everything else as is', 'the rest as is', 'as-is']) for (const o of ['write: "Hi" at 1s', 'join']) for (const sep of [' | ', ', ']) { r = fx(o + sep + s); assert.ok(r.asIs && !r.rest, `"as is", the way it is really said: ${o}${sep}${s}`); }
 for (const s of ['as is typical, keep it tight', 'leave the pauses as is']) { r = fx(`write: "Hi" at 1s | ${s}`, 1); assert.ok(!r.asIs && r.rest === s, s); }
-for (const s of ['as is, but keep the captions', 'as is, no sound', 'as is, no cuts, captions stay']) assert.throws(() => fx(`write: "Hi" at 1s | ${s}`, 1), /no cuts, captions, hook or music at all/, `never half followed: ${s}`);
+for (const s of ['as is, but keep the captions', 'as is, no sound until he talks', 'as is, no cuts, captions stay']) assert.throws(() => fx(`write: "Hi" at 1s | ${s}`, 1), /no cuts, captions, hook or music at all/, `never half followed: ${s}`);
 for (const s of ['as is, but keep the captions', 'as is, no sound']) assert.strictEqual(fx(s, 1).rest, s, 'in an ordinary edit it is a note, as it always was');
-assert.ok(/notes not used: "no sound"/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no sound', 1))) && !/not used/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no captions, no music', 1))), 'an order "as is" does not cover is said');
+assert.ok(/notes not used: "no sound until he talks"/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no sound until he talks', 1))) && !/not used/.test(E.fxLine(fx('write: "Hi" at 1s | as is | no captions, no music', 1))), 'an order "as is" does not cover is said');
+// A sound order beside "as is" is followed, whichever is said first, in one part or two, with a join or without.
+for (const s of ['as is, no sound', 'no sound, as is', 'as is | no sound', 'mute | as is', 'as is, mute it', 'as is and no audio', 'as is without sound', 'as is, no cuts, no sound', 'leave the rest as is, muted', 'silent, as is', 'as is (no sound)']) {
+  r = fx(`write: "Hi" at 1s | ${s}`, 1); assert.ok(r.asIs && E.bareOff(r.rest).includes('sound') && /; no sound; nothing else changed$/.test(E.fxLine(r)), `one video: ${s}: ${E.fxLine(r)}`);
+  r = fx(`join | ${s}`); assert.ok(r.asIs && r.join.sound === 'none' && !r.rest && /; no sound; nothing else changed$/.test(E.fxLine(r)), `a join: ${s}: ${E.fxLine(r)}`); assert.deepStrictEqual([fx(r.parts.join(' | ')).asIs, fx(r.parts.join(' | ')).join.sound], [true, 'none'], 'the same after a restart');
+}
+for (const s of ['sound from 2, as is', 'as is, sound from 2', 'as is | sound from 2', 'mute take 1, leave the rest as is', 'as is, no captions, sound from 2']) { r = fx(`join | ${s}`); assert.ok(r.asIs && r.join.sound === 1 && !r.rest && !/note/.test(E.fxLine(r)), `${s}: ${E.fxLine(r)}`); }
+for (const s of ['no sound effects', 'no sound for the first 3 seconds', 'at the end, no sound', 'a silent film look', 'mute the background a little', 'no music']) assert.ok(!E.bareOff(s).includes('sound'), `not a silent video: ${s}`);
+for (const s of ['no sound', 'no audio', 'mute', 'mute it', 'muted', 'sound off', 'no captions, no sound', 'no music or sound', 'mute the video']) assert.ok(E.bareOff(s).includes('sound'), s);
+for (const s of ['no cuts', 'no cuts, no captions', 'without cuts', 'no zooms or cuts']) { assert.ok(E.bareOff(s).includes('cuts'), s); assert.throws(() => fx(`join, cut | ${s}`), /against each other/, s); }
+// Said straight on, with no comma: an order is followed and a note reaches the edit whole; nothing is dropped as "not understood".
+for (const s of ['as is', 'and leave the rest as is', 'and keep everything else as is', 'as is no captions', 'big and leave it as is']) { r = fx(`write: "Built" at 1s ${s}`, 1); assert.deepStrictEqual([r.asIs, r.writes[0].ignored, r.writes[0].at], [true, [], 1], s); assert.ok(fx(r.parts.join(' | '), 1).asIs); }
+for (const s of ['leave the rest alone', "don't touch anything else", 'keep everything else the same', 'nothing on the screen but the handwriting', 'leave it as it is']) for (const [base, n] of [['write: "Built" at 1s', 1], ['write: "Built" at 1s, big', 1], ['join', 2], ['join | write: "Built" at 1s', 2]]) for (const tie of [' and ', ', ', ' | ', ...(n === 1 ? [' '] : [])]) { if (/^join/.test(base) && !/write/.test(base) && tie === ' and ' && /^nothing/.test(s)) continue; r = fx(base + tie + s, n); assert.deepStrictEqual([r.rest, r.asIs, !!r.join, r.writes.flatMap((w) => w.ignored)], [s, false, n === 2, []], base + tie + s); }
+r = fx('write: "Built" at 1s as is, but keep the captions', 1); assert.deepStrictEqual([r.asIs, r.rest], [false, 'as is|keep the captions'], 'half of it is never followed by code: it is read by meaning'); assert.deepStrictEqual(E.leftOff(r.rest).includes('captions') || E.leftOff(r.rest).length, 5);
+for (const s of ['join as is', 'join them as is', 'join and leave the rest as is', 'join side by side as is', 'join them into one shot as is', 'join them and keep it as is, no sound']) { r = fx(s); assert.ok(r.join && r.asIs, s); assert.ok(fx(s, 1).rest === s && !fx(s, 1).join, `one link: a note: ${s}`); }
+for (const s of ['join and subscribe at the end', 'join us and leave the comments on', 'merge the hook and the title', 'one shot and he leaves']) { r = fx(s); assert.ok(!r.join && r.rest === s, `only a note: ${s}`); }
+r = fx('join | cut the pauses, leave the rest as is'); assert.deepStrictEqual([r.join.cut, r.asIs, E.bareOff(r.rest)], [true, false, ['captions', 'hook', 'zooms', 'titles', 'music']], 'the pauses go, the rest is left'); assert.ok(fx(r.parts.join(' | ')).join.cut);
+assert.ok(!/not something the pen does/.test(E.fxLine(fx('write: "Built" at 1s, mute it, no captions', 1))), 'what is followed is never called "only a note"');
+// Whatever else is on the screen, a clause about it never moves, colours, sizes or times the writing; placed BY it, the writing still is.
+{
+  const thing = ['captions', 'the captions', 'subtitles', 'his subtitles', 'the hook', 'title cards', 'the logo', 'a watermark', 'big captions', 'yellow subtitles', 'word by word captions', 'the caption font'], does = ['at the bottom', 'at the top', 'in the middle', 'in gold', 'in yellow', 'big', 'huge', 'at 50% 80%', 'from 3s', 'until 8s', 'in print', 'go at the bottom', 'should be gold', 'stay at the top', 'a bit bigger and white'], doing = ['move the captions to the top', 'put the subtitles in the middle', 'highlight captions in yellow', 'make the subtitles huge', 'make the captions white and big', 'raise the captions to the middle', 'use a black background', 'keep the logo at the bottom'];
+  const plain = fx('write: "Built" at 1s, teal', 1).writes[0], all = [...thing.flatMap((a) => does.map((b) => `${a} ${b}`)), ...doing];
+  for (const c of all) for (const tie of [', ', ' ', '; ', ' and ', ', and ', ' with ', ', but ', ' then ']) {
+    const s = `write: "Built" at 1s${tie}${c}`; r = fx(s, 1); const w = r.writes[0];
+    assert.deepStrictEqual([w.at, w.y, w.x, w.color, w.size, w.until, w.style], [1, null, null, plain.color, 1, null, 'script'], s);
+    for (const x of c.match(/[a-z]{4,}|\d+/g)) assert.ok(`${E.fxLine(r)}|${r.rest}`.includes(x), `"${x}" was lost: ${s}`);
+    const g = fx(`write: "Built" at 1s, gold, top${tie}${c}`, 1).writes[0]; assert.deepStrictEqual([!!g.color, g.y, g.size], [true, 'top', 1], `what the pen was told stands: ${s}`);
+    if (!/^ /.test(tie)) { const h = fx(`write: "Built"${tie}${c}, until 9s, bottom`, 1).writes[0]; assert.deepStrictEqual([h.until, h.y, h.color], [9, 'bottom', null], `said after it, too: ${s}`); }
+  }
+  for (const [s, y] of [['at the top, above the captions', 'top'], ['at the bottom under the captions', 'bottom'], ['at the top so it doesn’t cover the captions', 'top'], ['bottom, clear of the captions', 'bottom'], ['in the middle between the hook and the captions', 'middle'], ['at the bottom after the hook', 'bottom'], ['top, same gold as the captions', 'top'], ['at the top while the captions are up', 'top'], ['at the bottom instead of the captions', 'bottom'], ['captions at the bottom and the writing at the top', 'top'], ['captions at the bottom, the handwriting at the top', 'top']]) assert.strictEqual(fx(`write: "Built" at 1s, ${s}`, 1).writes[0].y, y, `about the writing: ${s}`);
+  for (const s of ['captions at the bottom, make them gold', 'big subtitles, keep them in the middle']) { const w = fx(`write: "Built" at 1s, ${s}`, 1).writes[0]; assert.deepStrictEqual([w.y, w.color], [null, null], `"them" are the captions: ${s}`); }
+  for (const s of ['above the yellow captions, top', 'at the top on a black background', 'top, clear of the big white captions']) { const w = fx(`write: "Built" at 1s, ${s}`, 1); assert.deepStrictEqual([w.writes[0].y, w.writes[0].color, w.writes[0].size], ['top', null, 1], `the colour is the captions’: ${s}`); assert.ok(/yellow|black|big white/.test(w.rest), s); }
+  for (const s of ['no big captions', 'make the first line the hook', 'teal underlined captions at the bottom']) for (const tie of [' ', ', ']) assert.deepStrictEqual([fx(`write: "Built" at 1s${tie}${s}`, 1).rest, fx(`write: "Built" at 1s${tie}${s}`, 1).writes[0].ignored], [s, []], `whole, never half of it: ${s}`);
+  assert.deepStrictEqual([fx('write: "Built" at 50% 30% captions at the bottom', 1).writes[0].x, fx('write: "Built" at 1s, top, fade in', 1).writes[0].y], [0.5, 'top']);
+  assert.strictEqual(!!fx('write: "Built" at 1s, make it gold', 1).writes[0].color, true);
+  for (const s of ['captions: bottom, gold', 'subtitles: small, until 9s']) assert.throws(() => fx(`write: "Built" at 1s, ${s}`, 1), /part of its own/, `never guessed: ${s}`);
+  for (const s of ['captions: off, gold', 'gold, captions: bottom']) assert.ok(fx(`write: "Built" at 1s, ${s}`, 1).writes[0].color, s);
+  assert.strictEqual(fx('write: "captions at the bottom" at 1s, gold', 1).writes[0].text, 'captions at the bottom', 'inside the quotes they are his words');
+}
 for (const [s, y] of [['top, yellow captions', 'top'], ['top, big captions', 'top'], ['gold, with captions at the bottom', null], ['put the captions at the bottom', null]]) { r = fx(`write: "Built" at 1s, ${s}`, 1); assert.deepStrictEqual([r.writes[0].y, r.writes[0].size, !!r.writes[0].color, /captions/.test(r.rest)], [y, 1, /^gold/.test(s), true], `a word about the captions never changes the writing: ${s}`); }
 assert.strictEqual(fx('write: "Built" at 1s, at the top above the captions', 1).writes[0].y, 'top');
 // The same orders in other words, the way a persona really writes them.
@@ -136,6 +174,15 @@ for (const [s, off] of [['no captions', 'captions'], ['No captions, no hook.', '
   ['keep it dark, no title cards', ''], ['no captions, hook about the keyboard', ''], ['for the first 3 seconds, no captions', ''], ['once the music starts, no captions', ''], ['at the end, no music', ''], ['hook "No phone, no music, no excuses"', ''], ["hook 'no music'", ''], ['no captions over his face', ''], ['no captions for the reel', ''], ['no music but captions', ''], ["don't turn off the captions", ''], ['keep the captions off his face', ''], ['captions off-white', ''], ['no captions until 3s', ''], ['captions on', ''], ['no big captions', ''], ['', '']]) assert.strictEqual(E.bareOff(s).join(' '), off, s);
 assert.deepStrictEqual([E.leftOff('no captions for the reel', ['captions']), E.leftOff('no captions over his face', []), E.leftOff('no captions, no zooms', []), E.leftOff('no captions for the reel'), E.leftOff('keep it dark')], [['captions'], [], ['captions', 'zooms'], ['captions'], []], 'read by meaning; bare always; the word check only when the reading is down');
 assert.deepStrictEqual(E.parsePlan('{"keep":[0],"off":["Captions","HOOK","colour",7]}', 1).off, ['captions', 'hook']); assert.ok(!('off' in E.parsePlan('{"keep":[0]}', 1)));
+// "Leave it alone", however it is said, is read by meaning; with the reading down, the plain ways still count, less what he still names.
+const LOOK = ['captions', 'hook', 'zooms', 'titles', 'music', 'cuts'];
+for (const s of ['leave the rest alone', 'leave everything else alone', 'leave it as it is', "don't touch anything else", 'do not change the rest', 'nothing else', 'no other changes', 'keep the rest untouched', 'leave it how it is', 'keep everything else the same', 'leave all of the rest alone', 'keep it dark and leave the rest of the video alone']) assert.deepStrictEqual(E.leftOff(s).sort(), LOOK.slice().sort(), s);
+assert.deepStrictEqual([E.leftOff('leave the rest alone but add captions').includes('captions'), E.leftOff('leave the rest alone but add captions').length], [false, 5]);
+for (const s of ['leave the pauses alone', 'leave me alone at the end', 'keep the same energy', 'keep the colours the same', "don't touch the ending", 'he says leave it to me', 'hook "leave it alone"', 'end on the line about being left alone', 'keep it raw and honest', 'nothing else matters to him', "don't edit it too fast"]) assert.deepStrictEqual(E.leftOff(s), [], s);
+assert.deepStrictEqual(E.leftOff('leave the rest alone', []), [], 'the reading decides when there is one');
+assert.deepStrictEqual(E.allOfIt([{ id: 0, start: 1, end: 2 }, { id: 1, start: 3, end: 4 }], [1], 6).map((x) => [+x.start.toFixed(2), +x.end.toFixed(2), x.zoom]), [[0, 2.94, false], [2.94, 4.08, true], [4.08, 6, false]]);
+assert.deepStrictEqual(E.allOfIt([{ id: 0, start: 0, end: 5.99 }], [0], 6).map((x) => [x.start, x.end]), [[0, 6]]); assert.deepStrictEqual(E.allOfIt([], [], 6), [{ start: 0, end: 6, zoom: false }]);
+
 // An order or a number of takes the join can't follow is sent back, never made another way.
 for (const s of ['join 2 and 1 in that order', 'join take 2 and take 1 in that order', 'combine 2 and 1 into one video']) assert.throws(() => fx(s), /in the order of the links/, s);
 for (const s of ['join 1 and 3 together', 'join the two clips together', 'join two clips together', 'join both', 'merge both into one video']) assert.throws(() => fx(s, 3), /links/, s);
@@ -259,13 +306,29 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
     world.words = [['So', 0.3, 0.5], ['this', 0.5, 0.8], ['is', 0.8, 1], ['it.', 1, 1.3]].map(([word, start, end]) => ({ word, start, end })); world.plan = '{"keep":[0],"hook":"Big hook"}';
     o = await edit(`${url('TALK')}, ${url('ONE')} | join | no captions or hook`); assert.ok(!/captions|hook "/.test(o.text), o.text);
     {
-      const was = world.plan, on = (t) => /\bcaptions(?:,|\n|$)/.test(t.split('left out')[0]), hook = (t) => /hook "/.test(t);
+      const was = world.plan, on = (t) => /\bcaptions(?:,|\n|$)/.test(t.split(/left out|left alone/)[0]), hook = (t) => /hook "/.test(t);
       for (const [note, off, caps, hk, said] of [['no captions over his face', '[]', true, true, ''], ['no captions for the reel', '["captions"]', false, true, 'captions'], ['no music, hook about the keyboard', '["music"]', true, true, 'music'], ['for the first 3 seconds, no captions', '[]', true, true, ''], ['hook "No phone, no music", keep it dark', '[]', true, true, ''], ['keep the captions off his face', '[]', true, true, ''], ['nothing on the screen but the handwriting', '["captions","hook","zooms","titles"]', false, false, 'captions, hook, zooms, title cards'], ['no captions for the reel', null, false, true, 'captions']]) {
         world.plan = JSON.stringify({ keep: [0], hook: 'Big hook', ...(off ? { off: JSON.parse(off) } : {}) });
         o = await edit(`${url('TALK')} | write: "Built" at 1s | ${note}`);
         assert.deepStrictEqual([on(o.text), hook(o.text), (/left out, the way his notes read: ([^\n]*)/.exec(o.text) || ['', ''])[1]], [caps, hk, said], `${note}: ${o.text}`);
         assert.ok(/"off":\[which of/.test(world.sys), 'the planning call is asked');
       }
+      // "Leave the rest alone", read by meaning or (the call down) by the plain words: whole, nothing on it but the writing.
+      const long = async () => Math.abs((await T.probe(o.file)).dur - 4) < 0.1;
+      for (const off of ['["captions","hook","zooms","titles","music","cuts"]', null]) {
+        world.plan = off ? `{"keep":[0],"hook":"Big hook","zoom":[0],"titles":[{"id":0,"text":"Card"}],"off":${off}}` : '';
+        o = await edit(`${url('TALK')} | write: "Built" at 1s | leave the rest alone`);
+        assert.ok(await long() && /kept whole/.test(o.text) && /left alone, the way his notes read/.test(o.text) && !on(o.text) && !hook(o.text) && !/punch-ins|title card|music:|dead air/.test(o.text) && F.loud(o.file, 300, 0.5, 3.5) > 0.05, o.text);
+      }
+      // All but the captions: still not a second cut out.
+      world.plan = '{"keep":[0],"hook":"Big hook","off":["hook","zooms","titles","music","cuts"]}';
+      o = await edit(`${url('TALK')} | write: "Built" at 1s | leave the rest alone but add captions`); assert.ok(await long() && on(o.text) && !hook(o.text) && /nothing cut out of it/.test(o.text) && !/dead air|dropped/.test(o.text), o.text);
+      world.plan = '{"keep":[0],"hook":"Big hook","zoom":[0],"off":[]}';
+      o = await edit(`${url('TALK')} | write: "Built" at 1s | no cuts`); assert.ok(await long() && on(o.text) && hook(o.text) && /1 punch-ins/.test(o.text), `no cuts, all the rest: ${o.text}`);
+      // No sound: silent, the picture and the captions stay. With "as is" too, and nothing is paid for.
+      o = await edit(`${url('TALK')} | write: "Built" at 1s | no sound`); assert.ok(/no sound on it, as asked/.test(o.text) && on(o.text) && F.loud(o.file, 300, 0.2, 1) < 0.001, o.text);
+      world.asked = 0; o = await edit(`${url('TALK')} | write: "Built" at 1s | as is, no sound`); assert.ok(await long() && /no sound on it, as asked/.test(o.text) && !world.asked && F.loud(o.file, 300, 0.5, 3.5) < 0.001, o.text);
+      o = await edit(`${url('TALK')}, ${url('ONE')} | join | no sound, as is`); assert.ok((o.text.match(/no sound on it, as asked/g) || []).length === 1 && !on(o.text) && F.loud(o.file, 300, 0.5, 3.5) < 0.001, o.text);
       o = await edit(`${url('TALK')} | no captions over his face`); assert.ok(!/"off"/.test(world.sys) && on(o.text), 'an ordinary edit is asked exactly what it always was');
       world.plan = was;
     }

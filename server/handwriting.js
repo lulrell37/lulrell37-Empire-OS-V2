@@ -52,6 +52,8 @@ function penText(raw, style = 'script') {
 // with what is missing, so the persona that wrote it can put it right.
 const SAID = { 'half a': 0.5, 'a couple': 2, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const NUM = 'half a|a couple(?: of)?|an?|one|two|three|four|five|six|seven|eight|nine|ten';
+// Words that only tie an order together; never "not understood".
+const SMALL = 'and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|writing|colou?r|position|size|style|starting|starts?|stays?|staying|showing';
 function parseWrite(arg) {
   let s = ` ${String(arg || '').trim()} `;
   // 'single quotes' count too, apostrophes don't; 1m30s and 1.5 minutes are seconds.
@@ -111,7 +113,7 @@ function parseWrite(arg) {
   if (o.at != null && o.last != null) { not.push(o.last ? `in the last ${o.last}s` : 'at the end'); o.last = null; } // two starts: the time he gave wins
   if (doneBy != null) { if (o.at != null && doneBy > o.at && o.over == null) o.over = doneBy - o.at; else not.push(`finished by ${doneBy}s`); }
   if (fadeAt != null && o.at == null && !o.cue && o.last == null) o.at = fadeAt;
-  o.ignored = not.concat(s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean));
+  o.ignored = not.concat(s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(new RegExp(`\\b(?:${SMALL})\\b`, 'gi'), ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean));
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);
@@ -467,4 +469,4 @@ function overlayChain(items, first, from, to) {
 }
 
 const colorName = (c) => Object.keys(COLORS).find((k) => COLORS[k].join() === c.join()) || `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-module.exports = { colorName, W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
+module.exports = { SMALL, colorName, W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
