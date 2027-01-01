@@ -201,9 +201,9 @@ async function attach(cl) {
 }
 
 // INPUT_USER_DEACTIVATED is somebody else's deleted account (he wrote to them), never his own sign-in.
-const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|(?<!INPUT_)USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
+const dead = (e) => /AUTH_KEY_UNREGISTERED|AUTH_KEY_INVALID|SESSION_REVOKED|SESSION_EXPIRED|(?<!INPUT_)USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
 
-// Hanging up leaves whatever that connection was still waiting for without an answer, ever: every tap waits through `orGone`, so it is answered the moment the sign-in is dropped.
+// Hanging up leaves whatever that connection was still waiting for without an answer, ever: every tap waits through `orGone`, so it is answered the moment that connection is let go (signed out, switched off, a new sign-in).
 const GONE = Symbol('signed out');
 const waiting = new Set();
 const orGone = (cl, p) => new Promise((resolve, reject) => {
@@ -211,13 +211,13 @@ const orGone = (cl, p) => new Promise((resolve, reject) => {
   waiting.add(w);
   p.then((v) => { waiting.delete(w); resolve(v); }, (e) => { waiting.delete(w); reject(e); });
 });
+const savedAs = new WeakMap(); // each connection's own saved sign-in: when one dies, only that one is deleted
 async function ended(only) {
   const cl = client;
   // the sign-in page is shown from here on even when the saved session can't be deleted right now (the next 5-min look deletes it), and a slow hang-up can't delete a sign-in he makes meanwhile
   const off = stop();
   state = { status: 'needs_login', error: 'Telegram ended this session (logged out from Devices?)', me: null };
-  for (const w of [...waiting]) if (w.cl === cl) w.go();
-  await dropSession(only).catch((e) => console.error(`tg user failed: the ended session isn't deleted yet: ${e.message}`)); await off;
+  await dropSession(only || savedAs.get(cl)).catch((e) => console.error(`tg user failed: the ended session isn't deleted yet: ${e.message}`)); await off;
   console.error('tg user failed: session ended by Telegram; he has to sign in again from the game');
   d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
 }
@@ -227,6 +227,7 @@ async function ended(only) {
 const within = (p, ms) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
 const reallyDead = (cl) => within(cl.getDialogs({ limit: 1 }).then(() => false, dead), 6000);
 const signedOut = () => new Error('not signed in to your Telegram yet: Telegram signed you out. Open Telegram again to sign in');
+const cutOff = () => (state.status === 'needs_login' ? signedOut() : new Error("your Telegram isn't connected right now. Try that again"));
 const alive = (fn) => async (...a) => {
   const cl = client;
   let r;
@@ -236,9 +237,9 @@ const alive = (fn) => async (...a) => {
       if (!(await orGone(cl, reallyDead(cl))) && cl === client) throw e;
       if (cl === client) await ended();
     }
-    throw signedOut();
+    throw cutOff();
   }
-  if (r === GONE) throw signedOut();
+  if (r === GONE) throw cutOff();
   return r;
 };
 let checkedAt = 0;
@@ -257,15 +258,18 @@ async function connect() {
   const s = await loadSession();
   if (!s) { state = { status: 'needs_login', error: '', me: null }; return state; }
   const had = client; let cl = null;
+  const newer = () => client && client !== had && client !== cl; // he signed in again while this look at the old sign-in was running: his new one stays
   try {
     if (client) { await client.connect(); state.status = 'connected'; return state; }
     cl = newClient(s, c);
     await cl.connect();
     if (!(await cl.checkAuthorization())) throw Object.assign(new Error('AUTH_KEY_UNREGISTERED'), { errorMessage: 'AUTH_KEY_UNREGISTERED' });
+    if (newer()) { await hangUp(cl); return state; }
+    savedAs.set(cl, s);
     await attach(cl);
   } catch (e) {
     if (dead(e)) {
-      if (client && client !== had && client !== cl) { if (cl) await cl.disconnect().catch(() => {}); return state; } // he signed in again while this look at the old sign-in was running
+      if (newer()) { if (cl) await hangUp(cl); return state; }
       await ended(s);
     } else {
       state = { status: 'error', error: e.message, me: state.me };
@@ -275,9 +279,11 @@ async function connect() {
   return state;
 }
 
+const hangUp = (cl) => (cl.destroy ? cl.destroy() : cl.disconnect()).catch(() => {}); // destroy: a hung-up connection must not ping or connect again by itself
 async function stop() {
   const cl = client; client = null;
-  if (cl) await cl.disconnect().catch(() => {});
+  for (const w of [...waiting]) if (w.cl === cl) w.go();
+  if (cl) await hangUp(cl);
 }
 
 function start() {
@@ -319,7 +325,8 @@ async function code(codeIn, password) {
     try { await cl.invoke(new L.Api.auth.CheckPassword({ password: await L.computeCheck(pwd, String(password)) })); }
     catch (e) { throw new Error(/PASSWORD_HASH_INVALID/.test(String(e.errorMessage || e.message)) ? 'that two-step password is wrong' : (e.errorMessage || e.message)); }
   }
-  await saveSession(cl.session.save(), phone);
+  const saved = cl.session.save();
+  await saveSession(saved, phone); savedAs.set(cl, saved);
   pending = null;
   await stop();
   await attach(cl);

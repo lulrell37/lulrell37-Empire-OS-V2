@@ -14,6 +14,7 @@ class FakeClient {
   setLogLevel() {}
   async connect() { this.connected = true; }
   async disconnect() { this.connected = false; }
+  async destroy() { this.destroyed = true; await this.disconnect(); }
   async checkAuthorization() { return authorized; }
   async sendCode(api, phone) { assert.deepStrictEqual([api.apiId, api.apiHash], [12345, 'a'.repeat(32)]); this.phone = phone; return { phoneCodeHash: 'H', isCodeViaApp: true }; }
   async invoke(req) {
@@ -171,6 +172,24 @@ t._setDeps({
     answer(false); await look; if (go) go(); await sign; db.hold = null; P.getMe = wasMe; P.checkAuthorization = wasCheck;
     assert.strictEqual(db.session, 'SESSION-SECRET', where); assert.strictEqual(t.status().status, 'connected', where); assert.strictEqual((await t.dialogs()).length, 2);
   }
+  // The same look finds the old sign-in still good: his new one is used, and the old one dying later costs him nothing.
+  {
+    t._reset(); told.length = 0; db.session = 'OLD'; const wasCheck = P.checkAuthorization; let answer; P.checkAuthorization = () => new Promise((r) => { answer = r; });
+    const look = t.connect(); while (!answer) await new Promise((r) => setImmediate(r));
+    await t.login('+12405551234'); await t.code('', 'right'); const mine = t._client(); answer(true); await look; P.checkAuthorization = wasCheck;
+    assert.strictEqual(t._client(), mine); assert(mine.connected); assert.strictEqual(t.status().status, 'connected');
+    // A connection that dies deletes its own sign-in only.
+    db.session = 'NEWER'; P.getDialogs = async () => { throw lost(); }; await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(db.session, 'NEWER'); assert(mine.destroyed, 'a dropped connection never connects again by itself');
+    P.getDialogs = was;
+  }
+  // Every answer Telegram has for a dead sign-in; anything else keeps him signed in.
+  for (const [why, out] of [['SESSION_EXPIRED', true], ['AUTH_KEY_INVALID', true], ['AUTH_KEY_DUPLICATED', true], ['SESSION_PASSWORD_NEEDED', false], ['AUTH_KEY_PERM_EMPTY', false], ['FLOOD_WAIT_30', false], ['PEER_ID_INVALID', false]]) {
+    t._reset(); db.session = kept; told.length = 0; await t.connect(); P.getDialogs = async () => { throw Object.assign(new Error(why), { errorMessage: why }); };
+    await assert.rejects(t.dialogs(), out ? /signed you out/ : new RegExp(why)); assert.strictEqual(t.status().status, out ? 'needs_login' : 'connected', why); assert.strictEqual(db.session, out ? null : kept, why); P.getDialogs = was;
+  }
+  // Switched off or hung up for another reason while a tap waits: the tap is answered, and never says he was signed out.
+  t._reset(); db.session = kept; told.length = 0; await t.connect(); P.getMessages = slow(40, lost);
+  const cut = assert.rejects(t.messages('55'), /isn't connected right now/); await t.stop(); await cut; assert.strictEqual(t._waiting(), 0); assert.strictEqual(db.session, kept); assert.strictEqual(told.length, 0); P.getMessages = wasMsgs;
   told.length = 0; db.session = kept;
 
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.
