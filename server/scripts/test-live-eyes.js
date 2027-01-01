@@ -148,7 +148,7 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
 
   // ---- the screen ----
   const scr = src('src/screens/CommandScreen.js'), cam = src('src/screens/command/LiveCamera.js');
-  assert.ok(/const\[liveCam,setLiveCam\]=useState\(false\)/.test(scr) && /if\(!jarvisLive&&liveCam\)setLiveCam\(false\)/.test(scr), 'off at the start of every call'); assert.ok(/\{jarvisUp&&liveCam&&<LiveCamera /.test(scr)); assert.ok(/onPress=\{jarvisUp\?toggleLiveCam:openCamera\}/.test(scr));
+  assert.ok(/const\[liveCam,setLiveCam\]=useState\(false\)/.test(scr) && /if\(!jarvisLive&&liveCam\)setLiveCam\(false\)/.test(scr), 'off at the start of every call'); assert.ok(/\{jarvisUp&&liveCam&&<LiveCamera /.test(scr)); assert.ok(/onPress=\{jarvisUp\?toggleLiveCam:openCamera\}/.test(scr)); assert.ok(/\{jarvisUp&&!liveCam&&composerVisible&&\([\s\S]{0,200}onPress=\{toggleLiveCam\}/.test(scr), 'the button is on the chat, not off the end of the row');
   assert.ok(/import\{CameraView\}from 'expo-camera'/.test(cam) && /animateShutter=\{false\}/.test(cam) && /facing=\{facing\}/.test(cam));
   // the click on every picture is only silenced by the patch, and the patch is for exactly the version that is installed
   const v = JSON.parse(src('package.json')).dependencies['expo-camera'], patch = src(`patches/expo-camera+${v}.patch`); assert.ok(/^\d+\.\d+\.\d+$/.test(v)); assert.ok(patch.indexOf('+          if (volume != 0) {') > patch.indexOf('if (!animateShutter)'));

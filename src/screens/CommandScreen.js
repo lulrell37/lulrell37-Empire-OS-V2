@@ -2981,12 +2981,6 @@ export default function CommandScreen({navigation,route,embed}){
                 </Text>
               </TouchableOpacity>
             )}
-            {jarvisUp&&(
-              <TouchableOpacity style={[s.iact,{borderColor:'#FF7A00',backgroundColor:liveCam?'#FF7A0022':'transparent'}]} onPress={toggleLiveCam}>
-                <View style={[s.iactDot,{backgroundColor:'#FF7A00'}]}/>
-                <Text style={[s.iactT,{color:'#FF7A00'}]}>{liveCam?'CAMERA ON':'SHOW HIM'}</Text>
-              </TouchableOpacity>
-            )}
             <TouchableOpacity style={[s.iact,voiceOn&&!voiceMuted&&{borderColor:'#E8C98A',backgroundColor:'#E8C98A11'}]} onPress={()=>{if(voiceOn)stopAudio();setVoiceOn(!voiceOn);setSetting('voice_replies',voiceOn?'0':'1').catch(()=>{});setVoicePaused(false);}}>
               <View style={[s.iactDot,voiceOn&&!voiceMuted&&{backgroundColor:'#E8C98A'}]}/>
               <Text style={[s.iactT,voiceOn&&!voiceMuted&&{color:'#E8C98A'}]}>{voiceOn?'VOICE ON':'VOICE OFF'}</Text>
@@ -3031,6 +3025,12 @@ export default function CommandScreen({navigation,route,embed}){
         </View>
       </KeyboardAvoidingView>}
 
+      {/* on his call: the camera button sits where its window opens, in reach of his thumb (the row below runs off the screen) */}
+      {jarvisUp&&!liveCam&&composerVisible&&(
+        <TouchableOpacity style={[s.showCam,{bottom:composerH+10}]} onPress={toggleLiveCam} hitSlop={{top:8,bottom:8,left:8,right:8}}>
+          <Text style={s.showCamT}>◉ SHOW CAMERA</Text>
+        </TouchableOpacity>
+      )}
       {jarvisUp&&liveCam&&<LiveCamera color={cp.color} bottom={composerVisible?composerH:0} onClose={()=>setLiveCam(false)}/>}
 
       <Modal visible={showCustomPicker} transparent animationType="slide">
@@ -3169,6 +3169,8 @@ const s=StyleSheet.create({
   iact:{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:8,paddingVertical:4,borderRadius:4,borderWidth:1,borderColor:'#111'},
   iactDot:{width:5,height:5,borderRadius:2.5,backgroundColor:'#E8C98A',opacity:0.5},
   iactT:{fontFamily:'monospace',fontSize:7,color:'#444',letterSpacing:1},
+  showCam:{position:'absolute',right:10,zIndex:20,elevation:8,backgroundColor:'#FF7A00',borderRadius:16,paddingHorizontal:14,paddingVertical:9},
+  showCamT:{fontFamily:'monospace',fontSize:10,color:'#000',fontWeight:'700',letterSpacing:1},
   modalOver:{flex:1,backgroundColor:'rgba(0,0,0,0.92)',justifyContent:'flex-end'},
   modalContent:{backgroundColor:'#0A0A0A',borderTopWidth:1,borderTopColor:'#1A1A1A',borderTopLeftRadius:16,borderTopRightRadius:16,padding:20},
   modalTitle:{fontFamily:'monospace',fontSize:12,color:'#E8C98A',letterSpacing:3,marginBottom:2},
