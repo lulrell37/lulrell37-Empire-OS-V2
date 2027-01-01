@@ -75,8 +75,11 @@ async function look(w) {
     if (w.branch && /\bgame-code\.sh\b/.test(ownAsk(w))) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
     if (!from.length) out.push('CODE: the job pushed no commits, so nothing in the code changed.');
     let left = DIFF_CHARS;
-    for (const [url, where, what] of from) try {
-      const c = await D().gh(url), files = (c && c.files) || [], shown = [], names = [];
+    for (const [url0, where, what] of from) try {
+      // Already in main (he had it pushed before its grade was in): compared with main it shows nothing, so it is compared with where it started.
+      const was = !where && w.shipped && w.baseSha && !w.branchWaits, c = await D().gh(was ? at(`${owner}/${repo}`, w.baseSha) : url0), files = (c && c.files) || [], shown = [], names = [];
+      if (!where && !w.shipped && c && c.merge_base_commit) w.baseSha = c.merge_base_commit.sha;
+      if (!where && w.shipped && !files.length) { unopened.push('the changed code (it is already merged, which is not a fault of the work)'); continue; }
       for (const f of files) {
         const p = f.patch ? cut(f.patch, FILE_CHARS) : '';
         if (p && p.length <= left) { left -= p.length; shown.push(`--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${p}`); } else names.push(`${f.filename} (+${f.additions} -${f.deletions})`);

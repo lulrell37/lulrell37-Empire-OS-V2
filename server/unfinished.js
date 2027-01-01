@@ -122,6 +122,6 @@ function spoken(w) {
   return [fix.length && `Still broken: ${fix.slice(0, 2).map(dot).join(' ')}${fix.length > 2 ? ` And ${fix.length - 2} more.` : ''}`, him.length && `Only you can give: ${him.slice(0, 2).map(dot).join(' ')}`].filter(Boolean).join(' ');
 }
 // A job that started by itself, graded under an A+ and not done over: what its own report says instead of "I didn't finish".
-const notReady = (w) => (w.partial && (w.openFix || []).length ? `⚠️ NOT ready, and nothing from it is live.\n\n${block(w)}${w.gradeLine ? `\n\n${w.gradeLine.replace(/^My grade:/, "A.R.A.'s grade:")}` : ''}` : '');
+const notReady = (w) => (w.partial && (w.openFix || []).length ? `⚠️ NOT ready, ${w.shipped ? 'and it is already live' : 'and nothing from it is live'}.\n\n${block(w)}${w.gradeLine ? `\n\n${w.gradeLine.replace(/^My grade:/, "A.R.A.'s grade:")}` : ''}` : '');
 const LIVE = 'Is it live? No, and it is NOT ready to push.';
 module.exports = { notReady, left, notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };

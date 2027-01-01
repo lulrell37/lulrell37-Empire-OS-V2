@@ -1017,21 +1017,27 @@ async function checkedBack(w) {
   return c.redo ? sendBack(w, c, 'check', was) : false;
 }
 // He had it pushed while it was being graded and its branch clashed: a fix is at work on that very branch. Two jobs on one branch lose one's
-// work, so its grade waits for the fix (looked at every minute, two hours at most).
+// work, so its grade waits for the fix (looked at every minute, 8 hours at most: two fixes of 3.5 hours).
 async function onItsBranch(w) {
-  if (w.kind !== 'code' || !w.branch || (w.branchWaits || 0) >= 120) return false;
+  if (w.kind !== 'code' || !w.branch || (w.branchWaits || 0) >= 480) return false;
   const all = await loadPending().catch(() => ({})), now = Object.values(all || {}).some((b) => b.state === 'fixing' && Object.keys(b.workers || {}).includes(w.branch));
   return now;
 }
-function waitForBranch(w) {
-  update(w, { grading: true, branchWaits: (w.branchWaits || 0) + 1, gradeAt: Date.now() + (deps && deps.gradeGapMs != null ? deps.gradeGapMs : 60e3), progress: 'Being pushed; its grade comes after that' });
+// Is a push of it under way this second (its last check, or a clash being fixed)? Then his report doesn't ask him to push.
+async function goingOut(w) {
+  const on = (all, st) => Object.values(all || {}).some((b) => b.state === st && (b.ids || []).map(String).includes(String(w.id)));
+  return w.kind === 'code' && !w.shipped && (on(await loadPending().catch(() => ({})), 'fixing') || on(await loadIntegration().catch(() => ({})), 'checking'));
+}
+function waitForBranch(w, kind = '') { // kind: a grade just came that isn't acted on now; it is given again after the fix, so it isn't counted
+  const undo = kind === 'grade' ? { grades: (w.grades || []).slice(0, -1) } : kind === 'check' ? { checks: (w.checks || []).slice(0, -1) } : {};
+  update(w, { ...undo, ...(w.status === 'done' ? { grading: true } : {}), branchWaits: (w.branchWaits || 0) + 1, gradeAt: Date.now() + (deps && deps.gradeGapMs != null ? deps.gradeGapMs : 60e3), progress: 'Being pushed; its grade comes after that' });
   armGrade(w);
   return true;
 }
 // Back in line on the same branch and issue, with what has to change. Nothing is reported.
 async function sendBack(w, g, kind, was) {
   const open = was === 'unfinished';
-  if (!open && await onItsBranch(w)) return waitForBranch(w);
+  if (await onItsBranch(w)) return waitForBranch(w, kind);
   await againWhy(w, g);
   await queueRerun(w, { kind, at: openAt(w, open), reason: g.redo }, { from: was });
   if (w.holdAfter && w.status === 'queued') await nowHeld(w, { left: (g.fix || []).join('; ') }); // he put it on hold while it was graded
@@ -1088,14 +1094,14 @@ async function gate(w) { // true = no report now
   const was = w.status;
   try {
     if (was === 'done') update(w, { grading: true, gradeAt: null, ...(w.checkedRun === runOf(w) || w.gradedRun === runOf(w) ? {} : { openFix: null, openHim: null, heldBack: false }) });
-    if (was === 'done' && await onItsBranch(w)) return waitForBranch(w);
+    if (await onItsBranch(w)) return waitForBranch(w);
     for (const look of [checkedBack, gradedBack]) {
       const r = await look(w);
       if (r === true) return true;
       if (r === 'down') { waitForGrade(w); return true; }
     }
-    if (w.status === 'done' && w.added && !w.shipped) { await queueRerun(w, { kind: 'check', at: Date.now(), reason: 'Something more was asked for while it was being graded. It is in your messages from J.A.R.V.I.S.: do that too.' }, { from: was }); if (w.holdAfter && w.status === 'queued') await nowHeld(w, { left: 'what was added while it was graded' }); pump(); return true; }
-    if (w.status === 'done') { passed(w); return false; }
+    if (w.status === 'done' && w.added && !w.shipped) { if (await onItsBranch(w)) return waitForBranch(w); await queueRerun(w, { kind: 'check', at: Date.now(), reason: 'Something more was asked for while it was being graded. It is in your messages from J.A.R.V.I.S.: do that too.' }, { from: was }); if (w.holdAfter && w.status === 'queued') await nowHeld(w, { left: 'what was added while it was graded' }); pump(); return true; }
+    if (w.status === 'done') { w.pushing = await goingOut(w); passed(w); return false; }
     return await openBack(w);
   } catch (e) { // sending it back broke: it is not good because of that
     console.error(`workers failed: grading #${w.id}: ${e.message}`);
@@ -1123,7 +1129,7 @@ function waitForGrade(w) {
 }
 function armGrade(w) {
   clearTimeout(gradeTimers.get(w.id));
-  const t = setTimeout(() => { gradeTimers.delete(w.id); if (beingGraded(w) && list && list[w.id] === w) report(w, { again: true }); }, Math.max(0, Math.min((w.gradeAt || 0) - Date.now(), 2 ** 31 - 1)));
+  const t = setTimeout(() => { gradeTimers.delete(w.id); if (lookedAt(w) && list && list[w.id] === w) report(w, { again: true }); }, Math.max(0, Math.min((w.gradeAt || 0) - Date.now(), 2 ** 31 - 1)));
   if (t.unref) t.unref();
   gradeTimers.set(w.id, t);
 }
@@ -1243,7 +1249,7 @@ async function defaultReport(w) {
   const head = w.partial ? 'NOT ready' : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
   if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
-    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${require('./fixVerify').keepSection((w.partial ? quietTalk(w, verdictOf(w.result).body || w.result) : w.result) || '(no report)', 3000)}${w.checkLine ? `\n\n${w.checkLine}` : ''}${gradeSaid(w)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.partial ? `\n\n${liveLine(w)}` : w.kind === 'code' && w.status === 'done' && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : ''}`;
+    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${require('./fixVerify').keepSection((w.partial ? quietTalk(w, verdictOf(w.result).body || w.result) : w.result) || '(no report)', 3000)}${w.checkLine ? `\n\n${w.checkLine}` : ''}${gradeSaid(w)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.partial ? `\n\n${liveLine(w)}` : w.kind === 'code' && w.status === 'done' && w.pushing ? `\n\n${liveLine(w)}` : w.kind === 'code' && w.status === 'done' && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : ''}`;
     return send({ ...w, spoken: spokenReport(w) }, text);
   }
   const vd = verdictOf(w.result);
@@ -1324,12 +1330,13 @@ const spokenTitle = (t) => capSentence(cleanSpoken(String(t || '')).replace(/[.!
 // Is it live / what next, worked out in code (the same facts as liveLine), in spoken form.
 function liveSpoken(w) {
   if (w.noVerdict) return 'It was cut off before it finished, so it is not live. Say go and I\'ll pick it up.';
-  if (w.partial) return 'It is not live, and it is not ready to push.';
+  if (w.partial) return w.shipped ? 'It is already live, and it still has to be fixed.' : 'It is not live, and it is not ready to push.';
   if (w.status === 'failed') return w.kind === 'code' ? 'Nothing from it went live. Tell me if you want me to try again.' : 'Tell me if you want me to try again.';
   if (w.status === 'needs_you') return 'I am waiting on you.';
   if (w.status === 'stopped') return '';
   if (w.kind !== 'code') return '';
   if (w.shipped) return 'It is live.';
+  if (w.status === 'done' && w.pushing) return 'You already said push, and it is going through its last check now.';
   if (w.status === 'done' && w.pushed && /pushed/.test(w.pushed)) return 'It is not live yet. Say push to ship it.';
   if (w.status === 'done') return 'Nothing in the code changed, so there is nothing to ship.';
   return '';
@@ -1471,6 +1478,7 @@ function liveLine(w) {
   if (w.status === 'failed') return 'Is it live? No, nothing from this went live.';
   if (w.shipped) return 'Is it live? Yes, it is in main.';
   if (w.partial) return U.LIVE;
+  if (w.status === 'done' && w.pushing) return 'Is it live? Not yet. You already said push, and it is going through its last check now.';
   if (w.status === 'done' && w.pushed && /pushed/.test(w.pushed)) return 'Is it live? Not yet. Say "push" and I\'ll ship it.';
   if (w.status === 'done') return 'Is it live? Nothing in the code changed, so there is nothing to ship.';
   return 'Is it live? No, not yet.';
