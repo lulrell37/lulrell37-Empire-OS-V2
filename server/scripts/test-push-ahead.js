@@ -4,8 +4,9 @@
 const Module = require('module');
 const assert = require('assert');
 const settings = {};
-let rows = []; // tg_messages
+let rows = [], dbSays = []; // tg_messages; what the "already told?" look finds
 const fakeQuery = async (sql, p = []) => {
+  if (/SELECT 1 FROM tg_messages/.test(sql)) return { rows: dbSays };
   if (!/FROM tg_messages/.test(sql)) return { rows: [] };
   let r = rows.slice();
   if (/persona = \$1 AND ts > \$2/.test(sql)) r = r.filter((m) => m.persona === p[0] && m.ts > p[1]).sort((a, b) => b.ts - a.ts);
@@ -219,8 +220,8 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await held({ commits: { 'worker/10-x': [{ sha: 'z1', m: 'Old work', at: NOW - 30 * 3600e3 }, 'a1'] } }, /built on top of earlier work, which isn't live/);
   ok('not ready, not pushed');
   // not another job's work: main merged in, a newer job built on THIS one, a merged branch that is already live
-  for (const [c, r, live] of [[['a1', { sha: 'm', m: "Merge remote-tracking branch 'origin/main' into worker/10-x" }], []], [['a1'], [['worker/11-x', 'a1']]], [['a1', { sha: 'm', m: "Merge branch 'worker/9-old' into worker/10-x" }], [], ['worker/9-old']]]) {
-    await setup([job('10', 'Job A'), job('11', 'Newer, on top of A')], { answers: { [PA.SYSTEM]: named('10') }, behave: (p) => (live && p.includes(encodeURIComponent(live[0])) ? { ahead_by: 0, commits: [] } : undefined) });
+  for (const [c, r, live] of [[['a1', { sha: 'm', m: "Merge remote-tracking branch 'origin/main' into worker/10-x" }], []], [[{ sha: 'a1', at: NOW - 90 * 60e3 }].concat('a2'), [['worker/11-x', 'a1']]], [['a1', { sha: 'm', m: "Merge branch 'worker/9-old' into worker/10-x" }], [], ['worker/9-old']]]) {
+    await setup([job('10', 'Job A', { createdAt: NOW - 3 * 3600e3 }), job('11', 'Newer, on top of A', { createdAt: NOW - 30 * 60e3 })], { answers: { [PA.SYSTEM]: named('10') }, behave: (p) => (live && p.includes(encodeURIComponent(live[0])) ? { ahead_by: 0, commits: [] } : undefined) });
     await say('push A when it is done'); commits = { 'worker/10-x': c, 'worker/11-x': ['a1', 'n1'] }; refs = r; finish(W._list()[10]); await until(() => told.length && checks().length, 'it goes'); assert.deepStrictEqual(merged(), ['worker/10-x']);
   }
   ok("another job's work on the branch");
@@ -236,6 +237,13 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
     if (back) { assert.strictEqual(main(), 0); assert.match(all(), /I did NOT push "Lower"/); assert.match(all(), /"Upper"[\s\S]*built on top of "Lower", which isn't live/); assert.deepStrictEqual(merged(), ['worker/10-x']); }
     else { await until(() => checks().length === 2, 'the upper one follows'); assert.deepStrictEqual(merged(), ['worker/10-x', 'worker/11-x']); await until(() => checks()[1].status === 'running'); finish(checks()[1]); await until(() => W._list()[11].shipped); assert.strictEqual(main(), 2); }
   }
+  // the lower one went on after the upper one started from it: still known for what it is, so the upper one waits for it
+  await setup([job('10', 'Lower'), job('11', 'Upper')], { answers: { [PA.SYSTEM]: named('10', '11') } }); await say('push those two when they are done');
+  commits = { 'worker/10-x': [{ sha: 'a1', at: NOW - 9 * 3600e3 }, 'a2'], 'worker/11-x': [{ sha: 'a1', at: NOW - 9 * 3600e3 }, 'b1'] }; refs = [['worker/10-x', 'a2'], ['worker/11-x', 'b1']];
+  finish(W._list()[11]); await until(() => told.length); await still(); assert.match(all(), /goes in right after that one/); assert.strictEqual(merged().length, 0); assert.strictEqual(W._list()[11].ahead.after, '10');
+  // a NEWER job's own work on the branch counts too
+  await setup([job('10', 'Job A', { createdAt: NOW - 9 * 3600e3 }), job('11', 'Newer one', { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed', createdAt: NOW - 2 * 3600e3 })], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done');
+  commits = { 'worker/10-x': [{ sha: 'n1', at: NOW - 3600e3 }, 'a1'] }; refs = [['worker/11-x', 'n1']]; finish(W._list()[10]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /built on top of "Newer one"/);
   ok('two that are stacked');
 
   // ── never pushed twice: he repeats himself while his own push is going, and he says push while the early word is being decided.
@@ -243,7 +251,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   assert.match(await W.ship('10'), /INTEGRATION CHECK running/); await say("I already told you to push it when it's done"); await still(); await still(); assert.strictEqual(merged().length, 1); assert.strictEqual(checks().length, 1);
   let open; const gate = new Promise((r) => { open = r; });
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: () => gate.then(() => 'KEPT') } }); await say('push A when it is done'); rows.push({ persona: 'jarvis', role: 'user', content: 'hm', ts: AT + 90e3 });
-  finish(W._list()[10]); await until(() => W._list()[10].ahead.state === 'checking'); const lit = W.ship('10'); await still(); open(); assert.match(await lit, /ALREADY ON ITS WAY/); await until(() => told.length); assert.strictEqual(merged().length, 1); ok('never twice');
+  finish(W._list()[10]); await until(() => W._list()[10].ahead.state === 'checking'); const lit = W.ship('10'); await still(); open(); assert.match(await lit, /ALREADY ON ITS WAY/); await until(() => told.length); assert.strictEqual(merged().length, 1);
+  // he says push while it is still being checked, and the report lands in the middle of that push
+  let go; const slow = new Promise((r) => { go = r; }); await setup([job('10', 'Job A', { ahead: { at: AT, said: 'push A when it is done', to: 'jarvis', state: 'waiting' } })], { behave: (p, o) => (/\/merges$/.test(p) ? slow.then(() => ({ sha: 's' })) : undefined) });
+  Object.assign(W._list()[10], { status: 'done', endedAt: Date.now(), result: 'DONE\nok', pushed: 'pushed' }); const l2 = W.ship('10'); await until(() => merged().length); W._report(W._list()[10]); await still(); go(); await l2; await until(() => told.length); await still(); assert.strictEqual(merged().length, 1); assert.strictEqual(checks().length, 1);
+  ok('never twice');
 
   // ── the same words again: read again. After a take-back they save it again, after a failed read they are read.
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } });
@@ -306,8 +318,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await W.list(); await W.resumeAhead(); await until(() => checks().length); assert.deepStrictEqual(merged(), ['worker/10-x']);
   await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 1, 'its check is still going: not pushed again');
   // cut off while its report was being written: the report still comes, with the push in it
-  await setup([job('10', 'Job A', { status: 'done', grading: true, recovered: true, endedAt: NOW - 60e3, result: 'DONE\nThe map is bigger.', pushed: 'pushed', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'checking' } })]);
-  W._report(W._list()[10]); await until(() => told.length); assert.match(all(), /The map is bigger\.[\s\S]*It is being pushed now/); assert.strictEqual(merged().length, 1); assert.ok(!W._list()[10].grading);
+  await setup([job('10', 'Job A', { status: 'done', reporting: true, endedAt: NOW - 60e3, result: 'DONE\nThe map is bigger.', pushed: 'pushed', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'checking' } })]);
+  await W.recover(); await until(() => told.length); assert.match(all(), /The map is bigger\.[\s\S]*It is being pushed now/); assert.strictEqual(merged().length, 1); assert.ok(!W._list()[10].reporting);
+  // told before the restart, his word not acted on yet: it is now
+  await setup([job('10', 'Job A', { recovered: true, issueUrl: 'https://x/10', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'waiting' } })]); dbSays = [{ n: 1 }];
+  finish(W._list()[10]); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/10-x']); assert.match(all(), /"Job A"[\s\S]*It is being pushed now/); dbSays = [];
   await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 0); ok('restart');
 
   // ── work A.R.A. handed him comes back through her, her own job from her, a review after its own report; none of them without his word.
@@ -319,9 +334,23 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // ── "build it and push it when it's done": kept on the job that order starts, never on another one.
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM_NEW]: (u) => (/NEW JOB: "Snow resort"/.test(u) ? '{"push":true,"message":1}' : '{"push":false,"message":0}') } });
   const nw = { ...job('20', 'Snow resort', { status: 'queued' }) }; W._list() || await W.list(); W._list()[20] = nw;
+  NW.hear("Build a snow resort and push it when it's done", 'jarvis');
   let f = await PA.forNew(nw, "Build a snow resort and push it when it's done"); assert.match(f.text, /SAVED on this job only/); assert.strictEqual(W._list()[20].ahead.said, "Build a snow resort and push it when it's done"); assert.ok(!W._list()[10].ahead);
   assert.strictEqual(await PA.forNew(job('21', 'Plain'), 'Build me a plain thing'), null); const c0 = asked.length; await PA.forNew(job('22', 'Plain'), 'Make the roads wider'); assert.strictEqual(asked.length, c0);
-  f = await PA.forNew(W._list()[20], `${'Lots of detail about it. '.repeat(80)} and push it when it's done`); assert.match(f.text, /NOT saved/); ok('a new job');
+  f = await PA.forNew(W._list()[20], `${'Lots of detail about it. '.repeat(80)} and push it when it's done`); assert.match(f.text, /NOT saved/);
+  // picked back up hours later: it keeps the time he really said it, so a take-back since is seen; a time that can't be found saves nothing
+  await setup([job('20', 'Snow resort', { status: 'queued' })], { answers: { [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); const SAID = "Build a snow resort and push it when it's done";
+  f = await PA.forNew(W._list()[20], SAID); assert.match(f.text, /did NOT save/); assert.ok(!W._list()[20].ahead);
+  rows = [{ persona: 'jarvis', role: 'user', content: SAID, ts: NOW - 20 * 3600e3 }, { persona: 'jarvis', role: 'user', content: "Don't push the snow resort, I want to see it first", ts: NOW - 19 * 3600e3 }];
+  f = await PA.forNew(W._list()[20], SAID); assert.strictEqual(W._list()[20].ahead.at, NOW - 20 * 3600e3); model[PA.SYSTEM_STANDS] = (u) => (/want to see it first/.test(u) ? 'TAKEN_BACK' : 'KEPT');
+  finish(W._list()[20]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /you took that back after/); ok('a new job');
+
+  // ── his 9 PM report: a job he puts off there never goes out by itself, not even one already being checked for it.
+  const JN = require('../jarvisNightly');
+  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed', ahead: { at: AT, said: 'push A when it is done', to: 'jarvis', state: 'shipping' } }), job('11', 'Job C', { ahead: { at: AT, said: 'push C when it is done', to: 'jarvis', state: 'waiting' } })]);
+  settings.jarvis_nightly_last = JSON.stringify({ at: Date.now(), day: 'x', items: [{ n: 1, kind: 'ship', id: '10', title: 'Job A', label: 'Job A' }, { n: 2, kind: 'running', id: '11', title: 'Job C', label: 'Job C' }] });
+  J._setAsk(async () => '{"answering":true,"keep":[],"later":[1,2]}'); const nr = await JN.answer('Push both of those off');
+  if (nr) { assert.strictEqual(W._list()[10].ahead.recall, true); assert.strictEqual(W._list()[11].ahead, null); ok('put off at 9 PM'); } else throw new Error('the 9 PM answer was not read: ' + errors.slice(-3).join(' | '));
 
   // ── only ever pushing: nothing else in the server reads it.
   const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..');

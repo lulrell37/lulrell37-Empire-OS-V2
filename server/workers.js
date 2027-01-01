@@ -949,7 +949,7 @@ function report(w) {
   // 'fixing' / 'checking' forever with its temporary branch kept and nobody told.
   if (w.status === 'stopped' && w.purpose !== 'feature' && !['rebase', 'integration'].includes(w.purpose)) return; // a stopped build request still comes back to him
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
-    if (!sent) return realReport(w);
+    if (!sent) return realReport(w); if (w.ahead) aheadAfter(w); // told before the restart; his early word still has to be acted on
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
     lead_().landed(w);
   });
@@ -1091,9 +1091,15 @@ async function bringBack(w, full = '') {
 async function defaultReport(w) {
   w.reportedAt = Date.now();
   if (!w.ahead) return writeReport(w);
-  update(w, { grading: true }); // a restart in the middle of this still reports (recover)
+  update(w, { reporting: true }); // a restart in the middle of this still reports (reportAgain)
   try { await settleAhead(w, { reporting: true }); return await writeReport(w); } // he already said to push this one when it was done: it goes now, and the report says so
-  finally { update(w, { grading: false }); }
+  finally { update(w, { reporting: false }); }
+}
+// The restart cut its report off: it is written again. Its checks were already done, so nothing is graded or sent back a second time.
+async function reportAgain(w) {
+  w.recovered = true;
+  if (await alreadyReported(w).catch(() => false)) { update(w, { reporting: false }); return aheadAfter(w); }
+  return defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w));
 }
 async function writeReport(w) {
   const send = (x, t) => (herJob(w) ? t : voiceThenText(x, t)); // hers: bringBack sends it
@@ -1411,8 +1417,9 @@ async function recover() {
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
+  const cut = Object.values(list).filter((w) => w.reporting && w.status === 'done');
   const checks = resumeIntegration().catch((e) => console.error(`integration check failed: resume: ${e.message}`));
-  checks.then(resumeAhead).catch((e) => console.error(`push ahead failed: resume: ${e.message}`));
+  checks.then(async () => { for (const w of cut) await reportAgain(w).catch((e) => console.error(`workers failed: couldn't report #${w.id}: ${e.message}`)); }).then(resumeAhead).catch((e) => console.error(`push ahead failed: resume: ${e.message}`));
 }
 
 // ── Telegram board ───────────────────────────────────────────────────────────
@@ -2256,6 +2263,12 @@ async function shipRun(ref, ctx) {
   return shipRunPick(pick, ctx);
 }
 async function shipRunPick(pick, ctx) {
+  const ids = pick.map((w) => String(w.id)).filter(Boolean);
+  for (const i of ids) goingIn.set(i, (goingIn.get(i) || 0) + 1);
+  try { return await shipNow(pick, ctx); }
+  finally { for (const i of ids) { const n = goingIn.get(i) - 1; if (n > 0) goingIn.set(i, n); else goingIn.delete(i); } }
+}
+async function shipNow(pick, ctx) {
   if (pick.length > 1 || (pick.length === 1 && await integrationOn())) {
     pick.sort((a, b) => a.createdAt - b.createdAt);
     return shipBatch(pick, ctx);
@@ -2319,10 +2332,19 @@ async function carriesOther(w) {
   }
   const refs = await ghRetry(`${base}/git/matching-refs/heads/worker/`); // all of them in one answer
   if (!Array.isArray(refs)) throw new Error("GitHub didn't list the other branches");
-  for (const r of refs) { const br = String(r.ref || '').replace(/^refs\/heads\//, ''); if (br !== w.branch && r.object && own.has(r.object.sha) && idOf(br) && idOf(br) < (idOf(w.branch) || Number(w.id))) return other(br); }
+  for (const r of refs) { const br = String(r.ref || '').replace(/^refs\/heads\//, ''); if (br !== w.branch && r.object && own.has(r.object.sha) && idOf(br)) { // an older job's newest commit, or a newer one's own work (not a newer one that only started from this branch)
+    const x = other(br), c = commits.find((y) => y.sha === r.object.sha), at = Date.parse(((c.commit && c.commit.committer) || {}).date);
+    if (idOf(br) < (idOf(w.branch) || Number(w.id)) || !x.createdAt || at >= x.createdAt) return x;
+  } }
   // Its own branch is cut when it starts, so anything older on it came from somewhere else. (A job that carries on an earlier branch of the same thing keeps that work.)
-  if (w.branch.startsWith(`worker/${w.id}-`) && commits.some((c) => Date.parse(((c.commit && c.commit.committer) || {}).date) < (w.createdAt || 0) - 10 * 60e3)) return { title: 'earlier work' };
-  return null;
+  const older = w.branch.startsWith(`worker/${w.id}-`) ? commits.filter((c) => Date.parse(((c.commit && c.commit.committer) || {}).date) < (w.createdAt || 0) - 10 * 60e3).map((c) => c.sha) : [];
+  if (!older.length) return null;
+  for (const x of Object.values(list)) { // whose is it? One still on the list that has gone on since is found by the commits they share
+    if (x.id === w.id || x.kind !== 'code' || !x.branch || x.branch === w.branch || x.shipped || x.dropped || ['rebase', 'integration'].includes(x.purpose)) continue;
+    const c = await ghRetry(`${base}/compare/main...${encodeURIComponent(x.branch)}?per_page=100&page=1`).catch((e) => { if (/\b404\b|not found/i.test(e.message)) return null; throw e; });
+    if (((c && c.commits) || []).some((y) => older.includes(y.sha))) return x;
+  }
+  return { title: 'earlier work' };
 }
 async function shipJob(w, ctx = {}) { // exactly this job: never by a name or number another one could match
   mergedCache.delete(w.branch);
@@ -2349,7 +2371,7 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
   if (AHEAD_BUSY.includes(w.ahead.state) && !(await going())) aheadSet(w, { state: 'waiting' }); // a restart cut it off
   // It was held back over the work itself, went back and is finished again: his word still stands for it. One he took back never comes back by itself.
   if (reporting && w.ahead.state === 'held' && !w.ahead.taken && w.ahead.end !== w.endedAt) aheadSet(w, { state: 'waiting', why: '' });
-  if (w.ahead.state !== 'waiting' || w.status !== 'done' || w.partial || w.noVerdict || (w.grading && !reporting)) return; // not finished, or still being checked: its report comes back here
+  if (w.ahead.state !== 'waiting' || w.status !== 'done' || w.partial || w.noVerdict || w.grading) return; // not finished, or still being checked: its report comes back here
   if (!reporting && !((w.reportedAt || 0) >= (w.endedAt || 0)) && Date.now() - (w.endedAt || 0) < 30 * 60e3) return; // it ended this minute: the report settles it
   if (await going()) { update(w, { ahead: null }); return; } // his own "push" already has it on its way
   aheadSet(w, { state: 'checking', after: '' });
@@ -2413,10 +2435,11 @@ function aheadSays(text, b) {
   return cut < 0 ? `${text}\n\n${add.join('\n')}` : `${text.slice(0, cut)}\n\n${add.join('\n')}${text.slice(cut)}`; // near the top, so the voice says it too
 }
 // A restart in the middle of it: what was being read or pushed is picked up again, unless its check or conflict fix is still going.
-const shipsGoing = async () => new Set([...Object.values(await loadIntegration()).filter((b) => b.state === 'checking'), ...Object.values(await loadPending()).filter((b) => b.state === 'fixing')].flatMap((b) => (b.ids || []).map(String)));
+const goingIn = new Map(); // id -> how many pushes of it are in their first minutes, before they are saved anywhere
+const shipsGoing = async () => new Set([...goingIn.keys(), ...[...Object.values(await loadIntegration()).filter((b) => b.state === 'checking'), ...Object.values(await loadPending()).filter((b) => b.state === 'fixing')].flatMap((b) => (b.ids || []).map(String))]);
 async function resumeAhead() { // at boot, and every half hour with his list (theLead.tick)
   await load();
-  for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting')) {
+  for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && !w.reporting && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting')) {
     if (w.ahead.state !== 'waiting' && (aheadLock.has(w.id) || (await shipsGoing()).has(String(w.id)))) continue; // still on its way
     const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && comesFirst(y)) continue; // still behind that one
     w.reportedAt = Date.now(); await settleAhead(w);
