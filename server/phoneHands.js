@@ -32,7 +32,7 @@ const REAL = new RegExp('^(?:' + [
   'delete.*', 'remove', 'remove (?:account|all|from .*|photo|post|friend|member)', 'erase.*', 'clear (?:all|data|history|cache|storage|chat).*', 'uninstall.*', 'factory.*', 'reset (?:all|settings|network|phone|device|app|options|to).*', 'format.*', 'move to (?:trash|bin)', 'empty (?:trash|bin)', 'deactivate.*', 'close account',
   'install.*', 'allow.*', 'only this time', 'while using the app', 'always allow', 'accept.*', 'i agree', 'agree.*', 'grant.*', 'sign up.*', 'create (?:my )?account', 'sign out.*', 'log ?out.*',
   'call', 'call .*', 'dial', 'video call.*', 'voice call.*', 'start (?:video )?call', 'audio call.*', 'apply now', 'apply', 'unsubscribe', 'cancel (?:order|subscription|my .*|booking|membership|plan|ride|trip)', 'block', 'block .*', 'leave (?:group|chat).*', 'power off', 'restart',
-].join('|') + ')$', 'i');
+].map((w) => w.replace(/(\w)\.\*$/, '$1(?: .*)?')).join('|') + ')$', 'i'); // "delete.*" is "delete" or "delete chat", never "deleted items"
 const YESNO = /^(?:yes|ok|okay|continue|proceed|done|i understand|got it|turn off|turn on|keep going|next)$/i;
 const HEAVY = /\b(?:delete|erase|remove|permanent|can.?t be undone|cannot be undone|uninstall|reset|send|pay|payment|purchase|charge|order total|subscription|transfer|sign out|log out|discard)\b/i;
 const COOKIES = /^(?:accept|accept all|accept cookies|accept all cookies|allow all|allow all cookies|agree|i agree|agree and close|reject all|decline)$/i;
@@ -319,7 +319,7 @@ async function answer({ question: q = '', heard = '' } = {}) {
     const out = await ask(`He was asked: "${one(q, 500)}"\nHe then said: "${h}"`, 'Mr. Burrus is on a phone call with J.A.R.V.I.S., who is about to press something on his phone and has just asked him whether to. Decide what his words mean, by meaning, not by keywords (they come from speech-to-text).\nYES: he clearly tells him to go ahead with exactly that.\nNO: he says not to, or to stop or drop it.\nCHANGE: he wants it done but different ("make it seven", "say love you too", "not that one, the other").\nOTHER: he is talking about something else, thinking out loud, asking a question, or it is unclear.\nAnswer one word.', 6);
     const v = (/^(YES|NO|CHANGE|OTHER)\b/.exec(out.toUpperCase().replace(/^[^A-Z]+/, '')) || [])[1];
     return { verdict: v || 'OTHER' };
-  } catch (e) { fail(e); return { verdict: PLAIN_YES.test(h) ? 'YES' : 'OTHER' }; }
+  } catch (e) { fail(e); return { verdict: PLAIN_YES.test(h.replace(/[^a-z ]+/gi, '').replace(/\s+/g, ' ').trim()) ? 'YES' : 'OTHER' }; }
 }
 
 module.exports = { step, plan, answer, enabled, needsYes, question, tidy, json, SYSTEM, MODELS, _prompt: prompt, _setDeps: (d = {}) => { if (d.chat) chat = d.chat; model = ''; careful = ''; } };
