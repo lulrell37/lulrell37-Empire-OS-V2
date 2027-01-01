@@ -1767,7 +1767,7 @@ function resolveShip(ref, owner = '') {
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const want of wanted) {
     if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach(add); continue; }
-    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
+    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || !/^#?\d+$/.test(want) /* a bare number is a job or a number on his list, never a piece of a title ("push 13" sent out "Round 13 of ads") */ && String(w.title).toLowerCase().includes(want));
     if (hit.length) { hit.forEach(add); continue; }
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
     const raw = String(ref).split(/[,;]|\band\b/i).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);

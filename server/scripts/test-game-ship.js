@@ -67,6 +67,8 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
   setup(); o = await ship('582, 999'); ok(/NOTHING merged/.test(o) && !merged.length, 'an unknown number stops the push with a job of both halves in it too', o);
   setup(); o = await ship('548, 582'); ok(merged.join() === 'worker/582-x' && /#548/.test(o) && /#582[^.]*worked on the game too/.test(o), 'both kinds together: each is said', o);
+  // the same for an ordinary job whose title holds the number of another one, of a list item with no job, or of one he dropped
+  for (const [num, title] of [['548', 'Report numbers after 548'], ['13', 'Round 13 of ads'], ['14', 'Fix 14 things']]) { setup(['548', '583']); const all = JSON.parse(settings.workers); all['583'].title = title; settings.workers = JSON.stringify(all); o = await ship(num); ok(!merged.length, `"${num}" never ships "${title}"`, o); }
   // its half here went out: the game half is still not live, and "push it" says so instead of "nothing to ship" (which had nine finished pieces built again)
   setup(); { const all = JSON.parse(settings.workers); all['582'].shipped = 5; settings.workers = JSON.stringify(all); }
   o = await ship('582'); ok(/GAME WORK, NOT LOST/.test(o) && /#582/.test(o) && !/nothing to ship: no finished/.test(o) && !merged.length, 'a job of both halves whose half here is already in: its game half is still named', o);
