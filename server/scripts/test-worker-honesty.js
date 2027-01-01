@@ -34,11 +34,11 @@ assert.strictEqual(b.settleResult({ status: 'done', text: 'Could not sign in.' }
 // code workers
 assert.strictEqual(w.codeStatus({ status: 'done', result: 'FAILED: tests red' }).status, 'failed');
 const p = w.codeStatus({ status: 'done', result: 'PARTLY DONE: half' });
-assert.ok(p.status === 'needs_you' && p.partial);
+assert.ok(p.status === 'unfinished' && p.partial, 'not done, and not waiting on him either until it was checked');
 assert.strictEqual(w.codeStatus({ status: 'done', result: 'DONE: all' }).status, 'done');
 // 2026-12-12: a run cut off mid-render ("still rendering, waiting on it") was announced as finished with a push offer.
 const nv = w.codeStatus({ status: 'done', result: 'Still rendering the walking clip, waiting on it.' });
-assert.strictEqual(nv.status, 'needs_you'); assert.strictEqual(nv.partial, true); assert.strictEqual(nv.noVerdict, true);
+assert.strictEqual(nv.status, 'unfinished'); assert.strictEqual(nv.partial, true); assert.strictEqual(nv.noVerdict, true);
 
 // done action carries success
 const a = b.parseAction('{"thought":"x","action":{"type":"done","success":false,"result":"blocked","reason":"email check"}}');

@@ -12,7 +12,8 @@
 // sends the text with a one-line note why and logs `persona voice failed: …` for the sentinel.
 // Alerts (`voiceAfter: true`: loud.tellAra, the sentinel) are short notifications and go as text
 // only (below). The text-first / voice-after path stays for a `voiceAfter` send that is also
-// `asked` or a `report`; with the sentinel already reporting ElevenLabs out, no voice is tried.
+// `asked` or a `report`; with the sentinel already reporting ElevenLabs out, no voice is tried
+// (except A.R.A.'s: she goes out on her backup voice).
 // Silent by design: boards (edited in place, `tg('sendMessage')` direct), Confirm cards
 // (`reply_markup`, read out by their own card path), media, and any call with `voice: false`.
 // Off: env PERSONA_VOICE_ALL=off or the spoken switch `voice_all`.
@@ -40,6 +41,7 @@ const CHUNK_CHARS = 3800;        // personaVoice's ttsChunks size: each further 
 const ELEVEN_FETCH_MS = 60e3;
 const ELEVEN_ATTEMPTS = 2;
 const WORST_CHUNK_MS = ELEVEN_FETCH_MS * ELEVEN_ATTEMPTS;
+const BACKUP_CHUNK_MS = 60e3;    // A.R.A.: time left for her backup voice (one OpenAI call a piece) after ElevenLabs hung to the end
 const MARGIN_MS = 10e3;          // encode + upload slack on top of the worst case
 const MAX_CHARS = 3500;          // a very long message is voiced to here, then "the rest is in the text"
 const ELEVEN_CACHE_MS = 60e3;
@@ -94,7 +96,7 @@ function spokenText(text, max = MAX_CHARS) {
 const limitFor = (spoken, persona) => {
   if (TIMEOUT_OVERRIDE) return TIMEOUT_OVERRIDE;
   const chunks = Math.max(1, Math.ceil(String(spoken).length / CHUNK_CHARS));
-  return chunks * WORST_CHUNK_MS + MARGIN_MS + (persona === 'ara' ? 20e3 : 0);
+  return chunks * WORST_CHUNK_MS + MARGIN_MS + (persona === 'ara' ? 20e3 + chunks * BACKUP_CHUNK_MS : 0);
 };
 
 // Short notification -> text only. See the rule at the top of this file.
@@ -121,7 +123,7 @@ async function plan(persona, chat, text, o = {}) {
   const max = o.fullVoice ? Infinity : MAX_CHARS;
   const spoken = o.spoken != null ? spokenText(o.spoken, max) : spokenText(raw, max);
   if (spoken.replace(/[^a-z0-9]/gi, '').length < 4) return give();  // nothing a voice could say
-  if (await elevenOut()) return give();                            // the sentinel already told him
+  if (persona !== 'ara' && await elevenOut()) return give();       // the sentinel already told him; A.R.A. speaks on her backup voice (owner, 2027-01-01)
   const named = /→\s*A\.R\.A\.|^\W*(?:[A-Z]\.){3,}[A-Z.]*\s*(?:→|—|-|:)/.test(raw);
   return { spoken, after: !!o.voiceAfter, relay: persona === 'ara' && named };
 }

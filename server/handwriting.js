@@ -17,7 +17,7 @@ const COLORS = {
   white: [250, 248, 242], black: [18, 17, 16], gold: [240, 200, 120], yellow: [255, 226, 64], red: [226, 46, 44], blue: [56, 128, 246],
   green: [62, 200, 92], pink: [255, 108, 176], purple: [156, 92, 238], orange: [255, 142, 40], silver: [205, 210, 216], grey: [150, 152, 156], gray: [150, 152, 156],
 };
-const SIZES = { small: 0.7, big: 1.35, large: 1.35, huge: 1.8 };
+const SIZES = { tiny: 0.7, small: 0.7, big: 1.35, large: 1.35, huge: 1.8 };
 let FONT = null;
 const font = () => (FONT = FONT || JSON.parse(fs.readFileSync(`${__dirname}/penFont.json`, 'utf8')));
 
@@ -52,6 +52,8 @@ function penText(raw, style = 'script') {
 // with what is missing, so the persona that wrote it can put it right.
 const SAID = { 'half a': 0.5, 'a couple': 2, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const NUM = 'half a|a couple(?: of)?|an?|one|two|three|four|five|six|seven|eight|nine|ten';
+// Words that only tie an order together; never "not understood".
+const SMALL = 'and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|writing|colou?r|position|size|style|starting|starts?|stays?|staying|showing';
 function parseWrite(arg) {
   let s = ` ${String(arg || '').trim()} `;
   // 'single quotes' count too, apostrophes don't; 1m30s and 1.5 minutes are seconds.
@@ -61,7 +63,11 @@ function parseWrite(arg) {
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
     .replace(new RegExp(`\\b(${NUM})(?=(?:\\s*(?:to|or|-|–|—)\\s*(?:${NUM}|\\d+(?:\\.\\d+)?))?(?:\\s+more)?[\\s-]+(?:seconds?|secs?)\\b)`, 'gi'), (_, w) => SAID[w.toLowerCase().replace(/ of$/, '')]).replace(/(\d) more (?=(?:seconds?|secs?)\b)/gi, '$1 ') // "three seconds"
     .replace(/(?:\b(?:about|around|roughly|approximately|approx\.?|exactly|maybe|another|just|only)\s+|~\s*)(?=\d)/gi, '').replace(/\b(?:right|exactly|just) (?=(?:at|on|when|as)\b)/gi, '') // "for about 4s"
-    .replace(/\b(over|taking|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
+    .replace(/\bhalf a second\b/gi, '0.5s').replace(/\b(from|at|by|until|till) second (\d+(?:\.\d+)?)\b/gi, '$1 $2s').replace(/\bthe (\d+(?:\.\d+)?)[- ]seconds? mark\b/gi, '$1s')
+    .replace(/\bstaying (?:up )?(?:for )?(?=\d)/gi, 'for ').replace(/\b(?:and |then )*(?:wipe|clear|lose|kill|erase|get rid of) (?:it|them|that) (?=(?:at|by|after|in)\b)/gi, 'gone ').replace(/(?<!\b(?:is|are|stays?|too|so|very) )\blow (?:down )?(?:on|in) (?=(?:the )?(?:screen|frame|picture|video|shot)\b)/gi, 'bottom of ').replace(/(?<!\b(?:is|are|stays?|too|so|very) )\blow down\b/gi, 'bottom ')
+    .replace(/\b(over|taking|takes?|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
+    .replace(/\b(?:(?:and |it |to )?(?:takes?|taking) |over )?(?:about )?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?) (?:to write|of writing)(?: (?:it|them|this))?(?: out)?\b/gi, ' over $1s ').replace(/(?<!\b(?:at|from|to|till|until|by|over|after|in|first|last|tak(?:e|es|ing))\s+|[-–—@:.\d]\s*)\b(?:for )?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?) on (?:the )?screen\b/gi, ' for $1s ') // "2 seconds on screen" is how long; "at 2s on the screen" is when
+    
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
@@ -102,7 +108,7 @@ function parseWrite(arg) {
   take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
   take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
   take(new RegExp(`\\b(?:until|till|to)\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
-  take(new RegExp(`\\b(?:over|taking|written in|write time)\\s+${SECS}`, 'i'), (_, v) => { o.over = secs(v); });
+  take(new RegExp(`\\b(?:over|(?:(?:writing|writes|it) )?tak(?:ing|es?)|written in|write time)\\s+${SECS}(?: to write(?: it)?)?`, 'i'), (_, v) => { o.over = secs(v); });
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
   take(new RegExp(`\\b(?:at|from|starts?(?: at| after)?|after|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
   if (/\b(?:top|upper|bottom|lower)\b/i.test(s)) take(/\b(?:in the )?cent(?:er|re)(?:e?d)?\b/i, () => {}); // "centered at the top": it is written centred anyway
@@ -111,7 +117,7 @@ function parseWrite(arg) {
   if (o.at != null && o.last != null) { not.push(o.last ? `in the last ${o.last}s` : 'at the end'); o.last = null; } // two starts: the time he gave wins
   if (doneBy != null) { if (o.at != null && doneBy > o.at && o.over == null) o.over = doneBy - o.at; else not.push(`finished by ${doneBy}s`); }
   if (fadeAt != null && o.at == null && !o.cue && o.last == null) o.at = fadeAt;
-  o.ignored = not.concat(s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(/\b(?:and|then|the|a|in|ink|it|its|words?|text|please|on|at|over|of|with|screen|video|footage|handwritten|handwriting|colou?r|position|size|style|starting|starts?|stays?|staying|showing)\b/gi, ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean));
+  o.ignored = not.concat(s.replace(/\b(?:on|over|of|across) (?:the )?picture\b/gi, ' ').replace(new RegExp(`\\b(?:${SMALL})\\b`, 'gi'), ' ').split(/[,;\s]+/).map((x) => x.replace(/^[.:]+|[.:]+$/g, '')).filter(Boolean));
   const t = penText(m[1].replace(/\\n/g, '\n'), o.style);
   if (!t.text) throw new Error('write: there is nothing in those quotation marks a pen can write');
   if (t.text.length > MAX_CHARS) throw new Error(`write: that's ${t.text.length} characters; keep one piece of handwriting under ${MAX_CHARS} (use several write: parts)`);
@@ -467,4 +473,4 @@ function overlayChain(items, first, from, to) {
 }
 
 const colorName = (c) => Object.keys(COLORS).find((k) => COLORS[k].join() === c.join()) || `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-module.exports = { colorName, W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };
+module.exports = { SMALL, colorName, W, H, FPS, MAX_CHARS, MAX_WRITES, COLORS, penText, parseWrite, round, lineStrokes, wrap, layout, paceFor, place, inkFor, draw, overlayChain };

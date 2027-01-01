@@ -92,6 +92,9 @@ const SERVER_ENV = /no GITHUB_TOKEN on the server/i;
 
 const oneLine = (t, n = 240) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+// The first reruns start at once; a job that keeps failing spaces them out (5, 10, then 15 min) so a broken setup never spins.
+const gapMs = (streak) => (streak <= 2 ? 0 : Math.min(15, (streak - 2) * 5) * 60e3);
+
 // Decide what happens to a finished run. out = { status, result, partial } AFTER codeStatus.
 // Returns null (report it as before) or { kind: 'limit'|'failure', at, reason, parsed }.
 // ctx: { on: switch state, aborted: he stopped it, now, bodyOf(text) }
@@ -100,19 +103,18 @@ function decide(w, out, ctx = {}) {
   if (ctx.on === false) return null;
   if (!w || w.kind !== 'code' || NO_RERUN_PURPOSE.has(w.purpose)) return null;
   if (ctx.aborted || out.status === 'stopped' || out.status === 'done') return null;
-  if (out.status !== 'failed' && !(out.status === 'needs_you' && out.partial)) return null;
+  if (!['failed', 'unfinished'].includes(out.status) && !(out.status === 'needs_you' && out.partial)) return null;
   const text = String(ctx.body !== undefined ? ctx.body : out.result || '');
   if (SERVER_ENV.test(text)) return null;
-  if (needsHim(text, !!out.partial)) return null;
+  // Something of it waits on him, but its own last round still found a flaw it can fix: that is fixed first (owner, 2027-01-01).
+  if (needsHim(text, !!out.partial) && !require('./unfinished').stillFound(text).length) return null;
   const lim = limitText(text);
   if (lim) {
     const wait = limitWait(lim, w.limitHits || 0, now);
     return { kind: 'limit', at: wait.at, parsed: wait.parsed, reason: oneLine(lim) };
   }
   const streak = (w.failStreak || 0) + 1;
-  // The first reruns start at once; a job that keeps failing spaces them out (5, 10, then 15 min) so a broken setup never spins.
-  const gap = streak <= 2 ? 0 : Math.min(15, (streak - 2) * 5) * 60e3;
-  return { kind: 'failure', at: now + gap, reason: oneLine(text || 'it ended with no report') };
+  return { kind: 'failure', at: now + gapMs(streak), reason: oneLine(text || 'it ended with no report') };
 }
 
 // The note posted on the issue before the next run: worker.yml feeds every comment that starts with
@@ -131,4 +133,4 @@ function noticeText(w, reasons) {
   return `🔁 I've tried "${w.title}" ${NOTIFY_AFTER} times in a row and it keeps failing. What keeps breaking:\n${quoted}\n\nI'm not stopping: I'm running it again with a different approach. Say stop on it if you want me to quit, or tell me what to change.${w.issueUrl ? `\n\nIssue: ${w.issueUrl}` : ''}`;
 }
 
-module.exports = { parseReset, limitText, limitWait, needsHim, decide, issueNote, noticeText, NOTIFY_AFTER, NO_RERUN_PURPOSE, BACKOFF_MS };
+module.exports = { gapMs, parseReset, limitText, limitWait, needsHim, decide, issueNote, noticeText, NOTIFY_AFTER, NO_RERUN_PURPOSE, BACKOFF_MS };

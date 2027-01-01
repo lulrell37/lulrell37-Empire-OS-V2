@@ -43,7 +43,7 @@ function parseJoin(arg, count) {
     if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: (half|third|quarter)| part| side)?\\s*(?:(\\d{1,2})\\s*(?:%|percent\\b|(?=\\s+from\\b)))?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
       const area = m[1].toLowerCase().replace(/^cent(er|re)$/, 'middle');
       o.parts.push({ area, pct: m[3] ? Math.min(90, Math.max(5, Number(m[3]))) / 100 : m[2] ? { half: 1 / 2, third: 1 / 3, quarter: 1 / 4 }[m[2].toLowerCase()] : null, take: take(m[4]), at: m[5] ? Number(m[5]) : 0 });
-    } else if ((m = c.match(/^box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
+    } else if ((m = c.match(/^(?:an? |the )?box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:the )?(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
@@ -58,13 +58,14 @@ function parseJoin(arg, count) {
     else if (/^(?:(?:crop to )?fill(?: the)?(?: frame| screen)?|full ?screen|no (?:black )?bars)$/i.test(c)) o.fill = true;
     else extra.push(c);
   }
+  if (count > 2 && (extra.some((c) => /^mute\b.*\d/i.test(c)) || (typeof o.sound === 'number' && extra.some((c) => /^(?:take |clip |video |link )?\d$/i.test(c))))) throw new Error(`join: with ${count} takes the sound is all of them (say nothing), one of them (sound from 2) or none (sound none); some on and some off can't be done`);
   // Words that name a part of the frame but don't say which take: never guessed.
   if (!o.parts.length && extra.some((c) => new RegExp(`\\b(?:${AREA}|box|over(?:lay)?|on top|behind|side by side)\\b`, 'i').test(c))) throw new Error('join: say which take each part of the picture comes from, e.g. join: top from 1, bottom from 2  (or left / right / middle, or box left% top% width% height% from 2). For one after the other, just join');
   // An order said in words is not followed quietly the other way round.
   if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw new Error('join: the takes play in the order of their links; put the links in the order you want and write just join');
   // Anything else that sounds like an order (where, whose sound, which first) is never let slip into the notes.
   const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|swap(?:ped)?|stack(?:ed)?|halves|half|picture in picture|side|sound|audio|voice|silent|mute|from)\b/i.test(c));
-  if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; from 2 at 3s), with sound from 1, or sound none`);
+  if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; bottom from 2 at 3s, to bring it in later), with sound from 1, or sound none`);
   o.extra = extra.join(', ');
   if (o.parts.length) {
     if (o.after) throw new Error('join: either one after the other, or parts of one picture, not both');

@@ -8,12 +8,16 @@
 //
 // Under an A+ it goes back to the same job, branch and issue with what is wrong, as often as it takes (JARVIS_CHECK_REDOS sets a limit); then it reaches him with
 // what is still not right, never called finished work. Never sent back: a browse job (it could act on a site twice) and anything shipped.
+// A job that says itself it isn't finished (status unfinished, server/unfinished.js) is opened the same way (owner, 2027-01-01: no gaps, and
+// nothing half done reaches him sounding ready): it is never an A+, everything it can still do itself sends it back, and only when nothing
+// but his own word, key or choice is left does it reach him, as NOT ready.
 // The check itself failing = the report goes out and says it was not checked. Never a made-up grade.
 // JARVIS_CHECK=off. Failures log `jarvis check failed: why`. node server/scripts/test-lead-check.js
 const enabled = () => process.env.JARVIS_CHECK !== 'off';
 // No limit (owner, 2026-12-30: "It's no up to 4 times. I need A plus, however long it takes"). The env number is only there to stop it in an emergency.
 const MAX_REDO = () => { const v = process.env.JARVIS_CHECK_REDOS, n = Number(v); return v && Number.isFinite(n) ? Math.max(0, n) : Infinity; };
 const DIFF_CHARS = 60000, FILE_CHARS = 9000;
+const GAME = 'lulrell37/empire-city-models';
 let deps = null;
 const D = () => deps || {
   gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
@@ -32,12 +36,21 @@ SEEN WORKING is a separate thing from the grade. "Built" means the code is there
 Your "fix" lines go on a page other people can read: never put his own words, names, amounts, keys or anything private in them.
 Answer with JSON only: {"judged":["3 to 8 short notes, each naming the ask or file and what you saw"],"grade":"A+|A|B|C|D|F","why":"one short plain sentence a 10-year-old would understand, no file names","fix":["each thing that must change to be an A+, one short exact order each"],"not_seen":["each thing that is built but nobody has seen working, in plain words, at most 3"]}. fix is empty only for A+.`;
 
-function parse(raw) {
+// Added for a job that says itself it isn't finished.
+const OPEN = `
+
+THIS JOB SAYS ITSELF THAT IT IS NOT FINISHED, so it is never an A+, however good the rest is. Sort EVERYTHING that is still open into exactly one of two lists: every item its own report names as not done, not tested, still failing or still found, and everything you see yourself.
+"fix": whatever the job can still do by itself: code, a test that was not run or does not pass, a picture, another way, one more clean round of its own "what can go wrong" check. In doubt, it goes here.
+"only_him": ONLY what nobody but Mr. Burrus can give: his OK for a change to trading, money or sign-in code; a key, login, card or code only he has; a choice only he can make; or an outside service that refused after the job really tried it (name the service). His push is never one: unfinished work does not wait for a push. Something that is built and can only be looked at after it ships is not open: leave it out of both lists and name it in not_seen. Say each in one plain sentence he can answer, no file names, and like fix nothing private.
+Your JSON carries one more field: "only_him":["..."]. Here fix may be empty when everything still open is in only_him.`;
+
+function parse(raw, open = false) {
   const m = /\{[\s\S]*\}/.exec(String(raw || '')); if (!m) return null;
   let j; try { j = JSON.parse(m[0]); } catch { return null; }
   const g = /^(A\+|A-?|[BCDF][+-]?)$/.exec(String(j.grade || '').trim().toUpperCase()); if (!g) return null;
   const list = (v, n) => (Array.isArray(v) ? v : [v]).map((x) => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, n).map((x) => x.slice(0, 400));
   const why = String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 300), fix = list(j.fix, 8);
+  if (open) return { grade: g[1] === 'A+' ? 'A' : g[1], why, fix, onlyHim: list(j.only_him, 6), notSeen: list(j.not_seen, 3) };
   if (g[1] !== 'A+' && !fix.length) return null; // nothing to change means nothing to send back: that answer contradicts itself
   return { grade: g[1], why, fix: g[1] === 'A+' ? [] : fix, notSeen: list(j.not_seen, 3) };
 }
@@ -47,16 +60,21 @@ async function evidence(w) {
   const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
   const miss = (what, e) => { unopened.push(what); console.error(`jarvis check failed: opening ${what} of #${w.id}: ${e.message}`); };
   const code = async () => {
-    if (w.kind !== 'code' || !w.branch || !/pushed/.test(w.pushed || '')) { if (w.kind === 'code') out.push('CODE: the job pushed no commits, so nothing in the code changed.'); return; }
-    try {
-      const { owner, repo } = D().repo(), c = await D().gh(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`), files = (c && c.files) || [];
-      let left = DIFF_CHARS; const shown = [], names = [];
+    if (w.kind !== 'code') return;
+    // A game job pushes the same branch name to the private game project, and often nothing here (scripts/game-code.sh).
+    const at = (repo, base) => `/repos/${repo}/compare/${base}...${encodeURIComponent(w.branch)}`, { owner, repo } = D().repo(), from = [];
+    if (w.branch && /pushed/.test(w.pushed || '')) from.push([at(`${owner}/${repo}`, 'main'), '', 'the changed code']);
+    if (w.branch && /\bgame-code\.sh\b/.test(ownAsk(w))) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
+    if (!from.length) out.push('CODE: the job pushed no commits, so nothing in the code changed.');
+    let left = DIFF_CHARS;
+    for (const [url, where, what] of from) try {
+      const c = await D().gh(url), files = (c && c.files) || [], shown = [], names = [];
       for (const f of files) {
         const p = f.patch ? cut(f.patch, FILE_CHARS) : '';
         if (p && p.length <= left) { left -= p.length; shown.push(`--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${p}`); } else names.push(`${f.filename} (+${f.additions} -${f.deletions})`);
       }
-      out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
-    } catch (e) { miss('the changed code', e); }
+      out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
+    } catch (e) { miss(what, e); }
   };
   const files = async () => {
     const up = ((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `${f.name}: ${f.link}`).join('\n');
@@ -78,13 +96,23 @@ async function evidence(w) {
 
 // null = not checked. Else { grade, grades, line, note, redo }.
 async function check(w, { mayRedo = true } = {}) {
-  if (!enabled() || !w || w.purpose || w.status !== 'done') return null;
+  const open = !!w && w.status === 'unfinished', U = require('./unfinished');
+  if (!enabled() || !w || w.purpose || !(w.status === 'done' || open)) return null;
   let v = null, seen = { text: '', unopened: [] };
   try {
     seen = await evidence(w);
     const rules = await Promise.resolve().then(() => D().rules()).catch(() => '');
-    v = parse(await D().ask(SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`));
+    const own = open ? U.open(w.result) : [];
+    v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);
     if (!v) throw new Error('the check came back unreadable');
+    if (open && !v.fix.length) {
+      // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
+      // finished is no answer: it finishes what it named, or says DONE with the proof.
+      const found = U.left(w.result, v.onlyHim);
+      // v.fix is what he would read; v.order is what the job is told.
+      if (found.length) { v.fix = found.map((x) => x.slice(0, 400)); v.order = found.map((x) => `Your own last round still found this, fix it and run rounds until one finds nothing: ${x}`.slice(0, 500)); }
+      else if (!v.onlyHim.length) { v.fix = ['It says itself that it is not finished, and the check could not see what is left.']; v.order = ['Finish what your own report still names as not done or not tested. If nothing is left but what can only be seen after it ships, say DONE on the first line, show the proof, and say that part in words instead of as NOT DONE.']; }
+    }
   } catch (e) {
     console.error(`jarvis check failed: #${w.id} ${w.title}: ${e.message}`);
     return { grade: '', grades: w.checks || [], redo: '', note: 'not checked', line: "I couldn't check this one myself, so what's above is the job's own report." };
@@ -93,8 +121,9 @@ async function check(w, { mayRedo = true } = {}) {
   const redo = !good && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();
   const unseen = v.notSeen.length ? ` Built, but nobody has seen it work yet: ${v.notSeen.join('; ').replace(/[.;]+$/, '')}.` : '';
   const blind = seen.unopened.length ? ` I couldn't open ${seen.unopened.slice(0, 3).join(', ')}.` : '';
-  return { grade: v.grade, grades, why: v.why, fix: v.fix, redo: redo ? `J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
-    note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : `still ${v.grade}: ${v.fix[0]}`,
-    line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
+  const redoNow = redo && (!open || v.fix.length);
+  return { grade: v.grade, grades, why: v.why, fix: v.fix, ...(open ? { onlyHim: v.onlyHim } : {}), redo: redoNow ? `${open ? 'It said itself it was not finished. ' : ''}J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${(v.order || v.fix).map((x, i) => `${i + 1}) ${x}`).join(' ')}${open && v.onlyHim.length ? ` Only Mr. Burrus can give these, so don't wait on them: keep each one in the report as a line ending in NEEDS YOUR OK and why: ${v.onlyHim.join(' ')}` : ''}` : '',
+    note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : open ? 'NOT ready: not finished' : `still ${v.grade}: ${v.fix[0]}`,
+    line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : open ? ' It is NOT finished.' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }
 module.exports = { check, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };

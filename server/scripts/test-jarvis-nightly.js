@@ -29,20 +29,33 @@ const h = 3600e3;
   assert.ok(r.sent);
   const t = sent[0];
   assert.match(t, /^🌙 Tonight's report, Friday, Dec 11/);
-  assert.match(t, /✅ Finished today \(5\):/);
-  for (const x of ['Group chat double posts', 'Voice fix already shipped', 'Board buttons (partly done)', 'A.R.A. research (A.R.A.)', 'R.O.G.U.E.: Clip scan: Kai']) assert.ok(t.includes(x) || (x.startsWith('R.O.G.U.E.') && /ROGUE: Clip scan|R\.O\.G\.U\.E\.: Clip scan/.test(t)), x + '\n' + t);
+  assert.match(t, /✅ Finished today \(4\):/);
+  for (const x of ['Group chat double posts', 'Voice fix already shipped', 'A.R.A. research (A.R.A.)', 'R.O.G.U.E.: Clip scan: Kai']) assert.ok(t.includes(x) || (x.startsWith('R.O.G.U.E.') && /ROGUE: Clip scan|R\.O\.G\.U\.E\.: Clip scan/.test(t)), x + '\n' + t);
   assert.ok(!/Finished today[\s\S]*Yesterday job[\s\S]*Waiting to ship/.test(t), 'yesterday is not today');
-  assert.match(t, /❌ Didn't finish today \(1\):\n1\. Groq sign up \(didn't finish\)/);
+  assert.match(t, /❌ Didn't finish today \(2\):\n1\. Board buttons \(NOT ready, not finished\)\n2\. Groq sign up \(didn't finish\)/);
   const ship = t.split('📦')[1].split('🔧')[0];
-  assert.match(ship, /Finished, waiting to ship \(4\)/);
+  assert.match(ship, /Finished, waiting to ship \(3\)/);
   assert.ok(!/number \d|Pull request \d|#\d|push \d/i.test(t), 'no job or pull request numbers anywhere');
-  for (const x of ['2. Group chat double posts', '3. Board buttons', '4. Yesterday job', '5. Build: Etsy listing editor (open pull request)']) assert.ok(ship.includes(x), x + '\n' + ship);
+  for (const x of ['3. Group chat double posts', '4. Yesterday job', '5. Build: Etsy listing editor (open pull request)']) assert.ok(ship.includes(x), x + '\n' + ship);
+  assert.ok(!/Board buttons/.test(ship), 'an unfinished job is never offered to ship');
   assert.ok(!/Voice fix already shipped|dup of 301|A\.R\.A\. research/.test(ship), 'shipped, duplicate PR and nothing-pushed are not waiting');
   assert.match(t, /🔧 Running now \(2\):\n6\. Talon chart — 40%\n(?:S\.A\.G\.E\.|SAGE): Deep research: forex — 60%/);
   assert.match(t, /⏳ Waiting in line \(1\):\n7\. Etsy sync/);
   assert.match(t, /Which do you want to keep, and which should I push off to tomorrow\?/);
   const saved = JSON.parse(store.jarvis_nightly_last);
-  assert.deepStrictEqual(saved.items.map((i) => [i.n, i.kind, i.id || i.branch]), [[1, 'retry', '304'], [2, 'ship', '301'], [3, 'ship', '303'], [4, 'ship', '305'], [5, 'ship', 'claude/issue-41'], [6, 'running', '306'], [7, 'queued', '307']]);
+  assert.deepStrictEqual(saved.items.map((i) => [i.n, i.kind, i.id || i.branch]), [[1, 'retry', '303'], [2, 'retry', '304'], [3, 'ship', '301'], [4, 'ship', '305'], [5, 'ship', 'claude/issue-41'], [6, 'running', '306'], [7, 'queued', '307']]);
+
+  // an unfinished job whose conflict fix failed is still listed, and its branch is never offered; nor is a finished one under newer unfinished work
+  {
+    const code = (id, o) => ({ id, kind: 'code', status: 'done', endedAt: now - h, createdAt: Number(id), pushed: `pushed ${o.branch}`, ...o }), got = [];
+    const list = [code('401', { title: 'Half a door', branch: 'worker/401', status: 'needs_you', partial: true }), code('402', { title: 'Fix conflict', branch: 'worker/401', purpose: 'rebase', status: 'failed' }),
+      code('403', { title: 'First part', branch: 'worker/403' }), code('404', { title: 'Second part', branch: 'worker/403', status: 'needs_you', partial: true })];
+    list.push(code('405', { title: 'Done door', branch: 'worker/405' }), code('406', { title: 'Fix conflict 2', branch: 'worker/405', purpose: 'rebase', status: 'needs_you', partial: true }));
+    N._setDeps({ workers: list, jobs: [], prs: [{ number: 1, title: 'PR door', branch: 'worker/401' }, { number: 2, title: 'PR part', branch: 'worker/403' }], merged: async () => false, tell: async (x) => got.push(x), now, getSetting: async (k, f) => f, setSetting: async () => {} });
+    await N.tick();
+    assert.match(got[0], /Half a door \(NOT ready, not finished\)/); assert.match(got[0], /Second part \(NOT ready, not finished\)/);
+    assert.match(got[0], /waiting to ship \(1\):\n\d+\. Done door/, 'a conflict fix that is only partly done never hides finished work'); assert.ok(!/PR door|PR part|First part/.test(got[0].split('📦')[1]), got[0]);
+  }
 
   // ── his answer, acted on in code ──
   const J = require('../intentJudge');
@@ -55,11 +68,11 @@ const h = 3600e3;
   };
   const base = { workers, jobs, prs: [], merged, tell: async () => {}, now: now + 600e3, getSetting: async (k, f) => (k in store ? store[k] : f), setSetting: async (k, v) => { store[k] = String(v); }, W: Wfake };
   N._setDeps(base);
-  J._setAsk(async (sys, user) => (/what time is it/.test(user) ? '{"answering": false}' : '{"answering": true, "keep": [1, 2, 7], "later": [5, 6]}'));
+  J._setAsk(async (sys, user) => (/what time is it/.test(user) ? '{"answering": false}' : '{"answering": true, "keep": [2, 3, 7], "later": [5, 6]}'));
   assert.strictEqual(await N.answer('what time is it?'), '', 'not an answer: nothing done');
   assert.strictEqual(acts.length, 0);
   assert.strictEqual(await N.answer('[SENT ON YOUR OWN, 9 PM] keep all'), '', 'a bot-sent turn is never his answer');
-  const block = await N.answer('keep 1, 2 and the Etsy one, push off the PR and the chart');
+  const block = await N.answer('keep 2, 3 and the Etsy one, push off the PR and the chart');
   assert.deepStrictEqual(acts, [['start', 'Groq sign up', 'browse'], ['ship', '301', 'jarvis'], ['hold', '307', 'now']]);
   assert.match(block, /kept "Groq sign up": running it again now \(slot 3\)/);
   assert.match(block, /kept "Group chat double posts": merged into main/);
@@ -81,7 +94,7 @@ const h = 3600e3;
   // a failing step is reported, never hidden
   store.jarvis_nightly_last = JSON.stringify({ ...saved, answered: false });
   N._setDeps({ ...base, W: { ...Wfake, ship: async () => { throw new Error('merge conflict'); } } });
-  J._setAsk(async () => '{"answering": true, "keep": [2], "later": []}');
+  J._setAsk(async () => '{"answering": true, "keep": [3], "later": []}');
   const errLog = console.error; console.error = () => {};
   assert.match(await N.answer('ship it'), /kept "Group chat double posts": FAILED — merge conflict/);
   console.error = errLog;
