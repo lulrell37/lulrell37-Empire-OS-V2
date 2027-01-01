@@ -1838,10 +1838,15 @@ const CONFLICT_TEXT = (w) => `it conflicts with main; start a conflict fix for i
 const SHIP_SEP = /\s*[,;]\s*(?:and\s+)?|\s+and\s+/i;
 function shipParts(ref) {
   let t = String(ref || '').trim() || 'all'; const kept = [];
-  const pieces = t.split(SHIP_SEP);
-  if (pieces.length > 1 && !pieces.some((x) => /^(?:worker\s+)?(?:#?\d+|all)$/i.test(x.trim())) && Object.values(list).some((w) => w.kind === 'code' && String(w.title || '').toLowerCase().includes(t.toLowerCase()))) return [t]; // part of one name
   const names = [...new Set(Object.values(list).filter((w) => w.kind === 'code').map((w) => String(w.title || '').trim()).filter((x) => SHIP_SEP.test(x)))].sort((a, b) => b.length - a.length);
   for (const n of names) t = t.replace(new RegExp(`(^|[,;]\\s*|\\sand\\s+)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s*(?:$|[,;])|\\s+and\\s)`, 'gi'), (m, lead) => { kept.push(m.slice(lead.length)); return `${lead}\u0001${kept.length - 1}\u0001`; });
+  // Part of one name ("keyboard and mouse input", "Levels 9 and 10" of a longer title) stays whole too, unless each piece is the name of something else he could mean.
+  const code = Object.values(list).filter((w) => w.kind === 'code'), has = (w, x) => String(w.title || '').toLowerCase().includes(x.toLowerCase()), bare = (x) => /^(?:worker\s+)?(?:#?\d+|all)$/i.test(x);
+  t = t.split(/(\s*[,;]\s*(?:and\s+)?)/i).map((seg) => {
+    const bits = seg.split(SHIP_SEP).map((x) => x.trim()).filter(Boolean), names = bits.filter((x) => !bare(x));
+    if (bits.length < 2 || !names.length || !code.some((w) => has(w, seg.trim())) || names.every((x) => code.some((w) => (w.status === 'done' || w.partial) && has(w, x) && !has(w, seg.trim())))) return seg;
+    kept.push(seg.trim()); return `\u0001${kept.length - 1}\u0001`;
+  }).join('');
   const parts = t.split(SHIP_SEP).map((x) => x.trim().replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i])).filter(Boolean);
   return parts.length ? parts : ['all'];
 }
@@ -2299,9 +2304,10 @@ async function ship(ref, owner = '') {
   const waits = (w) => w.status !== 'stopped' && !U.tookOver(jobs, w);
   // an unfinished game job has no branch here to look for (gameShip.js), but it is left out of "all" the same way, unless he named it too
   const game = hasAll(ref) ? gameJobs(owner).filter((w) => w.partial && !w.shipped && waits(w) && !gameNamed(ref, owner).some((g) => g.w === w)) : [];
-  const along = jobs.filter((x) => pick.some((w) => w.id !== x.id && w.branch === x.branch && !w.external && U.openOnTop([x], w)));
+  // Unfinished work that goes out, whichever way he named it, is said (gameShip.js says it for a job that worked on the game too).
+  const along = jobs.filter((x) => x.partial && !x.shipped && waits(x) && !['rebase', 'integration'].includes(x.purpose) && !require('./gameShip').worksOnGame(x) && pick.some((w) => w.branch === x.branch));
   let said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
-  if (along.length) said = `${said.replace(/\w$/, '$&.')} THAT BRANCH ALSO CARRIES WORK THAT IS NOT FINISHED: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
+  if (along.length && !/^NOTHING merged/.test(said)) said = `${said.replace(/\w$/, '$&.')} THIS CARRIES WORK THAT IS NOT FINISHED by its own report: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
   for (const w of open) if (waits(w) && ![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
   left.push(...game);
   return left.length ? `${said.replace(/\w$/, '$&.')} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
