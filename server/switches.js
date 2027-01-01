@@ -229,7 +229,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
       if (Object.keys(MARKET_KEYS).some((k) => spare.has(k))) todo = todo.filter((k) => k !== 'trading'); // sparing one market: the main switch stays
       if (on && todo.some(gated) && (await require('./talonSwitch').ownerIntent(asked, 'on')) !== 'yes') { todo = todo.filter((k) => !gated(k)); note = ' T.A.L.O.N.\'s trading was left alone: it needs his own clear word.'; }
       const did = await set(todo, on, { by: persona });
-      return `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${did.join('; ')}. Left as they were: ${[...spare].map((k) => SWITCHES[k][0]).join('; ')}; the sentinel, reminders and auto fixes going live.${note}`;
+      return `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${did.join('; ')}. Left as they were: ${[...spare].map((k) => SWITCHES[k][0]).join('; ')}; the sentinel, reminders, new-venture cards and auto fixes going live.${note}`;
     }
     if (scope !== 'EVERYTHING' && (isAllPhrase(arg) || keys.length > 3)) return scope === 'EXCEPT'
       ? `${name}: nothing changed yet. He said everything EXCEPT something: emit [${name}: all except <what he named>].`
@@ -266,7 +266,7 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
   if (on && todo.some((k) => TALON_FOLLOWS.has(k)) && await require('./talonSwitch').isHalted().catch(() => false)) out += ' But T.A.L.O.N. himself is switched off, and this only comes while he is on: say so.';
   if (skipped.length) out += ` SKIPPED (still off): ${skipped.join('; ')}.`;
-  if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders and auto fixes going live (name them to change those).';
+  if (allPhrase && on) out += ' Not touched by "all": the sentinel, reminders, new-venture cards and auto fixes going live (name them to change those).';
   return out;
 }
 
