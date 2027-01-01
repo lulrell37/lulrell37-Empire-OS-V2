@@ -182,6 +182,21 @@ t._setDeps({
     db.session = 'NEWER'; P.getDialogs = async () => { throw lost(); }; await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(db.session, 'NEWER'); assert(mine.destroyed, 'a dropped connection never connects again by itself');
     P.getDialogs = was;
   }
+  // Nothing that is let go stays connected: a saved sign-in found dead at start, the first of two "send me the code", and a reconnect already on its way.
+  { const made = [], wasConnect = P.connect, wasCode = P.sendCode; P.connect = async function () { made.push(this); await wasConnect.call(this); };
+    t._reset(); db.session = 'OLD'; authorized = false; assert.strictEqual((await t.connect()).status, 'needs_login'); authorized = true; assert(made[0].destroyed && !made[0].connected);
+    await t.login('+12405551234'); made[1]._sender = { _connect: async () => { throw new Error('connected again'); } }; await t.login('+12405551234'); assert(made[1].destroyed && !made[1].connected); await made[1]._sender._connect();
+    P.sendCode = async () => { throw new Error('PHONE_NUMBER_BANNED'); }; await assert.rejects(t.login('+12405551234'), /BANNED/); P.sendCode = wasCode; assert(made[3].destroyed); await assert.rejects(t.code('22222'), /no login waiting/);
+    await Promise.all([t.login('+12405551234'), t.login('+12405551234')]); assert.strictEqual(made.slice(0, 6).filter((c) => c.connected).length, 1); const open = made.find((c) => c.connected);
+    // Two quick taps on Sign in: one sign-in, the same answer twice, one connection, still alive.
+    invoked = []; told.length = 0; const two = await Promise.all([t.code('22222', 'right'), t.code('22222', 'right')]);
+    assert(two[0].ok && two[1].ok); assert.strictEqual(invoked.filter((x) => x === 'CheckPassword').length, 1); assert.strictEqual(t._client(), open); assert(open.connected && !open.destroyed);
+    // A wrong code can be tried again, and two different tries at once never hang up the one that got in.
+    await t.login('+12405551234'); await assert.rejects(t.code('11111'), /code is wrong/); await assert.rejects(t.code('11111'), /code is wrong/); assert.deepStrictEqual(await t.code('22222'), { needsPassword: true });
+    const both2 = await Promise.allSettled([t.code('22222', 'right'), t.code('33333', 'right')]); assert(both2.some((x) => x.status === 'fulfilled')); assert(t._client().connected && !t._client().destroyed); assert.strictEqual(t.status().status, 'connected');
+    // The look at the old sign-in only hits a bad network after he signed in again: his new one still reads as connected.
+    t._reset(); db.session = 'OLD'; let fail; P.connect = function () { return new Promise((_, no) => { fail = no; }); }; const look = t.connect(); while (!fail) await new Promise((r) => setImmediate(r));
+    P.connect = wasConnect; await t.login('+12405551234'); await t.code('22222', 'right'); fail(new Error('network')); assert.strictEqual((await look).status, 'connected'); assert.strictEqual((await t.dialogs()).length, 2); }
   // Every answer Telegram has for a dead sign-in; anything else keeps him signed in.
   for (const [why, out] of [['SESSION_EXPIRED', true], ['AUTH_KEY_INVALID', true], ['AUTH_KEY_DUPLICATED', true], ['SESSION_PASSWORD_NEEDED', false], ['AUTH_KEY_PERM_EMPTY', false], ['FLOOD_WAIT_30', false], ['PEER_ID_INVALID', false]]) {
     t._reset(); db.session = kept; told.length = 0; await t.connect(); P.getDialogs = async () => { throw Object.assign(new Error(why), { errorMessage: why }); };

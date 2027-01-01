@@ -268,18 +268,24 @@ async function connect() {
     savedAs.set(cl, s);
     await attach(cl);
   } catch (e) {
+    const old = newer(), off = cl && cl !== client ? hangUp(cl) : null; // this look's own connection never stays open behind his back
     if (dead(e)) {
-      if (newer()) { if (cl) await hangUp(cl); return state; }
-      await ended(s);
+      if (!old) await ended(s);
+      await off;
     } else {
-      state = { status: 'error', error: e.message, me: state.me };
+      if (!old) state = { status: 'error', error: e.message, me: state.me };
+      await off;
       console.error(`tg user failed: connect: ${e.message}`);
     }
   }
   return state;
 }
 
-const hangUp = (cl) => (cl.destroy ? cl.destroy() : cl.disconnect()).catch(() => {}); // destroy: a hung-up connection must not ping or connect again by itself
+// Hung up for good: `destroy` stops the library's pings, and a reconnect it had already started (the network was down) finds nothing to connect with.
+async function hangUp(cl) {
+  if (cl._sender) cl._sender._connect = async () => {};
+  await Promise.resolve(cl.destroy ? cl.destroy() : cl.disconnect()).catch(() => {});
+}
 async function stop() {
   const cl = client; client = null;
   for (const w of [...waiting]) if (w.cl === cl) w.go();
@@ -299,18 +305,25 @@ async function login(phone) {
   if (!/^\+?\d{7,15}$/.test(p)) throw new Error('phone number with country code, e.g. +12405551234');
   const c = await creds();
   if (!c) throw new Error('no Telegram API id/hash yet: get them at my.telegram.org › API development tools, then tell J.A.R.V.I.S. [TG_USER_API: id | hash] or set TG_API_ID / TG_API_HASH');
-  if (pending && pending.client !== client) await pending.client.disconnect().catch(() => {});
+  const instead = async (next) => { const was = pending; pending = next; if (was && was.client !== client) await hangUp(was.client); };
+  await instead(null);
   const cl = newClient('', c);
   await cl.connect();
-  const r = await cl.sendCode({ apiId: c.id, apiHash: c.hash }, p);
-  pending = { client: cl, phone: p, phoneCodeHash: r.phoneCodeHash, at: Date.now() };
+  const r = await cl.sendCode({ apiId: c.id, apiHash: c.hash }, p).catch(async (e) => { await hangUp(cl); throw e; });
+  await instead({ client: cl, phone: p, phoneCodeHash: r.phoneCodeHash, at: Date.now() }); // two taps on "send me the code": the last one counts
   return { sent: true, via: r.isCodeViaApp ? 'Telegram app' : 'SMS' };
 }
 
 async function code(codeIn, password) {
   if (!pending || Date.now() - pending.at > 10 * 60e3) throw new Error('no login waiting (or it expired): start again with your phone number');
+  // Two quick taps on Sign in are one sign-in: both get the same answer.
+  const mine = pending, key = JSON.stringify([String(codeIn || ''), String(password || '')]);
+  if (mine.run && mine.key === key) return mine.run;
+  mine.key = key; const run = mine.run = signIn(mine, codeIn, password);
+  try { return await run; } finally { if (mine.run === run) mine.run = null; }
+}
+async function signIn({ client: cl, phone, phoneCodeHash }, codeIn, password) {
   const L = d().lib();
-  const { client: cl, phone, phoneCodeHash } = pending;
   const phoneCode = String(codeIn || '').replace(/\D/g, '');
   try {
     if (phoneCode) await cl.invoke(new L.Api.auth.SignIn({ phoneNumber: phone, phoneCodeHash, phoneCode }));
@@ -327,8 +340,8 @@ async function code(codeIn, password) {
   }
   const saved = cl.session.save();
   await saveSession(saved, phone); savedAs.set(cl, saved);
-  pending = null;
-  await stop();
+  if (pending && pending.client === cl) pending = null;
+  if (client !== cl) await stop();
   await attach(cl);
   return { ok: true, me: state.me };
 }
