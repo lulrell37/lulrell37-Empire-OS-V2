@@ -203,8 +203,10 @@ async function attach(cl) {
 const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|(?<!INPUT_)USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
 
 async function ended() {
-  await stop(); await dropSession();
+  // the sign-in page is shown from here on even when the saved session can't be deleted right now (the next 5-min look deletes it), and a slow hang-up can't delete a sign-in he makes meanwhile
+  const off = stop();
   state = { status: 'needs_login', error: 'Telegram ended this session (logged out from Devices?)', me: null };
+  await dropSession().catch((e) => console.error(`tg user failed: the ended session isn't deleted yet: ${e.message}`)); await off;
   console.error('tg user failed: session ended by Telegram; he has to sign in again from the game');
   d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
 }

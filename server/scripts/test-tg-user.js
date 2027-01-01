@@ -43,7 +43,7 @@ t._setDeps({
   query: async (sql, p) => {
     if (/SELECT session/.test(sql)) return { rows: db.session ? [{ session: db.session }] : [] };
     if (/INSERT INTO tg_user_session/.test(sql)) { db.session = p[0]; db.hint = p[1]; return { rows: [] }; }
-    if (/DELETE FROM tg_user_session/.test(sql)) { db.session = null; return { rows: [] }; }
+    if (/DELETE FROM tg_user_session/.test(sql)) { if (db.down) throw new Error('database down'); db.session = null; return { rows: [] }; }
     if (/INSERT INTO tg_user_msgs/.test(sql)) { if (!db.msgs.some((m) => m.msg_key === p[0])) db.msgs.push({ id: db.msgs.length + 1, msg_key: p[0], peer_id: p[1], chat_title: p[2], sender: p[3], body: p[4], is_group: p[5], muted: p[6], ts: p[7] }); return { rows: [] }; }
     if (/FROM tg_user_msgs/.test(sql)) return { rows: db.msgs.filter((m) => m.ts > p[0]) };
     throw new Error(sql);
@@ -135,6 +135,18 @@ t._setDeps({
   P.getDialogs = async () => { throw rpc('USER_DEACTIVATED_BAN', 401); };
   await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(t.status().status, 'needs_login');
   P.getDialogs = was; told.length = 0; db.session = kept;
+
+  // The database is down at that moment: still the sign-in page and one message, never a database error; the next look deletes the session.
+  t._reset(); told.length = 0; db.session = kept; await t.connect();
+  P.getDialogs = async () => { throw rpc('AUTH_KEY_UNREGISTERED', 401); }; db.down = true;
+  await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(t.status().status, 'needs_login'); assert.strictEqual(told.length, 1); assert.strictEqual(db.session, kept);
+  db.down = false; authorized = false; assert.strictEqual((await t.connect()).status, 'needs_login'); assert.strictEqual(db.session, null);
+  // A slow hang-up never deletes a sign-in he makes while it is still hanging up.
+  t._reset(); authorized = true; P.getDialogs = was; db.session = kept; await t.connect();
+  let hungUp; const wasOff = P.disconnect; P.disconnect = () => new Promise((r) => { hungUp = r; }); P.getDialogs = async () => { throw rpc('SESSION_REVOKED', 401); };
+  const tap = assert.rejects(t.dialogs(), /signed you out/); while (!hungUp) await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r)); assert.strictEqual(t.status().status, 'needs_login'); db.session = 'NEW-SIGN-IN'; hungUp(); await tap; assert.strictEqual(db.session, 'NEW-SIGN-IN');
+  P.disconnect = wasOff; P.getDialogs = was; told.length = 0; db.session = kept;
 
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.
   t._reset();
