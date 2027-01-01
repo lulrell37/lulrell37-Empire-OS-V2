@@ -25,11 +25,14 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   }
   assert.ok(T.thumb(jpeg('testsrc2=s=640x480', '-pix_fmt', 'yuvj444p')), '4:4:4 too');
   for (const bad of [null, Buffer.alloc(0), Buffer.from('not a picture at all'.repeat(20)), jpeg('testsrc2=s=320x240').subarray(0, 300), Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(4000, 0xff)])]) assert.strictEqual(T.thumb(bad), null, 'rubbish is null, never a throw or a hang');
-  const grey = (f) => ({ w: 1, h: 1, px: Uint8Array.from({ length: T.COLS * T.ROWS }, (_, i) => f(i % T.COLS, Math.floor(i / T.COLS))) });
+  const grey = (f, cb = () => 128, cr = () => 128) => ({ w: 1, h: 1, cb: Uint8Array.from({ length: T.COLS * T.ROWS }, (_, i) => cb(i % T.COLS, Math.floor(i / T.COLS))), cr: Uint8Array.from({ length: T.COLS * T.ROWS }, (_, i) => cr(i % T.COLS, Math.floor(i / T.COLS))), px: Uint8Array.from({ length: T.COLS * T.ROWS }, (_, i) => f(i % T.COLS, Math.floor(i / T.COLS))) });
   const scene = (x, y) => 60 + x * 6 + y * 3;
   assert.ok(!T.changed(grey(scene), grey(scene)) && !T.changed(grey(scene), grey((x, y) => scene(x, y) + 18)), 'the camera re-exposing is not a change');
   assert.ok(T.changed(grey(scene), grey((x, y) => (x > 5 && x < 9 && y > 5 && y < 9 ? 250 : scene(x, y)))), 'something held up in front of the same background is');
   assert.ok(T.changed(grey(scene), grey((x, y) => 220 - scene(x, y))) && T.changed(null, grey(scene)));
+
+  const one = (c, d = '') => T.thumb(jpeg(`color=c=${c}:s=1280x960${d}`, '-pix_fmt', 'yuvj420p')), mug = (c) => one('0xb0a090', `,drawbox=x=500:y=350:w=240:h=260:color=${c}:t=fill`);
+  assert.ok(T.changed(mug('0xb03030'), mug('0x2060d8')) && T.changed(one('0xa04040'), one('0x208080')) && T.changed(one('white'), one('0x101840')), 'as bright but another colour, or the whole view gone dark: changed'); assert.ok(!T.changed(mug('0xb03030'), mug('0xb03030')));
 
   // ---- the server's look ----
   const E = require('../liveEyes'); let asks = [], clock = 1000, reply = () => 'A red mug on a desk.';
@@ -42,7 +45,7 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   clock += 1500; assert.deepStrictEqual(await E.see({ call: 'c', image: `data:image/jpeg;base64,${A}` }), { same: true }); assert.strictEqual(asks.length, 1, 'the same view costs nothing');
   assert.ok((await E.see({ call: 'c', image: A, fresh: true })).scene, 'unless the phone has nothing to show for it');
   assert.ok((await E.see({ call: 'other', image: A })).scene, 'another call never rides on this one');
-  assert.ok((await E.see({ call: 'c', image: B })).scene); clock += 16000; assert.ok((await E.see({ call: 'c', image: B })).scene, 'looked at again after a while');
+  assert.ok((await E.see({ call: 'c', image: B })).scene); clock += 6500; assert.ok((await E.see({ call: 'c', image: B })).scene, 'looked at again after a while');
   const n = asks.length; assert.deepStrictEqual(await E.see({ call: 'c', image: B, question: 'what does the\nlabel say?' }), { answer: 'A red mug on a desk.' });
   assert.ok(asks.length === n + 1 && /"what does the label say\?"/.test(asks[n].text), 'a question is always a real look');
   for (const bad of [{}, { image: 'aGVsbG8=' }, { image: Buffer.from('x'.repeat(500)).toString('base64') }, { image: 'A'.repeat(9e6) }]) await assert.rejects(E.see({ call: 'c', ...bad }), (e) => e.code === 400);
@@ -52,7 +55,7 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   asks = []; E._setDeps({ chat: async (m) => { asks.push(m); if (asks.length === 1) throw Object.assign(new Error('404 The model does not exist'), { status: 404 }); return 'A key.'; } });
   assert.ok((await E.see({ call: 'z', image: A })).scene); assert.strictEqual(new Set(asks).size, 2, 'a retired model moves on to the next'); await E.see({ call: 'z2', image: A }); assert.strictEqual(asks[2], asks[1], 'and stays there');
   for (let i = 0; i < 60; i++) await E.see({ call: `k${i}`, image: A }); assert.ok(E._calls.size <= 21, 'old calls are let go');
-  assert.ok(![...E._calls.values()].some((c) => JSON.stringify(c).length > 4000), 'no picture is kept');
+  assert.ok([...E._calls.values()].every((c) => c.thumb.px.length + c.thumb.cb.length + c.thumb.cr.length === 768 && !Object.values(c).some((v) => typeof v === 'string' || Buffer.isBuffer(v))), 'no picture is kept');
   process.env.LIVE_EYES = 'off'; await assert.rejects(E.see({ call: 'c', image: A }), /switched off/); delete process.env.LIVE_EYES;
   console.error = ce;
 
@@ -79,9 +82,9 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   for (const [err, says] of [['the Grok subscription is not logged in', /log in to Grok/], ['429 too many', /turning looks away/]]) { const r = rig(); r.e.start(); await until(() => r.shown.length > 1); r.err = err; await until(() => /can't see/.test(r.shown[r.shown.length - 1])); assert.ok(says.test(r.shown[r.shown.length - 1]), `the real reason, not "slow": ${r.shown[r.shown.length - 1]}`); await sleep(300); assert.strictEqual(r.shown.filter((t) => /can't see/.test(t)).length, 1); r.e.stop(); }
   { const r = rig({ same: true }); r.e.start(); await sleep(700); assert.strictEqual(r.shown.length, 2, 'half a minute of the same view is not blindness'); r.e.stop(); }
   { const r = rig({ same: true }); r.e.start(); await until(() => r.shown.length > 1); let go; r.hold = new Promise((f) => { go = f; }); const n = r.sees.length, p = r.e.look('which?'); await until(() => r.sees.slice(n).some((b) => b.question)); r.e.flipped(); r.hold = null; go(); assert.ok(/It says 42/.test(await p)); assert.strictEqual(r.sees.filter((b) => b.question).length, 2, 'turned the camera round mid-look: looked again'); r.e.stop(); }
-  { const r = rig({ pic: null }); r.e.start(); await sleep(150); assert.strictEqual(r.sees.length, 0, 'in another app: nothing is sent'); assert.ok(!r.st.some((s) => /blind/.test(s))); r.e.stop(); }
+  { const r = rig({ pic: null }); r.e.start(); await sleep(400); assert.strictEqual(r.sees.length, 0, 'in another app: nothing is sent'); assert.deepStrictEqual(r.shown.filter((t) => /can't see/.test(t)).map((t) => /another app/.test(t)), [true], 'and that is the reason given, from the first moment'); r.e.stop(); }
   { const r = rig(); r.e.start(); r.e.stop(); r.e.start(); await until(() => /a mug/.test(r.shown[r.shown.length - 1])); r.e.stop(); }
-  { const r = rig({ same: true }); r.e.start(); await until(() => r.sees.length === 2); const t = performance.now(), k = r.sees.length; r.e.heard(); await until(() => r.sees.length > k); assert.ok(performance.now() - t < 1500 / 50 + 20, 'he starts talking: a look at once'); r.e.stop(); }
+  { const r = rig({ same: true }); r.e.start(); await until(() => r.sees.length === 2); const t = performance.now(), k = r.sees.length; r.e.heard(); await until(() => r.sees.length > k); assert.strictEqual(r.sees[k].fresh, true, 'a real look: a label can change without the view changing'); await until(() => r.sees.length > k + 1); assert.strictEqual(r.sees[k + 1].fresh, false); assert.ok(performance.now() - t < 1500 / 50 + 20, 'he starts talking: a look at once'); r.e.stop(); }
   assert.strictEqual(pickSize(['4000x3000', '1920x1080', '1600x1200', '1280x960', '640x480']), '1280x960'); assert.strictEqual(pickSize(['4000x3000', '1440x1080', '640x480']), '1440x1080'); assert.strictEqual(pickSize(['1920x1080', '640x480']), ''); assert.strictEqual(pickSize(null), '');
 
   // ---- the camera window's shutter: one at a time, files thrown away, a stuck picture given up on ----
@@ -143,6 +146,10 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   { // a look beats the "let me see" that nobody has heard yet
     const S = await call('jarvis', { camera: true }); S.ttsMs = 300; S.L.setLiveEyes({ look: async () => { await sleep(30); return 'blue'; }, heard() {} }); await S.begin('r1'); await S.words('r1', 'Let me see it. '); S.tool('look_at_camera', { question: 'colour?' }); S.end('r1');
     const t = Date.now(); await until(() => S.creates() === 1, 250); assert.ok(Date.now() - t < 250); await S.begin('r2'); await S.words('r2', "It's blue. "); S.end('r2'); await until(() => S.spoke.length === 1); await sleep(100); assert.deepStrictEqual(S.spoke, ["It's blue."]); await S.L.stopAraLive(); }
+  { // …but never an answer with something in it
+    const S = await call('jarvis', { camera: true }); S.L.setLiveEyes({ look: async () => { await sleep(20); return '42'; }, heard() {} }); S.tool('run_command', { command: '[BUILD_STATUS]' }); await until(() => S.creates() === 1); S.ttsMs = 200;
+    await S.begin('r1'); await S.words('r1', 'It failed, sir. '); S.tool('look_at_camera', { question: 'label?' }); S.end('r1'); await until(() => S.creates() === 2); assert.deepStrictEqual(S.spoke, ['It failed, sir.'], 'the result he was carrying is heard first'); await S.L.stopAraLive(); }
+  { const S = await call('jarvis', { camera: true }); let go; S.L.setLiveEyes({ look: () => new Promise((f) => { go = f; }), heard() {} }); S.ttsMs = 200; await S.begin('r1'); S.tool('look_at_camera', { question: 'label?' }); S.end('r1'); await S.begin('r2'); await S.words('r2', 'Dinner is at seven. '); S.end('r2'); go('42'); await until(() => S.creates() === 1); assert.deepStrictEqual(S.spoke, ['Dinner is at seven.']); await S.L.stopAraLive(); }
   { // hung up while it ran: nothing more is sent
     const S = await call('jarvis'); S.cmdWait = 40; S.tool('run_command', { command: '[X]' }); await S.L.stopAraLive(); await sleep(120); assert.strictEqual(S.sent.length, 0); }
   { // everyone else exactly as before: no eyes, no list, results as they come
@@ -170,4 +177,4 @@ const jpeg = (lavfi, ...extra) => execFileSync(ff, ['-loglevel', 'error', '-f', 
   // the click on every picture is only silenced by the patch, and the patch is for exactly the version that is installed
   const v = JSON.parse(src('package.json')).dependencies['expo-camera'], patch = src(`patches/expo-camera+${v}.patch`); assert.ok(/^\d+\.\d+\.\d+$/.test(v)); assert.ok(patch.indexOf('+          if (volume != 0) {') > patch.indexOf('if (!animateShutter)'));
   console.log('live eyes ok'); process.exit(0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.log(e); process.exit(1); }); // console.error is swapped out above

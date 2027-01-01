@@ -36,25 +36,25 @@ export function plainWhy(e){
 }
 
 export function createEyes({shoot,see,show,onState=()=>{}}){
-  let run=0,timer=null,looking=false,again=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind='',oldTimer=null,why='';
+  let run=0,timer=null,looking=false,again=false,anew=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind='',oldTimer=null,why='';
   const say=(st,why='')=>{const k=st+why;if(k!==state){state=k;onState(st,why);}};
   const next=ms=>{clearTimeout(timer);const my=run;timer=setTimeout(()=>tick(my),Math.max(0,ms));};
   const goBlind=w=>{need=true;if(blind!==w){blind=w;show(EYES_BLIND(w));}say('blind',w);}; // told again only when the reason changes
   const good=()=>{clearTimeout(oldTimer);const my=run;oldTimer=setTimeout(()=>{if(my===run&&run)goBlind(why||'the connection is too slow right now');},OLD_MS);};
   async function tick(my){
     if(my!==run||!my||looking)return;
-    looking=true;again=false;last=Date.now();const v=view;
+    looking=true;again=false;last=Date.now();const v=view,fresh=need||anew;anew=false;
     try{
       const image=await shoot();
       if(my!==run)return;
-      if(image){ // null: the app is in the background, or the camera is turning round
-        const r=await see({image,fresh:need});
+      if(image){ // null: he is in another app
+        const r=await see({image,fresh});
         if(my!==run)return;
         fails=0;why='';good();
         if(v!==view)return; // he turned to the other camera while this one was out
         if(r&&r.scene){need=false;blind='';show(SCENE(r.scene));}
         if(!need)say('seeing');
-      }else if(!need){clearTimeout(oldTimer);goBlind('he has gone to another app, so the camera is asleep');}
+      }else{clearTimeout(oldTimer);goBlind('he has gone to another app, so the camera is asleep');}
     }catch(e){
       if(my!==run)return;
       fails++;why=plainWhy(e);
@@ -70,8 +70,8 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
   return{
     start(){if(run)return;run=Date.now()+Math.random();fails=0;need=true;talkAt=Date.now();state='';blind='';why='';say('starting');show(EYES_ON);good();next(0);},
     stop(){if(!run)return;run=0;clearTimeout(timer);clearTimeout(oldTimer);show(EYES_OFF);},
-    // he started talking: the newest view is what he is talking about
-    heard(){talkAt=Date.now();if(!run||fails)return;if(looking)again=true;else next(KICK_MS-(Date.now()-last));},
+    // he started talking: a real look at what he is talking about, even if the view seems not to have changed (a label can)
+    heard(){talkAt=Date.now();if(!run||fails)return;anew=true;if(looking)again=true;else next(KICK_MS-(Date.now()-last));},
     // the other camera: what was in view isn't any more
     flipped(){if(!run)return;view++;need=true;blind='';say('starting');show(EYES_ON);if(looking)again=true;else next(0);},
     async look(question){

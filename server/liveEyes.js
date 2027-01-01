@@ -8,7 +8,7 @@
 //                                         -> { same: true }  nothing new, no model call
 //                                         -> { answer }  an exact look for his question (never skipped)
 //
-// On his Grok subscription only (grokSub.js), about 0.6 s a look. Pictures are never stored or logged: only a 16x16 grey thumbnail is
+// On his Grok subscription only (grokSub.js), about 0.6 s a look. Pictures are never stored or logged: only a 16x16 thumbnail is
 // kept in memory while the call runs. Failures: `live eyes failed: why`. LIVE_EYES=off stops it, LIVE_EYES_MODEL picks the model.
 // node server/scripts/test-live-eyes.js
 const { thumb, changed } = require('./jpegThumb');
@@ -16,7 +16,7 @@ const { thumb, changed } = require('./jpegThumb');
 const MODELS = ['grok-4.20-non-reasoning', 'grok-4.7']; // the second only if the first is ever retired
 const TIMEOUT_MS = 9000;
 const MAX_BYTES = 6 * 1024 * 1024;
-const STALE_MS = 15000;      // the same view is looked at again after this long (small things the thumbnail can't show)
+const STALE_MS = 6000;       // the same view is looked at again after this long: a thumbnail can't show that a label now says something else
 const KEEP_MS = 10 * 60e3, KEEP = 20;
 
 let chat = (...a) => require('./grokSub').chat(...a);

@@ -1,5 +1,5 @@
-// A tiny grey picture of a JPEG (COLS x ROWS cells, 0-255), so server/liveEyes.js can tell whether the camera's view changed without
-// paying for a look each time. Pure code, no dependency and no child process (the server is a 2 GB machine): only the brightness of
+// A tiny picture of a JPEG (COLS x ROWS cells of brightness and colour, 0-255), so server/liveEyes.js can tell whether the camera's view changed without
+// paying for a look each time. Pure code, no dependency and no child process (the server is a 2 GB machine): only the average of
 // each 8x8 block is worked out, the rest is read past. Baseline JPEG, which is what Android and iOS write; anything else -> null,
 // and the caller treats that as "changed".
 const COLS = 16, ROWS = 16;
@@ -43,8 +43,7 @@ function read(b) {
   }
   const hm = Math.max(...comps.map((c) => c.h)), vm = Math.max(...comps.map((c) => c.v));
   const mx = Math.ceil(W / (8 * hm)), my = Math.ceil(H / (8 * vm));
-  const sum = new Float64Array(COLS * ROWS), cnt = new Uint32Array(COLS * ROWS);
-  const Y = comps[0], bw = mx * Y.h, bh = my * Y.v, step = qt[Y.q] || 1;
+  for (const c of comps) { c.bw = mx * c.h; c.bh = my * c.v; c.step = qt[c.q] || 1; c.sum = new Float64Array(COLS * ROWS); c.cnt = new Uint32Array(COLS * ROWS); } // brightness, then the two colours
   let acc = 0, nb = 0, done = false;
   const fill = () => { while (nb <= 16) { let x = p < b.length ? b[p] : -1; if (x === 0xff) { if (b[p + 1] === 0) p += 2; else x = -1; } else if (x >= 0) p++; if (x < 0) { done = true; x = 0; } acc = ((acc << 8) | x) >>> 0; nb += 8; } };
   const take = (n) => { if (!n) return 0; if (nb < n) fill(); const v = (acc >>> (nb - n)) & ((1 << n) - 1); nb -= n; return v; };
@@ -59,24 +58,26 @@ function read(b) {
     for (const c of comps) for (let v = 0; v < c.v; v++) for (let h = 0; h < c.h; h++) {
       const s = sym(c.dc); let d = take(s); if (s && d < (1 << (s - 1))) d -= (1 << s) - 1; c.pred += d;
       for (let k = 1; k < 64;) { const rs = sym(c.ac), z = rs & 15; if (!z) { if (rs !== 0xf0) break; k += 16; continue; } k += (rs >> 4) + 1; take(z); }
-      if (c === Y) { const cell = Math.min(ROWS - 1, Math.floor((y * Y.v + v) * ROWS / bh)) * COLS + Math.min(COLS - 1, Math.floor((x * Y.h + h) * COLS / bw)); sum[cell] += (c.pred * step) / 8 + 128; cnt[cell]++; }
+      const cell = Math.min(ROWS - 1, Math.floor((y * c.v + v) * ROWS / c.bh)) * COLS + Math.min(COLS - 1, Math.floor((x * c.h + h) * COLS / c.bw)); c.sum[cell] += (c.pred * c.step) / 8 + 128; c.cnt[cell]++;
     }
     if (done && nb < 0) return null;
   }
-  const px = new Uint8Array(COLS * ROWS);
-  for (let i = 0; i < px.length; i++) px[i] = cnt[i] ? Math.max(0, Math.min(255, Math.round(sum[i] / cnt[i]))) : 0;
-  return { w: W, h: H, px };
+  const flat = (c) => { const px = new Uint8Array(COLS * ROWS); for (let i = 0; i < px.length; i++) px[i] = c && c.cnt[i] ? Math.max(0, Math.min(255, Math.round(c.sum[i] / c.cnt[i]))) : 128; return px; };
+  return { w: W, h: H, px: flat(comps[0]), cb: flat(comps[1]), cr: flat(comps[2]) };
 }
 
 // Did the view change? Overall brightness is taken out first, so the camera re-exposing on the same thing isn't a change. Either the
 // whole picture moved on, or a part of it clearly did (something held up in front of the same background). On the keen side: a
 // needless look costs half a second of a small model, a missed one leaves him talking about something that has gone.
-const MEAN = 7, CELL = 24, CELLS = 0.02;
+// Colour counts as much as brightness (a red mug swapped for a blue one is as bright), and so does everything going much darker or lighter.
+const MEAN = 7, CELL = 24, CELLS = 0.02, SHIFT = 35, HUE = 4, HUE_CELL = 14;
 function changed(a, b) {
   if (!a || !b || a.w !== b.w || a.h !== b.h) return true;
   const n = a.px.length; let shift = 0;
   for (let i = 0; i < n; i++) shift += b.px[i] - a.px[i];
   shift /= n;
+  if (Math.abs(shift) > SHIFT) return true;
+  for (const k of ['cb', 'cr']) { let sum = 0, far = 0; for (let i = 0; i < n; i++) { const d = Math.abs(b[k][i] - a[k][i]); sum += d; if (d > HUE_CELL) far++; } if (sum / n > HUE || far / n > CELLS) return true; }
   let total = 0, big = 0;
   for (let i = 0; i < n; i++) { const d = Math.abs(b.px[i] - a.px[i] - shift); total += d; if (d > CELL) big++; }
   return total / n > MEAN || big / n > CELLS;

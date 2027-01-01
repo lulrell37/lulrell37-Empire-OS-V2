@@ -420,13 +420,13 @@ async function runTool(name,args){
 // So the result goes into the conversation at once, and he is asked to speak on it when nobody is talking. It stays owed until an answer
 // that began after it is written with words in it, or went straight on to his next command (that one's result brings the next answer).
 // One called off as noise or an echo doesn't count. Several results at once are one ask.
-async function answerWhenFree(socket,name,call_id,output){
+async function answerWhenFree(socket,name,call_id,output,seq){
   const send=o=>{if(ws===socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(o));};
   send({type:'conversation.item.create',item:{type:'function_call_output',call_id,output}});
   if(ws!==socket)return;
   owed=respSeq;owedAt=Date.now();
-  // a look is quick: if the "let me see" before it hasn't been heard yet, the answer is better
-  if(name==='look_at_camera'&&!responding&&!sound&&!nativePlaying&&!phoneTalking)cancelAll();
+  // a look is quick: if the "let me see" before it hasn't been heard yet, the answer is better. Only that: never an answer with something in it
+  if(name==='look_at_camera'&&filler===seq&&respSeq===seq&&!responding&&!sound&&!nativePlaying&&!phoneTalking)cancelAll();
   if(owedRun===startSeq)return; // already being seen to on this call
   const mine=owedRun=startSeq;
   for(let asked=0;ws===socket&&owed!=null&&asked<4;){
@@ -441,6 +441,7 @@ async function answerWhenFree(socket,name,call_id,output){
   }
   if(owedRun===mine){owedRun=-1;if(ws===socket)owed=null;}
 }
+let filler=-1; // the last answer, when it was only a few words before a command
 let running=0,toolSeq=-1; // commands out right now / the answer that last ran one
 let owed=null,owedAt=0,owedRun=-1; // answers begun when the newest unsaid result came in, when, and the call that is being seen to
 const HIS_TURN_MS=1500; // he just stopped: Grok is about to answer him, with the result already in front of it
@@ -642,9 +643,9 @@ export async function startAraLive(opts={}){
         case'response.function_call_arguments.done':{
           let args={};try{args=JSON.parse(event.arguments||'{}');}catch{}
           if(isJarvis()){
-            toolSeq=respSeq;running++;const on=startSeq;
+            const seq=toolSeq=respSeq,on=startSeq;running++;
             const out=await runTool(event.name,args);
-            if(on===startSeq){running--;answerWhenFree(socket,event.name,event.call_id,out);}
+            if(on===startSeq){running--;answerWhenFree(socket,event.name,event.call_id,out,seq);}
             break;
           }
           const output=await runTool(event.name,args);
@@ -658,6 +659,7 @@ export async function startAraLive(opts={}){
           responding=false;
           if(ignoreResp&&(event.response?.id===ignoreResp||ignoreResp==='?')){ignoreResp=null;audioChunks=[];break;}
           const finalText=respTranscript;
+          filler=toolSeq===respSeq&&finalText.trim().length<=40&&!(owed!=null&&respSeq>owed)?respSeq:-1;
           if(owed!=null&&respSeq>owed&&(finalText.trim()||toolSeq===respSeq)&&event.response?.status!=='cancelled')owed=null; // he has said it
           onAraText?.(finalText,true);
           respTranscript='';
@@ -739,7 +741,7 @@ export function cutLive(){if(!ws)return;if(ws.readyState===WebSocket.OPEN)try{ws
 
 export async function stopAraLive(){
   startSeq++;muted=false;phoneTalking=false;
-  sceneId='';responding=false;owed=null;running=0;toolSeq=-1;hisTurn=false;hisAt=0;
+  sceneId='';responding=false;owed=null;running=0;toolSeq=-1;filler=-1;hisTurn=false;hisAt=0;
   for(const t of liveTimers)clearInterval(t);
   liveTimers=[];lastHeard='';
   suspect=false;ignoreNext=false;ignoreResp=null;clearTimeout(bargeTimer);herRecent=[];held=[];heardAt=0;echoLevel=0;loudRun=0;pausedForNoise=false;clearTimeout(noiseTimer);overResp=null;
