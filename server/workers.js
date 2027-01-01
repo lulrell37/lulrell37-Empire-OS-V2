@@ -1096,7 +1096,7 @@ async function defaultReport(w) {
   if (!w.ahead) return writeReport(w);
   update(w, { reporting: true }); // a restart in the middle of this still reports (reportAgain)
   try { await settleAhead(w, { reporting: true }); return await writeReport(w); } // he already said to push this one when it was done: it goes now, and the report says so
-  finally { update(w, { reporting: false }); }
+  finally { update(w, { reporting: false, going: false }); }
 }
 // The restart cut its report off: it is written again. Its checks were already done, so nothing is graded or sent back a second time.
 async function reportAgain(w) {
@@ -2383,7 +2383,7 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
   if (reporting && w.ahead.state === 'held' && !w.ahead.taken && w.ahead.end !== w.endedAt) aheadSet(w, { state: 'waiting', why: '' });
   if (w.ahead.state !== 'waiting' || w.status !== 'done' || w.partial || w.noVerdict || w.grading) return; // not finished, or still being checked: its report comes back here
   if (!reporting && !((w.reportedAt || 0) >= (w.endedAt || 0)) && Date.now() - (w.endedAt || 0) < 30 * 60e3) return; // it ended this minute: the report settles it
-  if (await going()) { update(w, { ahead: null }); return; } // his own "push" already has it on its way
+  if (await going()) { update(w, { ahead: null, going: reporting }); return; } // his own "push" already has it on its way, and the report says that
   aheadSet(w, { state: 'checking', after: '' });
   try {
     let why = '';
@@ -2392,13 +2392,13 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
       why = verdictOf(w.result).verdict === 'CONTINUE' ? 'its own report says there is work left' : await PA.notYet(w);
       if (!why) {
         const x = await carriesOther(w);
-        if (x && comesFirst(x)) { aheadSet(w, { state: 'waiting', after: String(x.id) }); if (tell) await sayAhead(w); return; } // he OK'd both: that one first
+        if (x && (comesFirst(x) || (x.id && (await shipsGoing()).has(String(x.id))))) { aheadSet(w, { state: 'waiting', after: String(x.id) }); if (tell) await sayAhead(w); return; } // he OK'd both: that one first
         if (x) why = `it is built on top of ${x.branch ? `"${x.title}"` : x.title}, which isn't live${x.ahead && !x.ahead.recall && !x.ahead.taken ? ' (that one did not go out)' : " and which you haven't said to push"}`;
       }
       if (!why && w.status !== 'done') why = 'it was started again or stopped in the meantime';
       if (w.ahead.recall) why = PA.TAKEN;
       if (why) aheadSet(w, { state: 'held', why, end: w.endedAt, taken: why === PA.TAKEN });
-      else if (goingIn.has(String(w.id))) { update(w, { ahead: null }); return; } // he said push while this was being decided: that one has it
+      else if (goingIn.has(String(w.id))) { update(w, { ahead: null, going: reporting }); return; } // he said push while this was being decided: that one has it
       else {
         aheadSet(w, { state: 'shipping' });
         console.log(`workers: "${w.title}" is being pushed on what he said at ${new Date(w.ahead.at).toISOString()}`);
@@ -2453,7 +2453,7 @@ async function resumeAhead() { // at boot, and every half hour with his list (th
   await load();
   for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && !w.reporting && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting' || Date.now() - (w.endedAt || 0) > 30 * 60e3)) {
     if (w.ahead.state !== 'waiting' && (aheadLock.has(w.id) || (await shipsGoing()).has(String(w.id)))) continue; // still on its way
-    const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && comesFirst(y)) continue; // still behind that one
+    const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && (comesFirst(y) || (await shipsGoing()).has(String(y.id)))) continue; // still behind that one
     w.reportedAt = Date.now(); await settleAhead(w);
   }
 }

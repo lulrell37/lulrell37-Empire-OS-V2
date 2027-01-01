@@ -94,11 +94,14 @@ function answer(r, jobs, saved, back) {
 // A question, but not "When that one finishes, push it": ownerWords reads any sentence that opens with "when" as a question, so the push tag on those very
 // words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his
 // ruling), so the model reads it. Sentence by sentence: "How's the map coming? When it finishes, push it." holds an order.
-const WHEN = /^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i;
+// So is "Why not, push it when it's done" or "What I want is for you to push it when it's done": with no question mark and no "is it / did you / will it"
+// at the front, a sentence that says push and when is read by the model.
+const HARD = /^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*(?:(?:when|why|what|how|where|who|which)(?:'?s?\s+(?:the hell\s+|the fuck\s+)?|'))?(?:s\b|is|isn't|are|aren't|was|wasn't|were|will|won't|do|does|doesn't|did|didn't|don't|has|hasn't|have|haven't|had|am|should|shall|may|might)\b/i;
+const LATERW = /\b(?:when|whenever|once|as soon as|after|until|till|the (?:moment|minute|second))\b/i;
 // "…push it, okay?" is an order with a nudge on the end, and "I told you to push it when it's done, why are you asking?" is his order again: both are read.
 const NUDGE = /[\s,]+(?:ok(?:ay)?|k|al(?:l ?)?right|got it|right|cool|yeah|yes|deal|understood|understand|you hear me|you got that)\s*\?+\s*$/i, AGAIN = /\bI(?:'ve| have)?\s+(?:already\s+|just\s+)?(?:said|told (?:you|him|her|them)|gave you)\b/i;
 const asksOne = (t0) => { const t = t0.replace(NUDGE, '.'); return !AGAIN.test(t) && asksIt(t); };
-const asksIt = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !WHEN.test(t));
+const asksIt = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || HARD.test(t) || !(LATERW.test(t) && /\b(?:push|ship|merge)\b/i.test(t)));
 const asks = (t) => require('./ownerWords').onlyQuestion(t) && t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => /[a-z0-9]/i.test(x)).every(asksOne);
 // The same in words for him, where no prompt can carry it (typed in the app, routes/chat.js).
 const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${saved.length > 1 ? 'go' : 'goes'} live by itself once it is finished and checked. You don't have to say push again for that.`, back.length && `OK, ${named(back)} won't go live by itself. It waits for you to say push.`,
@@ -252,6 +255,7 @@ async function notYet(w) {
 
 // ---- what he reads ------------------------------------------------------------------------------------------------------------------------
 function line(w, aloud = false) {
+  if (w.going && !w.shipped) return aloud ? 'It is being checked and pushed right now, on your word.' : "Is it live? Not yet. It is being checked and pushed right now, on your word. You'll hear when it's in.";
   const a = w.ahead; if (!a || w.kind !== 'code') return '';
   const q = quote(a), lead = aloud ? ['It is not live yet. ', 'It is live. '] : ['Is it live? Not yet. ', 'Is it live? Yes, it is in main. '];
   if (w.shipped) return a.state === 'waiting' ? '' : `${lead[1]}It went out because you already said to: ${q}.`;
