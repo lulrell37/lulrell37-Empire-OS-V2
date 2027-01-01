@@ -219,7 +219,7 @@ const AS_WORDS = /\b(?:and|or|with|no|without|any|nothing|else|changed|otherwise
 function isAsIs(t) {
   const m = t.trim().match(AS_START);
   if (!m) return false;
-  const tail = m[1].replace(/[\s,.;:!()–—-]+/g, ' ').trim();
+  const tail = m[1].replace(/[\s,.;:!()–—-]+/g, ' ').trim().replace(/^(?:(?:and|so) )?(?:don['’]?t|do not) (?:add|change|touch|edit|do) (?:anything|a thing)(?: else)?(?: (?:to|on) it)?(?= |$)/i, '').trim(); // "as is, don't add anything"
   return !tail || (/^(?:(?:and |with )?(?:no|without)|nothing else|otherwise|please)\b/i.test(tail) && !/[^\s]/.test(tail.replace(AS_WORDS, '')));
 }
 // "join top …" with no colon is an order only when it is about takes and the frame: "join top creators as the hook" is a note.
@@ -240,12 +240,12 @@ const SOME = `${FEATURE}(?:(?:\\s*[,/&+]\\s*|\\s+)(?:(?:and|or|nor)\\s+)?(?:the\
 const OFFS = { captions: '(?:captions?|subtitles?)', hook: 'hooks?', zooms: '(?:zooms?|punch-?ins?)', titles: 'title(?:s| cards?)?', music: 'music', cuts: '(?:cuts?|cutting)', sound: '(?:sound|audio|muted?|silent)(?! (?:effects?|fx)\\b)' };
 const LOOK = ['captions', 'hook', 'zooms', 'titles', 'music', 'cuts'];
 const offName = (k) => (k === 'titles' ? 'title cards' : k);
-const MUTE = '(?:(?:no|without(?: any| the)?)\\s+(?:sound|audio)(?:\\s+at\\s+all)?|(?:the\\s+)?(?:sound|audio)\\s*[:=]?\\s*(?:is\\s+)?(?:off|none|muted)|(?:turn|take|switch|cut|leave)\\s+(?:(?:the|its|all|all the)\\s+)?(?:sound|audio)\\s+(?:off|out)|(?:turn|take|switch)\\s+(?:off|out)\\s+(?:the\\s+|all\\s+(?:the\\s+)?)?(?:sound|audio)|(?:remove|delete|kill|drop|strip|cut)\\s+(?:(?:the|its|all|all the)\\s+)?(?:sound|audio)|mute(?:d|\\s+it|\\s+the\\s+(?:sound|audio|video|footage|clip))?|silent)(?:\\s+(?:please|altogether|completely))?';
+const MUTE = '(?:(?:no|without(?: any| the)?)\\s+(?:sound|audio|volume)(?:\\s+at\\s+all)?|(?:the\\s+)?(?:sound|audio|volume)\\s*[:=]?\\s*(?:is\\s+)?(?:off|none|muted)|(?:turn|take|switch|cut|leave|keep)\\s+(?:(?:the|its|all|all the)\\s+)?(?:sound|audio|volume)\\s+(?:off|out)|(?:turn|take|switch)\\s+(?:off|out)\\s+(?:the\\s+|all\\s+(?:the\\s+)?)?(?:sound|audio|volume)|(?:remove|delete|kill|drop|strip|cut)\\s+(?:(?:the|its|all|all the)\\s+)?(?:sound|audio|volume)|mute(?:d|\\s+it|\\s+the\\s+(?:sound|audio|video|footage|clip))?|silent)(?:\\s+(?:please|altogether|completely))?';
 const CAN_GO = `(?:${FEATURE}|cuts?|cutting|sound|audio)`;
 const BARE_NO = new RegExp(`^\\s*(?:(?:and\\s+)?(?:(?:no|without)\\s+${CAN_GO}(?:\\s+(?:or|and no)\\s+${CAN_GO})*|${MUTE})\\s*(?:[,;.]\\s*|$))+$`, 'i');
 // "as is, no sound", "no sound, as is": both are followed.
 const withoutMute = (t) => t.replace(new RegExp(`(?:^|[\\s,;(–—-]+(?:(?:and|but|with)\\s+)?)${MUTE}(?=\\s*(?:$|[,;.)]|and\\b))[\\s,;.]*(?:and\\s+)?`, 'i'), ' ').trim();
-const keepsSound = (t) => t.replace(/[\s,;.(–—-]+(?:(?:and|but|with)\s+)?(?:(?:the\s+)?sound\s+on|(?:keep(?:ing)?|leave|with)\s+(?:(?:the|his|my|all|its|original)\s+)*(?:sound|audio|voice)(?:\s+(?:on|in|as is))?)[\s).!]*$/i, ''); // "as is, keep his sound on": it is on anyway
+const keepsSound = (t) => t.replace(/^([^]*?\bas[- ]is)[\s,;.(–—-]+([^]+)$/i, (all, a, b) => (SOUND_STAYS.test(b) ? a : all)).replace(/[\s,;.(–—-]+(?:(?:and|but|with)\s+)?(?:(?:the\s+)?sound\s+on|(?:keep(?:ing)?|leave|with)\s+(?:(?:the|his|my|all|its|original)\s+)*(?:sound|audio|voice)(?:\s+(?:on|in|as is))?)[\s).!]*$/i, ''); // "as is, keep his sound on": it is on anyway
 const isAsIsMuted = (t) => { // "as is, no sound", "as is, no music or sound either"
   const x = withoutMute(t), m = AS_START.exec(t.trim()), tail = m && m[1].replace(/^[\s,;:.(–—-]+(?:(?:and|with)\s+)?|\s+(?:either|too|as well)(?=[\s.!)]*$)|[\s).!]+$/gi, '');
   return (x !== t.trim() && isAsIs(x)) || (!!tail && BARE_NO.test(tail) && new RegExp(`\\b${OFFS.sound}`, 'i').test(soundSaid(tail)));
@@ -255,7 +255,7 @@ const NTH = { one: 1, first: 1, two: 2, second: 2, three: 3, third: 3, four: 4, 
 const QUIET = "(?:no|without(?:\\s+the)?|remove|drop|cut|kill|lose|delete|strip|mute|silence|take\\s+(?:off|out)|turn\\s+off|switch\\s+off)", SOUND = '(?:the\\s+|all\\s+|all\\s+the\\s+)?(?:sound|audio)';
 function asMute(t, count = 0) {
   return t.split(/([,;])/).map((x0) => {
-    const x = /\b(?:sound|audio|mute[ds]?|silent)\b/i.test(x0) ? x0.replace(/^(\s*)(?:and|but|then)\s+/i, '$1') : x0;
+    const x = /\b(?:sound|audio|volume|mute[ds]?|silent)\b/i.test(x0) ? x0.replace(/^(\s*)(?:and|but|then)\s+/i, '$1') : x0;
     if (new RegExp(`^\\s*${MUTE}[\\s.!]*$`, 'i').test(x)) return ' no sound';
     if (!count || !/\b(?:sounds?|audios?|voice|mute[ds]?|silen(?:ce|t)|hear)\b/i.test(unquoted(x))) return x;
     const y = x.replace(/\s+please\b/gi, '').replace(/\bthe\s+last(?:\s+(?:one|take|clip|video|link|recording))?\b/gi, `take ${count}`).replace(new RegExp(`\\b(${Object.keys(NTH).filter((n) => /st$|nd$|rd$|th$/.test(n)).join('|')})(?=\\s+(?:one|take|clip|video|link|recording)\\b)`, 'gi'), (_, n) => NTH[n.toLowerCase()])
@@ -274,8 +274,13 @@ function asMute(t, count = 0) {
 }
 // A word about one take's sound: nothing but the join can do it, so it is followed there or sent back.
 // Said of the sound of the takes in words the join can't follow ("let me hear the left one", "the talking on video 2 is what we want").
-const ABOUT_SOUND = /\b(?:sounds?|audio|mute[ds]?|hear|silent|silence|talking)\b/i, WHOSE = /\b(?:both|everything|each|every|other|first|second|third|last|left|right|top|bottom|take|clip|video|link|only|don['’]?t|strip|take off|drop)\b/i;
-const unheard = (t) => unquoted(t).split(/[,;|]/).find((x) => ABOUT_SOUND.test(x) && WHOSE.test(x) && !BARE_NO.test(x) && !/^\s*sound from (?:both|all)\s*$/i.test(x) && !/\b(?:music|songs?|beat|effects?|fx|captions?|hook)\b|\bsecs?\b|\bseconds\b|\bfirst (?!one\b|take\b|clip\b|video\b|link\b|recording\b)[a-z]/i.test(x));
+const ABOUT_SOUND = /\b(?:sounds?|audio|volume|mute[ds]?|hear|silent|silence|(?:the|his|my) talking)\b/i, WHOSE = /\b(?:both|everything|each|every|other|first|second|third|last|left|right|top|bottom|take|clip|video|link|only|don['’]?t|strip|take off|drop)\b/i;
+// "his voice from the top video", "use the top video for the voice": the voice of one of the takes is its sound too.
+const VOICE_OF = /\bvoice\b[^]*\b(?:from|on|of|in)\s+(?:the\s+)?(?:top|bottom|left|right|other)\b|\b(?:top|bottom|left|right|first|second|third|last|other)\s+(?:one|take|clip|video|link|recording)\b(?:['’]s|\s+for)?\s+(?:(?:the|his|my)\s+)?voice\b/i;
+// "sound on", "original audio", "don't touch the audio", "with my voice still on it": the sound stays as it is anyway.
+const SOUND_STAYS = /^\s*(?:(?:and|but|please|just)\s+)*(?:(?:don['’]?t|do not|never)\s+(?:touch|change|edit|alter|mess with)\s+(?:(?:the|his|my|any)\s+)*(?:sound|audio|voice|volume)|(?:(?:keep(?:ing)?|leave|with)\s+)?(?:(?:the|his|my|its|all)\s+)*(?:original|natural|normal|own|real)\s+(?:sound|audio|voice)(?:\s+(?:still|stays?|on|in|as is))*|(?:(?:keep(?:ing)?|leave|with)\s+)?(?:(?:the|his|my|its|all)\s+)*(?:sound|audio|voice)\s+(?:still\s+)?(?:stays?(?:\s+(?:on|in|as is))?|on(?:\s+it)?|in(?:\s+it)?|as is|alone|untouched|unchanged|the same))[\s.!)]*$/i;
+const PICTURE = /^\s*(?:and\s+)?(?:zoom|punch|highlight|captions?)\b/i; // "zoom in when his voice gets loud in the last clip"
+const unheard = (t) => unquoted(t).split(/[,;|]/).find((x) => ((ABOUT_SOUND.test(x) && WHOSE.test(x)) || VOICE_OF.test(x)) && !SOUND_STAYS.test(x) && !PICTURE.test(x) && !BARE_NO.test(x) && !/^\s*sound from (?:both|all)\s*$/i.test(x) && !/\b(?:music|songs?|beat|effects?|fx|captions?|hook)\b|\bsecs?\b|\bseconds\b|\bfirst (?!one\b|take\b|clip\b|video\b|link\b|recording\b)[a-z]/i.test(x));
 const TAKE_SOUND = new RegExp(`\\b(?:sound|audio|voice)\\b[^,;|]*\\b(?:from|on|of|in)\\s+(?:${A_TAKE}|(?:the\\s+)?(?:take|clip|video|link|recording)\\s+\\d)|\\b(?:mute|silence|only)\\s+(?:the\\s+)?(?:take|clip|video|link)\\s+\\d|\\b(?:take|clip|video|link)\\s+\\d+(?:['’]s)?\\s+(?:sound|audio|voice|(?:is\\s+)?(?:muted|silent))`, 'i');
 // The planning call is down: the plain ways of saying "leave it alone", less whatever he still names.
 const ALONE = /\b(?:leave|leaving|keep)\s+(?:all\s+)?(?:it|them|everything(?: else)?|(?:of\s+)?the\s+(?:rest|others?|video|footage|clip|takes?))(?:\s+of\s+\S+(?:\s+\S+)?)?\s+(?:all\s+|just\s+|exactly\s+)?(?:alone|untouched|unchanged|whole|the same|(?:as|how|the way)\s+(?:it|they)(?:\s+(?:is|are)|['’]s)|as[- ]is)\b|\b(?:don['’]?t|do not|never)\s+(?:touch|change|edit|alter)\s+(?:anything|the rest|it(?=\s*(?:$|[,.;|]))|the (?:video|footage|clip))|\b(?:(?:change )?nothing else(?=\s*(?:$|[,.;|]|changed\b|done\b|on it\b))|no other (?:changes?|edits?)|otherwise (?:untouched|unchanged))\b|(?:^|[|,;])\s*as[- ]is(?=\s*(?:$|[|,;]))/i;
@@ -295,7 +300,9 @@ const EDIT_DO = `(?:(?:please|also)\\s+)*(?:(?:cut|trim|crop|zoom|punch|speed|sl
 // Something else on the screen ("subtitles at the bottom", "move the captions to the top", "highlight captions in yellow"): that
 // clause is about it, never about the writing. Where the writing is only placed by it ("at the top, above the captions",
 // "so it doesn't cover the captions") it still is about the writing. One rule by what the clause is about, not a list of sayings.
-const ON_SCREEN = '(?:(?:closed\\s+)?captions?|key\\s?words?|bars|price\\s+tag|(?:his|her|my|the)\\s+(?:name|face|handle)|lower\\s+third(?=\\s+with)|QR\\s+code|photos?|timer|countdown|(?:important|key|main)\\s+(?:words?|phrases?|numbers?|lines?)|sound|audio|music|songs?|zooms?|subtitles?|subs|hooks?|title\\s+cards?|logo|watermark|stickers?|emojis?|progress\\s+bar|banner|background|arrows?|circles?|highlight(?=\\s+(?:on|behind|over|under|around)\\b)|border|outline|box|filter|(?:colou?r\\s+)?grad(?:e|ing)|fad(?:e|es|ing)\\s+(?:to|from)\\s+(?:black|white)|black[- ]and[- ]white|b&w)';
+// "lower third with the pen showing", "lower third with gold ink": that is where the writing goes, not a graphic.
+const PEN_NEXT = `(?!\\s+with\\s+(?:(?:a|an|the|his|my)\\s+)?(?:(?:${Object.keys(HW.COLORS).join('|')}|tiny|small|big|large|huge|nice|real)\\s+(?:and\\s+)?)*(?:pen|ink|marker|letters|hand)\\b|\\s+with\\s+(?:${Object.keys(HW.COLORS).join('|')}|small|big|large|huge)\\s+text\\s*(?:$|[,;.]))`;
+const ON_SCREEN = `(?:(?:closed\\s+)?captions?|key\\s?words?|bars|price\\s+tag|(?:his|her|my|the)\\s+(?:name|face|handle)|lower\\s+third(?=\\s+with)${PEN_NEXT}|QR\\s+code|photos?|timer|countdown|(?:important|key|main)\\s+(?:words?|phrases?|numbers?|lines?)|sound|audio|music|songs?|zooms?|subtitles?|subs|hooks?|title\\s+cards?|logo|watermark|stickers?|emojis?|progress\\s+bar|banner|background|arrows?|circles?|highlight(?=\\s+(?:on|behind|over|under|around)\\b)|border|outline|box|filter|(?:colou?r\\s+)?grad(?:e|ing)|fad(?:e|es|ing)\\s+(?:to|from)\\s+(?:black|white)|black[- ]and[- ]white|b&w)`;
 const LEADS = '(?:word[- ]by[- ]word|please|put|keep|use|make|add|have|show|move|place|set|raise|lower|highlight|leave|turn|bring|shift|drop|remove|hide|the|his|my|your|our|a|an|all|any|some|big|bigger|small|smaller|large|larger|huge|bold|white|black|gold|yellow|red|blue|green|pink|purple|orange|silver|gr[ae]y)';
 const PLACED_BY = '(?:above|below|beneath|under(?:neath)?|over|beside|by|near|to|around|between|behind|past|against|opposite|inside|within|along(?:side)?|across|of|from|(?<!\\b(?:turn|turning|switch|take|leave|shut|cut|get|move|bring)\\s+(?:\\w+\\s+){0,2})off|on|onto|like|matching|match(?:es)?|as|than|after|before|until|till|when|while|where|once|if|during|through|instead\\s+of|replac(?:e|es|ing)|cover(?:s|ing)?|hit(?:s|ting)?|touch(?:es|ing)?|block(?:s|ing)?|cross(?:es|ing)?|overlap(?:s|ping)?|clear\\s+of|miss(?:es|ing)?|avoid(?:s|ing)?|follow(?:s|ing)?|in(?=\\s+(?:the|his|my|a|an)\\b))';
 // Between the placing word and the thing, any few words that describe it ("over the dark background", "after the opening hook"); not a time or a place of the writing's own.
@@ -365,6 +372,8 @@ function penAndNotes(t) {
   const theirs = (x) => { const y = x.trim(); if (!y || !isTheirs(y)) return x; said.push(back(y)); return ' '; };
   bare = bare.replace(/(?<=[,;]\s*|\.\s+|[,;][^,;\u0001]*\s(?:and|with|but|then)\s+)(?!(?:and|with|but|then)\s)[^,;\s\u0001](?:(?!\s(?:and|but|then)\s|\.\s)[^,;\u0001])*/gi, (x) => (!new RegExp(`^(?:(?:an?|the|put|add|use)\\s+)*(?:${ADJ}\\s+)*${LOOKS}\\b`, 'i').test(x) ? x : theirs(x))) // "white text with a black outline for the captions"
     .replace(/(?<=[,;]\s*|\.\s+|[,;][^,;\u0001]*\s(?:and|with|but|then)\s+)(?!(?:and|with|but|then)\s)[^,;\s\u0001](?:(?!\s(?:and|with|but|then)\s|\.\s)[^,;\u0001])*/gi, theirs);
+  // "just that on top of the original": over the video, not at the top of it.
+  bare = bare.replace(/(?:\b(?:just|only)\s+(?:that|this|it|the\s+(?:words?|writing))\s+(?:going\s+)?)?\bon\s+top\s+of\s+(?:(?:(?:the|his|my)\s+)?original\b(?:\s+(?:video|footage|clip|recording|one|reel))?|everything(?:\s+else)?\b)|\b(?:just|only)\s+(?:that|this|it|the\s+(?:words?|writing))\s+on\s+top\s+of\s+(?:the|his|my)\s+(?:video|footage|clip|recording|reel)\b/gi, (x) => { said.push(back(x).trim()); return ' '; });
   bare = bare.replace(new RegExp(`\\b(?:${THE_THING}|${THING_GONE}|${NOT_THERE})\\b|${AVOID}|${ITS_LOOK}`, 'gi'), (all) => { said.push(back(all).trim()); return ' '; });
   // "above the yellow captions": the yellow is the captions', not the pen's.
   bare = bare.replace(new RegExp(`\\b${PLACED_BY}\\s+((?:(?:the|his|my)\\s+(?:top|bottom|upper|lower|middle)\\s+)|${DESCRIBES})${ON_SCREEN}(?![\\w-])`, 'gi'), (all, how) => { if (!how || /^(?:as|like)\b/i.test(all) || !tellsPen(how)) return all; // "like a big gold banner" is how the writing looks
@@ -506,7 +515,7 @@ function readFx(notes, count) {
     if (isAsIs(o.join.extra)) { o.asIs = true; o.join.extra = ''; } // "join: as is"
     if (o.join.extra) rest.push(o.join.extra);
     for (const x of [...rest, ...beside]) { // whose sound, and not followed above: never just a note
-      const y = asMute(unquoted(x), count), bit = y.split(/[,;]/).find((z) => TAKE_SOUND.test(z));
+      const y = asMute(unquoted(x), count), bit = y.split(/[,;]/).find((z) => TAKE_SOUND.test(z) && !PICTURE.test(z));
       if (bit) { TJ.parseJoin(bit, count); throw new Error(`join: "${bit.trim().slice(0, 80)}": say whose sound in the join itself: sound from 1, ${count === 2 ? 'mute 1, ' : ''}or sound none`); }
       const un = unheard(y); if (un) throw new Error(`join: "${un.trim().slice(0, 80)}": say whose sound plainly: sound from 1, ${count === 2 ? 'mute 1, ' : ''}sound none, or nothing for all of it`);
     }
@@ -516,12 +525,12 @@ function readFx(notes, count) {
   if (!o.join && !o.writes.length) return { ...o, asIs: false, parts: [], rest: String(notes || '').trim() }; // an ordinary edit: its notes untouched
   if (o.asIs && o.join && o.join.cut) throw new Error('"as is" and "cut" pull against each other: leave one out');
   // Beside "as is" nothing reads the notes, so a word about the sound that isn't a plain "no sound" is never just left out.
-  const loud = o.asIs && [...rest, ...beside].find((x) => /\b(?:sound|audio|mute[ds]?|silent|silence|voice)\b/i.test(unquoted(x)) && !BARE_NO.test(x) && !/^\s*(?:please\s+)?(?:keep|leave|with)\b/i.test(x));
-  const quiet = !o.asIs && [...rest, ...beside].find((x) => { if (/(?:^|[,;]\s*|\b(?:leave|keep)\s+(?:(?:the|his|my|all)\s+)*)(?:sound|audio|voice)\s+as[- ]is[\s.!]*$/i.test(x)) return false; /* only the sound is */ const m = new RegExp(`^([^]+?)[\\s,;.–—-]+(?:(?:and|but)\\s+)?${AS_LEAD}[\\s.!]*$`, 'i').exec(x); return m && /\b(?:sound|audio|mute[ds]?|silent|silence)\b/i.test(unquoted(m[1])) && !/^\s*(?:please\s+)?(?:keep|with)\b/i.test(m[1]); });
+  const loud = o.asIs && [...rest, ...beside].find((x) => /\b(?:sound|audio|volume|mute[ds]?|silent|silence|voice)\b/i.test(unquoted(x)) && !BARE_NO.test(x) && !SOUND_STAYS.test(x) && !/^\s*(?:please\s+)?(?:keep|leave|with)\b/i.test(x));
+  const quiet = !o.asIs && [...rest, ...beside].find((x) => { if (/(?:^|[,;]\s*|\b(?:leave|keep)\s+(?:(?:the|his|my|all)\s+)*)(?:sound|audio|voice)\s+as[- ]is[\s.!]*$/i.test(x)) return false; /* only the sound is */ const m = new RegExp(`^([^]+?)[\\s,;.–—-]+(?:(?:and|but)\\s+)?${AS_LEAD}[\\s.!]*$`, 'i').exec(x); return m && /\b(?:sound|audio|volume|mute[ds]?|silent|silence)\b/i.test(unquoted(m[1])) && !/^\s*(?:please\s+)?(?:keep|with)\b/i.test(m[1]); });
   if (loud || quiet) throw new Error(`"${(loud || quiet).trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or leave it out`);
   // "as is, but …": half of it followed would be a wrong video, so it comes back.
   const but = o.asIs ? '' : rest.find((x) => { const m = x.trim().match(AS_START); return m && /^\s*(?:[,.;:(–—]|-|(?:but|except|and|with|without|no)\b)/i.test(m[1]); });
-  if (but && /\b(?:sound|audio|mute[ds]?|silent|silence)\b/i.test(unquoted(but)) && !new RegExp(`${ON_TEXT}|\\bcuts?\\b`, 'i').test(but)) throw new Error(`"${but.trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or just | as is`);
+  if (but && /\b(?:sound|audio|volume|mute[ds]?|silent|silence)\b/i.test(unquoted(but)) && !new RegExp(`${ON_TEXT}|\\bcuts?\\b`, 'i').test(but)) throw new Error(`"${but.trim().slice(0, 80)}": with "as is" the sound is either left as it is or off altogether: write | as is, no sound${o.join ? ' (or sound from 1)' : ''}, or just | as is`);
   if (but) throw new Error(`"${but.trim().slice(0, 80)}": "as is" means no cuts, captions, hook or music at all; write just | as is, or leave it out and say what to change`);
   if (!o.asIs && o.join && o.join.cut && bareOff([...rest, ...beside].join('|')).includes('cuts')) throw new Error('"cut" and "no cuts" pull against each other: leave one out');
   o.told = rest.join('|'); o.beside = beside; // for the receipt

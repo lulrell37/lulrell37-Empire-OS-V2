@@ -110,7 +110,7 @@ for (const [s, off] of [['no sound for the first second', ''], ['no captions unt
     let q; try { q = fx(s, n); } catch (e) { assert.ok(/^(?:join|write)\b|^"/.test(e.message), `${s} -> ${e.message}`); continue; }
     const a = fx(q.parts.join(' | '), n); assert.deepStrictEqual([a.asIs, a.writes.map((w) => ({ ...w, ignored: 0 })), a.join && [a.join.mode, a.join.sound, a.join.cut]], [q.asIs, q.writes.map((w) => ({ ...w, ignored: 0 })), q.join && [q.join.mode, q.join.sound, q.join.cut]], `read again: ${s}\n${q.parts.join(' | ')}`);
     assert.ok(!q.writes.some((w) => /leave|sound|mute|subtitles|captions|touch|same|as is/.test(w.ignored.join(' '))), `left to the pen: ${s}: ${q.writes[0].ignored}`);
-    const seen = `${E.fxLine(q)}|${q.rest}`; for (const x of used) if (!(q.asIs && x === 'no captions')) for (const w of x.match(/subtitles|captions|logo|touch|same|alone|background/g) || []) assert.ok(seen.includes(w), `"${w}" was lost: ${s}\n${seen}`);
+    const seen = `${E.fxLine(q)}|${q.rest}`; for (const x of used) if (!(q.asIs && /^(?:no captions|don't touch anything else)$/.test(x))) /* "as is" is exactly that */ for (const w of x.match(/subtitles|captions|logo|touch|same|alone|background/g) || []) assert.ok(seen.includes(w), `"${w}" was lost: ${s}\n${seen}`);
   }
 }
 // Real pen orders and notes about anything else, in every order, joined by a comma or "and": the writing is exactly what the pen was told, every note reaches the edit whole.
@@ -335,6 +335,23 @@ assert.deepStrictEqual(ends(E.keepSilent([{ start: 0.3, end: 2 }, { start: 5, en
 assert.strictEqual(E.unmap(2.5, [{ start: 1, end: 3 }, { start: 10, end: 12 }]), 10.5);
 assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.wholeFit({ w: 1440, h: 3120 })) && !/gblur/.test(E.wholeFit({ w: 1440, h: 3120 }, true)));
 
+// Found by the eighth review: a place and a pen that only sound like a graphic, a take's voice, "volume", the sound staying as it is, over the original.
+for (const [s, y, rest] of [['gold, lower third with the pen showing', 'bottom', ''], ['gold, lower third with pen', 'bottom', ''], ['gold, lower third with a pen', 'bottom', ''], ['lower third with gold ink', 'bottom', ''], ['gold, lower third with my name on it', null, 'lower third with my name on it'], ['gold, lower third with a black bar', null, 'lower third with a black bar'],
+  ['gold, bottom, just that on top of the original', 'bottom', 'just that on top of the original'], ['gold, on top of his original video', null, 'on top of his original video'], ['gold, on top of everything', null, 'on top of everything'], ['gold, on top', 'top', ''], ['gold, on top of the screen', 'top', '']]) {
+  const q = fx(`write: "Built" at 2s, ${s}`, 1); assert.deepStrictEqual([q.writes[0].at, q.writes[0].y || null, !!q.writes[0].color, q.rest], [2, y, true, rest], s); if (/pen/.test(s)) assert.ok(q.writes[0].pen, s);
+}
+assert.strictEqual(fx('write: "Built" at 2s, lower third with white text', 1).writes[0].y, 'bottom');
+for (const s of ['his voice from the top video', 'use his voice from the top video', 'use the top video for the voice', 'the voice on the left one', 'the talking on video 2 is what we want', 'lower the volume of the first one']) assert.throws(() => fx(`join | ${s}`), /whose sound/, s);
+for (const s of ['start when he starts talking in the first clip', 'he stops talking at the end of the first clip, cut it there', "don't touch the audio", 'zoom in when his voice gets loud in the last clip', 'captions follow his voice', 'keep only his voice', 'make his voice clear', 'music volume down in the last clip']) assert.deepStrictEqual([fx(`join | ${s}`).join.sound, fx(`join | ${s}`).rest], ['all', s], s);
+for (const s of ['turn the volume off', 'no volume', 'volume off', 'keep the sound off']) {
+  for (const k of [` | as is | ${s}`, ` | as is, ${s}`, ` | ${s}, as is`]) { const q = fx(`write: "Built" at 2s${k}`, 1); assert.deepStrictEqual([q.asIs, E.bareOff(q.rest)], [true, ['sound']], k); }
+  assert.deepStrictEqual(E.bareOff(fx(`write: "Built" at 2s | ${s}`, 1).rest), ['sound'], s); assert.strictEqual(fx(`join | ${s}`).join.sound, 'none', s);
+}
+for (const s of ['original audio', 'sound on', 'natural sound', 'his voice stays', 'with my voice still on it', "don't touch the audio", 'keep the original sound']) for (const k of [` | as is | ${s}`, ` | as is, ${s}`]) { const q = fx(`write: "Built" at 2s${k}`, 1); assert.deepStrictEqual([q.asIs, E.bareOff(q.rest)], [true, []], k); }
+for (const s of ["don't add anything", 'do not change anything else', "and don't touch anything"]) assert.ok(fx(`write: "Built" at 2s | as is, ${s}`, 1).asIs, s);
+for (const s of ['as is, turn the volume up', 'as is | turn the sound down', 'as is | sound', "as is, don't add captions"]) assert.throws(() => fx(`write: "Built" at 2s | ${s}`, 1), /"as is"/, s);
+assert.deepStrictEqual(E.bareOff('music volume off'), [], 'the music is not the sound');
+
 (async () => {
   try {
     const room = F.room();
@@ -442,6 +459,27 @@ assert.ok(!/split/.test(E.wholeFit({ w: 1080, h: 1920 })) && /gblur/.test(E.whol
       world.words = talk;
       o = await edit(`${url('TALK')}, ${url('ONE')} | join | no sound, as is`); assert.ok((o.text.match(/no sound on it, as asked/g) || []).length === 1 && !on(o.text) && F.loud(o.file, 300, 0.5, 3.5) < 0.001, o.text);
       o = await edit(`${url('TALK')} | no captions over his face`); assert.ok(!/"off"/.test(world.sys) && on(o.text), 'an ordinary edit is asked exactly what it always was');
+      world.plan = was;
+    }
+    // On the finished picture itself, over black: a note about the captions never colours or moves the writing, and "leave the rest alone" puts nothing else on it.
+    {
+      const black = at('black.mp4'), was = world.plan; world.files[id('BLACK')] = black;
+      await T.ff(['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=360x640:r=30:d=4', '-f', 'lavfi', '-i', 'sine=300:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', black]);
+      const seen = (file, t) => { const p = F.grab(file, t, 270, 480), n = { top: 0, low: 0, red: 0, yellow: 0 }; for (let k = 0; k < p.length; k += 3) { const [R, G, B] = [p[k], p[k + 1], p[k + 2]]; if (Math.max(R, G, B) < 70) continue; n[k / 3 < 270 * 200 ? 'top' : 'low']++; if (R > 110 && G < R * 0.6) n.red++; if (G > 110 && R > 110 && B < G * 0.7) n.yellow++; } return n; };
+      for (const note of [', yellow captions at the bottom', ' | yellow subtitles at the bottom', ', make the captions yellow and put them at the bottom from 2s']) {
+        world.plan = '{"keep":[0],"off":["cuts"]}';
+        o = await edit(`${url('BLACK')} | write: "Built" at 0.3s, over 0.4s, top, red${note}`);
+        const n = seen(o.file, 3); assert.ok(n.top > 150 && !n.low && n.red > 100 && !n.yellow, `${note}: ${JSON.stringify(n)}`); // 3s: the captions have gone, the writing is there
+      }
+      // With no colour or place of its own the writing used to take the captions': yellow, at the bottom.
+      const plain = await edit(`${url('BLACK')} | write: "Built" at 0.3s, over 0.4s | as is`), noted = await edit(`${url('BLACK')} | write: "Built" at 0.3s, over 0.4s, yellow subtitles at the bottom | as is`);
+      assert.ok(F.diff(F.grab(plain.file, 3, 270, 480), F.grab(noted.file, 3, 270, 480)) < 0.3 && !seen(noted.file, 3).yellow && seen(noted.file, 3).low + seen(noted.file, 3).top > 150, `the writing is the same with and without the note: ${JSON.stringify(seen(noted.file, 3))}`);
+      for (const [note, off, clean] of [['leave the rest alone', '["captions","hook","zooms","titles","music","cuts"]', true], ["don't touch anything else", null, true], ['as is', null, true], ['keep it dark', '[]', false]]) {
+        world.plan = off ? `{"keep":[0],"hook":"Big hook","off":${off}}` : '';
+        o = await edit(`${url('BLACK')} | write: "Built" at 2s, top | ${note}`);
+        const before = seen(o.file, 0.6), after = seen(o.file, clean ? 3.6 : 0.6); // the captions and the hook would be up at 0.6s
+        assert.strictEqual(before.top + before.low === 0, clean, `${note}: ${JSON.stringify(before)}`); if (clean) assert.ok(after.top > 150 && !after.low, `${note}: ${JSON.stringify(after)}`);
+      }
       world.plan = was;
     }
     // Sound turned off: said as it is, never as "nobody talks".
