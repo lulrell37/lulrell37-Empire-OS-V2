@@ -147,6 +147,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   assert.strictEqual(asked.length, 0); assert.ok(!W._list()[10].ahead);
   for (const q of ['When that one finishes, push it', "Jarvis, when it's done push it", 'when it finishes ship it']) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: q, sink: sink() }), /SAVED on "Job A"/, q); } // opens with "when": an order, not a question
   for (const q of ["How's the map fix coming? When it finishes, push it.", "Is the map fix still running? When it's done push it."]) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.match((await PA.turn(q, 'jarvis')).note, /SAVED/, q); assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: q, sink: sink() }), /SAVED/); }
+  for (const q of ['When that one finishes, push it, okay?', "Push it when it's done, got it?", "I told you to push it when it's done, why are you asking me again?"]) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); const o = await PA.turn(q, 'jarvis'); assert.match((o || {}).note || '', /SAVED/, q); assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: q, sink: sink() }), /SAVED/, q); }
   ok('questions');
 
   // ── typed in the app: the reply is written on the phone, so the server reads it when the message is saved, and answers him itself
@@ -191,7 +192,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   J._setAsk(async () => { throw new Error('limit'); });
   t = await R.runInjections('[WORKER_SHIP: all]', 'jarvis', { asked: 'When that one finishes, push it', sink: sink() });
   assert.match(t, /did not answer, so nothing was saved and nothing was pushed/); assert.strictEqual(merged().length, 0); assert.ok(!W._list()[10].ahead); assert.ok(errors.some((e) => /push ahead failed/.test(e)));
-  assert.match(await R.runInjections('[WORKER_SHIP: 12]', 'jarvis', { asked: 'then push it', sink: sink() }), /INTEGRATION CHECK running/); ok('model out');
+  assert.match(await R.runInjections('[WORKER_SHIP: 12]', 'jarvis', { asked: 'then push it', sink: sink() }), /INTEGRATION CHECK running/); assert.match((await PA.turn('Whenever it finishes, push it', 'jarvis')).note, /did not answer/); ok('model out');
 
   // ── he takes it back: in words, right before it goes, and while it is being checked.
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } });
@@ -348,7 +349,13 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // told before the restart, his word not acted on yet: it is now
   await setup([job('10', 'Job A', { recovered: true, issueUrl: 'https://x/10', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'waiting' } })]); dbSays = [{ n: 1 }]; let looked = 0; W.deps_({ checkJob: async () => { looked++; return { grade: 'A+', grades: ['A+'], line: '', note: '', redo: '' }; } });
   finish(W._list()[10]); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/10-x']); assert.match(all(), /"Job A"[\s\S]*It is being pushed now/); assert.strictEqual(looked, 1, 'checked first, like any other'); dbSays = [];
-  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 0); ok('restart');
+  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 0);
+  // it ended before this was live, or its "told him" time was never saved: the half-hour look still settles it
+  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 3600e3, pushed: 'pushed', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'waiting' } })]); await W.resumeAhead(); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/10-x']);
+  // two pushes at once: neither record is lost or comes back
+  await setup([job('10', 'Alpha'), job('11', 'Beta')], { answers: { [PA.SYSTEM]: named('10', '11'), [PA.SYSTEM_STANDS]: () => new Promise((r) => realTimeout(() => r('KEPT'), 25)) } }); await say('push Alpha and Beta when they are done'); rows.push({ persona: 'jarvis', role: 'user', content: 'hm', ts: AT + 90e3 });
+  finish(W._list()[10]); await until(() => checks().length === 1 && checks()[0].status === 'running'); finish(W._list()[11]); finish(checks()[0]); await until(() => checks().length === 2 && W._list()[10].shipped); await until(() => checks()[1].status === 'running'); finish(checks()[1]); await until(() => W._list()[11].shipped, 'Beta too'); await still();
+  assert.ok(Object.values(JSON.parse(settings.integration_pending)).every((b) => b.state === 'closed')); assert.strictEqual(Object.keys(JSON.parse(settings.integration_pending)).length, 2); ok('restart');
 
   // ── work A.R.A. handed him comes back through her, her own job from her, a review after its own report; none of them without his word.
   await setup([job('10', 'Job A', { askedBy: 'ara' }), job('11', 'Her job', { owner: 'ara' }), job('12', 'Review', { purpose: 'review' })], { answers: { [PA.SYSTEM]: named('10', '11', '12') } });

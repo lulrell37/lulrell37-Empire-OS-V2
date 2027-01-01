@@ -1928,7 +1928,10 @@ const inFlight = new Set();
 async function loadPending() {
   try { const r = await getSetting(PENDING_KEY, '{}'); return (typeof r === 'string' ? JSON.parse(r) : r) || {}; } catch { return {}; }
 }
-const savePending = (p) => setSetting(PENDING_KEY, JSON.stringify(p));
+// One batch is written at a time, onto what is saved right now: two pushes going on together never erase or revive each other's record.
+let batchChain = Promise.resolve();
+const putBatch = (read, key, id, b) => { const run = batchChain.then(async () => { const all = await read(); all[id] = b; await setSetting(key, JSON.stringify(all)); }); batchChain = run.catch(() => {}); return run; };
+const putPending = (id, b) => putBatch(loadPending, PENDING_KEY, id, b);
 const rebaseTask = (branch, conflictFiles) => `[CONFLICT FIX — started by the server, not by Mr. Burrus. His standing rule: "if code clashes, fix it and push."]
 
 The branch \`${branch}\` (a finished worker's work) CONFLICTS with main, so it can't be shipped. You are already on that branch. Do this:
@@ -1962,8 +1965,7 @@ async function startCombine(pick, conflicts, ctx) {
   prev.workers = { [branch]: fx.id };
   prev.state = 'fixing';
   prev.history.push({ round, branches: conflicts.map((w) => w.branch), at: Date.now(), combined: true });
-  pending[id] = prev;
-  await savePending(pending);
+  await putPending(id, prev);
   return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''}. Per his standing rule (fix it and push), I started combining them myself (job #${fx.id}, single branch ${branch}): all ${pick.length} branches merged together in order, every clash resolved there, tests run, pushed. Then that one branch ships with one redeploy and he gets the rundown from you. Tell him you're combining and fixing it; don't ask him anything.`;
 }
 
@@ -1981,8 +1983,7 @@ async function startRebase(pick, conflicts, ctx) {
   prev.workers = workers;
   prev.state = 'fixing';
   prev.history.push({ round, branches: conflicts.map((w) => w.branch), at: Date.now() });
-  pending[id] = prev;
-  await savePending(pending);
+  await putPending(id, prev);
   return `NOTHING merged yet — ${conflicts.map((w) => `"${w.title}" (${w.branch})`).join(', ')} conflict${conflicts.length === 1 ? 's' : ''} with main. Per his standing rule (fix it and push), I started fixing ${conflicts.length === 1 ? 'it' : 'them'} myself (job${conflicts.length === 1 ? '' : 's'} ${Object.values(workers).map((x) => '#' + x).join(', ')}, round ${round} of ${MAX_REBASE_ROUNDS}): main merged into the branch keeping both sides, tests run, pushed. When that's done the whole batch (${prev.refs.join(', ')}) ships again automatically, all together, and he's told. If the fix fails nothing ships and he's told why. Tell him which branch clashed and that you're fixing it; there's nothing for him to do.`;
 }
 
@@ -2016,7 +2017,7 @@ async function evaluatePending(id) {
     try {
       const why = bad.map((x) => `${x.branch}: ${!x.w ? 'I lost track of that fix' : x.w.status === 'done' ? 'I finished but pushed nothing' : `job #${x.w.id} ${x.w.status}`}\n${x.w ? String(x.w.result || '(no report)').slice(0, 1200) : ''}${x.w && x.w.issueUrl ? `\nReport: ${x.w.issueUrl}` : ''}`).join('\n\n');
       b.state = 'closed';
-      pending[id] = b; await savePending(pending);
+      await putPending(id, b);
       await tellHim(`🔧 Ship stopped — I couldn't fix a conflict. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\n\n${why}\n\nTell me what to do (fix it by hand, drop the branch, or try again).`, b);
     } finally { inFlight.delete(id); }
     return;
@@ -2032,13 +2033,13 @@ async function evaluatePending(id) {
       combinedServer = files.some((x) => /^server\//.test(x) || /^site\//.test(x));
     }
     const gone = b.combined ? '' : await aheadGone(b); // he took his early word back while the clash was being fixed
-    if (gone) { b.state = 'closed'; const cur = await loadPending(); cur[id] = b; await savePending(cur); await tellHim(gone, b); return; }
+    if (gone) { b.state = 'closed'; await putPending(id, b); await tellHim(gone, b); return; }
     const one = !b.combined && b.refs.length === 1 && list[(b.ids || [])[0]]; // one job = exactly that job, never a title that happens to hold its number
     const out = one && !one.shipped ? await shipJob(one, ctx) : await shipRun(b.combined || (b.ids || b.refs).join(', '), ctx);
     if (/^NOTHING merged yet — .*I started fixing/s.test(out)) return; // round 2 started; state saved by startRebase
     if (/^NOTHING merged yet — .*I started combining/s.test(out)) return;
     b.state = 'closed';
-    const cur = await loadPending(); cur[id] = b; await savePending(cur);
+    await putPending(id, b);
     if (b.combined && !/^NOTHING merged|NOT merged|^INTEGRATION CHECK/.test(out)) markCombinedShipped(b, combinedServer);
     const fixed = (b.history || []).map((h) => `round ${h.round}: ${h.branches.join(', ')}`).join('; ');
     if (/^INTEGRATION CHECK/.test(out)) {
@@ -2110,7 +2111,7 @@ async function integrationOn() {
 async function loadIntegration() {
   try { const r = await getSetting(INTEGRATION_KEY, '{}'); return (typeof r === 'string' ? JSON.parse(r) : r) || {}; } catch { return {}; }
 }
-const saveIntegration = (p) => setSetting(INTEGRATION_KEY, JSON.stringify(p));
+const putIntegration = (id, b) => putBatch(loadIntegration, INTEGRATION_KEY, id, b);
 const integrationTask = (b, round, earlier) => `[INTEGRATION CHECK — started by the server before a ship. Round ${round} of ${MAX_INTEGRATION_ROUNDS()}. Mr. Burrus's order: "since we're running all different things at the same time, some code is going to clash. When everything is pushed, there needs to be a worker that checks all the code, makes sure nothing is clashing. If it is, fix it. Then we can push without any problems."]
 
 The branch \`${b.branch}\` is the COMBINED merge of these branches onto main (each merged with no git conflict): ${b.refs.join(', ')}. You are already on it. Nothing has gone into main yet; it goes in only if you report DONE. Branches that merge cleanly can still break each other, so check:
@@ -2129,7 +2130,7 @@ async function integrationBegin(pick, state, tmp, ctx) {
   const b = { id, branch: tmp, refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
   const fx = await start({ kind: 'code', title: `Integration check: ${b.refs.length === 1 ? b.refs[0] : `${b.refs.length} branches`}`.slice(0, 80), task: integrationTask(b, 1, ''), purpose: 'integration', branch: tmp });
   b.workerId = fx.id;
-  const all = await loadIntegration(); all[id] = b; await saveIntegration(all);
+  await putIntegration(id, b);
   return `INTEGRATION CHECK running — the ${b.refs.length === 1 ? 'branch' : `${b.refs.length} branches`} (${b.refs.join(', ')}) merged cleanly onto a combined branch, and I'm testing it now (job #${fx.id}: every test, shadowed-call and mirror checks, a review for logical clashes) and fixing any clash I find. NOTHING is in main yet: it goes into main and redeploys by itself when the check passes, and he gets one rundown. Tell him it is being checked and will go live when it passes; there's nothing for him to do.`;
 }
 
@@ -2141,7 +2142,7 @@ async function integrationReported(w) {
 }
 
 async function integrationClose(all, b, id) {
-  b.state = 'closed'; all[id] = b; await saveIntegration(all);
+  b.state = 'closed'; all[id] = b; await putIntegration(id, b);
   const { owner, repo } = d().repo();
   await ghRetry(`/repos/${owner}/${repo}/git/refs/heads/${b.branch}`, { method: 'DELETE' }).catch((e) => console.error(`integration check failed: branch ${b.branch} not deleted: ${e.message}`));
 }
@@ -2183,7 +2184,7 @@ async function integrationEvaluate(id) {
       if (b.round < MAX_INTEGRATION_ROUNDS()) {
         b.round += 1;
         const fx = await start({ kind: 'code', title: `Integration check (round ${b.round}): ${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'}`.slice(0, 80), task: integrationTask(b, b.round, w.result || `job #${w.id} ${w.status}`), purpose: 'integration', branch: b.branch });
-        b.workerId = fx.id; all[id] = b; await saveIntegration(all);
+        b.workerId = fx.id; all[id] = b; await putIntegration(id, b);
         return;
       }
       console.error(`integration check failed: ${b.refs.join(', ')} still failing after ${b.round} rounds: ${String(w.result || w.status).slice(0, 300)}`);
@@ -2220,7 +2221,7 @@ async function integrationEvaluate(id) {
     }
     // A combined branch stands for the batch's real workers (b.batch -> app_settings.ship_pending).
     const shippedIds = new Set(b.ids);
-    if (b.batch) { const pb = (await loadPending())[b.batch]; if (pb) { (pb.ids || []).forEach((x) => shippedIds.add(x)); pb.state = 'closed'; const cur = await loadPending(); cur[b.batch] = pb; await savePending(cur); } }
+    if (b.batch) { const pb = (await loadPending())[b.batch]; if (pb) { (pb.ids || []).forEach((x) => shippedIds.add(x)); pb.state = 'closed'; await putPending(b.batch, pb); } }
     for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) update(sw, { shipped: Date.now() }); shipFollowUps(sw, !!b.server); } }
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
@@ -2449,7 +2450,7 @@ const goingIn = new Map(); // id -> how many pushes of it are in their first min
 const shipsGoing = async () => new Set([...goingIn.keys(), ...[...Object.values(await loadIntegration()).filter((b) => b.state === 'checking'), ...Object.values(await loadPending()).filter((b) => b.state === 'fixing')].flatMap((b) => (b.ids || []).map(String))]);
 async function resumeAhead() { // at boot, and every half hour with his list (theLead.tick)
   await load();
-  for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && !w.reporting && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting')) {
+  for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && !w.reporting && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting' || Date.now() - (w.endedAt || 0) > 30 * 60e3)) {
     if (w.ahead.state !== 'waiting' && (aheadLock.has(w.id) || (await shipsGoing()).has(String(w.id)))) continue; // still on its way
     const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && comesFirst(y)) continue; // still behind that one
     w.reportedAt = Date.now(); await settleAhead(w);

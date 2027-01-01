@@ -95,7 +95,10 @@ function answer(r, jobs, saved, back) {
 // words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his
 // ruling), so the model reads it. Sentence by sentence: "How's the map coming? When it finishes, push it." holds an order.
 const WHEN = /^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i;
-const asksOne = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !WHEN.test(t));
+// "…push it, okay?" is an order with a nudge on the end, and "I told you to push it when it's done, why are you asking?" is his order again: both are read.
+const NUDGE = /[\s,]+(?:ok(?:ay)?|k|al(?:l ?)?right|got it|right|cool|yeah|yes|deal|understood|understand|you hear me|you got that)\s*\?+\s*$/i, AGAIN = /\bI(?:'ve| have)?\s+(?:already\s+|just\s+)?(?:said|told (?:you|him|her|them)|gave you)\b/i;
+const asksOne = (t0) => { const t = t0.replace(NUDGE, '.'); return !AGAIN.test(t) && asksIt(t); };
+const asksIt = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !WHEN.test(t));
 const asks = (t) => require('./ownerWords').onlyQuestion(t) && t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => /[a-z0-9]/i.test(x)).every(asksOne);
 // The same in words for him, where no prompt can carry it (typed in the app, routes/chat.js).
 const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${saved.length > 1 ? 'go' : 'goes'} live by itself once it is finished and checked. You don't have to say push again for that.`, back.length && `OK, ${named(back)} won't go live by itself. It waits for you to say push.`,
@@ -151,7 +154,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
   } catch (e) {
     console.error(`push ahead failed: ${e.message}`);
     // Nothing is guessed. A "when / once / after" in it = it may be about later, so nothing goes out on it either.
-    const later = /\b(?:when|once|as soon as|after|until|till|the (?:moment|minute|second))\b/i.test(text), said = 'the check that reads whether he means now or later did not answer, so nothing was saved and nothing was pushed. If he wants a job pushed when it is done, tell him plainly it did not save and ask him to say it once more.';
+    const later = /\b(?:when|whenever|once|if|as soon as|after|until|till|the (?:moment|minute|second))\b/i.test(text), said = 'the check that reads whether he means now or later did not answer, so nothing was saved and nothing was pushed. If he wants a job pushed when it is done, tell him plainly it did not save and ask him to say it once more.';
     return later ? remember(text, { failed: true, only: true, text: said, saved: [], note: `[PUSH WHEN IT'S DONE: ${said}]` }) : null;
   }
 }
