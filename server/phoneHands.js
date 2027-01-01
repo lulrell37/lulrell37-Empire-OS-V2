@@ -64,6 +64,8 @@ function needsYes(a, screen, { asked = '', typedIn = null } = {}) {
   const el = target(a, screen), app = one(screen.app, 60) || 'this app';
   if (a.type === 'tap' || a.type === 'hold' || a.type === 'tap_at') {
     if (!el && a.type !== 'tap_at') return a.commit ? 'real' : '';
+    // his own description of a spot ("microphone or send button") counts wherever the word is in it
+    if (a.type === 'tap_at' && /\b(?:send|submit|post|publish|pay|buy|order|delete|confirm|transfer|sell|call)\b/i.test(one(a.on, 200)) && !/^don.?t\b/i.test(one(a.on))) return 'real';
     const hs = [...heads(el && el.label), ...heads(a.on)]; // what the list says is there, and what he says he is pressing
     if (!el) return hs.some((h) => REAL.test(h)) || a.commit ? 'real' : '';
     if (el.role === 'field' || el.role === 'password field') return '';
