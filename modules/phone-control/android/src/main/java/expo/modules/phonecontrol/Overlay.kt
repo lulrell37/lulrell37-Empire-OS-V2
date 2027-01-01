@@ -51,7 +51,7 @@ class Overlay(private val s: AccessibilityService, private val on: (String) -> U
 
   // mode: "idle" (on the call, nothing going on) | "work" | "ask" | "" (nothing shown)
   fun show(m: String, text: String) = run {
-    if (m.isEmpty()) { hide(); return@run }
+    if (m.isEmpty()) { mode = ""; dropPill(); ring?.fade(); return@run } // a circle he is being shown stays its few seconds
     val first = pill == null
     val p = pill ?: LinearLayout(s).also { pill = it }
     mode = m; p.removeAllViews()
@@ -120,9 +120,9 @@ class Overlay(private val s: AccessibilityService, private val on: (String) -> U
   fun aim(x: Float, y: Float) = run { theRing()?.to(x, y) }
   fun circle(r: android.graphics.Rect, note: String) = run { theRing()?.around(r, note) }
 
+  private fun dropPill() { pill?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; pill = null; box = android.graphics.Rect() }
   fun hide() = run {
-    mode = ""
-    pill?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; pill = null; box = android.graphics.Rect()
+    mode = ""; dropPill()
     ring?.let { try { wm.removeView(it) } catch (_: Throwable) {} }; ring = null
   }
 }
@@ -137,7 +137,7 @@ private class Ring(s: AccessibilityService, private val dp: Float, orange: Int) 
   private var target: RectF? = null; private var note = ""
   private var anim: ValueAnimator? = null
   private val at = IntArray(2)
-  private val gone = Runnable { fade() }
+  private val gone = Runnable { target = null; fade() }
 
   private fun animate(ms: Long, step: (Float) -> Unit, end: () -> Unit = {}) {
     anim?.cancel()
@@ -160,7 +160,7 @@ private class Ring(s: AccessibilityService, private val dp: Float, orange: Int) 
     removeCallbacks(gone); show = 1f; note = n; val p = 8f * dp; target = RectF(r.left - p, r.top - p, r.right + p, r.bottom + p)
     animate(300, { ripple = 1f - it }); postDelayed(gone, 9000)
   }
-  fun fade() { removeCallbacks(gone); if (show <= 0f) return; animate(200, { show = 1f - it }) { show = 0f; target = null; invalidate() } }
+  fun fade() { if (target != null) return; removeCallbacks(gone); if (show <= 0f) return; animate(200, { show = 1f - it }) { show = 0f; target = null; invalidate() } }
 
   override fun onDraw(c: Canvas) {
     if (show <= 0f) return

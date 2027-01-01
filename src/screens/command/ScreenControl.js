@@ -5,7 +5,7 @@
 import React,{useCallback,useEffect,useState}from 'react';
 import{View,Text,StyleSheet,TouchableOpacity,AppState,Modal}from 'react-native';
 import{EventEmitter}from 'expo-modules-core';
-import phone,{endKeep}from '../../../modules/phone-control';
+import phone,{beginKeep,endKeep}from '../../../modules/phone-control';
 import{createHands}from '../../services/hands';
 import{handsStep,handsAnswer}from '../../services/sharedDesk';
 import{showLive,tellLive,liveSpeaking}from '../../services/realtimeVoice';
@@ -14,13 +14,13 @@ import{getSetting,setSetting}from '../../services/database';
 const KEY='jarvis_hands'; // '0' = he switched it off; kept from call to call
 export async function openHands({onState,onHangup}={}){
   if(!phone)return null;
-  const h=createHands({phone,think:handsStep,judge:handsAnswer,tell:t=>{tellLive(t);},note:t=>{showLive(t,'hands');},noisy:async()=>!liveSpeaking()&&!!phone.noisy(),onState});
+  const h=createHands({phone,think:handsStep,judge:handsAnswer,tell:t=>{tellLive(t);},note:t=>{showLive(t,'hands');},noisy:async()=>liveSpeaking()?null:!!phone.noisy(),onState});
   if(await getSetting(KEY,'1').catch(()=>'1')==='0')h.setOn(false);
   const ears=new EventEmitter(phone).addListener('onHands',({type}={})=>{if(type==='hangup')onHangup?.();else if(type==='open')phone.bringBack().catch(()=>{});else h.event(type);});
   const app=AppState.addEventListener('change',s=>h.front(s==='active'));
   const end=h.end;let kept=false;
   // Android gives an app behind another one silence for a microphone unless this runs, and it may only start while Empire OS is in front.
-  h.keep=async()=>{if(kept||!(await phone.status()).allowed||h.over)return;kept=true;kept=await phone.keepCall(true).catch(()=>false);if(h.over)phone.keepCall(false).catch(()=>{});};
+  h.keep=async()=>{if(kept||!(await phone.status()).allowed||h.over)return;kept=true;beginKeep();kept=await phone.keepCall(true).catch(()=>false);if(h.over)phone.keepCall(false).catch(()=>{});};
   h.end=()=>{if(h.over)return;h.over=true;end();ears.remove();app.remove();endKeep();phone.keepCall(false).catch(()=>{});};
   return h; // keep() once the call is up: the phone asks about the microphone first
 }

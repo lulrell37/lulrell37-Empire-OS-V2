@@ -107,6 +107,7 @@ let liveTimers=[];    // live pass-offs and mood while the call runs
 // J.A.R.V.I.S.'s calls (owner, 2026-12-31): what he sees, and results that wait their turn.
 let eyes=null;        // {look(question),heard()} from the camera on the call screen (services/liveEyes.js), null = no camera
 let hands=null;       // his hands on the phone (services/hands.js createHands), null = this phone or this call hasn't got them
+const spokeAt=new Map(); // his turns on the line: when each began, and whether J.A.R.V.I.S. was speaking
 const notes={};let noteNo=0; // the [CAMERA] and [YOUR HANDS] notes in the conversation: always one of each, the newest
 let responding=false; // Grok is writing an answer
 let hisFrom=0,empties=0; // when he started / answers in a row that came back with nothing in them
@@ -575,6 +576,7 @@ export async function startAraLive(opts={}){
         // within BARGE_WAIT_MS = noise, she carries on. When she's quiet, it's him.
         case'input_audio_buffer.speech_started':
           stateCb=onState;hisTurn=true;hisFrom=Date.now();eyes?.heard();
+          if(hands){hands.talk?.(true);if(spokeAt.size>40)spokeAt.clear();spokeAt.set(event.item_id||'',{at:hisFrom,over:herSpeaking()});}
           // Call modes: she PAUSES first.
           // Grok only sends his words after he stops, so length decides: still talking
           // after SUSTAIN_MS = him (she stops); stopped sooner = a blip (she resumes, on
@@ -599,7 +601,7 @@ export async function startAraLive(opts={}){
           stopPlayback();
           break;
         case'input_audio_buffer.speech_stopped':
-          hisTurn=false;hisAt=Date.now();
+          hisTurn=false;hisAt=Date.now();hands?.talk?.(false);
           if(pausedForNoise){pausedForNoise=false;clearTimeout(noiseTimer);callAudio?.resumeAll().catch(()=>{});}
           else if(!herSpeaking())onState?.('thinking');
           break;
@@ -647,7 +649,7 @@ export async function startAraLive(opts={}){
           if(pausedForNoise){pausedForNoise=false;clearTimeout(noiseTimer);}
           if(suspect||(overResp!=null&&overResp===respSeq&&herSpeaking()))confirmBarge(onState);
           overResp=null;
-          if(t){onUserText?.(fixNames(t),true);lastHeard=fixNames(t);hands?.heard(lastHeard,hisFrom||Date.now());}
+          if(t){onUserText?.(fixNames(t),true);lastHeard=fixNames(t);if(hands){const s=spokeAt.get(event.item_id||'')||{at:hisFrom||Date.now(),over:false};hands.heard(lastHeard,s.at,s.over);}}
           // A question is never met with silence (on a real test call one was, once in about 260): no answer begun soon after his words
           // = it is asked for.
           if(isJarvis()){
@@ -783,7 +785,7 @@ export function cutLive(){if(!ws)return;if(ws.readyState===WebSocket.OPEN)try{ws
 
 export async function stopAraLive(){
   startSeq++;muted=false;phoneTalking=false;
-  hands?.end();hands=null;for(const k in notes)delete notes[k];responding=false;owed=null;running=0;toolSeq=-1;empties=0;hisTurn=false;hisAt=0;
+  const had=!!hands;hands?.end();hands=null;spokeAt.clear();for(const k in notes)delete notes[k];responding=false;owed=null;running=0;toolSeq=-1;empties=0;hisTurn=false;hisAt=0;
   for(const t of liveTimers)clearInterval(t);
   liveTimers=[];lastHeard='';
   suspect=false;ignoreNext=false;ignoreResp=null;clearTimeout(bargeTimer);herRecent=[];held=[];heardAt=0;echoLevel=0;loudRun=0;pausedForNoise=false;clearTimeout(noiseTimer);overResp=null;
@@ -794,7 +796,7 @@ export async function stopAraLive(){
   await stopPlayback();
   audioChunks=[];respTranscript='';listening=false;
   if(socket){try{socket.close();}catch{}}
-  try{await Audio.setAudioModeAsync({playsInSilentModeIOS:true,allowsRecordingIOS:false});}catch{}
+  try{await Audio.setAudioModeAsync({playsInSilentModeIOS:true,allowsRecordingIOS:false,...(had?{staysActiveInBackground:false}:{})});}catch{}
   if(callAudio)await callAudio.setCallMode(false).catch(()=>{});
 }
 

@@ -171,7 +171,9 @@ class HandsService : AccessibilityService() {
 
   private fun gesture(t: Int, ms: Long, path: Path): Boolean {
     if (!may(t)) throw Refused("stopped")
-    overlay.through(true); Thread.sleep(90) // his own pill is out of the way
+    val r = android.graphics.RectF(); path.computeBounds(r, true); r.inset(-24f, -24f)
+    val under = android.graphics.RectF.intersects(r, android.graphics.RectF(overlay.box)) // only then does his bar step aside: STOP has to work all along
+    if (under) { overlay.through(true); Thread.sleep(90) }
     val done = CountDownLatch(1); var ok = false
     try {
       if (!may(t)) throw Refused("stopped")
@@ -180,7 +182,7 @@ class HandsService : AccessibilityService() {
         override fun onCancelled(g: GestureDescription?) { done.countDown() }
       }, ui)
       if (went) done.await(ms + 2000, TimeUnit.MILLISECONDS)
-    } finally { overlay.through(false) }
+    } finally { if (under) overlay.through(false) }
     return ok
   }
   private fun press(t: Int, x: Float, y: Float, ms: Long = 60): Boolean { aim(x, y); return gesture(t, ms, Path().apply { moveTo(x, y) }) }
@@ -194,6 +196,10 @@ class HandsService : AccessibilityService() {
     val w = shot?.w ?: resources.displayMetrics.widthPixels; val h = shot?.h ?: resources.displayMetrics.heightPixels
     val px = { k: String -> Math.max(1f, Math.min(w - 2f, ((num(a[k]) ?: throw Refused("no place was given")) * w / 100).toFloat())) }
     val py = { k: String -> Math.max(1f, Math.min(h - 2f, ((num(a[k]) ?: throw Refused("no place was given")) * h / 100).toFloat())) }
+    // a press by place, or the Enter key, belongs to the screen it was worked out on
+    if (text(a["type"]) in listOf("tap_at", "swipe", "enter", "type", "scroll") && a["n"] != null && shot?.let { num(a["n"]) != it.n.toDouble() } != false) throw Refused("the screen has changed since")
+    // and one he said yes to, to the app he said it about
+    val meant = text(a["pkg"]); if (meant.isNotEmpty() && rootInActiveWindow?.packageName?.toString().let { it != null && it != meant }) throw Refused("another app is in front now")
     val said = when (val type = text(a["type"])) {
       "tap", "hold" -> {
         val it = find(a); val long = type == "hold"
@@ -259,7 +265,7 @@ class HandsService : AccessibilityService() {
     if (a["i"] != null) {
       val it = find(a); n = it.node
       if (it.password || n.isPassword) throw Refused("it is a password box: that one is his to type")
-      if (!n.isFocused) { aim(it.box.exactCenterX(), it.box.exactCenterY()); if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) press(t, it.box.exactCenterX(), it.box.exactCenterY()); Thread.sleep(150); n.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
+      if (!n.isFocused) { aim(it.box.exactCenterX(), it.box.exactCenterY()); if (!may(t)) throw Refused("stopped"); if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) press(t, it.box.exactCenterX(), it.box.exactCenterY()); Thread.sleep(150); n.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
       // what was pressed can hand over to the real box (a search bar that opens a search page)
       val until = System.currentTimeMillis() + 1500
       while (System.currentTimeMillis() < until) { val f = focused(); if (f != null) { n = f; break }; if (n!!.refresh() && n.isEditable && n.isFocused) break; Thread.sleep(80) }

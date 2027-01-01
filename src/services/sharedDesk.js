@@ -54,7 +54,7 @@ export async function liveTools(persona){
 // One look through his camera on that call (server/liveEyes.js).
 export const liveSee=(body)=>call('/shared/see',{method:'POST',body,timeoutMs:11000});
 // The next thing his hands do on the phone's screen on that call, and what an answer to "Send it?" means (server/phoneHands.js).
-export const handsStep=(body)=>call('/shared/hands',{method:'POST',body,timeoutMs:16000});
+export const handsStep=(body)=>call('/shared/hands',{method:'POST',body,timeoutMs:32000});
 export const handsAnswer=(judge)=>call('/shared/hands',{method:'POST',body:{judge},timeoutMs:9000});
 
 // Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).

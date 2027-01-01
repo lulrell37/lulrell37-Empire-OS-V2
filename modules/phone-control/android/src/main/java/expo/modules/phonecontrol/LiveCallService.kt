@@ -18,8 +18,9 @@ class LiveCallService : Service() {
     private const val CH = "jarvis-live-call"; private const val ID = 4107
     private const val HANG = "expo.modules.phonecontrol.HANG_UP"
     @Volatile var up = false
-    fun start(c: Context) { val i = Intent(c, LiveCallService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
-    fun stop(c: Context) { c.stopService(Intent(c, LiveCallService::class.java)) }
+    @Volatile private var over = false // hung up before it was even showing: stopping it then would crash the app
+    fun start(c: Context) { over = false; val i = Intent(c, LiveCallService::class.java); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
+    fun stop(c: Context) { over = true; if (up) c.stopService(Intent(c, LiveCallService::class.java)) }
   }
   override fun onBind(i: Intent?): IBinder? = null
 
@@ -37,6 +38,7 @@ class LiveCallService : Service() {
       if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
       else startForeground(ID, n)
       up = true
+      if (over) stopSelf()
     } catch (e: Throwable) {
       android.util.Log.w("JarvisCall", "live call service: ${e.message}"); up = false
       // started but never shown = Android kills the app: show it without the microphone part, then go
