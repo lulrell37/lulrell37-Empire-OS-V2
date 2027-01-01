@@ -81,9 +81,9 @@ const ORDER = "That's what I want changed: a go-ahead I gave you earlier has to 
   // ── who gives up a place: never one he is on, never two at once; the next time it's another one's turn; his own jobs started by me go before his.
   await setup({ run: 7, extra: [{ id: '40', title: 'My review', purpose: 'review', createdAt: NOW - 900 * MIN, startedAt: NOW - 900 * MIN }, { id: '60', title: 'Needed', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] }); L()[60].status = 'queued';
   await PR.turn('I need that now', 'jarvis'); assert.deepStrictEqual(Object.values(L()).filter((w) => w.holdAsk).map((w) => w.title), ['My review'], 'what I started by myself gives way first');
-  await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] }); L()[8].paused = 1; L()[7].front = NOW;
+  await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] }); L()[8].paused = 1; L()[7].wasFront = Date.now();
   await PR.turn('I need that now', 'jarvis'); assert.deepStrictEqual(Object.values(L()).filter((w) => w.holdAsk).map((w) => w.title), ['Running 6']);
-  await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] }); for (let i = 1; i <= 8; i++) L()[i].front = NOW;
+  await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] }); for (let i = 1; i <= 8; i++) L()[i].wasFront = Date.now();
   note = await PR.turn('I need that now', 'jarvis'); assert.match(note, /FIRST in line and takes the next free place/); assert.strictEqual(Object.values(L()).filter((w) => w.holdAsk).length, 0); ok('who gives up a place');
 
   // ── his own later order wins, and what he put off is left alone.
@@ -91,6 +91,17 @@ const ORDER = "That's what I want changed: a go-ahead I gave you earlier has to 
   await W.setPrio({ 60: 2, 61: 1 }); assert.deepStrictEqual(W._queued().map((w) => w.title), ['Other', 'Needed']);
   await setup({ extra: [{ id: '60', title: 'Tomorrow', issue: undefined, runId: undefined, dispatchedAt: undefined, holdUntil: NOW + 3600e3 }, { id: '61', title: 'Review', purpose: 'review', issue: undefined, runId: undefined, dispatchedAt: undefined }, { id: '62', title: 'Hers', owner: 'ara', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: () => ['60', '61', '62'] });
   assert.strictEqual(await PR.turn('I need it now', 'jarvis'), ''); assert.strictEqual(asked.length, 0, 'nothing of his is waiting, so nothing is asked'); ok('his order');
+
+  // ── it is on his list and has no job yet, because every place is taken: it gets its job, at the front
+  await setup({ answer: (u) => [waitsId(u, 'Map fix')] }); let begun = [];
+  const lead = { waitingItems: async () => [{ n: 4, title: 'Map fix', task: 'fix the map', addedAt: NOW }, { n: 5, title: 'Hats', task: 'hats', addedAt: NOW }], begin: async (n) => { begun.push(n); const w = await W.start({ kind: 'code', title: 'Map fix', task: 'fix the map' }); return { ok: true, job: w.id }; } };
+  PR._set({ W, query: fakeQuery, now: Date.now, lead, ask: async (s, u) => { asked.push(u); return JSON.stringify({ front: front(u) }); } });
+  note = await PR.turn('Why is the map fix still waiting, I need it now', 'jarvis'); assert.deepStrictEqual(begun, [4]); assert.match(note, /"Map fix" is what he has been on, so it is now FIRST in line: "Running 8"/); assert.strictEqual(W._queued()[0].title, 'Map fix');
+  front = () => []; begun = []; assert.strictEqual(await PR.item(5, 'add hats some time'), ''); assert.deepStrictEqual(begun, []); front = (u) => [waitsId(u, 'Hats')]; assert.match(await PR.item(5, 'hats now, I keep telling you'), /FIRST in line/); ok('on his list');
+
+  // ── first once, not for good: sent back to be redone much later, it waits its turn and nobody gives up a place for it
+  await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] });
+  await PR.turn('I need that now', 'jarvis'); comments[8] = [{ body: '<!-- worker-result status=continue leg=1 -->\nCONTINUE\nrest' }]; await until(() => L()[60].status === 'running', 'it got its place'); assert.ok(!L()[60].front && L()[60].wasFront); ok('first once');
 
   // he paused everything, or said to work on one thing only: nothing jumps, and nobody says it will
   await setup({ extra: [{ id: '60', title: 'Needed', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: () => ['60'] }); W.allow([]); L()[60].status = 'queued';

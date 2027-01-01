@@ -51,15 +51,30 @@ async function filed(w, said) {
   try { return (await which([w], said)).length ? await D().W.toFront(w.id) : ''; }
   catch (e) { console.error(`pressing failed: "${w.title}": ${e.message}`); return ''; }
 }
+// On his list, not started because every place is taken: it gets its job now, at the front of the line. { n } numbers can't meet job ids: LIST is added.
+const LIST = 900000;
+const asJob = (i) => ({ id: String(LIST + i.n), title: i.title, task: i.task || i.title, createdAt: i.addedAt });
+const listed = async () => (deps && !deps.lead ? [] : (await ((deps && deps.lead) || require('./theLead')).waitingItems().catch((e) => { console.error(`pressing failed: reading the list: ${e.message}`); return []; })).map(asJob));
+async function move(id) {
+  if (Number(id) < LIST) return D().W.toFront(id);
+  const r = await ((deps && deps.lead) || require('./theLead')).begin(Number(id) - LIST);
+  return r.ok && r.job ? (await D().W.toFront(r.job)) || ' It has a free place and is under way now.' : '';
+}
+async function item(n, said) {
+  if (!enabled()) return '';
+  try { const j = (await listed()).filter((x) => x.id === String(LIST + n)); return j.length && (await which(j, said)).length ? await move(j[0].id) : ''; }
+  catch (e) { console.error(`pressing failed: #${n} on the list: ${e.message}`); return ''; }
+}
 // He wrote while something of his waits: the note for that persona's prompt, or ''.
 async function turn(asked, persona, { save = true } = {}) {
   if (!enabled() || !WHO.has(persona) || !mine(asked)) return '';
   try {
     const now = D().now(), jobs = Object.values(await D().W.list() || {}).filter((w) => waiting(w, now) && (persona === 'ara' || w.owner !== 'ara')).slice(0, 12);
+    jobs.push(...(await listed()).slice(0, 12));
     if (!jobs.length) return '';
     const out = [];
-    for (const id of await which(jobs, asked)) out.push(save ? await D().W.toFront(id) : `"${jobs.find((w) => w.id === id).title}" would go first.`);
-    return out.length ? `[MOVED TO THE FRONT — the code read in the conversation that he needs this now and already did it, no tag needed:${out.join('')} Tell him so in a few words. Never stop a job to make room: that ends it for good.]` : '';
+    for (const id of await which(jobs, asked)) out.push(save ? await move(id) : `"${jobs.find((w) => w.id === id).title}" would go first.`);
+    return out.some(Boolean) ? `[MOVED TO THE FRONT — the code read in the conversation that he needs this now and already did it, no tag needed:${out.join('')} Tell him so in a few words. Never stop a job to make room: that ends it for good.]` : '';
   } catch (e) { console.error(`pressing failed: ${e.message}`); return ''; }
 }
-module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { item, engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };

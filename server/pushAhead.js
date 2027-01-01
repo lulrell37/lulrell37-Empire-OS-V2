@@ -149,9 +149,15 @@ const SYSTEM_NEW = `Mr. Burrus just ordered a NEW code job from his assistant. B
 Answer with JSON only: {"push":true|false,"message":<the number of the message that says it, or 0>}`;
 async function forNew(w, said) {
   if (!enabled() || !w || w.kind !== 'code' || w.purpose) return null;
-  const msgs = String(said || '').split('\n---\n').map((t) => t.trim()).filter(Boolean);
-  if (!msgs.some((t) => MAYBE.test(t))) return null;
+  let msgs = String(said || '').split('\n---\n').map((t) => t.trim()).filter(Boolean);
   try {
+    // Started on a short "yes, go" or a tap on the card: what he said before it, to either of them, is part of the order.
+    if (msgs.length !== 1 || msgs[0].split(/\s+/).length <= 12) {
+      const { rows } = await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 8", [D().now() - 3 * 3600e3]);
+      const before = (rows || []).map((r) => spoken(r.content)).filter(Boolean).reverse(), have = new Set(msgs.map(norm));
+      msgs = [...before.filter((t) => !have.has(norm(t))), ...msgs];
+    }
+    if (!msgs.some((t) => MAYBE.test(t))) return null;
     const others = (await openJobs()).filter((x) => x.id !== w.id);
     const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first:\n${msgs.map((t, i) => `${i + 1}. """${t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t}"""`).join('\n')}`;
     const j = await twice(async () => { const m = /\{[\s\S]*\}/.exec(String(await D().ask(SYSTEM_NEW, user, 'push the new job when done') || '')); if (!m) throw new Error('no answer'); return JSON.parse(m[0]); });
@@ -182,7 +188,7 @@ async function stands(w) {
       for (const t of later) { const s = t.length > 3000 ? `${t.slice(0, 1500)} … ${t.slice(-1400)}` : t; if (n + s.length > 14000) { parts.push([]); n = 0; } parts[parts.length - 1].push(s); n += s.length; }
       let v = 'kept';
       for (const p of parts.filter((x) => x.length)) { // in order, so a later "push it after all" counts
-        const out = String(await D().ask(SYSTEM_STANDS, `THE JOB: "${w.title}"\nWHAT HE SAID (${when(a.at)}): "${a.said}"${v === 'taken' ? '\n(He took it back after that.)' : ''}\n\nHIS MESSAGES SINCE:\n${p.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nOne word: KEPT or TAKEN_BACK.`, 'push when done: does it still stand') || '').trim().toUpperCase();
+        const out = String(await D().ask(SYSTEM_STANDS, `THE JOB: "${w.title}"\nWHAT HE SAID (${when(a.at)}): "${a.said}"${v === 'taken' ? '\nHE TOOK IT BACK after that. Answer KEPT only if one of the messages below tells them again to push it; if none does, answer TAKEN_BACK.' : ''}\n\nHIS MESSAGES SINCE:\n${p.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nOne word: KEPT or TAKEN_BACK.`, 'push when done: does it still stand') || '').trim().toUpperCase();
         if (/^\W*TAKEN/.test(out)) v = 'taken'; else if (/^\W*KEPT/.test(out)) v = 'kept'; else throw new Error(`answer "${short(out, 40)}"`);
       }
       return v;

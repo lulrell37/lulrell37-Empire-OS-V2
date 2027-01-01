@@ -251,6 +251,7 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
       return { it: { ...it }, dup: !!dup };
     });
   };
+  const fresh = async (n, all) => { const i = (await read()).items.find((x) => x.n === n), j = i && (await jobsNow())[i.jobs[i.jobs.length - 1]]; return j && D().now() - j.createdAt < 3 * 60e3 ? (all ? j.receipt : j.pushSaid) || '' : ''; }; // what its start read in his words (push it when it's done, first in line)
   const how = (n, st, r) => { const i = st.items.find((x) => x.n === n); return i.status === 'working' ? 'he is on it now' : i.status === 'next' ? `it starts by itself as soon as a worker is free (${r.why})` : `it did NOT start: ${i.note || i.status}`; };
   if (name === 'WORK_ADD' || name === 'WORK_LATER') {
     const later = name === 'WORK_LATER', g = await give(later);
@@ -259,7 +260,8 @@ async function tag(name, arg = '', { asked = '', askedBy = '' } = {}) {
     if (g.dup && !['working', 'next'].includes(g.it.status)) await begin(g.it.n);
     await D().W.setPrio({}); // one that was waiting behind "only this" goes too
     const r = await work();
-    return `WORK_ADD: ✓ #${g.it.n} "${g.it.title}"${g.dup ? ' was already on the list' : ''}: ${how(g.it.n, await read(), r)}.`;
+    const first = deps && !deps.pressing ? '' : await require('./pressing').item(g.it.n, asked); // every place is taken and this is what he keeps pushing on: it doesn't wait on the list
+    return `WORK_ADD: ✓ #${g.it.n} "${g.it.title}"${g.dup ? ' was already on the list' : ''}: ${first ? `it goes first.${first}` : `${how(g.it.n, await read(), r)}.`}${await fresh(g.it.n, !first)}`;
   }
   if (name === 'WORK_ORDER') {
     const ns = numbers(arg);
@@ -343,4 +345,6 @@ const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+// Waiting on the list with no job yet, because every place is taken (pressing.js reads these next to the waiting jobs).
+const waitingItems = async () => { const st = await read(); return st.items.filter((i) => i.status === 'next' && (!st.only || st.only.includes(i.n))).sort(byPos); };
+module.exports = { waitingItems, begin, stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

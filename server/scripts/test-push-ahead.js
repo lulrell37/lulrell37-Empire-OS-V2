@@ -200,6 +200,13 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await say('push A when it is done'); rows.push({ persona: 'jarvis', role: 'user', content: 'ok cool', ts: AT + 90e3 });
   finish(W._list()[10]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /it couldn't be checked whether you changed your mind since/);
   ok('taken back');
+  // he calls it back while it is being checked, then says push after all: that word counts
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); await until(() => checks()[0].status === 'running');
+  await W.setAhead('10', null); assert.strictEqual(W._list()[10].ahead.recall, true); assert.match(await W.ship('10'), /ALREADY ON ITS WAY/); told = []; finish(checks()[0]); await until(() => told.length); assert.strictEqual(main(), 1); assert.match(told[0].t, /it's live/); assert.doesNotMatch(told[0].t, /did NOT push|took that back/);
+  // a very long talk since: a take-back early in it is not washed out by the rest
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: (u) => (/let me see it first/.test(u) || (/HE TOOK IT BACK/.test(u) && !/push it after all/.test(u)) ? 'TAKEN_BACK' : 'KEPT') } }); await say('push A when it is done');
+  rows.push({ persona: 'jarvis', role: 'user', content: 'let me see it first', ts: AT + 90e3 }); for (let i = 0; i < 30; i++) rows.push({ persona: 'ara', role: 'user', content: `${i} ${'talk about other things '.repeat(50)}`, ts: AT + 100e3 + i });
+  assert.strictEqual(await PA.stands(W._list()[10]), 'taken'); rows.push({ persona: 'ara', role: 'user', content: 'ok push it after all', ts: AT + 200e3 }); assert.strictEqual(await PA.stands(W._list()[10]), 'kept');
   // said again after that = a new word
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } });
   await say('push A when it is done'); await W.setAhead('10', null); await say('no, go ahead and push A when it is done', 'jarvis', AT + 300e3);
@@ -244,6 +251,9 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // a NEWER job's own work on the branch counts too
   await setup([job('10', 'Job A', { createdAt: NOW - 9 * 3600e3 }), job('11', 'Newer one', { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed', createdAt: NOW - 2 * 3600e3 })], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done');
   commits = { 'worker/10-x': [{ sha: 'n1', at: NOW - 3600e3 }, 'a1'] }; refs = [['worker/11-x', 'n1']]; finish(W._list()[10]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /built on top of "Newer one"/);
+  // the lower one he OK'd did not go out: the upper one says that, never that he hadn't said so
+  await setup([job('10', 'Lower', { status: 'done', endedAt: NOW, pushed: 'pushed', ahead: { at: AT, said: 'x', state: 'failed', why: 'y' } }), job('11', 'Upper')], { answers: { [PA.SYSTEM]: named('11') } }); await say('push the upper one when it is done');
+  commits = { 'worker/11-x': ['a1', 'b1'] }; refs = [['worker/10-x', 'a1']]; finish(W._list()[11]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /built on top of "Lower", which isn't live \(that one did not go out\)/); assert.doesNotMatch(all(), /haven't said/);
   ok('two that are stacked');
 
   // ── never pushed twice: he repeats himself while his own push is going, and he says push while the early word is being decided.
@@ -291,7 +301,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // ── the check on the joined code fails / the check is off / GitHub refuses: told plainly, never "pushed".
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); process.env.INTEGRATION_MAX_ROUNDS = '1';
   await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); await until(() => checks()[0].status === 'running');
-  assert.strictEqual(await W.ship('10'), 'ALREADY ON ITS WAY — "Job A" is being pushed right now on what he said earlier. Nothing more to do; he hears when it is in.');
+  assert.strictEqual(await W.ship('10'), 'ALREADY ON ITS WAY — "Job A" is being checked and pushed right now. Nothing more to do; he hears when it is in.');
   told = []; finish(checks()[0], { status: 'failed', result: 'FAILED\nclash' }); await until(() => told.length); delete process.env.INTEGRATION_MAX_ROUNDS;
   assert.match(told[0].t, /NOTHING was merged/); assert.match(told[0].t, /It did not go in\./); assert.doesNotMatch(told[0].t, /I pushed "Job A"/); assert.strictEqual(W._list()[10].ahead.state, 'failed'); assert.strictEqual(main(), 0);
   process.env.INTEGRATION_CHECK = 'off';
@@ -343,7 +353,13 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   f = await PA.forNew(W._list()[20], SAID); assert.match(f.text, /did NOT save/); assert.ok(!W._list()[20].ahead);
   rows = [{ persona: 'jarvis', role: 'user', content: SAID, ts: NOW - 20 * 3600e3 }, { persona: 'jarvis', role: 'user', content: "Don't push the snow resort, I want to see it first", ts: NOW - 19 * 3600e3 }];
   f = await PA.forNew(W._list()[20], SAID); assert.strictEqual(W._list()[20].ahead.at, NOW - 20 * 3600e3); model[PA.SYSTEM_STANDS] = (u) => (/want to see it first/.test(u) ? 'TAKEN_BACK' : 'KEPT');
-  finish(W._list()[20]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /you took that back after/); ok('a new job');
+  finish(W._list()[20]); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); assert.match(all(), /you took that back after/);
+  // started on a short yes, or a tap on the card: what he said before it, to either of them, is part of the order
+  for (const s0 of ['Yes, go ahead', '']) {
+    await setup([job('20', 'Snow resort', { status: 'queued' })], { answers: { [PA.SYSTEM_NEW]: (u) => { const m = /(\d+)\. """Build a snow resort/.exec(u); return JSON.stringify({ push: !!m, message: m ? Number(m[1]) : 0 }); } } });
+    rows = [{ persona: 'ara', role: 'user', content: 'Morning', ts: NOW - 400e3 }, { persona: 'ara', role: 'user', content: `${SAID}\n\n[NOT Mr. Burrus's words — x]`, ts: NOW - 300e3 }]; f = await PA.forNew(W._list()[20], s0); assert.match(f.text, /SAVED/, s0); assert.deepStrictEqual([W._list()[20].ahead.said, W._list()[20].ahead.at], [SAID, NOW - 300e3]);
+  }
+  ok('a new job');
 
   // ── his 9 PM report: a job he puts off there never goes out by itself, not even one already being checked for it.
   const JN = require('../jarvisNightly');
@@ -360,6 +376,9 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // off switch
   process.env.PUSH_AHEAD = 'off'; await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.strictEqual(await PA.turn("push it when it's done", 'jarvis'), null); delete process.env.PUSH_AHEAD;
   ok('only pushing');
+  // a job with a report of its own, and his word a minute after it
+  await setup([job('12', 'Review', { purpose: 'review' })], { answers: { [PA.SYSTEM]: named('12') } }); { const d0 = W._list()[12]; d0.status = 'done'; d0.pushed = 'pushed'; d0.endedAt = Date.now(); d0.result = 'DONE\nok'; await W.aheadAfter(d0); }
+  await say("when it's done push that", 'jarvis', Date.now()); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/12-x']); ok('a job with its own report');
   console.log(`test-push-ahead: all ${n} groups passed`);
   process.exit(0);
 })().catch((e) => { realErr(e); realErr(errors.slice(-8).join('\n')); process.exit(1); });
