@@ -72,6 +72,13 @@ async function context(persona, asked = '', { says = false } = {}) {
     parts.push(q.QUIZ_TOOLS, await q.quizBlock(asked).catch(() => ''));
   }
   if (asked) require('../newestWord').hear(asked, persona); // typed in the app
+  if (asked && ['jarvis', 'ara'].includes(persona)) { // "when that one finishes, push it", and what he keeps pushing on goes first: same as on Telegram
+    const soon = (p, late) => Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(late), 8000); if (t.unref) t.unref(); })]); // the app waits 15 seconds for all of this
+    const [early, first] = await Promise.all([
+      soon(require('../pushAhead').turn(asked, persona).catch((e) => { console.error(`push ahead failed: ${e.message}`); return null; }), { note: "[PUSH WHEN IT'S DONE: the code is still reading whether his message says to push a job later. If it does, say you're on it, and don't say it is saved or that it isn't.]" }),
+      soon(require('../pressing').turn(asked, persona).catch((e) => { console.error(`pressing failed: ${e.message}`); return ''; }), '')]);
+    if (early) parts.push(early.note); if (first) parts.push(first);
+  }
   { const rj = require('../rejection'); if (asked) { require('../qualityEye').heard(persona, asked).catch(() => {}); await rj.record(persona, asked).catch(() => {}); } parts.push(await rj.block(persona).catch(() => '')); } // "that's not what I want" is remembered
   if (asked && persona && !/^\[/.test(String(asked))) { const qn = await require('../away').applyQuiet(persona, asked).catch(() => ''); if (qn) parts.push(qn); } // "stay quiet for the rest of the day"
   if (persona === 'ara' || persona === 'atlas') parts.push(require('../cityGame').MONEY_TOOLS, await require('../cityGame').walletLine()); // his pocket + bank, same as Telegram

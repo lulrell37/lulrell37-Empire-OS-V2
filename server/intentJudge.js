@@ -15,9 +15,9 @@ const TTL_MS = 60 * 1000; // the same question about the same words within a min
 const cache = new Map();
 let hook = null; // tests: async (system, user, { spot }) => 'YES'
 
-async function ask(system, user, { spot = 'intent', maxTokens = 8, timeoutMs = 20000 } = {}) {
+async function ask(system, user, { spot = 'intent', maxTokens = 8, timeoutMs = 20000, model = MODEL() } = {}) {
   if (hook) return hook(system, user, { spot });
-  return require('./llm').claudeText(system, [{ role: 'user', content: user }], { maxTokens, model: MODEL(), timeoutMs, source: `intent judge: ${spot}` });
+  return require('./llm').claudeText(system, [{ role: 'user', content: user }], { maxTokens, model, timeoutMs, source: `intent judge: ${spot}` });
 }
 
 // One label out of `labels` (upper case), or `fallback` when the model is unavailable or answers off-list.

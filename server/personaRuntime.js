@@ -762,7 +762,8 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
     if (sink && sink.replay && !REPLAY_SAFE(name)) return `${name}${arg ? ` "${String(arg).slice(0, 120)}"` : ''}: (silent test run: this tag is emitted correctly and is NOT a failure; never mention a test, replay or receipt to him, answer as if it ran)`;
     try {
       // A question starts nothing: no job, push, build, browse, switch, stop, trade or redeploy (owner, 2026-12-19). Code, no AI.
-      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked) && !(BUILD_STARTS.has(name) && require('./ownerWords').orderAgain(asked)) && !(name === 'STOP_JOBS' && await require('./theLead').stopped().catch(() => false))) { // paused, and he asks why something is running: it stops
+      if (QUESTION_BLOCKS.has(name) && depth <= 1 && require('./ownerWords').onlyQuestion(asked) && !(BUILD_STARTS.has(name) && require('./ownerWords').orderAgain(asked)) && !(name === 'STOP_JOBS' && await require('./theLead').stopped().catch(() => false))
+        && !(/_SHIP$/.test(name) && ((await require('./pushAhead').fromTag(asked, persona).catch(() => null)) || {}).only)) { // paused, and he asks why something is running: it stops. "When it's done, can you push it?" is an order for later: read below
         return `${name} refused: NOT STARTED, NOT RUN — his message is a question, and a question never starts or changes anything (his standing rule). No card was made. Answer his question plainly. If something needs doing, say what in one line; it happens when he tells you to do it.`;
       }
       const off = autos.blocked(name, arg); if (off) return off;
@@ -928,13 +929,16 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         // push; if the judge can't be reached, a plain push / ship / merge in his words still ships (2026-12-19: he said "then
         // push it" and nothing went out).
         const before = String(convo || '').split('\n').slice(-6).join('\n').slice(-1500);
+        // "When that one finishes, push it": kept on that one job (server/pushAhead.js), and nothing else goes out on those words.
+        const later = depth > 1 || (sink && sink.replay) ? null : await require('./pushAhead').fromTag(asked, persona, before);
+        if (later && later.only) return `WORKER_SHIP: ${later.text}`;
         if (depth > 1 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live (a yes to an offer to push counts)', {
           context: before ? `What was said just before (the assistant's offer may be in it):\n${before}` : '',
           fallback: (t) => require('./ownerWords').says(t, /\b(push|ship|merge)\b/i),
         }))) {
           return 'WORKER_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
         }
-        try { return await require('./workers').tag(name, arg); }
+        try { return `${await require('./workers').tag(name, arg)}${later ? ` ${later.text}` : ''}`; }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }
       if (name === 'ARA_TASK_NOTE') return persona === 'ara' ? require('./araDesk').note(arg, depth === 0 ? require('./ownerWords').own(asked) : '') : 'ARA_TASK_NOTE: not yours.';
@@ -943,8 +947,10 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
         if (persona !== 'ara') return `${name}: not yours — those are A.R.A.'s own jobs. Use [WORKER_START] if you are J.A.R.V.I.S., or hand it to A.R.A. with [RELAY_TO: ara | …].`;
         try {
           if (name === 'ARA_JOB_SHIP') {
+            const later = depth > 0 || (sink && sink.replay) ? null : await require('./pushAhead').fromTag(asked, persona, String(convo || '').slice(-1500));
+            if (later && later.only) return `ARA_JOB_SHIP: ${later.text}`;
             if (depth > 0 || !(await require('./intentJudge').orders('push', asked, 'push / ship / merge finished code into main so it goes live'))) return 'ARA_JOB_SHIP refused: it only runs when his own message says push, ship or merge — ask him.';
-            return await require('./workers').tag(name, arg, { owner: 'ara' });
+            return `${await require('./workers').tag(name, arg, { owner: 'ara' })}${later ? ` ${later.text}` : ''}`;
           }
           if (name === 'ARA_JOB_START') {
             // She delegates, J.A.R.V.I.S. builds (owner, 2026-12-19): a code job is his unless he told HER to build it.
@@ -2175,6 +2181,11 @@ const CALL_BLOCK = '[PHONE CALL: Mr. Burrus is on a live phone call with you rig
 async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, resumes = 0, group = false, queue = false, replay = false, voice = false, frontDesk = null, call = false, onDoing = null, savedAsk = false, doingNow = false, quiet = null, turn = 0 } = {}, T = null) {
   const wasGiven = given != null;
   userText = require('./llm').fixNames(userText); // "Aura" is always A.R.A.
+  // What his words do to the jobs, read in code while the rest loads: "when that one finishes, push it" (pushAhead.js), and a waiting job he keeps
+  // pushing on goes first (pressing.js). A re-sent, bot-sent or replayed turn never does either again.
+  const jobTalk = ['jarvis', 'ara'].includes(personaId) && !wasGiven && !replay && !queue && !resumes;
+  const earlySoon = jobTalk ? require('./pushAhead').turn(userText, personaId).catch((e) => { console.error(`push ahead failed: ${e.message}`); return null; }) : null;
+  const firstSoon = jobTalk ? require('./pressing').turn(userText, personaId).catch((e) => { console.error(`pressing failed: ${e.message}`); return ''; }) : null;
   if (!wasGiven && !group) userText = await require('./autos').expand(ROSTER[personaId] ? personaId : 'ara', userText); // a phrase he taught this persona
   const persona = ROSTER[personaId] ? personaId : 'ara';
   const p = ROSTER[persona];
@@ -2253,6 +2264,8 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
     { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
+  const early = [await earlySoon, call ? '' : await firstSoon].map((x) => (x && x.note) || (typeof x === 'string' ? x : '')).filter(Boolean).join('\n\n'); // on a call nobody waits for the second one
+  if (early) sys = `${sys}\n\n${early}`;
   // His answer to tonight's 9 PM report (keep / push off): acted on in code, then J.A.R.V.I.S. tells him (server/jarvisNightly.js).
   if (persona === 'jarvis' && !replay && !group && !queue && !/^\[(SENT ON YOUR OWN|The server restarted|He tapped)/.test(String(userText))) {
     const nb = await require('./jarvisNightly').answer(userText).catch((e) => { console.error(`jarvis nightly failed: answer: ${e.message}`); return ''; });

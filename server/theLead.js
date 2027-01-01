@@ -84,7 +84,7 @@ function lineOf(i, jobs, only) {
   const j = jobs && jobs[i.jobs[i.jobs.length - 1]];
   const far = i.status === 'working' && j ? (j.status === 'queued' ? (rest ? ' (saved, waiting for you to say keep going)' : ' (waiting for a free place)') : j.percent != null ? ` (${j.percent}%${j.current ? `, on: ${short(j.current, 60)}` : ''})` : '') : '';
   const note = i.status === 'hold' ? (i.left ? ` — left to do: ${short(i.left)}` : i.note ? ` — ${short(i.note)}` : '') : i.status !== 'working' && i.note ? ` — ${short(i.note)}` : '';
-  return `#${i.n} ${i.title}${far}${note}`;
+  return `#${i.n} ${i.title}${far}${note}${j && !CLOSED.includes(i.status) ? require('./pushAhead').tagText(j) : ''}`;
 }
 function render(st, jobs, { project = '', live = 5 } = {}) {
   const want = String(project || '').trim().toLowerCase();

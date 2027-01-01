@@ -143,8 +143,8 @@ const running = () => Object.values(list).filter((w) => w.status === 'running');
 const SELF = new Set(['review', 'gapaudit', 'claimfix', 'annoyance', 'autofix', 'fixverify']);
 const selfMade = (w) => SELF.has(w.purpose);
 const prioOf = (w) => (w.prio == null ? (w.purpose ? 0 : Infinity) : w.prio); // what his push needs (rebase, integration) never waits behind the list
-const queued = () => Object.values(list).filter((w) => w.status === 'queued')
-  .sort((a, b) => selfMade(a) - selfMade(b) || (prioOf(a) === prioOf(b) ? 0 : prioOf(a) - prioOf(b)) || a.createdAt - b.createdAt);
+const queued = () => Object.values(list).filter((w) => w.status === 'queued') // `front`: what he keeps pushing on (pressing.js), ahead of everything
+  .sort((a, b) => !!b.front - !!a.front || (a.front || 0) - (b.front || 0) || selfMade(a) - selfMade(b) || (prioOf(a) === prioOf(b) ? 0 : prioOf(a) - prioOf(b)) || a.createdAt - b.createdAt);
 
 
 // [WORKER_START: kind | title | task | note]. The task is free text and often holds pipes of its own
@@ -221,6 +221,10 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
+  if (!purpose && said && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
+    const [push, first] = await Promise.all([require('./pushAhead').forNew(list[id], said), require('./pressing').filed(list[id], said)]);
+    list[id].receipt = `${first}${(push && push.text) || ''}`; // for the start receipt below; never acted on
+  }
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
   return list[id];
 }
@@ -273,8 +277,10 @@ function pumpFor(hers) {
     if (run.length >= MAX()) {
       // Every place taken and one of his is waiting: the newest job J.A.R.V.I.S. started by himself is saved and makes room.
       const his = queued().find((w) => isAra(w) === hers && may(w) && !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
-      const mineToo = his && !run.some((w) => w.holdAsk) && run.filter((w) => selfMade(w) && w.kind === 'code').sort((a, b) => b.startedAt - a.startedAt)[0];
-      if (mineToo) askHold(mineToo, { auto: true }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
+      // Waiting for what he keeps pushing on, one of his own makes room too: the one that started last and hasn't made room before.
+      const newest = (l) => l.filter((w) => w.kind === 'code').sort((a, b) => (a.paused || 0) - (b.paused || 0) || b.startedAt - a.startedAt)[0];
+      const mineToo = his && !run.some((w) => w.holdAsk) && (newest(run.filter(selfMade)) || (his.front && newest(run.filter((w) => !w.front && !w.purpose))));
+      if (mineToo) askHold(mineToo, { auto: true, room: his.front ? his.id : '' }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
       return;
     }
     const next = queued().find((w) => isAra(w) === hers && may(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
@@ -289,10 +295,11 @@ function pumpFor(hers) {
 // comes from the push itself: not confirmed = he is told it isn't confirmed. Status 'held' keeps no place and is never dropped from the list.
 const lead_ = () => (deps && deps.lead) || require('./theLead');
 const HOLD_WAIT_MS = () => Number(process.env.WORKER_HOLD_WAIT_MS) || 10 * 60e3;
+const ROOM_WAIT_MS = 4 * 60e3; // making room for what he needs now: less time to wrap up, its last step still saves what is there
 const HOLD_GIVE_UP_MS = () => HOLD_WAIT_MS() + (Number(process.env.WORKER_HOLD_GRACE_MS) || 8 * 60e3);
 const HOLD_SAY = 'PUT ON HOLD. Stop the work now, at the first clean point: commit everything you have on this branch, even half-finished, and end this run. The FIRST line of your report is CONTINUE, then exactly what is done and what is left, so it can be picked back up later. Start nothing new.';
-async function askHold(w, { auto = false } = {}) {
-  update(w, { holdAsk: Date.now(), holdAuto: auto, progress: 'Saving its work so it can be put on hold' });
+async function askHold(w, { auto = false, room = '' } = {}) {
+  update(w, { holdAsk: Date.now(), holdAuto: auto, holdRoom: room, progress: room ? 'Saving its work to make room for what he needs first' : 'Saving its work so it can be put on hold' });
   await (deps && deps.say ? deps.say(w.id, HOLD_SAY) : require('./workerTools').sendToWorker(w.id, HOLD_SAY)).catch((e) => console.error(`workers failed: asking #${w.id} to save its work: ${e.message}`));
 }
 // { ok, held, text }: held = it is on hold now; ok without held = it is saving first and the list hears when it is.
@@ -321,13 +328,24 @@ async function resume(id) {
 async function nowHeld(w, out) {
   const auto = w.holdAuto, saved = out.saved !== false;
   update(w, { status: 'held', holdAsk: null, holdAuto: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
+  if (w.holdRoom) update(w, { holdRoom: '', paused: (w.paused || 0) + 1 });
   if (auto) { await resume(w.id); return; } // it only made room: back in line behind his
   await lead_().held(w);
   await tellFor(w, `⏸ On hold: "${w.title}". ${saved ? `Its work is saved.${w.left ? ` Left to do: ${oneLine(w.left, 500)}` : ''}` : "It stopped, but I couldn't confirm its last changes were saved."} Say pick it back up when you want it.`)
     .catch((e) => { console.error(`workers failed: saying #${w.id} is on hold: ${e.message}`); require('./loud').tellAra(`hold:${w.id}`, `"${w.title}" is on hold.${saved ? '' : ' Its last changes may not be saved.'}`); });
 }
 // His new order, for the ones still waiting.
-async function setPrio(map) { await load(); for (const [id, prio] of Object.entries(map || {})) if (list[id]) list[id].prio = prio; await save(); pump(); }
+async function setPrio(map) { await load(); for (const [id, prio] of Object.entries(map || {})) if (list[id]) Object.assign(list[id], { prio, front: null }); await save(); pump(); } // the order he gives is newer than what was read from the talk
+// First in line, and room is made for it (server/pressing.js). Returns what the persona tells him.
+async function toFront(id) {
+  await load();
+  const w = list[String(id)];
+  if (!w || w.status !== 'queued') return '';
+  update(w, { front: Date.now() });
+  pump();
+  const gave = running().find((x) => x.holdAsk && x.holdRoom === w.id);
+  return w.status !== 'queued' ? ` "${w.title}" is what he has been on, so it went first and is under way now.` : ` "${w.title}" is what he has been on, so it is now FIRST in line${gave ? `: "${gave.title}", the one that started last, is saving its work to give up its place (a few minutes) and picks back up by itself after` : ' and takes the next free place'}.`;
+}
 
 function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); save(); boardKick(); mirror(w); }
 
@@ -866,7 +884,7 @@ async function runCode(w, signal) {
         return { status: 'held', branch, pushed: /^pushed/.test(pushed) ? pushed : w.pushed || '', saved: /^pushed|^no commits/.test(pushed), left: said.verdict === 'CONTINUE' ? said.body : '' };
       }
       const waited = Date.now() - w.holdAsk;
-      if (!done && waited > HOLD_WAIT_MS() && w.runId && !w.holdCut) { update(w, { holdCut: true, progress: 'Stopping it; its last step saves what is there' }); await d().gh(`${base}/actions/runs/${w.runId}/cancel`, { method: 'POST' }).catch((e) => console.error(`workers failed: stopping #${w.id} to hold it: ${e.message}`)); }
+      if (!done && waited > (w.holdRoom ? Math.min(ROOM_WAIT_MS, HOLD_WAIT_MS()) : HOLD_WAIT_MS()) && w.runId && !w.holdCut) { update(w, { holdCut: true, progress: 'Stopping it; its last step saves what is there' }); await d().gh(`${base}/actions/runs/${w.runId}/cancel`, { method: 'POST' }).catch((e) => console.error(`workers failed: stopping #${w.id} to hold it: ${e.message}`)); }
       if (!done && waited > HOLD_GIVE_UP_MS()) return { status: 'held', branch, saved: false, left: '' };
     }
     if (done && /status=continue/.test(done.body) && leg < legCap(w)) {
@@ -942,7 +960,7 @@ function realReport(w) {
     console.error(`workers failed: conflict fix #${w.id}: ${e.message}`);
     require('./loud').tellAra(`rebase:${w.id}`, `The conflict fix (#${w.id}) finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
   });
-  Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
+  Promise.resolve(d().onDone && d().onDone(w)).then((handled) => { if (handled) aheadAfter(w); return handled; }).then((handled) => {
     if (handled) return;
     return checkedBack(w).then((again) => again || gradedBack(w)).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w))));
   }).catch((e) => {
@@ -1067,6 +1085,8 @@ async function bringBack(w, full = '') {
   }
 }
 async function defaultReport(w) {
+  w.reportedAt = Date.now();
+  await settleAhead(w, { reporting: true }); // he already said to push this one when it was done: it goes now, and the report says so
   const send = (x, t) => (herJob(w) ? t : voiceThenText(x, t)); // hers: bringBack sends it
   if (w.kind === 'research') return send({ ...w, spoken: spokenResearch(w) }, researchReport(w));
   const mins = Math.max(1, Math.round(((w.endedAt || Date.now()) - (w.startedAt || w.createdAt)) / 60000));
@@ -1154,6 +1174,7 @@ const sameLine = (a, b) => { const n = (x) => String(x || '').toLowerCase().repl
 const spokenTitle = (t) => capSentence(cleanSpoken(String(t || '')).replace(/[.!?]+$/, ''), 90).replace(/[.!?]+$/, '') || 'that job';
 // Is it live / what next, worked out in code (the same facts as liveLine), in spoken form.
 function liveSpoken(w) {
+  { const ahead = require('./pushAhead').line(w, true); if (ahead) return ahead; } // he gave the word early
   if (w.noVerdict) return 'It was cut off before it finished, so it is not live. Say go and I\'ll pick it up.';
   if (w.status === 'failed') return w.kind === 'code' ? 'Nothing from it went live. Tell me if you want me to try again.' : 'Tell me if you want me to try again.';
   if (w.status === 'needs_you') return 'I am waiting on you.';
@@ -1297,6 +1318,7 @@ async function plainLines(w, body) {
 // Is it live? Worked out in code: a finished worker's branch is never in main until he ships it.
 function liveLine(w) {
   if (w.kind !== 'code') return '';
+  { const ahead = require('./pushAhead').line(w); if (ahead) return ahead; } // he gave the word early
   if (w.noVerdict) return 'Is it live? No. It was cut off before it finished, so it is not ready to ship. Say go and I\'ll pick it up where it stopped.';
   if (w.status === 'failed') return 'Is it live? No, nothing from this went live.';
   if (w.shipped) return 'Is it live? Yes, it is in main.';
@@ -1380,7 +1402,8 @@ async function recover() {
   boardKick(); // a board left open before the restart is picked up and finished
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
-  resumeIntegration().catch((e) => console.error(`integration check failed: resume: ${e.message}`));
+  const checks = resumeIntegration().catch((e) => console.error(`integration check failed: resume: ${e.message}`));
+  checks.then(resumeAhead).catch((e) => console.error(`push ahead failed: resume: ${e.message}`));
 }
 
 // ── Telegram board ───────────────────────────────────────────────────────────
@@ -1661,7 +1684,7 @@ async function statusText(owner = '') {
     } catch { /* status still works without it */ }
   }));
   const see = (await Promise.resolve().then(() => (d().readyLinks || require('./sitePreview').readyLinks)()).catch(() => null)) || [];
-  return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '') + see.filter((x) => x.branch === w.branch).map((x) => ` — HE CAN OPEN IT: ${x.url}`).join('')).join('\n')}`;
+  return `${shared}\n${all.map((w) => line(w) + (tags[w.id] || '') + require('./pushAhead').tagText(w) + see.filter((x) => x.branch === w.branch).map((x) => ` — HE CAN OPEN IT: ${x.url}`).join('')).join('\n')}`;
 }
 
 // THE JOB RECORD in A.R.A.'s prompt every turn (owner, 2026-12-19: "Never tell me something and then have to go back on
@@ -1699,7 +1722,7 @@ async function jobRecord({ now = Date.now(), max = 6000 } = {}) {
     const said = w.endedAt && w.result ? ` — it reported: "${oneLine(stripRunHeader(String(w.result)), 260)}"` : (w.status === 'running' ? howFar(w, box[w.id]) : '');
     const l = `- #${w.id} (${who}, ${w.kind}) "${oneLine(w.title, 70)}" — ${state}${shipped}, ${when}${said}`;
     if (used + l.length > max) { lines.push(`- …and ${recent.length - lines.length} older ones: [ARA_JOB_STATUS] / [WORKER_STATUS] list them.`); break; }
-    lines.push(l); used += l.length + 1;
+    lines.push(l + require('./pushAhead').tagText(w)); used += lines[lines.length - 1].length + 1;
   }
   return `${head}\n${lines.join('\n')}`;
 }
@@ -1955,10 +1978,10 @@ function spokenNote(text) {
 // Voice note first, then the text, exactly like a worker's report (voiceThenText): the voice can't
 // hold the text back past its timeout, and its failure is logged for the sentinel.
 // Work A.R.A. handed over ships through her too.
-const tellHim = (text, b = {}, hers = (b.ids || []).map((id) => (list || {})[id]).find(herJob)) => (hers ? throughHer(`J.A.R.V.I.S. on the work you had me give him:\n\n${text}`, { to: hers.askedBy, spoken: `From J.A.R.V.I.S.: ${spokenNote(text)}` }) : voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text)).catch((e) => {
+const tellHim = (said0, b = {}, hers = (b.ids || []).map((id) => (list || {})[id]).find(herJob)) => ((text) => (hers ? throughHer(`J.A.R.V.I.S. on the work you had me give him:\n\n${text}`, { to: hers.askedBy, spoken: `From J.A.R.V.I.S.: ${spokenNote(text)}` }) : voiceThenText({ id: 'ship', spoken: spokenNote(text) }, text)).catch((e) => {
   console.error(`workers failed: conflict fix message: ${e.message}`);
   require('./loud').tellAra('rebase-msg', String(text).slice(0, 1500));
-});
+}))(aheadSays(said0, b));
 
 // Look at a pending batch and act: all fixes DONE → re-ship the whole batch; any failed → tell him.
 async function evaluatePending(id) {
@@ -1989,7 +2012,9 @@ async function evaluatePending(id) {
       const files = await filesOf(owner, repo, { branch: b.combined }).catch(() => []);
       combinedServer = files.some((x) => /^server\//.test(x) || /^site\//.test(x));
     }
-    const out = await shipRun(b.combined || (b.ids || b.refs).join(', '), ctx);
+    const gone = b.combined ? '' : await aheadGone(b); // he took his early word back while the clash was being fixed
+    if (gone) { b.state = 'closed'; const cur = await loadPending(); cur[id] = b; await savePending(cur); await tellHim(gone, b); return; }
+    const out = await shipRun(b.combined || (b.refs.length === 1 ? b.refs : b.ids || b.refs).join(', '), ctx); // one job = its own branch, never a title that happens to hold its number
     if (/^NOTHING merged yet — .*I started fixing/s.test(out)) return; // round 2 started; state saved by startRebase
     if (/^NOTHING merged yet — .*I started combining/s.test(out)) return;
     b.state = 'closed';
@@ -1997,7 +2022,7 @@ async function evaluatePending(id) {
     if (b.combined && !/^NOTHING merged|NOT merged|^INTEGRATION CHECK/.test(out)) markCombinedShipped(b, combinedServer);
     const fixed = (b.history || []).map((h) => `round ${h.round}: ${h.branches.join(', ')}`).join('; ');
     if (/^INTEGRATION CHECK/.test(out)) {
-      await tellHim(`🔧 Conflict fixed. The batch (${b.refs.join(', ')}) merged cleanly; the integration check on the combined code is running now and it goes live when that passes (you'll get a rundown).`, b);
+      await tellHim(`🔧 Conflict fixed. The batch (${b.refs.join(', ')}) merged cleanly; the integration check on the combined code is running now and it goes live when that passes (you'll get a rundown).`, { ...b, going: true });
     } else if (/^NOTHING merged|NOT merged/.test(out)) {
       await tellHim(`🔧 Conflict fixed, but the ship still did not go through. NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nClashed: ${fixed}\n${out.slice(0, 1500)}${ctx.capped ? `\n\nI've used the ${MAX_REBASE_ROUNDS} fix rounds allowed for this batch.` : ''}`, b);
     } else {
@@ -2146,6 +2171,7 @@ async function integrationEvaluate(id) {
       await tellHim(`🧪 Integration check FAILED — NOTHING was merged into main.\n\nBatch: ${b.refs.join(', ')}\nThe combined code still fails after ${b.round} fix round${b.round === 1 ? '' : 's'}. Failing test and reason:\n\n${String(w.result || `job #${w.id} ${w.status}`).slice(0, 2500)}${link}\n\nTell me what to do (fix it by hand, drop a branch, or ship again).`, b);
       return;
     }
+    { const gone = await aheadGone(b); if (gone) { await integrationClose(all, b, id); await tellHim(`${gone}${link}`, b); return; } } // he took his early word back while it was being checked
     // Passed: main takes the (possibly fixed) combined branch, a fast-forward.
     const { owner, repo } = d().repo();
     const base = `/repos/${owner}/${repo}`;
@@ -2189,12 +2215,113 @@ async function resumeIntegration() {
   for (const [id, b] of Object.entries(all)) if (b.state === 'checking') await integrationEvaluate(id).catch((e) => console.error(`integration check failed: resuming ${id}: ${e.message}`));
 }
 
+// ── "When that one finishes, push it" (server/pushAhead.js; owner, 2027-01-01) ─────────────────────────────────────────────────────────
+// His early word lives on the job itself (w.ahead: { at, said, to, state }), so it can only ever push THAT job. waiting → checking → shipping →
+// (w.shipped), or held / failed / nothing, each of which needs his word again. It goes through the same ship as a word said now: test merge, integration
+// check, conflict fixer, one redeploy.
+const aheadSet = (w, patch) => update(w, { ahead: { ...w.ahead, ...patch } });
+async function setAhead(id, a) { await load(); const w = list[String(id)]; if (!w || (w.ahead && ['checking', 'shipping'].includes(w.ahead.state))) return false; update(w, { ahead: a ? { ...a, state: 'waiting' } : null }); await saving; return true; }
+// Work of another job on this branch that is not in main and that he never OK'd: pushing this one would push that one too.
+async function carriesOther(w) {
+  const { owner, repo } = d().repo(), base = `/repos/${owner}/${repo}/compare/main...`;
+  const commits = async (branch) => { const out = []; for (let p = 1; p <= 10; p++) { const c = await ghRetry(`${base}${encodeURIComponent(branch)}?per_page=100&page=${p}`); const l = (c && c.commits) || []; out.push(...l.map((x) => x.sha)); if (l.length < 100) break; } return out; };
+  const own = new Set(await commits(w.branch));
+  for (const x of Object.values(list)) {
+    if (x.id === w.id || !x.branch || x.branch === w.branch || x.shipped || x.dropped || x.kind !== 'code' || ['rebase', 'integration'].includes(x.purpose) || (x.ahead && x.ahead.state === 'shipping')) continue;
+    let theirs; try { theirs = await commits(x.branch); } catch (e) { if (/\b404\b|not found/i.test(e.message)) continue; throw e; } // its branch is gone
+    if (theirs.some((sha) => own.has(sha))) return x;
+  }
+  return null;
+}
+async function shipJob(w) { // exactly this job: never by a name or number another one could match
+  mergedCache.delete(w.branch);
+  const m = await mergedInMain(w);
+  if (m === true) { update(w, { shipped: Date.now() }); return 'already in main'; }
+  if (m === 'dropped') return 'NOT merged: its branch was deleted';
+  return shipRunPick([w], {});
+}
+async function settleAhead(job, { reporting = false, tell = !reporting } = {}) {
+  await load();
+  const w = typeof job === 'object' ? job : list[String(job)], PA = require('./pushAhead');
+  if (!w || !w.ahead || w.ahead.state !== 'waiting' || w.shipped || !PA.enabled() || w.kind !== 'code' || PA.OWN_WAY.has(w.purpose || '')) return;
+  if (w.status !== 'done' || w.partial || w.noVerdict || w.grading) return; // not finished, or still being checked: its report comes back here
+  if (!reporting && !((w.reportedAt || 0) >= (w.endedAt || 0)) && Date.now() - (w.endedAt || 0) < 30 * 60e3) return; // it ended this minute: the report settles it
+  aheadSet(w, { state: 'checking' });
+  try {
+    let why = '';
+    if (!/pushed/.test(w.pushed || '') || !w.branch) { aheadSet(w, { state: 'nothing' }); }
+    else {
+      why = await PA.notYet(w);
+      if (!why) { const x = await carriesOther(w); if (x) why = `it is built on top of "${x.title}", which isn't live and which you haven't said to push`; }
+      if (!why && (w.status !== 'done' || !w.ahead)) why = 'it was started again or stopped in the meantime';
+      if (why) aheadSet(w, { state: 'held', why });
+      else {
+        aheadSet(w, { state: 'shipping' }); await saving;
+        console.log(`workers: "${w.title}" is being pushed on what he said at ${new Date(w.ahead.at).toISOString()}`);
+        const out = await shipJob(w);
+        if (!w.shipped && !/^(INTEGRATION CHECK running|NOTHING merged yet)/.test(out)) aheadSet(w, { state: 'failed', why: `the push didn't go through (${oneLine(out, 220)})` });
+      }
+    }
+  } catch (e) {
+    console.error(`push ahead failed: pushing "${w.title}": ${e.message}`);
+    aheadSet(w, { state: 'failed', why: `the push didn't go through (${oneLine(e.message, 160)})` });
+  }
+  if (tell) await tellFor(w, `"${w.title}"\n\n${PA.line(w) || liveLine(w)}`).catch((e) => { console.error(`push ahead failed: telling him about "${w.title}": ${e.message}`); require('./loud').tellAra(`ahead:${w.id}`, `"${w.title}": ${PA.line(w)}`); });
+}
+// A job with a report of its own (a review, a claim fix…): the same, once that report is out. One that goes live by itself is left to that.
+async function aheadAfter(w) {
+  try {
+    if (!w.ahead || (w.purpose === 'claimfix' && await require('./switches').isOn('auto_fix_live').catch(() => true))) return;
+    w.reportedAt = Date.now(); await settleAhead(w);
+  } catch (e) { console.error(`push ahead failed: "${w.title}": ${e.message}`); }
+}
+// The jobs in this push that go out only because of something he said earlier.
+const aheadIn = async (b) => { await load(); const pb = b.batch ? (await loadPending())[b.batch] : null; return [...new Set([...(b.ids || []), ...((pb && pb.ids) || [])])].map((i) => list[i]).filter((w) => w && w.ahead && w.ahead.state === 'shipping'); };
+// Does it still stand, minutes or hours later, right before main moves? '' = yes.
+async function aheadGone(b) {
+  for (const w of await aheadIn(b)) {
+    const v = await require('./pushAhead').stands(w); if (v === 'kept') continue;
+    aheadSet(w, { state: 'held', why: v === 'taken' ? 'you took that back after' : "it couldn't be checked whether you changed your mind since" });
+    return `✋ I did NOT push "${w.title}". Nothing went live.\n\n${require('./pushAhead').line(w)}`;
+  }
+  return '';
+}
+// Every message about a push that went on his early word says which words, and when he said them.
+function aheadSays(text, b) {
+  const PA = require('./pushAhead'), add = [];
+  for (const i of new Set(b.ids || [])) {
+    const w = (list || {})[i]; if (!w || !w.ahead || w.ahead.state !== 'shipping') continue;
+    if (w.shipped) add.push(`I pushed "${w.title}" because you already said to: ${PA.quote(w.ahead)}.`);
+    else if (b.going) add.push(`"${w.title}" is going out because you already said to: ${PA.quote(w.ahead)}.`);
+    else { add.push(`"${w.title}" was going out because you already said to: ${PA.quote(w.ahead)}. It did not go in.`); aheadSet(w, { state: 'failed', why: 'the push hit a problem (the message about it has the details)' }); }
+  }
+  if (!add.length) return text;
+  const cut = text.indexOf('\n\n');
+  return cut < 0 ? `${text}\n\n${add.join('\n')}` : `${text.slice(0, cut)}\n\n${add.join('\n')}${text.slice(cut)}`; // near the top, so the voice says it too
+}
+// A restart in the middle of it: what was being read or pushed is picked up again, unless its check or conflict fix is still going.
+const shipsGoing = async () => new Set([...Object.values(await loadIntegration()).filter((b) => b.state === 'checking'), ...Object.values(await loadPending()).filter((b) => b.state === 'fixing')].flatMap((b) => (b.ids || []).map(String)));
+async function resumeAhead() {
+  const busy = await shipsGoing();
+  for (const w of Object.values(list)) {
+    if (!w.ahead || w.shipped || w.grading || w.status !== 'done' || busy.has(String(w.id))) continue;
+    if (['checking', 'shipping'].includes(w.ahead.state)) aheadSet(w, { state: 'waiting' }); else if (w.ahead.state !== 'waiting' || !w.reportedAt) continue;
+    w.reportedAt = Date.now(); await settleAhead(w);
+  }
+}
+
 async function ship(ref, owner = '') { return shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {}); }
 async function shipRun(ref, ctx) {
   await load();
   const { pick, missing } = resolveShip(ref, ctx && ctx.owner);
   if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.`;
+  // He says push for one that is already going out on his earlier word: it isn't pushed twice.
+  if (!(ctx && ctx.batch) && pick.some((w) => w.ahead && w.ahead.state === 'shipping')) {
+    const busy = await shipsGoing(), going = pick.filter((w) => w.ahead && w.ahead.state === 'shipping' && busy.has(String(w.id)));
+    for (const w of going) pick.splice(pick.indexOf(w), 1);
+    if (!pick.length) return `ALREADY ON ITS WAY — ${going.map((w) => `"${w.title}"`).join(', ')} is being pushed right now on what he said earlier. Nothing more to do; he hears when it is in.`;
+  }
   // A branch already in main is skipped with a receipt line, never a failure for the batch.
   const skipped = [];
   for (let i = pick.length - 1; i >= 0; i--) {
@@ -2272,7 +2399,7 @@ async function tag(name, arg, { owner = '', asked = '', askedBy = '' } = {}) {
   const said = asked ? await hisWordsFor(asked) : '';
   const w = await start({ kind, title, task, note, said, ...(owner === 'ara' ? { owner: 'ara' } : { askedBy }) });
   const on = running().find((x) => x.id === w.id);
-  return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat). Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
+  return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat).${w.receipt || ''} Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }
 
 // No worker starts before he and J.A.R.V.I.S. agree on the problem and the plan
@@ -2562,7 +2689,8 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
 const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
- - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
+ - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled). That ends it for good: never use it to make room for another one. What he keeps pushing on goes to the front by itself, and the job that started last saves its work, gives up its place and picks back up after.
+ - "WHEN THAT ONE FINISHES, PUSH IT" HOLDS (his order, 2027-01-01): when he says to push a job once it is done, the code saves it on that one job and it goes out by itself when it is finished and passed its checks. You'll see what was saved in this prompt; emit [WORKER_SHIP: that job] too if you don't. Never tell him his word has to come again for that job, and never ask for it. Only for a job he points at: not for other jobs, and never for sending, posting, buying, deleting, trading or publishing the game.
  - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;
 
@@ -2582,4 +2710,4 @@ const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { toFront, setAhead, settleAhead, _resumeAhead: () => resumeAhead(), maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
