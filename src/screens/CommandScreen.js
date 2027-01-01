@@ -11,7 +11,7 @@ import{Camera}from 'expo-camera';
 import*as FileSystem from 'expo-file-system';
 import{PERSONA_LIST,getPersona,resolveSpecialist,relayAllowed,relayNeedsJudgment,promisedHandoffs,handoffNames}from '../personas/personas';
 import{callPersona,textToSpeech,transcribeAudio,queryMemory,webSearch,getLastTtsFailReason,araSpokenScript}from '../services/aiService';
-import{startAraLive,stopAraLive,liveReady}from '../services/realtimeVoice';
+import{startAraLive,stopAraLive,liveReady,isAraLiveActive}from '../services/realtimeVoice';
 import{reportError}from '../../ErrorBanner';
 import{drStart,drGetActive,drTick,drDismiss,drDeliverPending,DR_POLL_MS}from '../services/deepResearch';
 import{autoTraderBusy}from '../services/autoTrader';
@@ -49,6 +49,7 @@ import{useIsFocused,useFocusEffect,CommonActions}from '@react-navigation/native'
 import OfficeScene from './command/OfficeScene';
 import Canvas from './command/Canvas';
 import ActivityPane from './command/ActivityPane';
+import LiveCamera from './command/LiveCamera';
 import{convokeCouncil}from '../services/council';
 import{fetchCouncilLive,COUNCIL_PHASE_LABEL}from '../services/councilLive';
 import{runInboundScan,importInboundForm}from '../services/inbound';
@@ -104,6 +105,13 @@ async function ensureWatchSecret(){
   }catch{/* likely already set, or no permission — surfaced by the job itself */}
 }
 
+// The last of their chat, for the call to pick up from.
+function recentLines(list){
+  const t=(list||[]).filter(m=>(m.role==='user'||m.role==='assistant')&&typeof m.content==='string'&&m.content.trim()&&!m.streaming).slice(-20)
+    .map(m=>`${m.role==='user'?'Mr. Burrus':'You'}: ${stripCommands(m.content).slice(0,500)}`).join('\n');
+  return t?`\n\n[YOUR LAST MESSAGES WITH HIM, oldest first. This call carries on from them:]\n${t}`:'';
+}
+
 const INTERIM_CONTINUE_MAX=4;         // consecutive stalls before giving the mic back to Mr. Burrus anyway
 const INTERIM_CONTINUE_PROMPT='[Keep going — give the real answer now, out loud. Do not just say you need more time again.]';
 
@@ -129,6 +137,11 @@ export default function CommandScreen({navigation,route,embed}){
   const[araLiveOn,setAraLiveOn]=useState(false);
   const[araLiveState,setAraLiveState]=useState('stopped'); // 'connecting'|'listening'|'speaking'|'stopped'
   const liveForRef=useRef('ara'); // the persona on the live line
+  const[liveCam,setLiveCam]=useState(false); // J.A.R.V.I.S.'s live call: the camera he shows him things with; off at the start of every call
+  const[composerH,setComposerH]=useState(0);
+  const jarvisLive=araLiveOn&&liveForRef.current==='jarvis'&&activePersona==='jarvis'&&mode==='direct';
+  const jarvisUp=jarvisLive&&araLiveState!=='connecting'&&araLiveState!=='stopped';
+  useEffect(()=>{if(!jarvisLive&&liveCam)setLiveCam(false);},[jarvisLive,liveCam]);
   const araLiveMsgIdRef=useRef(null); // the assistant bubble currently being filled by A.R.A. LIVE's streamed transcript
   const araLiveUserMsgIdRef=useRef(null); // the user bubble currently being filled by A.R.A. LIVE's live transcript of you
   const[customPersonas,setCustomPersonas]=useState([]);
@@ -1218,10 +1231,18 @@ export default function CommandScreen({navigation,route,embed}){
     if(recordingRef.current)stopRecording();
     await clearSound();
     liveForRef.current=pid;setAraLiveOn(true);setAraLiveState('connecting');
+    let up=false; // the call really opened
     let liveUserText=''; // his last finished line, paired with her reply into memory
     try{
-      await startAraLive({persona:pid,
-        onState:(st)=>setAraLiveState(st),
+      await startAraLive({persona:pid,...(pid==='jarvis'?{camera:true,history:recentLines(messages)}:{}),
+        onState:(st)=>{
+          setAraLiveState(st);
+          // His line dropped by itself (no signal, the far end closed it): say so and let go of the mic, instead of looking live.
+          if(st==='stopped'&&up&&pid==='jarvis'){
+            setAraLiveOn(false);araLiveMsgIdRef.current=null;araLiveUserMsgIdRef.current=null;stopAraLive();
+            notify(pname+' LIVE: the line dropped. Tap GO LIVE to call again.',{severity:'error'});
+          }
+        },
         onUserText:(text,final)=>{
           if(!text?.trim())return;
           const content=text.trim();
@@ -1260,14 +1281,26 @@ export default function CommandScreen({navigation,route,embed}){
         },
         onError:(err)=>{
           notify(pname+' LIVE: '+err.message,{severity:'error'});
+          if(pid==='jarvis'&&isAraLiveActive())return; // one hiccup: the call is still up, so the screen stays on it
           setAraLiveOn(false);setAraLiveState('stopped');
         },
       });
+      up=true;
     }catch(e){
       setAraLiveOn(false);setAraLiveState('stopped');
       if(e.message==='cancelled')return;
       if(orLoop)startLoop();else notify(pname+' LIVE failed to start: '+e.message,{severity:'error'});
     }
+  }
+
+  // The camera on his live call with J.A.R.V.I.S.
+  async function toggleLiveCam(){
+    if(liveCam){setLiveCam(false);return;}
+    try{
+      const{status}=await Camera.requestCameraPermissionsAsync();
+      if(status!=='granted'){notify('Camera access is off for Empire OS: phone Settings › Apps › Empire OS › Permissions.',{severity:'error'});return;}
+      if(isAraLiveActive()&&liveForRef.current==='jarvis')setLiveCam(true); // he may have hung up while the phone was asking
+    }catch(e){notify('The camera could not open: '+e.message,{severity:'error'});}
   }
 
   // AUTO = the live line (answers in about a second or two); the old record-then-answer loop only when it can't open.
@@ -2902,7 +2935,7 @@ export default function CommandScreen({navigation,route,embed}){
       {/* Composer: in chat, and at a persona's orb so you can talk to them there.
           The galaxy (group) and the memory spiral have no chat bar. */}
       {composerVisible&&<KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'}>
-        <View style={s.inputArea}>
+        <View style={s.inputArea} onLayout={e=>setComposerH(Math.round(e.nativeEvent.layout.height))}>
           {pendingImages.length>0&&(
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.stagedTray}>
               {pendingImages.map((im,i)=>(
@@ -2948,6 +2981,12 @@ export default function CommandScreen({navigation,route,embed}){
                 </Text>
               </TouchableOpacity>
             )}
+            {jarvisUp&&(
+              <TouchableOpacity style={[s.iact,{borderColor:'#FF7A00',backgroundColor:liveCam?'#FF7A0022':'transparent'}]} onPress={toggleLiveCam}>
+                <View style={[s.iactDot,{backgroundColor:'#FF7A00'}]}/>
+                <Text style={[s.iactT,{color:'#FF7A00'}]}>{liveCam?'CAMERA ON':'SHOW HIM'}</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={[s.iact,voiceOn&&!voiceMuted&&{borderColor:'#E8C98A',backgroundColor:'#E8C98A11'}]} onPress={()=>{if(voiceOn)stopAudio();setVoiceOn(!voiceOn);setSetting('voice_replies',voiceOn?'0':'1').catch(()=>{});setVoicePaused(false);}}>
               <View style={[s.iactDot,voiceOn&&!voiceMuted&&{backgroundColor:'#E8C98A'}]}/>
               <Text style={[s.iactT,voiceOn&&!voiceMuted&&{color:'#E8C98A'}]}>{voiceOn?'VOICE ON':'VOICE OFF'}</Text>
@@ -2985,12 +3024,14 @@ export default function CommandScreen({navigation,route,embed}){
             <TouchableOpacity style={s.iact} onPress={pickDocument}>
               <View style={s.iactDot}/><Text style={s.iactT}>DOCUMENT</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={s.iact} onPress={openCamera}>
+            <TouchableOpacity style={s.iact} onPress={jarvisUp?toggleLiveCam:openCamera}>
               <View style={s.iactDot}/><Text style={s.iactT}>CAMERA</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>}
+
+      {jarvisUp&&liveCam&&<LiveCamera color={cp.color} bottom={composerVisible?composerH:0} onClose={()=>setLiveCam(false)}/>}
 
       <Modal visible={showCustomPicker} transparent animationType="slide">
         <View style={s.modalOver}><View style={s.modalContent}>

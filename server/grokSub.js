@@ -187,8 +187,8 @@ async function post_(pathName, bodyObj, { timeoutMs = 120000 } = {}) {
 }
 
 // Chat completions with the subscription bearer.
-async function chat(model, messages, maxTokens, { job = 'ara' } = {}) {
-  const d = await post_('/chat/completions', { model, max_tokens: maxTokens, messages });
+async function chat(model, messages, maxTokens, { job = 'ara', timeoutMs } = {}) {
+  const d = await post_('/chat/completions', { model, max_tokens: maxTokens, messages }, { timeoutMs });
   const text = ((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
   if (text) record({ path: 'subscription', ok: true, status: 200, model, job, inTok: (d.usage || {}).prompt_tokens || 0, outTok: (d.usage || {}).completion_tokens || 0 });
   return text;

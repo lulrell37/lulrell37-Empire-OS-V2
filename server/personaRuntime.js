@@ -2069,6 +2069,9 @@ async function ventureStep(persona, userText, { given, resumes, queue }, sink) {
   // Only A.R.A. or J.A.R.V.I.S. start a new venture (owner, 2026-12-10: "nobody should be able to start a new venture unless it's A.R.A. or maybe you"); everyone else just answers.
   if (persona !== 'ara' && persona !== 'jarvis') return '';
   if (!V.enabled() || given != null || resumes || queue || /^\[(SENT ON YOUR OWN|The server restarted|HE IS REPLYING TO)/.test(text)) return '';
+  // No more cards (his order, 2026-12-31: one came for a club in his game and one for this app's own features). Off unless he
+  // switches them back on ("new venture cards on"), and then nothing is even asked.
+  if (!(await require('./switches').isOn('new_ventures'))) return '';
   // His existing businesses (names + notes, from business_targets) are never a new venture: a rename, merge or promotion just gets done.
   const known = [];
   try { for (const b of await syncedRows('business_targets').catch(() => [])) { if (b.business) known.push(b.business); const a = /aka:?\s*([^.;\n]+)/i.exec(b.notes || ''); if (a) known.push(...a[1].split(/[,/]/)); } } catch {}

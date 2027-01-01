@@ -45,6 +45,15 @@ export async function grokLiveToken(){
   return token;
 }
 
+// What J.A.R.V.I.S. can run on a live call (his Telegram command list) and what he has going, from the server. '' when it can't be
+// reached: the call still opens, and his commands still go through run_command.
+export async function liveTools(persona){
+  try{const{block}=await call('/shared/live-tools?persona='+encodeURIComponent(persona),{timeoutMs:9000});return block?`\n\n${block}`:'';}
+  catch(e){return `\n\n[Your full command list and what you have going couldn't be read for this call (${e.message}). Run [WORKER_STATUS] through run_command before saying what is or isn't running.]`;}
+}
+// One look through his camera on that call (server/liveEyes.js).
+export const liveSee=(body)=>call('/shared/see',{method:'POST',body,timeoutMs:11000});
+
 // Did he mean to bring the team in? (owner, 2026-12-11: personas never pull teammates in on their own; server/teamIntent.js).
 // Asked only when the app's own relay gate said no. -> 'yes' | 'unsure' (ask him, owner 2026-12-22) | 'no' (unreachable too).
 export async function teamIntent(pid,target,asked,lastReply=''){

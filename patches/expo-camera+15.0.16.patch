@@ -1,0 +1,22 @@
+diff --git a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+index f4c3a00..a271823 100644
+--- a/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
++++ b/node_modules/expo-camera/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+@@ -247,12 +247,14 @@ class ExpoCameraView(
+       ContextCompat.getMainExecutor(context),
+       object : ImageCapture.OnImageCapturedCallback() {
+         override fun onCaptureStarted() {
+-          if (volume != 0) {
+-            MediaActionSound().play(MediaActionSound.SHUTTER_CLICK)
+-          }
++          // Silent when the shutter isn't shown: J.A.R.V.I.S.'s live call looks through the camera every second or two, and
++          // a click each time would play over the conversation (patches/expo-camera+15.0.16.patch).
+           if (!animateShutter) {
+             return
+           }
++          if (volume != 0) {
++            MediaActionSound().play(MediaActionSound.SHUTTER_CLICK)
++          }
+           rootView.postDelayed({
+             rootView.foreground = ColorDrawable(Color.WHITE)
+             rootView.postDelayed(

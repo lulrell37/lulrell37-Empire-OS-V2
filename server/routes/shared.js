@@ -195,6 +195,12 @@ async function runLive(persona, command, asked) {
   })().catch((e) => { console.error(`ara desk failed: the call's result: ${e.message}`); return require('../loud').tellAra('ara-call-result', `I finished "${what}" but couldn't send you the answer: ${e.message}`).catch(() => {}); });
   return 'STARTED, NOT DONE, AND NOTHING HAS REACHED ANYONE YET: never say it went to J.A.R.V.I.S. or that he has it; say you\'re getting it to him now. You are doing this in the background now, so stay with him and keep talking. Tell him in a few words that you\'re on it. The result comes to you as a note during this call and to him as your message; never say it is done before then.';
 }
+// His command list for the call, the same one his Telegram turns get, and the record of what is really running.
+async function liveTools(persona) {
+  const jobs = await Promise.race([require('../workers').statusText(), new Promise((_, no) => { const t = setTimeout(() => no(new Error('it took too long')), 6000); if (t.unref) t.unref(); })])
+    .catch((e) => `couldn't be read (${e.message}): run [WORKER_STATUS] before saying anything was or wasn't started or built`);
+  return `[YOUR COMMANDS ON THIS CALL. Every tag below runs for real through run_command, and ONLY through it: never say a tag out loud, and never say something is done, started, saved or passed on unless run_command's result shows it. Where this list and an older instruction above differ, this list is right: on a call there is no screen to tap, so nothing opens a board, a panel or an app. A direct order from him is the go: start it, then tell him what the receipt says. Something long goes to the background with [WORKER_START] so you keep talking.\n${d().runtime.genericTools(persona)}\n]\n[WHAT YOU HAVE GOING as the call starts. It moves while you talk: run [WORKER_STATUS] for how it stands now.\n${jobs}\n]`;
+}
 async function liveRun(persona, command, asked, T = null) {
   const rt = d().runtime;
   const tg = require('../telegram');
@@ -213,7 +219,7 @@ async function liveRun(persona, command, asked, T = null) {
   }
   // what they said on this call and before it, so a hand-off ("tell him to take his time") carries who and what it is about
   const said = await require('../db').query('SELECT role, content FROM tg_messages WHERE persona = $1 ORDER BY ts DESC, id DESC LIMIT 14', [persona]).then((x) => (x.rows || []).reverse()).catch(() => []);
-  const convo = said.map((m) => `${m.role === 'user' ? 'Mr. Burrus' : 'A.R.A.'}: ${String(m.content || '').replace(/\s+/g, ' ').slice(0, 700)}`).join('\n');
+  const convo = said.map((m) => `${m.role === 'user' ? 'Mr. Burrus' : ((require('../personas').ROSTER[persona] || {}).name || 'A.R.A.')}: ${String(m.content || '').replace(/\s+/g, ' ').slice(0, 700)}`).join('\n');
   if (rt.findTags(text).some((t) => t.name === 'RELAY_TO')) sink.meant = require('../delegation').whoFor(String(asked || ''), said).catch(() => null);
   const lookups = await rt.runInjections(text, persona, { depth: 0, asked: String(asked || ''), sink, track: T, convo: `${convo}\nMr. Burrus: ${String(asked || '')}` }).catch((e) => `lookups failed: ${e.message}`);
   if (T) T.check();
@@ -254,6 +260,19 @@ r.post('/run', async (req, res) => {
   if (!['ara', 'jarvis'].includes(persona)) return res.status(400).json({ error: 'live commands are A.R.A.\'s and J.A.R.V.I.S.\'s' }); // his own calls were refused, so nothing he was told on one ever ran (2026-12-30)
   try { res.json({ result: await runLive(persona, command, asked) }); }
   catch (e) { console.error('shared failed: live command:', e.message); res.status(500).json({ error: e.message }); }
+});
+// His camera on a live call with J.A.R.V.I.S. (server/liveEyes.js): what is in view, or the answer to one question about it.
+r.post('/see', async (req, res) => {
+  res.set('cache-control', 'no-store');
+  try { res.json(await require('../liveEyes').see(req.body || {})); }
+  catch (e) { res.status(e.code === 400 ? 400 : 503).json({ error: e.message }); }
+});
+// What J.A.R.V.I.S. can do on a live call: run_command (/run) runs his Telegram tags, and the app's own prompt only knows the app's.
+r.get('/live-tools', async (req, res) => {
+  const persona = String(req.query.persona || '');
+  if (persona !== 'jarvis') return res.json({ block: '' });
+  try { res.json({ block: await liveTools(persona) }); }
+  catch (e) { console.error(`shared route failed: live tools: ${e.message}`); res.status(500).json({ error: e.message }); }
 });
 r.get('/context', async (req, res) => {
   try { res.json({ block: await context(String(req.query.persona || ''), String(req.query.asked || '').slice(0, 1500), { says: req.query.says === '1' }) }); }

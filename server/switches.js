@@ -62,6 +62,7 @@ const SWITCHES = {
   chat_logs: ['the daily chat logs in Drive (one note per persona)', 'chat logs chat log daily logs daily log drive logs'],
   auto_builds: ['jobs J.A.R.V.I.S. starts by himself (claim fixes, auto fixes, reruns, reviews, gap audits)', 'auto builds automatic builds automatic jobs own builds claim fixes self started jobs'],
   auto_fix_live: ['auto fixes go live (a persona\'s empty-claim fix merges and redeploys on its own instead of waiting for his push)', 'auto fixes auto fix go live claim fixes repairs live'],
+  new_ventures: ['the "Start a new venture?" question he gets when he says he wants something new', 'new venture new ventures venture ventures'],
 
   annoyance_review: ['the live review when he sounds annoyed with a persona', 'annoyance review annoyed review live review frustration review'],
   ara_deep: ['A.R.A.\'s deep mode (deep questions answered on Claude with extended thinking)', 'deep mode ara deep deep thinking deep answers thinking mode'],
@@ -95,7 +96,9 @@ const d = () => deps || { getSetting, setSetting };
 const MARKET_KEYS = { gold: 'XAUUSD', bitcoin: 'BTCUSD', nasdaq: 'NAS100', eurusd: 'EURUSD', gbpusd: 'GBPUSD', usdjpy: 'USDJPY' };
 // Off until he says so (an opt-in, not a loop that runs by default).
 const NEEDS_AUTO = new Set(['nightly_review', 'gap_audit', 'annoyance_review', 'worker_auto_rerun', 'auto_fix_live']);
-const DEFAULT_OFF = new Set(['auto_fix_live']);
+// new_ventures: his order, 2026-12-31 (twice that evening): no more "Start a new venture?" cards. They come back only when he says so.
+const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live', 'new_ventures']; // "everything" never means these
+const DEFAULT_OFF = new Set(['auto_fix_live', 'new_ventures']);
 // What T.A.L.O.N. sends on his own follows his trading switch (owner, 2026-12-21/22: "his charts and market updates should only come through
 // when he's on"; he had switched him off and got 20 sudden-move alerts overnight). Off = these are quiet too, back by themselves when he's on.
 const TALON_FOLLOWS = new Set(['talon_updates', 'talon_alerts', 'trade_recap']);
@@ -115,8 +118,9 @@ async function isOn(key) {
 function match(phrase) {
   const p = String(phrase || '').toLowerCase().replace(/[^\w\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return [];
-  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
+  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !NOT_BY_ALL.includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
+  if (/\bventures?\b/.test(p)) return ['new_ventures']; // "venture cards" is not his idea cards
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
   // "Everything from Talon", "all of Talon's stuff": his main switch, which quiets all he sends as well.
   if (/\btalon\b/.test(p.replace(/\./g, '')) && !words.map((w) => w.replace(/\./g, '').replace(/'s$/, '')).some((w) => !/^(talon|everything|all|anything|whole|from|stuff|things?|sends?|related|and|that|he)$/.test(w))) return ['trading'];
@@ -168,7 +172,6 @@ async function scopeOf(asked) {
   const v = await J.choose('switch scope', SCOPE_SYSTEM(), `His message:\n"""${t.slice(0, 1500)}"""\n\nOne word.`, ['WORK', 'EVERYTHING', 'EXCEPT', 'PART']);
   return v || (FLAT_ALL.test(t) ? 'EVERYTHING' : 'PART'); // model out: only a flat "turn everything off" is everything
 }
-const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live'];
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 
 async function set(keys, on, { by = '' } = {}) {
