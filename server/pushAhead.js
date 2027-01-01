@@ -36,10 +36,10 @@ const mine = (t) => require('./ownerWords').own(t).replace(/^\[[^\]]{0,40}\]\s*/
 const spoken = (t) => require('./ownerWords').dictated(t).replace(/^\[[^\]]{0,40}\]\s*/, '').trim(); // however long: only ever used to STOP, or to ask
 
 // Only saves a model call on messages that can't be about this. It never decides anything: the meaning is read below, and a push tag skips it.
-const MAYBE = /\b(?:push\w*|ship\w*|merg\w*|deploy\w*|publish\w*|launch\w*|releas\w*|live|roll(?:ed|ing|s)? (?:it |that |this )?out|(?:put|send|get|let|goes?|going|went) (?:(?:it|that|this|them|one) )?(?:out|up|in|through|ahead))\b/i;
+const MAYBE = /\b(?:push\w*|ship\w*|merg\w*|deploy\w*|publish\w*|launch\w*|releas\w*|live|roll(?:ed|ing|s)? (?:it |that |this )?out|(?:put|send|get|let|go|goes|going|went) (?:(?:it|that|this|them|one) )?(?:out|up|in|through|ahead))\b/i;
 const STOPPY = /\b(?:wait|hold|stop|don'?t|do not|never ?mind|cancel|forget|not yet|first|before|changed my mind|take (?:it|that) back)\b/i;
 function worth(text, last, saved) {
-  if (MAYBE.test(text)) return true;
+  if (MAYBE.test(text) || LATERW.test(text)) return true; // "when" is enough to have it read: no list of words decides what counts as push
   if (saved && STOPPY.test(text)) return true;
   return text.split(/\s+/).length <= 15 && MAYBE.test(String(last || '').slice(-700)); // "yes" to "want me to push it the moment it's done?"
 }
@@ -95,13 +95,13 @@ function answer(r, jobs, saved, back) {
 // words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his
 // ruling), so the model reads it. Sentence by sentence: "How's the map coming? When it finishes, push it." holds an order.
 // So is "Why not, push it when it's done" or "What I want is for you to push it when it's done": with no question mark and no "is it / did you / will it"
-// at the front, a sentence that says push and when is read by the model.
+// at the front, a sentence that says when is read by the model, whatever he calls it (push, put it live, send it out…).
 const HARD = /^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*(?:(?:when|why|what|how|where|who|which)(?:'?s?\s+(?:the hell\s+|the fuck\s+)?|'))?(?:s\b|is|isn't|are|aren't|was|wasn't|were|will|won't|do|does|doesn't|did|didn't|don't|has|hasn't|have|haven't|had|am|should|shall|may|might)\b/i;
 const LATERW = /\b(?:when|whenever|once|as soon as|after|until|till|the (?:moment|minute|second))\b/i;
 // "…push it, okay?" is an order with a nudge on the end, and "I told you to push it when it's done, why are you asking?" is his order again: both are read.
 const NUDGE = /[\s,]+(?:ok(?:ay)?|k|al(?:l ?)?right|got it|right|cool|yeah|yes|deal|understood|understand|you hear me|you got that)\s*\?+\s*$/i, AGAIN = /\bI(?:'ve| have)?\s+(?:already\s+|just\s+)?(?:said|told (?:you|him|her|them)|gave you)\b/i;
 const asksOne = (t0) => { const t = t0.replace(NUDGE, '.'); return !AGAIN.test(t) && asksIt(t); };
-const asksIt = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || HARD.test(t) || !(LATERW.test(t) && /\b(?:push|ship|merge)\b/i.test(t)));
+const asksIt = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || HARD.test(t) || !LATERW.test(t));
 const asks = (t) => require('./ownerWords').onlyQuestion(t) && t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => /[a-z0-9]/i.test(x)).every(asksOne);
 // The same in words for him, where no prompt can carry it (typed in the app, routes/chat.js).
 const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${saved.length > 1 ? 'go' : 'goes'} live by itself once it is finished and checked. You don't have to say push again for that.`, back.length && `OK, ${named(back)} won't go live by itself. It waits for you to say push.`,
