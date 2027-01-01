@@ -69,6 +69,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   assert.deepStrictEqual(st('Still rendering, waiting on it.'), ['unfinished', true, true]);
   assert.deepStrictEqual(st('DONE\nAll good.\nRounds run: 4; round 4 still found: the app path'), ['unfinished', true, false], 'DONE with an open flaw is not done');
   assert.deepStrictEqual(st('DONE\nAll good.\nRounds run: 2; the final round found nothing new.'), ['done', false, false]);
+  assert.deepStrictEqual(st('CONTINUE\nThe door is not built yet.'), ['unfinished', true, false], 'out of runs and still not through is not finished');
   assert.deepStrictEqual(st('FAILED\nx'), ['failed', false, false]);
   for (const s of ['needs_you', 'stopped', 'failed']) assert.deepStrictEqual(st('PARTLY DONE', s), [s, false, false], 'only a run that says it ended is read');
 
@@ -112,6 +113,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
     gh: async (p, o = {}) => { if (/\/issues$/.test(p)) return { number: 5, html_url: 'https://github.com/o/r/issues/5' }; if (/\/compare\//.test(p)) return { ahead_by: 1, files: [] }; if (/comments/.test(p)) { if (o.method === 'POST') issue.push(o.body); return issue; }
       if (/dispatches/.test(p)) { const c = o.body.client_payload; sent.push(c); const r = script.shift(); if (r) issue.push({ body: `<!-- worker-result status=${/^FAILED/.test(r) ? 'failed' : 'done'} leg=${c.leg} -->\n**Worker #${c.worker} — done** · branch: pushed \`${c.branch}\`\n\n${r}` }); return {}; } return { workflow_runs: [] }; }, ...x });
   const go = async (o, runs, cs, x) => { await sleep(20); told.length = issue.length = sent.length = looked.length = 0; lessons = 0; script = runs; checks = cs; W._setDeps(deps(x)); const w = await W.start({ kind: 'code', title: 'Map', task: 'fix the server map', ...o }); return W._list()[w.id]; };
+  const DOOR = { title: 'Garage door sensor page', task: 'build the garage door sensor page on the server' };
   const PD = 'PARTLY DONE\nReady for your yes: built and tested.\n- the door test still fails';
 
   // PARTLY DONE → checked → sent back with what to fix → DONE → checked → only then he hears
@@ -143,6 +145,24 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   delete settings.switch_redo_his_orders; w = await go({}, [PD, 'DONE\nok'], [{ fix: ['Make the door test pass'] }, { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(w.status, 'needs_you'); told.length = 0;
   assert.match(await S.tag('SWITCH_ON', 'redo my orders', { asked: 'redo my orders', persona: 'jarvis' }), /Sent back to be fixed now: "Map"/); assert.ok(await until(() => told.length)); assert.match(told[0].t, /^✅/); assert.ok(issue.some((c) => /1\) Make the door test pass/.test(c.body || c)));
   assert.match(await S.tag('SWITCH_ON', 'redo my orders', { asked: 'redo my orders', persona: 'jarvis' }), /No unfinished job was waiting/);
+  // ── "redo my orders" finds every one his hold kept back, and only those ──
+  const L0 = require('../theLead'), say = () => S.tag('SWITCH_ON', 'redo my orders', { asked: 'redo my orders', persona: 'jarvis' });
+  const kept = async (o, c) => { delete settings.switch_redo_his_orders; const x = await go(o, [PD, 'DONE\nok'], [c, { g: 'A+' }], { lead: L0 }); assert.ok(await until(() => told.length)); await sleep(30); assert.strictEqual(x.status, 'needs_you'); return x; };
+  // the check was down too: he is still told about the hold, and it still goes back
+  w = await kept(DOOR, 'down'); assert.match(told[0].t, /because your hold on automatic jobs/); noPush(told[0].t); told.length = 0; assert.match(await say(), /Sent back to be fixed now: "Garage door/); assert.ok(await until(() => told.length)); assert.match(told[0].t, /^✅/);
+  // days later
+  w = await kept(DOOR, { fix: ['x'] }); { const old = Date.now() - 3 * 86400e3, all = JSON.parse(settings.workers); Object.assign(all[w.id], { endedAt: old, createdAt: old - 6e4, startedAt: old - 6e4 }); all.gone = { id: 'gone', kind: 'code', title: 'Old', status: 'done', createdAt: old, endedAt: old }; settings.workers = JSON.stringify(all); }
+  const other = await go({ title: 'Something else entirely', task: 'paint the fence' }, ['DONE\nok'], [{ g: 'A+' }]); assert.ok(await until(() => told.length)); assert.ok(W._list()[w.id], 'kept'); assert.ok(!W._list().gone, 'everything else still goes after a day'); assert.ok(other);
+  // he dropped it from his list, or started it again since: left alone
+  w = await kept({ title: 'Porch light timer', task: 'build the porch light timer page' }, { fix: ['x'] }); let item = (await L0.read()).items.find((i) => i.jobs.includes(w.id)); assert.strictEqual(item.status, 'stuck');
+  W._list()[w.id].title = 'Porch light timer'; await L0.tag('WORK_DROP', String(item.n), { asked: 'drop that one', persona: 'jarvis' }); item = (await L0.read()).items.find((i) => i.n === item.n); assert.strictEqual(item.status, 'dropped'); const n0 = sent.length; await say(); await sleep(40); assert.ok(!sent.slice(n0).some((c) => c.branch === w.branch), 'dropped work never comes back'); assert.strictEqual(w.status, 'needs_you');
+  w = await kept({ title: 'Cellar stairs rail', task: 'build the cellar stairs rail page' }, { fix: ['x'] }); W._list()['999'] = { id: '999', kind: 'code', title: 'again', status: 'running', branch: w.branch, createdAt: Date.now() + 5, startedAt: Date.now() }; const n1 = sent.length; await say(); await sleep(40); assert.ok(!sent.slice(n1).some((c) => c.branch === w.branch), 'never two jobs on one branch'); delete W._list()['999'];
+  // sent back from his list: it reads as being worked on, so picking it up again can't start a second one
+  w = await kept({ title: 'Attic window latch', task: 'build the attic window latch page' }, { fix: ['x'] }); script = []; await say(); await sleep(40); item = (await L0.read()).items.find((i) => i.jobs.includes(w.id)); assert.strictEqual(item.status, 'working'); assert.strictEqual(w.status, 'running');
+  // a restart during that run: what he heard before is not this run's report
+  { const since = []; const db = { query: async (q, a) => { since.push(a[0]); return { rows: a[0] <= first ? [{}] : [] }; } }, first = Date.now() - 1; w.reranAt = Date.now(); w.recovered = true; w.startedAt = first - 1000; W._setDeps(deps({ db })); await W.list(); told.length = 0;
+    W._report({ ...w, status: 'done', partial: false, result: 'DONE\nok', grades: null }); assert.ok(await until(() => told.length)); assert.ok(since[0] > first); }
+  await W.stop(w.id); await sleep(30);
   delete settings.switch_redo_his_orders; delete settings.switch_auto_builds;
   // the check is down: it runs again like any unfinished run, unless only he can move it
   w = await go({}, [PD, 'DONE\nok'], ['down', { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(sent.length, 2); assert.match(told[0].t, /^✅/);
@@ -156,13 +176,12 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   w = await go({}, ["You've hit your weekly limit · resets 1am (UTC)"], []); assert.ok(await until(() => w.status === 'queued' && w.rerunKind === 'limit')); assert.strictEqual(looked.length, 0); await W.stop(w.id);
 
   // ── while it is being checked ──
-  const DOOR = { title: 'Garage door sensor page', task: 'build the garage door sensor page on the server' };
   const during = async (f) => { let free; hold = new Promise((r) => { free = r; }); w = await go(DOOR, [PD, 'DONE\nok'], [{ fix: ['x'] }, { g: 'A+' }]); assert.ok(await until(() => looked.length)); assert.strictEqual(w.status, 'unfinished'); const r = await f(w); hold = null; free(); await sleep(80); return r; };
   await during(async (x) => { assert.match(await W.statusText(), /NOT finished, being checked right now/); assert.ok(await W.alreadyGoing(DOOR), 'the same order is not started a second time');
     assert.ok((await require('../stopWork').items('jarvis')).some((i) => i.id === `w${x.id}`), 'stop reaches it'); assert.match(await W.stop(x.id), /won't be sent back/); });
   assert.strictEqual(w.status, 'stopped'); assert.strictEqual(sent.length, 1, 'stopped while it was checked: not sent back'); assert.strictEqual(told.length, 0);
   await during(async (x) => { assert.strictEqual((await W.stopById(x.id)).ok, true); }); assert.strictEqual(w.status, 'stopped');
-  await during(async (x) => { assert.strictEqual((await W.hold(x.id)).held, true); }); assert.strictEqual(w.status, 'held'); assert.strictEqual(sent.length, 1); await W.stop(w.id);
+  await during(async (x) => { assert.strictEqual((await W.hold(x.id)).held, true); }); assert.strictEqual(w.status, 'held'); assert.strictEqual(w.endedAt, null, 'on hold is never cleaned away after a day'); assert.strictEqual(sent.length, 1); await W.stop(w.id);
   // he stops it, or puts it on hold, at the very moment it is being sent back: his word stands
   for (const act of ['stop', 'hold']) for (const at of ['note', 'why']) {
     let did = 0; const hit = async () => { if (!did && (at === 'note' ? sent.length === 1 : sent.length === 3)) { did = 1; await W[act](w.id); } };

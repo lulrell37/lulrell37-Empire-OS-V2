@@ -148,6 +148,19 @@ async function started(w) {
     return { n: i.n, prio: i.pos };
   }).catch((e) => { console.error(`jarvis lead failed: putting #${w.id} on the list: ${e.message}`); return null; });
 }
+// Unfinished jobs going back to be fixed after all ("redo my orders"). Which of them may: one he dropped, one that is finished or live, and
+// one he started again since stay as they are. The rest are being worked on again. A job that isn't on the list may.
+async function again(ws) {
+  if (!enabled()) return ws.map((w) => w.id);
+  return change((st) => ws.filter((w) => {
+    const i = st.items.find((x) => x.jobs.includes(w.id));
+    if (!i) return true;
+    if (i.jobs[i.jobs.length - 1] !== w.id || !['needs_you', 'stuck'].includes(i.status)) return false;
+    Object.assign(i, { status: 'working', startedAt: D().now(), endedAt: null, note: '', left: '', asked: 0, told: 0, steps: '' });
+    join(st, i.n);
+    return true;
+  }).map((w) => w.id));
+}
 async function landed(w) {
   if (!enabled() || !w || w.purpose || w.owner === 'ara') return;
   await change((st) => { const i = st.items.find((x) => x.jobs.includes(w.id) && x.jobs[x.jobs.length - 1] === w.id); if (i && i.status !== 'dropped') settle(i, w, D().now()); })
@@ -343,4 +356,4 @@ const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, again, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

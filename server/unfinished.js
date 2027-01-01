@@ -90,7 +90,7 @@ function block(w) {
   return [w.noVerdict && 'It stopped part-way, without a final report.',
     fix.length ? `Here is what is still broken:\n${bullets(fix)}` : !him.length && 'Here is what is still broken: it stopped before the work was finished. What it did get done is below.',
     him.length && `What only you can give:\n${bullets(him)}`,
-    fix.length && w.heldBack && 'I did not send it back to be fixed, because your hold on automatic jobs covers that too. Say "redo my orders" and I keep fixing until it is right.'].filter(Boolean).join('\n\n');
+    (fix.length || !him.length) && w.heldBack && 'I did not send it back to be fixed, because your hold on automatic jobs covers that too. Say "redo my orders" and I keep fixing until it is right.'].filter(Boolean).join('\n\n');
 }
 function spoken(w) {
   const { fix, him } = lists(w), dot = (y) => { const x = y.length > 170 ? y.slice(0, 168).replace(/\s+\S*$/, '') : y; return /[.!?]$/.test(x) ? x : `${x}.`; };

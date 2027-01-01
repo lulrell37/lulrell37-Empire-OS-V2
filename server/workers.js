@@ -121,7 +121,7 @@ let loadError = ''; // jobRecord: an unreadable list must never read as "nothing
 let saving = Promise.resolve();
 function save() {
   const now = Date.now();
-  for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > KEEP_MS) delete list[id];
+  for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > (w.heldBack && w.status === 'needs_you' ? 7 : 1) * KEEP_MS) delete list[id]; // his hold kept it back: "redo my orders" still finds it days later
   const snap = JSON.stringify(list);
   saving = saving.then(() => setSetting(KEY, snap)).catch((e) => console.error('workers failed: saving state:', e.message));
   return saving;
@@ -302,7 +302,7 @@ async function hold(id) {
   const w = list[String(id)];
   if (!w) return { ok: false, text: 'its job is no longer in the job list, nothing changed.' };
   if (w.status === 'held') return { ok: true, held: true, text: 'already on hold.' };
-  if (['queued', 'unfinished'].includes(w.status)) { update(w, { status: 'held', left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
+  if (['queued', 'unfinished'].includes(w.status)) { update(w, { status: 'held', endedAt: null, left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
   if (w.status !== 'running') return { ok: false, text: `its job already ended (${w.status}), nothing to hold.` };
   if (w.kind === 'browse') return { ok: false, text: 'NOT on hold: a browser job can\'t be saved halfway. It either finishes or is stopped; ask him which.' };
   if (w.kind === 'research') { update(w, { holdAsk: Date.now() }); const c = ctrls.get(w.id); if (c) c.abort(); return { ok: true, held: true, text: 'on hold. Research can\'t be saved halfway, so it starts over when he picks it back up.' }; }
@@ -451,9 +451,10 @@ async function launch(w) {
   // there is no check for it (a usage limit, his stop, jobs with their own rounds or report) is it run again or handed over right here.
   const look = out.status === 'unfinished' && !ctrl.signal.aborted && canLook(w, out);
   if (w.kind === 'code' && !look && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
+  const held = out.status === 'unfinished' && !look && await keptBack(w, out.result);
   if (out.status === 'unfinished' && !look) out = { ...out, status: 'needs_you' };
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: false, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: held, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   if (out.status === 'stopped') lead_().landed(w);
   pump();
@@ -496,7 +497,7 @@ async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
   }
   if (from && w.status !== from) return;
   update(w, {
-    status: 'queued', rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    status: 'queued', heldBack: false, grading: false, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, holdCut: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
@@ -571,7 +572,7 @@ function codeStatus(out) {
   const { verdict } = verdictOf(out.result), text = String(out.result || '').trim();
   if (verdict === 'FAILED') return { ...out, status: 'failed' };
   const unfinished = { ...out, status: 'unfinished', partial: true };
-  if (verdict === 'PARTLY DONE') return unfinished;
+  if (verdict === 'PARTLY DONE' || verdict === 'CONTINUE') return unfinished; // CONTINUE here = it used up its runs and still wasn't through
   // DONE on top while its own list says something isn't, or its last round still found something: a half-done job.
   if (U.open(text).length) return unfinished;
   // A first line that says DONE and FAILED / not passed in the same line contradicts itself (2026-12-07): never a clean done.
@@ -937,7 +938,7 @@ async function alreadyReported(w) {
   if (!w.recovered) return false;
   const needle = w.issueUrl || `#${w.id}`;
   const { rows } = await (d().db || require('./db')).query("SELECT 1 FROM tg_messages WHERE persona IN ('jarvis', 'ara') AND role = 'assistant' AND ts > $1 AND content LIKE $2 LIMIT 1",
-    [Number(w.startedAt || w.createdAt || 0), `%${needle}%`]);
+    [Math.max(Number(w.startedAt || w.createdAt || 0), Number(w.reranAt || 0)), `%${needle}%`]); // what he heard about an earlier run is not this one's report
   return rows.length > 0;
 }
 
@@ -948,6 +949,7 @@ function report(w) {
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
     if (!sent) return realReport(w);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
+    update(w, { grading: false });
     handOver(w);
     lead_().landed(w);
   });
@@ -1027,14 +1029,25 @@ async function openBack(w) {
   if (w.status === 'stopped') return true; // he stopped it while it was being looked at
   if (w.status !== 'unfinished') return false;
   if (!w.openFix && !w.openHim && await autoRerun(w, { status: 'unfinished', partial: true, result: w.result }, false)) { pump(); return true; }
+  if (!w.openFix && !w.openHim) update(w, { heldBack: await keptBack(w, w.result) });
   handOver(w);
   return false;
+}
+// Would it have gone back if his hold on automatic jobs allowed it? Then his message says so, and "redo my orders" finds it.
+async function keptBack(w, result) {
+  return !w.purpose && !require('./workerRerun').needsHim(verdictOf(result).body || result, true) && !(await mayRedo(w));
 }
 // He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
 async function redoHeld() {
   await load();
-  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped && (w.openFix || []).length);
-  for (const w of back) await queueRerun(w, { kind: 'check', at: Date.now(), reason: `It said itself it was not finished. To be an A+: ${w.openFix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` }, { from: 'needs_you' });
+  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped
+    && !Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && (x.createdAt || 0) > (w.createdAt || 0))); // a newer job already has its branch
+  const on = lead_().again ? new Set(await lead_().again(back)) : null; // his list decides: dropped, finished or started again since = left alone
+  for (const w of back) {
+    if (on && !on.has(w.id)) continue;
+    const fix = w.openFix && w.openFix.length ? w.openFix : U.open(w.result);
+    await queueRerun(w, { kind: 'check', at: Date.now(), reason: `It said itself it was not finished. ${fix.length ? `To be an A+: ${fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : 'Finish everything its own report names as not done or not tested.'}` }, { from: 'needs_you' });
+  }
   pump();
   return back.filter((w) => w.status !== 'needs_you').map((w) => w.title);
 }
