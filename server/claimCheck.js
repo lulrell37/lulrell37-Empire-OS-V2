@@ -363,7 +363,7 @@ async function finish(w) {
   const { title, body } = af.parseReply(w.result);
   if (w.status !== 'done') {
     await done('not built');
-    await af.send(rundown(entry, `I didn't finish (${w.status}).${w.issueUrl ? ` ${w.issueUrl}` : ''}`, '', 'Nothing changed.'));
+    await af.send(rundown(entry, `${require('./unfinished').notReady(w) || `I didn't finish (${w.status}).`}${w.issueUrl ? ` ${w.issueUrl}` : ''}`, '', 'Nothing live changed.'));
     return true;
   }
   if (!/pushed/.test(w.pushed || '') || !title) {

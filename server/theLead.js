@@ -195,8 +195,9 @@ async function workNow() {
   if (!enabled()) return { started: [], why: 'off' };
   const out = [];
   for (let k = 0; k < 20; k++) {
-    const st = await read(), mine = (i) => !st.only || st.only.includes(i.n);
-    if (st.items.filter((i) => i.status === 'working' && mine(i)).length >= D().atOnce()) return { started: out, why: 'every worker is busy' };
+    const st = await read(), jobs = await jobsNow(), mine = (i) => !st.only || st.only.includes(i.n);
+    const graded = (i) => { const j = jobs[i.jobs[i.jobs.length - 1]]; return !!j && !!j.grading; }; // its run is over: it holds no worker
+    if (st.items.filter((i) => i.status === 'working' && mine(i) && !graded(i)).length >= D().atOnce()) return { started: out, why: 'every worker is busy' };
     const next = st.items.filter((i) => i.status === 'next' && mine(i)).sort(byPos)[0];
     if (!next) return { started: out, why: 'nothing is waiting to start' };
     const r = await begin(next.n);

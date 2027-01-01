@@ -7,7 +7,7 @@ const C = require('../leadCheck');
 let seen = '', answer = '', boom = {}, pics = 0;
 const ok = (o) => JSON.stringify({ judged: ['x'], why: 'w', fix: [], not_seen: [], ...o });
 const set = () => C._set({ repo: () => ({ owner: 'o', repo: 'r' }),
-  gh: async (p) => { if (boom.gh) throw new Error('502'); assert.match(p, /compare\/main\.\.\.worker%2F1-map/); return { files: [{ filename: 'server/site-empire/index.html', status: 'modified', additions: 2, deletions: 1, patch: '+<div id="map">' }, { filename: 'big.js', additions: 9, deletions: 0 }] }; },
+  gh: async (p) => { if (boom.gh) throw new Error(boom.gh); assert.match(p, /compare\/main\.\.\.worker%2F1-map/); return { files: [{ filename: 'server/site-empire/index.html', status: 'modified', additions: 2, deletions: 1, patch: '+<div id="map">' }, { filename: 'big.js', additions: 9, deletions: 0 }] }; },
   look: async ({ work }) => ({ text: /pic\.png/.test(work) ? 'PICTURE "pic.png", LOOKED AT:\nNO FAULTS' : '', unopened: boom.file ? ['"clip.mp4"'] : [] }),
   sites: async () => [{ name: 'tarellbempire.com', url: 'https://x.replit.app/preview/empire/1/' }], page: async () => ({ text: 'OPENS: yes', media: [{ buffer: Buffer.from('x') }] }), see: async () => { pics++; return 'a map. NO FAULTS'; },
   rules: async () => 'RULE: no gradients', ask: async (s, u) => { seen = u; if (boom.ask) throw new Error('limit'); return answer; } });
@@ -26,8 +26,15 @@ const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map
   for (const x of [w({ purpose: 'review' }), w({ status: 'needs_you' })]) assert.strictEqual(await C.check(x), null);
   // never made up: model out, unreadable, or a low grade with no reason = "couldn't check", said out loud, nothing sent back
   for (const a of ['great job', ok({ grade: 'B' }), ok({ grade: 'S' })]) { answer = a; r = await C.check(w()); assert.match(r.line, /couldn't check this one myself/); assert.strictEqual(r.redo, ''); }
-  boom = { ask: 1 }; assert.match((await C.check(w())).line, /couldn't check/); boom = { gh: 1, file: 1 }; answer = ok({ grade: 'A+' }); r = await C.check(w());
-  assert.match(seen, /COULD NOT OPEN: .*the changed code/); assert.match(r.line, /I couldn't open .*the changed code/);
+  boom = { ask: 1 }; assert.match((await C.check(w())).line, /couldn't check/); boom = { file: 1 }; answer = ok({ grade: 'A+' }); r = await C.check(w()); assert.match(seen, /COULD NOT OPEN: "clip\.mp4"/); assert.match(r.line, /I couldn't open "clip\.mp4"/);
+  // code nobody could open is never an A+: GitHub not answering = not checked, tried again; the branch not being there is the job's fault and is shown as that
+  boom = { gh: '502' }; r = await C.check(w()); assert.match(r.down, /its code could not be opened: 502/); assert.strictEqual(r.grade, '');
+  boom = { gh: 'GitHub 404: Not Found' }; r = await C.check(w()); assert.match(seen, /GitHub has no such branch/); assert.strictEqual(r.down, undefined);
+  // the private game project closed to this server: judged on the rest, and said; busy = tried again
+  const game = { task: 'Run bash scripts/game-code.sh, then fix the door', pushed: 'no commits' };
+  for (const e of ['403 Forbidden', '404 Not Found']) { boom = { gh: e }; r = await C.check(w(game)); assert.strictEqual(r.grade, 'A+', e); assert.match(r.line, /I couldn't open the game's code/); }
+  for (const e of ['503', '403 API rate limit exceeded', 'timeout']) { boom = { gh: e }; r = await C.check(w(game)); assert.ok(r.down, e); }
+  boom = {};
 
   // in the job machinery: nothing is reported until it passes, the redo is the same branch and issue, and the report carries the check
   const Module = require('module'), load = Module._load, settings = {};

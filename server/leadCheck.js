@@ -65,7 +65,7 @@ function evidence(w) {
   return seen;
 }
 async function look(w) {
-  const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
+  let blocked = ''; const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
   const miss = (what, e) => { unopened.push(what); console.error(`jarvis check failed: opening ${what} of #${w.id}: ${e.message}`); };
   const code = async () => {
     if (w.kind !== 'code') return;
@@ -82,7 +82,14 @@ async function look(w) {
         if (p && p.length <= left) { left -= p.length; shown.push(`--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${p}`); } else names.push(`${f.filename} (+${f.additions} -${f.deletions})`);
       }
       out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
-    } catch (e) { miss(what, e); }
+    } catch (e) {
+      miss(what, e);
+      const gone = /\b404\b|not found/i.test(e.message);
+      if (!where && gone) out.push('CODE: GitHub has no such branch, so the work it says it pushed is not there.');
+      // GitHub not answering is not the work's fault, and nobody grades code they never saw: it is tried again. The private game project
+      // may simply be closed to this server (403 / 404): that one is judged on the rest, and said.
+      else if (!gone && !(where && /\b40[13]\b|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message))) blocked = `its code could not be opened: ${e.message}`;
+    }
   };
   const files = async () => {
     const up = ((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `${f.name}: ${f.link}`).join('\n');
@@ -99,7 +106,7 @@ async function look(w) {
     }
   };
   await Promise.all([code(), files(), pages()]);
-  return { text: out.join('\n\n'), unopened };
+  return { text: out.join('\n\n'), unopened, blocked };
 }
 
 // null = not checked. Else { grade, grades, line, note, redo }.
@@ -109,6 +116,7 @@ async function check(w, { mayRedo = true } = {}) {
   let v = null, seen = { text: '', unopened: [] };
   try {
     seen = await evidence(w);
+    if (seen.blocked) throw new Error(seen.blocked);
     const rules = await Promise.resolve().then(() => D().rules()).catch(() => '');
     const own = open ? U.open(w.result) : [];
     v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);

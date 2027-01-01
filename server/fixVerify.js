@@ -289,7 +289,7 @@ async function finish(w) {
   const head = `🔁 Fix still failing live — second try (job #${w.id})`;
   const link = w.issueUrl ? `\n\nFull report: ${w.issueUrl}` : '';
   let text;
-  if (w.status !== 'done') text = `${head}\n\n⚠️ I didn't finish the follow-up (${w.status}), so it is still failing live.${link}`;
+  if (w.status !== 'done') text = `${head}\n\n${require('./unfinished').notReady(w) || `⚠️ I didn't finish the follow-up (${w.status}), so it is still failing live.`}${link}`;
   else if (!/pushed/.test(w.pushed || '')) text = `${head}\n\n${body}\n\nNo code change, so there's nothing to ship.${link}`;
   else text = `${head}\n\n${body}${link}\n\nNothing is live. Say "push" to ship #${w.id}; I'll replay it live after that.`;
   await d().send(text);

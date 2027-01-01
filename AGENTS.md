@@ -1809,5 +1809,7 @@ He kept getting half-done jobs with "say push" under them. Two causes. (1) PARTL
 - **No grade is not a good grade:** grader down, unreadable or NONE = it waits (`gradeMisses`, `gradeAt`, survives a restart), is tried again (30 s, doubling, then every 30 min), and he hears that once after 5 misses.
 - **Can't go back** (a browser job could act twice, he switched redoing off, it is already live): it reaches him as NOT ready with what is wrong, never "finished", never "say push".
 - While it is graded (`status` done + `grading`) nobody calls it finished: status, job record, "push all", the 9 PM report, his list, her board, preview links. New code that reads `status === 'done'` must check `grading` too.
+- Code nobody could open is never an A+: GitHub not answering = not graded, tried again (`blocked`, `leadCheck.look`); the private game project closed to this server is judged on the rest and said.
+- Held while it is graded: nothing runs again because of that; only a send-back waits for his word (`holdAfter`). Something he adds meanwhile is kept and done before it counts as finished (`added`). Pushed while it was graded and then sent back: not called live (`markShipped`). Graded but not told before a restart: told after it (`unsent`).
 - Her "fix" lines go on a public issue: nothing private, and never a request to paste code there.
 `node server/scripts/test-every-job-graded.js` (that job again, with a known flaw and a report that says it is fine).

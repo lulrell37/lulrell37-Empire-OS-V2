@@ -240,7 +240,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   for (const j of Object.values(require('../jobProgress')._jobs())) noPush(`${j.reason || ''} ${j.result || ''}`, 'her board');
   {
     const G = require('../araGrade'); let u = ''; const store = { getSetting: async () => '[]', setSetting: async () => {} }, post = [];
-    const put = (a) => G._set({ store, on: async () => true, ask: async (s, x) => { u = x; return JSON.stringify(a); }, eye: () => null, post: async (f, t) => post.push(t), open: async () => ({ text: '', unopened: [] }), rules: async () => '' });
+    const put = (a) => G._set({ store, on: async () => true, ask: async (s, x) => { u = x; return JSON.stringify(a); }, eye: () => null, post: async (f, t) => post.push(t), open: async () => ({ text: '', unopened: [] }), evidence: async () => ({ text: '', unopened: [] }), rules: async () => '' });
     const j = { id: '1', title: 'T', task: 't', askedBy: 'ara', status: 'unfinished', partial: true, result: PD, openHim: ['Your OK'] };
     put({ grade: 'NONE', why: 'waits on him' }); assert.strictEqual(await G.gradeJob(j), null); assert.match(u, /NOT finished\.\) ?|only Mr\. Burrus can give: Your OK/); assert.match(u, /only Mr\. Burrus can give: Your OK\. Never send it back for those/);
     put({ grade: 'A+', why: 'x', fix: [] }); await G.gradeJob(j); assert.ok(!post.some((t) => /A\+/.test(t)), 'nobody is told an unfinished job is an A+'); G._set(null);

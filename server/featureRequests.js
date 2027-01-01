@@ -117,6 +117,8 @@ async function finish(w) {
   }
   if (w.status !== 'done' || !/pushed/.test(w.pushed || '') || !title) {
     await done('not built');
+    const short = require('./unfinished').notReady(w);
+    if (short) return comeBack(`J.A.R.V.I.S. built it, but it is not right yet, so you don't have it. ${short}`).then(() => true);
     return comeBack(`J.A.R.V.I.S. couldn't build it${w.status !== 'done' ? ` (${w.status})` : ''}. Its report: ${body.slice(0, 1200)}${w.issueUrl ? ` (${w.issueUrl})` : ''}`).then(() => true);
   }
   let pr;

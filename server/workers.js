@@ -187,7 +187,7 @@ let decidedChain = Promise.resolve();
 // Corrections to a job that is finished but not in main yet ("fix the map on #489"): the new one has to start from that work.
 function buildsOn(task, title) {
   const t = `${title || ''}\n${task}`, out = [];
-  for (const m of t.matchAll(/#(\d{2,5})\b/g)) { const w = list[m[1]]; if (w && w.branch && w.status === 'done' && !w.shipped && !out.includes(w)) out.push(w); }
+  for (const m of t.matchAll(/#(\d{2,5})\b/g)) { const w = list[m[1]]; if (w && w.branch && (w.status === 'done' || w.partial) && !w.shipped && !out.includes(w)) out.push(w); }
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
@@ -302,7 +302,9 @@ async function hold(id) {
   const w = list[String(id)];
   if (!w) return { ok: false, text: 'its job is no longer in the job list, nothing changed.' };
   if (w.status === 'held') return { ok: true, held: true, text: 'already on hold.' };
-  if (['queued', 'unfinished'].includes(w.status) || beingGraded(w)) { update(w, { status: 'held', grading: false, gradeAt: null, endedAt: null, left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
+  // Its run is over: it isn't run again just because of a hold (a browser job would act twice). Only a send-back waits for his word.
+  if (beingGraded(w)) { update(w, { holdAfter: true }); return { ok: true, held: false, text: 'its run already ended and it is being graded. If it has to be done over, that waits until he says pick it back up; if it is an A+, he gets it.' }; }
+  if (['queued', 'unfinished'].includes(w.status)) { update(w, { status: 'held', endedAt: null, left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
   if (w.status !== 'running') return { ok: false, text: `its job already ended (${w.status}), nothing to hold.` };
   if (w.kind === 'browse') return { ok: false, text: 'NOT on hold: a browser job can\'t be saved halfway. It either finishes or is stopped; ask him which.' };
   if (w.kind === 'research') { update(w, { holdAsk: Date.now() }); const c = ctrls.get(w.id); if (c) c.abort(); return { ok: true, held: true, text: 'on hold. Research can\'t be saved halfway, so it starts over when he picks it back up.' }; }
@@ -313,6 +315,7 @@ async function hold(id) {
 async function resume(id) {
   await load();
   const w = list[String(id)];
+  if (w && beingGraded(w) && w.holdAfter) { update(w, { holdAfter: null }); return { ok: true }; }
   if (!w || w.status !== 'held') return { ok: false, text: w ? `its job is not on hold (${w.status})` : 'its job is no longer in the job list' };
   if (w.kind === 'code' && w.issue) await queueRerun(w, { kind: 'resume', at: Date.now(), reason: w.left || '' });
   else update(w, { status: 'queued', progress: 'Waiting for a free slot' });
@@ -321,7 +324,7 @@ async function resume(id) {
 }
 async function nowHeld(w, out) {
   const auto = w.holdAuto, saved = out.saved !== false;
-  update(w, { status: 'held', holdAsk: null, holdAuto: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
+  update(w, { status: 'held', holdAsk: null, holdAuto: null, holdAfter: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
   if (auto) { await resume(w.id); return; } // it only made room: back in line behind his
   await lead_().held(w);
   await tellFor(w, `⏸ On hold: "${w.title}". ${saved ? `Its work is saved.${w.left ? ` Left to do: ${oneLine(w.left, 500)}` : ''}` : "It stopped, but I couldn't confirm its last changes were saved."} Say pick it back up when you want it.`)
@@ -503,7 +506,7 @@ async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
   }
   if (from && w.status !== from) return;
   update(w, {
-    status: 'queued', openWas: (w.partial || (w.openFix || []).length) && w.result ? { result: w.result, noVerdict: !!w.noVerdict, openFix: w.openFix || null, openHim: w.openHim || null } : null, heldBack: false, grading: false, gradeAt: null, gradeMisses: 0, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    status: 'queued', openWas: (w.partial || (w.openFix || []).length) && w.result ? { result: w.result, noVerdict: !!w.noVerdict, openFix: w.openFix || null, openHim: w.openHim || null } : null, heldBack: false, grading: false, gradeAt: null, gradeMisses: 0, gradeTold: false, added: null, shipped: null, ...(['grade', 'check'].includes(dec.kind) ? { percent: null, current: '' } : {}), reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, holdCut: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
@@ -958,6 +961,7 @@ function report(w, { again = false } = {}) {
     if (!sent) return realReport(w, again);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
     if (w.grading) update(w, { grading: false, percent: 100, progress: 'Finished' });
+    if (w.unsent) update(w, { unsent: false });
     handOver(w);
     lead_().landed(w);
   });
@@ -974,7 +978,7 @@ function realReport(w, again = false) {
   });
   gate(w).then((back) => {
     if (back) return;
-    return Promise.resolve(d().onDone && d().onDone(w)).then((handled) => (handled ? null : defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w))));
+    return Promise.resolve(d().onDone && d().onDone(w)).then((handled) => (handled ? null : defaultReport(w).then((full) => bringBack(w, full)).then(() => { if (w.unsent) update(w, { unsent: false }); }).finally(() => lead_().landed(w))));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
@@ -994,13 +998,13 @@ async function checkedBack(w) {
   const was = w.status, open = was === 'unfinished';
   if (!canCheck(w) || !(was === 'done' || open) || w.checkedRun === runOf(w)) return false;
   update(w, { progress: open ? 'Not finished: checking what is left' : 'Checking the work myself' });
-  let c, back;
+  const run = runOf(w); let c, back;
   try { back = await mayRedo(w); c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: back }); }
   catch (e) { console.error(`jarvis check failed: job #${w.id}: ${e.message}`); c = { down: e.message }; }
-  if (w.status !== was) return true; // he started it again or stopped it meanwhile
+  if (w.status !== was || runOf(w) !== run) return true; // he started it again or stopped it meanwhile: this look was at the earlier run
   if (!c) return false;
   const bad = !!c.grade && c.grade !== 'A+';
-  update(w, { ...(c.line ? { checks: c.grades, checkLine: c.line, checkNote: c.note } : {}), ...((open && c.grade) || bad ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}), ...(c.grade === 'A+' ? { checkedRun: runOf(w) } : {}) });
+  update(w, { ...(c.line ? { checks: c.grades, checkLine: c.line, checkNote: c.note } : {}), ...((open && c.grade) || bad ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}), ...(c.grade && !c.redo ? { checkedRun: run } : {}) });
   if (!c.grade && !open) { w.gradeWhy = oneLine(c.down || 'the check did not come back', 160); return 'down'; }
   return c.redo ? sendBack(w, c, 'check', was) : false;
 }
@@ -1009,6 +1013,7 @@ async function sendBack(w, g, kind, was) {
   const open = was === 'unfinished';
   await againWhy(w, g);
   await queueRerun(w, { kind, at: openAt(w, open), reason: g.redo }, { from: was });
+  if (w.holdAfter && w.status === 'queued') await nowHeld(w, { left: (g.fix || []).join('; ') }); // he put it on hold while it was graded
   pump();
   return true;
 }
@@ -1022,18 +1027,22 @@ function openAt(w, open) {
 // ordered himself had none). Same answers as checkedBack.
 async function gradedBack(w) {
   const was = w.status, open = was === 'unfinished';
-  if (!canGrade(w) || !(was === 'done' || open)) return false;
+  if (!canGrade(w) || !(was === 'done' || open) || w.gradedRun === runOf(w)) return false;
   if (!open) update(w, { progress: 'A.R.A. is grading it' });
-  let g, back;
+  const run = runOf(w); let g, back;
   try { back = await mayRedo(w); g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo: back }); }
   catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); g = { down: e.message }; }
-  if (w.status !== was) return true; // he started it again or stopped it meanwhile
+  if (w.status !== was || runOf(w) !== run) return true; // he started it again or stopped it meanwhile: this look was at the earlier run
   if (!g) return false;
-  if (!g.grade) { if (open) return false; w.gradeWhy = oneLine(g.down || 'the grade did not come back', 160); return 'down'; }
+  if (!g.grade) { if (open) return false; w.gradeWhy = oneLine(g.down || 'the grade did not come back', 160);
+    // "Nothing here to grade", three times over, about work that says it is finished: it has to show its work. Not a grade, and not on the record as one.
+    w.gradeNones = g.none ? (w.gradeNones || 0) + 1 : 0;
+    if (w.gradeNones >= 3 && back && w.kind !== 'browse' && !w.shipped) { w.gradeNones = 0; return sendBack(w, { why: 'it could not be graded from what it handed over', fix: ['Show the finished work and the proof that it works'], redo: `A.R.A. could not grade it from what it handed over (${w.gradeWhy}). Show the finished work itself, with the test output or pictures that prove it.` }, 'grade', was); }
+    return 'down'; }
   const bad = !open && g.grade !== 'A+', fix = g.fix && g.fix.length ? g.fix : [g.why || 'it is not an A+ yet'];
   update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line,
     ...(open && !(w.openFix || []).length ? { openFix: g.fix || [], openHim: w.openHim || [], heldBack: !back && (g.fix || []).length > 0 } : {}),
-    ...(bad ? { openFix: [...new Set([...(w.openFix || []), ...fix])].slice(0, 12), openHim: w.openHim || [], heldBack: !back } : {}) });
+    ...(bad ? { openFix: [...new Set([...(w.openFix || []), ...fix])].slice(0, 12), openHim: w.openHim || [], heldBack: !back } : {}), gradeNones: 0, ...(g.redo ? {} : { gradedRun: run }) });
   return g.redo ? sendBack(w, g, 'grade', was) : false;
 }
 // ── Nothing is reported as finished until it is an A+ (owner, 2027-01-01) ──
@@ -1041,24 +1050,28 @@ async function gradedBack(w) {
 // is down, out of credit, unreadable) is never the same as good: it waits, keeps trying, and he is told once. Under an A+ and it can't go
 // back (a browser job could act twice; he switched redoing off; it is already live): it reaches him as NOT ready, with what is wrong.
 // Left alone: the two inside steps of a push he already ordered (rebase, integration), which have their own pass / fail.
-const runOf = (w) => `${w.leg || 1}:${w.rerunCount || 0}`;
+const runOf = (w) => `${w.leg || 1}:${w.rerunCount || 0}:${w.startedAt || ''}`;
 const canCheck = (w) => !w.purpose && !isAra(w) && !(deps && !deps.checkJob) && (!!(deps && deps.checkJob) || require('./leadCheck').enabled());
 const canGrade = (w) => !['rebase', 'integration'].includes(w.purpose) && !(deps && !deps.gradeJob) && (!!(deps && deps.gradeJob) || require('./araGrade').enabled());
 const beingGraded = (w) => w.status === 'done' && !!w.grading;
 const gating = new Set(), gradeTimers = new Map();
+// Merged just now. A job that went back to work since holds newer work than what was merged: that part is not in main.
+function markShipped(w) { update(w, ['running', 'queued', 'held', 'unfinished'].includes(w.status) ? { shippedEarlier: Date.now() } : { shipped: Date.now() }); }
 async function gate(w) { // true = no report now
   if (!['done', 'unfinished'].includes(w.status) || ['rebase', 'integration'].includes(w.purpose)) return false;
   if (w.status === 'done' && !w.grading && !canCheck(w) && !canGrade(w)) return false; // both are switched off on this server
-  if (gating.has(w.id)) return true; // one look at a time
-  gating.add(w.id);
+  const key = `${w.id}|${runOf(w)}`;
+  if (gating.has(key)) return true; // one look at a time, per run
+  gating.add(key);
   const was = w.status;
   try {
-    if (was === 'done') update(w, { grading: true, gradeAt: null, openFix: null, openHim: null, heldBack: false });
+    if (was === 'done') update(w, { grading: true, gradeAt: null, ...(w.checkedRun === runOf(w) || w.gradedRun === runOf(w) ? {} : { openFix: null, openHim: null, heldBack: false }) });
     for (const look of [checkedBack, gradedBack]) {
       const r = await look(w);
       if (r === true) return true;
       if (r === 'down') { waitForGrade(w); return true; }
     }
+    if (w.status === 'done' && w.added && !w.shipped) { await queueRerun(w, { kind: 'check', at: Date.now(), reason: 'Something more was asked for while it was being graded. It is in your messages from J.A.R.V.I.S.: do that too.' }, { from: was }); if (w.holdAfter && w.status === 'queued') await nowHeld(w, { left: 'what was added while it was graded' }); pump(); return true; }
     if (w.status === 'done') { passed(w); return false; }
     return await openBack(w);
   } catch (e) { // sending it back broke: it is not good because of that
@@ -1066,11 +1079,11 @@ async function gate(w) { // true = no report now
     if (w.status === 'done') { w.gradeWhy = oneLine(e.message, 160); waitForGrade(w); return true; }
     if (w.status === 'unfinished') handOver(w);
     return !['needs_you', 'unfinished'].includes(w.status);
-  } finally { gating.delete(w.id); if (w.grading && !w.gradeAt) update(w, { grading: false }); }
+  } finally { gating.delete(key); if (w.grading && !w.gradeAt) update(w, { grading: false }); }
 }
 function passed(w) {
   clearTimeout(gradeTimers.get(w.id)); gradeTimers.delete(w.id);
-  const done = { grading: false, gradeAt: null, gradeMisses: 0 };
+  const done = { grading: false, gradeAt: null, gradeMisses: 0, holdAfter: null, unsent: !w.purpose }; // cleared once he has it (report), so a restart right here doesn't lose it
   if (!(w.openFix || []).length) return update(w, { ...done, percent: 100, current: '', progress: 'Finished' });
   const short = (l) => String(l || '').split(' Still not right:')[0]; // what is wrong is listed once, on top
   update(w, { ...done, status: 'needs_you', partial: true, progress: 'NOT ready: not an A+ yet', checkLine: short(w.checkLine), gradeLine: short(w.gradeLine) });
@@ -1081,7 +1094,7 @@ function waitForGrade(w) {
   const n = (w.gradeMisses || 0) + 1, tell = n >= GRADE_TELL && !w.gradeTold;
   update(w, { grading: true, gradeMisses: n, gradeAt: Date.now() + gradeGap(n), progress: 'Built, waiting to be graded', ...(tell ? { gradeTold: true } : {}) });
   armGrade(w);
-  if (tell) tellFor(w, `⏳ "${w.title}" is built, but it hasn't been graded yet: the grader isn't answering (${w.gradeWhy || 'no reason given'}). It doesn't count as finished until it gets an A+, so I'm holding it back and I keep trying by myself. You don't have to do anything.`)
+  if (tell) tellFor(w, `⏳ "${w.title}" is built, but it hasn't been graded yet: I couldn't get a grade for it (${w.gradeWhy || 'no reason given'}). It doesn't count as finished until it gets an A+, so I'm holding it back and I keep trying by myself. You don't have to do anything.`)
     .catch((e) => { console.error(`workers failed: saying #${w.id} waits for its grade: ${e.message}`); require('./loud').tellAra(`grade:${w.id}`, `"${w.title}" is built but can't be graded right now (${w.gradeWhy || 'no reason given'}), so it is held back. It is tried again by itself.`); });
 }
 function armGrade(w) {
@@ -1469,6 +1482,10 @@ async function message(arg, owner = '', askedBy = '') {
   const text = arg.slice(i + 1).trim();
   const w = mine(running().find((x) => String(x.slot) === ref && isAra(x) === (owner === 'ara')) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} is running in slot ${ref}`;
+  if (beingGraded(w) && w.kind === 'code') { // his newest words count: it goes back for them whatever its grade is
+    await require('./workerTools').sendToWorker(w.id, text); update(w, { added: true });
+    return `✓ kept for "${w.title}": its run just ended and it is being graded, so it goes back to do this too before it counts as finished. Say that in your own words.`;
+  }
   if (w.status !== 'running' && w.status !== 'queued') return `the job in slot ${w.slot || ref} isn't running (${w.status}) — start a new one instead`;
   if (w.kind !== 'code') return `slot ${w.slot} is a ${w.kind} job; those can't take messages mid-run — stop it and start it again with the change`;
   const granted = await grantPhotos(w.id, photosIn(text)).catch((e) => { console.error(`workers failed: #${w.id} photo grant: ${e.message}`); return []; });
@@ -1500,7 +1517,8 @@ async function recover() {
   if (!enabled()) return;
   await load();
   for (const w of Object.values(list)) {
-    if (beingGraded(w) || w.status === 'unfinished') { update(w, { recovered: true, gradeAt: null }); report(w, { again: beingGraded(w) }); continue; } // the restart cut A.R.A.'s grading off: its report still goes out
+    if (beingGraded(w) || w.status === 'unfinished') { update(w, { recovered: true, gradeAt: null }); report(w, { again: beingGraded(w) }); continue; }
+    if (w.unsent) { update(w, { recovered: true }); report(w); continue; } // graded, and the restart came before he was told (alreadyReported looks first) // the restart cut A.R.A.'s grading off: its report still goes out
     if (w.status !== 'running') continue;
     if (w.kind === 'code' && w.issue) { update(w, { status: 'queued', progress: 'Watching it again after a server restart', recovered: true }); continue; }
     if ((w.attempts || 0) >= 2) {
@@ -1531,7 +1549,8 @@ async function recover() {
 // so a restart keeps editing the same message. Edits aren't logged anywhere; the
 // first send is one short line in his history. The wake-up reports are separate.
 // Live views (the board, the app's strip) show only what is running or waiting in line.
-const onBoard = (w) => ['running', 'queued'].includes(w.status);
+const onBoard = (w) => ['running', 'queued', 'unfinished'].includes(w.status) || beingGraded(w); // one being checked or graded is still being worked on
+const lookedAt = (w) => w.status === 'unfinished' || beingGraded(w);
 const BOARD_KEY = 'workers_tg_board';
 const BOARD_GAP_MS = 10e3;
 const BOARD_REFRESH_MS = 60e3; // keeps the minutes current between steps
@@ -1565,6 +1584,7 @@ function boardLine(w, now = Date.now()) {
   const who = w.slot ? `${w.slot} of ${HARD_CAP} ·` : '';
   if (w.status === 'running') return `🔧 ${who ? who + ' ' : ''}${title} · ${mins} min\n    ${progressLabel(w).slice(0, 90)}\n    ${String(w.progress || '').slice(0, 120)}`;
   if (w.status === 'queued') return `⏳ Waiting: ${title}`;
+  if (lookedAt(w)) return `🔎 ${title}\n    ${String(w.progress || 'Being checked').slice(0, 120)}`;
   // An ended one keeps its last number: "failed at 40%", "stopped at 60%".
   const at = w.percent != null ? (w.status === 'done' ? ` · ${BAR(100)} 100%` : ` at ${w.percent}%`) : '';
   return `${BOARD_MARK[w.status] || '•'} ${who ? who + ' ' : ''}${title} · ${BOARD_STATE[w.status] || w.status}${at} · ${mins} min`;
@@ -1577,11 +1597,11 @@ function boardText(now = Date.now()) {
   const PBj = require('./personaBoards').workerLines(now); // persona boards own the other personas' jobs
   const jobShown = PBj.entries;
   const jr = PBj.live;
-  const r = running().filter(onHis).length, q = queued().filter(onHis).length;
-  const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
+  const g = Object.values(list).filter((w) => onHis(w) && lookedAt(w)).length, r = running().filter(onHis).length, q = queued().filter(onHis).length;
+  const head = jr ? `Live jobs: ${r + jr} running${q ? `, ${q} waiting` : ''}` : r || q || g ? `J.A.R.V.I.S.: ${r} running${q ? `, ${q} waiting` : ''}${g ? `, ${g} being checked` : ''}` : jobShown.length && !shown.length ? 'Live jobs: all done ✓' : 'J.A.R.V.I.S.: all done ✓';
   const lines = [...shown.map((w) => [w.createdAt, boardLine(w, now)]), ...jobShown].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const time = new Date(now).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-  return `${head}\n\n${lines.length ? `${lines.join('\n')}\n\n` : ''}${r || q || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
+  return `${head}\n\n${lines.length ? `${lines.join('\n')}\n\n` : ''}${r || q || g || jr ? 'Updated' : 'Finished'} ${time} ET`.slice(0, 4000);
 }
 
 // ── Stop buttons on the board (owner, 2026-12-11, build list item 15) ─────────
@@ -1599,8 +1619,8 @@ function boardJobs(now = Date.now()) {
 function boardButtons(now = Date.now()) {
   const J = require('./jobProgress');
   const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > BTN_TITLE ? t.slice(0, BTN_TITLE - 1) + '…' : t; };
-  const ws = Object.values(list || {}).filter((w) => onHis(w) && ['running', 'queued'].includes(w.status)).sort((a, b) => a.createdAt - b.createdAt)
-    .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
+  const ws = Object.values(list || {}).filter((w) => onHis(w) && onBoard(w)).sort((a, b) => a.createdAt - b.createdAt)
+    .map((w) => ({ text: `✖ Stop ${w.status === 'running' && w.slot ? `${w.slot}` : lookedAt(w) ? 'checking' : 'waiting'}: ${cut(w.title)}`, data: `bx:w:${w.id}` }));
   const js = boardJobs(now).map((j) => ({ text: `✖ Stop ${J.personaName(j.persona)}: ${cut(j.title)}`, data: `bx:j:${j.id}` }));
   return [...ws, ...js].slice(0, 20);
 }
@@ -1628,10 +1648,10 @@ async function boardTap(data) {
   if (kind === 'j') await J.load();
   const item = kind === 'w' ? list[id] : J.get(id);
   const title = item ? item.title : '';
-  const alive = item && (kind === 'w' ? !isAra(item) && ['running', 'queued'].includes(item.status) : item.status === 'running');
+  const alive = item && (kind === 'w' ? !isAra(item) && onBoard(item) : item.status === 'running');
   if (act === 'n') return { answer: 'Kept running', edit: `👍 Kept "${title || 'it'}" running.` };
   if (!alive) { boardKick(); return { answer: 'Already ended', edit: act === 'y' ? `"${title || 'That one'}" had already ended; nothing was stopped.` : undefined }; }
-  const what = kind === 'w' ? `"${title}"${item.status === 'running' && item.slot ? ` (number ${item.slot})` : ' (waiting in line)'}` : `${J.personaName(item.persona)}'s job "${title}"`;
+  const what = kind === 'w' ? `"${title}"${item.status === 'running' && item.slot ? ` (number ${item.slot})` : lookedAt(item) ? ' (being checked)' : ' (waiting in line)'}` : `${J.personaName(item.persona)}'s job "${title}"`;
   if (act === 'x') return { answer: 'Confirm below', ask: { text: `Stop ${what}? Only this one stops; everything else keeps running.`, buttons: [{ text: '✖ Yes, stop it', data: `by:${kind}:${id}` }, { text: 'Keep it running', data: `bn:${kind}:${id}` }] } };
   if (kind === 'w') { const r = await stopById(id); boardKick(); return { answer: r.ok ? 'Stopped' : 'Nothing stopped', edit: r.text, stopped: r.ok ? `${what}` : '' }; }
   const j = J.cancel(id, 'owner (board button)');
@@ -1694,7 +1714,7 @@ async function boardTick() {
   try {
     await loadBoard();
     await boardFailNote();
-    const active = running().filter(onHis).length + queued().filter(onHis).length + require('./personaBoards').workerLines().live;
+    const active = Object.values(list).filter((w) => onHis(w) && lookedAt(w)).length + running().filter(onHis).length + queued().filter(onHis).length + require('./personaBoards').workerLines().live;
     if (!board && !active) return;
     const text = boardText();
     const markup = boardMarkup();
@@ -1869,7 +1889,7 @@ async function forApp() {
   return Object.values(list)
     .filter((w) => !isAra(w) && onBoard(w))
     .sort((a, b) => a.createdAt - b.createdAt)
-    .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
+    .map((w) => ({ id: w.id, kind: w.kind, title: w.title, status: lookedAt(w) ? 'running' : w.status, step: w.step || 0, progress: w.progress || '', percent: w.percent ?? null, current: w.current || '', plan: w.plan || [], branch: w.branch || null, startedAt: w.startedAt || null, endedAt: lookedAt(w) ? null : w.endedAt || null, url: w.runUrl || w.issueUrl || null, slot: w.status === 'running' ? w.slot || null : null }));
 }
 
 // [WORKER_SHIP: id | all] — his "push" for workers' work (owner, 2026-11-23: every
@@ -1999,7 +2019,7 @@ async function shipBatch(pick, ctx = {}) {
   let server = false, app = false;
   const lines = [];
   for (const s of state) {
-    if (!s.w.external) update(s.w, { shipped: Date.now() });
+    if (!s.w.external) markShipped(s.w);
     if (s.w.purpose === 'claimfix') require('./claimCheck').onShipped(s.w);
     if (s.already) { lines.push(`"${s.w.title}": already in main`); continue; }
     lines.push(`"${s.w.title}": merged into main`);
@@ -2156,7 +2176,7 @@ function markCombinedShipped(b, server) {
   for (const wid of b.ids || []) {
     const w = list[wid];
     if (!w) continue;
-    if (!w.shipped) update(w, { shipped: Date.now() });
+    if (!w.shipped) markShipped(w);
     try {
       if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
       require('./fixVerify').onShipped(w, { server });
@@ -2318,7 +2338,7 @@ async function integrationEvaluate(id) {
     // A combined branch stands for the batch's real workers (b.batch -> app_settings.ship_pending).
     const shippedIds = new Set(b.ids);
     if (b.batch) { const pb = (await loadPending())[b.batch]; if (pb) { (pb.ids || []).forEach((x) => shippedIds.add(x)); pb.state = 'closed'; const cur = await loadPending(); cur[b.batch] = pb; await savePending(cur); } }
-    for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) update(sw, { shipped: Date.now() }); shipFollowUps(sw, !!b.server); } }
+    for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) markShipped(sw); shipFollowUps(sw, !!b.server); } }
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);
@@ -2333,7 +2353,9 @@ async function resumeIntegration() {
 }
 
 async function ship(ref, owner = '') {
-  const said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
+  await load();
+  const raw = resolveShip(ref, owner).pick.filter(beingGraded).map((w) => `"${w.title}"`);
+  const said = `${await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {})}${raw.length ? ` NOT GRADED YET: ${raw.join(', ')}. He named it, so it goes; tell him its grade isn't in, so it may still have faults.` : ''}`;
   const left = [];
   for (const w of resolveShip(ref, owner).left) if (![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
   return left.length ? `${said} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"${beingGraded(w) ? ' (being graded right now)' : ''}`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
@@ -2348,7 +2370,7 @@ async function shipRun(ref, ctx) {
   for (let i = pick.length - 1; i >= 0; i--) {
     mergedCache.delete(pick[i].branch);
     if (await mergedInMain(pick[i]) === true) {
-      if (!pick[i].external) update(pick[i], { shipped: Date.now() });
+      if (!pick[i].external) markShipped(pick[i]);
       skipped.unshift(`"${pick[i].title}" (${pick[i].branch}): already in main, skipped`);
       pick.splice(i, 1);
     }
@@ -2373,7 +2395,7 @@ async function shipRunPick(pick, ctx) {
     // Files are read before the merge (after it, main already holds them).
     const files = await filesOf(owner, repo, w);
     const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
-    if (!w.external) update(w, { shipped: Date.now() });
+    if (!w.external) markShipped(w);
     if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
     if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
     else {
@@ -2731,4 +2753,4 @@ const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { redoHeld, maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { _markShipped: markShipped, redoHeld, maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
