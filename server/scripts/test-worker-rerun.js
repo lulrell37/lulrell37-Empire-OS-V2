@@ -170,7 +170,13 @@ const dispatches = (id) => gh.dispatched.filter((x) => x.worker === String(id));
   gh.report(w.id, 'done', 'PARTLY DONE\nBuilt it.\n\nWHAT CAN GO WRONG\n- the stop sizing rule — NEEDS YOUR OK (trading logic)', 1);
   await sleep(150);
   assert.strictEqual(dispatches(w.id).length, 1); assert.strictEqual(W._list()[w.id].status, 'needs_you');
-  assert.match(told[0], /partly done/);
+  assert.match(told[0], /^✋ NOT ready — /); assert.match(told[0], /What only you can give:\n- the stop sizing rule/); assert.ok(!/say "?push/i.test(told[0]), 'never a push offer');
+  // its own last round still found something it can fix: that goes back first, whatever waits on him
+  w = await job('epsilon2');
+  gh.report(w.id, 'done', 'PARTLY DONE\nBuilt it.\n\nWHAT CAN GO WRONG\n- the stop sizing rule — NEEDS YOUR OK (trading logic)\nRounds run: 4; round 4 still found: a quiz line sets it off', 1);
+  await sleep(150);
+  assert.strictEqual(dispatches(w.id).length, 2, 'an open flaw is never handed to him');
+  await W.stop(String(w.id)); await sleep(60);
 
   // ── integration / conflict-fix jobs have their own rounds ──
   told.length = 0;

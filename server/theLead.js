@@ -118,13 +118,14 @@ async function sync() {
       if (i.status === 'built' && ((j && j.shipped) || merged[i.n] === true)) Object.assign(i, { status: 'live', closedAt: now, note: '' });
       else if (i.status === 'working' && !j && now - (i.startedAt || i.addedAt) > 5 * 60e3) Object.assign(i, { status: 'stuck', note: 'its job is gone from the job list, so I can\'t say how it ended; it has to be looked at or started again' });
       else if (i.status === 'working' && j && j.status === 'held') Object.assign(i, { status: 'hold', left: j.left || i.left });
-      else if (i.status === 'working' && j && j.endedAt) settle(i, j, now); // it ended while nobody was listening (a restart)
+      else if (i.status === 'working' && j && j.endedAt && !j.grading && j.status !== 'unfinished') settle(i, j, now); // it ended while nobody was listening (a restart)
     }
     return st;
   });
 }
 function settle(i, w, now) {
-  const says = short((w.plain && w.plain.needs) || w.result, 240);
+  const U = require('./unfinished'), l = w.partial ? U.lists(w) : null;
+  const says = l ? short(`NOT ready. ${l.fix.length ? `Still broken: ${l.fix.join('; ')}` : l.him.length ? `Only you can give: ${l.him.join('; ')}` : U.noPushTalk(w.result)}`, 240) : short((w.plain && w.plain.needs) || w.result, 240);
   if (w.status === 'done') {
     const code = w.kind === 'code' && w.pushed && /pushed/.test(w.pushed);
     Object.assign(i, code && !w.shipped ? { status: 'built', branch: w.branch, note: w.checkNote || '' } : { status: code ? 'live' : 'finished', closedAt: now, note: '' }, { endedAt: now });

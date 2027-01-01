@@ -72,6 +72,7 @@ const SWITCHES = {
   ara_grade: ['A.R.A. grading the team\'s work and sending back anything under an A', 'grading grades ara grade graded work do it over'],
   job_lessons: ['J.A.R.V.I.S. learning from his mistakes (every job gets them)', 'job lessons lessons learned learning from mistakes'],
   worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
+  redo_his_orders: ['redoing his own orders until they are right, even during a pause', 'redo redos redo my orders'],
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
@@ -103,6 +104,15 @@ async function isOn(key) {
   if (TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) return false;
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
+  // Work HE ordered going back until it is right (a job under an A+, or one that says itself it isn't finished). Until he says anything about
+  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold. Turning auto rerun off stops it.
+  if (key === 'redo_his_orders') {
+    try {
+      const own = String(await d().getSetting('switch_redo_his_orders', ''));
+      if (own === 'off' || String(await d().getSetting('switch_worker_auto_rerun', 'on')) === 'off') return false;
+      return own === 'on' || await isOn('auto_builds');
+    } catch { return true; }
+  }
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
   if (MARKET_KEYS[key]) return !(await require('./talonSwitch').marketHalted(MARKET_KEYS[key]));
   try {
@@ -115,13 +125,14 @@ async function isOn(key) {
 function match(phrase) {
   const p = String(phrase || '').toLowerCase().replace(/[^\w\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return [];
-  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
+  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !NOT_BY_ALL.includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
   // "Everything from Talon", "all of Talon's stuff": his main switch, which quiets all he sends as well.
   if (/\btalon\b/.test(p.replace(/\./g, '')) && !words.map((w) => w.replace(/\./g, '').replace(/'s$/, '')).some((w) => !/^(talon|everything|all|anything|whole|from|stuff|things?|sends?|related|and|that|he)$/.test(w))) return ['trading'];
   let best = []; let bestScore = 0;
   for (const [k, [name, alias]] of Object.entries(SWITCHES)) {
+    if (k === 'redo_his_orders' && !/\bredo/.test(p)) continue; // only by its own word: "orders" and "his" name other switches
     const hay = `${k.replace(/_/g, ' ')} ${name} ${alias}`.toLowerCase().replace(/\./g, '');
     const score = words.filter((w) => hay.includes(w.replace(/\./g, ''))).length / Math.max(words.length, 1);
     if (score > bestScore) { best = [k]; bestScore = score; } else if (score === bestScore && score > 0) best.push(k);
@@ -168,7 +179,7 @@ async function scopeOf(asked) {
   const v = await J.choose('switch scope', SCOPE_SYSTEM(), `His message:\n"""${t.slice(0, 1500)}"""\n\nOne word.`, ['WORK', 'EVERYTHING', 'EXCEPT', 'PART']);
   return v || (FLAT_ALL.test(t) ? 'EVERYTHING' : 'PART'); // model out: only a flat "turn everything off" is everything
 }
-const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live'];
+const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live', 'redo_his_orders'];
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 
 async function set(keys, on, { by = '' } = {}) {

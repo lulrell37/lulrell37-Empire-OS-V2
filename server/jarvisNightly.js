@@ -35,21 +35,22 @@ async function reportText() {
   const { workers, jobs, prs, merged, now } = await gather();
   const today = etDay(now);
   const endedToday = (t) => t && etDay(t) === today;
-  const finished = workers.filter((w) => endedToday(w.endedAt) && (w.status === 'done' || w.partial)).sort((a, b) => a.endedAt - b.endedAt);
-  const notFinished = workers.filter((w) => endedToday(w.endedAt) && !(w.status === 'done' || w.partial) && ['failed', 'needs_you'].includes(w.status));
+  const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial).sort((a, b) => a.endedAt - b.endedAt);
+  const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped);
   const jobsDone = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'done');
   const jobsFailed = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'failed');
   const name = (p) => require('./jobProgress').personaName(p);
 
   // Waiting to ship: a finished code job with work pushed whose branch isn't in main (GitHub says so; unknown is said as unknown).
-  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.shipped && /pushed/.test(w.pushed || ''));
+  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.partial && w.status !== 'unfinished' && !w.shipped && /pushed/.test(w.pushed || ''));
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
   const waiting = candidates.filter((w, i) => states[i] === false);
   const unknown = candidates.filter((w, i) => states[i] === null);
   const branchesWaiting = new Set(waiting.map((w) => w.branch));
   const openPrs = (prs || []).filter((p) => !branchesWaiting.has(p.branch));
 
-  const running = workers.filter((w) => w.status === 'running').sort((a, b) => (a.slot || 9) - (b.slot || 9));
+  const running = workers.filter((w) => ['running', 'unfinished'].includes(w.status)) // one being checked because it isn't finished is still being worked on
+   .sort((a, b) => (a.slot || 9) - (b.slot || 9));
   const inLine = workers.filter((w) => w.status === 'queued');
   const jobsRunning = jobs.filter((j) => j.status === 'running');
 
@@ -63,10 +64,10 @@ async function reportText() {
   const parts = [];
   const date = new Date(now).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'short', day: 'numeric' });
   parts.push(`🌙 Tonight's report, ${date}`);
-  const fin = [...finished.map((w) => `${cut(w.title)}${w.partial ? ' (partly done)' : ''}${whose(w)}`), ...jobsDone.map((j) => `${name(j.persona)}: ${cut(j.title)}`)];
+  const fin = [...finished.map((w) => `${cut(w.title)}${whose(w)}`), ...jobsDone.map((j) => `${name(j.persona)}: ${cut(j.title)}`)];
   parts.push(fin.length ? `✅ Finished today (${fin.length}):\n${listOf(fin, (x) => x)}` : '✅ Finished today: nothing.');
   const bad = [
-    ...notFinished.map((w) => pick('retry', `${cut(w.title)} (${w.status === 'needs_you' ? 'needs you' : "didn't finish"})${whose(w)}`, { id: w.id, owner: w.owner === 'ara' ? 'ara' : 'jarvis', title: w.title })),
+    ...notFinished.map((w) => pick('retry', `${cut(w.title)} (${w.partial ? 'NOT ready, not finished' : w.status === 'needs_you' ? 'needs you' : "didn't finish"})${whose(w)}`, { id: w.id, owner: w.owner === 'ara' ? 'ara' : 'jarvis', title: w.title })),
     ...jobsFailed.map((j) => `${name(j.persona)}: ${cut(j.title)} (didn't finish)`),
   ];
   if (bad.length) parts.push(`❌ Didn't finish today (${bad.length}):\n${lines(bad)}`);

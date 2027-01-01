@@ -188,7 +188,7 @@ const finish = (w, status, result, pushed = '') => { Object.assign(w, { status, 
   assert.strictEqual(V(''), '');
   assert.strictEqual(V(undefined), '');
   assert.strictEqual(W.codeStatus({ status: 'done', result: '**Worker #1 — done**\nFAILED\nx' }).status, 'failed');
-  assert.strictEqual(W.codeStatus({ status: 'done', result: '**Worker #1 — done**\nPARTLY DONE\nx' }).status, 'needs_you');
+  assert.strictEqual(W.codeStatus({ status: 'done', result: '**Worker #1 — done**\nPARTLY DONE\nx' }).status, 'unfinished');
   assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE\nx' }).status, 'done');
   assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE\nFAILED tests were pre-existing' }).status, 'done');
   assert.ok(!/worker/i.test(W._passBody('DONE only things I did')), 'wording stays first person');

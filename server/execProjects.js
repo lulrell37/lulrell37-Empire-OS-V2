@@ -129,7 +129,7 @@ async function runStep(pid) {
       else { const w = await D().build(`${p.name}: ${st.what.slice(0, 50)}`, `${st.what}\n\nFinished means: ${st.done || 'it works, tested'}.\nThis is for the project "${p.name}": ${p.goal}`); await patchStep(pid, i, { job: String(w.id) }); return true; }
     } else {
       const w = await D().job(job);
-      if (w && ['running', 'queued'].includes(w.status)) return false;
+      if (w && (['running', 'queued', 'unfinished'].includes(w.status) || w.grading)) return false; // still working, or still being checked
       back = !w ? '(The build job is gone from the list; it did not finish.)' : w.status === 'done' ? `Built and tested, NOT live until Mr. Burrus says push.\n${String(w.result || '').slice(0, 3000)}` : `The build did not finish (${w.status}): ${String(w.result || w.reason || '').slice(0, 1500)}`;
     }
   } else if (st) {
