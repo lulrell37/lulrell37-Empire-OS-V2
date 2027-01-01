@@ -248,8 +248,8 @@ async function notYet(w) {
   const a = w.ahead, last = (l) => (l && l.length ? l[l.length - 1] : '');
   if (D().now() - a.at > MAX_AGE_MS) return 'you said that more than a week ago';
   if (w.checkNote === 'not checked') return 'the finished work could not be checked';
-  if (last(w.checks) && last(w.checks) !== 'A+') return `the check on it still says ${last(w.checks)}, not A+`;
-  if (last(w.grades) && last(w.grades) !== 'A+') return `A.R.A. still gives it ${last(w.grades)}, not A+`;
+  if (last(w.checks) && last(w.checks) !== 'A+') return `the last check on it said ${last(w.checks)}, not A+`;
+  if (last(w.grades) && last(w.grades) !== 'A+') return `the last grade A.R.A. gave it was ${last(w.grades)}, not A+`;
   const s = await stands(w);
   return s === 'kept' ? '' : s === 'taken' ? TAKEN : "it couldn't be checked whether you changed your mind since";
 }

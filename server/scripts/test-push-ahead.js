@@ -242,9 +242,10 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await held({ status: 'needs_you', partial: true, result: 'PARTLY DONE\nHalf.' }, /It isn't done, so it was NOT pushed/); assert.strictEqual(W._list()[10].ahead.state, 'waiting');
   await held({ status: 'failed', result: 'FAILED\nNo.' }, /It isn't done, so it was NOT pushed/);
   await held({ result: 'CONTINUE\nHalf is left.' }, /its own report says there is work left/);
-  await held({ checks: ['A+', 'B'] }, /the check on it still says B, not A\+/);
-  await held({ grades: ['C'] }, /A\.R\.A\. still gives it C/);
+  await held({ checks: ['A+', 'B'] }, /the last check on it said B, not A\+/);
+  await held({ grades: ['C'] }, /the last grade A\.R\.A\. gave it was C, not A\+/);
   await held({ checkNote: 'not checked' }, /could not be checked/);
+  await held({ pushed: 'push of `worker/10-x` FAILED after 5 tries; saved as the run\'s artifact' }, /could not be saved to GitHub/);
   await held({ pushed: 'no commits' }, /There is nothing to push/);
   await held({ at: NOW - 8 * 24 * 3600e3 }, /more than a week ago/);
   // another job's work on the branch: an older job's newest commit, a merge of its branch, or commits from before this job began (that job left the list long ago)
@@ -329,7 +330,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   assert.match(await R.runInjections('[WORKER_SHIP: 12]', 'jarvis', { asked: 'Push it.', sink: sink() }), /INTEGRATION CHECK running/);
   await setup([job('10', 'Job A'), job('12', 'Finished one', { status: 'done', endedAt: NOW - 3600e3, reportedAt: NOW, pushed: 'pushed' })], { answers: { [PA.SYSTEM]: () => '{"which":"general","when_done":[],"now":true,"take_back":[]}' } }); J._setAsk(async () => 'YES');
   t = await R.runInjections('[WORKER_SHIP: all]', 'jarvis', { asked: "Everything that's finished, push it", sink: sink() }); assert.match(t, /INTEGRATION CHECK running/); assert.doesNotMatch(t, /NOTHING SAVED|nothing pushed/); assert.strictEqual(await PA.turn("Push everything that's ready to go", 'jarvis'), null);
-  await held({ checks: ['B'] }, /still says B/);
+  await held({ checks: ['B'] }, /said B/);
   // ...and it still takes his word afterwards
   model[PA.SYSTEM] = () => '{"which":"named","when_done":["10"],"now":true,"take_back":[]}'; J._setAsk(async () => 'YES');
   assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: 'push it', sink: sink() }), /INTEGRATION CHECK running/);
