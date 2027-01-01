@@ -2490,7 +2490,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
   let judged = null; // the last verdict on the reply (server/replyCheck.js); null = not judged
   const RC = require('./replyCheck');
   const recordNow = async (done = null) => RC.record({
-    tags: liveTags(), results: [courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
+    tags: liveTags(), results: [early && `DONE BY THE CODE before this reply, from his own words (true, even though no tag ran):\n${early}`, courseFacts && `THE COURSE, live from the server (she has read this; section names in it are the record):\n${courseFacts}`, ...looked].filter(Boolean).join('\n\n'), notes: done ? done.notes : sink.notes, warnings: done ? done.warnings : sink.warnings,
     relayed: [...(sink.relayed || [])].map((x) => (ROSTER[x] || {}).name || x), media: sink.media.length + mediaFromTags(findTags(replies.join('\n'))).length,
     confirms: done ? [...done.confirms, ...(done.asking || []).map((l) => `${l} (she held it herself to ask him first. It was never sent, so nothing failed and no service refused it)`)] : sink.confirms, engineLooks, after: !!done,
     running: [await require('./workers').jobRecord().catch(() => ''), await require('./stopWork').items(persona, T && T.id).then((l) => l.map((i) => `${i.board}: "${i.title}" running ${i.mins} min`).join('\n')).catch(() => '')].filter(Boolean).join('\n'),

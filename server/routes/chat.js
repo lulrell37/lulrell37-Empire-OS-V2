@@ -63,6 +63,12 @@ async function add(persona, role, content) {
   return { ok: true, id: Number(ins.rows[0] && ins.rows[0].id), dup: false };
 }
 
+// Typed in the app: "push it when it's done" and what he keeps pushing on count here too. Its own prompt never sees them, so the server acts and tells him.
+function heard(persona, text) {
+  require('../pushAhead').typed(text, persona).catch((e) => console.error(`push ahead failed: from the app: ${e.message}`));
+  require('../pressing').turn(text, persona).catch((e) => console.error(`pressing failed: from the app: ${e.message}`));
+}
+
 // The phone's old history (step 3, owner 2026-11-27: "start on step 3"). Each message
 // keeps its own time. One already in the thread (same side and text within 2 min of
 // it, e.g. pushed live today) is skipped, so re-sending a batch is safe. Past days
@@ -117,6 +123,7 @@ router.post('/:persona', async (req, res) => {
   try {
     const out = await add(p, (req.body || {}).role, (req.body || {}).content);
     res.status(out.ok ? 200 : 400).json(out);
+    if (out.ok && !out.dup && (req.body || {}).role === 'user' && ['jarvis', 'ara'].includes(p)) heard(p, String(req.body.content || ''));
   } catch (e) { console.error('chat failed: save:', e.message); res.status(500).json({ error: e.message }); }
 });
 

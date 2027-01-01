@@ -91,8 +91,20 @@ function answer(r, jobs, saved, back) {
   return text.join(' ');
 }
 // A question, but not "When that one finishes, push it": ownerWords reads any sentence that opens with "when" as a question, so the push tag on those very
-// words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his ruling), so the model reads it.
-const asks = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !/^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i.test(t));
+// words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his
+// ruling), so the model reads it. Sentence by sentence: "How's the map coming? When it finishes, push it." holds an order.
+const WHEN = /^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i;
+const asksOne = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !WHEN.test(t));
+const asks = (t) => require('./ownerWords').onlyQuestion(t) && t.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => /[a-z0-9]/i.test(x)).every(asksOne);
+// The same in words for him, where no prompt can carry it (typed in the app, routes/chat.js).
+const forHim = (r, saved, back) => [saved.length && `Got it: ${named(saved)} ${saved.length > 1 ? 'go' : 'goes'} live by itself once it is finished and checked. You don't have to say push again for that.`, back.length && `OK, ${named(back)} won't go live by itself. It waits for you to say push.`,
+  !saved.length && ['unclear', 'general'].includes(r.which) && "You want something pushed when it's done, but I can't tell which job you mean, so nothing is saved. Say it once more with the job's name."].filter(Boolean).join('\n');
+// He typed it in the app (or said it on a live call): that reply is written on the phone, so the server reads his words here and answers him itself.
+async function typed(text, persona) {
+  const out = await turn(text, persona, { again: true });
+  const say = out && (out.him || (out.failed && "I couldn't read whether you want a job pushed when it's done, so nothing is saved. Say it once more.") || (out.text === LONG && "If you want a job pushed by itself when it's done, say that once more in a short message with its name. In a message that long it isn't saved."));
+  if (say) await D().W.tellOwner(say, persona);
+}
 const LATER = /\b(?:when|whenever|once|as soon as|as (?:it|they|each|every\w*)|after|until|till|the (?:moment|minute|second)|by itself|from now on|finish\w*|done|ready|through|later|whatever|everything)\b/i;
 let newest = '';
 const seen = new Map(); // his words -> { at, out }: the push tag in the same turn gets the same answer, no second call
@@ -124,7 +136,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
     if (!saved.length && !back.length && !(!r.now && ['new', 'unclear', 'general'].includes(r.which) && LATER.test(text))) return remember(text, null);
-    const out = { only: !r.now, text: answer(r, jobs, saved, back), saved };
+    const out = { only: !r.now, text: answer(r, jobs, saved, back), saved, him: forHim(r, saved, back) };
     out.note = `[PUSH WHEN IT'S DONE — the code read this in his message and already acted on it, no tag needed: ${out.text}]`;
     if (save) for (const w of saved) if (w.status === 'done') W.settleAhead(w.id).catch((e) => console.error(`push ahead failed: "${w.title}": ${e.message}`)); // it finished just before he said it
     return remember(text, out);
@@ -227,4 +239,4 @@ function line(w, aloud = false) {
 // After a job's name wherever a persona reads the job list.
 const tagText = (w) => { const a = w.ahead; return !a || w.shipped || w.status === 'stopped' || a.recall ? '' : a.state === 'waiting' && (w.partial || ['needs_you', 'failed'].includes(w.status)) ? ` — he said to push this one when it is done (${quote(a)}), but it is NOT done: it goes out only if it is picked back up and finished` : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
 
-module.exports = { lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };
+module.exports = { typed, lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };

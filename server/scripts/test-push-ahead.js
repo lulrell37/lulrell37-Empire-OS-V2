@@ -146,7 +146,15 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   for (const q of ['When will it be pushed', "When's it getting pushed", 'When is that one going live', 'When it is done does it get pushed?']) assert.strictEqual(await PA.turn(q, 'jarvis'), null, q);
   assert.strictEqual(asked.length, 0); assert.ok(!W._list()[10].ahead);
   for (const q of ['When that one finishes, push it', "Jarvis, when it's done push it", 'when it finishes ship it']) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: q, sink: sink() }), /SAVED on "Job A"/, q); } // opens with "when": an order, not a question
+  for (const q of ["How's the map fix coming? When it finishes, push it.", "Is the map fix still running? When it's done push it."]) { await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.match((await PA.turn(q, 'jarvis')).note, /SAVED/, q); assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: q, sink: sink() }), /SAVED/); }
   ok('questions');
+
+  // ── typed in the app: the reply is written on the phone, so the server reads it when the message is saved, and answers him itself
+  const chat = require('../routes/chat'), route = chat.stack.find((l) => l.route && l.route.path === '/:persona' && l.route.methods.post).route.stack[0].handle; chat._test.setDb({ query: async (s) => ({ rows: /INSERT/.test(s) ? [{ id: 1 }] : [] }) });
+  const post = async (persona, role, content) => { await route({ params: { persona }, body: { role, content } }, { status() { return this; }, json() {} }); await still(); };
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await post('jarvis', 'user', "Push it when it's done"); assert.strictEqual(W._list()[10].ahead.state, 'waiting'); assert.match(all(), /Got it: "Job A" goes live by itself once it is finished and checked/);
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await post('jarvis', 'assistant', "I'll push it when it's done"); await post('selene', 'user', "push it when it's done"); await post('jarvis', 'user', 'Good morning'); assert.ok(!W._list()[10].ahead); assert.strictEqual(told.length + asked.length, 0);
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: () => '{"which":"unclear","when_done":[],"now":false,"take_back":[]}' } }); await post('ara', 'user', "Push it when it's done"); assert.match(all(), /can't tell which job you mean/); ok('typed in the app');
 
   // ── which job? Not clear, all of them, a made-up id: nothing is saved, they ask him by name.
   for (const [a, re] of [['{"which":"unclear","when_done":[],"now":false,"take_back":[]}', /isn't clear which one.*"Job A", "Job C"/], ['{"which":"general","when_done":["10","11"],"now":false,"take_back":[]}', /only counts for a job he points at/], ['{"which":"named","when_done":["999"],"now":false,"take_back":[]}', /isn't clear which one/]]) {
@@ -389,10 +397,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // ── only ever pushing: nothing else in the server reads it.
   const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..');
   const files = ['', 'routes'].flatMap((x) => fs.readdirSync(path.join(dir, x)).filter((y) => /\.js$/.test(y)).map((y) => path.join(x, y)));
-  assert.deepStrictEqual(files.filter((y) => /\.ahead\b|pushAhead'/.test(fs.readFileSync(path.join(dir, y), 'utf8'))).sort(), ['jarvisEngine.js', 'jarvisNightly.js', 'personaRuntime.js', 'pushAhead.js', path.join('routes', 'shared.js'), 'theLead.js', 'workers.js'].sort(), 'a new place that uses his early word has to be looked at');
+  assert.deepStrictEqual(files.filter((y) => /\.ahead\b|pushAhead'/.test(fs.readFileSync(path.join(dir, y), 'utf8'))).sort(), ['jarvisEngine.js', 'jarvisNightly.js', 'personaRuntime.js', 'pushAhead.js', path.join('routes', 'chat.js'), path.join('routes', 'shared.js'), 'theLead.js', 'workers.js'].sort(), 'a new place that uses his early word has to be looked at');
   const src = fs.readFileSync(path.join(dir, 'personaRuntime.js'), 'utf8'); assert.strictEqual((src.match(/pushAhead'\)\.fromTag/g) || []).length, 3, 'only the two ship tags and the question rule in front of them');
   // off switch
   process.env.PUSH_AHEAD = 'off'; await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.strictEqual(await PA.turn("push it when it's done", 'jarvis'), null); delete process.env.PUSH_AHEAD;
+  assert.match(src, /results: \[early && `DONE BY THE CODE/, 'the truth check sees it, so a true "it goes out by itself" is never rewritten');
   ok('only pushing');
   // a job with a report of its own, and his word a minute after it
   await setup([job('12', 'Review', { purpose: 'review' })], { answers: { [PA.SYSTEM]: named('12') } }); { const d0 = W._list()[12]; d0.status = 'done'; d0.pushed = 'pushed'; d0.endedAt = Date.now(); d0.result = 'DONE\nok'; await W.aheadAfter(d0); }
