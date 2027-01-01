@@ -36,11 +36,11 @@ export function plainWhy(e){
 }
 
 export function createEyes({shoot,see,show,onState=()=>{}}){
-  let run=0,timer=null,looking=false,again=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind=false,oldTimer=null;
+  let run=0,timer=null,looking=false,again=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind='',oldTimer=null,why='';
   const say=(st,why='')=>{const k=st+why;if(k!==state){state=k;onState(st,why);}};
   const next=ms=>{clearTimeout(timer);const my=run;timer=setTimeout(()=>tick(my),Math.max(0,ms));};
-  const goBlind=why=>{need=true;if(!blind){blind=true;show(EYES_BLIND(why));}say('blind',why);};
-  const good=()=>{clearTimeout(oldTimer);const my=run;oldTimer=setTimeout(()=>{if(my===run&&run)goBlind('the connection is too slow right now');},OLD_MS);};
+  const goBlind=w=>{need=true;if(blind!==w){blind=w;show(EYES_BLIND(w));}say('blind',w);}; // told again only when the reason changes
+  const good=()=>{clearTimeout(oldTimer);const my=run;oldTimer=setTimeout(()=>{if(my===run&&run)goBlind(why||'the connection is too slow right now');},OLD_MS);};
   async function tick(my){
     if(my!==run||!my||looking)return;
     looking=true;again=false;last=Date.now();const v=view;
@@ -50,15 +50,15 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
       if(image){ // null: the app is in the background, or the camera is turning round
         const r=await see({image,fresh:need});
         if(my!==run)return;
-        fails=0;good();
+        fails=0;why='';good();
         if(v!==view)return; // he turned to the other camera while this one was out
-        if(r&&r.scene){need=false;blind=false;show(SCENE(r.scene));}
+        if(r&&r.scene){need=false;blind='';show(SCENE(r.scene));}
         if(!need)say('seeing');
       }else if(!need){clearTimeout(oldTimer);goBlind('he has gone to another app, so the camera is asleep');}
     }catch(e){
       if(my!==run)return;
-      fails++;
-      if(fails>=BLIND_AFTER)goBlind(plainWhy(e));
+      fails++;why=plainWhy(e);
+      if(fails>=BLIND_AFTER||blind)goBlind(why);
     }finally{
       looking=false;
       if(my===run){
@@ -68,12 +68,12 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
     }
   }
   return{
-    start(){if(run)return;run=Date.now()+Math.random();fails=0;need=true;talkAt=Date.now();state='';blind=false;say('starting');show(EYES_ON);good();next(0);},
+    start(){if(run)return;run=Date.now()+Math.random();fails=0;need=true;talkAt=Date.now();state='';blind='';why='';say('starting');show(EYES_ON);good();next(0);},
     stop(){if(!run)return;run=0;clearTimeout(timer);clearTimeout(oldTimer);show(EYES_OFF);},
     // he started talking: the newest view is what he is talking about
     heard(){talkAt=Date.now();if(!run||fails)return;if(looking)again=true;else next(KICK_MS-(Date.now()-last));},
     // the other camera: what was in view isn't any more
-    flipped(){if(!run)return;view++;need=true;blind=false;say('starting');show(EYES_ON);if(looking)again=true;else next(0);},
+    flipped(){if(!run)return;view++;need=true;blind='';say('starting');show(EYES_ON);if(looking)again=true;else next(0);},
     async look(question){
       const my=run;if(!my)return CAMERA_OFF_ANSWER;
       talkAt=Date.now();
@@ -85,7 +85,7 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
             if(my!==run)return CAMERA_OFF_ANSWER;
             if(v!==view&&n<2)continue; // he turned to the other camera meanwhile
             if(!r||!r.answer)throw new Error('nothing came back');
-            return `WHAT YOU SEE (live, just now): ${r.answer}`;
+            return `WHAT YOU SEE (live, just now): ${r.answer}\n(Just say what it is. Not "still", "same" or "back to": he only knows what you have said out loud.)`;
           }
         })(),LOOK_MS,'the look took too long');
       }catch(e){return `You couldn't get a clear look (${plainWhy(e)}). Tell him so in a few words; don't guess what it is.`;}
