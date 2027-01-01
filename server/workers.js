@@ -1652,6 +1652,7 @@ async function statusText(owner = '') {
     else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
+  for (const w of all) if (w.shipped && require('./gameShip').worksOnGame(w) && !require('./gameShip').isGame(w)) tags[w.id] = ' — its half in this project is shipped (in main); its game half is saved in the private game project and goes live by publishing the game';
   for (const w of all) if (require('./gameShip').isGame(w) && (w.status === 'done' || w.partial) && !tags[w.id]) tags[w.id] = ' — game work: saved in the private game project, never shipped with [WORKER_SHIP]; whether it is live yet is in its report and the newest game publish, not here';
   const wt = require('./workerTools');
   await Promise.all(all.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => {
@@ -2221,7 +2222,7 @@ async function listToJobs(ref) {
 }
 // Finished game jobs a ship names, by number or title; "all" names them only when nothing else is there to ship.
 function gameNamed(ref, missing, owner = '') {
-  const G = require('./gameShip'), done = Object.values(list).filter((w) => G.isGame(w) && !['rebase', 'integration'].includes(w.purpose) && (owner !== 'ara' || isAra(w)) && (w.status === 'done' || w.partial)).sort((a, b) => a.createdAt - b.createdAt);
+  const G = require('./gameShip'), done = Object.values(list).filter((w) => (G.isGame(w) || G.worksOnGame(w) && w.shipped /* its half here is in main; the game half still goes live by publishing */) && !['rebase', 'integration'].includes(w.purpose) && (owner !== 'ara' || isAra(w)) && (w.status === 'done' || w.partial)).sort((a, b) => a.createdAt - b.createdAt);
   const all = /^\s*(all)?\s*$/i.test(String(ref || ''));
   if (all) return resolveShip('all', owner).pick.length ? [] : done.slice(-12).map((w) => ({ w, by: 'all' }));
   const out = [];

@@ -67,6 +67,11 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
   setup(); o = await ship('582, 999'); ok(/NOTHING merged/.test(o) && !merged.length, 'an unknown number stops the push with a job of both halves in it too', o);
   setup(); o = await ship('548, 582'); ok(merged.join() === 'worker/582-x' && /#548/.test(o) && /#582[^.]*worked on the game too/.test(o), 'both kinds together: each is said', o);
+  // its half here went out: the game half is still not live, and "push it" says so instead of "nothing to ship" (which had nine finished pieces built again)
+  setup(); { const all = JSON.parse(settings.workers); all['582'].shipped = 5; settings.workers = JSON.stringify(all); }
+  o = await ship('582'); ok(/GAME WORK, NOT LOST/.test(o) && /#582/.test(o) && !/nothing to ship: no finished/.test(o) && !merged.length, 'a job of both halves whose half here is already in: its game half is still named', o);
+  setup(['582', '551']); { const all = JSON.parse(settings.workers); all['582'].shipped = 5; settings.workers = JSON.stringify(all); } o = await ship('all'); ok(merged.join() === 'worker/551-x', '"all" still ships only what is left here', o);
+  setup(['582']); { const all = JSON.parse(settings.workers); all['582'].shipped = 5; settings.workers = JSON.stringify(all); } o = await W.statusText(); ok(/its half in this project is shipped[^\n]*game half is saved in the private game project/.test(o), 'and the job list says both', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
   console.log(`${n} passed`);
