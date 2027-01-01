@@ -949,7 +949,7 @@ function report(w) {
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
     if (!sent) return realReport(w);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
-    update(w, { grading: false });
+    if (w.grading) update(w, { grading: false });
     handOver(w);
     lead_().landed(w);
   });
