@@ -24,9 +24,9 @@ const isGame = (w) => { const t = `${w.title || ''}\n${w.said || ''}\n${ownAsk(w
   return handed(w).length > 0 || UPDATE.test(String(w.result || '')) || /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(t)
     || /\bempire-game\b|\bprivate (?:game )?project\b|\bgame['’]s (?:private )?(?:code|part)\b/i.test(t)
     || (!/pushed/.test(w.pushed || '') && /\bempire city\b|\bthe (?:live )?game\b/i.test(t)); }; // nothing changed here and it talks about the game
-// It put an update live or back: its work is that, and nothing new on its branch is right.
-const PUT_LIVE = (w) => { const r = String(w.result || ''); // only the real command in its order, or the line that command prints once it is live; never beside an update it made itself
-  return !/\bSTAGED\b|\bstaged version\b|THIS BRANCH CHANGES|WAITING FOR HIS YES/.test(r) && (/\b(?:publish|back)\b[^\n]{0,80}--his-yes/i.test(ownAsk(w)) || /\bLIVE: version \d{14}\. Tell him\b/.test(r)); };
+// It put an update live or back: its work is that, and nothing new on its branch is right. Only the exact line the game's own tool prints once it is
+// live counts (jarvis-game.mjs live()), and never beside anything it staged itself. Any other wording = it hands over its one line (JOB_FILES_HOW).
+const PUT_LIVE = (w) => { const r = String(w.result || ''); return /\bLIVE: version \d{14}\. Tell him\b/.test(r) && !/\bstaged\b|this branch changes|waiting for his yes/i.test(r); };
 // The files the graders open: the newest ones, and never a code-changes file (that is read on its own, and an older one shows older code).
 const seenFiles = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => !HAND.test(x.name)).slice(-4);
 // When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
@@ -139,7 +139,7 @@ async function look(w) {
       out.push(`CODE${where}, handed over by the job itself as ${f.name}:`);
       const lines = (x, c) => (x.match(new RegExp(`^\\${c}(?!\\${c}\\${c})`, 'gm')) || []).length;
       if (!/^diff --git /.test(parts[0])) out.push(cut(t, DIFF_CHARS)); // every file is shown, or named as not shown
-      else show({ files: parts.map((x) => ({ filename: (/^diff --git .*? b\/(.+)$/m.exec(x) || [0, 'a file'])[1], status: 'changed', additions: lines(x, '+'), deletions: lines(x, '-'), patch: x })) }, where, Math.max(FILE_CHARS, Math.floor(DIFF_CHARS / parts.length) - 200)); // one big file: the whole room is its
+      else show({ files: parts.map((x) => ({ filename: (/^diff --git .*? b\/(.+)$/m.exec(x) || [0, 'a file'])[1], status: 'changed', additions: lines(x, '+'), deletions: lines(x, '-'), patch: x })) }, where, t.length <= DIFF_CHARS ? DIFF_CHARS : Math.max(FILE_CHARS, Math.floor(DIFF_CHARS / parts.length))); // it fits = all of it is shown
     } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; } return; }
     if (PUT_LIVE(w)) { out.push(`CODE${where}: this job put an update live or back; it has no new code of its own.`); return; }
     if (inside && !UPDATE.test(String(w.result || ''))) { out.push(`CODE${where}: this job has nothing new on a branch there, so it changed none of the game's code.`); return; }
