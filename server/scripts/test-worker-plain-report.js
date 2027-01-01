@@ -76,7 +76,7 @@ NEEDS YOUR OK
   // cut off with no verdict: still says not ready to ship
   W._report({ ...w, id: '9', status: 'needs_you', partial: true, noVerdict: true, result: LONG.slice(5) }); await new Promise((r) => setTimeout(r, 50));
   t = told.pop();
-  assert.match(t, /^✋ It stopped part-way without a final report on — /); assert.match(t, /not ready to ship/); assert.ok(!/Say "push"/.test(t));
+  assert.match(t, /^✋ NOT ready — [\s\S]*It stopped part-way, without a final report\./); assert.match(t, /not ready to ship/); assert.ok(!/Say "push"/.test(t));
 
   // no model answer -> the report's own sections; no link -> the full report goes to Drive and is linked
   W._setDeps({ ...base, summarize: async () => { throw new Error('down'); } });

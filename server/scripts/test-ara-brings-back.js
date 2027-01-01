@@ -13,7 +13,8 @@ Module._load = function (req, parent, ...rest) {
 const loud = []; process.env.WORKER_TG_BOARD = 'off'; process.env.GITHUB_TOKEN = '';
 const W = require('../workers'), wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 const told = [], voiced = [], kept = [];
-const deps = (x = {}) => ({ keep: async (id, t) => { kept.push({ id, t }); }, tell: async (t, o, opt) => { told.push({ t, o: o || 'jarvis', opt }); }, voice: async (t, o) => { voiced.push(o || 'jarvis'); }, onDone: () => false, saveNote: async () => null,
+const deps = (x = {}) => ({ keep: async (id, t) => { kept.push({ id, t }); }, tell: async (t, o, opt) => { told.push({ t, o: o || 'jarvis', opt }); }, voice: async (t, o) => { voiced.push(o || 'jarvis'); }, onDone: () => false, saveNote: async () => null, gradeJob: async () => null, // no real grading here: it went to the network and raced the 60 ms wait
+ 
   deadLinks: async (t) => (/dead\.example/.test(t) ? [{ url: 'https://dead.example/page', why: '404' }] : []), code: () => new Promise(() => {}), ...x });
 const job = (o) => ({ id: '9', kind: 'code', title: 'Fix the preview', status: 'done', createdAt: Date.now() - 6e4, endedAt: Date.now(), pushed: 'worker/9 pushed', issueUrl: 'https://github.com/x/y/issues/9', result: 'DONE\nThe preview opens now: https://good.example/site', ...o });
 const run = async (w) => { told.length = 0; voiced.length = 0; W._report(w); await wait(); return { ara: told.filter((x) => x.o === 'ara'), jarvis: told.filter((x) => x.o !== 'ara') }; };

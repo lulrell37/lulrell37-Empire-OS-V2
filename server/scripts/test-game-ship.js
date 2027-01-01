@@ -67,6 +67,16 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
   setup(); o = await ship('582, 999'); ok(/NOTHING merged/.test(o) && !merged.length, 'an unknown number stops the push with a job of both halves in it too', o);
   setup(); o = await ship('548, 582'); ok(merged.join() === 'worker/582-x' && /#548/.test(o) && /#582[^.]*worked on the game too/.test(o), 'both kinds together: each is said', o);
+  // together with "a job that says itself it isn't finished" (unfinished.js): "all" is what is finished, in the game too
+  const half = (ids, only) => { setup(only); const all = JSON.parse(settings.workers); for (const k of ids) Object.assign(all[k], { status: 'needs_you', partial: true }); settings.workers = JSON.stringify(all); };
+  half(['563'], ['548', '563']); o = await ship('all'); ok(/GAME WORK, NOT LOST: #548[^#]*code is saved/.test(o) && /LEFT OUT because it is NOT finished: #563 "Skills system"/.test(o), '"all": the finished game job is offered, the unfinished one is left out and named', o);
+  half(['563'], ['551', '563']); o = await ship('all'); ok(merged.join() === 'worker/551-x' && !/GAME WORK/.test(o) && /LEFT OUT because it is NOT finished: #563/.test(o), '"all" beside ordinary work: the same', o);
+  half(['563'], ['563']); o = await ship('all'); ok(/^WORKER_SHIP: nothing to ship/.test(o) && !/his-yes/.test(o) && (o.match(/#563/g) || []).length === 1, '"all" with only an unfinished game job: nothing is offered, and it is named once', o);
+  half(['563'], ['563']); o = await ship('563'); ok(/GAME WORK, NOT LOST/.test(o) && /NOT FINISHED by its own report: #563 "Skills system"\. Tell him that first/.test(o) && !/LEFT OUT/.test(o), 'an unfinished game job by its own number: what it is, and that it is not finished', o);
+  half(['582']); o = await ship('582'); ok(merged.join() === 'worker/582-x' && /NOT FINISHED by its own report: #582/.test(o), 'an unfinished job with both halves, by its own number: ships as he said, and is called unfinished', o);
+  setup(['548', '563']); o = await ship('548, 563'); ok(!/NOT FINISHED/.test(o), 'finished ones are never called unfinished', o);
+  half(['551'], ['551', '583']); o = await ship('all, 12'); ok(merged.includes('worker/551-x') && merged.includes('worker/583-x') && !/LEFT OUT/.test(o), 'an unfinished one he names by its number on his list goes along and is not called left out', o);
+  half(['548']); o = await W.statusText(); ok(/#?548[^\n]*NOT finished, NOT ready to push/.test(o) && !/548[^\n]*say "?push/.test(o), 'the job list: unfinished first, then where the game work is', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
   console.log(`${n} passed`);

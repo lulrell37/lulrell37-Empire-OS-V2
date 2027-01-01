@@ -72,6 +72,7 @@ const SWITCHES = {
   ara_grade: ['A.R.A. grading the team\'s work and sending back anything under an A', 'grading grades ara grade graded work do it over'],
   job_lessons: ['J.A.R.V.I.S. learning from his mistakes (every job gets them)', 'job lessons lessons learned learning from mistakes'],
   worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
+  redo_his_orders: ['redoing his own orders until they are right, even during a pause', 'redo redos redo my orders'],
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
@@ -103,6 +104,15 @@ async function isOn(key) {
   if (TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) return false;
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
+  // Work HE ordered going back until it is right (a job under an A+, or one that says itself it isn't finished). Until he says anything about
+  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold (and a hold he sets after it takes it back: set).
+  if (key === 'redo_his_orders') {
+    try {
+      const own = String(await d().getSetting('switch_redo_his_orders', ''));
+      if (own === 'on' || own === 'off') return own === 'on';
+      return await isOn('worker_auto_rerun');
+    } catch { return true; }
+  }
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
   if (MARKET_KEYS[key]) return !(await require('./talonSwitch').marketHalted(MARKET_KEYS[key]));
   try {
@@ -115,13 +125,14 @@ async function isOn(key) {
 function match(phrase) {
   const p = String(phrase || '').toLowerCase().replace(/[^\w\s.'-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!p) return [];
-  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !['sentinel', 'reminders', 'auto_fix_live'].includes(k));
+  if (/^(all|everything|every ?thing|all of (it|them)|all loops|all desks)$/.test(p)) return Object.keys(SWITCHES).filter((k) => !NOT_BY_ALL.includes(k));
   if (SWITCHES[p.replace(/ /g, '_')]) return [p.replace(/ /g, '_')];
   const words = p.replace(/\b(the|his|her|my|off|on|switch|turn|stop|start|please)\b/g, ' ').split(/\s+/).filter((w) => w.length > 2);
   // "Everything from Talon", "all of Talon's stuff": his main switch, which quiets all he sends as well.
   if (/\btalon\b/.test(p.replace(/\./g, '')) && !words.map((w) => w.replace(/\./g, '').replace(/'s$/, '')).some((w) => !/^(talon|everything|all|anything|whole|from|stuff|things?|sends?|related|and|that|he)$/.test(w))) return ['trading'];
   let best = []; let bestScore = 0;
   for (const [k, [name, alias]] of Object.entries(SWITCHES)) {
+    if (k === 'redo_his_orders' && !/\bredo/.test(p)) continue; // only by its own word: "orders" and "his" name other switches
     const hay = `${k.replace(/_/g, ' ')} ${name} ${alias}`.toLowerCase().replace(/\./g, '');
     const score = words.filter((w) => hay.includes(w.replace(/\./g, ''))).length / Math.max(words.length, 1);
     if (score > bestScore) { best = [k]; bestScore = score; } else if (score === bestScore && score > 0) best.push(k);
@@ -168,7 +179,7 @@ async function scopeOf(asked) {
   const v = await J.choose('switch scope', SCOPE_SYSTEM(), `His message:\n"""${t.slice(0, 1500)}"""\n\nOne word.`, ['WORK', 'EVERYTHING', 'EXCEPT', 'PART']);
   return v || (FLAT_ALL.test(t) ? 'EVERYTHING' : 'PART'); // model out: only a flat "turn everything off" is everything
 }
-const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live'];
+const NOT_BY_ALL = ['sentinel', 'reminders', 'auto_fix_live', 'redo_his_orders'];
 const SYSTEM_TURN = /^\[(SENT ON YOUR OWN|The server restarted)/;
 
 async function set(keys, on, { by = '' } = {}) {
@@ -182,6 +193,8 @@ async function set(keys, on, { by = '' } = {}) {
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
     } else {
       await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+      // His newest word wins: a hold he sets now covers the redoing he switched on before.
+      if (['worker_auto_rerun', 'auto_builds'].includes(k) && !on && String(await Promise.resolve(d().getSetting('switch_redo_his_orders', '')).catch(() => '')) === 'on') await d().setSetting('switch_redo_his_orders', '');
       // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
       await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
     }
@@ -259,6 +272,13 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
     done.push('T.A.L.O.N. trading and every market');
   }
   let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (on && todo.includes('redo_his_orders')) {
+    const back = await require('./workers').redoHeld().catch((e) => { console.error(`workers failed: sending back what the hold kept: ${e.message}`); return null; });
+    out += back === null ? ' But the unfinished jobs already waiting could NOT be sent back: say so.' : back.length ? ` Sent back to be fixed now: ${back.map((t) => `"${t}"`).join(', ')}.` 
+      : ' No unfinished job was waiting to be sent back.';
+    const old = await Promise.resolve().then(() => require('./theLead').lost()).catch(() => []);
+    if (old.length) out += ` Still on his list but too old to go back by themselves: ${old.map((i) => `#${i.n} "${i.title}"`).join(', ')}. Tell him, and pick them up with [WORK_RESUME: number] if he wants them.`;
+  }
   if (todo.includes('trading')) out += ` ${on ? await require('./talonSwitch').stillQuiet() : require('./talonSwitch').ALSO_QUIET}`;
   if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
   if (on && todo.some((k) => TALON_FOLLOWS.has(k)) && await require('./talonSwitch').isHalted().catch(() => false)) out += ' But T.A.L.O.N. himself is switched off, and this only comes while he is on: say so.';
@@ -275,6 +295,7 @@ async function list() {
 }
 
 const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): STOP MEANS ONE THING (his rule, 2026-12-04): a bare "stop" / "stop that" / "stop it" stops only what is running or what just spoke (that job: [STOP_JOBS: his words]; the desk or loop behind the last message; your own current action), never every switch. [SWITCH_OFF: all] and [AWAY: all] only when he means the whole Empire, every desk and the trading too; everything but something = [SWITCH_OFF: all except <what he named>]; several = [SWITCH_OFF: a; b]. WORK RUNNING NOW, or anything on a progress board, is [STOP_JOBS: his words], never a switch. Never say a switch is on or off, or that "everything is back on", without a [SWITCHES] or [SWITCH_ON] receipt in that turn. When Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
+ - "REDO MY ORDERS" (or "keep fixing my jobs until they're right", "send the unfinished ones back") = [SWITCH_ON: redo my orders]: unfinished and failed work he ordered goes back to be fixed until it is right, now and from now on, even while his hold on automatic jobs is on. The hold itself stays. To stop it: [SWITCH_OFF: redo my orders].
  - [SWITCHES] — what's switched off right now, and every switch there is.`;
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;

@@ -118,18 +118,19 @@ async function sync() {
       if (i.status === 'built' && ((j && j.shipped) || merged[i.n] === true)) Object.assign(i, { status: 'live', closedAt: now, note: '' });
       else if (i.status === 'working' && !j && now - (i.startedAt || i.addedAt) > 5 * 60e3) Object.assign(i, { status: 'stuck', note: 'its job is gone from the job list, so I can\'t say how it ended; it has to be looked at or started again' });
       else if (i.status === 'working' && j && j.status === 'held') Object.assign(i, { status: 'hold', left: j.left || i.left });
-      else if (i.status === 'working' && j && j.endedAt) settle(i, j, now); // it ended while nobody was listening (a restart)
+      else if (i.status === 'working' && j && j.endedAt && !j.grading && j.status !== 'unfinished') settle(i, j, now); // it ended while nobody was listening (a restart)
     }
     return st;
   });
 }
 function settle(i, w, now) {
-  const says = short((w.plain && w.plain.needs) || w.result, 240);
+  const U = require('./unfinished'), l = w.partial ? U.lists(w) : null;
+  const says = l ? short(`NOT ready. ${l.fix.length ? `Still broken: ${l.fix.join('; ')}` : l.him.length ? `Only you can give: ${l.him.join('; ')}` : U.noPushTalk(w.result)}`, 240) : short((w.plain && w.plain.needs) || w.result, 240);
   if (w.status === 'done') {
     const code = w.kind === 'code' && w.pushed && /pushed/.test(w.pushed);
     Object.assign(i, code && !w.shipped ? { status: 'built', branch: w.branch, note: w.checkNote || '' } : { status: code ? 'live' : 'finished', closedAt: now, note: '' }, { endedAt: now });
   } else if (w.status === 'stopped') Object.assign(i, { status: 'stuck', note: 'you stopped it', endedAt: now });
-  else if (w.status === 'needs_you') Object.assign(i, { status: 'needs_you', note: says, branch: w.branch || i.branch, endedAt: now });
+  else if (w.status === 'needs_you') Object.assign(i, { status: l && !l.him.length ? 'stuck' : 'needs_you', note: says, branch: w.branch || i.branch, endedAt: now });
   else Object.assign(i, { status: 'stuck', note: `it failed: ${says}`, branch: w.branch || i.branch, endedAt: now });
 }
 
@@ -147,6 +148,21 @@ async function started(w) {
     return { n: i.n, prio: i.pos };
   }).catch((e) => { console.error(`jarvis lead failed: putting #${w.id} on the list: ${e.message}`); return null; });
 }
+// Unfinished jobs going back to be fixed after all ("redo my orders"). Which of them may: one he dropped, one that is finished or live, and
+// one he started again since stay as they are. The rest are being worked on again. A job that isn't on the list may.
+async function again(ws) {
+  if (!enabled()) return ws.map((w) => w.id);
+  return change((st) => ws.filter((w) => {
+    const i = st.items.find((x) => x.jobs.includes(w.id));
+    if (!i) return true;
+    if (i.jobs[i.jobs.length - 1] !== w.id || !['needs_you', 'stuck'].includes(i.status)) return false;
+    Object.assign(i, { status: 'working', startedAt: D().now(), endedAt: null, note: '', left: '', asked: 0, told: 0, steps: '' });
+    join(st, i.n);
+    return true;
+  }).map((w) => w.id));
+}
+// On his list as not through, while the job itself is gone from the job list (they go after a day).
+async function lost() { const jobs = await jobsNow(); return (await read()).items.filter((i) => ['needs_you', 'stuck'].includes(i.status) && i.jobs.length && !jobs[i.jobs[i.jobs.length - 1]] && i.note !== 'you stopped it'); }
 async function landed(w) {
   if (!enabled() || !w || w.purpose || w.owner === 'ara') return;
   await change((st) => { const i = st.items.find((x) => x.jobs.includes(w.id) && x.jobs[x.jobs.length - 1] === w.id); if (i && i.status !== 'dropped') settle(i, w, D().now()); })
@@ -342,4 +358,4 @@ const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, again, lost, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

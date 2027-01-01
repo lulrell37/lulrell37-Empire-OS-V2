@@ -74,7 +74,7 @@ const quietErr = console.error; console.error = () => {};
   // 7. A report that says DONE over a list with NOT DONE is unfinished; a clean one is done.
   const W = require('../workers');
   const rep = (x) => ({ status: 'done', result: `DONE\nFixed it.\n\nASKED AND DONE:\n- logo — DONE (render)\n- shop button — ${x}\n\nPROOF: tests` });
-  assert.strictEqual(W.codeStatus(rep('NOT DONE (no time)')).status, 'needs_you');
+  assert.strictEqual(W.codeStatus(rep('NOT DONE (no time)')).status, 'unfinished');
   assert.strictEqual(W.codeStatus(rep('DONE (clicked it)')).status, 'done');
   assert.strictEqual(W.codeStatus({ status: 'done', result: 'DONE\nNothing left NOT DONE here.' }).status, 'done');
 

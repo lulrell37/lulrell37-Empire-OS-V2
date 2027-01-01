@@ -191,16 +191,17 @@ async function run({ who, ask, asked = '', sink = null, relay, show = true, tail
 // ---- J.A.R.V.I.S.'s jobs she gave him: graded on the report. { line } for his message, { redo } = run it again with this reason.
 const ownAsk = (w) => String(w.task || '').split(/\n+(?=WHAT CAN GO WRONG \(Mr\. Burrus|\[?HIS EXACT ASK COMES FIRST)/)[0];
 async function gradeJob(w, { mayRedo = true } = {}) {
-  if (!w || w.purpose || w.askedBy !== 'ara' || w.status !== 'done' || !await isOn()) return null;
+  const open = !!w && w.status === 'unfinished'; // it says itself it isn't finished: never an A+, and what only he can give is not its fault
+  if (!w || w.purpose || w.askedBy !== 'ara' || !(w.status === 'done' || open) || !await isOn()) return null;
   const files = ((w.uploads && w.uploads.files) || []).map((f) => ({ name: 'file', arg: f.name }));
-  const v = await grade({ who: 'jarvis', asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)`, media: files });
+  const v = await grade({ who: 'jarvis', asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`, media: files });
   if (!v || v.grade === 'NONE') return null;
   const grades = [...(w.grades || []), v.grade];
   // A browse job already acted on real sites; a second run could sign up or post twice.
   const redo = v.grade !== TOP && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();
-  if (redo) await say('jarvis', `"${w.title}": ${backLine(v)}`); else if (v.grade === TOP) await say('jarvis', `"${w.title}": that's an A+${grades.length > 1 ? ' now' : ''}.`);
-  if (!redo) await record({ who: 'jarvis', ask: String(w.title).slice(0, 200), grades, why: v.why, ...(v.fix.length ? { open: v.fix } : {}) });
-  return { grades, grade: v.grade, why: v.why, fix: v.fix, redo: redo ? `A.R.A. graded it ${v.grade}. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
+  if (redo) await say('jarvis', `"${w.title}": ${backLine(v)}`); else if (v.grade === TOP && !open) await say('jarvis', `"${w.title}": that's an A+${grades.length > 1 ? ' now' : ''}.`);
+  if (!redo && !(open && v.grade === TOP)) await record({ who: 'jarvis', ask: String(w.title).slice(0, 200), grades, why: v.why, ...(v.fix.length ? { open: v.fix } : {}) });
+  return { grades, grade: v.grade, why: v.why, fix: v.fix, redo: redo ? `${open ? 'It said itself it was not finished. ' : ''}A.R.A. graded it ${v.grade}. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
     line: `My grade: ${path(grades)}.${v.grade === TOP ? '' : ` Still not right: ${v.fix.join(' ')}`}` };
 }
 
