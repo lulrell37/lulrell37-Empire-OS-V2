@@ -42,11 +42,15 @@ function notDone(text) {
 const HIS = /\b(?:needs?|waiting (?:on|for)|waits? (?:on|for)) (?:you|your|his|him|mr\.? burrus)\b|\bonly (?:you|he|mr\.? burrus) (?:can|has|have|holds?|knows?)\b|NEEDS YOUR OK/i;
 // "Rounds run: 4; round 4 still found: …" (fixVerify.js WHAT CAN GO WRONG). Only that report line itself, never words about the rule, and only
 // when it is about the LAST round: a clean round after it means it was fixed. What is his to give is not an open flaw.
+// It fixed what that round found but never looked again: that is not "still broken", it is a clean round still owed.
+const NO_CLEAN_ROUND = 'Its last round of checks found something. That was fixed, but no clean round has run since.';
+const FIXED = /(?<!\bnot |n[’']t |\bnever |\bbe )\b(?:fixed|repaired|corrected)\b/i;
 function stillFound(text) {
   const out = [];
   for (const raw of String(text || '').split('\n')) {
     const m = /^[\s>#*_`•-]*Rounds run\b\D*(\d+)?.*\bround\s+(\d+)\s+still\s+(?:found|finds)\b\s*:?\s*(.*)$/i.exec(raw.replace(/[*_`]+/g, ''));
     if (!m || (m[1] && Number(m[2]) < Number(m[1])) || /\bround\b[^;.]*\b(?:found|finds) (?:nothing|no\b)/i.test(m[3])) continue;
+    if (FIXED.test(m[3])) { out.push(NO_CLEAN_ROUND); continue; }
     for (const x of clean(m[3]).split(/\s*;\s*/)) if (/[a-z0-9]{2}/i.test(x) && !/^<[^>]*>\.?$/.test(x) && !NOTHING.test(x) && !HIS.test(x)) out.push(x);
   }
   return out.slice(0, 10);

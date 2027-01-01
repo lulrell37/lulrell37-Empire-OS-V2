@@ -36,9 +36,11 @@ async function reportText() {
   const today = etDay(now);
   const endedToday = (t) => t && etDay(t) === today;
   // not finished, and not in last night's report either (it ended after 9 PM)
+  // picked back up since, by a newer job on its branch: that one is what counts
+  const since = (w) => !!w.branch && workers.some((x) => x.id !== w.id && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
   const unfinished = (w) => w.partial && w.status === 'needs_you' && !w.shipped && now - w.endedAt < 24 * 3600e3;
   const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial).sort((a, b) => a.endedAt - b.endedAt);
-  const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped || unfinished(w));
+  const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped || unfinished(w)).filter((w) => !(w.partial && since(w)));
   const jobsDone = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'done');
   const jobsFailed = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'failed');
   const name = (p) => require('./jobProgress').personaName(p);
@@ -48,7 +50,7 @@ async function reportText() {
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
   const waiting = candidates.filter((w, i) => states[i] === false);
   const unknown = candidates.filter((w, i) => states[i] === null);
-  const branchesWaiting = new Set([...waiting, ...workers.filter((w) => w.partial && !w.shipped)].map((w) => w.branch)); // an unfinished job's pull request is not offered either
+  const branchesWaiting = new Set([...waiting, ...workers.filter((w) => w.partial && !w.shipped && !since(w))].map((w) => w.branch)); // an unfinished job's pull request is not offered either
   const openPrs = (prs || []).filter((p) => !branchesWaiting.has(p.branch));
 
   const running = workers.filter((w) => ['running', 'unfinished'].includes(w.status)) // one being checked because it isn't finished is still being worked on

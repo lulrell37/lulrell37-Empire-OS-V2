@@ -109,8 +109,9 @@ async function check(w, { mayRedo = true } = {}) {
       // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
       // finished is no answer: it finishes what it named, or says DONE with the proof.
       const found = U.left(w.result, v.onlyHim);
-      if (found.length) v.fix = found.map((x) => `Your own last round still found this, fix it: ${x}`.slice(0, 400));
-      else if (!v.onlyHim.length) v.fix = ['Finish what your own report still names as not done or not tested. If nothing is left but what can only be seen after it ships, say DONE on the first line, show the proof, and say that part in words instead of as NOT DONE.'];
+      // v.fix is what he would read; v.order is what the job is told.
+      if (found.length) { v.fix = found.map((x) => x.slice(0, 400)); v.order = found.map((x) => `Your own last round still found this, fix it and run rounds until one finds nothing: ${x}`.slice(0, 500)); }
+      else if (!v.onlyHim.length) { v.fix = ['It says itself that it is not finished, and the check could not see what is left.']; v.order = ['Finish what your own report still names as not done or not tested. If nothing is left but what can only be seen after it ships, say DONE on the first line, show the proof, and say that part in words instead of as NOT DONE.']; }
     }
   } catch (e) {
     console.error(`jarvis check failed: #${w.id} ${w.title}: ${e.message}`);
@@ -121,7 +122,7 @@ async function check(w, { mayRedo = true } = {}) {
   const unseen = v.notSeen.length ? ` Built, but nobody has seen it work yet: ${v.notSeen.join('; ').replace(/[.;]+$/, '')}.` : '';
   const blind = seen.unopened.length ? ` I couldn't open ${seen.unopened.slice(0, 3).join(', ')}.` : '';
   const redoNow = redo && (!open || v.fix.length);
-  return { grade: v.grade, grades, why: v.why, fix: v.fix, ...(open ? { onlyHim: v.onlyHim } : {}), redo: redoNow ? `${open ? 'It said itself it was not finished. ' : ''}J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}${open && v.onlyHim.length ? ` Only Mr. Burrus can give these, so don't wait on them: keep each one in the report as a line ending in NEEDS YOUR OK and why: ${v.onlyHim.join(' ')}` : ''}` : '',
+  return { grade: v.grade, grades, why: v.why, fix: v.fix, ...(open ? { onlyHim: v.onlyHim } : {}), redo: redoNow ? `${open ? 'It said itself it was not finished. ' : ''}J.A.R.V.I.S. opened the work himself and it is ${v.grade}, not an A+ yet. To be an A+: ${(v.order || v.fix).map((x, i) => `${i + 1}) ${x}`).join(' ')}${open && v.onlyHim.length ? ` Only Mr. Burrus can give these, so don't wait on them: keep each one in the report as a line ending in NEEDS YOUR OK and why: ${v.onlyHim.join(' ')}` : ''}` : '',
     note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : open ? 'NOT ready: not finished' : `still ${v.grade}: ${v.fix[0]}`,
     line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : open ? ' It is NOT finished.' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }

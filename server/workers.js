@@ -1659,7 +1659,7 @@ async function boardTick() {
 }
 
 // How an unfinished job is named wherever a persona reads the list: never as something that could be pushed.
-const stateOf = (w) => (w.status === 'unfinished' ? 'NOT finished, being checked right now' : w.partial && ['needs_you', 'done'].includes(w.status) ? 'NOT finished, NOT ready to push' : w.status);
+const stateOf = (w) => (w.status === 'unfinished' ? 'NOT finished, being checked right now' : w.partial && w.shipped ? 'NOT finished, but he had it pushed anyway' : w.partial && ['needs_you', 'done'].includes(w.status) ? 'NOT finished, NOT ready to push' : w.status);
 // What it reported, as they may repeat it to him: an unfinished job's own "ready, say push" is left out.
 const toldOf = (w) => (w.partial ? U.spoken(w) || U.noPushTalk(verdictOf(w.result).body || w.result) : String(w.result || ''));
 function line(w) {
