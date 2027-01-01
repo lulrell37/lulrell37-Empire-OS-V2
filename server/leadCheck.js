@@ -25,7 +25,8 @@ const isGame = (w) => { const t = `${w.title || ''}\n${w.said || ''}\n${ownAsk(w
     || /\bempire-game\b|\bprivate (?:game )?project\b|\bgame['’]s (?:private )?(?:code|part)\b/i.test(t)
     || (!/pushed/.test(w.pushed || '') && /\bempire city\b|\bthe (?:live )?game\b/i.test(t)); }; // nothing changed here and it talks about the game
 // It put an update live or back: its work is that, and nothing new on its branch is right.
-const PUT_LIVE = (w) => /--his-yes|\b(?:publish|put (?:live|back))\b[^\n]{0,80}\b20\d{12}\b/i.test(ownAsk(w)) || /\bLIVE: version\b/.test(String(w.result || ''));
+const PUT_LIVE = (w) => { const r = String(w.result || ''); // only the real command in its order, or the line that command prints once it is live; never beside an update it made itself
+  return !/\bSTAGED\b|\bstaged version\b|THIS BRANCH CHANGES|WAITING FOR HIS YES/.test(r) && (/\b(?:publish|back)\b[^\n]{0,80}--his-yes/i.test(ownAsk(w)) || /\bLIVE: version \d{14}\. Tell him\b/.test(r)); };
 // The files the graders open: the newest ones, and never a code-changes file (that is read on its own, and an older one shows older code).
 const seenFiles = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => !HAND.test(x.name)).slice(-4);
 // When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
@@ -95,10 +96,10 @@ async function look(w) {
     if (w.branch && isGame(w)) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
     if (!from.length) out.push('CODE: the job pushed no commits, so nothing in the code changed.');
     let left = DIFF_CHARS;
-    const show = (c, where) => {
+    const show = (c, where, per = FILE_CHARS) => {
       const files = (c && c.files) || [], shown = [], names = [];
       for (const f of files) {
-        const p = f.patch ? cut(f.patch, FILE_CHARS) : '';
+        const p = f.patch ? cut(f.patch, per) : '';
         if (p && p.length <= left) { left -= p.length; shown.push(`--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${p}`); } else names.push(`${f.filename} (+${f.additions} -${f.deletions})`);
       }
       out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
@@ -138,7 +139,7 @@ async function look(w) {
       out.push(`CODE${where}, handed over by the job itself as ${f.name}:`);
       const lines = (x, c) => (x.match(new RegExp(`^\\${c}(?!\\${c}\\${c})`, 'gm')) || []).length;
       if (!/^diff --git /.test(parts[0])) out.push(cut(t, DIFF_CHARS)); // every file is shown, or named as not shown
-      else show({ files: parts.map((x) => ({ filename: (/^diff --git .*? b\/(.+)$/m.exec(x) || [0, 'a file'])[1], status: 'changed', additions: lines(x, '+'), deletions: lines(x, '-'), patch: x })) }, where);
+      else show({ files: parts.map((x) => ({ filename: (/^diff --git .*? b\/(.+)$/m.exec(x) || [0, 'a file'])[1], status: 'changed', additions: lines(x, '+'), deletions: lines(x, '-'), patch: x })) }, where, Math.max(FILE_CHARS, Math.floor(DIFF_CHARS / parts.length) - 200)); // one big file: the whole room is its
     } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; } return; }
     if (PUT_LIVE(w)) { out.push(`CODE${where}: this job put an update live or back; it has no new code of its own.`); return; }
     if (inside && !UPDATE.test(String(w.result || ''))) { out.push(`CODE${where}: this job has nothing new on a branch there, so it changed none of the game's code.`); return; }
@@ -167,8 +168,8 @@ async function look(w) {
 }
 
 // The code was never seen: whatever they thought of the rest, it isn't an A+ until the job hands it over.
-// back: it can go back for that. If not, he reads this, so it is said to him and not to the job.
-function unread(v, seen, back = true) { return v && v.grade === 'A+' && seen && seen.noCode ? { ...v, grade: 'A', why: 'Nobody could read its code yet.', fix: [back ? HAND_FIX : 'If it changed the game, nobody has read that code yet'] } : v; }
+// fix is what he could read, order is what the job is told.
+function unread(v, seen) { return v && v.grade === 'A+' && seen && seen.noCode ? { ...v, grade: 'A', why: 'Nobody could read its code yet.', fix: ['If it changed the game, nobody has read that code yet'], order: [HAND_FIX] } : v; }
 // null = not checked. Else { grade, grades, line, note, redo }.
 async function check(w, { mayRedo = true } = {}) {
   const open = !!w && w.status === 'unfinished', U = require('./unfinished');
@@ -181,7 +182,7 @@ async function check(w, { mayRedo = true } = {}) {
     const own = open ? U.open(w.result) : [];
     v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);
     if (!v) throw new Error('the check came back unreadable');
-    if (!open) v = unread(v, seen, mayRedo && w.kind !== 'browse' && !w.shipped);
+    if (!open) v = unread(v, seen);
     if (open && !v.fix.length) {
       // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
       // finished is no answer: it finishes what it named, or says DONE with the proof.
