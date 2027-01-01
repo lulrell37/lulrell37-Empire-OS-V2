@@ -277,8 +277,8 @@ function pumpFor(hers) {
     if (run.length >= MAX()) {
       // Every place taken and one of his is waiting: the newest job J.A.R.V.I.S. started by himself is saved and makes room.
       const his = queued().find((w) => isAra(w) === hers && may(w) && !selfMade(w) && (!w.rerunAt || w.rerunAt <= Date.now()) && (!w.holdUntil || w.holdUntil <= Date.now()) && (w.kind !== 'browse' || browsing < BROWSE_MAX));
-      // Waiting for what he keeps pushing on, one of his own makes room too: the one that started last and hasn't made room before.
-      const newest = (l) => l.filter((w) => w.kind === 'code').sort((a, b) => (a.paused || 0) - (b.paused || 0) || b.startedAt - a.startedAt)[0];
+      // Waiting for what he keeps pushing on, one of his own makes room too: the one that started last, hasn't made room before and isn't nearly finished.
+      const newest = (l) => l.filter((w) => w.kind === 'code').sort((a, b) => (a.percent >= 90) - (b.percent >= 90) || (a.paused || 0) - (b.paused || 0) || b.startedAt - a.startedAt)[0];
       const mineToo = his && !run.some((w) => w.holdAsk) && (newest(run.filter(selfMade)) || (his.front && newest(run.filter((w) => !w.front && !w.purpose))));
       if (mineToo) askHold(mineToo, { auto: true, room: his.front ? his.id : '' }).catch((e) => console.error(`workers failed: making room for his job: ${e.message}`));
       return;
@@ -2303,6 +2303,8 @@ async function shipJob(w) { // exactly this job: never by a name or number anoth
 async function settleAhead(job, { reporting = false, tell = !reporting } = {}) {
   await load();
   const w = typeof job === 'object' ? job : list[String(job)], PA = require('./pushAhead');
+  // It was held back over the work itself, went back and is finished again: his word still stands for it. One he took back never comes back by itself.
+  if (w && w.ahead && reporting && w.ahead.state === 'held' && !w.ahead.taken && w.ahead.end !== w.endedAt) aheadSet(w, { state: 'waiting', why: '' });
   if (!w || !w.ahead || w.ahead.state !== 'waiting' || w.shipped || !PA.enabled() || w.kind !== 'code' || PA.OWN_WAY.has(w.purpose || '')) return;
   if (w.status !== 'done' || w.partial || w.noVerdict || w.grading) return; // not finished, or still being checked: its report comes back here
   if (!reporting && !((w.reportedAt || 0) >= (w.endedAt || 0)) && Date.now() - (w.endedAt || 0) < 30 * 60e3) return; // it ended this minute: the report settles it
@@ -2314,7 +2316,7 @@ async function settleAhead(job, { reporting = false, tell = !reporting } = {}) {
       why = await PA.notYet(w);
       if (!why) { const x = await carriesOther(w); if (x) why = `it is built on top of "${x.title}", which isn't live and which you haven't said to push`; }
       if (!why && (w.status !== 'done' || !w.ahead)) why = 'it was started again or stopped in the meantime';
-      if (why) aheadSet(w, { state: 'held', why });
+      if (why) aheadSet(w, { state: 'held', why, end: w.endedAt, taken: why === PA.TAKEN });
       else {
         aheadSet(w, { state: 'shipping' }); await saving;
         console.log(`workers: "${w.title}" is being pushed on what he said at ${new Date(w.ahead.at).toISOString()}`);
@@ -2341,7 +2343,7 @@ const aheadIn = async (b) => { await load(); const pb = b.batch ? (await loadPen
 async function aheadGone(b) {
   for (const w of await aheadIn(b)) {
     const v = await require('./pushAhead').stands(w); if (v === 'kept') continue;
-    aheadSet(w, { state: 'held', why: v === 'taken' ? 'you took that back after' : "it couldn't be checked whether you changed your mind since" });
+    aheadSet(w, { state: 'held', end: w.endedAt, taken: v === 'taken', why: v === 'taken' ? require('./pushAhead').TAKEN : "it couldn't be checked whether you changed your mind since" });
     return `✋ I did NOT push "${w.title}". Nothing went live.\n\n${require('./pushAhead').line(w)}`;
   }
   return '';

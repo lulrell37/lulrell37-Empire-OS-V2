@@ -53,7 +53,7 @@ when_done: the jobs he says may go live by themselves once they are finished, wi
 which: "named" = it is plain WHICH job or jobs: he names it, or says "it" / "that one" and the conversation right before is about one job. Several only when he points at each of them. "unclear" = he wants something pushed when it is done but it could be more than one job on the list, or it is not on the list: when_done stays empty. "general" = he is not pointing at particular jobs ("push everything as it finishes", "from now on push whatever is done"): when_done stays empty. "none" = the message does not do any of this.
 NOT a go-ahead for later: a question ("will you push it when it's done?", "did it get pushed?"); "tell me when it's done", "show me first", "I'll say push when I've seen it"; "don't push it when it's done"; talk about how pushing works or should work, or a complaint about it, with no job told to go; words he quotes or reports; anything that is not a code job going live (posting a video, sending an email, publishing a listing, push notifications, push-ups, pushing a date).
 now: true when the message tells them to push work that is already finished, right now ("push it", "push everything that's ready"). "When it's done, push it" alone is now: false, also when that job happens to be finished.
-take_back: ids marked SAVED that this message takes back: don't push it, wait, hold off on that, let me see it first, never mind. "Don't push anything" = every id marked SAVED. Only when it is about the pushing of that job or about everything; "wait, what is this?" about something else is not.`;
+take_back: ids marked SAVED that this message takes back: don't push it, wait, hold off on that, let me see it first, never mind. "Don't push anything" = every id marked SAVED. It takes an instruction about the pushing of that job, or about everything. A question or a surprised "wait" ("wait, what is that job again?", "hold on, which one is that?", "is it out yet?") takes nothing back.`;
 
 function parse(raw, ids) {
   const m = /\{[\s\S]*\}/.exec(String(raw || ''));
@@ -87,6 +87,7 @@ function answer(r, jobs, saved, back) {
 // A question, but not "When that one finishes, push it": ownerWords reads any sentence that opens with "when" as a question, so the push tag on those very
 // words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his ruling), so the model reads it.
 const asks = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !/^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i.test(t));
+const LATER = /\b(?:when|whenever|once|as soon as|as (?:it|they|each|every\w*)|after|until|till|the (?:moment|minute|second)|by itself|from now on|finish\w*|done|ready|through|later|whatever|everything)\b/i;
 const seen = new Map(); // his words -> { at, out }: the push tag in the same turn gets the same answer, no second call
 const remember = (text, out) => { seen.set(norm(text), { at: D().now(), out }); if (seen.size > 60) seen.delete(seen.keys().next().value); return out; };
 
@@ -113,7 +114,8 @@ async function turn(asked, persona, { force = false, convo = '', save = true } =
       if (r.takeBack.includes(w.id) && w.ahead && w.ahead.state === 'waiting') { if (save) await W.setAhead(w.id, null); back.push(w); }
       else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await W.setAhead(w.id, { at, said: text, to: persona }); saved.push(w); }
     }
-    if (!saved.length && !back.length && !['unclear', 'general'].includes(r.which)) return remember(text, null);
+    // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
+    if (!saved.length && !back.length && !(!r.now && ['unclear', 'general'].includes(r.which) && LATER.test(text))) return remember(text, null);
     const out = { only: !r.now, text: answer(r, jobs, saved, back), saved };
     out.note = `[PUSH WHEN IT'S DONE — the code read this in his message and already acted on it, no tag needed: ${out.text}]`;
     if (save) for (const w of saved) if (w.status === 'done') W.settleAhead(w.id).catch((e) => console.error(`push ahead failed: "${w.title}": ${e.message}`)); // it finished just before he said it
@@ -159,7 +161,7 @@ async function forNew(w, said) {
 }
 
 // ---- right before it goes out: does it still stand? --------------------------------------------------------------------------------------
-const SYSTEM_STANDS = `Mr. Burrus told his assistants to push one job live by itself when it is finished. Below are his messages since then, oldest first, to any of his assistants. Did he take that back? TAKEN_BACK: he says not to push it, to wait or hold off with it, that he wants to see it first, that nothing should go out or be pushed, to stop or drop that job, or he changes his mind about it in any way. KEPT: everything else: questions about it, asking why it isn't out yet, complaints, more details for the job, orders to push other things, and "wait" / "stop" / "hold on" about something else. If he took it back and later said again to push it, that is KEPT.
+const SYSTEM_STANDS = `Mr. Burrus told his assistants to push one job live by itself when it is finished. Below are his messages since then, oldest first, to any of his assistants. Did he take that back? TAKEN_BACK: he says not to push it, to wait or hold off with it, that he wants to see it first, that nothing should go out or be pushed, to stop or drop that job, to pause or stop all work, or he changes his mind about it in any way. KEPT: everything else: questions about it ("wait, what is that one again?"), asking why it isn't out yet, complaints, more details for the job, orders to push other things, and "wait" / "stop" / "hold on" about something else. If he took it back and later said again to push it, that is KEPT.
 Answer exactly one word: KEPT or TAKEN_BACK.`;
 // 'kept' | 'taken' | 'unknown' (couldn't be checked: then it does not go out).
 async function stands(w) {
@@ -182,6 +184,7 @@ async function stands(w) {
   } catch (e) { console.error(`push ahead failed: checking it still stands for "${w.title}": ${e.message}`); return 'unknown'; }
 }
 
+const TAKEN = 'you took that back after';
 // Why it must not go out on that word, or ''. What only workers.js can see (another job's work on the branch) is checked there.
 async function notYet(w) {
   const a = w.ahead, last = (l) => (l && l.length ? l[l.length - 1] : '');
@@ -190,7 +193,7 @@ async function notYet(w) {
   if (last(w.checks) && last(w.checks) !== 'A+') return `the check on it still says ${last(w.checks)}, not A+`;
   if (last(w.grades) && last(w.grades) !== 'A+') return `A.R.A. still gives it ${last(w.grades)}, not A+`;
   const s = await stands(w);
-  return s === 'kept' ? '' : s === 'taken' ? 'you took that back after' : "it couldn't be checked whether you changed your mind since";
+  return s === 'kept' ? '' : s === 'taken' ? TAKEN : "it couldn't be checked whether you changed your mind since";
 }
 
 // ---- what he reads ------------------------------------------------------------------------------------------------------------------------
@@ -207,4 +210,4 @@ function line(w, aloud = false) {
 // After a job's name wherever a persona reads the job list.
 const tagText = (w) => { const a = w.ahead; return !a || w.shipped ? '' : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
 
-module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };
+module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };

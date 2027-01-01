@@ -2264,7 +2264,7 @@ async function runPersonaTurnRun(personaId, userText, deliver, { reply: given, r
     else { const b = await A.awayBlock(persona).catch(() => ''); if (b) sys = `${sys}\n\n${b}`; }
     { const hb = await require('./holds').block(persona).catch(() => ''); if (hb) sys = `${sys}\n\n${hb}`; }
   }
-  const early = [await earlySoon, call ? '' : await firstSoon].map((x) => (x && x.note) || (typeof x === 'string' ? x : '')).filter(Boolean).join('\n\n'); // on a call nobody waits for the second one
+  const early = [await earlySoon, call || !firstSoon ? '' : await Promise.race([firstSoon, new Promise((r) => { const t = setTimeout(() => r(''), 9000); if (t.unref) t.unref(); })])].map((x) => (x && x.note) || (typeof x === 'string' ? x : '')).filter(Boolean).join('\n\n'); // the move happens either way; only its note is waited for, briefly, and never on a call
   if (early) sys = `${sys}\n\n${early}`;
   // His answer to tonight's 9 PM report (keep / push off): acted on in code, then J.A.R.V.I.S. tells him (server/jarvisNightly.js).
   if (persona === 'jarvis' && !replay && !group && !queue && !/^\[(SENT ON YOUR OWN|The server restarted|He tapped)/.test(String(userText))) {

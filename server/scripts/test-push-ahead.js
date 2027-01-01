@@ -214,6 +214,18 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await held({ at: NOW - 8 * 24 * 3600e3 }, /more than a week ago/);
   await held({ commits: { 'worker/10-x': ['a1', 'b1'], 'worker/11-x': ['b1'] } }, /built on top of "Other job", which isn't live and which you haven't said to push/);
   ok('not ready, not pushed');
+  // held back over its grade, sent back, finished as an A+: his word still stands. Taken back: it doesn't.
+  for (const [taken, goes] of [[false, 1], [true, 0]]) {
+    await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: () => (taken ? 'TAKEN_BACK' : 'KEPT') } }); await say('push A when it is done'); rows.push({ persona: 'jarvis', role: 'user', content: 'hm', ts: AT + 90e3 });
+    finish(W._list()[10], { checks: taken ? ['A+'] : ['B'] }); await until(() => told.length); await still(); assert.strictEqual(merged().length, 0); told = []; model[PA.SYSTEM_STANDS] = () => 'KEPT';
+    finish(W._list()[10], { checks: ['A+'], endedAt: Date.now() + 5 }); await until(() => told.length); await still(); assert.strictEqual(merged().length, goes);
+  }
+  // a plain "push it" is never held up by a guess that it was about later
+  await setup([job('10', 'Job A'), job('12', 'Finished one', { status: 'done', endedAt: NOW - 3600e3, reportedAt: NOW, pushed: 'pushed' })], { answers: { [PA.SYSTEM]: () => '{"which":"unclear","when_done":[],"now":false,"take_back":[]}' } }); J._setAsk(async () => 'YES');
+  assert.match(await R.runInjections('[WORKER_SHIP: 12]', 'jarvis', { asked: 'Push it.', sink: sink() }), /INTEGRATION CHECK running/);
+  await setup([job('10', 'Job A'), job('12', 'Finished one', { status: 'done', endedAt: NOW - 3600e3, reportedAt: NOW, pushed: 'pushed' })], { answers: { [PA.SYSTEM]: () => '{"which":"general","when_done":[],"now":true,"take_back":[]}' } }); J._setAsk(async () => 'YES');
+  t = await R.runInjections('[WORKER_SHIP: all]', 'jarvis', { asked: "Everything that's finished, push it", sink: sink() }); assert.match(t, /INTEGRATION CHECK running/); assert.doesNotMatch(t, /NOTHING SAVED|nothing pushed/); assert.strictEqual(await PA.turn("Push everything that's ready to go", 'jarvis'), null);
+  await held({ checks: ['B'] }, /still says B/);
   // ...and it still takes his word afterwards
   model[PA.SYSTEM] = () => '{"which":"named","when_done":["10"],"now":true,"take_back":[]}'; J._setAsk(async () => 'YES');
   assert.match(await R.runInjections('[WORKER_SHIP: 10]', 'jarvis', { asked: 'push it', sink: sink() }), /INTEGRATION CHECK running/);
