@@ -130,7 +130,7 @@ function settle(i, w, now) {
     const code = w.kind === 'code' && w.pushed && /pushed/.test(w.pushed);
     Object.assign(i, code && !w.shipped ? { status: 'built', branch: w.branch, note: w.checkNote || '' } : { status: code ? 'live' : 'finished', closedAt: now, note: '' }, { endedAt: now });
   } else if (w.status === 'stopped') Object.assign(i, { status: 'stuck', note: 'you stopped it', endedAt: now });
-  else if (w.status === 'needs_you') Object.assign(i, { status: 'needs_you', note: says, branch: w.branch || i.branch, endedAt: now });
+  else if (w.status === 'needs_you') Object.assign(i, { status: l && !l.him.length ? 'stuck' : 'needs_you', note: says, branch: w.branch || i.branch, endedAt: now });
   else Object.assign(i, { status: 'stuck', note: `it failed: ${says}`, branch: w.branch || i.branch, endedAt: now });
 }
 
@@ -343,4 +343,4 @@ const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

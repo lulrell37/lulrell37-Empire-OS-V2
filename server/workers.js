@@ -453,7 +453,7 @@ async function launch(w) {
   if (w.kind === 'code' && !look && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
   if (out.status === 'unfinished' && !look) out = { ...out, status: 'needs_you' };
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: false, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
   report(w);
   if (out.status === 'stopped') lead_().landed(w);
   pump();
@@ -474,13 +474,15 @@ function armRerun(w) {
 // He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
 async function rerunSwitchedOff(w) {
   if (w.kind !== 'code' || !w.rerunAt || ['grade', 'check', 'resume'].includes(w.rerunKind)) return false; // that one finished; it is only being made better
-  if (await (w.openRuns ? mayRedo(w) : require('./switches').isOn('worker_auto_rerun').catch(() => true))) return false;
+  if (await mayRedo(w)) return false;
   update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
   return true;
 }
 const fmtAt = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' ET';
-async function queueRerun(w, dec, { adopted = false } = {}) {
+// from: the status it was sent back in. He stopped it or put it on hold while the note was being posted = his word stands, nothing is queued.
+async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
+  if (from && w.status !== from) return;
   const R = require('./workerRerun');
   const reasons = [...(w.failReasons || [])];
   if (dec.kind === 'failure') reasons.push(dec.reason);
@@ -492,6 +494,7 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
     await d().gh(`/repos/${repo.owner}/${repo.repo}/issues/${w.issue}/comments`, { method: 'POST', body: { body: R.issueNote(w, dec, w.leg || 1) } })
       .catch((e) => console.error(`workers failed: auto rerun: note on #${w.id}'s issue: ${e.message}`));
   }
+  if (from && w.status !== from) return;
   update(w, {
     status: 'queued', rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
@@ -513,13 +516,13 @@ async function queueRerun(w, dec, { adopted = false } = {}) {
 async function autoRerun(w, out, aborted) {
   try {
     const R = require('./workerRerun');
-    const on = await (out.status === 'unfinished' ? mayRedo(w) : require('./switches').isOn('worker_auto_rerun').catch(() => true));
+    const on = await mayRedo(w), from = w.status;
     const body = verdictOf(out.result).body || String(out.result || '');
     const dec = R.decide(w, out, { on, aborted, body });
     if (!dec) return false;
     if (out.status === 'unfinished') w.openRuns = (w.openRuns || 0) + 1;
     if (out.status === 'failed') logFailure(w, out.result); // still on the record, and the sentinel's failure log
-    await queueRerun(w, dec);
+    await queueRerun(w, dec, { from });
     return true;
   } catch (e) {
     console.error(`workers failed: auto rerun: ${e.message}`); // never lose the report: it goes out as before
@@ -981,13 +984,13 @@ async function checkedBack(w) {
   if (w.purpose || !(was === 'done' || open) || isAra(w) || (deps && !deps.checkJob)) return false;
   update(w, { grading: true, progress: open ? 'Not finished: checking what is left' : 'Checking the work myself' });
   try {
-    const c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: await mayRedo(w) });
+    const back = await mayRedo(w), c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: back });
     if (w.status !== was) return true; // he started it again or stopped it meanwhile
     if (!c) return false;
-    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note, ...(open && c.grade ? { openFix: c.fix || [], openHim: c.onlyHim || [] } : {}) });
+    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note, ...(open && c.grade ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back } : {}) });
     if (!c.redo) return false;
     await againWhy(w, c);
-    await queueRerun(w, { kind: 'check', at: openAt(w, open), reason: c.redo });
+    await queueRerun(w, { kind: 'check', at: openAt(w, open), reason: c.redo }, { from: was });
     pump();
     return true;
   } catch (e) { console.error(`jarvis check failed: job #${w.id}: ${e.message}`); return false; }
@@ -1012,7 +1015,7 @@ async function gradedBack(w) {
     update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line, ...(open && !w.openFix ? { openFix: g.fix || [], openHim: w.openHim || [] } : {}) });
     if (!g.redo) return false;
     await againWhy(w, g);
-    await queueRerun(w, { kind: 'grade', at: openAt(w, open), reason: g.redo });
+    await queueRerun(w, { kind: 'grade', at: openAt(w, open), reason: g.redo }, { from: was });
     pump();
     return true;
   } catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); return false; }
@@ -1026,6 +1029,14 @@ async function openBack(w) {
   if (!w.openFix && !w.openHim && await autoRerun(w, { status: 'unfinished', partial: true, result: w.result }, false)) { pump(); return true; }
   handOver(w);
   return false;
+}
+// He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
+async function redoHeld() {
+  await load();
+  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped && (w.openFix || []).length);
+  for (const w of back) await queueRerun(w, { kind: 'check', at: Date.now(), reason: `It said itself it was not finished. To be an A+: ${w.openFix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` }, { from: 'needs_you' });
+  pump();
+  return back.filter((w) => w.status !== 'needs_you').map((w) => w.title);
 }
 function handOver(w) { if (w.status === 'unfinished') update(w, { status: 'needs_you', progress: 'NOT ready: not finished' }); }
 // A research worker's report is the brief itself (owner, 2026-12-07: "I want it to look like a plain brief"):
@@ -1347,7 +1358,7 @@ async function plainBody(w, body, link) {
   body = w.partial ? U.noPushTalk(whole) || '(see the full report)' : whole; // an unfinished job's own "say push" never reaches him
   if (!plainEnabled() || body.length <= PLAIN_SHORT) return { text: body, link };
   const p = await plainLines(w, body);
-  if (w.partial) for (const k of ['wrong', 'did', 'needs']) p[k] = U.noPushTalk(p[k]);
+  if (w.partial) for (const k of ['wrong', 'did', 'needs']) p[k] = k === 'needs' && U.lists(w).him.length ? '' : U.noPushTalk(p[k]); // what only he can give is already on top
   const lines = [p.wrong && `What was wrong: ${p.wrong}`, `What I did: ${p.did || 'see the full report.'}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What I need from you: ${p.needs}`].filter(Boolean);
   if (!link) {
     const saved = await Promise.resolve().then(() => d().saveNote(`Report — ${w.title}`.slice(0, 90), `# Report — ${w.title}\n_${ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}, job #${w.id}, ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET._\n\n${whole}`))
@@ -2608,7 +2619,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // workers. They're you. You're just able to do multiple things at one time… make it like it's coming from you
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
-const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
+const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all = every FINISHED one; an unfinished one is left out and named, and goes only when he names it himself; or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;
@@ -2629,4 +2640,4 @@ const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { redoHeld, maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });

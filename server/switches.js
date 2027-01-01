@@ -105,12 +105,12 @@ async function isOn(key) {
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
   // Work HE ordered going back until it is right (a job under an A+, or one that says itself it isn't finished). Until he says anything about
-  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold. Turning auto rerun off stops it.
+  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold (and turning auto rerun off later takes it back: set).
   if (key === 'redo_his_orders') {
     try {
       const own = String(await d().getSetting('switch_redo_his_orders', ''));
-      if (own === 'off' || String(await d().getSetting('switch_worker_auto_rerun', 'on')) === 'off') return false;
-      return own === 'on' || await isOn('auto_builds');
+      if (own === 'on' || own === 'off') return own === 'on';
+      return await isOn('worker_auto_rerun');
     } catch { return true; }
   }
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
@@ -193,6 +193,7 @@ async function set(keys, on, { by = '' } = {}) {
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
     } else {
       await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
+      if (k === 'worker_auto_rerun' && !on) await d().setSetting('switch_redo_his_orders', ''); // his newest word is about all of them
       // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
       await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
     }
@@ -270,6 +271,10 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
     done.push('T.A.L.O.N. trading and every market');
   }
   let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
+  if (on && todo.includes('redo_his_orders')) {
+    const back = await require('./workers').redoHeld().catch((e) => { console.error(`workers failed: sending back what the hold kept: ${e.message}`); return null; });
+    out += back === null ? ' But the unfinished jobs already waiting could NOT be sent back: say so.' : back.length ? ` Sent back to be fixed now: ${back.map((t) => `"${t}"`).join(', ')}.` : ' No unfinished job was waiting to be sent back.';
+  }
   if (todo.includes('trading')) out += ` ${on ? await require('./talonSwitch').stillQuiet() : require('./talonSwitch').ALSO_QUIET}`;
   if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
   if (on && todo.some((k) => TALON_FOLLOWS.has(k)) && await require('./talonSwitch').isHalted().catch(() => false)) out += ' But T.A.L.O.N. himself is switched off, and this only comes while he is on: say so.';

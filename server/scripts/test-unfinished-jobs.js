@@ -28,8 +28,13 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   assert.deepStrictEqual(U.notDone('DONE\nNothing left NOT DONE here.\n- it says NOT DONE when a step fails'), [], 'only its own list counts');
   assert.deepStrictEqual(U.stillFound('Rounds run: 4; round 4 still found: a quiz line sets it off; the app path'), ['a quiz line sets it off', 'the app path']);
   assert.deepStrictEqual(U.stillFound('**Rounds run: 4; round 4 still found:** the app path.'), ['the app path.']);
-  for (const t of ['Rounds run: 3; the final round found nothing new.', 'Rounds run: 4; round 4 still found: nothing new.', 'Rounds run: 4; round 4 still found: no new risks', 'Rounds run: 4; round 4 still found: none', 'Rounds run: 4; round 4 still found: <risks>'.replace('<risks>', '…'),
+  for (const t of ['Rounds run: 3; the final round found nothing new.', 'Rounds run: 4; round 4 still found: nothing new.', 'Rounds run: 4; round 4 still found: no new risks', 'Rounds run: 4; round 4 still found: none', 'Rounds run: 4; round 4 still found: <risks>',
+    'Rounds run: 3; round 2 still found a bug in hold, fixed; the final round found nothing new.', 'Rounds run: 3; round 2 still found a bug in hold, fixed.', 'Rounds run: 4; round 4 still found: Etsy refuses our key, only Mr. Burrus can make a new one', 'Rounds run: 4; round 4 still found: the key needs your login',
     'The rule says a report ends with "Rounds run: 4; round 4 still found: x".', 'I taught it to read "round 4 still found: a flaw".', 'Rounds run: 4; round 4 still found: the stop size — NEEDS YOUR OK (trading)', '']) assert.deepStrictEqual(U.stillFound(t), [], t);
+  // every shape of a NOT DONE line, and the ones that only talk about it
+  for (const [l, want] of [['2. b — NOT DONE', 'b'], ['- b: NOT DONE', 'b'], ['- b — ❌ NOT DONE', 'b'], ['| b | NOT DONE | no time |', 'b no time'], ['**Part two**\n- b — NOT DONE', 'b'], ['### Part two\n- b - **NOT DONE**', 'b']]) assert.deepStrictEqual(U.notDone(`DONE\nThe ASKED AND DONE list is below.\n\n## ASKED AND DONE:\n- a — DONE (x)\n${l}\n\n## What I did\n- c — NOT DONE`), [want], l);
+  for (const l of ['- a job with a "- NOT DONE" line goes back — DONE (test)', '- a job that says NOT DONE goes back — DONE (test)', '- a job with a — NOT DONE line goes back — DONE (test)']) assert.deepStrictEqual(U.notDone(`ASKED AND DONE:\n${l}`), [], l);
+  assert.deepStrictEqual(U.needsOk('NEEDS YOUR OK:\n- the stop rule\n- the key\n\nProof:\n- x'), ['the stop rule', 'the key']); assert.deepStrictEqual(U.needsOk('**NEEDS YOUR OK**\n- None'), []);
   assert.deepStrictEqual(U.needsOk('- the stop rule — NEEDS YOUR OK (trading logic)\nit never NEEDS YOUR OK here'), ['the stop rule (trading logic)']);
 
   // ── words that read like "push it" go, everything else stays ──
@@ -40,7 +45,18 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
     ['**Yes, she can do both on any video, once you push.** Two tests fail.', '**Yes, she can do both on any video.** Two tests fail.'],
     ['The shop is good to go.', ''], ["It's waiting on your push.", ''],
   ]) assert.strictEqual(U.noPushTalk(a), b, a);
-  for (const t of ['It is NOT ready to push.', "It isn't ready yet.", 'Nothing here is built and tested yet.', 'The page is ready to accept forms slowly.', 'He can push the door open now.', 'The push notification is late.', 'I already read the report.', 'The player says go and the car moves.', 'Say hello to the guard and he lets you in.', 'See https://x.y/ready and https://x.y/your-push', '- a\n- b\n\nA.R.A. said so.']) assert.strictEqual(U.noPushTalk(t), t, t);
+  // every way of saying it, not a list of phrases (the fresh review got each of these through)
+  for (const t of ['The fix works and is safe to push. You can push this now.', 'Push when ready.', 'Just give the word and I will ship it.', 'Ship it whenever you want.', 'Say "merge" and it ships.', 'Approve it and it goes live.', 'Built, tested, and waiting to ship.', 'Ready for production.', 'It is not live until you push.', 'Everything is finished.', 'Give it the green light.']) assert.ok(!/push|ship|merge|ready|approve|goes live|finished|green/i.test(U.noPushTalk(t)), `${t} → ${U.noPushTalk(t)}`);
+  for (const t of ['It stays dark until you say the name.', 'It is NOT ready to push.', "It isn't ready yet.", 'It is not live.', 'Nothing here is built and tested yet.', 'I already read the report.', 'The player says go and the car moves.', 'Say hello to the guard and he lets you in.', 'See https://x.y/ready and https://x.y/your-push', '- a\n- b\n\nA.R.A. said so.']) assert.strictEqual(U.noPushTalk(t), t, t);
+
+  // with no check to go by, its own lines are sorted: what it says is his to give is never called broken
+  { const l = U.lists({ result: 'PARTLY DONE\nASKED AND DONE:\n- Wider stop — NOT DONE (it changes trading, so it needs his OK)\n- The door — NOT DONE (no time)\n\nWHAT CAN GO WRONG\n- a bigger loss on gold — NEEDS YOUR OK (trading)' });
+    assert.deepStrictEqual(l, { fix: ['The door (no time)'], him: ['Wider stop (it changes trading, so it needs his OK)', 'a bigger loss on gold (trading)'] }); }
+
+  // what he must give, and what is broken, are never filtered away; "your push" alone is not a thing to give
+  for (const t of ['Changing the stop size needs your yes.', 'It needs your yes before the stop-loss changes.', 'Your OK to change the stop rule']) assert.ok(U.block({ openFix: [], openHim: [t] }).includes(`What only you can give:\n- ${t}`), t);
+  for (const t of ['Login fails until you say yes on your phone.', 'Everything is all set except the login, which fails.', 'The push notification is late.']) assert.ok(U.block({ openFix: [t], openHim: [] }).includes(`still broken:\n- ${t}`), t);
+  assert.deepStrictEqual(U.lists({ openFix: ['x'], openHim: ['Your push.', 'Say "push" and it ships', 'Needs your yes'] }).him, []);
 
   // ── what a run really is ──
   const st = (result, status = 'done') => { const o = W.codeStatus({ status, result }); return [o.status, !!o.partial, !!o.noVerdict]; };
@@ -63,7 +79,8 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
     assert.match(sys, /THIS JOB SAYS ITSELF THAT IT IS NOT FINISHED/); assert.match(user, /STILL OPEN BY ITS OWN REPORT[^\n]*\n- The door \(no time\)\n- Sound/);
     assert.match(r.redo, /^It said itself it was not finished\..*1\) Finish the door.*don't wait on them.*Which key to use/); assert.deepStrictEqual(r.onlyHim, ['Which key to use']); assert.ok(!/Finish the door/.test(r.line)); assert.match(r.line, /It is NOT finished\./);
     ans = { only_him: ['Your OK on the stop rule'] }; r = await C.check(w()); assert.strictEqual(r.redo, '', 'only he can move it: it comes to him'); assert.deepStrictEqual([r.fix, r.onlyHim], [[], ['Your OK on the stop rule']]);
-    r = await C.check(w({ result: `${LIST}\nRounds run: 4; round 4 still found: the app path` })); assert.match(r.redo, /still found this, fix it: the app path/, 'an open flaw goes back whatever the check says');
+    r = await C.check(w({ result: `${LIST}\nRounds run: 4; round 4 still found: the app path` })); assert.match(r.redo, /still found this, fix it: the app path/, 'an open flaw the check left out goes back');
+    ans = { only_him: ['A new Etsy key'] }; r = await C.check(w({ result: 'PARTLY DONE\nRounds run: 4; round 4 still found: Etsy turns our key away' })); assert.strictEqual(r.redo, '', 'one it put on him is his');
     ans = { grade: 'A+' }; r = await C.check(w()); assert.strictEqual(r.grade, 'A', 'never an A+'); assert.match(r.redo, /say DONE on the first line/, 'nothing open is no answer: it finishes, or says DONE with the proof');
     ans = { fix: ['x y'] }; assert.strictEqual((await C.check(w(), { mayRedo: false })).redo, ''); assert.strictEqual(await C.check(w({ status: 'needs_you' })), null, 'what waits on him is not checked'); assert.strictEqual(await C.check(w({ purpose: 'review' })), null);
     // finished work is asked exactly as before
@@ -80,7 +97,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   assert.strictEqual(await on(), true); settings.switch_auto_builds = 'off'; assert.strictEqual(await on(), false, 'his hold is not touched');
   await S.tag('SWITCH_ON', 'redoing my orders', { asked: 'turn on redoing my orders', persona: 'jarvis' }); assert.strictEqual(await on(), true, 'his word on it wins over the hold');
   assert.strictEqual(await S.isOn('worker_auto_rerun'), false); assert.strictEqual(await S.isOn('nightly_review'), false, 'nothing that starts by itself came back with it');
-  settings.switch_worker_auto_rerun = 'off'; assert.strictEqual(await on(), false, 'auto rerun off by name still stops it'); delete settings.switch_worker_auto_rerun;
+  await S.set(['worker_auto_rerun'], false); assert.strictEqual(await on(), false, 'auto rerun off, said later, stops it too'); await S.set(['redo_his_orders'], true); assert.strictEqual(await on(), true, 'and his newest word turns it on again'); delete settings.switch_worker_auto_rerun;
   settings.switch_redo_his_orders = 'off'; delete settings.switch_auto_builds; assert.strictEqual(await on(), false); delete settings.switch_redo_his_orders;
   assert.ok(!S.match('all').includes('redo_his_orders')); for (const p of ['orders', 'standing orders', 'my orders', 'jobs', 'auto builds', 'auto rerun', 'pause']) assert.ok(!S.match(p).includes('redo_his_orders'), p);
 
@@ -113,11 +130,16 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   settings.switch_auto_builds = 'off';
   for (const plain of ['', 'off']) {
     process.env.WORKER_PLAIN = plain; w = await go({}, [`${PD}\n\n## What I did\n${'I moved the wall a little. '.repeat(40)}It is ready to ship.\n\n## Needs you\nSay push when you like.`], [{ fix: ['Make the door test pass', 'Test it on a phone'] }]); assert.ok(await until(() => told.length));
-    assert.strictEqual(looked[0].mayRedo, false); assert.strictEqual(sent.length, 1); assert.match(told[0].t, /^✋ NOT ready — "Map" \(code, 1 min\)\n\nHere is what is still broken:\n- Make the door test pass\n- Test it on a phone/); noPush(told[0].t, `plain=${plain}`); noPush(W.spokenReport(w));
+    assert.strictEqual(looked[0].mayRedo, false); assert.strictEqual(sent.length, 1); assert.match(told[0].t, /^✋ NOT ready — "Map" \(code, 1 min\)\n\nHere is what is still broken:\n- Make the door test pass\n- Test it on a phone\n\nI did not send it back to be fixed, because your hold[^\n]*Say "redo my orders"/); noPush(told[0].t, `plain=${plain}`); noPush(W.spokenReport(w));
   }
   delete process.env.WORKER_PLAIN;
   // his word turns them on without lifting the hold
   settings.switch_redo_his_orders = 'on'; w = await go({}, [PD, 'DONE\nok'], [{ fix: ['x'] }, { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(sent.length, 2); assert.match(told[0].t, /^✅/);
+  // with it on, a sent-back run that fails goes on too, and the ones the hold kept back go back the moment he says it
+  w = await go({}, [PD, 'FAILED\nit broke', 'DONE\nok'], [{ fix: ['x'] }, { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(sent.length, 3); assert.match(told[0].t, /^✅/);
+  delete settings.switch_redo_his_orders; w = await go({}, [PD, 'DONE\nok'], [{ fix: ['Make the door test pass'] }, { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(w.status, 'needs_you'); told.length = 0;
+  assert.match(await S.tag('SWITCH_ON', 'redo my orders', { asked: 'redo my orders', persona: 'jarvis' }), /Sent back to be fixed now: "Map"/); assert.ok(await until(() => told.length)); assert.match(told[0].t, /^✅/); assert.ok(issue.some((c) => /1\) Make the door test pass/.test(c.body || c)));
+  assert.match(await S.tag('SWITCH_ON', 'redo my orders', { asked: 'redo my orders', persona: 'jarvis' }), /No unfinished job was waiting/);
   delete settings.switch_redo_his_orders; delete settings.switch_auto_builds;
   // the check is down: it runs again like any unfinished run, unless only he can move it
   w = await go({}, [PD, 'DONE\nok'], ['down', { g: 'A+' }]); assert.ok(await until(() => told.length)); assert.strictEqual(sent.length, 2); assert.match(told[0].t, /^✅/);
@@ -138,6 +160,13 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   assert.strictEqual(w.status, 'stopped'); assert.strictEqual(sent.length, 1, 'stopped while it was checked: not sent back'); assert.strictEqual(told.length, 0);
   await during(async (x) => { assert.strictEqual((await W.stopById(x.id)).ok, true); }); assert.strictEqual(w.status, 'stopped');
   await during(async (x) => { assert.strictEqual((await W.hold(x.id)).held, true); }); assert.strictEqual(w.status, 'held'); assert.strictEqual(sent.length, 1); await W.stop(w.id);
+  // he stops it, or puts it on hold, at the very moment it is being sent back: his word stands
+  for (const act of ['stop', 'hold']) for (const at of ['note', 'why']) {
+    let did = 0; const hit = async () => { if (!did && (at === 'note' ? sent.length === 1 : sent.length === 3)) { did = 1; await W[act](w.id); } };
+    const base = deps(); w = null; const runs = at === 'note' ? [PD, 'DONE\nok'] : [PD, PD, PD, 'DONE\nok'];
+    w = await go(DOOR, runs, runs.map(() => ({ fix: ['x'] })), at === 'note' ? { gh: async (p, o = {}) => { if (/comments/.test(p) && o.method === 'POST') await hit(); return base.gh(p, o); } } : { tell: async (t) => { told.push({ t, o: 'jarvis' }); if (/done this over/.test(t)) await hit(); } });
+    assert.ok(await until(() => did), `${act} ${at}`); await sleep(80); assert.strictEqual(w.status, act === 'stop' ? 'stopped' : 'held', `${act} at ${at}`); assert.strictEqual(sent.length, at === 'note' ? 1 : 3, `${act} at ${at}: no new run`); await W.stop(w.id);
+  }
   // a restart in the middle of it: it is checked again, never lost and never handed over half done
   settings.workers = JSON.stringify({ 90: { id: '90', kind: 'code', title: 'Cut', task: 'fix the cut', status: 'unfinished', partial: true, result: PD, branch: 'worker/90-cut', pushed: 'pushed `x`', issue: 5, createdAt: Date.now(), startedAt: Date.now(), endedAt: Date.now(), leg: 1 } });
   told.length = issue.length = sent.length = looked.length = 0; script = ['DONE\nok']; checks = [{ fix: ['x'] }, { g: 'A+' }]; W._setDeps(deps()); await W.recover(); assert.ok(await until(() => told.length)); assert.deepStrictEqual(looked.map((x) => x.status), ['unfinished', 'done']); assert.match(told[0].t, /^✅/);
@@ -173,6 +202,8 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   const out = await W.ship('all'); assert.match(out, /^nothing to ship/); assert.match(out, /LEFT OUT because it is NOT finished: #72 "Half job"/);
   const N = require('../jarvisNightly'); N._setDeps({ workers: [{ id: '1', kind: 'code', title: 'Half', status: 'needs_you', partial: true, endedAt: at, branch: 'b', pushed: 'pushed b' }, { id: '2', kind: 'code', title: 'Looking', status: 'unfinished', partial: true, endedAt: at, percent: 95, branch: 'c', pushed: 'pushed c' }], jobs: [], prs: [], merged: async () => false, now: at });
   const night = (await N.reportText()).text; assert.match(night, /Didn't finish today \(1\):\n1\. Half \(NOT ready, not finished\)/); assert.match(night, /Waiting to ship: nothing/); assert.match(night, /Running now \(1\):\n2\. Looking/); assert.match(night, /Finished today: nothing/); N._setDeps(null);
-  const L = require('../theLead'), src = require('fs').readFileSync(require.resolve('../theLead'), 'utf8'); assert.ok(L && /!j\.grading && j\.status !== 'unfinished'/.test(src), 'his list never reads a job being checked as built');
+  const L = require('../theLead'); { const row = (x) => { const i = {}; L._settle(i, { kind: 'code', status: 'needs_you', partial: true, branch: 'b', result: PD, ...x }, at); return i; };
+    let i = row({ openFix: ['The door sticks'], openHim: [] }); assert.strictEqual(i.status, 'stuck', 'nothing for him to give: it is not "waiting on you"'); assert.match(i.note, /^NOT ready\. Still broken: The door sticks/); i = row({ openFix: [], openHim: ['Your OK'] }); assert.strictEqual(i.status, 'needs_you'); assert.match(i.note, /^NOT ready\. Only you can give: Your OK/); i = row({ partial: false, result: 'Which account?' }); assert.deepStrictEqual([i.status, i.note], ['needs_you', 'Which account?']); }
+  const src = require('fs').readFileSync(require.resolve('../theLead'), 'utf8'); assert.ok(L && /!j\.grading && j\.status !== 'unfinished'/.test(src), 'his list never reads a job being checked as built');
   console.log('unfinished jobs: all passed'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

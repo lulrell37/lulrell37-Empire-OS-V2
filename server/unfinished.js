@@ -7,31 +7,55 @@ const clean = (t) => String(t || '').replace(/[*_`]+/g, '').replace(/\s+/g, ' ')
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const NOTHING = /^\W*(?:nothing|none|no(?:ne)?\b(?: new| more| other)?(?: (?:risks?|flaws?|problems?|issues?))?|zero|0)\b/i;
 
-// The NOT DONE lines of its own ASKED AND DONE list.
+// The NOT DONE lines of its own ASKED AND DONE list: a bullet, a number or a table row, with the verdict at the end of the line.
 function notDone(text) {
-  const list = (/ASKED AND DONE:?[^\n]*\n([\s\S]*?)(?=\n\s*(?:#+ |\*\*|[A-Z][A-Z' ]{6,}:)|$)/.exec(String(text || '')) || [])[1] || '';
-  return list.split('\n').map((l) => /^\s*[-*•](.*?)[—–-]\s*\**NOT DONE\b\**\s*(.*)$/.exec(l)).filter(Boolean)
-    .map((m) => `${clean(m[1])}${clean(m[2]) ? ` ${clean(m[2])}` : ''}`.trim() || 'one of the things asked for').slice(0, 10);
-}
-// "Rounds run: 4; round 4 still found: …" (fixVerify.js WHAT CAN GO WRONG). Only that report line itself, never words about the rule; what it
-// marks NEEDS YOUR OK is his to decide, not an open flaw.
-function stillFound(text) {
-  const out = [];
+  const out = []; let on = 0; // 0 = outside the list, else the heading's level (9 = not a # heading)
   for (const raw of String(text || '').split('\n')) {
-    const m = /^[\s>#*_`•-]*Rounds run\b.*?\bround\s+\d+\s+still\s+(?:found|finds)\b\s*:?\s*(.*)$/i.exec(raw);
-    if (!m) continue;
-    for (const x of clean(m[1]).split(/\s*;\s*/)) if (/[a-z0-9]{2}/i.test(x) && !NOTHING.test(x) && !/NEEDS YOUR OK/i.test(x)) out.push(x);
+    const h = /^\s*(#+)?[\s>*_]*(.*?)[\s*_]*$/.exec(raw), level = h[1] ? h[1].length : 9;
+    if (/^ASKED AND DONE\b/.test(h[2])) { on = level; continue; }
+    if (!on) continue;
+    if ((h[1] && level <= on) || (!/^\s*[-*•|\d]\s/.test(raw) && /^[A-Z][A-Z' ]{6,}:?$/.test(h[2]))) { on = 0; continue; }
+    const line = raw.replace(/"[^"]*"|“[^”]*”/g, (q) => q.replace(/NOT DONE/g, 'not done')); // a line that only talks about the words
+    const m = /^\s*(?:[-*•]|\d+[.)]|\|)\s*(.*?)\s*(?:[—–:|]|\s-|-\s)\s*[^\w\s]*\s*NOT DONE\b[*_]*\s*(.*)$/.exec(line);
+    if (m && !/[—–:|-]\s*[*_]*DONE\b/.test(m[2])) out.push(`${clean(m[1])} ${clean(m[2]).replace(/^[|\s]+|[|\s]+$/g, '')}`.trim() || 'one of the things asked for');
   }
   return out.slice(0, 10);
 }
-// What its own report puts on him: "<the risk> — NEEDS YOUR OK (<why>)".
-const needsOk = (text) => String(text || '').split('\n').map((l) => /^\s*(?:[-*•]|\d+[.)])?\s*(.+?)\s*[—–-]+\s*\**NEEDS YOUR OK\b\**\s*(.*)$/.exec(l)).filter(Boolean).map((m) => `${clean(m[1])}${clean(m[2]) ? ` ${clean(m[2])}` : ''}`).slice(0, 8);
+// A thing its own line says is his to give, or nobody else's.
+const HIS = /\b(?:needs?|waiting (?:on|for)|waits? (?:on|for)) (?:you|your|his|him|mr\.? burrus)\b|\bonly (?:you|he|mr\.? burrus) (?:can|has|have|holds?|knows?)\b|NEEDS YOUR OK/i;
+// "Rounds run: 4; round 4 still found: …" (fixVerify.js WHAT CAN GO WRONG). Only that report line itself, never words about the rule, and only
+// when it is about the LAST round: a clean round after it means it was fixed. What is his to give is not an open flaw.
+function stillFound(text) {
+  const out = [];
+  for (const raw of String(text || '').split('\n')) {
+    const m = /^[\s>#*_`•-]*Rounds run\b\D*(\d+)?.*\bround\s+(\d+)\s+still\s+(?:found|finds)\b\s*:?\s*(.*)$/i.exec(raw.replace(/[*_`]+/g, ''));
+    if (!m || (m[1] && Number(m[2]) < Number(m[1])) || /\bround\b[^;.]*\b(?:found|finds) (?:nothing|no\b)/i.test(m[3])) continue;
+    for (const x of clean(m[3]).split(/\s*;\s*/)) if (/[a-z0-9]{2}/i.test(x) && !/^<[^>]*>\.?$/.test(x) && !NOTHING.test(x) && !HIS.test(x)) out.push(x);
+  }
+  return out.slice(0, 10);
+}
+// What its own report puts on him: "<the risk> — NEEDS YOUR OK (<why>)", or the bullets under a NEEDS YOUR OK heading.
+function needsOk(text) {
+  const out = []; let under = false;
+  for (const l of String(text || '').split('\n')) {
+    const m = /^\s*(?:[-*•]|\d+[.)])?\s*(.*?[^\s*_#>-].*?)\s*[—–-]+\s*\**NEEDS YOUR OK\b\**\s*(.*)$/.exec(l);
+    if (m) { out.push(`${clean(m[1])}${clean(m[2]) ? ` ${clean(m[2])}` : ''}`); continue; }
+    if (/^[\s#*_>]*NEEDS YOUR OK\b[^a-z]*$/.test(l)) { under = true; continue; }
+    const b = under && /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(l);
+    if (b) { if (!NOTHING.test(clean(b[1]))) out.push(clean(b[1])); } else if (l.trim()) under = false;
+  }
+  return out.slice(0, 8);
+}
+// The flaws of its last round that nothing in `said` speaks about.
+const left = (text, said) => { const w = (t) => new Set(String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []), have = w(said.join(' ')); return stillFound(text).filter((x) => ![...w(x)].some((y) => have.has(y))); };
 const open = (text) => [...notDone(text), ...stillFound(text)];
 
-// Words in an unfinished job's own report that read like "push it" never reach him. Only the clause that says so goes; the rest stays.
-const PUSHY = /\b(?:ready (?:for (?:you|your|him|his|mr\b|a push|the push|push|shipping|launch|review|release)|to (?:push|ship|go|merge|deploy|launch|release|be (?:pushed|shipped|merged|released)))|(?:is|are|it[’']?s|that[’']?s|all|now|everything|fully|and) (?:now |all |fully )?ready(?=\s*(?:[.,;:!?)*]|$|when|whenever|as soon|once))|ready[- ]to[- ](?:push|ship)|built and tested|say (?:the word|["“'‘]?(?:push|yes|go)\b)|push it (?:when|whenever|now|live)|(?:once|when|until|after) you (?:push|say)|(?:your|his) push\b|(?:waiting (?:on|for)|(?:just )?needs?) (?:your|his|mr\.? burrus[’']?s?) (?:push|yes|tap|go)\b|for your (?:yes|go|tap)\b|good to go|all set)/i;
-const PUSHY_NOT = /\b(?:not|isn[’']?t|aren[’']?t|wasn[’']?t|never|nothing|nowhere near)\b[^.!?;,]{0,30}\b(?:ready|built and tested|good to go|all set)/i;
-const pushy = (x) => PUSHY.test(x) && !PUSHY_NOT.test(x);
+// An unfinished job's own words about pushing, shipping, going live or being ready never reach him: any clause that touches it goes, the rest
+// stays, and the full report is one tap away. Broad on purpose (a list of exact phrases always missed the next one); "not ready" and "not
+// live" are the truth and stay.
+const PUSHY = /\b(?:push\w*|ship(?:s|ped|ping|pable)?|merg(?:e|es|ed|ing)|deploy\w*|releas\w*|launch\w*|ready|production|live|good to go|all set|(?:re)?approv\w*|green ?light\w*|built,? (?:and )?tested|tested and built|(?:your|his|the) (?:yes|go|tap|word|ok|okay|go-ahead)|say (?:go|yes|so|when)|go(?:es)? out|all green|(?:everything|it|all|this|that|work|and)(?: is|[’']s| are)? (?:now |all |fully )?(?:done|finished|complete))\b/i;
+const PUSHY_NOT = /\b(?:not|isn[’']?t|aren[’']?t|wasn[’']?t|never|nothing|nowhere near)\b[^.!?;,:—–]{0,30}?\b(?:ready(?: (?:to|for) (?:push|ship|merge|deploy|release))?|live|pushed|shipped|merged|deployed|released|built and tested|good to go|all set|done|finished|complete)\b/gi;
+const pushy = (x) => PUSHY.test(x.replace(/https?:\/\/\S+/g, ' ').replace(PUSHY_NOT, ' '));
 function noPushTalk(text) {
   return String(text || '').split('\n').map((raw) => {
     if (!pushy(raw)) return raw;
@@ -50,21 +74,26 @@ function noPushTalk(text) {
 }
 
 // What he reads on top of an unfinished job: what is still broken, and what only he can give. From the check when it ran, else the job's own lines.
+// The things themselves are shown as they are, whatever words they use; only "your push" on its own is not a thing to give.
+const ASKS_PUSH = /^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
+const shown = (l) => [...new Set(l.map((x) => String(x || '').trim()).filter((x) => x && !ASKS_PUSH.test(x)))];
 function lists(w) {
-  const fix = w.openFix && w.openFix.length ? w.openFix : (w.openHim && w.openHim.length ? [] : open(w.result));
-  const him = w.openHim && w.openHim.length ? w.openHim : needsOk(w.result);
-  return { fix: [...new Set(fix.map((x) => noPushTalk(x)).filter(Boolean))], him: [...new Set(him.map((x) => noPushTalk(x)).filter(Boolean))].filter((x) => !fix.includes(x)) };
+  const looked = (w.openFix && w.openFix.length) || (w.openHim && w.openHim.length), own = looked ? [] : open(w.result);
+  const fix = looked ? w.openFix || [] : own.filter((x) => !HIS.test(x));
+  const him = looked ? w.openHim || [] : [...own.filter((x) => HIS.test(x)), ...needsOk(w.result)];
+  return { fix: shown(fix), him: shown(him).filter((x) => !fix.includes(x)) };
 }
 const bullets = (l) => l.map((x) => `- ${x}`).join('\n');
 function block(w) {
   const { fix, him } = lists(w);
   return [w.noVerdict && 'It stopped part-way, without a final report.',
     fix.length ? `Here is what is still broken:\n${bullets(fix)}` : !him.length && 'Here is what is still broken: it stopped before the work was finished. What it did get done is below.',
-    him.length && `What only you can give:\n${bullets(him)}`].filter(Boolean).join('\n\n');
+    him.length && `What only you can give:\n${bullets(him)}`,
+    fix.length && w.heldBack && 'I did not send it back to be fixed, because your hold on automatic jobs covers that too. Say "redo my orders" and I keep fixing until it is right.'].filter(Boolean).join('\n\n');
 }
 function spoken(w) {
-  const { fix, him } = lists(w), dot = (x) => (/[.!?]$/.test(x) ? x : `${x}.`);
+  const { fix, him } = lists(w), dot = (y) => { const x = y.length > 170 ? y.slice(0, 168).replace(/\s+\S*$/, '') : y; return /[.!?]$/.test(x) ? x : `${x}.`; };
   return [fix.length && `Still broken: ${fix.slice(0, 2).map(dot).join(' ')}${fix.length > 2 ? ` And ${fix.length - 2} more.` : ''}`, him.length && `Only you can give: ${him.slice(0, 2).map(dot).join(' ')}`].filter(Boolean).join(' ');
 }
 const LIVE = 'Is it live? No, and it is NOT ready to push.';
-module.exports = { notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };
+module.exports = { left, notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };

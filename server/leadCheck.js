@@ -106,9 +106,9 @@ async function check(w, { mayRedo = true } = {}) {
     v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);
     if (!v) throw new Error('the check came back unreadable');
     if (open && !v.fix.length) {
-      // What its own last round still found is for the job to fix, whatever the check says; and "nothing open" about a job that says it
-      // isn't finished is no answer: it finishes what it named, or says DONE with the proof.
-      const found = U.stillFound(w.result);
+      // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
+      // finished is no answer: it finishes what it named, or says DONE with the proof.
+      const found = U.left(w.result, v.onlyHim);
       if (found.length) v.fix = found.map((x) => `Your own last round still found this, fix it: ${x}`.slice(0, 400));
       else if (!v.onlyHim.length) v.fix = ['Finish what your own report still names as not done or not tested. If nothing is left, say DONE on the first line and show the proof.'];
     }
