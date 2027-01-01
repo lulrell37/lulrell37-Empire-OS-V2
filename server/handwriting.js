@@ -63,7 +63,7 @@ function parseWrite(arg) {
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
     .replace(new RegExp(`\\b(${NUM})(?=(?:\\s*(?:to|or|-|–|—)\\s*(?:${NUM}|\\d+(?:\\.\\d+)?))?(?:\\s+more)?[\\s-]+(?:seconds?|secs?)\\b)`, 'gi'), (_, w) => SAID[w.toLowerCase().replace(/ of$/, '')]).replace(/(\d) more (?=(?:seconds?|secs?)\b)/gi, '$1 ') // "three seconds"
     .replace(/(?:\b(?:about|around|roughly|approximately|approx\.?|exactly|maybe|another|just|only)\s+|~\s*)(?=\d)/gi, '').replace(/\b(?:right|exactly|just) (?=(?:at|on|when|as)\b)/gi, '') // "for about 4s"
-    .replace(/\b(over|taking|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
+    .replace(/\b(over|taking|takes?|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
@@ -104,7 +104,7 @@ function parseWrite(arg) {
   take(/\b(?:right )?(?:at|near|towards?) (?:the )?(?:very )?end\b/i, () => { o.last = 0; });
   take(/\b(?:right )?(?:at|from) (?:the )?(?:very )?(?:start|beginning)\b/i, () => { o.at = 0; });
   take(new RegExp(`\\b(?:until|till|to)\\s+${SECS}`, 'i'), (_, v) => { o.until = secs(v); });
-  take(new RegExp(`\\b(?:over|taking|written in|write time)\\s+${SECS}`, 'i'), (_, v) => { o.over = secs(v); });
+  take(new RegExp(`\\b(?:over|(?:(?:writing|writes|it) )?tak(?:ing|es?)|written in|write time)\\s+${SECS}(?: to write(?: it)?)?`, 'i'), (_, v) => { o.over = secs(v); });
   take(new RegExp(`\\b(?:for|hold(?: for)?|stays?(?: for)?)\\s+${SECS}`, 'i'), (_, v) => { o.hold = secs(v); });
   take(new RegExp(`\\b(?:at|from|starts?(?: at| after)?|after|@)\\s*${SECS}`, 'i'), (_, v) => { o.at = secs(v); });
   if (/\b(?:top|upper|bottom|lower)\b/i.test(s)) take(/\b(?:in the )?cent(?:er|re)(?:e?d)?\b/i, () => {}); // "centered at the top": it is written centred anyway
