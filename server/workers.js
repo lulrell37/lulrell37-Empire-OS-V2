@@ -1652,6 +1652,7 @@ async function statusText(owner = '') {
     else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
+  for (const w of all) if (require('./gameShip').isGame(w) && (w.status === 'done' || w.partial) && !tags[w.id]) tags[w.id] = ' — game work: saved in the private game project; it goes live with the next game publish, not with [WORKER_SHIP]';
   const wt = require('./workerTools');
   await Promise.all(all.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => {
     try {
@@ -2190,11 +2191,42 @@ async function resumeIntegration() {
 }
 
 async function ship(ref, owner = '') { return shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {}); }
+// "Push 9, 10 and 11": he counts by the numbers on his list (theLead.js), which are not job numbers. Only a number no job has is looked up there.
+async function listToJobs(ref) {
+  const nums = String(ref || '').match(/\d+/g) || [];
+  if (!nums.some((n) => !list[n])) return ref;
+  let items = [];
+  try { items = (await require('./theLead').read()).items || []; } catch (e) { console.error(`workers failed: his list for the push: ${e.message}`); return ref; }
+  return String(ref).replace(/(^|[,;\s#])(\d+)(?=$|[,;\s])/g, (m, a, n) => { const it = !list[n] && items.find((x) => String(x.n) === n); const id = it && (it.jobs || []).map(String).filter((j) => list[j]).pop(); return id ? a + id : m; });
+}
 async function shipRun(ref, ctx) {
   await load();
-  const { pick, missing } = resolveShip(ref, ctx && ctx.owner);
+  ref = await listToJobs(ref);
+  const { pick, missing: miss } = resolveShip(ref, ctx && ctx.owner);
+  // game jobs have nothing in this project to merge: they are named for what they are, and the rest ships (gameShip.js)
+  const G = require('./gameShip'), game = gameNamed(ref, miss, ctx && ctx.owner), missing = miss.filter((m) => !game.some((g) => g.by === m));
+  if (game.length) {
+    const said = await G.note(game.map((g) => g.w));
+    if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in. ${said}`;
+    return pick.length ? `${await shipPicked(pick, ctx)} ${said}` : said;
+  }
+  // a job that worked on both (this project and the game): its half here ships, its half in the game is said
+  const both = pick.filter((w) => !w.external && G.worksOnGame(w));
+  if (both.length) { const said = await G.note(both); return `${await shipPicked(pick, ctx)} ${said}`; }
   if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.`;
+  return shipPicked(pick, ctx);
+}
+// Finished game jobs a ship names, by number or title; "all" names them only when nothing else is there to ship.
+function gameNamed(ref, missing, owner = '') {
+  const G = require('./gameShip'), done = Object.values(list).filter((w) => G.isGame(w) && !['rebase', 'integration'].includes(w.purpose) && (owner !== 'ara' || isAra(w)) && (w.status === 'done' || w.partial)).sort((a, b) => a.createdAt - b.createdAt);
+  const all = /^\s*(all)?\s*$/i.test(String(ref || ''));
+  if (all) return resolveShip('all', owner).pick.length ? [] : done.slice(-12).map((w) => ({ w, by: 'all' }));
+  const out = [];
+  for (const m of missing) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || x.title.toLowerCase().includes(m))) if (!out.some((o) => o.w === w)) out.push({ w, by: m });
+  return out;
+}
+async function shipPicked(pick, ctx) {
   // A branch already in main is skipped with a receipt line, never a failure for the batch.
   const skipped = [];
   for (let i = pick.length - 1; i >= 0; i--) {
