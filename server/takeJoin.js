@@ -65,7 +65,7 @@ function parseJoin(arg, count) {
   if (extra.some((c) => /^(?:take |clip |video |link )?\d+$/i.test(c) || /\d\s*(?:then|before|after|->|>)\s*(?:take |clip |video |link )?\d/i.test(c) || /\b\d+\s+(?:is |goes |comes |plays )?(?:first|last|second)\b/i.test(c))) throw new Error('join: the takes play in the order of their links; put the links in the order you want and write just join');
   // Anything else that sounds like an order (where, whose sound, which first) is never let slip into the notes.
   const lost = extra.filter((c) => /\d|\b(?:first|second|third|last|reversed?|order|start|begin|split|corner|background|foreground|front|behind|inset|pip|swap(?:ped)?|stack(?:ed)?|halves|half|picture in picture|side|sound|audio|voice|silent|mute|from)\b/i.test(c));
-  if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; from 2 at 3s), with sound from 1, or sound none`);
+  if (lost.length) throw new Error(`join: "${lost.join(', ')}" isn't something a join can follow. The takes play in the order of their links (just join), or share one picture (join: top from 1, bottom from 2; left / right / middle; a size like bottom 40% from 2; box left% top% width% height% from 2; bottom from 2 at 3s, to bring it in later), with sound from 1, or sound none`);
   o.extra = extra.join(', ');
   if (o.parts.length) {
     if (o.after) throw new Error('join: either one after the other, or parts of one picture, not both');
