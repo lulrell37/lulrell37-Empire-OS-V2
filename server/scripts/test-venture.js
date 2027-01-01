@@ -145,4 +145,29 @@ assert.ok(!ids.some((i) => ['ara', 'sage', 'atlas'].includes(i)));
   assert.strictEqual(out.ask, '', 'no plain question for it');
   assert.strictEqual(out.confirms.length, 1, 'stays a real card');
   console.log('venture: persona gate + confirm card checks passed');
+
+  // Owner, 2026-12-31: no more "Start a new venture?" cards (one came for a club in his game, one for this app's own features). Off
+  // unless he says so, for both personas, and "turn everything back on" never brings them back.
+  process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://x:x@127.0.0.1:1/x';
+  const db = require('../db'), sync = require('../syncStore'), sw = require('../switches'), fake = require('./fake-intent');
+  const set = {}, cards = []; const q0 = db.query, g0 = sync.getSetting, s0 = sync.setSetting;
+  db.query = async (sql, p) => { if (/INSERT INTO tg_pending/.test(sql)) cards.push(p[2]); return { rows: [] }; };
+  sync.getSetting = async (k, d) => (k in set ? set[k] : d); sync.setSetting = async (k, v) => { set[k] = v; };
+  sw._setDeps && sw._setDeps({ getSetting: sync.getSetting, setSetting: sync.setSetting });
+  const judge = fake.install({ venture: { '*': 'YES' } });
+  const { _ventureStep } = require('../personaRuntime');
+  const say = async (p, t) => { const sink = { confirms: [] }; const r = await _ventureStep(p, t, {}, sink); assert.strictEqual(r, ''); return sink.confirms.length; };
+  for (const p of ['ara', 'jarvis']) for (const t of ['I want to start a candle business', 'Build me a brand new club from scratch', 'We are going to make you into the real thing, build it', 'I want to launch a podcast']) assert.strictEqual(await say(p, t), 0, `${p}: ${t}`);
+  assert.ok(!cards.length && !judge.calls.length, 'no card, and not even a check');
+  assert.ok(!sw.match('everything').includes('new_ventures') && !sw.match('all').includes('new_ventures'));
+  for (const w of ['new venture cards', 'the venture cards', 'new ventures', 'new_ventures']) assert.deepStrictEqual(sw.match(w), ['new_ventures'], w);
+  assert.deepStrictEqual(sw.match('idea cards'), ['idea_cards']); assert.deepStrictEqual(sw.match('cards'), ['idea_cards']); assert.ok(!sw.match('news briefs').includes('new_ventures'));
+  sync.getSetting = async () => { throw new Error('db down'); }; sw._setDeps && sw._setDeps({ getSetting: sync.getSetting, setSetting: sync.setSetting });
+  assert.strictEqual(await say('jarvis', 'I want to start a bakery'), 0, 'settings unreadable: still no card');
+  sync.getSetting = async (k, d) => (k in set ? set[k] : d); sw._setDeps && sw._setDeps({ getSetting: sync.getSetting, setSetting: sync.setSetting });
+  assert.ok(/ON/.test(await sw.tag('SWITCH_ON', 'new venture cards', { asked: 'turn the new venture cards back on', persona: 'ara' })));
+  assert.strictEqual(await say('ara', 'I want to start a candle shop, go'), 1, 'his own word brings them back'); assert.deepStrictEqual(cards, ['venture_start']);
+  for (const f of ['server/personas.js', 'src/personas/personas.js']) assert.ok(/those cards are OFF since 2026-12-31/.test(fs.readFileSync(require('path').join(__dirname, '..', '..', f), 'utf8')), f);
+  db.query = q0; sync.getSetting = g0; sync.setSetting = s0;
+  console.log('venture: no cards unless he asks for them');
 })().catch((e) => { console.error(e); process.exit(1); });

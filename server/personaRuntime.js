@@ -2921,4 +2921,4 @@ const runAraTurn = (userText, deliver) => runPersonaTurn('ara', userText, delive
 module.exports = { _newestBeforeWrites: newestBeforeWrites, _gate: { hisSaid, wideAsk, answering },
   runVentureConfirmed, recentWorker, CONTINUITY, resumeVenture, teammateReplyNote,
   weatherBlock, newsBlock, etsyBlock, araTools, araToolsFor, araGroupText, systemPrompt,
-  factsFor, recallDays, runPersonaTurn, runAraTurn, deepResearchNow, runDeepResearch, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools };
+  factsFor, recallDays, runPersonaTurn, runAraTurn, deepResearchNow, runDeepResearch, gatherContext, contextBlock, applyEffects, runInjections, findTags, relayToPersona, genericTools, _ventureStep: ventureStep };
