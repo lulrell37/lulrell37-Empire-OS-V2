@@ -63,6 +63,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   for (const t of ['Login fails until you say yes on your phone.', 'Everything is all set except the login, which fails.', 'The push notification is late.']) assert.ok(U.block({ openFix: [t], openHim: [] }).includes(`still broken:\n- ${t}`), t);
   assert.deepStrictEqual(U.lists({ openFix: ['x'], openHim: ['Your push.', 'His OK to push this', 'Your OK to merge it', 'Your go-ahead to ship it', 'Ship it (waiting on your tap)', 'Say "push" and it ships', 'Needs your yes'] }).him, []);
 
+  assert.deepStrictEqual(U.lists({ result: 'PARTLY DONE\nASKED AND DONE:\n- The weapons — NOT DONE (all built and tested; the left hand is left)' }).fix, ['The weapons (the left hand is left)']);
   assert.deepStrictEqual(U.lists({ openFix: ['The old page shows (it clears up when you say push)'], openHim: [] }).fix, ['The old page shows']);
   // ── what a run really is ──
   const st = (result, status = 'done') => { const o = W.codeStatus({ status, result }); return [o.status, !!o.partial, !!o.noVerdict]; };
