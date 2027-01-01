@@ -20,9 +20,9 @@ const WHO = new Set(['jarvis', 'ara']);
 const OWN_WAY = new Set(['rebase', 'integration', 'feature', 'autofix']); // these have their own way in, or are part of a push already
 const OPEN = ['queued', 'running', 'held', 'unfinished', 'done', 'needs_you', 'failed'];
 
-let deps = null;
+let deps = null, E = {}; // E: what workers.js lends this file (it registers on load)
 const D = () => deps || {
-  W: require('./workers'), query: (...a) => require('./db').query(...a), now: () => Date.now(),
+  W: Object.assign({}, require('./workers'), E), query: (...a) => require('./db').query(...a), now: () => Date.now(),
   ask: (system, user, spot) => require('./intentJudge').ask(system, user, { spot, model: MODEL(), maxTokens: 300, timeoutMs: 20000 }),
 };
 const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
@@ -207,4 +207,4 @@ function line(w, aloud = false) {
 // After a job's name wherever a persona reads the job list.
 const tagText = (w) => { const a = w.ahead; return !a || w.shipped ? '' : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
 
-module.exports = { enabled, turn, fromTag, forNew, stands, notYet, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };
+module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };

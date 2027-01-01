@@ -2215,6 +2215,66 @@ async function resumeIntegration() {
   for (const [id, b] of Object.entries(all)) if (b.state === 'checking') await integrationEvaluate(id).catch((e) => console.error(`integration check failed: resuming ${id}: ${e.message}`));
 }
 
+async function ship(ref, owner = '') { return shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {}); }
+async function shipRun(ref, ctx) {
+  await load();
+  const { pick, missing } = resolveShip(ref, ctx && ctx.owner);
+  if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
+  if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.`;
+  // He says push for one that is already going out on his earlier word: it isn't pushed twice.
+  if (!(ctx && ctx.batch) && pick.some((w) => w.ahead && w.ahead.state === 'shipping')) {
+    const busy = await shipsGoing(), going = pick.filter((w) => w.ahead && w.ahead.state === 'shipping' && busy.has(String(w.id)));
+    for (const w of going) pick.splice(pick.indexOf(w), 1);
+    if (!pick.length) return `ALREADY ON ITS WAY — ${going.map((w) => `"${w.title}"`).join(', ')} is being pushed right now on what he said earlier. Nothing more to do; he hears when it is in.`;
+  }
+  // A branch already in main is skipped with a receipt line, never a failure for the batch.
+  const skipped = [];
+  for (let i = pick.length - 1; i >= 0; i--) {
+    mergedCache.delete(pick[i].branch);
+    if (await mergedInMain(pick[i]) === true) {
+      if (!pick[i].external) update(pick[i], { shipped: Date.now() });
+      skipped.unshift(`"${pick[i].title}" (${pick[i].branch}): already in main, skipped`);
+      pick.splice(i, 1);
+    }
+  }
+  if (!pick.length) return `nothing to ship: ${skipped.join('; ')}.`;
+  if (skipped.length) {
+    const rest = await shipRunPick(pick, ctx);
+    return `${rest} Skipped: ${skipped.join('; ')}.`;
+  }
+  return shipRunPick(pick, ctx);
+}
+async function shipRunPick(pick, ctx) {
+  if (pick.length > 1 || (pick.length === 1 && await integrationOn())) {
+    pick.sort((a, b) => a.createdAt - b.createdAt);
+    return shipBatch(pick, ctx);
+  }
+  const { owner, repo } = d().repo();
+  const w = pick[0];
+  const lines = [];
+  let server = false, app = false;
+  try {
+    // Files are read before the merge (after it, main already holds them).
+    const files = await filesOf(owner, repo, w);
+    const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
+    if (!w.external) update(w, { shipped: Date.now() });
+    if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
+    if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
+    else {
+      if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
+      if (files.some((f) => !NO_APK.test(f))) app = true;
+      lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
+      require('./fixVerify').onShipped(w, { server }); // replayed live once the redeploy is up
+    }
+  } catch (e) {
+    if (isConflict(e) && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) return startRebase(pick, [w], ctx);
+    if (isConflict(e) && ctx.round) ctx.capped = true;
+    lines.push(`"${w.title}": NOT merged — ${isConflict(e) ? CONFLICT_TEXT(w) : e.message}`);
+    if (!isConflict(e) && !w.external) logFailure(w, `ship failed: ${e.message}`);
+  }
+  return shipTail(lines, server, app);
+}
+
 // ── "When that one finishes, push it" (server/pushAhead.js; owner, 2027-01-01) ─────────────────────────────────────────────────────────
 // His early word lives on the job itself (w.ahead: { at, said, to, state }), so it can only ever push THAT job. waiting → checking → shipping →
 // (w.shipped), or held / failed / nothing, each of which needs his word again. It goes through the same ship as a word said now: test merge, integration
@@ -2309,66 +2369,8 @@ async function resumeAhead() {
     w.reportedAt = Date.now(); await settleAhead(w);
   }
 }
-
-async function ship(ref, owner = '') { return shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {}); }
-async function shipRun(ref, ctx) {
-  await load();
-  const { pick, missing } = resolveShip(ref, ctx && ctx.owner);
-  if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
-  if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.`;
-  // He says push for one that is already going out on his earlier word: it isn't pushed twice.
-  if (!(ctx && ctx.batch) && pick.some((w) => w.ahead && w.ahead.state === 'shipping')) {
-    const busy = await shipsGoing(), going = pick.filter((w) => w.ahead && w.ahead.state === 'shipping' && busy.has(String(w.id)));
-    for (const w of going) pick.splice(pick.indexOf(w), 1);
-    if (!pick.length) return `ALREADY ON ITS WAY — ${going.map((w) => `"${w.title}"`).join(', ')} is being pushed right now on what he said earlier. Nothing more to do; he hears when it is in.`;
-  }
-  // A branch already in main is skipped with a receipt line, never a failure for the batch.
-  const skipped = [];
-  for (let i = pick.length - 1; i >= 0; i--) {
-    mergedCache.delete(pick[i].branch);
-    if (await mergedInMain(pick[i]) === true) {
-      if (!pick[i].external) update(pick[i], { shipped: Date.now() });
-      skipped.unshift(`"${pick[i].title}" (${pick[i].branch}): already in main, skipped`);
-      pick.splice(i, 1);
-    }
-  }
-  if (!pick.length) return `nothing to ship: ${skipped.join('; ')}.`;
-  if (skipped.length) {
-    const rest = await shipRunPick(pick, ctx);
-    return `${rest} Skipped: ${skipped.join('; ')}.`;
-  }
-  return shipRunPick(pick, ctx);
-}
-async function shipRunPick(pick, ctx) {
-  if (pick.length > 1 || (pick.length === 1 && await integrationOn())) {
-    pick.sort((a, b) => a.createdAt - b.createdAt);
-    return shipBatch(pick, ctx);
-  }
-  const { owner, repo } = d().repo();
-  const w = pick[0];
-  const lines = [];
-  let server = false, app = false;
-  try {
-    // Files are read before the merge (after it, main already holds them).
-    const files = await filesOf(owner, repo, w);
-    const r = await ghRetry(`/repos/${owner}/${repo}/merges`, { method: 'POST', body: { base: 'main', head: w.branch, commit_message: msgFor(w) } });
-    if (!w.external) update(w, { shipped: Date.now() });
-    if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
-    if (!r || !r.sha) lines.push(`"${w.title}": already in main`);
-    else {
-      if (files.some((f) => /^server\//.test(f) || /^site\//.test(f))) server = true;
-      if (files.some((f) => !NO_APK.test(f))) app = true;
-      lines.push(`"${w.title}": merged into main (${files.length} file${files.length === 1 ? '' : 's'})`);
-      require('./fixVerify').onShipped(w, { server }); // replayed live once the redeploy is up
-    }
-  } catch (e) {
-    if (isConflict(e) && autoRebaseOn() && (ctx.round || 0) < MAX_REBASE_ROUNDS) return startRebase(pick, [w], ctx);
-    if (isConflict(e) && ctx.round) ctx.capped = true;
-    lines.push(`"${w.title}": NOT merged — ${isConflict(e) ? CONFLICT_TEXT(w) : e.message}`);
-    if (!isConflict(e) && !w.external) logFailure(w, `ship failed: ${e.message}`);
-  }
-  return shipTail(lines, server, app);
-}
+require('./pushAhead').engine({ setAhead, settleAhead, resumeAhead });
+require('./pressing').engine({ toFront });
 
 // name: WORKER_* (J.A.R.V.I.S.) or ARA_JOB_* (A.R.A., owner 'ara': her own jobs, same list, her own 8 slots).
 // Receipts never say "worker": the persona describes this as itself doing several things at once.
@@ -2689,9 +2691,10 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
 const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all, or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
- - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled). That ends it for good: never use it to make room for another one. What he keeps pushing on goes to the front by itself, and the job that started last saves its work, gives up its place and picks back up after.
- - "WHEN THAT ONE FINISHES, PUSH IT" HOLDS (his order, 2027-01-01): when he says to push a job once it is done, the code saves it on that one job and it goes out by itself when it is finished and passed its checks. You'll see what was saved in this prompt; emit [WORKER_SHIP: that job] too if you don't. Never tell him his word has to come again for that job, and never ask for it. Only for a job he points at: not for other jobs, and never for sending, posting, buying, deleting, trading or publishing the game.
+ - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${require('./sitePreview').HOW()}
+ - "WHEN THAT ONE FINISHES, PUSH IT" HOLDS (his order, 2027-01-01): when he says to push a job once it is done, the code saves it on that one job and it goes out by itself when it is finished and passed its checks. You'll see what was saved in this prompt; emit [WORKER_SHIP: that job] too if you don't. Never tell him his word has to come again for that job, and never ask for it. Only for a job he points at: not for other jobs, and never for sending, posting, buying, deleting, trading or publishing the game.
+ - WHAT HE KEEPS PUSHING ON GOES FIRST (his order, 2027-01-01): the code reads it from the conversation, puts that job at the front of the line, and when every place is taken the job that started last saves its work, gives up its place and picks back up by itself. You'll see it in this prompt or the start receipt. Never stop a job to make room: a stop ends it for good.
  - ${FIRST_PERSON}`;
 
 // A.R.A.'s own background jobs: the same machinery under her own tag names (owner 'ara'), with 8 places and a
@@ -2710,4 +2713,4 @@ const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { toFront, setAhead, settleAhead, _resumeAhead: () => resumeAhead(), maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });

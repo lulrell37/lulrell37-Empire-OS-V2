@@ -10,9 +10,9 @@ const enabled = () => process.env.PRESSING !== 'off';
 const MODEL = () => process.env.PRESSING_MODEL || 'claude-sonnet-5-5';
 const WINDOW_MS = 2 * 3600e3;
 const WHO = new Set(['jarvis', 'ara']);
-let deps = null;
+let deps = null, E = {}; // E: what workers.js lends this file (it registers on load)
 const D = () => deps || {
-  W: require('./workers'), query: (...a) => require('./db').query(...a), now: () => Date.now(),
+  W: Object.assign({}, require('./workers'), E), query: (...a) => require('./db').query(...a), now: () => Date.now(),
   ask: (system, user) => require('./intentJudge').ask(system, user, { spot: 'what he keeps pushing on', model: MODEL(), maxTokens: 120, timeoutMs: 15000 }),
 };
 const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
@@ -62,4 +62,4 @@ async function turn(asked, persona, { save = true } = {}) {
     return out.length ? `[MOVED TO THE FRONT — the code read in the conversation that he needs this now and already did it, no tag needed:${out.join('')} Tell him so in a few words. Never stop a job to make room: that ends it for good.]` : '';
   } catch (e) { console.error(`pressing failed: ${e.message}`); return ''; }
 }
-module.exports = { enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };

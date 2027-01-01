@@ -21,6 +21,7 @@ Module._load = function (req, parent, ...rest) {
 };
 delete process.env.INTEGRATION_CHECK;
 const W = require('../workers'), PA = require('../pushAhead'), NW = require('../newestWord'), R = require('../personaRuntime'), J = require('../intentJudge');
+Object.assign(W, PA._engine());
 const realTimeout = global.setTimeout;
 let redeployed = 0;
 global.setTimeout = (fn, ms, ...a) => { if (ms === 60000) { redeployed++; return { unref() {} }; } return realTimeout(fn, ms, ...a); };
@@ -244,9 +245,9 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
 
   // ── a restart: kept, picked up once, never twice.
   await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW - 600e3, pushed: 'pushed', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'shipping' } })]);
-  await W.list(); await W._resumeAhead(); await until(() => checks().length); assert.deepStrictEqual(merged(), ['worker/10-x']);
-  await W._resumeAhead(); await still(); assert.strictEqual(merged().length, 1, 'its check is still going: not pushed again');
-  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W._resumeAhead(); await still(); assert.strictEqual(merged().length, 0); ok('restart');
+  await W.list(); await W.resumeAhead(); await until(() => checks().length); assert.deepStrictEqual(merged(), ['worker/10-x']);
+  await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 1, 'its check is still going: not pushed again');
+  await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 0); ok('restart');
 
   // ── work A.R.A. handed him comes back through her, her own job from her, a review after its own report; none of them without his word.
   await setup([job('10', 'Job A', { askedBy: 'ara' }), job('11', 'Her job', { owner: 'ara' }), job('12', 'Review', { purpose: 'review' })], { answers: { [PA.SYSTEM]: named('10', '11', '12') } });

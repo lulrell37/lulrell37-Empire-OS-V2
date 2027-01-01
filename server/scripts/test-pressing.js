@@ -16,6 +16,7 @@ Module._load = function (req, parent, ...rest) {
 };
 process.env.WORKER_POLL_MS = '5';
 const W = require('../workers'), PR = require('../pressing'), PA = require('../pushAhead');
+Object.assign(W, PA._engine(), PR._engine());
 const errors = []; console.error = (...a) => errors.push(a.join(' ')); console.log = ((l) => (...a) => (/^(workers|test-pressing|ok )/.test(String(a[0])) && !/^(test-pressing|ok )/.test(String(a[0])) ? undefined : l(...a)))(console.log);
 const NOW = Date.now(), MIN = 60e3;
 let asked, said, front, comments, issue;
