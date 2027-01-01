@@ -1842,10 +1842,15 @@ function shipParts(ref) {
   for (const n of names) t = t.replace(new RegExp(`(^|[,;]\\s*|\\sand\\s+)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s*(?:$|[,;])|\\s+and\\s)`, 'gi'), (m, lead) => { kept.push(m.slice(lead.length)); return `${lead}\u0001${kept.length - 1}\u0001`; });
   // Part of one name ("keyboard and mouse input", "Levels 9 and 10" of a longer title) stays whole too, unless each piece is the name of something else he could mean.
   const code = Object.values(list).filter((w) => w.kind === 'code'), has = (w, x) => String(w.title || '').toLowerCase().includes(x.toLowerCase()), bare = (x) => /^(?:worker\s+)?(?:#?\d+|all)$/i.test(x);
-  t = t.split(/(\s*[,;]\s*(?:and\s+)?)/i).map((seg) => {
-    const bits = seg.split(SHIP_SEP).map((x) => x.trim()).filter(Boolean), names = bits.filter((x) => !bare(x));
-    if (bits.length < 2 || !names.length || !code.some((w) => has(w, seg.trim())) || names.every((x) => code.some((w) => (w.status === 'done' || w.partial) && has(w, x) && !has(w, seg.trim())))) return seg;
-    kept.push(seg.trim()); return `\u0001${kept.length - 1}\u0001`;
+  t = t.split(/(\s*[,;]\s*(?:and\s+)?)/i).map((seg, n) => {
+    if (n % 2) return seg;
+    const b = seg.split(/(\s+and\s+)/i), whole = (x) => { const names = x.split(SHIP_SEP).map((y) => y.trim()).filter((y) => y && !bare(y));
+      return names.length && code.some((w) => has(w, x)) && !names.every((y) => code.some((w) => (w.status === 'done' || w.partial) && has(w, y) && !has(w, x))); };
+    for (let i = 0; i < b.length; i += 2) for (let k = b.length - 1; k > i; k -= 2) { // the longest run that is part of one name, wherever it stands ("590 and Levels 9 and 12")
+      const x = b.slice(i, k + 1).join('').trim(); if (!whole(x)) continue;
+      kept.push(x); b.splice(i, k - i + 1, `\u0001${kept.length - 1}\u0001`); break;
+    }
+    return b.join('');
   }).join('');
   const parts = t.split(SHIP_SEP).map((x) => x.trim().replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i])).filter(Boolean);
   return parts.length ? parts : ['all'];
@@ -2307,6 +2312,7 @@ async function ship(ref, owner = '') {
   // Unfinished work that goes out, whichever way he named it, is said (gameShip.js says it for a job that worked on the game too).
   const along = ended.filter((x) => x.partial && !x.shipped && !['rebase', 'integration'].includes(x.purpose) && !U.tookOver(ended, x) && pick.some((w) => w.branch === x.branch) && !(pick.includes(x) && require('./gameShip').worksOnGame(x)));
   let said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
+  for (let i = along.length - 1; i >= 0; i--) if (said.includes(`(${along[i].branch}): already in main`)) along.splice(i, 1); // nothing of that one went out now
   if (along.length && !/^NOTHING merged(?! yet)/.test(said)) said = `${said.replace(/\w$/, '$&.')} THIS CARRIES WORK THAT IS NOT FINISHED by its own report: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
   for (const w of open) if (waits(w) && ![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
   left.push(...game);
