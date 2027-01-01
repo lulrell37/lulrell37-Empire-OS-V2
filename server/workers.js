@@ -2191,20 +2191,6 @@ async function resumeIntegration() {
 }
 
 async function ship(ref, owner = '') { return shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {}); }
-// "Push 9, 10 and 11": he counts by the numbers on his list (theLead.js), which are not job numbers. Only a number no job has is looked up there.
-async function listToJobs(ref) {
-  const nums = String(ref || '').match(/\d+/g) || [];
-  if (!nums.some((n) => !list[n])) return ref;
-  let items = [];
-  try { items = (await require('./theLead').read()).items || []; } catch (e) { console.error(`workers failed: his list for the push: ${e.message}`); return ref; }
-  // whole entries only ("Ads round 2" is a title), and nothing he dropped
-  return String(ref).split(/([,;]|\band\b)/i).map((p) => {
-    const n = (/^\s*(?:worker\s+)?#?(\d+)\s*$/i.exec(p) || [])[1];
-    const it = n && !list[n] && items.find((x) => String(x.n) === n && x.status !== 'dropped');
-    const id = it && (it.jobs || []).map(String).filter((k) => list[k]).pop();
-    return id ? ` ${id} ` : p;
-  }).join('');
-}
 async function shipRun(ref, ctx) {
   await load();
   ref = await listToJobs(ref);
@@ -2218,6 +2204,20 @@ async function shipRun(ref, ctx) {
   if (!pick.length && game.length) return said.trim() || 'nothing to ship here: that is game work.';
   if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
   return `${await shipPicked(pick, ctx)}${said}`;
+}
+// "Push 9, 10 and 11": he counts by the numbers on his list (theLead.js), which are not job numbers. Only a number no job has is looked up there.
+async function listToJobs(ref) {
+  const nums = String(ref || '').match(/\d+/g) || [];
+  if (!nums.some((n) => !list[n])) return ref;
+  let items = [];
+  try { items = (await require('./theLead').read()).items || []; } catch (e) { console.error(`workers failed: his list for the push: ${e.message}`); return ref; }
+  // whole entries only ("Ads round 2" is a title), and nothing he dropped
+  return String(ref).split(/([,;]|\band\b)/i).map((p) => {
+    const n = (/^\s*(?:worker\s+)?#?(\d+)\s*$/i.exec(p) || [])[1];
+    const it = n && !list[n] && items.find((x) => String(x.n) === n && x.status !== 'dropped');
+    const id = it && (it.jobs || []).map(String).filter((k) => list[k]).pop();
+    return id ? ` ${id} ` : p;
+  }).join('');
 }
 // Finished game jobs a ship names, by number or title; "all" names them only when nothing else is there to ship.
 function gameNamed(ref, missing, owner = '') {
