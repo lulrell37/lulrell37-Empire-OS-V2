@@ -139,10 +139,11 @@ async function handler(req, res) {
     fs.rmSync(tmp, { force: true }); // gone before the answer goes out
     const rec = { name: up.name || name, link: up.link, bytes };
     await d().workers().noteUpload(w.id, { folder: folderLink(f.folder), title }, rec).catch((e) => console.error(`job files failed: recording #${id}: ${e.message}`));
-    noteHim(w, title, f.folder, rec);
+    if (!/^code-changes\b/i.test(rec.name)) noteHim(w, title, f.folder, rec); // that one is for the grading (leadCheck.js), not for him to look at
     res.json({ ok: true, name: rec.name, id: up.id, link: up.link, bytes, folder: title, folderLink: folderLink(f.folder) });
   } catch (e) {
     console.error(`job files failed: #${id} ${name}: ${e.message}`);
+    if (!e.status && /^code-changes\b/i.test(name)) await Promise.resolve().then(() => d().workers().noteUploadFail(w.id, e.message)).catch(() => {}); // Drive's fault, not the job's: its grade waits
     for (const k of [...folderCache.keys()]) if (k.startsWith(`${id}|`)) folderCache.delete(k); // a trashed / vanished folder is looked up again next time
     if (!res.headersSent) res.status(e.status || 502).json({ error: e.message });
   } finally {

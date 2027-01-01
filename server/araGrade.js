@@ -212,7 +212,7 @@ async function gradeJob(w, { mayRedo = true } = {}) {
   if (seen.blocked) { console.error(`ara grade failed: opening #${w.id}: ${seen.blocked}`); return open ? null : { down: seen.blocked }; }
   let v = await grade({ who, asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${up.map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`,
     media: up.map((f) => ({ name: 'file', arg: f.name })), seen, more: open ? '' : JOB });
-  if (!open) v = require('./leadCheck').unread(v, seen);
+  if (!open) v = require('./leadCheck').unread(v, seen, mayRedo && w.kind !== 'browse' && !w.shipped);
   if (open && (!v || v.grade === 'NONE')) return null;
   if (!v || v.grade === 'NONE') return { down: (v && v.why) || 'the grade did not come back', none: !!v };
   const grades = [...(w.grades || []), v.grade];

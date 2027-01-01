@@ -113,11 +113,14 @@ const sp = (cmd, args, o) => new Promise((ok) => { const c = require('child_proc
   failUpload = true;
   r = await post(7, '?name=fail.png', Buffer.from('zzz'), { 'x-worker-token': tok7 });
   assert.strictEqual(r.status, 502);
+  // the code a game job hands over for its grade: a refusal is kept with the job (its grade waits), and he isn't told about the file
+  assert.strictEqual((await post(7, '?name=code-changes.txt', Buffer.from('zzz'), { 'x-worker-token': tok7 })).status, 502); assert.match((await W.get(7)).handFail.why, /google 500/); assert.strictEqual((await W.get(7)).handFail.run, '1:0');
   failUpload = false;
   const before = calls.folders.length;
   assert.strictEqual((await post(7, '?name=after.png', Buffer.from('zz'), { 'x-worker-token': tok7 })).status, 200);
   assert.strictEqual(calls.folders.length, before, 'folders re-found after a failure, not duplicated');
   assert.strictEqual((await W.get(7)).uploads.files.length, 5);
+  { const jl = (await W.get(7)), had = calls.told.length; assert.strictEqual((await post(7, '?name=code-changes.txt', Buffer.from('+x'), { 'x-worker-token': tok7 })).status, 200); assert.ok(jl.uploads.files.some((x) => x.name === 'code-changes.txt' && x.run === '1:0')); assert.ok(!/code-changes/.test(W.uploadLines(jl)) && /after\.png/.test(W.uploadLines(jl))); await new Promise((ok) => setTimeout(ok, 120)); assert.ok(!calls.told.slice(had).some((t) => /code-changes/.test(t))); jl.uploads.files = jl.uploads.files.filter((x) => x.name !== 'code-changes.txt'); }
 
   // client cuts the upload short: nothing is uploaded, nothing left on disk
   const n = calls.uploads.length;

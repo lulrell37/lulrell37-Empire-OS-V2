@@ -22,7 +22,10 @@ const GAME = 'lulrell37/empire-city-models';
 const UPDATE = /\b20\d{12}\b/, handed = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name));
 const isGame = (w) => { const t = `${w.title || ''}\n${w.said || ''}\n${ownAsk(w)}\n${w.result || ''}`;
   return handed(w).length > 0 || UPDATE.test(String(w.result || '')) || /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(t)
+    || /\bempire-game\b|\bprivate (?:game )?project\b|\bgame['’]s (?:private )?(?:code|part)\b/i.test(t)
     || (!/pushed/.test(w.pushed || '') && /\bempire city\b|\bthe (?:live )?game\b/i.test(t)); }; // nothing changed here and it talks about the game
+// It put an update live or back: its work is that, and nothing new on its branch is right.
+const PUT_LIVE = (w) => /--his-yes|\b(?:publish|put (?:live|back))\b[^\n]{0,80}\b20\d{12}\b/i.test(ownAsk(w)) || /\bLIVE: version\b/.test(String(w.result || ''));
 // The files the graders open: the newest ones, and never a code-changes file (that is read on its own, and an older one shows older code).
 const seenFiles = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => !HAND.test(x.name)).slice(-4);
 // When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
@@ -129,11 +132,20 @@ async function look(w) {
       try { inside = !!(await D().gh(`/repos/${GAME}`) || {}).full_name; } catch (e3) { inside = false; if (!shut(e3)) { miss(what, e3); blocked = `its code could not be opened: ${e3.message}`; return; } }
     }
     const f = handed(w).filter((x) => x.run === `${w.leg || 1}:${w.rerunCount || 0}`).pop();
-    if (f) { try { out.push(`CODE${where}, handed over by the job itself as ${f.name}:\n${cut(await D().text(f.link), DIFF_CHARS)}`); } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; } return; }
+    if (f) { try {
+      const t = String(await D().text(f.link) || '').trim(), parts = t.split(/^(?=diff --git )/m).filter((x) => x.trim());
+      if (!t) throw new Error('the file is empty');
+      out.push(`CODE${where}, handed over by the job itself as ${f.name}:`);
+      const lines = (x, c) => (x.match(new RegExp(`^\\${c}(?!\\${c}\\${c})`, 'gm')) || []).length;
+      if (!/^diff --git /.test(parts[0])) out.push(cut(t, DIFF_CHARS)); // every file is shown, or named as not shown
+      else show({ files: parts.map((x) => ({ filename: (/^diff --git .*? b\/(.+)$/m.exec(x) || [0, 'a file'])[1], status: 'changed', additions: lines(x, '+'), deletions: lines(x, '-'), patch: x })) }, where);
+    } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; } return; }
+    if (PUT_LIVE(w)) { out.push(`CODE${where}: this job put an update live or back; it has no new code of its own.`); return; }
     if (inside && !UPDATE.test(String(w.result || ''))) { out.push(`CODE${where}: this job has nothing new on a branch there, so it changed none of the game's code.`); return; }
     miss(what, err); noCode = true;
     // It hands its code over through his Drive. While that is down it can't, so it waits instead of running again for nothing.
-    const drive = await Promise.resolve().then(() => D().drive()).catch((e) => ({ ok: false, error: e.message }));
+    const fail = w.handFail && w.handFail.run === `${w.leg || 1}:${w.rerunCount || 0}` && Date.now() - w.handFail.at < 2 * 3600e3 && w.handFail; // it tried, and Drive refused the file: two hours, then it tries again
+    const drive = fail ? { ok: false, error: fail.why } : await Promise.resolve().then(() => D().drive()).catch((e) => ({ ok: false, error: e.message }));
     if (!drive.ok) blocked = `its code can't be handed over while Google Drive is not working: ${drive.error || 'no reason given'}`;
   };
   const files = async () => {
@@ -155,7 +167,8 @@ async function look(w) {
 }
 
 // The code was never seen: whatever they thought of the rest, it isn't an A+ until the job hands it over.
-function unread(v, seen) { return v && v.grade === 'A+' && seen && seen.noCode ? { ...v, grade: 'A', why: 'Nobody could read its code yet.', fix: [HAND_FIX] } : v; }
+// back: it can go back for that. If not, he reads this, so it is said to him and not to the job.
+function unread(v, seen, back = true) { return v && v.grade === 'A+' && seen && seen.noCode ? { ...v, grade: 'A', why: 'Nobody could read its code yet.', fix: [back ? HAND_FIX : 'If it changed the game, nobody has read that code yet'] } : v; }
 // null = not checked. Else { grade, grades, line, note, redo }.
 async function check(w, { mayRedo = true } = {}) {
   const open = !!w && w.status === 'unfinished', U = require('./unfinished');
@@ -168,7 +181,7 @@ async function check(w, { mayRedo = true } = {}) {
     const own = open ? U.open(w.result) : [];
     v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);
     if (!v) throw new Error('the check came back unreadable');
-    if (!open) v = unread(v, seen);
+    if (!open) v = unread(v, seen, mayRedo && w.kind !== 'browse' && !w.shipped);
     if (open && !v.fix.length) {
       // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
       // finished is no answer: it finishes what it named, or says DONE with the proof.
