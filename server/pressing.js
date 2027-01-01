@@ -10,7 +10,8 @@ const enabled = () => process.env.PRESSING !== 'off';
 const MODEL = () => process.env.PRESSING_MODEL || 'claude-sonnet-5-5';
 const WINDOW_MS = 2 * 3600e3;
 const WHO = new Set(['jarvis', 'ara']);
-let deps = null, E = {}; // E: what workers.js lends this file (it registers on load)
+let deps = null, E = {}, LEAD = null; // E: what workers.js lends this file, LEAD: what theLead.js does (each registers on load)
+const leadOf = () => { if (deps) return deps.lead; require('./theLead'); return LEAD; };
 const D = () => deps || {
   W: Object.assign({}, require('./workers'), E), query: (...a) => require('./db').query(...a), now: () => Date.now(),
   ask: (system, user) => require('./intentJudge').ask(system, user, { spot: 'what he keeps pushing on', model: MODEL(), maxTokens: 120, timeoutMs: 15000 }),
@@ -54,10 +55,10 @@ async function filed(w, said) {
 // On his list, not started because every place is taken: it gets its job now, at the front of the line. { n } numbers can't meet job ids: LIST is added.
 const LIST = 900000;
 const asJob = (i) => ({ id: String(LIST + i.n), title: i.title, task: i.task || i.title, createdAt: i.addedAt });
-const listed = async () => (deps && !deps.lead ? [] : (await ((deps && deps.lead) || require('./theLead')).waitingItems().catch((e) => { console.error(`pressing failed: reading the list: ${e.message}`); return []; })).map(asJob));
+const listed = async () => (!leadOf() ? [] : (await leadOf().waitingItems().catch((e) => { console.error(`pressing failed: reading the list: ${e.message}`); return []; })).map(asJob));
 async function move(id) {
   if (Number(id) < LIST) return D().W.toFront(id);
-  const r = await ((deps && deps.lead) || require('./theLead')).begin(Number(id) - LIST);
+  const r = await leadOf().begin(Number(id) - LIST);
   return r.ok && r.job ? (await D().W.toFront(r.job)) || ' It has a free place and is under way now.' : '';
 }
 async function item(n, said) {
@@ -77,4 +78,4 @@ async function turn(asked, persona, { save = true } = {}) {
     return out.some(Boolean) ? `[MOVED TO THE FRONT — the code read in the conversation that he needs this now and already did it, no tag needed:${out.join('')} Tell him so in a few words. Never stop a job to make room: that ends it for good.]` : '';
   } catch (e) { console.error(`pressing failed: ${e.message}`); return ''; }
 }
-module.exports = { item, engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { lead: (x) => { LEAD = x; }, item, engine: (x) => { E = x; }, _engine: () => E, enabled, filed, turn, which, SYSTEM, _set: (x) => { deps = x; } };
