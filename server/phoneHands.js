@@ -44,7 +44,7 @@ const BROWSERS = /^(?:com\.android\.chrome|com\.chrome|com\.sec\.android\.app\.s
 const KNOWN_HOST = /(?:^|\.)(?:google|youtube|wikipedia|amazon|ebay|walmart|target|bing|duckduckgo|maps|reddit|instagram|facebook|x|twitter|tiktok|linkedin|espn|weather|spotify|netflix|etsy|yelp|apple|microsoft)\.(?:com|org|gov)$/i;
 const OWN_APP = 'com.lulrell37.empireos';
 
-const words = (s) => one(s, 200).replace(/[“”"'’!.…→➤>✓✔✅◆•]+/g, ' ').replace(/,?\s*(?:button|double tap to activate)$/i, '').replace(/\s+/g, ' ').trim();
+const words = (s) => one(s, 200).replace(/[“”"'’!…→➤>✓✔✅◆•,:;()–—-]+|\.(?!\d)/g, ' ').replace(/,?\s*(?:button|double tap to activate)$/i, '').replace(/\s+/g, ' ').trim();
 // a row's name and the small print under it arrive as "Send · Ready to send": the first part is the button
 const heads = (s) => { const w = String(s || '').replace(/^beside: .*/, '').split(' · ').map(words).filter(Boolean); return w.length ? [w[0], words(s)] : []; };
 
@@ -64,6 +64,8 @@ function needsYes(a, screen, { asked = '', typedIn = null } = {}) {
   const el = target(a, screen), app = one(screen.app, 60) || 'this app';
   if (a.type === 'tap' || a.type === 'hold' || a.type === 'tap_at') {
     if (!el && a.type !== 'tap_at') return a.commit ? 'real' : '';
+    const ID = el && (!el.label || /^beside: /.test(el.label)) ? one(el.id, 60).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : ''; // a picture button with no words: what its maker called it
+    if (/(?:^|[^a-z])(?:send|submit|post|publish|pay|buy|checkout|order|delete|trash|call|dial|confirm)(?![a-z])/.test(ID) && !/search|cancel/.test(ID)) return 'real';
     const hs = [...heads(el && el.label), ...heads(a.on)]; // what the list says is there, and what he says he is pressing
     if (!el) return hs.some((h) => REAL.test(h)) || a.commit ? 'real' : '';
     if (el.role === 'field' || el.role === 'password field') return '';
@@ -77,7 +79,8 @@ function needsYes(a, screen, { asked = '', typedIn = null } = {}) {
   if (a.type === 'enter' || (a.type === 'type' && a.enter)) {
     const f = a.type === 'type' && a.i != null ? el : typedIn || typingIn(screen); // what was pressed just before, in the same answer, is where the key goes
     if (a.commit) return 'real';
-    if (f ? SEARCHY.test(`${f.label} ${f.id || ''}`) : false) return '';
+    // a row that was pressed is a search box only if that is its name: "Boss · did you find the report?" is a chat
+    if (f && (!f.role || /field/.test(f.role) ? SEARCHY.test(`${f.label} ${f.id || ''}`) : /^(?:search|find|ask google)\b/i.test(one(f.label)) || /search|url_?bar/i.test(f.id || ''))) return '';
     if (BROWSERS.test(screen.pkg || '') && (f && /url|address|search|type web/i.test(`${f.label} ${f.id || ''}`))) return '';
     return 'enter';
   }
@@ -153,7 +156,7 @@ function prompt(b) {
     `WHAT TO DO, as J.A.R.V.I.S. understood it: ${one(b.task, 1500)}`,
     said.length ? `WHAT HE SAID SINCE, oldest first:\n${said.map((x) => `- "${one(x, 400)}"`).join('\n')}` : '',
     // it once read an older text off the screen and told him this one was sent
-    did.some((x) => /on his yes\. THAT IS DONE/.test(x)) ? '' : 'FOR CERTAIN: in this job nothing has been sent, posted, called, bought or deleted yet, because he has not been asked and has not said yes. If the screen shows something like it, that is from before and is not this one.',
+    did.some((x) => /on his yes\. THAT IS DONE/.test(x)) ? '' : 'FOR CERTAIN: no press that needs his yes has been made in this job, so nothing has been sent, posted, called, bought or deleted by it yet. If the screen shows something like it, that is from before and is not this one.',
     did.length ? `WHAT YOU DID SO FAR:\n${did.map((x, n) => `${n + 1}. ${one(x, 420)}`).join('\n')}` : 'You have done nothing yet.',
     (b.apps || []).length ? `APPS ON HIS PHONE: ${b.apps.map((x) => one(x, 40)).join(', ').slice(0, 5000)}` : '',
     `THE SCREEN NOW: ${one(s.app, 60) || 'unknown app'} (${one(s.pkg, 80)})${s.keyboard ? `, the keyboard is open from ${s.keyboard}% down` : ''}${s.pkg === OWN_APP ? '. This is Empire OS, and his call and chat with you are on it. Unless the job is about Empire OS itself, nothing here is part of it: open the app the job needs. Never type or press SEND in this chat' : ''}\n${list(s) || '(nothing in the list: use the picture)'}${s.cut ? `\n(${s.cut} more things not listed)` : ''}`,

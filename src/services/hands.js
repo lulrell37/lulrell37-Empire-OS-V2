@@ -43,11 +43,12 @@ export function changed(a,b){
 // -> the same press on the screen as it is now, or null.
 export function still(a,was,now,question=''){
   if(was.pkg!==now.pkg||!!now.locked)return null;
-  // the words around it: a clock or one new line is nothing, but another mail, another name, or anything the question was about is
-  const list=s=>new Set(s.items.filter(i=>i.label).map(i=>i.label.replace(/\d+/g,'#'))),A=list(was),B=list(now),q=` ${flat(question)} `;
+  // the words around it: a clock or one new line is nothing, but another mail, another total or number, or anything the question was about is
+  const tick=t=>t.replace(/[-−]?\b\d{1,2}(?::\d\d){1,2}\b|\b\d+ ?(?:s|m|h|sec|min|seconds?|minutes?|hours?)(?: ago)?\b/gi,'#');
+  const list=s=>new Set(s.items.filter(i=>i.label).map(i=>tick(i.label))),A=list(was),B=list(now),q=` ${flat(question)} `;
   // what is GONE tells: a page that was still filling in only adds to what was there (he was asked twice for one text because of that)
   const gone=[...A].filter(x=>!B.has(x)),more=[...B].filter(x=>!A.has(x));
-  if(gone.length>Math.min(2,A.size/2)||more.length>8||gone.some(x=>flat(x).split(' ').some(w=>w.length>3&&q.includes(` ${w} `))))return null;
+  if(gone.length>Math.min(2,A.size/2)||more.length>8||gone.some(x=>/\d/.test(x)||flat(x).split(' ').some(w=>w.length>1&&!SMALL.test(w)&&q.includes(` ${w} `))))return null;
   const fields=s=>s.items.filter(i=>i.role==='field').map(i=>`${i.label}=${i.value||''}`).join('|');
   if(fields(was)!==fields(now))return null;
   if(a.i!=null){
@@ -57,8 +58,9 @@ export function still(a,was,now,question=''){
   }
   // by place: what is under it has to be what was; the Enter key: the same box
   const under=s=>a.x==null?(s.items.find(i=>(i.state||[]).includes('typing here'))||{}).label:(s.items.filter(i=>i.role!=='scrolling area'&&Math.abs(a.x-i.x)<=(i.bw||0)/2&&Math.abs(a.y-i.y)<=(i.bh||0)/2).sort((x,y)=>x.bw*x.bh-y.bw*y.bh)[0]||{}).label;
-  return (under(was)||'').replace(/\d+/g,'#')===(under(now)||'').replace(/\d+/g,'#')?{...a,n:now.n,pkg:now.pkg}:null;
+  return tick(under(was)||'')===tick(under(now)||'')?{...a,n:now.n,pkg:now.pkg}:null;
 }
+const SMALL=/^(?:to|the|it|in|on|at|of|an|and|or|is|you|your|for|with|this|that|from|by|now|sir)$/;
 const flat=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 export const bare=x=>String(x).split(' -> ')[0];
 
@@ -129,7 +131,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           if(v==='late')return finish(my,`${S}He never answered "${r.ask}", so it was NOT done. Tell him it is still waiting there.`);
           if(v==='moved'){show('work','On it');continue;}
           if(v==='change'){job.did.push(`asked him "${r.ask}" and he wants it changed`);show('work','Changing it');continue;}
-          job.did.push(`asked him "${r.ask}": he said yes`);show('work','On it');
+          job.did.push(`asked him "${r.ask}": he said yes`);show('work','On it');const said1=job.said.length,ver1=job.ver;
           const seen=!screen.items.length; // only the picture showed it: the picture has to be looked at again
           const{image:pic,...now}=await phone.look(token,seen,0);
           if(!live(my))return;
@@ -141,6 +143,10 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           }
           if(!a&&++missed>=2)return finish(my,`${S}He said yes, but the screen keeps changing under your finger, so it was NOT pressed. Tell him to press it himself: ${r.ask}${gone()}`);
           if(!a){job.did.push('but the screen had changed by then, so it was NOT pressed: look again, put it right, and ask him again');continue;}
+          // anything he says between his yes and the press ("no, don't") comes before the press
+          for(const w0=Date.now();live(my)&&talking&&Date.now()-w0<8000;)await new Promise(res=>setTimeout(res,50));
+          if(!live(my))return;
+          if(job.ver!==ver1||job.said.length!==said1||talking){job.did.push('he spoke again right after his yes, so it was NOT pressed: read what he said since, and ask him again if he still wants it');continue;}
           yes=true;asked=`"${r.ask}"`;acts=[a];
         }
         const mark=job.did.length;
@@ -193,6 +199,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
         const p=pending;
         if(from&&p.loudYes===from)return{quiet:true,text:'That was a yes, but it has to be pressed on the screen. Say nothing more.'};
         for(const a0=Date.now();pending===p&&(p.judging||p.yes||Date.now()-a0<1500);)await new Promise(res=>setTimeout(res,50));
+        if(from&&p.loudYes===from)return{quiet:true,text:'That was a yes, but it has to be pressed on the screen. Say nothing more.'};
         if(pending!==p||!run||!job)return{quiet:true,text:'Taken in. Say nothing more about it until you are told how it went.'};
       }
       if(run&&job){ // he changed his mind, or added to it, while you work
