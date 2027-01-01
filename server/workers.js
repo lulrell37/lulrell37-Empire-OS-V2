@@ -2150,7 +2150,8 @@ async function integrationReported(w) {
 }
 
 async function integrationClose(all, b, id) {
-  b.state = 'closed'; all[id] = b; await putIntegration(id, b);
+  b.state = 'closed'; if (b.batch) b.real = ((await loadPending())[b.batch] || {}).ids || []; // the jobs a combined branch stands for
+  all[id] = b; await putIntegration(id, b);
   const { owner, repo } = d().repo();
   await ghRetry(`/repos/${owner}/${repo}/git/refs/heads/${b.branch}`, { method: 'DELETE' }).catch((e) => console.error(`integration check failed: branch ${b.branch} not deleted: ${e.message}`));
 }
@@ -2390,7 +2391,7 @@ async function settleOne(w, { reporting = false, tell = !reporting } = {}) {
   const PA = require('./pushAhead');
   if (!w.ahead || w.shipped || !PA.enabled() || w.kind !== 'code' || PA.OWN_WAY.has(w.purpose || '')) return;
   const going = async () => (await shipsGoing()).has(String(w.id));
-  if (AHEAD_BUSY.includes(w.ahead.state) && !(await going())) aheadSet(w, { state: 'waiting' }); // a restart cut it off
+  if (AHEAD_BUSY.includes(w.ahead.state) && !(await going())) { if (w.ahead.own) { update(w, { ahead: null }); return; } aheadSet(w, { state: 'waiting' }); } // a restart cut it off. A push he said himself and that didn't go through is never tried again by itself
   // It was held back over the work itself, went back and is finished again: his word still stands for it. One he took back never comes back by itself.
   if (reporting && w.ahead.state === 'held' && !w.ahead.taken && w.ahead.end !== w.endedAt) aheadSet(w, { state: 'waiting', why: '' });
   if (w.ahead.state !== 'waiting' || w.status !== 'done' || w.partial || w.noVerdict || w.grading) return; // not finished, or still being checked: its report comes back here
@@ -2448,7 +2449,7 @@ async function aheadGone(b) {
 // Every message about a push that went on his early word says which words, and when he said them.
 function aheadSays(text, b) {
   const PA = require('./pushAhead'), add = [];
-  for (const i of new Set(b.ids || [])) {
+  for (const i of new Set([...(b.ids || []), ...(b.real || [])])) {
     const w = (list || {})[i]; if (w && !b.going) setImmediate(() => aheadNext(w.id)); // one waiting behind it looks again
     if (!w || !w.ahead || w.ahead.state !== 'shipping') continue;
     if (w.ahead.own) { if (!b.going) update(w, { ahead: null }); continue; } // pushed on the word he had just said

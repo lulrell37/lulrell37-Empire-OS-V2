@@ -30,7 +30,7 @@ const D = () => deps || {
 const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const when = (t) => `${new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ET`;
-const quote = (a) => `"${short(a.said, 220)}" (${when(a.at)})`;
+const quote = (a) => `"${short(a.said, 220)}" (${a.offer ? `your answer to "${short(a.offer, 160)}", ` : ''}${when(a.at)})`;
 // His own words only: never a bot-sent turn, a quoted message, looked-up text or a pasted document (ownerWords; push keeps its length limit).
 const mine = (t) => require('./ownerWords').own(t).replace(/^\[[^\]]{0,40}\]\s*/, '').trim();
 const spoken = (t) => require('./ownerWords').dictated(t).replace(/^\[[^\]]{0,40}\]\s*/, '').trim(); // however long: only ever used to STOP, or to ask
@@ -145,7 +145,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     const back = [], saved = [];
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
-      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, prior: require('./newestWord').before(at).slice(-6).map((x) => norm(spoken(x)).slice(0, 300)).filter(Boolean), ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, ...(bare(text) && last ? { offer: lastAsk(last.text) } : {}), prior: require('./newestWord').before(at).slice(-6).map((x) => norm(spoken(x)).slice(0, 300)).filter(Boolean), ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
     if ((saved.length || back.length || r.now) && !r.fresh) spend(text, at); // used: never carried over to the next job he orders
@@ -177,7 +177,7 @@ async function fromTag(asked, persona, convo = '') {
 }
 
 // "Build the map and push it when it's done": the job did not exist yet when he said it. `said` = his words that ordered it (workers.hisWordsFor).
-const SYSTEM_NEW = `Mr. Burrus just ordered a NEW code job from his assistant. Below: the new job, the other jobs going on, and his own recent messages, numbered. Did he say that THIS NEW job should go live (push, ship, merge, put it live) by itself once it is finished? "Build it and push it", "fix that and ship it", "push it when it's done" about this work = yes. No: he says he wants to see it first or will say push himself; the words are about one of the OTHER jobs; he only asks a question; he talks about how pushing works; it is about posting, sending or publishing something that is not this code. An earlier "push it" or "when that one finishes, push it" that was about a job going on at that time is not about this one: it counts only when it is plainly about this new work. In doubt = no.
+const SYSTEM_NEW = `Mr. Burrus just ordered a NEW code job from his assistant. Below: the new job, the other jobs going on, and his own recent messages, numbered. Did he say that THIS NEW job should go live (push, ship, merge, put it live) by itself once it is finished? "Build it and push it", "fix that and ship it", "push it when it's done" about this work = yes. No: he says he wants to see it first or will say push himself; the words are about one of the OTHER jobs; he only asks a question; he talks about how pushing works; it is about posting, sending or publishing something that is not this code. An earlier "push it" or "when that one finishes, push it" that was about a job going on at that time is not about this one: it counts only when it is plainly about this new work. A plain yes to their own offer to build this AND push it when it's done is yes, and the message is that yes; a yes to an offer only to build it is not. In doubt = no.
 Answer with JSON only: {"push":true|false,"message":<the number of the message that says it, or 0>}`;
 // A word already used on a job, or a "push it" that was about finished work, never carries over to the next job he orders. What was read this session is
 // in `used`; what was kept on a job (also one that is live, stopped or taken back since) is on the job itself (`w.spoke`), so a restart forgets nothing.
@@ -188,6 +188,9 @@ function spent(t, ts, all, order = false) {
   const near = (at) => !ts || (ts >= at - 60e3 && ts <= at + 30 * 60e3), n = norm(t); // the thread has it a little later than he said it; the same words said again hours later are new
   return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => !y.fresh && !(y.order && (order || D().now() - y.order < 3 * 60e3)) && norm(y.t) === n && near(y.at)));
 }
+// A bare "yes" means what it answered: kept with it, so he is shown both.
+const bare = (t) => t.split(/\s+/).length <= 8 && !MAYBE.test(t.replace(/\bgo ahead\b/gi, '')) && !LATERW.test(t);
+const lastAsk = (t) => { const q = String(t || '').match(/[^.!?\n]*\?/g); return (q ? q[q.length - 1] : String(t || '').slice(-160)).trim(); };
 async function forNew(w, said) {
   if (!enabled() || !w || w.kind !== 'code' || w.purpose) return null;
   let msgs = String(said || '').split('\n---\n').map((t) => ({ t: t.trim(), ts: 0 })).filter((x) => x.t); const ordered = msgs.length ? norm(msgs[msgs.length - 1].t) : '';
@@ -203,9 +206,10 @@ async function forNew(w, said) {
     if (order) for (const x of NW.recent(order)) { const t = spoken(x); if (t && !msgs.some((y) => norm(y.t) === norm(t))) msgs.push({ t, ts: NW.heardAt(t) }); } // "and push it when it's done", said right after the order while it was being read
     const open = await openJobs(), all = { ...(await D().W.list()), ...Object.fromEntries(open.filter((x) => x.n && x.ahead).map((x) => [x.id, { spoke: [{ t: x.ahead.said, at: x.ahead.at, fresh: x.ahead.fresh }] }])) };
     msgs = msgs.filter((x) => x.them || !spent(x.t, x.ts || NW.heardAt(mine(x.t)), all, norm(x.t) === ordered));
-    if (!msgs.some((x) => !x.them && MAYBE.test(x.t))) return null;
+    const offered = (i) => { for (let k = i - 1; k >= 0; k--) if (msgs[k].them) return msgs[k].t; else break; return ''; }; // what this message of his answered
+    if (!msgs.some((x, i) => !x.them && (MAYBE.test(x.t) || LATERW.test(x.t) || MAYBE.test(offered(i).slice(-900))))) return null;
     const others = open.filter((x) => x.id !== w.id), cutTo = (t) => (t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t);
-    const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first (numbered), with what they answered in between:\n${msgs.map((x, i) => (x.them ? `   (they: ${short(x.t, 200)})` : `${i + 1}. """${cutTo(x.t)}"""`)).join('\n')}`;
+    const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first (numbered), with what they answered in between:\n${msgs.map((x, i) => (x.them ? `   (they: ${ends(x.t.replace(/\s+/g, ' '))})` : `${i + 1}. """${cutTo(x.t)}"""`)).join('\n')}`;
     const j = await twice(async () => { const m = /\{[\s\S]*\}/.exec(String(await D().ask(SYSTEM_NEW, user, 'push the new job when done') || '')); if (!m) throw new Error('no answer'); return JSON.parse(m[0]); });
     const hit = j.push === true && msgs[Number(j.message) - 1], t = hit && !hit.them && hit.t;
     if (!t) return null;
@@ -213,7 +217,7 @@ async function forNew(w, said) {
     // When he said it, for real: a take-back since then has to be seen. An order he gave long ago and can't be placed saves nothing.
     const at = require('./newestWord').heardAt(mine(t)) || await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 1000", [D().now() - MAX_AGE_MS]).then(({ rows }) => { const r = (rows || []).find((x) => norm(mine(x.content)) === norm(mine(t))); return r ? Number(r.ts) : 0; });
     if (!at) return { lost: true, text: ' His order says to push it when it is done, but it could not be seen when he said that, so it did NOT save: ask him in one short line whether it should go out by itself when it is done.' };
-    await D().W.setAhead(w.id, { at, said: mine(t), to: w.askedBy || 'jarvis', order: D().now() });
+    await D().W.setAhead(w.id, { at, said: mine(t), ...(bare(t) && offered(Number(j.message) - 1) ? { offer: lastAsk(offered(Number(j.message) - 1)) } : {}), to: w.askedBy || 'jarvis', order: D().now() });
     return { saved: true, text: ` His order says to push it when it is done, and that is ✓ SAVED on this job only: when it is finished and has passed its checks it goes out by itself and he is told. Say so, and don't ask him to say push for it.` };
   } catch (e) { console.error(`push ahead failed: "${w.title}": ${e.message}`); return { lost: true, text: ' If his order said to push it when it is done, that did NOT save (the check did not answer): ask him in one short line.' }; }
 }

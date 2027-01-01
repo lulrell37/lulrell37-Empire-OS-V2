@@ -242,6 +242,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
     await setup([job('10', 'Job A'), ...Array.from({ length: 8 }, (_, i) => job(String(30 + i), `Busy ${i}`, { slot: i + 1 }))], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); assert.strictEqual(checks()[0].status, 'queued');
     told = []; await W[tap](checks()[0].id); await until(() => told.length); assert.match(told[0].t, /NOTHING was merged into main/); assert.strictEqual(W._list()[10].ahead.state, 'failed'); assert.match(await W.ship('10'), /INTEGRATION CHECK running/);
   }
+  // he says push for two that clash, they are joined, and the check on that fails for good: nothing of it is ever pushed later by itself
+  { process.env.INTEGRATION_MAX_ROUNDS = '1'; let hit = true; const done2 = (id, t, x) => job(id, t, { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed', ...x });
+    await setup([done2('10', 'Job A', { ahead: { at: AT, said: 'push A when done', to: 'jarvis', state: 'held', why: 'x' } }), done2('11', 'Job B')], { behave: (p, o) => (hit && /\/merges$/.test(p) && o.body.head === 'worker/11-x' ? Object.assign(new Error('409 conflict'), { status: 409 }) : undefined) });
+    await W.ship('10, 11'); const fx = () => Object.values(W._list()).find((w) => w.purpose === 'rebase'); await until(() => fx() && fx().status === 'running'); hit = false; finish(fx(), { pushed: 'pushed x' }); await until(() => checks().length && checks()[0].status === 'running');
+    told = []; finish(checks()[0], { status: 'failed', result: 'FAILED\nno' }); await until(() => told.length); delete process.env.INTEGRATION_MAX_ROUNDS; await still(); assert.ok(!W._list()[10].ahead, 'not "being pushed" any more'); await W.resumeAhead(); await still(); assert.strictEqual(main(), 0); assert.ok(!W._list()[10].shipped); }
   // said again after that = a new word
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } });
   await say('push A when it is done'); await W.setAhead('10', null); await say('no, go ahead and push A when it is done', 'jarvis', AT + 300e3);
@@ -402,6 +407,12 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   let f = await PA.forNew(nw, "Build a snow resort and push it when it's done"); assert.match(f.text, /SAVED on this job only/); assert.strictEqual(W._list()[20].ahead.said, "Build a snow resort and push it when it's done"); assert.ok(!W._list()[10].ahead);
   assert.strictEqual(await PA.forNew(job('21', 'Plain'), 'Build me a plain thing'), null); const c0 = asked.length; await PA.forNew(job('22', 'Plain'), 'Make the roads wider'); assert.strictEqual(asked.length, c0);
   f = await PA.forNew(W._list()[20], `${'Lots of detail about it. '.repeat(80)} and push it when it's done`); assert.match(f.text, /NOT saved/);
+  // "yes" to their own offer to build it and push it when it is done; a yes to an offer only to build it says nothing about pushing
+  for (const [offer, asks1] of [[`${'The walk looks stiff because the hips never turn. '.repeat(12)}Want me to fix it and push it live by itself the moment it's done?`, 1], ['Want me to fix it?', 0]]) {
+    await setup([job('20', 'Walk fix', { status: 'queued' })], { answers: { [PA.SYSTEM_NEW]: (u) => { const m = /(\d+)\. """Yes\./.exec(u); return JSON.stringify({ push: !!m && /push it live by itself/.test(u), message: m ? Number(m[1]) : 0 }); } } });
+    rows = [{ persona: 'jarvis', role: 'assistant', content: offer, ts: NOW - 60e3 }]; NW.hear('Yes.', 'jarvis'); f = await PA.forNew(W._list()[20], 'Yes.'); assert.strictEqual(asked.length, asks1); assert.strictEqual(!!W._list()[20].ahead, !!asks1);
+    if (asks1) assert.match(PA.quote(W._list()[20].ahead), /^"Yes\." \(your answer to "Want me to fix it and push it live by itself the moment it's done\?", /);
+  }
   // picked back up hours later: it keeps the time he really said it, so a take-back since is seen; a time that can't be found saves nothing
   await setup([job('20', 'Snow resort', { status: 'queued' })], { answers: { [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); const SAID = "Build a snow resort and push it when it's done";
   f = await PA.forNew(W._list()[20], SAID); assert.match(f.text, /did NOT save/); assert.ok(!W._list()[20].ahead);
