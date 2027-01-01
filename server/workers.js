@@ -1838,13 +1838,15 @@ const CONFLICT_TEXT = (w) => `it conflicts with main; start a conflict fix for i
 const SHIP_SEP = /\s*[,;]\s*(?:and\s+)?|\s+and\s+/i;
 function shipParts(ref) {
   let t = String(ref || '').trim() || 'all'; const kept = [];
+  const pieces = t.split(SHIP_SEP);
+  if (pieces.length > 1 && !pieces.some((x) => /^(?:worker\s+)?(?:#?\d+|all)$/i.test(x.trim())) && Object.values(list).some((w) => w.kind === 'code' && String(w.title || '').toLowerCase().includes(t.toLowerCase()))) return [t]; // part of one name
   const names = [...new Set(Object.values(list).filter((w) => w.kind === 'code').map((w) => String(w.title || '').trim()).filter((x) => SHIP_SEP.test(x)))].sort((a, b) => b.length - a.length);
   for (const n of names) t = t.replace(new RegExp(`(^|[,;]\\s*|\\sand\\s+)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s*(?:$|[,;])|\\s+and\\s)`, 'gi'), (m, lead) => { kept.push(m.slice(lead.length)); return `${lead}\u0001${kept.length - 1}\u0001`; });
   const parts = t.split(SHIP_SEP).map((x) => x.trim().replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i])).filter(Boolean);
   return parts.length ? parts : ['all'];
 }
 function resolveShip(ref, owner = '') {
-  const done = Object.values(list).filter((w) => w.kind === 'code' && !['rebase', 'integration'].includes(w.purpose) && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
+  const done = Object.values(list).filter((w) => w.kind === 'code' && !['rebase', 'integration'].includes(w.purpose) && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || '') && !require('./gameShip').isGame(w)).sort((a, b) => a.createdAt - b.createdAt);
   const pick = [], missing = [], left = [], wanted = [], parts = shipParts(ref);
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const raw of parts) {
@@ -1852,15 +1854,21 @@ function resolveShip(ref, owner = '') {
     if (!want) continue;
     wanted.push(want);
     if (want === 'all') { // everything FINISHED, from A.R.A. her own only (ids and names reach any); an unfinished one only by its own number or name
-      for (const w of done.filter((x) => owner !== 'ara' || isAra(x)).sort((a, b) => a.createdAt - b.createdAt)) if (w.partial) left.push(w); else if (!U.openOnTop(done, w)) add(w);
+      for (const w of done.filter((x) => owner !== 'ara' || isAra(x))) if (w.partial) left.push(w); else if (!U.openOnTop(done, w) && !U.tookOver(done, w)) add(w);
       continue;
     }
-    const exact = done.filter((w) => w.id === want || w.branch.toLowerCase() === want || (!num && String(w.title).trim().toLowerCase() === want));
-    if (exact.length) { exact.forEach(add); continue; }
-    // a word that finished and unfinished jobs share means the finished ones, also once those have shipped
-    const hit = done.filter(named), ready = hit.filter((w) => !w.partial);
-    if (ready.length || (hit.length && Object.values(list).some((w) => w.kind === 'code' && w.shipped && !w.partial && named(w)))) { ready.forEach(add); left.push(...hit.filter((w) => w.partial)); continue; }
-    if (hit.length) { hit.forEach(add); continue; }
+    const own = done.filter((w) => w.id === want), one = own.length ? own : done.filter((w) => w.branch.toLowerCase() === want);
+    if (one.length) { add(one[one.length - 1]); continue; }
+    // by its whole name, else by a word of it. Fits a finished job and an unfinished one (a game job or one already out counts too): the finished one
+    // is meant and the other is left out and named. Only unfinished ones fit: then he means that.
+    const took = [(w) => !num && String(w.title).trim().toLowerCase() === want, named].some((fits) => {
+      const hit = done.filter(fits); if (!hit.length) return false;
+      const ready = hit.filter((w) => !w.partial);
+      if (!ready.length && ![...gameJobs(), ...Object.values(list).filter((w) => w.kind === 'code' && w.shipped)].some((w) => !w.partial && fits(w))) hit.filter((w) => !U.tookOver(hit, w)).forEach(add);
+      else { ready.filter((w) => !U.openOnTop(done, w) && !U.tookOver(ready, w)).forEach(add); left.push(...hit.filter((w) => w.partial), ...done.filter((x) => ready.some((w) => U.openOnTop([x], w)))); }
+      return true;
+    });
+    if (took) continue;
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
     if (/^[\w./-]+$/.test(raw) && !num && !gameJobs().some((w) => String(w.branch || '').toLowerCase() === want || named(w))) add({ id: '', title: raw, branch: raw, createdAt: 0, external: true });
     else missing.push(want);
@@ -2290,7 +2298,7 @@ async function ship(ref, owner = '') {
   // one he stopped, or one picked back up by a newer job on its branch, is not waiting for anything: the newer one is what counts
   const waits = (w) => w.status !== 'stopped' && !U.tookOver(jobs, w);
   // an unfinished game job has no branch here to look for (gameShip.js), but it is left out of "all" the same way, unless he named it too
-  const game = hasAll(ref) ? gameJobs(owner).filter((w) => w.partial && !w.shipped && waits(w) && !open.includes(w) && !gameNamed(ref, owner).some((g) => g.w === w)) : [];
+  const game = hasAll(ref) ? gameJobs(owner).filter((w) => w.partial && !w.shipped && waits(w) && !gameNamed(ref, owner).some((g) => g.w === w)) : [];
   const along = jobs.filter((x) => pick.some((w) => w.id !== x.id && w.branch === x.branch && !w.external && U.openOnTop([x], w)));
   let said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
   if (along.length) said = `${said.replace(/\w$/, '$&.')} THAT BRANCH ALSO CARRIES WORK THAT IS NOT FINISHED: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
@@ -2341,7 +2349,11 @@ const gameJobs = (owner = '') => Object.values(list).filter((w) => require('./ga
 function gameNamed(ref, owner = '') {
   const { pick, wanted } = resolveShip(ref, owner), done = gameJobs(); // by number or name he reaches any job, whoever had it; "all" from A.R.A. is hers
   const out = hasAll(ref) && !pick.length ? gameJobs(owner).filter((w) => !w.partial).slice(-12).map((w) => ({ w, by: 'all' })) : [];
-  for (const m of wanted.filter((x) => x !== 'all')) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || String(x.branch || '').toLowerCase() === m || (!/^#?\d+$/.test(m) && x.title.toLowerCase().includes(m)) /* a bare number is a number, never a piece of a title ("GTA 6") */)) out.push({ w, by: m });
+  for (const m of wanted.filter((x) => x !== 'all')) {
+    // a bare number is a number, never a piece of a title ("GTA 6"); by name, one a newer job of that name took over is not meant
+    const fits = (x) => !/^\d+$/.test(m) && String(x.title).toLowerCase().includes(m), same = Object.values(list).filter((x) => x.kind === 'code' && (x.status === 'done' || x.partial) && fits(x));
+    for (const w of done) if (w.id === m || String(w.branch || '').toLowerCase() === m || (fits(w) && !U.tookOver(same, w))) out.push({ w, by: m });
+  }
   return out;
 }
 async function shipPicked(pick, ctx) {

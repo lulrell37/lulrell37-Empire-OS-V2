@@ -42,7 +42,7 @@ const setup = (only) => {
 };
 const ship = (a) => W.tag('WORKER_SHIP', a);
 (async () => {
-  let n = 0; const ok = (c, m, x = '') => { assert.ok(c, `${m} :: ${String(x).slice(0, 700)}`); n++; console.log('PASS ' + m); };
+  let n = 0; const ok = (c, m, x = '') => { assert.ok(c, `${m} :: ${String(x).slice(-900)}`); n++; console.log('PASS ' + m); };
   setup(); let o = await ship('548, 563');
   ok(/GAME WORK, NOT LOST/.test(o) && /#548/.test(o) && /#563/.test(o) && /version 2027/.test(o) && /snow resort/.test(o) && /publish 2027 --his-yes/.test(o), 'finished game jobs: what they are, which update waits, how it goes live', o);
   ok(!/no finished job/.test(o) && !merged.length, 'never "no finished job", and nothing is merged', o);
@@ -110,7 +110,29 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(['551', '583']); plus('583', { title: 'Levels 9 and 12' }); o = await ship('12, Levels 9 and 12'); ok(merged.slice().sort().join() === 'worker/551-x,worker/583-x', 'his list number beside such a name: each is its own', o);
   setup(['551', '583']); plus('551', { owner: 'ara' }); o = await W.ship('all, 551', 'ara'); ok(merged.join() === 'worker/551-x', "\"all\" from her beside a number is still only hers", o);
   setup(['551']); job('590', { title: 'More words', branch: 'worker/551-x', status: 'needs_you', partial: true }); o = await ship('551'); ok(merged.join() === 'worker/551-x' && /ALSO CARRIES WORK THAT IS NOT FINISHED: #590 "More words"/.test(o), 'unfinished work on the branch he named is said', o);
-  setup(['548', '551']); inMain = true; o = await ship('all'); inMain = false; ok(/already in main/.test(o) && /GAME WORK, NOT LOST: #548/.test(o) && !merged.length, '"all" with everything here in already: the game work is still said', o);
+  setup(['548', '551']); plus('551', { branch: 'worker/551-in' }); inMain = true; o = await ship('all'); inMain = false; ok(/already in main/.test(o) && /GAME WORK, NOT LOST: #548/.test(o) && !merged.length, '"all" with everything here in already: the game work is still said', o);
+  half(['551'], ['551', '563']); plus('551', { title: 'Skills text' }); o = await ship('skills'); ok(!merged.length && /GAME WORK, NOT LOST: #563/.test(o) && /LEFT OUT[^.]*#551/.test(o), 'a word a finished game job shares never ships an unfinished one', o);
+  half(['563'], ['563']); job('590', { title: 'Skills system', branch: 'worker/563-x', pushed: 'no commits', task: GAME }); o = await ship('Skills system'); ok(/#590/.test(o) && !/NOT FINISHED|#563/.test(o), 'a game job done over under the same name: the finished one is meant', o);
+  half(['582'], ['582']); job('590', { title: 'Both halves', branch: 'worker/582-x', task: GAME }); o = await ship('Both halves'); ok(merged.join() === 'worker/582-x' && !/NOT FINISHED|LEFT OUT/.test(o) && JSON.parse(settings.workers)['590'].shipped && !JSON.parse(settings.workers)['582'].shipped, 'one with both halves the same, and the finished one is what counts as shipped', o);
+  half(['551'], ['551']); job('590', { title: 'Keyboard words', branch: 'worker/590-x' }); o = await ship('Keyboard words'); ok(merged.join() === 'worker/590-x' && /LEFT OUT[^.]*#551/.test(o), 'the same name on two branches: the finished one', o);
+  setup(['551', '583']); plus('551', { title: 'Keyboard colours' }); plus('583', { title: 'The keyboard and mouse input' }); o = await ship('keyboard and mouse input'); ok(merged.join() === 'worker/583-x', 'part of a name with "and" in it is that one job', o);
+  // any list, any words: unfinished work is merged only when he can only have meant it, or it is said; nothing merged is called left out; game work never merges
+  let seed = 7; const rnd = (k) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % k; }, one = (L) => L[rnd(L.length)];
+  for (let i = 0; i < 1500; i++) {
+    setup([]); const all = {};
+    for (let k = 0; k < 2 + rnd(4); k++) { const id = String(600 + k), game = !rnd(3), st = one(['done', 'done', 'part', 'part', 'failed', 'stopped', 'running']);
+      all[id] = { id, kind: 'code', title: `${one(['Skills', 'Keyboard'])} ${one(['words', 'text', 'and maps', '9 and 12'])}`, branch: `worker/b${rnd(4)}${game ? 'g' : ''}`, createdAt: k + 1, task: game ? GAME : 'x', pushed: game ? one(['no commits', '']) : 'pushed `x`', status: st === 'part' ? 'needs_you' : st, partial: st === 'part', ...(rnd(6) ? {} : { shipped: 1 }), ...(rnd(5) ? {} : { purpose: 'rebase' }) }; }
+    settings.workers = JSON.stringify(all); const L = Object.values(all), refs = ['all', 'skills', 'keyboard', 'words', 'skills text', 'keyboard and maps', 'Skills 9 and 12', '600', '601', '12'];
+    const parts = rnd(3) ? [one(refs)] : [one(refs), one(refs)], ref = parts.join(', '); o = await ship(ref); const left = (/LEFT OUT because[^]*?NOT finished: ([^]*)\. Tell him so; one/.exec(o) || ['', ''])[1], ids = (left.match(/#\d+/g) || []).map((x) => x.slice(1));
+    const why = `${ref} ← ${L.map((w) => `${w.id} "${w.title}" ${w.branch} ${w.status}${w.partial ? ' partial' : ''}${w.shipped ? ' shipped' : ''}${w.purpose ? ' rebase' : ''}`).join(' | ')} → ${merged} :: ${o}`;
+    assert.ok(!merged.some((b) => /g$/.test(b)), `game work merged: ${why}`);
+    assert.strictEqual(new Set(ids).size, ids.length, `named twice: ${why}`); for (const x of ids) assert.ok(all[x].partial && !all[x].shipped && all[x].status !== 'stopped' && !merged.includes(all[x].branch), `wrongly left out: ${why}`);
+    for (const b of merged) for (const w of L.filter((x) => x.branch === b && x.partial && !x.purpose && !x.shipped && !L.some((y) => y.branch === b && !y.purpose && !['failed', 'stopped'].includes(y.status) && y.createdAt > x.createdAt))) {
+      const only = [...parts, ...parts.flatMap((p) => p.split(' and '))].some((p) => p === w.id || (!/^(\d+|all)$/.test(p) && w.title.toLowerCase().includes(p.toLowerCase()) && !L.some((y) => !y.partial && (y.status === 'done') && !y.purpose && y.title.toLowerCase() === w.title.toLowerCase())));
+      assert.ok(only || new RegExp(`CARRIES WORK THAT IS NOT FINISHED[^]*#${w.id}`).test(o), `unfinished work went in unsaid: ${why}`); }
+    if (ref === 'all') for (const w of L.filter((x) => x.partial && !x.purpose && !x.shipped && !L.some((y) => y.id !== x.id && y.branch === x.branch && !['failed', 'stopped'].includes(y.status) && !y.purpose && y.createdAt > x.createdAt))) assert.ok(ids.includes(w.id), `not named: ${w.id} ${why}`);
+  }
+  ok(true, '1500 random lists and pushes keep the rule');
   half(['548']); o = await W.statusText(); ok(/#?548[^\n]*NOT finished, NOT ready to push/.test(o) && !/548[^\n]*say "?push/.test(o), 'the job list: unfinished first, then where the game work is', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
