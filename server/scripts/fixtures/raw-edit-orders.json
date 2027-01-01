@@ -460,7 +460,7 @@
 {"links":2,"text":"join: top from 1, bottom from 2, sound from 1 | write \"Me vs me\" in the middle at 3s, white, big","writes":[{"text":"Me vs me","at":3,"place":"middle","colour":"white","size":"big"}],"join":"picture","sound":1},
 {"links":2,"text":"join | take the sound off the second clip | captions in white at the bottom","writes":[],"join":"after","sound":1,"notes":["captions in white at the bottom"]},
 {"links":2,"text":"join: left from 1, right from 2, hear the person on the right","sent":true},
-{"links":2,"text":"join | use my voice from clip 2 over both | soft music under it","sent":true},
+{"links":2,"text":"join | use my voice from clip 2 over both | soft music under it","writes":[],"join":"after","sound":2},
 {"links":2,"text":"join them and keep every bit of sound from each take","writes":[],"join":"after","sound":"all"},
 {"links":2,"text":"join: bottom from 1, top from 2 | the sound of the bottom one","sent":true},
 {"links":2,"text":"one shot, totally silent | write \"Shh\" at 1s, white, small","writes":[{"text":"Shh","at":1,"colour":"white","size":"small"}],"join":"after","sound":"none"},
