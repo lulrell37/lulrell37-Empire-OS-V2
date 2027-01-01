@@ -45,8 +45,9 @@ export function still(a,was,now,question=''){
   if(was.pkg!==now.pkg||!!now.locked)return null;
   // the words around it: a clock or one new line is nothing, but another mail, another name, or anything the question was about is
   const list=s=>new Set(s.items.filter(i=>i.label).map(i=>i.label.replace(/\d+/g,'#'))),A=list(was),B=list(now),q=` ${flat(question)} `;
-  const moved=[...[...A].filter(x=>!B.has(x)),...[...B].filter(x=>!A.has(x))];
-  if(moved.length>Math.min(2,A.size/2)||moved.some(x=>flat(x).split(' ').some(w=>w.length>3&&q.includes(` ${w} `))))return null;
+  // what is GONE tells: a page that was still filling in only adds to what was there (he was asked twice for one text because of that)
+  const gone=[...A].filter(x=>!B.has(x)),more=[...B].filter(x=>!A.has(x));
+  if(gone.length>Math.min(2,A.size/2)||more.length>8||gone.some(x=>flat(x).split(' ').some(w=>w.length>3&&q.includes(` ${w} `))))return null;
   const fields=s=>s.items.filter(i=>i.role==='field').map(i=>`${i.label}=${i.value||''}`).join('|');
   if(fields(was)!==fields(now))return null;
   if(a.i!=null){
