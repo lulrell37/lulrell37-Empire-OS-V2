@@ -147,8 +147,8 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
     assert.match(mb, /\$\{ARA_VOICE\}[\s\S]*\$\{ARA_SCRIPT\}/);
   }
 
-  // ElevenLabs down: A.R.A. has no other voice now (owner, 2026-11-27: ElevenLabs only):
-  // no Grok, no OpenAI stand-in; the error says why. Other personas still have their backup.
+  // ElevenLabs down: the stock voice says it (test-ara-backup-voice.js, owner 2027-01-01). With that down too: no voice, the error says
+  // why, and never her Grok voice.
   {
     const { voiceNote } = require('../personaVoice');
     const store = require('../syncStore');
@@ -162,7 +162,7 @@ const { ARA_SCRIPT, ARA_VOICE } = require('../araVoice');
       global.fetch = async () => { throw new Error('elevenlabs down'); };
       grokVoice = async (t) => { grokCalls.push(t); return Buffer.from('grok'); };
       const ara = await voiceNote('ara', 'Your 3pm moved to 4.');
-      assert.strictEqual(ara.ogg, null, 'no voice but hers');
+      assert.strictEqual(ara.ogg, null, 'both voices down: none');
       assert.ok(ara.error, 'and it says why');
       assert.strictEqual(grokCalls.length, 0, 'never her Grok voice');
     } finally {
