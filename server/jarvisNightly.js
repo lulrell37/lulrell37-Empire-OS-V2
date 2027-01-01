@@ -44,7 +44,7 @@ async function reportText() {
   // Waiting to ship: a finished code job with work pushed whose branch isn't in main (GitHub says so; unknown is said as unknown).
   const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.shipped && /pushed/.test(w.pushed || ''));
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
-  const waiting = candidates.filter((w, i) => states[i] === false);
+  const waiting = candidates.filter((w, i) => states[i] === false && !(w.ahead && ['checking', 'shipping'].includes(w.ahead.state))); // going out right now on what he said earlier: nothing to ask
   const unknown = candidates.filter((w, i) => states[i] === null);
   const branchesWaiting = new Set(waiting.map((w) => w.branch));
   const openPrs = (prs || []).filter((p) => !branchesWaiting.has(p.branch));

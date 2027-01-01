@@ -222,7 +222,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     if (was) { list[id].ahead = { ...was.ahead, after: '' }; list[id].spoke = was.spoke || []; was.ahead = null; }
   }
   await save(); let near = '';
-  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; if (on.ahead && kind === 'code') await setAhead(id, on.ahead); if (on.near) near = ` His word to push "${on.near}" when it is done is saved on that one on his list, NOT on this job. Only if they are the same thing, ask him in one line whether this one should go out by itself too.`; await save(); } } // on his one list, with its place in line
+  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; if (on.ahead && kind === 'code') await setAhead(id, on.ahead); if (on.near) near = ` "${on.near.title}" (number ${on.near.n} on his list, not started) sounds like this, and his word to push it when it is done is saved on that one on his list, NOT on this job. Only if they are the same thing: take that one off the list with [WORK_DROP: ${on.near.n}] so the work isn't done twice, and ask him in one line whether this one should go out by itself.`; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (!purpose && (said || heard || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?

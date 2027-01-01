@@ -141,13 +141,13 @@ async function started(w) {
     let near = '', i = w.lead ? st.items.find((x) => x.n === w.lead) : null;
     if (!i) { i = st.items.filter((x) => ['next', 'hold', 'stuck', 'needs_you'].includes(x.status)).sort(byPos); // One he said "push it when it's done" about is only ever THIS job by its exact name: a job that merely sounds like it never gets that word.
       const word = (x) => !!x.ahead, all = i; i = all.find((x) => norm(x.title) === norm(w.title) && (!word(x) || w.kind === 'code')) || all.find((x) => !word(x) && same(x, w));
-      near = i ? '' : (all.find((x) => word(x) && same(x, w)) || {}).title || ''; }
+      near = (i ? null : all.find((x) => word(x) && same(x, w))) || ''; }
     if (!i) i = put(st, { title: w.title, kind: w.kind, task: '' });
     Object.assign(i, { status: 'working', startedAt: D().now(), endedAt: null, note: '', left: '', asked: 0, told: 0, steps: '' });
     if (!i.jobs.includes(w.id)) i.jobs.push(w.id);
     join(st, i.n);
     const ahead = i.ahead || null; i.ahead = null; // "push it when it's done", said while it was only on the list: on the job from here on, whoever starts it
-    return { n: i.n, prio: i.pos, ahead, near };
+    return { n: i.n, prio: i.pos, ahead, near: near && { n: near.n, title: near.title } };
   }).catch((e) => { console.error(`jarvis lead failed: putting #${w.id} on the list: ${e.message}`); return null; });
 }
 async function landed(w) {

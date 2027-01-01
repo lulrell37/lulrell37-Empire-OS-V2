@@ -218,6 +218,8 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // he calls it back while it is being checked, then says push after all: that word counts
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); await until(() => checks()[0].status === 'running');
   await W.setAhead('10', null); assert.strictEqual(W._list()[10].ahead.recall, true); assert.match(await W.ship('10'), /ALREADY ON ITS WAY/); told = []; finish(checks()[0]); await until(() => told.length); assert.strictEqual(main(), 1); assert.match(told[0].t, /it's live/); assert.doesNotMatch(told[0].t, /did NOT push|took that back/);
+  // so many messages since that they can't all be read: not pushed, never guessed
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); rows = Array.from({ length: 6000 }, (_, i) => ({ persona: 'ara', role: 'user', content: `m${i} ok`, ts: AT + 90e3 + i })); assert.strictEqual(await PA.stands(W._list()[10]), 'unknown');
   // a very long talk since: a take-back early in it is not washed out by the rest
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: (u) => (/let me see it first/.test(u) || (/HE TOOK IT BACK/.test(u) && !/push it after all/.test(u)) ? 'TAKEN_BACK' : 'KEPT') } }); await say('push A when it is done');
   rows.push({ persona: 'jarvis', role: 'user', content: 'let me see it first', ts: AT + 90e3 }); for (let i = 0; i < 30; i++) rows.push({ persona: 'ara', role: 'user', content: `${i} ${'talk about other things '.repeat(50)}`, ts: AT + 100e3 + i });
@@ -428,7 +430,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
     await setup([job('10', 'Job A')], { reads: true }); PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) }); W.deps_({ lead: L2 }); settings.workers_seq = '90'; W.deps_({ slot: () => new Promise(() => {}) });
     settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Basketball court floor', task: 'new floor', kind: 'code', status: 'next', jobs: [], project: '', note: '', addedAt: NOW, ahead: { at: AT, said: 'When the court floor is done, push it', to: 'jarvis', state: 'waiting' } }] });
     t = await W.tag('WORKER_START', `${kind} | ${title} | do it, and show me before anything goes live`, { asked: 'Do that, and show me before anything goes live' }); const jb = Object.values(W._list()).find((w) => w.title === title);
-    assert.ok(!jb.ahead, title); assert.match(t, /saved on that one on his list, NOT on this job/); const it2 = (await L2.read()).items.find((x) => x.n === 2); assert.ok(it2.ahead && !it2.jobs.length);
+    assert.ok(!jb.ahead, title); assert.match(t, /saved on that one on his list, NOT on this job/); assert.match(t, /\[WORK_DROP: 2\]/); const it2 = (await L2.read()).items.find((x) => x.n === 2); assert.ok(it2.ahead && !it2.jobs.length);
   }
   ok('sounds like it');
 
@@ -450,7 +452,8 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A', { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed', ahead: { at: AT, said: 'push A when it is done', to: 'jarvis', state: 'shipping' } }), job('11', 'Job C', { ahead: { at: AT, said: 'push C when it is done', to: 'jarvis', state: 'waiting' } })]);
   settings.jarvis_nightly_last = JSON.stringify({ at: Date.now(), day: 'x', items: [{ n: 1, kind: 'ship', id: '10', title: 'Job A', label: 'Job A' }, { n: 2, kind: 'running', id: '11', title: 'Job C', label: 'Job C' }] });
   J._setAsk(async () => '{"answering":true,"keep":[],"later":[1,2]}'); const nr = await JN.answer('Push both of those off');
-  if (nr) { assert.strictEqual(W._list()[10].ahead.recall, true); assert.strictEqual(W._list()[11].ahead, null); ok('put off at 9 PM'); } else throw new Error('the 9 PM answer was not read: ' + errors.slice(-3).join(' | '));
+  if (nr) { assert.strictEqual(W._list()[10].ahead.recall, true); assert.strictEqual(W._list()[11].ahead, null); { const sentN = []; JN._setDeps({ workers: [job('10', 'Going out', { status: 'done', endedAt: NOW, pushed: 'pushed', ahead: { at: AT, said: 'x', state: 'shipping' } }), job('11', 'Waits for him', { status: 'done', endedAt: NOW, pushed: 'pushed' })], jobs: [], prs: [], merged: async () => false, tell: async (x) => { sentN.push(x); }, now: NOW, getSetting: async () => '', setSetting: async () => {} }); await JN.tick(); JN._setDeps(null);
+    const ship = sentN.join('').split('📦')[1] || ''; assert.match(ship, /Waits for him/); assert.doesNotMatch(ship, /Going out/, 'one on its way is not asked about'); } ok('put off at 9 PM'); } else throw new Error('the 9 PM answer was not read: ' + errors.slice(-3).join(' | '));
 
   // ── only ever pushing: nothing else in the server reads it.
   const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..');

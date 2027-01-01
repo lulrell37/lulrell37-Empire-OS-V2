@@ -224,7 +224,8 @@ async function stands(w) {
   const a = w.ahead;
   try {
     return await twice(async () => {
-      const { rows } = await D().query("SELECT persona, content, ts FROM tg_messages WHERE role = 'user' AND ts > $1 ORDER BY ts ASC, id ASC LIMIT 1000", [a.at]);
+      const { rows } = await D().query("SELECT persona, content, ts FROM tg_messages WHERE role = 'user' AND ts > $1 ORDER BY ts ASC, id ASC LIMIT 6000", [a.at]);
+      if ((rows || []).length >= 6000) throw new Error('too many messages since to read them all'); // the newest would be missing: not read = not pushed
       const early = (r) => Number(r.ts) < a.at + 30 * 60e3 && (a.prior || []).includes(norm(spoken(r.content)).slice(0, 300)); // he said it before, it was only answered after
       const said = (rows || []).filter((r) => !early(r)).map((r) => spoken(r.content)).filter(Boolean), have = new Set(said.map(norm));
       for (const x of require('./newestWord').recent(a.at)) { const t = spoken(x); if (t && !have.has(norm(t))) said.push(t); } // being answered this second, so not in the thread yet
