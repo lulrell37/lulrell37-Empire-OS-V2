@@ -144,7 +144,8 @@ async function started(w) {
     Object.assign(i, { status: 'working', startedAt: D().now(), endedAt: null, note: '', left: '', asked: 0, told: 0, steps: '' });
     if (!i.jobs.includes(w.id)) i.jobs.push(w.id);
     join(st, i.n);
-    return { n: i.n, prio: i.pos };
+    const ahead = i.ahead || null; i.ahead = null; // "push it when it's done", said while it was only on the list: on the job from here on, whoever starts it
+    return { n: i.n, prio: i.pos, ahead };
   }).catch((e) => { console.error(`jarvis lead failed: putting #${w.id} on the list: ${e.message}`); return null; });
 }
 async function landed(w) {
@@ -198,7 +199,7 @@ async function begin(n) {
     const last = i.jobs[i.jobs.length - 1], old = last && (await jobsNow())[last];
     if (old && old.status === 'held') { const r = await D().W.resume(last); if (!r.ok) throw new Error(r.text); return { ok: true, job: last, resumed: true }; }
     const more = i.branch ? `\n\nEARLIER WORK ON THIS is on this branch already: keep it and carry on from it.${i.left ? ` What was left: ${i.left}` : ''}` : '';
-    const w = await D().W.start({ kind: i.kind || 'code', title: i.title, task: `${i.task || i.title}${more}`, said: i.said || '', askedBy: i.askedBy || '', lead: n, ahead: i.ahead || null, ...(i.branch && i.kind === 'code' ? { branch: i.branch } : {}) });
+    const w = await D().W.start({ kind: i.kind || 'code', title: i.title, task: `${i.task || i.title}${more}`, said: i.said || '', askedBy: i.askedBy || '', lead: n, ...(i.branch && i.kind === 'code' ? { branch: i.branch } : {}) });
     const late = ((await read()).items.find((x) => x.n === n) || {}).ahead; // on the job from here on, also when he said it while the job was being started
     if (late) { await require('./pushAhead')._engine().setAhead?.(w.id, late); await change((st) => { const x = st.items.find((y) => y.n === n); if (x) x.ahead = null; }); }
     if (w.pushLost) { w.pushSaid = ''; w.receipt = ''; await D().W.tellFor(w, `I've started "${w.title}". If you want it pushed by itself when it's done, say that once more: I couldn't read it from your order, so it isn't saved.`).catch((e) => console.error(`push ahead failed: telling him about "${w.title}": ${e.message}`)); } // nobody may be talking to him right now

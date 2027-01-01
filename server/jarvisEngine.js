@@ -606,7 +606,7 @@ async function handToWorker(ownerText, partial = '') {
     (go ? 'Do the whole task. Report what you did and what he needs to decide.'
       : 'He has NOT agreed on a fix yet. Investigate only: find the real problem with evidence (file:line, logs, test output), and propose the fix and how you would go about it. Do not change or commit code. Your report is that diagnosis and plan, ending with the question of whether to go ahead.');
   const w = await require('./workers').start({ kind: 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task, heard: go ? ownerText : '' });
-  const out = w.ahead ? ' When it\'s done and checked it goes live by itself, like you said.' : '';
+  const out = w.ahead ? ' When it\'s done and checked it goes live by itself, like you said.' : w.pushLost ? ' If you want it pushed by itself when it\'s done, say that once more in a short message: I couldn\'t read it from your order, so it isn\'t saved.' : '';
   const running = w.slot && w.status === 'running';
   // First person, never "a worker" (owner, 2026-12-07): it is all him, doing more than one thing at once.
   return go

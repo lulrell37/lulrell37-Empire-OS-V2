@@ -190,7 +190,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false, heard = '', ahead = null }) { // heard: his words that ordered it, only read for what is below, not sent to the job
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false, heard = '' }) { // heard: his words that ordered it, only read for what is below, not sent to the job
   // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
   if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
   if (askedBy === 'jarvis') askedBy = '';
@@ -221,9 +221,8 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     const was = Object.values(list).filter((x) => x.id !== id && x.branch === branch && x.ahead && x.ahead.state === 'waiting' && !x.shipped && ['needs_you', 'failed', 'held', 'unfinished', 'done'].includes(x.status)).pop();
     if (was) { list[id].ahead = { ...was.ahead, after: '' }; list[id].spoke = was.spoke || []; was.ahead = null; }
   }
-  if (ahead && kind === 'code') list[id].ahead = { ...ahead, state: 'waiting' }, list[id].spoke = [{ t: ahead.said, at: ahead.at }]; // he said it while this was only on his list
   await save();
-  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
+  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; if (on.ahead && kind === 'code') await setAhead(id, on.ahead); await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (!purpose && (said || heard || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
@@ -2318,7 +2317,7 @@ const aheadLock = new Map(); // id -> the settling that is going on right now: n
 async function setAhead(id, a) {
   await load();
   const w = list[String(id)]; if (!w) return false;
-  if (a) w.spoke = [...(w.spoke || []), { t: a.said, at: a.at }].slice(-10); // used on this job, for good: never read as an order about another one
+  if (a) w.spoke = [...(w.spoke || []), { t: a.said, at: a.at, ...(a.fresh ? { fresh: true } : {}) }].slice(-10); // used on this job, for good: never read as an order about another one
   if (w.ahead && AHEAD_BUSY.includes(w.ahead.state)) aheadSet(w, a ? { ...a, recall: false } : { recall: true });
   else update(w, { ahead: a ? { ...a, state: 'waiting' } : null });
   await saving; return true;

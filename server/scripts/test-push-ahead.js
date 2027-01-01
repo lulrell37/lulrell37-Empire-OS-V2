@@ -376,7 +376,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A')], { reads: true, answers: { [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); settings.workers_seq = '70'; NW.hear(SAID, 'ara');
   t = await W.tag('ARA_JOB_START', 'code | Snow resort | build it', { owner: 'ara', heard: SAID }); assert.match(t, /SAVED on this job only/); assert.strictEqual(Object.values(W._list()).find((w) => w.title === 'Snow resort').ahead.said, SAID);
   const src0 = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8'), src1 = require('fs').readFileSync(require('path').join(__dirname, '../jarvisEngine.js'), 'utf8');
-  assert.match(src0, /owner: 'ara', heard: name === 'ARA_JOB_START' \? asked/); assert.match(src1, /task, heard: go \? ownerText : ''/);
+  assert.match(src0, /owner: 'ara', heard: name === 'ARA_JOB_START' \? asked/); assert.match(src1, /task, heard: go \? ownerText : ''/); assert.match(src1, /w\.pushLost \?/);
   ok('a new job');
 
   // a word already used on one job never lands on the next one he orders, whatever the model says: saved and live, taken back, or a plain "push it"
@@ -396,10 +396,23 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Map fix', task: 'fix the map', kind: 'code', status: 'next', jobs: [], project: '', note: '', addedAt: NOW, said: 'Fix the map, the rivers are in the wrong place and the bridges are missing on the east side' }] });
   PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) });
   out = await PA.turn('When the map fix is done, push it', 'jarvis'); assert.match(out.note, /SAVED on "Map fix"/); assert.match(await L2.block(), /Map fix.*HE ALREADY SAID TO PUSH THIS ONE/); assert.ok(!W._list()[10].ahead);
-  settings.workers_seq = '60'; const bg = await require('../pressing')._lead().begin(2); assert.ok(bg.ok, JSON.stringify(bg)); assert.strictEqual(W._list()[bg.job].ahead.said, 'When the map fix is done, push it'); assert.strictEqual(W._list()[bg.job].ahead.state, 'waiting'); assert.ok(!(await L2.read()).items[0].ahead);
+  W.deps_({ lead: L2 }); settings.workers_seq = '60'; const bg = await require('../pressing')._lead().begin(2); assert.ok(bg.ok, JSON.stringify(bg)); assert.strictEqual(W._list()[bg.job].ahead.said, 'When the map fix is done, push it'); assert.strictEqual(W._list()[bg.job].ahead.state, 'waiting'); assert.ok(!(await L2.read()).items[0].ahead);
   // he says it in the very moment its job begins: it lands on the job
   { const st = JSON.parse(settings.jarvis_lead); st.items.push({ n: 3, pos: 3, title: 'Hats', task: 'hats', kind: 'code', status: 'working', jobs: [bg.job], project: '', note: '', addedAt: NOW }); settings.jarvis_lead = JSON.stringify(st); } await PA._lead().sayAhead(3, { at: AT, said: 'push the hats when done', to: 'jarvis' }); assert.strictEqual(W._list()[bg.job].ahead.said, 'push the hats when done');
   finish(W._list()[bg.job], { branch: 'worker/61-map' }); await until(() => merged().length); assert.deepStrictEqual(merged(), ['worker/61-map']); ok('only on his list');
+  // ...and when it is started some other way than from the list (the start tag), his word still goes with it
+  await setup([job('10', 'Job A')]); PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) }); W.deps_({ lead: L2 }); settings.workers_seq = '80';
+  settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Map fix', task: 'fix the map', kind: 'code', status: 'hold', jobs: [], project: '', note: '', addedAt: NOW, ahead: { at: AT, said: 'push the map fix when done', to: 'jarvis', state: 'waiting' } }] });
+  const mf = await W.start({ kind: 'code', title: 'Map fix', task: 'fix the map' }); assert.strictEqual(mf.ahead.said, 'push the map fix when done'); assert.ok(!(await L2.read()).items[0].ahead); ok('started some other way');
+
+  // ── one message about a job going on AND new work: both are kept. Said right after the order: it is read with it.
+  const BOTH = "Push the map fix when it's done, and build a snow resort by the mountains with two ski lifts and push that when it's done too";
+  await setup([job('10', 'Map fix')], { answers: { [PA.SYSTEM]: () => '{"which":"named","when_done":["10"],"new":true,"now":false,"take_back":[]}', [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); NW.hear(BOTH, 'jarvis');
+  out = await PA.turn(BOTH, 'jarvis'); assert.match(out.note, /SAVED on "Map fix"/); assert.match(out.note, /new work he is ordering/); W._list()[20] = job('20', 'Snow resort', { status: 'queued' });
+  assert.match((await PA.forNew(W._list()[20], BOTH)).text, /SAVED/); W._list()[21] = job('21', 'Third', { status: 'queued' }); assert.strictEqual(await PA.forNew(W._list()[21], BOTH), null, 'and then it is used');
+  await setup([], { answers: { [PA.SYSTEM_NEW]: (u) => { const m = /(\d+)\. """And push it when/.exec(u); return JSON.stringify({ push: !!m, message: m ? Number(m[1]) : 0 }); } } });
+  const LO = 'Build me a snow resort by the mountains with two ski lifts, a lodge and real snow on everything'; NW.hear(LO, 'jarvis'); await still(); NW.hear("And push it when it's done", 'jarvis'); W._list()[20] = job('20', 'Snow resort', { status: 'queued' });
+  assert.match((await PA.forNew(W._list()[20], LO)).text, /SAVED/); assert.strictEqual(W._list()[20].ahead.said, "And push it when it's done"); ok('both in one message, and right after the order');
 
   // ── his 9 PM report: a job he puts off there never goes out by itself, not even one already being checked for it.
   const JN = require('../jarvisNightly');

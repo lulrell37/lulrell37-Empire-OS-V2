@@ -50,11 +50,12 @@ const STATE = { queued: 'waiting its turn', running: 'running', held: 'on hold',
 const jobLine = (w, now) => `[id ${w.id}] "${w.title}" — ${w.partial ? 'not finished' : STATE[w.status] || w.status}${w.status === 'running' && w.percent != null ? `, ${w.percent}%` : ''}, started ${Math.max(0, Math.round((now - (w.startedAt || w.createdAt || now)) / 60000))} min ago. What it is: ${short(w.task, 220)}${live(w) ? ` (SAVED: he already said to push this one when it is finished: "${short(w.ahead.said, 120)}")` : ''}`;
 const SYSTEM = `Mr. Burrus's assistants run code jobs for him. A finished job goes live only when he says so (push, ship, merge, put it live). You read ONE new message of his, with the conversation before it and the list of jobs, and say what it means for pushing a job LATER, once that job is finished. Judge by MEANING: he dictates, so typos and misheard words are normal.
 
-Answer with JSON only: {"which":"named|new|unclear|general|none","when_done":["id"],"now":true|false,"take_back":["id"]}
+Answer with JSON only: {"which":"named|new|unclear|general|none","when_done":["id"],"new":true|false,"now":true|false,"take_back":["id"]}
 
 when_done: the jobs he says may go live by themselves once they are finished, with no further word from him. "When that one finishes, push it", "push it when it's done", "as soon as the map is through, ship it", "don't wait on me for that one, just push it once it passes", or a yes to the assistant's own offer to push a job the moment it is finished. Saying again that he already gave that word ("I already told you to push it when it's done") about a job that is not live yet counts.
-which: "named" = it is plain WHICH job or jobs: he names it, or says "it" / "that one" and the conversation right before is about one job. Several only when he points at each of them. "new" = he is ordering NEW work that is not on the list yet, and wants that pushed once it is done ("build me a snow resort and push it when it's done", "fix the walk too, and when that's done just ship it"): when_done stays empty. "unclear" = he wants something pushed when it is done but it could be more than one job on the list, or it is not on the list: when_done stays empty. "general" = he is not pointing at particular jobs ("push everything as it finishes", "from now on push whatever is done"): when_done stays empty. "none" = the message does not do any of this.
+which: "named" = it is plain WHICH job or jobs: he names it, or says "it" / "that one" and the conversation right before is about one job. Several only when he points at each of them. "new" = he is ordering NEW work that is not on the list yet, and wants that pushed once it is done ("build me a snow resort and push it when it's done", "fix the walk too, and when that's done just ship it"): when_done stays empty. When he does both in one message (a job on the list AND new work), which is "named" with the ids. "unclear" = he wants something pushed when it is done but it could be more than one job on the list, or it is not on the list: when_done stays empty. "general" = he is not pointing at particular jobs ("push everything as it finishes", "from now on push whatever is done"): when_done stays empty. "none" = the message does not do any of this.
 NOT a go-ahead for later: a question ("will you push it when it's done?", "did it get pushed?"); "tell me when it's done", "show me first", "I'll say push when I've seen it"; "don't push it when it's done"; talk about how pushing works or should work, or a complaint about it, with no job told to go; words he quotes or reports; anything that is not a code job going live (posting a video, sending an email, publishing a listing, push notifications, push-ups, pushing a date).
+new: true whenever he orders new work and wants THAT pushed once it is done, also next to a job on the list.
 now: true when the message tells them to push work that is already finished, right now ("push it", "push everything that's ready"). "When it's done, push it" alone is now: false, also when that job happens to be finished.
 take_back: ids marked SAVED that this message takes back: don't push it, wait, hold off on that, let me see it first, never mind. "Don't push anything" = every id marked SAVED. It takes an instruction about the pushing of that job, or about everything. A question or a surprised "wait" ("wait, what is that job again?", "hold on, which one is that?", "is it out yet?") takes nothing back.`;
 
@@ -64,7 +65,7 @@ function parse(raw, ids) {
   const j = JSON.parse(m[0]), list = (x) => [...new Set((Array.isArray(x) ? x : []).map((i) => String(i).replace(/\D/g, '')).filter((i) => ids.has(i)))];
   const which = ['named', 'new', 'unclear', 'general', 'none'].includes(j.which) ? j.which : 'none';
   const asked = Array.isArray(j.when_done) ? j.when_done.length : 0, whenDone = which === 'named' ? list(j.when_done) : [];
-  return { which: which === 'named' && !whenDone.length ? (asked ? 'unclear' : 'none') : which, whenDone, now: j.now === true, takeBack: list(j.take_back) };
+  return { which: which === 'named' && !whenDone.length ? (asked ? 'unclear' : j.new === true ? 'new' : 'none') : which, whenDone, fresh: j.new === true || which === 'new', now: j.now === true, takeBack: list(j.take_back) };
 }
 async function twice(fn) { try { return await fn(); } catch (e) { console.error(`push ahead failed: reading it, trying once more: ${e.message}`); return fn(); } }
 
@@ -86,7 +87,7 @@ function answer(r, jobs, saved, back) {
   if (saved.length) text.push(`✓ SAVED on ${named(saved)} and on nothing else: the moment ${saved.length > 1 ? 'each one' : 'it'} is finished and has passed its checks it is pushed by itself, on these words of his, and he is told so. Not pushed yet${saved.every((w) => w.status === 'done') ? '' : ': it is not finished'}. Tell him that in a few words, by the job's name, and never ask him to say push again for it.`);
   if (back.length) text.push(`✓ TAKEN BACK: ${named(back)} will NOT be pushed by itself any more${back.some((w) => w.ahead && w.ahead.recall) ? ' (it was being checked before going live; it is stopped before it gets there)' : ''}. It waits for him to say push.`);
   if (!saved.length && r.which === 'unclear') text.push(`NOTHING SAVED, nothing pushed: he wants a job pushed when it is done, but it isn't clear which one. Ask him in one short question which, by name: ${named(more) || 'none is running right now'}.`);
-  if (!saved.length && r.which === 'new') text.push("Nothing is pushed on this message: he means the new work he is ordering, once it is done. Starting that job saves it on that job, and the start receipt says so. Don't ask him which one.");
+  if (r.fresh) text.push("He also wants the new work he is ordering pushed once it is done; nothing is pushed for that now. Starting that job saves it on that job, and the start receipt says so. Don't ask him which one.");
   if (!saved.length && r.which === 'general') text.push(`NOTHING SAVED, nothing pushed: an early go-ahead only counts for a job he points at, never for whatever finishes next. Ask him which ones, by name: ${named(more) || 'none is running right now'}.`);
   return text.join(' ');
 }
@@ -132,10 +133,10 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     const back = [], saved = [];
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
-      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona }); saved.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
-    if (saved.length || back.length || (r.now && r.which !== 'new')) spend(text, at); // used: never carried over to the next job he orders
+    if ((saved.length || back.length || r.now) && !r.fresh) spend(text, at); // used: never carried over to the next job he orders
     if (!saved.length && !back.length && !(!r.now && ['new', 'unclear', 'general'].includes(r.which) && LATER.test(text))) return remember(text, null);
     const out = { only: !r.now, text: answer(r, jobs, saved, back), saved, him: forHim(r, saved, back) };
     out.note = `[PUSH WHEN IT'S DONE — the code read this in his message and already acted on it, no tag needed: ${out.text}]`;
@@ -170,7 +171,7 @@ const used = new Map(); // his words -> when
 const spend = (text, at) => { used.set(norm(text), at); if (used.size > 200) used.delete(used.keys().next().value); };
 function spent(t, ts, all) {
   const near = (at) => !ts || (ts >= at - 60e3 && ts <= at + 30 * 60e3), n = norm(t); // the thread has it a little later than he said it; the same words said again hours later are new
-  return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => norm(y.t) === n && near(y.at)));
+  return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => !y.fresh && norm(y.t) === n && near(y.at)));
 }
 async function forNew(w, said) {
   if (!enabled() || !w || w.kind !== 'code' || w.purpose) return null;
@@ -183,7 +184,9 @@ async function forNew(w, said) {
       const have = new Set(before.filter((x) => !x.them).map((x) => norm(x.t)));
       msgs = [...before, ...msgs.filter((x) => !have.has(norm(x.t)))];
     }
-    const open = await openJobs(), NW = require('./newestWord'), all = { ...(await D().W.list()), ...Object.fromEntries(open.filter((x) => x.n && x.ahead).map((x) => [x.id, { spoke: [{ t: x.ahead.said, at: x.ahead.at }] }])) };
+    const NW = require('./newestWord'), order = msgs.length ? NW.heardAt(mine(msgs[msgs.length - 1].t) || msgs[msgs.length - 1].t) : 0;
+    if (order) for (const x of NW.recent(order)) { const t = spoken(x); if (t && !msgs.some((y) => norm(y.t) === norm(t))) msgs.push({ t, ts: NW.heardAt(t) }); } // "and push it when it's done", said right after the order while it was being read
+    const open = await openJobs(), all = { ...(await D().W.list()), ...Object.fromEntries(open.filter((x) => x.n && x.ahead).map((x) => [x.id, { spoke: [{ t: x.ahead.said, at: x.ahead.at, fresh: x.ahead.fresh }] }])) };
     msgs = msgs.filter((x) => x.them || !spent(x.t, x.ts || NW.heardAt(mine(x.t)), all));
     if (!msgs.some((x) => !x.them && MAYBE.test(x.t))) return null;
     const others = open.filter((x) => x.id !== w.id), cutTo = (t) => (t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t);
