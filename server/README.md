@@ -137,9 +137,9 @@ relevant to his message; `[MEMORY_QUERY]` searches it first. The prompt also
 carries pinned memories and the last ~3 days of in-app exchanges (from the
 synced `persona_memory` table). No key ⇒ the synced table alone.
 
-Voice notes work both ways: Whisper in (`OPENAI_API_KEY`); out is xAI
-`grok-voice` for A.R.A. and **ElevenLabs** (`ELEVENLABS_API_KEY`, each persona's
-`voiceId` in `personas.js`) for the rest — no key ⇒ text-only replies.
+Voice notes work both ways: Whisper in (`OPENAI_API_KEY`); out is
+**ElevenLabs** (`ELEVENLABS_API_KEY`, each persona's `voiceId` in `personas.js`), with
+an OpenAI stock voice when it fails — neither ⇒ text-only replies.
 
 Webhooks: `POST /telegram/webhook/:persona/:secret` (secret is
 `sha256('telegram-webhook:' + persona + ':' + SYNC_TOKEN)`, namespaced per bot).

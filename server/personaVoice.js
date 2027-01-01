@@ -1,15 +1,13 @@
 // Spoken voice for the Telegram bots.
 //
-//   ara       -> Grok writes her spoken script (flirty, emotion cues in), then
-//                ElevenLabs performs it in her voice at low stability. The
-//                app's Settings › Voice switch (app_settings `ara_voice` =
-//                'grok') puts her back on the old xAI realtime "ara" voice
-//                (server/araVoice.js), untouched.
+//   ara       -> ElevenLabs, in her voice at low stability: her own replies as
+//                written, a teammate's message after Grok scripts it. Her old
+//                Grok voice is never used.
 //   everyone  -> ElevenLabs, keyed by the persona's elevenlabsVoiceId, when
 //   else         ELEVENLABS_API_KEY is set. No key (or no voice id) -> null and
 //                the bot replies text-only.
 //
-// If the persona's own voice fails (after a retry) the note falls back to OpenAI
+// If the persona's own voice fails (after a retry), A.R.A.'s too, the note falls back to OpenAI
 // TTS rather than silently going text-only; voiceNote() reports why. The encode
 // uses the bundled ffmpeg-static binary (same as araVoice.js).
 const { spawn } = require('child_process');
@@ -305,21 +303,15 @@ async function voiceNote(personaId, replyText, { userText = '', scripted = false
     error = e.message;
     console.error(`${personaId} voice failed:`, e.message);
   }
-  // A.R.A. speaks only in her ElevenLabs voice (owner, 2026-11-27: "remove Ara's Grok
-  // voice from everything and only use her ElevenLabs voice"): no Grok and no OpenAI
-  // stand-in. The text still goes and says why there's no voice note.
-  if (personaId === 'ara') {
-    // Nothing dies in silence (owner, 2026-11-30: A.R.A. went silent with ElevenLabs credits out and nothing told him):
-    // her voice failing tells him at once, in text, once per 30 min, not only when the 10-minute sentinel next looks.
-    require('./loud').tellAra('ara-voice', `A.R.A. has no voice right now: ${String(error || 'ElevenLabs gave no audio').slice(0, 160)}. She has no stand-in voice, so her replies come as text until this is fixed (credits, key or voice id).`).catch(() => {});
-    require('./voiceAll').markFailed('ara'); // the text that follows doesn't retry a voice that just failed
-    return { ogg: null, error: error || 'ElevenLabs gave no audio' };
-  }
+  // Every persona, A.R.A. included (owner, 2027-01-01; it replaces his 2026-11-30 "no stand-in" for her): her own voice fails, so
+  // the same stock voice everyone else gets says it. Never her old Grok voice.
   try {
     return { ogg: await openaiOgg(personaId, text), error, fallback: true };
   } catch (e) {
     console.error(`${personaId} fallback voice failed:`, e.message);
-    require('./voiceAll').markFailed(personaId);
+    require('./voiceAll').markFailed(personaId); // the text that follows doesn't retry a voice that just failed
+    // Both of A.R.A.'s voices down: he's told at once, in text, once per 30 min (owner, 2026-11-30), not only when the sentinel next looks.
+    if (personaId === 'ara') require('./loud').tellAra('ara-voice', `A.R.A. has no voice right now. Her own: ${String(error || 'ElevenLabs gave no audio').slice(0, 160)}. Her backup: ${String(e.message).slice(0, 160)}. Her replies come as text until one of them works.`).catch(() => {});
     return { ogg: null, error: error || e.message };
   }
 }

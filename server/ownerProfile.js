@@ -73,6 +73,8 @@ const RETIRED_LIKE = [
   /^when his words could mean two different scopes .*\(2026-12-10\)\s*$/i,
   // Replaced by his 2026-12-07 decision: J.A.R.V.I.S.'s session is fresh after 5 quiet minutes, not an hour.
   /^session resets every night at midnight eastern, and also after an hour of no talking/i,
+  // 2027-01-01: he wants A.R.A. on the same stock backup voice as everyone else on Telegram; the Nov 30 line said the opposite.
+  /^a\.r\.a\.'s backup voice when elevenlabs fails must be a regular android voice only/i,
 ];
 const retiredLike = (l) => DROPPED.has(key(l)) || RETIRED_LIKE.some((re) => re.test(l) || re.test(body(l)));
 // A line's text without its "- [who]" prefix, for matching.

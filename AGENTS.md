@@ -310,13 +310,17 @@ skips it). **ElevenLabs only, everywhere** (owner, 2026-11-27: "remove Ara's Gro
 from everything and only use her ElevenLabs voice"): Telegram voice notes, the app's
 replies, ▶ on pass-offs and GO LIVE (Grok there only listens and thinks; its audio is
 never played). `app_settings.ara_voice` is ignored, the Settings switch is gone, and
-there is no stand-in voice for her: when ElevenLabs fails she has no voice note
-(Telegram says why under the text), the app shows the reply in full with the voice
-warning, and a GO LIVE answer raises an error. Other personas keep their backups. Keep
+the app shows the reply in full with the voice warning when ElevenLabs fails (since
+2026-12-05 read in the phone's own voice, below). **On Telegram she has the same stock
+backup voice as every other persona** (owner, 2027-01-01, replacing his 2026-11-30 "no
+OpenAI for her"): `voiceNote` falls through to `openaiOgg` (`shimmer`), never Grok; only
+when both fail is it text with the reason, and he is told at once. `plan` (`voiceAll.js`)
+still voices her while the sentinel reports ElevenLabs out of characters.
+`node server/scripts/test-ara-backup-voice.js`. Keep
 `ARA_VOICE` / `ARA_SCRIPT` in sync between `src/services/voiceCues.js` and
 `server/araVoice.js`.
 
-**The app's phone-voice fallback is gender-specific for every persona** (owner, 2026-12-05: "It should always fall back to the regular android voice, the girl version of the android voice for her, but gender specific for everyone else"; applied in the one APK build after he lifted the hold): when ElevenLabs fails, the app reads the reply in the phone's own en-US voice matching the persona's gender, female for she/her (A.R.A. included) and male for he/him, from `PERSONA_GENDER` in `src/personas/personas.js` (mirrors the server's `GENDER`; `muse2` / `muse3` added as `f`; `test-phone-voice-gender.js` fails if any persona has none or the two tables drift). `src/services/phoneVoice.js` (`pickPhoneVoice(voices, 'f'|'m')`, `genderOf`, `phoneVoiceOpts(idOrName)`) picks from `Speech.getAvailableVoicesAsync()` once; a phone with no voice of that gender (or no list) gets the default en-US voice, never an error. J.A.R.V.I.S. and S.E.L.E.N.E. stay flat (pitch 1, no lift). Cue brackets and whispers are stripped for every persona on this path (`phoneText`), not only A.R.A. Used by `labVoice.js`, `voice.js`, `CommandScreen`, `realtimeVoice.js`. No OpenAI or Grok voice anywhere in the app fallback; on Telegram she stays ElevenLabs only (server unchanged). `docs/pending/ara-android-voice.patch` is kept only as a record.
+**The app's phone-voice fallback is gender-specific for every persona** (owner, 2026-12-05: "It should always fall back to the regular android voice, the girl version of the android voice for her, but gender specific for everyone else"; applied in the one APK build after he lifted the hold): when ElevenLabs fails, the app reads the reply in the phone's own en-US voice matching the persona's gender, female for she/her (A.R.A. included) and male for he/him, from `PERSONA_GENDER` in `src/personas/personas.js` (mirrors the server's `GENDER`; `muse2` / `muse3` added as `f`; `test-phone-voice-gender.js` fails if any persona has none or the two tables drift). `src/services/phoneVoice.js` (`pickPhoneVoice(voices, 'f'|'m')`, `genderOf`, `phoneVoiceOpts(idOrName)`) picks from `Speech.getAvailableVoicesAsync()` once; a phone with no voice of that gender (or no list) gets the default en-US voice, never an error. J.A.R.V.I.S. and S.E.L.E.N.E. stay flat (pitch 1, no lift). Cue brackets and whispers are stripped for every persona on this path (`phoneText`), not only A.R.A. Used by `labVoice.js`, `voice.js`, `CommandScreen`, `realtimeVoice.js`. No OpenAI or Grok voice anywhere in the app fallback (Telegram's backup is the server's, above). `docs/pending/ara-android-voice.patch` is kept only as a record.
 
 **A.R.A. has no lingering mood** (owner, 2026-12-21: "lets remove the lingering anger thing i dont like it anymore, just be angry in the message the team member has to go to her"): `server/araMood.js`, `[MOOD]` and `ara_mood` are gone; `/shared/mood` answers an empty line for older apps. Her anger lives only in the one message a teammate's "he ignored it" hand-off makes (`araEscalate.js` `HEAT`, `ONE_MESSAGE`); her next message is normal.
 
@@ -356,7 +360,7 @@ persona can send media (`server/telegramMedia.js`): `[SEND_PHOTO]`,
 `[CHART]` (Chart.js via QuickChart), `[SEND_FILE]`/`[SEND_VIDEO]`/`[SEND_AUDIO]`,
 `[SEND_LOCATION]`; `[WEATHER]` is a keyless Open-Meteo read. ElevenLabs voice
 notes retry, fall back to OpenAI TTS, and say so in the chat when none went out
-(A.R.A. has no backup voice: ElevenLabs only; `voiceNote()` in `server/personaVoice.js`). Still app-only: opening apps on
+(A.R.A. too since 2027-01-01; `voiceNote()` in `server/personaVoice.js`). Still app-only: opening apps on
 the phone, 3D Lab, HUD panel layout, the Canvas, hand-placed trades and
 clips/video watch. J.A.R.V.I.S. (and A.R.A.) run the Claude Code build loop
 from Telegram too (`server/buildAgent.js`, needs `GITHUB_TOKEN` — the same PAT

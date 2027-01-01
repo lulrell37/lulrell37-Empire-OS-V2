@@ -1438,8 +1438,8 @@ async function applyEffects(text, deliver, persona = 'ara', { full = false, owne
         }), 45000).unref();
         notes.push('Redeploying in under a minute — A.R.A. confirms when the server is live');
       } else if (name === 'ARA_VOICE_ENGINE') {
-        // Her Grok voice is gone (owner, 2026-11-27): ElevenLabs only.
-        notes.push('A.R.A. only uses her ElevenLabs voice now — there is no Grok voice to switch to');
+        // Her Grok voice is gone (owner, 2026-11-27); a stock voice stands in only when ElevenLabs fails (2027-01-01).
+        notes.push("A.R.A. uses her ElevenLabs voice, with a stock backup voice on Telegram only when ElevenLabs is down — there is no Grok voice to switch to");
       } else if (ARA_ONLY_WRITES.has(name) && persona !== 'ara') {
         warnings.push(`${name} not run — calendar and email are A.R.A.'s (hand it to her)`);
       } else if (CG.WRITES.has(name) && !(okCal && okCal.has(`${name}:${arg}`)) && (calWhy = await CG.why({ name, arg }, { said: ownerText || autos.hisOrder(asked), order: orderText }))) {
