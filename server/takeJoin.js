@@ -58,6 +58,7 @@ function parseJoin(arg, count) {
     else if (/^(?:(?:crop to )?fill(?: the)?(?: frame| screen)?|full ?screen|no (?:black )?bars)$/i.test(c)) o.fill = true;
     else extra.push(c);
   }
+  if (count > 2 && (extra.some((c) => /^mute\b.*\d/i.test(c)) || (typeof o.sound === 'number' && extra.some((c) => /^(?:take |clip |video |link )?\d$/i.test(c))))) throw new Error(`join: with ${count} takes the sound is all of them (say nothing), one of them (sound from 2) or none (sound none); some on and some off can't be done`);
   // Words that name a part of the frame but don't say which take: never guessed.
   if (!o.parts.length && extra.some((c) => new RegExp(`\\b(?:${AREA}|box|over(?:lay)?|on top|behind|side by side)\\b`, 'i').test(c))) throw new Error('join: say which take each part of the picture comes from, e.g. join: top from 1, bottom from 2  (or left / right / middle, or box left% top% width% height% from 2). For one after the other, just join');
   // An order said in words is not followed quietly the other way round.
