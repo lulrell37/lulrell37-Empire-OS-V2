@@ -92,6 +92,10 @@ const ORDER = "That's what I want changed: a go-ahead I gave you earlier has to 
   await setup({ extra: [{ id: '60', title: 'Tomorrow', issue: undefined, runId: undefined, dispatchedAt: undefined, holdUntil: NOW + 3600e3 }, { id: '61', title: 'Review', purpose: 'review', issue: undefined, runId: undefined, dispatchedAt: undefined }, { id: '62', title: 'Hers', owner: 'ara', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: () => ['60', '61', '62'] });
   assert.strictEqual(await PR.turn('I need it now', 'jarvis'), ''); assert.strictEqual(asked.length, 0, 'nothing of his is waiting, so nothing is asked'); ok('his order');
 
+  // he paused everything, or said to work on one thing only: nothing jumps, and nobody says it will
+  await setup({ extra: [{ id: '60', title: 'Needed', status: 'held', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: () => ['60'] }); W.allow([]); L()[60].status = 'queued';
+  assert.strictEqual(await PR.turn('I need that now', 'jarvis'), ''); assert.ok(!L()[60].front); W.allow(null); ok('paused');
+
   // ── the model out, a made-up id, prose, bot-sent and quoted words, other personas: the line stays as it was.
   const waiting = [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }];
   for (const a of [() => new Error('limit'), () => ['999'], () => 'I think the hats', () => '{"front":"60"}']) { await setup({ extra: waiting, answer: a }); assert.strictEqual(await PR.turn('I need it now', 'jarvis'), ''); assert.ok(!L()[60].front); }

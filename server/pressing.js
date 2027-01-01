@@ -43,7 +43,7 @@ async function which(jobs, said = '') {
   return (Array.isArray(f) ? f : []).map((x) => String(x).replace(/\D/g, '')).filter((x) => ids.has(x)).slice(0, 2);
 }
 // His own, waiting, free to start. What he put off, a rerun waiting for its time and what J.A.R.V.I.S. began by himself stay where they are.
-const waiting = (w, now) => w.status === 'queued' && !w.purpose && !w.front && !(w.holdUntil > now) && !(w.rerunAt > now);
+const waiting = (w, now) => w.status === 'queued' && !w.purpose && !w.front && !(w.holdUntil > now) && !(w.rerunAt > now) && !(D().W.may && !D().W.may(w)); // nor what waits because he said to work on something else only, or paused
 
 // A job of his was just filed. Returns the receipt's extra words, or ''.
 async function filed(w, said) {

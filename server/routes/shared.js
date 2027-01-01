@@ -75,7 +75,7 @@ async function context(persona, asked = '', { says = false } = {}) {
   if (asked && ['jarvis', 'ara'].includes(persona)) { // "when that one finishes, push it", and what he keeps pushing on goes first: same as on Telegram
     const soon = (p, late) => Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(late), 8000); if (t.unref) t.unref(); })]); // the app waits 15 seconds for all of this
     const [early, first] = await Promise.all([
-      soon(require('../pushAhead').turn(asked, persona).catch((e) => { console.error(`push ahead failed: ${e.message}`); return null; }), { note: "[PUSH WHEN IT'S DONE: the code is still reading whether his message says to push a job later. If it does, say you're on it, and don't say it is saved or that it isn't.]" }),
+      soon(require('../pushAhead').turn(asked, persona, { again: true }).catch((e) => { console.error(`push ahead failed: ${e.message}`); return null; }), { note: "[PUSH WHEN IT'S DONE: the code is still reading whether his message says to push a job later. If it does, say you're on it, and don't say it is saved or that it isn't.]" }),
       soon(require('../pressing').turn(asked, persona).catch((e) => { console.error(`pressing failed: ${e.message}`); return ''; }), '')]);
     if (early) parts.push(early.note); if (first) parts.push(first);
   }

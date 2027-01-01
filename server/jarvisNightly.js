@@ -148,7 +148,7 @@ async function answer(asked) {
       } else if (k && it.kind === 'queued') { await W.holdJob(it.id, null); done.push(`kept "${it.title}": it goes ahead tonight as soon as there's room`); }
       else if (k && it.kind === 'running') done.push(`kept "${it.title}": still running, it carries on`);
       else if (l && it.kind === 'queued') { await W.holdJob(it.id, nextMorning(now)); done.push(`pushed off "${it.title}": it waits until 8 AM`); }
-      else if (l && it.kind === 'running') done.push(`pushed off "${it.title}": it's already running, so it finishes, but nothing ships until he says so`);
+      else if (l && it.kind === 'running') { if (W.list && ((await W.list()) || {})[it.id]?.ahead) await require('./pushAhead')._engine().setAhead(it.id, null); done.push(`pushed off "${it.title}": it's already running, so it finishes, but nothing ships until he says so`); } // and "push it when it's done", if he said that earlier, ends here
       else if (l) done.push(`pushed off "${it.title}": left for tomorrow's report`);
     } catch (e) {
       console.error(`jarvis nightly failed: ${k ? 'keeping' : 'pushing off'} "${it.title}": ${e.message}`);

@@ -224,6 +224,7 @@ async function tick() {
   });
   for (const j of ask) await D().ask(j.id, 'Checking in: your steps have not moved for an hour. Tick off what is finished in .worker-plan.md, commit what works, and if one step is stuck try a different way or ask with [ASK_JARVIS]. If something is simply still running, carry on.').catch((e) => console.error(`jarvis lead failed: checking in on #${j.id}: ${e.message}`));
   for (const [i, j, quiet] of tell) await D().W.tellFor(j, `#${i.n} "${i.title}" has not moved in about ${Math.round(quiet / 3600e3)} hours. It is still running${j.current ? `, on "${short(j.current, 80)}"` : ''}. I asked it what is going on and it hasn't ticked anything off since. I'm leaving it running; say stop or hold if you want it off.`).catch((e) => console.error(`jarvis lead failed: telling him about #${i.n}: ${e.message}`));
+  if (!deps) await require('./pushAhead')._engine().resumeAhead().catch((e) => console.error(`push ahead failed: the half-hour look: ${e.message}`)); // one that was waiting behind another, or that a restart cut off
   const w = await work();
   return { asked: ask.length, told: tell.length, started: w.started.length };
 }
