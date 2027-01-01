@@ -43,7 +43,7 @@ function parseJoin(arg, count) {
     if ((m = c.match(new RegExp(`^(?:the )?(${AREA})(?: (half|third|quarter)| part| side)?\\s*(?:(\\d{1,2})\\s*(?:%|percent\\b|(?=\\s+from\\b)))?\\s*(?:is |comes? |of the (?:frame|screen|picture) )?(?:from|=|:|is)?\\s*(?:the )?(?:take|clip|video|link|#)?\\s*(\\d+)(?:\\s*(?:starting |starts )?(?:at|from)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:s|secs?|seconds?)?)?$`, 'i')))) {
       const area = m[1].toLowerCase().replace(/^cent(er|re)$/, 'middle');
       o.parts.push({ area, pct: m[3] ? Math.min(90, Math.max(5, Number(m[3]))) / 100 : m[2] ? { half: 1 / 2, third: 1 / 3, quarter: 1 / 4 }[m[2].toLowerCase()] : null, take: take(m[4]), at: m[5] ? Number(m[5]) : 0 });
-    } else if ((m = c.match(/^box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
+    } else if ((m = c.match(/^(?:an? |the )?box\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s+(\d{1,3})%?\s*(?:from|=|:)\s*(?:take|clip|video|link|#)?\s*(\d+)(?:\s*at\s*(\d+(?:\.\d+)?)\s*s?)?$/i))) {
       const [x, y, w, h] = m.slice(1, 5).map((v) => Number(v) / 100);
       if (!(w > 0.02 && h > 0.02 && x + w <= 1.001 && y + h <= 1.001)) throw new Error('join: a box is left% top% width% height%, inside the frame, e.g. box 10 55 80 40 from 2');
       o.parts.push({ area: 'box', box: [x, y, w, h], take: take(m[5]), at: m[6] ? Number(m[6]) : 0 });
