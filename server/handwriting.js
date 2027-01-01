@@ -17,7 +17,7 @@ const COLORS = {
   white: [250, 248, 242], black: [18, 17, 16], gold: [240, 200, 120], yellow: [255, 226, 64], red: [226, 46, 44], blue: [56, 128, 246],
   green: [62, 200, 92], pink: [255, 108, 176], purple: [156, 92, 238], orange: [255, 142, 40], silver: [205, 210, 216], grey: [150, 152, 156], gray: [150, 152, 156],
 };
-const SIZES = { small: 0.7, big: 1.35, large: 1.35, huge: 1.8 };
+const SIZES = { tiny: 0.7, small: 0.7, big: 1.35, large: 1.35, huge: 1.8 };
 let FONT = null;
 const font = () => (FONT = FONT || JSON.parse(fs.readFileSync(`${__dirname}/penFont.json`, 'utf8')));
 
@@ -63,7 +63,10 @@ function parseWrite(arg) {
     .replace(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m(?=\d|\b))\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)?\b)?/gi, (_, m, x) => `${Number(m) * 60 + Number(x || 0)}s`)
     .replace(new RegExp(`\\b(${NUM})(?=(?:\\s*(?:to|or|-|–|—)\\s*(?:${NUM}|\\d+(?:\\.\\d+)?))?(?:\\s+more)?[\\s-]+(?:seconds?|secs?)\\b)`, 'gi'), (_, w) => SAID[w.toLowerCase().replace(/ of$/, '')]).replace(/(\d) more (?=(?:seconds?|secs?)\b)/gi, '$1 ') // "three seconds"
     .replace(/(?:\b(?:about|around|roughly|approximately|approx\.?|exactly|maybe|another|just|only)\s+|~\s*)(?=\d)/gi, '').replace(/\b(?:right|exactly|just) (?=(?:at|on|when|as)\b)/gi, '') // "for about 4s"
+    .replace(/\bhalf a second\b/gi, '0.5s').replace(/\b(from|at|by|until|till) second (\d+(?:\.\d+)?)\b/gi, '$1 $2s').replace(/\bthe (\d+(?:\.\d+)?)[- ]seconds? mark\b/gi, '$1s')
+    .replace(/\bstaying (?:up )?(?:for )?(?=\d)/gi, 'for ').replace(/\b(?:and |then )*(?:wipe|clear|lose|drop|kill|erase|get rid of) (?:it|them|that) (?=(?:at|by|after|in)\b)/gi, 'gone ').replace(/\blow (?:on|down|in)\b(?: (?:on|in))?/gi, 'bottom of ')
     .replace(/\b(over|taking|takes?|for|stays?|hold|after)\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:-|–|—|to|or)\s*(\d+(?:\.\d+)?)(?=\s*(?:s|secs?|seconds?)\b)/gi, (_, w, a, b) => `${w} ${(Number(a) + Number(b)) / 2}`) // "over 2-3s" is how long, not two times on the clock
+    .replace(/\b(?:(?:and |it |to )?(?:takes?|taking) |over )?(?:about )?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?) (?:to write|of writing)(?: (?:it|them|this))?(?: out)?\b/gi, ' over $1s ').replace(/\b(?:for )?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?) on (?:the )?screen\b/gi, ' for $1s ')
     .replace(/\u0001(\d+)\u0001/g, (_, n) => kept[n]);
   let cue = '';
   s = s.replace(/\b(?:on|(?:when|as|while|once|the moment) (?:he|she|I|you|we)(?:['’](?:s|m|re))? say(?:s|ing)?)\s+["“”]([^"“”]+)["“”]/i, (_, w) => { cue = w.trim(); return ' '; });
