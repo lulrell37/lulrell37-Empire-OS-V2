@@ -1842,7 +1842,7 @@ function resolveShip(ref, owner = '') {
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const want of wanted) {
     if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach((w) => (w.partial ? left.push(w) : add(w))); continue; } // "all" is everything FINISHED; an unfinished one only by its own number or name
-    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
+    const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || (!/^#?\d+$/.test(want) && String(w.title).toLowerCase().includes(want))); // a bare number is a job's number, never a piece of a title
     if (hit.length) { hit.forEach(add); continue; }
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
     const raw = String(ref).split(/[,;]|\band\b/i).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);
@@ -2271,9 +2271,15 @@ async function ship(ref, owner = '') {
   ref = await listToJobs(ref); // the numbers on his list are job numbers from here on, for what is left out as well
   const said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
   const left = [];
-  for (const w of resolveShip(ref, owner).left) if (![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
-  // an unfinished game job has no branch here to look for (gameShip.js), but it is left out of "all" the same way
-  if (isAll(ref)) left.push(...gameJobs(owner).filter((w) => w.partial && !w.shipped && !left.includes(w)));
+  const { left: open, missing } = resolveShip(ref, owner);
+  // one he stopped, or one picked back up by a newer job on its branch, is not waiting for anything: the newer one is what counts
+  const over = (w) => w.status === 'stopped' || Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
+  for (const w of open) if (!over(w) && ![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
+  // an unfinished game job has no branch here to look for (gameShip.js), but it is left out of "all" the same way, unless he named it too
+  if (/(^|[,;]|\band\b)\s*all\s*($|[,;]|\band\b)/i.test(String(ref || 'all'))) {
+    const named = gameNamed(ref, missing, owner).map((g) => g.w);
+    left.push(...gameJobs(owner).filter((w) => w.partial && !w.shipped && !over(w) && !left.includes(w) && !named.includes(w)));
+  }
   return left.length ? `${said.replace(/\w$/, '$&.')} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
 }
 // "Push 9, 10 and 11": he counts by the numbers on his list (theLead.js), which are not job numbers. Only a number no job has is looked up there.

@@ -115,6 +115,10 @@ const isOgg = (b) => Buffer.isBuffer(b) && b.slice(0, 4).toString() === 'OggS' &
   reset(); eleven = 'hang'; await W._voiceThenText(job, report); await new Promise((r) => realSet(r, 700));
   assert.strictEqual(kinds(), 'VT', 'a hang: one voice note, then her report'); assert.deepStrictEqual(stock().map((x) => x.voice), ['shimmer']);
   reset(); eleven = 'hang'; await bot.sendMessage('42', longText); assert.strictEqual(kinds(), 'VT', 'a hang: her own message');
+  // A job of hers that isn't finished, with ElevenLabs down: the backup voice says NOT ready too, and never "push it" (unfinished.js).
+  const open = { ...job, status: 'needs_you', partial: true, pushed: 'pushed `x`', result: 'PARTLY DONE\nReady to push.\nASKED AND DONE:\n- The links — NOT DONE (no time)' }; delete open.spoken;
+  reset(); await W._voiceThenText({ ...open, spoken: W.spokenReport(open) }, `NOT ready — "${open.title}"`); assert.strictEqual(kinds(), 'VT', 'an unfinished job of hers');
+  assert.match(stock()[0].input, /is not ready\. Still broken: The links/); assert.ok(!/say push|ready to push\.?$/i.test(stock()[0].input.replace(/not ready to push/gi, '')), stock()[0].input);
   const limitFor = VA.limitFor; VA.limitFor = () => 4000; // 20 ms here: the limit passes first
   reset(); eleven = 'hang'; await W._voiceThenText({ ...job }, 'DONE, short report.'); await new Promise((r) => realSet(r, 700));
   assert.strictEqual((kinds().match(/V/g) || []).length <= 1, true); assert.ok(!/TV/.test(kinds()), `no voice note after its text: ${kinds()}`);
