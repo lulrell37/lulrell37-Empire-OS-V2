@@ -45,3 +45,6 @@ DEPLOY_BACKEND.md
 
 # J.A.R.V.I.S. worker plan (server/workers.js reads it for the progress bar)
 .worker-plan.md
+
+# a game job's private code, handed over in Drive (server/leadCheck.js): never in this public project
+code-changes*

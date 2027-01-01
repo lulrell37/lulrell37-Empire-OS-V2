@@ -22,7 +22,7 @@ const GAME = 'lulrell37/empire-city-models';
 const isGame = (w) => /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(`${ownAsk(w)}\n${w.result || ''}`) || /\b20\d{12}\b/.test(String(w.result || ''));
 // When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
 // A+ to code nobody read (owner, 2027-01-01), and the job can always hand it over, so this never leaves one stuck.
-const HAND = /^code-changes\b/i, HAND_FIX = 'Hand over the code changes so they can be read: save the whole diff as code-changes.txt and upload it with node scripts/job-upload.js';
+const HAND = /^code-changes\b/i, HAND_FIX = "Hand over this run's code changes so they can be read: save the whole diff as /tmp/code-changes.txt (never inside a project folder) and upload it with node scripts/job-upload.js /tmp/code-changes.txt. If no game code was changed, the file holds one line saying so";
 let deps = null;
 const D = () => deps || {
   gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
@@ -99,7 +99,12 @@ async function look(w) {
       out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
     } catch (e) {
       if (where && /\b40[134]\b|not found|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message)) {
-        const f = ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name)).pop();
+        // The project opens but this job has no branch there: it changed none of the game's code. Only a closed door makes the code unread.
+        const inside = await D().gh(`/repos/${GAME}`).then((r) => !!(r && r.full_name), (e3) => { if (!/\b40[134]\b|not found|forbidden|not accessible/i.test(e3.message) || /rate limit/i.test(e3.message)) blocked = `its code could not be opened: ${e3.message}`; return false; });
+        if (blocked) { miss(what, e); continue; }
+        if (inside) { out.push(`CODE${where}: this job has no branch there, so it changed none of the game's code.`); continue; }
+        // Handed over in THIS run: an older one shows older code.
+        const f = ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name) && x.run === `${w.leg || 1}:${w.rerunCount || 0}`).pop();
         if (!f) { noCode = true; miss(what, e); continue; }
         try { out.push(`CODE${where}, handed over by the job itself as ${f.name}:\n${cut(await D().text(f.link), DIFF_CHARS)}`); } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; }
         continue;
