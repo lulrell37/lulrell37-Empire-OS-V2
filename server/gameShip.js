@@ -20,10 +20,13 @@ async function waiting(f = fetch) {
   return live && next && next.from === live.version ? { version: String(next.version), words: String(next.words || '') } : { none: true, live: live ? String(live.version || '') : '', words: live ? String(live.words || '') : '' };
 }
 // what J.A.R.V.I.S. is told about game jobs somebody tried to ship. jobs: [] = nothing to say
-async function note(jobs, f = fetch) {
-  if (!jobs.length) return '';
-  const names = jobs.map((w) => `#${w.id} "${w.title}"`).join(', ');
-  const head = `GAME WORK, NOT LOST: ${names} ${jobs.length === 1 ? 'is a game job. Its' : 'are game jobs. Their'} code is saved in the private game project (empire-city-models), so that work never has a branch here. Never tell Mr. Burrus it was not pushed, and never have it built again.`;
+async function note(jobs, f = fetch, both = []) {
+  if (!jobs.length && !both.length) return '';
+  const say = (L) => L.map((w) => `#${w.id} "${w.title}"`).join(', '), names = say(jobs);
+  const head = ['GAME WORK, NOT LOST:',
+    jobs.length ? `${names} ${jobs.length === 1 ? 'is a game job. Its' : 'are game jobs. Their'} code is saved in the private game project (empire-city-models), so that work never has a branch here.` : '',
+    both.length ? `${say(both)} worked on the game too: that half is saved in the private game project; only the half in this project is what was handled above.` : '',
+    'Never tell Mr. Burrus game work was not pushed, and never have it built again.'].filter(Boolean).join(' ');
   let u;
   try { u = await waiting(f); } catch (e) { return `${head} Which game update is waiting could not be read just now (${e.message}); say so, and look again in a minute.`; }
   if (!u || u.none) return `${head} No game update is waiting to go live right now: it is either live already or not put together yet. Live now: ${u && u.words ? u.words.slice(0, 600) : 'could not be read'}. Check the jobs' reports before saying which.`;

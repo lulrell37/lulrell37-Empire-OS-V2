@@ -65,6 +65,8 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(['551', '583']); o = await ship('Ads round 12'); ok(merged.join() === 'worker/583-x', 'a number inside a title is left alone, whatever his list says', o);
   setup(); o = await ship('14'); ok(!merged.length, 'something he dropped from his list is not shipped by its number', o);
   setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
+  setup(); o = await ship('582, 999'); ok(/NOTHING merged/.test(o) && !merged.length, 'an unknown number stops the push with a job of both halves in it too', o);
+  setup(); o = await ship('548, 582'); ok(merged.join() === 'worker/582-x' && /#548/.test(o) && /#582[^.]*worked on the game too/.test(o), 'both kinds together: each is said', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
   console.log(`${n} passed`);

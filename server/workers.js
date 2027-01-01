@@ -2209,19 +2209,15 @@ async function shipRun(ref, ctx) {
   await load();
   ref = await listToJobs(ref);
   const { pick, missing: miss } = resolveShip(ref, ctx && ctx.owner);
-  // game jobs have nothing in this project to merge: they are named for what they are, and the rest ships (gameShip.js)
+  // game jobs have nothing in this project to merge: they are named for what they are, and the rest ships (gameShip.js). A job that worked on both
+  // ships its half here. A batch finishing by itself after a fix (ctx.round / ctx.batch) goes to him word for word, so nothing meant for the persona is in it.
   const G = require('./gameShip'), game = gameNamed(ref, miss, ctx && ctx.owner), missing = miss.filter((m) => !game.some((g) => g.by === m));
-  if (game.length) {
-    const said = await G.note(game.map((g) => g.w));
-    if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in. ${said}`;
-    return pick.length ? `${await shipPicked(pick, ctx)} ${said}` : said;
-  }
-  // a job that worked on both (this project and the game): its half here ships, its half in the game is said
-  const both = pick.filter((w) => !w.external && G.worksOnGame(w));
-  if (both.length) { const said = await G.note(both); return `${await shipPicked(pick, ctx)} ${said}`; }
+  const both = pick.filter((w) => !w.external && G.worksOnGame(w)), own = ctx && (ctx.round || ctx.batch);
+  const said = !own && (game.length || both.length) ? ` ${await G.note(game.map((g) => g.w), undefined, both)}` : '';
+  if (missing.length && pick.length + game.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.${said}`;
+  if (!pick.length && game.length) return said.trim() || 'nothing to ship here: that is game work.';
   if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
-  if (missing.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.`;
-  return shipPicked(pick, ctx);
+  return `${await shipPicked(pick, ctx)}${said}`;
 }
 // Finished game jobs a ship names, by number or title; "all" names them only when nothing else is there to ship.
 function gameNamed(ref, missing, owner = '') {
