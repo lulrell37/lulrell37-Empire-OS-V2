@@ -121,4 +121,9 @@ function spoken(w) {
   return [fix.length && `Still broken: ${fix.slice(0, 2).map(dot).join(' ')}${fix.length > 2 ? ` And ${fix.length - 2} more.` : ''}`, him.length && `Only you can give: ${him.slice(0, 2).map(dot).join(' ')}`].filter(Boolean).join(' ');
 }
 const LIVE = 'Is it live? No, and it is NOT ready to push.';
-module.exports = { left, notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };
+// A newer job took this one's branch over, so that one is what counts. The server's own conflict fixes and checks are no such job, and neither
+// is one that failed or was stopped: then this one is still where the work stands.
+const tookOver = (all, w) => !!w.branch && all.some((x) => x.id !== w.id && x.branch === w.branch && !['rebase', 'integration'].includes(x.purpose) && !['failed', 'stopped'].includes(x.status) && Number(x.createdAt || 0) > Number(w.createdAt || 0));
+// Finished, but a newer job has put unfinished work on the same branch since: pushing it would take that in too.
+const openOnTop = (all, w) => !!w.branch && all.some((x) => x.id !== w.id && x.partial && !x.shipped && x.status !== 'stopped' && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
+module.exports = { openOnTop, tookOver, left, notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };

@@ -37,7 +37,7 @@ async function reportText() {
   const endedToday = (t) => t && etDay(t) === today;
   // not finished, and not in last night's report either (it ended after 9 PM)
   // picked back up since, by a newer job on its branch: that one is what counts
-  const since = (w) => !!w.branch && workers.some((x) => x.id !== w.id && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
+  const since = (w) => require('./unfinished').tookOver(workers, w);
   const unfinished = (w) => w.partial && w.status === 'needs_you' && !w.shipped && now - w.endedAt < 24 * 3600e3;
   const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial).sort((a, b) => a.endedAt - b.endedAt);
   const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped || unfinished(w)).filter((w) => !(w.partial && since(w)));
@@ -46,7 +46,7 @@ async function reportText() {
   const name = (p) => require('./jobProgress').personaName(p);
 
   // Waiting to ship: a finished code job with work pushed whose branch isn't in main (GitHub says so; unknown is said as unknown).
-  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.partial && w.status !== 'unfinished' && !w.shipped && /pushed/.test(w.pushed || ''));
+  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.partial && w.status !== 'unfinished' && !w.shipped && /pushed/.test(w.pushed || '') && !require('./unfinished').openOnTop(workers, w));
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
   const waiting = candidates.filter((w, i) => states[i] === false);
   const unknown = candidates.filter((w, i) => states[i] === null);

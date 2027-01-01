@@ -87,6 +87,17 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   half(['583'], ['551', '583']); plus('583', { title: 'Redo of 551 captions' }); o = await ship('551'); ok(merged.join() === 'worker/551-x', 'a number never ships an unfinished job that only has it in its title', o);
   half(['563'], ['551', '563']); o = await ship('551'); ok(merged.join() === 'worker/551-x' && !/LEFT OUT|#563/.test(o), 'one job by its number: nothing else is brought up', o);
   setup(['551', '563']); plus('563', { title: 'Show all skills', status: 'needs_you', partial: true }); o = await ship('Show all skills'); ok(!/LEFT OUT/.test(o) && /#563/.test(o), 'the word "all" inside a title is not "push all"', o);
+  const job = (id, x) => plus(id, { id, kind: 'code', title: 'Job ' + id, status: 'done', pushed: 'pushed `x` (1 commit)', task: 'x', createdAt: 9, ...x });
+  for (const [x, why] of [[{ purpose: 'rebase', status: 'failed' }, 'a failed conflict fix'], [{ purpose: 'rebase' }, 'a conflict fix'], [{ status: 'failed', pushed: 'no commits' }, 'a newer try that failed']]) { half(['551'], ['551', '583']); job('590', { branch: 'worker/551-x', ...x }); o = await ship('all'); ok(merged.join() === 'worker/583-x' && /LEFT OUT because it is NOT finished: #551/.test(o), `${why} on its branch never hides an unfinished job`, o); }
+  setup(['551', '583']); job('590', { branch: 'worker/551-x', status: 'needs_you', partial: true }); o = await ship('all'); ok(merged.join() === 'worker/583-x' && /LEFT OUT[^.]*#590/.test(o), '"all" never takes unfinished work in through an older finished job on its branch', o);
+  setup(['548', '551']); o = await W.ship('548', 'ara'); ok(/GAME WORK/.test(o) && /#548/.test(o), 'the same true answer when it is asked through A.R.A.', o);
+  setup(['548']); o = await W.ship('all', 'ara'); ok(/^nothing to ship/.test(o), '"all" from her is still only hers', o);
+  setup(['548', '563']); o = await ship('all, all'); ok(/GAME WORK/.test(o) && /#548/.test(o) && /#563/.test(o), 'two pushes folded into one', o);
+  half(['563'], ['548', '563']); o = await ship('all, 563'); ok(/#548/.test(o) && /NOT FINISHED by its own report: #563/.test(o) && !/LEFT OUT/.test(o), '"all" beside an unfinished one: the finished one is said too', o);
+  setup(['551', '563']); plus('551', { title: 'Skills text' }); o = await ship('skills'); ok(merged.join() === 'worker/551-x' && /GAME WORK, NOT LOST: #563/.test(o), 'a name both kinds carry: one ships, the game one is said', o);
+  setup(['563']); o = await ship('worker/563-x'); ok(/GAME WORK/.test(o) && !merged.length, 'a game job by its branch name: never merged from here', o);
+  setup(['563']); o = await ship('skills'); ok(/GAME WORK/.test(o) && !merged.length, 'a game job by one word of its name: never taken for a branch', o);
+  setup(['551']); o = await ship('feature/other'); ok(merged.join() === 'feature/other' && !/GAME/.test(o), 'any other branch still ships by its name', o);
   half(['548']); o = await W.statusText(); ok(/#?548[^\n]*NOT finished, NOT ready to push/.test(o) && !/548[^\n]*say "?push/.test(o), 'the job list: unfinished first, then where the game work is', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');

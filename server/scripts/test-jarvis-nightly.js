@@ -45,6 +45,17 @@ const h = 3600e3;
   const saved = JSON.parse(store.jarvis_nightly_last);
   assert.deepStrictEqual(saved.items.map((i) => [i.n, i.kind, i.id || i.branch]), [[1, 'retry', '303'], [2, 'retry', '304'], [3, 'ship', '301'], [4, 'ship', '305'], [5, 'ship', 'claude/issue-41'], [6, 'running', '306'], [7, 'queued', '307']]);
 
+  // an unfinished job whose conflict fix failed is still listed, and its branch is never offered; nor is a finished one under newer unfinished work
+  {
+    const code = (id, o) => ({ id, kind: 'code', status: 'done', endedAt: now - h, createdAt: Number(id), pushed: `pushed ${o.branch}`, ...o }), got = [];
+    const list = [code('401', { title: 'Half a door', branch: 'worker/401', status: 'needs_you', partial: true }), code('402', { title: 'Fix conflict', branch: 'worker/401', purpose: 'rebase', status: 'failed' }),
+      code('403', { title: 'First part', branch: 'worker/403' }), code('404', { title: 'Second part', branch: 'worker/403', status: 'needs_you', partial: true })];
+    N._setDeps({ workers: list, jobs: [], prs: [{ number: 1, title: 'PR door', branch: 'worker/401' }, { number: 2, title: 'PR part', branch: 'worker/403' }], merged: async () => false, tell: async (x) => got.push(x), now, getSetting: async (k, f) => f, setSetting: async () => {} });
+    await N.tick();
+    assert.match(got[0], /Half a door \(NOT ready, not finished\)/); assert.match(got[0], /Second part \(NOT ready, not finished\)/);
+    assert.ok(!/waiting to ship \(|PR door|PR part/.test(got[0]), got[0]);
+  }
+
   // ── his answer, acted on in code ──
   const J = require('../intentJudge');
   const acts = [];
