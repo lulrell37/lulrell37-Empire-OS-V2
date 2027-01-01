@@ -106,6 +106,7 @@ let lastHeard='';     // his last words on the call: the gate for writes that ne
 let liveTimers=[];    // live pass-offs and mood while the call runs
 // J.A.R.V.I.S.'s calls (owner, 2026-12-31): what he sees, and results that wait their turn.
 let eyes=null;        // {look(question),heard()} from the camera on the call screen (services/liveEyes.js), null = no camera
+let lastFrom=0;       // when he began lastHeard
 let hands=null;       // his hands on the phone (services/hands.js createHands), null = this phone or this call hasn't got them
 const spokeAt=new Map(); // his turns on the line: when each began, and whether J.A.R.V.I.S. was speaking
 const notes={};let noteNo=0; // the [CAMERA] and [YOUR HANDS] notes in the conversation: always one of each, the newest
@@ -424,7 +425,7 @@ async function runTool(name,args){
       const{CAMERA_OFF_ANSWER}=await import('./liveEyes');
       return CAMERA_OFF_ANSWER;
     }
-    if(name==='use_phone')return hands?await hands.use({task:args?.task,words:lastHeard}):"You can't touch his phone on this call. Tell him screen control works on GO LIVE in your chat in Empire OS.";
+    if(name==='use_phone')return hands?await hands.use({task:args?.task,words:lastHeard,from:lastFrom}):"You can't touch his phone on this call. Tell him screen control works on GO LIVE in your chat in Empire OS.";
     if(name==='stop_phone')return hands?hands.stop('voice'):'You were not doing anything on his phone.';
     if(name==='query_memory'){
       const answer=await queryMemory(line.persona,args?.question||'');
@@ -649,7 +650,7 @@ export async function startAraLive(opts={}){
           if(pausedForNoise){pausedForNoise=false;clearTimeout(noiseTimer);}
           if(suspect||(overResp!=null&&overResp===respSeq&&herSpeaking()))confirmBarge(onState);
           overResp=null;
-          if(t){onUserText?.(fixNames(t),true);lastHeard=fixNames(t);if(hands){const s=spokeAt.get(event.item_id||'')||{at:hisFrom||Date.now(),over:false};hands.heard(lastHeard,s.at,s.over);}}
+          if(t){onUserText?.(fixNames(t),true);lastHeard=fixNames(t);if(hands){const s=spokeAt.get(event.item_id||'')||{at:hisFrom||Date.now(),over:false};lastFrom=s.at;hands.heard(lastHeard,s.at,s.over);}}
           // A question is never met with silence (on a real test call one was, once in about 260): no answer begun soon after his words
           // = it is asked for.
           if(isJarvis()){

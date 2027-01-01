@@ -114,7 +114,7 @@ class Overlay(private val s: AccessibilityService, private val on: (String) -> U
   }
 
   private fun theRing(): Ring? = ring ?: try {
-    Ring(s, dp, orange).also { wm.addView(it, params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)); ring = it }
+    Ring(s, dp, orange) { if (mode.isEmpty()) ring?.let { r -> ring = null; ui.post { try { wm.removeView(r) } catch (_: Throwable) {} } } }.also { wm.addView(it, params(-1, -1, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)); ring = it }
   } catch (_: Throwable) { null }
 
   fun aim(x: Float, y: Float) = run { theRing()?.to(x, y) }
@@ -127,7 +127,7 @@ class Overlay(private val s: AccessibilityService, private val on: (String) -> U
   }
 }
 
-private class Ring(s: AccessibilityService, private val dp: Float, orange: Int) : View(s) {
+private class Ring(s: AccessibilityService, private val dp: Float, orange: Int, private val faded: () -> Unit) : View(s) {
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f * dp; color = orange }
   private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9f * dp; color = orange; alpha = 70 }
   private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = orange }
@@ -160,7 +160,7 @@ private class Ring(s: AccessibilityService, private val dp: Float, orange: Int) 
     removeCallbacks(gone); show = 1f; note = n; val p = 8f * dp; target = RectF(r.left - p, r.top - p, r.right + p, r.bottom + p)
     animate(300, { ripple = 1f - it }); postDelayed(gone, 9000)
   }
-  fun fade() { if (target != null) return; removeCallbacks(gone); if (show <= 0f) return; animate(200, { show = 1f - it }) { show = 0f; target = null; invalidate() } }
+  fun fade() { if (target != null) return; removeCallbacks(gone); if (show <= 0f) { faded(); return }; animate(200, { show = 1f - it }) { show = 0f; target = null; invalidate(); faded() } }
 
   override fun onDraw(c: Canvas) {
     if (show <= 0f) return
