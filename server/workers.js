@@ -118,11 +118,14 @@ async function load() {
 let only = null; // his list's numbers he said to work on and nothing else (theLead.js); null = everything
 let loadError = ''; // jobRecord: an unreadable list must never read as "nothing ran"
 let saving = Promise.resolve();
-function save() {
+// Finished and waiting to go in on his early word (behind another job, server/pushAhead.js): never cleared off the list after a day like the rest.
+const onHisWord = () => Object.fromEntries(Object.entries(list).filter(([, w]) => w.ahead && w.ahead.state === 'waiting' && w.status === 'done' && !w.partial && !w.shipped && Date.now() - w.ahead.at < 8 * 24 * 3600e3));
+function save() { const keep = onHisWord(), some = Object.keys(keep).length > 0;
   const now = Date.now();
   for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > KEEP_MS) delete list[id];
   const snap = JSON.stringify(list);
-  saving = saving.then(() => setSetting(KEY, snap)).catch((e) => console.error('workers failed: saving state:', e.message));
+  if (some) Object.assign(list, keep);
+  saving = saving.then(() => setSetting(KEY, some ? JSON.stringify(list) : snap)).catch((e) => console.error('workers failed: saving state:', e.message));
   return saving;
 }
 
@@ -354,7 +357,11 @@ async function toFront(id) {
   return w.status !== 'queued' ? ` "${w.title}" is what he has been on, so it went first and is under way now.` : ` "${w.title}" is what he has been on, so it is now FIRST in line${gave ? `: "${gave.title}", the one that started last, is saving its work to give up its place (a few minutes) and picks back up by itself after` : ' and takes the next free place'}.`;
 }
 
-function update(w, patch) { Object.assign(w, patch, { updatedAt: Date.now() }); save(); boardKick(); mirror(w); }
+function update(w, patch) {
+  // A check or a conflict fix he stops while it still waits in line settles its push too (report does that for a running one): else it stays "going out" for good.
+  if (patch.status === 'stopped' && w.status === 'queued' && ['rebase', 'integration'].includes(w.purpose)) setImmediate(() => report(w));
+  Object.assign(w, patch, { updatedAt: Date.now() }); save(); boardKick(); mirror(w);
+}
 
 // ── A.R.A.'s jobs (owner, 2026-12-07) ────────────────────────────────────────
 // A job A.R.A. starts is the same machinery as J.A.R.V.I.S.'s (one list, but 8 places and a line of her own)
@@ -2453,7 +2460,7 @@ async function resumeAhead() { // at boot, and every half hour with his list (th
   await load();
   for (const w of Object.values(list)) if (w.ahead && !w.shipped && !w.grading && !w.reporting && w.status === 'done' && ['waiting', ...AHEAD_BUSY].includes(w.ahead.state) && (w.reportedAt || w.ahead.state !== 'waiting' || Date.now() - (w.endedAt || 0) > 30 * 60e3)) {
     if (w.ahead.state !== 'waiting' && (aheadLock.has(w.id) || (await shipsGoing()).has(String(w.id)))) continue; // still on its way
-    const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && (comesFirst(y) || (await shipsGoing()).has(String(y.id)))) continue; // still behind that one
+    const y = w.ahead.after && list[w.ahead.after]; if (y && !y.shipped && Date.now() - w.ahead.at < 7 * 24 * 3600e3 && (comesFirst(y) || (await shipsGoing()).has(String(y.id)))) continue; // still behind that one
     w.reportedAt = Date.now(); await settleAhead(w);
   }
 }
