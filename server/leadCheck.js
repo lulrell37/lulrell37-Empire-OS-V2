@@ -41,7 +41,7 @@ const OPEN = `
 
 THIS JOB SAYS ITSELF THAT IT IS NOT FINISHED, so it is never an A+, however good the rest is. Sort EVERYTHING that is still open into exactly one of two lists: every item its own report names as not done, not tested, still failing or still found, and everything you see yourself.
 "fix": whatever the job can still do by itself: code, a test that was not run or does not pass, a picture, another way, one more clean round of its own "what can go wrong" check. In doubt, it goes here.
-"only_him": ONLY what nobody but Mr. Burrus can give: his OK for a change to trading, money or sign-in code; a key, login, card or code only he has; a choice only he can make; or an outside service that refused after the job really tried it (name the service). His push is never one: unfinished work does not wait for a push. Say each in one plain sentence he can answer, no file names, and like fix nothing private.
+"only_him": ONLY what nobody but Mr. Burrus can give: his OK for a change to trading, money or sign-in code; a key, login, card or code only he has; a choice only he can make; or an outside service that refused after the job really tried it (name the service). His push is never one: unfinished work does not wait for a push. Something that is built and can only be looked at after it ships is not open: leave it out of both lists and name it in not_seen. Say each in one plain sentence he can answer, no file names, and like fix nothing private.
 Your JSON carries one more field: "only_him":["..."]. Here fix may be empty when everything still open is in only_him.`;
 
 function parse(raw, open = false) {
@@ -110,7 +110,7 @@ async function check(w, { mayRedo = true } = {}) {
       // finished is no answer: it finishes what it named, or says DONE with the proof.
       const found = U.left(w.result, v.onlyHim);
       if (found.length) v.fix = found.map((x) => `Your own last round still found this, fix it: ${x}`.slice(0, 400));
-      else if (!v.onlyHim.length) v.fix = ['Finish what your own report still names as not done or not tested. If nothing is left, say DONE on the first line and show the proof.'];
+      else if (!v.onlyHim.length) v.fix = ['Finish what your own report still names as not done or not tested. If nothing is left but what can only be seen after it ships, say DONE on the first line, show the proof, and say that part in words instead of as NOT DONE.'];
     }
   } catch (e) {
     console.error(`jarvis check failed: #${w.id} ${w.title}: ${e.message}`);

@@ -17,8 +17,11 @@ function verdictAt(line) {
   const at = m.index + m[0].length;
   return { what: line.slice(0, m.index), why: line.slice(at) };
 }
-// Not live yet is not unfinished: builds wait for his push. Only when that is the whole reason.
-const ONLY_PUSH = /^\W*(?:(?:it|this|that) )?(?:is |just |only )*(?:waits?|waiting|needs?|not until|until|after|pending|held|when)\b[^,;.]*\b(?:(?:your|his) push|(?:you|he) (?:push(?:es)?|says? .?push))\b[^,;.]*$/i;
+// Not live yet is not unfinished: builds wait for his push, and some things can only be looked at after it. Only when that is the whole reason
+// ("waits for your push", "can't be checked until it ships", "built, but can't be seen until this is live").
+const AFTER_SHIP = /\b(?:until|once|when|after|needs?|wait(?:s|ing)? (?:on|for)|has to|have to|pending|held for)\b[^;.]{0,30}?\b(?:ships?|shipped|live|push(?:es|ed)?|redeploy(?:ed)?|restart(?:ed)?|released)["”’']?(?: (?:it|this|first|(?:and|with) (?:a |the |your )?(?:server )?(?:restart|redeploy|push)))*\W*$/i;
+const PROBLEM = /\b(?:crash\w*|fail\w*|broken?|breaks?|bugs?|left|missing|ran out|not (?:built|made|tested|finished|done)|untested|half|still (?!wait))\b|;/i;
+const onlyShip = (what, why) => !PROBLEM.test(why) && (AFTER_SHIP.test(why) || (/\btap\b\W*$/i.test(why) && /\b(?:ship|push|merge|redeploy|publish|(?:go|put it) live)\b/i.test(what)));
 function notDone(text) {
   const out = []; let on = 0; // 0 = outside the list, else the heading's level (9 = not a # heading)
   for (const raw of String(text || '').split('\n')) {
@@ -30,7 +33,7 @@ function notDone(text) {
     const v = item && verdictAt(item[1].replace(/[*_`]+/g, ''));
     if (!v) continue;
     const why = clean(v.why).replace(/^[|:\s—–-]+|[|\s]+$/g, '');
-    if (ONLY_PUSH.test(why.replace(/[().]+/g, ' ').trim())) continue;
+    if (onlyShip(v.what, why.replace(/[()]+/g, ' ').trim())) continue;
     out.push(`${clean(v.what).replace(/[\s(]+$/, '')} ${why}`.trim().replace(/^[^()]*\)$/, (x) => x.slice(0, -1)) || 'one of the things asked for');
   }
   return out.slice(0, 10);
@@ -90,7 +93,7 @@ function noPushTalk(text) {
 // What he reads on top of an unfinished job: what is still broken, and what only he can give. From the check when it ran, else the job's own lines.
 // The things themselves are shown as they are, whatever words they use; only "your push" on its own is not a thing to give.
 const ASKS_PUSH = /^\W*(?:(?:your|his|an?|the) )?(?:ok|okay|go-ahead|go ahead|approval|permission|word) (?:to|for) (?:push|ship|merge|deploy|go live|a push)\b[^,;]*$|^\W*(?:ship|push|merge|deploy) (?:it|this|live|to main|the (?:branch|fix|work))\b|^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
-const shown = (l) => [...new Set(l.map((x) => String(x || '').replace(/\s*\([^()]*\b(?:says? ["“'‘]?push|(?:your|his) (?:push|tap))\b[^()]*\)/gi, '').replace(/\b(?:all )?(?:built|tested) and (?:tested|built|working)\b[;,]?\s*/gi, '').trim()).filter((x) => x && !ASKS_PUSH.test(x)))];
+const shown = (l) => [...new Set(l.map((x) => String(x || '').replace(/\s*\([^()]*\b(?:says? ["“'‘]?push|(?:your|his) (?:push|tap))\b[^()]*\)/gi, '').replace(/\b(?:all )?(?:built|tested) and (?:tested|built|working)\b[;,]?\s*/gi, '').trim()).filter((x) => x && !ASKS_PUSH.test(x) && !/\btap the (?:redeploy|ship|push|merge) card\b/i.test(x) && !/^\W*(?:it )?needs? (?:a|the|your) push\b[^;,]*$/i.test(x)))];
 function lists(w) {
   const looked = (w.openFix && w.openFix.length) || (w.openHim && w.openHim.length), own = looked ? [] : open(w.result);
   const fix = looked ? w.openFix || [] : own.filter((x) => !HIS.test(x));

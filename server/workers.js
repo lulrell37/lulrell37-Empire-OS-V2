@@ -1011,10 +1011,10 @@ async function gradedBack(w) {
   if (!herJob(w) || w.purpose || !(was === 'done' || open)) return false;
   update(w, { grading: true }); // a restart in the middle of it still reports (recover)
   try {
-    const g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo: await mayRedo(w) });
+    const back = await mayRedo(w), g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo: back });
     if (w.status !== was) return true; // he started it again or stopped it meanwhile
     if (!g) return false;
-    update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line, ...(open && !w.openFix ? { openFix: g.fix || [], openHim: w.openHim || [] } : {}) });
+    update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line, ...(open && !(w.openFix || []).length ? { openFix: g.fix || [], openHim: w.openHim || [], heldBack: !back && (g.fix || []).length > 0 } : {}) });
     if (!g.redo) return false;
     await againWhy(w, g);
     await queueRerun(w, { kind: 'grade', at: openAt(w, open), reason: g.redo }, { from: was });
@@ -1040,7 +1040,8 @@ async function keptBack(w, result) {
 // He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
 async function redoHeld() {
   await load();
-  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped && (!w.openFix || w.openFix.length)
+  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && !w.shipped && !w.purpose && (!w.openFix || w.openFix.length)
+    && (w.heldBack || (w.heldBack === undefined && !require('./workerRerun').needsHim(verdictOf(w.result).body || w.result, true))) // undefined: it came back before this was kept with a job
     && !Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && (x.createdAt || 0) > (w.createdAt || 0))); // a newer job already has its branch
   const on = lead_().again ? new Set(await lead_().again(back)) : null; // his list decides: dropped, finished or started again since = left alone
   for (const w of back) {
