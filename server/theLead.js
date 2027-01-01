@@ -161,6 +161,8 @@ async function again(ws) {
     return true;
   }).map((w) => w.id));
 }
+// On his list as not through, while the job itself is gone from the job list (they go after a day).
+async function lost() { const jobs = await jobsNow(); return (await read()).items.filter((i) => ['needs_you', 'stuck'].includes(i.status) && i.jobs.length && !jobs[i.jobs[i.jobs.length - 1]] && i.note !== 'you stopped it'); }
 async function landed(w) {
   if (!enabled() || !w || w.purpose || w.owner === 'ara') return;
   await change((st) => { const i = st.items.find((x) => x.jobs.includes(w.id) && x.jobs[x.jobs.length - 1] === w.id); if (i && i.status !== 'dropped') settle(i, w, D().now()); })
@@ -356,4 +358,4 @@ const TOOLS = ` - HIS LIST, what he wants finished. J.A.R.V.I.S. is the lead: he
    "Finish 1 to 4, push, then keep going" = [WORK_ONLY: 1-4]; the push still waits for his word when they are done, so tell him that. "Stop" is stop, "hold" / "for now" / "come back to it" is hold.
    How to talk about it: plain words, what passed, what failed, what is still being checked. "Built" and "works" are two different things: if nobody has seen it work, say so. Say what went wrong without being asked, and what you did about it. Ask only for what is his to decide, one question at a time.`;
 
-module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, again, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };
+module.exports = { stopped, pause, tag, NAMES, TOOLS, KEY, enabled, block, tick, started, again, lost, landed, held, work, sync, read, render, numbers, _settle: settle, _set: (x) => { deps = x; chain = Promise.resolve(); working = null; } };

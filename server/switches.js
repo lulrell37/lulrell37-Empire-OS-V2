@@ -274,7 +274,10 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   let out = `${name}: ✓ ${on ? 'ON' : 'OFF'} — ${done.join('; ') || 'nothing'}. ${on ? 'It runs again from its next turn.' : 'It stays off, restarts included, until he says to turn it back on.'}`;
   if (on && todo.includes('redo_his_orders')) {
     const back = await require('./workers').redoHeld().catch((e) => { console.error(`workers failed: sending back what the hold kept: ${e.message}`); return null; });
-    out += back === null ? ' But the unfinished jobs already waiting could NOT be sent back: say so.' : back.length ? ` Sent back to be fixed now: ${back.map((t) => `"${t}"`).join(', ')}.` : ' No unfinished job was waiting to be sent back.';
+    out += back === null ? ' But the unfinished jobs already waiting could NOT be sent back: say so.' : back.length ? ` Sent back to be fixed now: ${back.map((t) => `"${t}"`).join(', ')}.` 
+      : ' No unfinished job was waiting to be sent back.';
+    const old = await Promise.resolve().then(() => require('./theLead').lost()).catch(() => []);
+    if (old.length) out += ` Still on his list but too old to go back by themselves: ${old.map((i) => `#${i.n} "${i.title}"`).join(', ')}. Tell him, and pick them up with [WORK_RESUME: number] if he wants them.`;
   }
   if (todo.includes('trading')) out += ` ${on ? await require('./talonSwitch').stillQuiet() : require('./talonSwitch').ALSO_QUIET}`;
   if (everything) out += ` Trading and every market are ON too: ${tradingNote.replace(/^TRADING_ON: ✓ /, '')}`;
@@ -292,6 +295,7 @@ async function list() {
 }
 
 const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): STOP MEANS ONE THING (his rule, 2026-12-04): a bare "stop" / "stop that" / "stop it" stops only what is running or what just spoke (that job: [STOP_JOBS: his words]; the desk or loop behind the last message; your own current action), never every switch. [SWITCH_OFF: all] and [AWAY: all] only when he means the whole Empire, every desk and the trading too; everything but something = [SWITCH_OFF: all except <what he named>]; several = [SWITCH_OFF: a; b]. WORK RUNNING NOW, or anything on a progress board, is [STOP_JOBS: his words], never a switch. Never say a switch is on or off, or that "everything is back on", without a [SWITCHES] or [SWITCH_ON] receipt in that turn. When Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
+ - "REDO MY ORDERS" (or "keep fixing my jobs until they're right", "send the unfinished ones back") = [SWITCH_ON: redo my orders]: unfinished work he ordered goes back to be fixed until it is right, now and from now on, even while his hold on automatic jobs is on. The hold itself stays. To stop it: [SWITCH_OFF: redo my orders].
  - [SWITCHES] — what's switched off right now, and every switch there is.`;
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;

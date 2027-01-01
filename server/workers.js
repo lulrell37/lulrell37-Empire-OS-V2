@@ -474,8 +474,13 @@ function armRerun(w) {
 }
 // He switched auto rerun off while this one waited: it ends as the failure it was, with its report, instead of running again.
 async function rerunSwitchedOff(w) {
-  if (w.kind !== 'code' || !w.rerunAt || ['grade', 'check', 'resume'].includes(w.rerunKind)) return false; // that one finished; it is only being made better
+  if (w.kind !== 'code' || !w.rerunAt || w.rerunKind === 'resume' || (['grade', 'check'].includes(w.rerunKind) && !w.openWas)) return false; // that one finished; it is only being made better
   if (await mayRedo(w)) return false;
+  if (w.openWas) { // it was going back unfinished: it comes to him as that, NOT ready, with the hold named
+    update(w, { ...w.openWas, openWas: null, rerunAt: null, status: 'needs_you', partial: true, heldBack: true, endedAt: Date.now(), progress: 'NOT ready: not finished' });
+    report(w);
+    return true;
+  }
   update(w, { rerunAt: null, status: 'failed', endedAt: Date.now(), progress: 'Failed', result: w.rerunReason || 'its last run failed' });
   report(w);
   return true;
@@ -497,7 +502,7 @@ async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
   }
   if (from && w.status !== from) return;
   update(w, {
-    status: 'queued', heldBack: false, grading: false, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    status: 'queued', openWas: w.partial && w.result ? { result: w.result, noVerdict: !!w.noVerdict, openFix: w.openFix || null, openHim: w.openHim || null } : null, heldBack: false, grading: false, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, holdCut: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),

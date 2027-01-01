@@ -171,6 +171,8 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   // one that came back before any of this existed (no mark on it)
   await sleep(20); { const all = JSON.parse(settings.workers); all.old1 = { id: 'old1', kind: 'code', title: 'Older half job', task: 't', status: 'needs_you', partial: true, result: PD, branch: 'worker/old1', issue: 5, createdAt: Date.now() - 9e5, startedAt: Date.now() - 9e5, endedAt: Date.now() - 6e5, leg: 1 }; all.old2 = { ...all.old1, id: 'old2', title: 'Older one on him', branch: 'worker/old2', result: 'PARTLY DONE\nWaiting on you for the card number.' }; settings.workers = JSON.stringify(all); }
   delete settings.switch_redo_his_orders; script = ['DONE\nok']; checks = [{ g: 'A+' }]; W._setDeps(deps({ lead: L0 })); await W.list(); { const t = await say(); assert.match(t, /"Older half job"/); assert.ok(!/Older one on him/.test(t)); } await sleep(60);
+  // one whose job is already gone from the job list is named, not called "nothing waiting"
+  { const st = await L0.read(); st.items.push({ n: ++st.seq, pos: 99, project: '', kind: 'code', title: 'Two days old', task: '', status: 'stuck', note: 'NOT ready.', jobs: ['5555'], addedAt: 1 }); settings[L0.KEY] = JSON.stringify(st); assert.match(await say(), /too old to go back by themselves: [^.]*"Two days old"/); }
   // he dropped it from his list, or started it again since: left alone
   w = await kept({ title: 'Porch light timer', task: 'build the porch light timer page' }, { fix: ['x'] }); let item = (await L0.read()).items.find((i) => i.jobs.includes(w.id)); assert.strictEqual(item.status, 'stuck');
   W._list()[w.id].title = 'Porch light timer'; await L0.tag('WORK_DROP', String(item.n), { asked: 'drop that one', persona: 'jarvis' }); item = (await L0.read()).items.find((i) => i.n === item.n); assert.strictEqual(item.status, 'dropped'); const n0 = sent.length; await say(); await sleep(40); assert.ok(!sent.slice(n0).some((c) => c.branch === w.branch), 'dropped work never comes back'); assert.strictEqual(w.status, 'needs_you');
@@ -192,6 +194,10 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   w = await go({}, [PD, PD, PD], [{ fix: ['a'] }, { fix: ['b'] }, { fix: ['c'] }]); assert.ok(await until(() => w.status === 'queued' && w.openRuns === 3)); assert.ok(w.rerunAt - Date.now() > 4 * 60e3); assert.strictEqual(sent.length, 3); assert.strictEqual(lessons, 1);
   assert.strictEqual(told.length, 1); assert.match(told[0].t, /done this over twice/); await W.stop(w.id); assert.strictEqual(w.status, 'stopped');
   assert.deepStrictEqual([1, 2, 3, 4, 5, 9].map((n) => R.gapMs(n) / 60e3), [0, 0, 5, 10, 15, 15]);
+  // he sets a hold while it waits to go back: it doesn't run again, it comes to him as NOT ready with the hold named
+  w = await go({}, [PD, PD, PD, 'DONE\nok'], [{ fix: ['a'] }, { fix: ['b'] }, { fix: ['The third thing'] }, { g: 'A+' }]); assert.ok(await until(() => w.status === 'queued' && w.openRuns === 3)); told.length = 0; await S.set(['auto_builds'], false); w.rerunAt = Date.now() - 1; await W.stop('none'); W.allow(null); await W.setPrio({}); assert.ok(await until(() => told.length)); await sleep(30);
+  assert.strictEqual(sent.length, 3, 'no fourth run'); assert.strictEqual(w.status, 'needs_you'); assert.match(told[0].t, /^✋ NOT ready[\s\S]*still broken:\n- The third thing[\s\S]*your hold on automatic jobs/); noPush(told[0].t); delete settings.switch_auto_builds;
+  assert.match(S.SWITCH_TOOLS, /REDO MY ORDERS[^\n]*\[SWITCH_ON: redo my orders\]/, 'they know what he means by it');
   // a usage limit is waited out, never "checked"
   w = await go({}, ["You've hit your weekly limit · resets 1am (UTC)"], []); assert.ok(await until(() => w.status === 'queued' && w.rerunKind === 'limit')); assert.strictEqual(looked.length, 0); await W.stop(w.id);
 
