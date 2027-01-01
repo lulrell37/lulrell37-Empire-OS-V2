@@ -18,9 +18,15 @@ const enabled = () => process.env.JARVIS_CHECK !== 'off';
 const MAX_REDO = () => { const v = process.env.JARVIS_CHECK_REDOS, n = Number(v); return v && Number.isFinite(n) ? Math.max(0, n) : Infinity; };
 const DIFF_CHARS = 60000, FILE_CHARS = 9000;
 const GAME = 'lulrell37/empire-city-models';
+// A game job's code is in that private project. Known by its task or by what its report says it put up (an update's number, 14 digits).
+const isGame = (w) => /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(`${ownAsk(w)}\n${w.result || ''}`) || /\b20\d{12}\b/.test(String(w.result || ''));
+// When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
+// A+ to code nobody read (owner, 2027-01-01), and the job can always hand it over, so this never leaves one stuck.
+const HAND = /^code-changes\b/i, HAND_FIX = 'Hand over the code changes so they can be read: save the whole diff as code-changes.txt and upload it with node scripts/job-upload.js';
 let deps = null;
 const D = () => deps || {
   gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
+  text: async (link) => { const g = require('./google'), id = require('./gradeEyes').ids(link)[0]; return g.driveRawText(await g.driveFile(id)); },
   look: (x) => require('./gradeEyes').open(x), sites: (w) => require('./sitePreview').linksFor(w), page: (u) => require('./openSite').open(`${u} | show`, 'jarvis'),
   see: (buf, ask, what) => require('./vision').lookAtImages([{ data: buf, mime: 'image/png' }], `This is ${what}, just changed for this order: ${String(ask).slice(0, 1200)}\nSay what is really on it, copy the text you can read, and list real faults only (wrong or missing against the order, broken layout, unreadable text, missing pictures). None = NO FAULTS. Never a grade.`),
   rules: () => require('./ownerProfile').profileBlock('jarvis'),
@@ -70,14 +76,14 @@ async function base(w) {
   if (c && c.merge_base_commit && c.ahead_by !== 0) w.baseSha = c.merge_base_commit.sha;
 }
 async function look(w) {
-  let blocked = ''; const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
+  let blocked = '', noCode = false; const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
   const miss = (what, e) => { unopened.push(what); console.error(`jarvis check failed: opening ${what} of #${w.id}: ${e.message}`); };
   const code = async () => {
     if (w.kind !== 'code') return;
     // A game job pushes the same branch name to the private game project, and often nothing here (scripts/game-code.sh).
     const at = (repo, base) => `/repos/${repo}/compare/${base}...${encodeURIComponent(w.branch)}`, { owner, repo } = D().repo(), from = [];
     if (w.branch && /pushed/.test(w.pushed || '')) from.push([at(`${owner}/${repo}`, 'main'), '', 'the changed code']);
-    if (w.branch && /\bgame-code\.sh\b/.test(ownAsk(w))) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
+    if (w.branch && isGame(w)) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
     if (!from.length) out.push('CODE: the job pushed no commits, so nothing in the code changed.');
     let left = DIFF_CHARS;
     for (const [url0, where, what] of from) try {
@@ -92,12 +98,17 @@ async function look(w) {
       }
       out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
     } catch (e) {
+      if (where && /\b40[134]\b|not found|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message)) {
+        const f = ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name)).pop();
+        if (!f) { noCode = true; miss(what, e); continue; }
+        try { out.push(`CODE${where}, handed over by the job itself as ${f.name}:\n${cut(await D().text(f.link), DIFF_CHARS)}`); } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; }
+        continue;
+      }
       miss(what, e);
       const gone = /\b404\b|not found/i.test(e.message);
       if (!where && gone) out.push('CODE: GitHub has no such branch, so the work it says it pushed is not there.');
-      // GitHub not answering is not the work's fault, and nobody grades code they never saw: it is tried again. The private game project
-      // may simply be closed to this server (403 / 404): that one is judged on the rest, and said.
-      else if (!gone && !(where && /\b40[13]\b|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message))) blocked = `its code could not be opened: ${e.message}`;
+      // GitHub not answering is not the work's fault, and nobody grades code they never saw: it is tried again.
+      else blocked = `its code could not be opened: ${e.message}`;
     }
   };
   const files = async () => {
@@ -115,9 +126,11 @@ async function look(w) {
     }
   };
   await Promise.all([code(), files(), pages()]);
-  return { text: out.join('\n\n'), unopened, blocked };
+  return { text: out.join('\n\n'), unopened, blocked, noCode };
 }
 
+// The code was never seen: whatever they thought of the rest, it isn't an A+ until the job hands it over.
+function unread(v, seen) { return v && v.grade === 'A+' && seen && seen.noCode ? { ...v, grade: 'A', why: 'Nobody could read its code yet.', fix: [HAND_FIX] } : v; }
 // null = not checked. Else { grade, grades, line, note, redo }.
 async function check(w, { mayRedo = true } = {}) {
   const open = !!w && w.status === 'unfinished', U = require('./unfinished');
@@ -130,6 +143,7 @@ async function check(w, { mayRedo = true } = {}) {
     const own = open ? U.open(w.result) : [];
     v = parse(await D().ask(open ? SYSTEM + OPEN : SYSTEM, `THE JOB: "${w.title}" (${w.kind})\n\nMR. BURRUS'S OWN WORDS:\n${cut(w.said, 4000) || '(none kept with this job; go by the task)'}\n\nTHE TASK:\n${cut(ownAsk(w), 8000)}\n\nTHE JOB'S REPORT (a claim):\n${cut(w.result, 12000) || '(no words)'}\n\nWHAT YOU OPENED:\n${seen.text || '(nothing could be opened)'}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}${own.length ? `\n\nSTILL OPEN BY ITS OWN REPORT (each one belongs in fix or only_him):\n${own.map((x) => `- ${x}`).join('\n')}` : ''}${rules ? `\n\nHIS STANDING RULES:\n${cut(rules, 25000)}` : ''}\n\nYour check, JSON only.`), open);
     if (!v) throw new Error('the check came back unreadable');
+    if (!open) v = unread(v, seen);
     if (open && !v.fix.length) {
       // What its own last round still found and the check left out goes back to be fixed; and "nothing open" about a job that says it isn't
       // finished is no answer: it finishes what it named, or says DONE with the proof.
@@ -151,4 +165,4 @@ async function check(w, { mayRedo = true } = {}) {
     note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : open ? 'NOT ready: not finished' : `still ${v.grade}: ${v.fix[0]}`,
     line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : open ? ' It is NOT finished.' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }
-module.exports = { check, base, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { check, base, unread, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };

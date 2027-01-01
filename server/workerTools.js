@@ -302,6 +302,13 @@ async function sendToWorker(id, text) {
   await sync().setSetting(INBOX, JSON.stringify(all));
 }
 
+// A note that no longer holds ("put on hold", picked back up since) is taken back if the job hasn't read it.
+async function unsend(id, text) {
+  let all; try { all = JSON.parse(await sync().getSetting(INBOX, '{}')) || {}; } catch { return; }
+  const keep = (all[id] || []).filter((m) => m.read || m.text !== String(text).slice(0, 4000));
+  if (keep.length !== (all[id] || []).length) { all[id] = keep; await sync().setSetting(INBOX, JSON.stringify(all)); }
+}
+
 // His tap on a worker_tag card (called from runPending in personaTools.js).
 async function runConfirmed(pl) {
   const pr = d().runtime || require('./personaRuntime');
@@ -355,4 +362,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { inboxHandler, askJarvis, jobUpdate, _sentUpdates: sentUpdates, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };
+module.exports = { unsend, inboxHandler, askJarvis, jobUpdate, _sentUpdates: sentUpdates, readInbox, inboxState, sendToWorker, grantTools, toolGrant, revoke, addFiles, extraFor, workerOfToken, idsFromReceipt, run, runConfirmed, handler, GATED, SELF_CONFIRMED, tagText, _setDeps: (x) => { deps = x; } };

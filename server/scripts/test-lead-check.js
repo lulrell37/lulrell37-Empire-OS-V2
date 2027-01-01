@@ -10,7 +10,7 @@ const set = () => C._set({ repo: () => ({ owner: 'o', repo: 'r' }),
   gh: async (p) => { if (boom.gh) throw new Error(boom.gh); assert.match(p, /compare\/main\.\.\.worker%2F1-map/); return { files: [{ filename: 'server/site-empire/index.html', status: 'modified', additions: 2, deletions: 1, patch: '+<div id="map">' }, { filename: 'big.js', additions: 9, deletions: 0 }] }; },
   look: async ({ work }) => ({ text: /pic\.png/.test(work) ? 'PICTURE "pic.png", LOOKED AT:\nNO FAULTS' : '', unopened: boom.file ? ['"clip.mp4"'] : [] }),
   sites: async () => [{ name: 'tarellbempire.com', url: 'https://x.replit.app/preview/empire/1/' }], page: async () => ({ text: 'OPENS: yes', media: [{ buffer: Buffer.from('x') }] }), see: async () => { pics++; return 'a map. NO FAULTS'; },
-  rules: async () => 'RULE: no gradients', ask: async (s, u) => { seen = u; if (boom.ask) throw new Error('limit'); return answer; } });
+  text: async () => { if (boom.text) throw new Error('google 500'); return '+const hit = outline'; }, rules: async () => 'RULE: no gradients', ask: async (s, u) => { seen = u; if (boom.ask) throw new Error('limit'); return answer; } });
 const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map\n\nWHAT CAN GO WRONG (Mr. Burrus…', said: 'make the map 3D', status: 'done', result: 'DONE\nall good', branch: 'worker/1-map', pushed: 'pushed `x`', uploads: { files: [{ name: 'pic.png', link: 'https://drive.google.com/file/d/aaaaaaaaaaaaaaaaaaaaaaa' }] }, ...o });
 (async () => {
   set(); answer = ok({ grade: 'A+' }); let r = await C.check(w());
@@ -30,9 +30,13 @@ const w = (o = {}) => ({ id: '1', kind: 'code', title: 'Map', task: 'Fix the map
   // code nobody could open is never an A+: GitHub not answering = not checked, tried again; the branch not being there is the job's fault and is shown as that
   boom = { gh: '502' }; r = await C.check(w()); assert.match(r.down, /its code could not be opened: 502/); assert.strictEqual(r.grade, '');
   boom = { gh: 'GitHub 404: Not Found' }; r = await C.check(w()); assert.match(seen, /GitHub has no such branch/); assert.strictEqual(r.down, undefined);
-  // the private game project closed to this server: judged on the rest, and said; busy = tried again
-  const game = { task: 'Run bash scripts/game-code.sh, then fix the door', pushed: 'no commits' };
-  for (const e of ['403 Forbidden', '404 Not Found']) { boom = { gh: e }; r = await C.check(w(game)); assert.strictEqual(r.grade, 'A+', e); assert.match(r.line, /I couldn't open the game's code/); }
+  // the private game project closed to this server: never an A+ on the report alone; the job is told to hand its code over, and then that is read
+  const game = { task: 'Run bash scripts/game-code.sh, then fix the door', pushed: 'no commits' }, up = (...n) => ({ uploads: { files: n.map((name) => ({ name, link: `https://drive.google.com/file/d/${name.replace(/\W/g, '').padEnd(24, 'a')}/view` })) } });
+  for (const e of ['GitHub: 403 Forbidden', '404 Not Found', 'GitHub: Resource not accessible by personal access token']) { boom = { gh: e }; r = await C.check(w(game)); assert.strictEqual(r.grade, 'A', e); assert.match(r.redo, /save the whole diff as code-changes\.txt and upload it/); assert.match(r.line, /I couldn't open the game's code/);
+    r = await C.check(w({ ...game, ...up('pic.png', 'a.png', 'b.png', 'c.png', 'd.png', 'code-changes.txt') })); assert.strictEqual(r.grade, 'A+', e); assert.match(seen, /handed over by the job itself as code-changes\.txt:\n\+const hit = outline/); assert.ok(!/couldn't open the game/.test(r.line)); }
+  boom = { gh: '404', text: 1 }; r = await C.check(w({ ...game, ...up('code-changes.txt') })); assert.match(r.down, /its code changes could not be opened: google 500/);
+  // known as a game job by what it put up, even when the order never names the game's code; other jobs are not
+  for (const [o, want] of [[{ task: 'fix the dribble', pushed: 'no commits', result: 'DONE\nIt waits for your yes as version 20270101203036.' }, 'A'], [{ task: 'fix the map', pushed: 'no commits', result: 'DONE\nCall 2025551234 on 2027-01-01' }, 'A+']]) { boom = { gh: '404' }; r = await C.check(w(o)); assert.strictEqual(r.grade, want); }
   for (const e of ['503', '403 API rate limit exceeded', 'timeout']) { boom = { gh: e }; r = await C.check(w(game)); assert.ok(r.down, e); }
   boom = {};
 
