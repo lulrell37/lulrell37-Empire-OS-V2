@@ -121,7 +121,7 @@ let loadError = ''; // jobRecord: an unreadable list must never read as "nothing
 let saving = Promise.resolve();
 function save() {
   const now = Date.now();
-  for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > (w.heldBack && w.status === 'needs_you' ? 7 : 1) * KEEP_MS) delete list[id]; // his hold kept it back: "redo my orders" still finds it days later
+  for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > (w.heldBack && ['needs_you', 'failed'].includes(w.status) ? 7 : 1) * KEEP_MS) delete list[id]; // his hold kept it back: "redo my orders" still finds it days later
   const snap = JSON.stringify(list);
   saving = saving.then(() => setSetting(KEY, snap)).catch((e) => console.error('workers failed: saving state:', e.message));
   return saving;
@@ -451,7 +451,7 @@ async function launch(w) {
   // there is no check for it (a usage limit, his stop, jobs with their own rounds or report) is it run again or handed over right here.
   const look = out.status === 'unfinished' && !ctrl.signal.aborted && canLook(w, out);
   if (w.kind === 'code' && !look && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
-  const held = out.status === 'unfinished' && !look && await keptBack(w, out.result);
+  const held = ((out.status === 'unfinished' && !look) || (out.status === 'failed' && w.kind === 'code' && !ctrl.signal.aborted)) && await keptBack(w, out.result);
   if (out.status === 'unfinished' && !look) out = { ...out, status: 'needs_you' };
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
   update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: held, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
@@ -1045,17 +1045,18 @@ async function keptBack(w, result) {
 // He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
 async function redoHeld() {
   await load();
-  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && !w.shipped && !w.purpose && (!w.openFix || w.openFix.length)
+  const back = Object.values(list).filter((w) => ((w.status === 'needs_you' && w.partial) || (w.status === 'failed' && w.heldBack)) && !w.shipped && !w.purpose && (!w.openFix || w.openFix.length)
     && (w.heldBack || (w.heldBack === undefined && !require('./workerRerun').needsHim(verdictOf(w.result).body || w.result, true))) // undefined: it came back before this was kept with a job
     && !Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && (x.createdAt || 0) > (w.createdAt || 0))); // a newer job already has its branch
   const on = lead_().again ? new Set(await lead_().again(back)) : null; // his list decides: dropped, finished or started again since = left alone
   for (const w of back) {
     if (on && !on.has(w.id)) continue;
+    if (w.status === 'failed') { await queueRerun(w, { kind: 'failure', at: Date.now(), reason: oneLine(verdictOf(w.result).body || w.result || 'it ended with no report', 240) }, { from: 'failed' }); continue; }
     const fix = w.openFix && w.openFix.length ? w.openFix : U.open(w.result);
     await queueRerun(w, { kind: 'check', at: Date.now(), reason: `It said itself it was not finished. ${fix.length ? `To be an A+: ${fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : 'Finish everything its own report names as not done or not tested.'}` }, { from: 'needs_you' });
   }
   pump();
-  return back.filter((w) => w.status !== 'needs_you').map((w) => w.title);
+  return back.filter((w) => ['queued', 'running'].includes(w.status)).map((w) => w.title);
 }
 function handOver(w) { if (w.status === 'unfinished') update(w, { status: 'needs_you', progress: 'NOT ready: not finished' }); }
 // A research worker's report is the brief itself (owner, 2026-12-07: "I want it to look like a plain brief"):

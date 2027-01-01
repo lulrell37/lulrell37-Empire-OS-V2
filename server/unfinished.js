@@ -48,10 +48,14 @@ const FIXED = /(?<!\bnot |n[’']t |\bnever |\bbe )\b(?:fixed|repaired|corrected
 function stillFound(text) {
   const out = [];
   for (const raw of String(text || '').split('\n')) {
-    const m = /^[\s>#*_`•-]*Rounds run\b\D*(\d+)?.*\bround\s+(\d+)\s+still\s+(?:found|finds)\b\s*:?\s*(.*)$/i.exec(raw.replace(/[*_`]+/g, ''));
-    if (!m || (m[1] && Number(m[2]) < Number(m[1])) || /\bround\b[^;.]*\b(?:found|finds) (?:nothing|no\b)/i.test(m[3])) continue;
-    if (FIXED.test(m[3])) { out.push(NO_CLEAN_ROUND); continue; }
-    for (const x of clean(m[3]).split(/\s*;\s*/)) if (/[a-z0-9]{2}/i.test(x) && !/^<[^>]*>\.?$/.test(x) && !NOTHING.test(x) && !HIS.test(x)) out.push(x);
+    const line = raw.replace(/[*_`]+/g, ''), ran = /^[\s>#•-]*Rounds run\b\D{0,3}(\d+)?/i.exec(line);
+    if (!ran || /\b(?:found|finds) (?:nothing|no\b)|\b(?:was|came back) clean\b/i.test(line)) continue;
+    // "round 4 still found: x", "the last one found three small things", "the last fresh review found x": the last such words on the line
+    const m = [...line.matchAll(/\b(?:round\s+(\d+)|last|final)\b[^.;]{0,40}?\b(?:found|finds)\b\s*:?\s*/gi)].pop();
+    if (!m || (ran[1] && m[1] && Number(m[1]) < Number(ran[1]))) continue;
+    const rest = line.slice(m.index + m[0].length);
+    if (FIXED.test(rest)) { out.push(NO_CLEAN_ROUND); continue; }
+    for (const x of clean(rest).split(/\s*;\s*/)) if (/[a-z0-9]{2}/i.test(x) && !/^<[^>]*>\.?$/.test(x) && !NOTHING.test(x) && !HIS.test(x)) out.push(x);
   }
   return out.slice(0, 10);
 }
