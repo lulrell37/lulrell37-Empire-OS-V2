@@ -85,6 +85,7 @@ class Overlay(private val s: AccessibilityService, private val on: (String) -> U
   private fun drag(p: View, lp: WindowManager.LayoutParams) {
     var x0 = 0f; var y0 = 0f; var lx = 0; var ly = 0; var moved = false
     p.setOnTouchListener { _, e ->
+      if (e.actionMasked != MotionEvent.ACTION_OUTSIDE && e.deviceId <= 0 && mode == "work") return@setOnTouchListener true // his own press landed on his own pill
       when (e.actionMasked) {
         MotionEvent.ACTION_OUTSIDE -> {
           // his finger comes from a real touch screen; J.A.R.V.I.S.'s own presses arrive here too, from no device

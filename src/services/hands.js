@@ -45,6 +45,9 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
   // It is over, one way or another: what J.A.R.V.I.S. tells him.
   function finish(my,text){if(!live(my))return;letGo();note(S+'You are not doing anything on his phone right now.');tell(text);}
 
+  // when it ends badly, he still hears what really went out
+  const gone=()=>job&&job.real.length?` But this WAS done, on his yes, and stays done: ${job.real.join('; ')}. Tell him that part too.`:'';
+
   async function go(my){
     try{
       token=await phone.begin();
@@ -52,9 +55,9 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
       beat=setInterval(()=>{try{phone.beat();}catch{}},4000);
       if(!apps)apps=await phone.apps().catch(()=>null);
       let plan='',planned=-1;
-      const t0=Date.now();let fails=0,granted='',rethink=0,idle=0,redos=0;
+      const t0=Date.now();let fails=0,granted='',rethink=0,idle=0,redos=0,asked='';
       for(let n=0;live(my);n++){
-        if(n>=MAX_STEPS||Date.now()-t0-idle>MAX_MS)return finish(my,`${S}You have been at it for a long while and it still isn't done. Tell him so, with how far you got: ${job.did.slice(-3).join('; ')}. Ask if you should keep going.`);
+        if(n>=MAX_STEPS||Date.now()-t0-idle>MAX_MS)return finish(my,`${S}You have been at it for a long while and it still isn't done. Tell him so, with how far you got: ${job.did.slice(-3).join('; ')}. Ask if you should keep going.${gone()}`);
         let scr=await phone.look(token,true,job.did.length||n?SETTLE_MS:0);
         for(let w=0;w<3&&live(my)&&!scr.locked&&!scr.items.length;w++){await new Promise(res=>setTimeout(res,500));if(live(my))scr=await phone.look(token,true,SETTLE_MS);} // still coming up
         if(!live(my))return;
@@ -68,7 +71,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
         try{r=await think({plan,task:job.task,words:job.words,said:job.said,apps:apps||[],screen,image,did:job.did,granted});fails=0;}
         catch(e){
           if(!live(my))return;
-          if(++fails>=3)return finish(my,`${S}You had to stop: ${handsWhy(e)}. Tell him plainly, and what is left undone.`);
+          if(++fails>=3)return finish(my,`${S}You had to stop: ${handsWhy(e)}. Tell him plainly, and what is left undone.${gone()}`);
           await new Promise(res=>setTimeout(res,600*fails));continue;
         }
         if(!live(my))return;
@@ -76,11 +79,11 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
         rethink=0;
         if(r.caption&&!r.ask){show('work',r.caption);note(`${S}Right now: ${r.caption}. Not finished: never say it is done until you are told so.`);}
         if(r.redo){ // it looked finished and isn't
-          if(++redos>4)return finish(my,`${S}You could not get it right: ${r.redo}. Tell him that plainly. Never say it was done.`);
-          job.did.push(`you thought it was finished, but: ${r.redo}`);continue;
+          if(++redos>4)return finish(my,`${S}You could not get it right: ${r.redo}. Tell him that plainly. Never say it was done.${gone()}`);
+          job.did.push(`you thought you were there, but: ${r.redo}`);show('work','Putting it right');continue;
         }
         if(r.done)return finish(my,`${S}Done. Tell him now, in a few words of your own: ${r.done}`);
-        if(r.stuck)return finish(my,`${S}You could not finish it: ${r.stuck}. Tell him that plainly. Never say it was done.`);
+        if(r.stuck)return finish(my,`${S}You could not finish it: ${r.stuck}. Tell him that plainly. Never say it was done.${gone()}`);
         if(r.question)return finish(my,`${S}You need him before you can go on. Ask him: ${r.question} When he answers, call use_phone again with the whole task and his answer in it.`);
         let acts=r.actions||[];granted='';
         if(r.ask){
@@ -91,18 +94,22 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           if(v==='late')return finish(my,`${S}He never answered "${r.ask}", so it was NOT done. Tell him it is still waiting there.`);
           if(v==='moved'){show('work','On it');continue;}
           if(v==='change'){job.did.push(`asked him "${r.ask}" and he wants it changed`);show('work','Changing it');continue;}
-          job.did.push(`asked him "${r.ask}": he said yes`);show('work','On it');granted=r.action.say;acts=[r.action];
+          job.did.push(`asked him "${r.ask}": he said yes`);show('work','On it');granted=r.action.say;asked=`"${r.ask}"`;acts=[r.action];
         }
         for(const a of acts){
           if(!live(my))return;
-          try{const got=await phone.act(token,a);job.did.push(got&&got!=='done'?got:a.say);if(granted)granted='';}
+          try{
+            const got=await phone.act(token,a);
+            if(granted)job.real.push(asked||a.say);
+            job.did.push(granted?`${a.say}, on his yes. THAT IS DONE AND CAN'T BE TAKEN BACK: never press it or anything like it again in this job. Now only look at how it went`:got&&got!=='done'?got:a.say);granted='';
+          }
           catch(e){if(!live(my))return;job.did.push(`${a.say}: it did NOT work (${handsWhy(e)})`);break;}
         }
         if(r.then&&live(my)){if(/did NOT work/.test(job.did.slice(-1)[0]))continue;return finish(my,`${S}Done. Tell him now, in a few words of your own: ${r.then}`);}
         const d=job.did,end=d.slice(-SAME);
-        if(end.length===SAME&&end.every(x=>x===end[0])&&!/^scrolled|^did wait/.test(end[0]))return finish(my,`${S}You kept trying the same thing and it changed nothing: ${end[0]}. Tell him you're stuck there.`);
+        if(end.length===SAME&&end.every(x=>x===end[0])&&!/^scrolled|^did wait/.test(end[0]))return finish(my,`${S}You kept trying the same thing and it changed nothing: ${end[0]}. Tell him you're stuck there.${gone()}`);
       }
-    }catch(e){if(live(my))finish(my,`${S}You had to let go of the phone: ${handsWhy(e)}. Tell him plainly; whatever you were doing is not finished.`);}
+    }catch(e){if(live(my))finish(my,`${S}You had to let go of the phone: ${handsWhy(e)}. Tell him plainly; whatever you were doing is not finished.${gone()}`);}
   }
   const finishQuiet=(my,text)=>{if(!live(my))return;letGo();note(S+text);};
 
@@ -131,12 +138,17 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
       let st=null;try{st=await phone.status();}catch{}
       if(!st||!st.allowed)return HANDS_OFF;
       if(!st.ready)return'His phone says screen control is switched on but it is not answering. Tell him to switch "J.A.R.V.I.S. screen control" off and on again in the phone\'s Accessibility settings.';
+      if(run&&job&&pending){ // he is being asked: his "yes" often comes through here too, as a whole new job. What his words mean decides.
+        const p=pending;
+        for(const a0=Date.now();pending===p&&(p.judging||Date.now()-a0<1500);)await new Promise(res=>setTimeout(res,50));
+        if(pending!==p||!run||!job)return{quiet:true,text:'Taken in. Say nothing more about it until you are told how it went.'};
+      }
       if(run&&job){ // he changed his mind, or added to it, while you work
         job.did.push(`— until now the job was "${job.task.slice(0,200)}"; he has just changed it —`);job.task=t;if(words)job.words=String(words);job.said=[];job.startedAt=Date.now();job.ver=(job.ver||0)+1;if(pending)settle('moved');
         return{quiet:true,text:'You are already at work on his phone and have taken this in. Say nothing more about it until you are told how it went.'};
       }
       const more=last&&Date.now()-last.at<CARRY_MS;
-      job={task:t,words:String(words||''),startedAt:Date.now(),said:[],did:more?last.did.slice(-12).concat(`— that was for "${last.task.slice(0,200)}"; now: —`):[]};
+      job={task:t,words:String(words||''),startedAt:Date.now(),said:[],real:[],did:more?last.did.slice(-12).concat(`— that was for "${last.task.slice(0,200)}"; now: —`):[]};
       const my=run=Date.now()+Math.random();
       show('work','Looking at your screen');state('working');
       note(`${S}You have just started: ${t}. Not finished: never say it is done until you are told so.`);
@@ -152,7 +164,9 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
       if(!p){job.said.push(t);return;}
       if(from<p.at-300)return; // said before he was asked
       if(p.loud)return;
+      p.judging=(p.judging||0)+1;
       let v='OTHER';try{v=(await judge({question:p.question,heard:t})).verdict;}catch{}
+      p.judging--;
       if(pending!==p)return;
       if(v==='YES')settle('yes');else if(v==='NO')settle('no');else if(v==='CHANGE'){job.said.push(t);settle('change');}
     },

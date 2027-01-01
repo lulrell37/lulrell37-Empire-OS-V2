@@ -151,7 +151,7 @@ class HandsService : AccessibilityService() {
 
   private fun gesture(t: Int, ms: Long, path: Path): Boolean {
     if (!may(t)) throw Refused("stopped")
-    overlay.through(true); Thread.sleep(50) // his own pill is out of the way
+    overlay.through(true); Thread.sleep(90) // his own pill is out of the way
     val done = CountDownLatch(1); var ok = false
     try {
       if (!may(t)) throw Refused("stopped")
@@ -201,8 +201,19 @@ class HandsService : AccessibilityService() {
       "quick_settings" -> key(t, GLOBAL_ACTION_QUICK_SETTINGS)
       "open_app" -> openApp(t, text(a["name"]))
       "open_url" -> {
-        val u = Uri.parse(text(a["url"]).trim()); if (u.scheme !in listOf("https", "http") || u.host.isNullOrBlank()) throw Refused("only web addresses can be opened that way")
-        start(t, Intent(Intent.ACTION_VIEW, u)); "done"
+        val raw = text(a["url"]).trim(); val u = Uri.parse(raw)
+        when (u.scheme?.lowercase()) {
+          "https", "http" -> { if (u.host.isNullOrBlank()) throw Refused("that is not a web address"); start(t, Intent(Intent.ACTION_VIEW, u)) }
+          "tel" -> start(t, Intent(Intent.ACTION_DIAL, u)) // the number is in, the call is not made
+          "smsto", "sms" -> { // the message is written, not sent
+            val body = Regex("[?&]body=([^&]*)").find(raw)?.groupValues?.get(1)?.let { Uri.decode(it) }.orEmpty()
+            start(t, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(Uri.decode(raw.substringAfter(':').substringBefore('?'))))).putExtra("sms_body", body))
+          }
+          "mailto" -> start(t, Intent(Intent.ACTION_SENDTO, u))
+          "geo" -> start(t, Intent(Intent.ACTION_VIEW, u))
+          else -> throw Refused("that can't be opened that way")
+        }
+        Thread.sleep(400); "done"
       }
       "show" -> {
         val r = if (a["i"] != null) find(a).box else { val x = px("x").toInt(); val y = py("y").toInt(); val d = (26 * resources.displayMetrics.density).toInt(); Rect(x - d, y - d, x + d, y + d) }
