@@ -97,13 +97,27 @@ class HandsService : AccessibilityService() {
     val out = HashMap(ScreenReader.asMap(if (lock) Shot(s.n, s.app, s.pkg, emptyList(), 0, 0, s.w, s.h) else s, lock))
     val b = overlay.box
     if (!b.isEmpty) out["pill"] = listOf(pct(b.left, s.w), pct(b.top, s.h), pct(b.right, s.w), pct(b.bottom, s.h))
-    if (picture && !lock) picture()?.let { out["image"] = it }
+    // a screen with next to nothing in its list (a permission box hides itself, a game is one big picture) is worked from the picture alone: a
+    // ruler drawn on it is what lets him aim (without it he was 5% off, past the button)
+    val ruler = s.items.count { it.label.isNotEmpty() } < 4
+    if (picture && !lock) picture(ruler)?.let { out["image"] = it; if (ruler) out["ruler"] = true }
     beat()
     return out
   }
   private fun pct(v: Int, of: Int) = Math.round(1000f * v / of) / 10.0
 
-  private fun picture(): String? {
+  private fun rule(b: Bitmap) {
+    val c = android.graphics.Canvas(b); val w = b.width.toFloat(); val h = b.height.toFloat()
+    val line = android.graphics.Paint().apply { color = 0xFFFFE000.toInt(); strokeWidth = 1f }; val back = android.graphics.Paint().apply { color = 0xC0000000.toInt() }
+    val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE000.toInt(); textSize = 16f }
+    for (p in 5..95 step 5) {
+      val x = w * p / 100; val y = h * p / 100
+      c.drawLine(0f, y, w, y, line); c.drawLine(x, 0f, x, h, line)
+      c.drawRect(0f, y - 9, 24f, y + 9, back); c.drawText("$p", 2f, y + 6, ink); c.drawRect(x - 11, 0f, x + 11, 18f, back); c.drawText("$p", x - 9, 14f, ink)
+    }
+  }
+
+  private fun picture(ruler: Boolean): String? {
     if (Build.VERSION.SDK_INT < 30) return null
     for (go in 0..1) {
       val done = CountDownLatch(1); var out: String? = null; var soon = false
@@ -116,8 +130,14 @@ class HandsService : AccessibilityService() {
               if (soft != null) {
                 val k = Math.min(1f, 1280f / Math.max(soft.width, soft.height))
                 val small = Bitmap.createScaledBitmap(soft, (soft.width * k).toInt(), (soft.height * k).toInt(), true)
-                val o = ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 62, o)
-                if (small !== soft) small.recycle(); soft.recycle()
+                // his own pill is blanked out: it is not part of the screen, and he once tried to press STOP on it
+                val last = small.copy(Bitmap.Config.ARGB_8888, true).also { b ->
+                  val p = overlay.box
+                  if (!p.isEmpty) android.graphics.Canvas(b).drawRoundRect(android.graphics.RectF(p.left * k, p.top * k, p.right * k, p.bottom * k), 20f, 20f, android.graphics.Paint().apply { color = 0xFF2A2A30.toInt() })
+                  if (ruler) rule(b)
+                }
+                val o = ByteArrayOutputStream(); last.compress(Bitmap.CompressFormat.JPEG, 62, o)
+                for (b in setOf(soft, small, last)) b.recycle()
                 out = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
               }
             } catch (_: Throwable) {} finally { done.countDown() }

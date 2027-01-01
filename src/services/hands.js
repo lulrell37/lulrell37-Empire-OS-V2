@@ -30,7 +30,7 @@ export function handsWhy(e){
 }
 
 export function createHands({phone,think,judge,tell,note,noisy=async()=>false,onState=()=>{}}){
-  let run=0,token=0,job=null,pending=null,last=null,apps=null,beat=null,on=true,dead=false,inFront=true;
+  let run=0,token=0,job=null,pending=null,last=null,apps=null,beat=null,on=true,dead=false,inFront=true,stoppedAt=0;
   const live=my=>my===run&&!!run&&!dead;
   const show=(mode,text='')=>{try{phone.show(mode,text);}catch{}};
   const state=s=>onState(s,job);
@@ -59,7 +59,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
       for(let n=0;live(my);n++){
         if(n>=MAX_STEPS||Date.now()-t0-idle>MAX_MS)return finish(my,`${S}You have been at it for a long while and it still isn't done. Tell him so, with how far you got: ${job.did.slice(-3).join('; ')}. Ask if you should keep going.${gone()}`);
         let scr=await phone.look(token,true,job.did.length||n?SETTLE_MS:0);
-        for(let w=0;w<3&&live(my)&&!scr.locked&&!scr.items.length;w++){await new Promise(res=>setTimeout(res,500));if(live(my))scr=await phone.look(token,true,SETTLE_MS);} // still coming up
+        for(let w=0;w<2&&live(my)&&!scr.locked&&!scr.items.length;w++){await new Promise(res=>setTimeout(res,500));if(live(my))scr=await phone.look(token,true,900);} // still coming up; a permission box stays empty and is worked from its picture
         if(!live(my))return;
         if(scr.locked)return finish(my,`${S}His phone is locked, so you can't do anything on it. Ask him to unlock it and say go.`);
         const{image,...screen}=scr,heardAt=job.said.length,words=job.words,ver=job.ver;
@@ -172,12 +172,12 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
     },
     partial(text){if(run&&isStop(text))this.stop('voice');},
     stop(how='voice'){
-      if(!run)return'You were not doing anything on his phone.';
-      const was=job?job.did.slice(-1)[0]:'';letGo();
+      if(!run)return Date.now()-stoppedAt<15000?{quiet:true,text:'Already stopped.'}:'You were not doing anything on his phone.'; // he says stop, and the live model calls it too
+      const was=job?job.did.slice(-1)[0]:'';letGo();stoppedAt=Date.now();
       const how1=how==='touch'?'He touched the screen, so you let go at once: he has it now.':how==='button'?'He pressed STOP, so you let go at once.':'He said stop, so you let go at once.';
       note(`${S}${how1} It is not finished${was?` (the last thing you did: ${was})`:''}. Carry on only if he tells you to, by calling use_phone again with the whole task.`);
       if(how==='touch')tell(`${S}${how1} Tell him in under six words that he has it.`);
-      return'Stopped. You let go of his phone. It is not finished.';
+      return{quiet:true,text:'Stopped. You let go of his phone. It is not finished.'};
     },
     event(type){
       if(type==='stop')this.stop('button');
