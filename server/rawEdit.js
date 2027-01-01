@@ -189,7 +189,7 @@ function splitParts(s) {
   return q ? String(s || '').split('|') : out;
 }
 // "join, write: "a" at 2s; write: "b"" -> its orders, never split inside quotation marks.
-const AS_LEAD = '(?:(?:please )?(?:leave|keep) )?(?:(?:it|them|everything(?: else)?|the (?:rest|video|footage|clip|shot|takes?)(?: of (?:it|the (?:video|footage|clip|shot|takes)))?) )?(?:all )?(?:just |exactly )?as[- ]is\\b';
+const AS_LEAD = '(?:(?:please )?(?:leave|keep) )?(?:(?:it|them|everything(?: else)?|(?:the )?rest|the (?:rest|video|footage|clip|shot|takes?)(?: of (?:it|the (?:video|footage|clip|shot|takes)))?) )?(?:all )?(?:just |exactly )?as[- ]is\\b';
 const ORDER_AHEAD = new RegExp(`\\s*[,;]\\s*(?:(?:and|then) )?(?=(?:write|hand-?writ(?:e|ing))\\s*[:=]|${AS_LEAD})`, 'i');
 // "write "A" at 1s, write "B" at 3s", "… and write: "B"": after a first piece of handwriting the next one needs no colon.
 const NEXT_WRITE = /\s*(?:[,;.]\s*(?:(?:and|then) )?|\b(?:and|then) )(?=(?:write|hand-?write)\s*(?:[:=]\s*)?\u0001)/i;
@@ -245,7 +245,7 @@ const CAN_GO = `(?:${FEATURE}|cuts?|cutting|sound|audio)`;
 const BARE_NO = new RegExp(`^\\s*(?:(?:and\\s+)?(?:(?:no|without)\\s+${CAN_GO}(?:\\s+(?:or|and no)\\s+${CAN_GO})*|${MUTE})\\s*(?:[,;.]\\s*|$))+$`, 'i');
 // "as is, no sound", "no sound, as is": both are followed.
 const withoutMute = (t) => t.replace(new RegExp(`(?:^|[\\s,;(–—-]+(?:(?:and|but|with)\\s+)?)${MUTE}(?=\\s*(?:$|[,;.)]|and\\b))[\\s,;.]*(?:and\\s+)?`, 'i'), ' ').trim();
-const keepsSound = (t) => t.replace(/[\s,;.(–—-]+(?:(?:and|but|with)\s+)?(?:keep(?:ing)?|leave|with)\s+(?:(?:the|his|my|all|its|original)\s+)*(?:sound|audio|voice)(?:\s+(?:on|in|as is))?[\s).!]*$/i, ''); // "as is, keep his sound on": it is on anyway
+const keepsSound = (t) => t.replace(/[\s,;.(–—-]+(?:(?:and|but|with)\s+)?(?:(?:the\s+)?sound\s+on|(?:keep(?:ing)?|leave|with)\s+(?:(?:the|his|my|all|its|original)\s+)*(?:sound|audio|voice)(?:\s+(?:on|in|as is))?)[\s).!]*$/i, ''); // "as is, keep his sound on": it is on anyway
 const isAsIsMuted = (t) => { // "as is, no sound", "as is, no music or sound either"
   const x = withoutMute(t), m = AS_START.exec(t.trim()), tail = m && m[1].replace(/^[\s,;:.(–—-]+(?:(?:and|with)\s+)?|\s+(?:either|too|as well)(?=[\s.!)]*$)|[\s).!]+$/gi, '');
   return (x !== t.trim() && isAsIs(x)) || (!!tail && BARE_NO.test(tail) && new RegExp(`\\b${OFFS.sound}`, 'i').test(soundSaid(tail)));
@@ -254,7 +254,8 @@ const isAsIsMuted = (t) => { // "as is, no sound", "as is, no music or sound eit
 const NTH = { one: 1, first: 1, two: 2, second: 2, three: 3, third: 3, four: 4, fourth: 4, five: 5, fifth: 5, six: 6, sixth: 6 }, A_TAKE = '(?:the\\s+)?(?:take\\s+|clip\\s+|video\\s+|link\\s+|#\\s*)?(\\d+)(?:st|nd|rd|th)?(?:\\s+(?:one|take|clip|video|link|recording))?(?!\\s*(?:s\\b|sec|min|word|line|half|[.:]\\d|\\d))';
 const QUIET = "(?:no|without(?:\\s+the)?|remove|drop|cut|kill|lose|delete|strip|mute|silence|take\\s+(?:off|out)|turn\\s+off|switch\\s+off)", SOUND = '(?:the\\s+|all\\s+|all\\s+the\\s+)?(?:sound|audio)';
 function asMute(t, count = 0) {
-  return t.split(/([,;])/).map((x) => {
+  return t.split(/([,;])/).map((x0) => {
+    const x = /\b(?:sound|audio|mute[ds]?|silent)\b/i.test(x0) ? x0.replace(/^(\s*)(?:and|but|then)\s+/i, '$1') : x0;
     if (new RegExp(`^\\s*${MUTE}[\\s.!]*$`, 'i').test(x)) return ' no sound';
     if (!count || !/\b(?:sounds?|audios?|voice|mute[ds]?|silen(?:ce|t)|hear)\b/i.test(unquoted(x))) return x;
     const y = x.replace(/\s+please\b/gi, '').replace(/\bthe\s+last(?:\s+(?:one|take|clip|video|link|recording))?\b/gi, `take ${count}`).replace(new RegExp(`\\b(${Object.keys(NTH).filter((n) => /st$|nd$|rd$|th$/.test(n)).join('|')})(?=\\s+(?:one|take|clip|video|link|recording)\\b)`, 'gi'), (_, n) => NTH[n.toLowerCase()])
@@ -353,6 +354,7 @@ const ON_TEXT = "(?:(?:closed\\s+)?captions?|subtitles?|subs|hooks?|title\\s+car
 const THEIRS = [new RegExp(`\\b${LOOKS}\\b[^]*\\b(?:on|in|into|inside|to|for)\\s+(?:(?:the|his|my)\\s+)?${ON_TEXT}(?![\\w’'-])(?!\\s+(?:style|font|area|spot|place|position|colou?r))`, 'i'),
   new RegExp(`^(?:(?:an?|the|put|add|use|with)\\s+)*(?:${ADJ}\\s+)+(?!(?:${HW.SMALL}|${ADJ}|${PLACE}|and|with|but|underlined|bold|slowly|neatly)\\b)[a-z]+\\s+(?:on|behind|over|under|around|in|for|to)\\s+${DESCRIBES}${ON_SCREEN}(?![\\w-])`, 'i'),
   { test: (x) => /^(?:(?:until|till|before|after|during)\s+|(?:for|in)\s+the\s+(?:first|last)\s+)[^a-z]*\d/i.test(x) && OTHER.test(x) }];
+THEIRS.push(/^(?:(?:because|since|as|cause)\s+)?(?:they(?:['’]re|\s+(?:are|were|already|have))|there(?:['’]s|\s+(?:is|are))\s+already|(?:it|that)(?:['’]s|\s+(?:is|was|has))\s+already|(?:the|this|my|his)\s+(?:video|clip|footage|reel|original|recording)\s+(?:(?:already|really)\s+)?(?:has|have|comes|got|shows)|(?:we|he|I)\s+already|already)\b/i); // "no captions, they're already burned in at the bottom"
 const isTheirs = (x) => !/\b(?:hand-?)?writing\b|^(?:make|put|keep|write) (?:it|this)\b/i.test(x) && THEIRS.some((r) => r.test(x));
 const tellsPen = (x) => { try { const a = HW.parseWrite('"x"'), b = HW.parseWrite(`"x" ${x}`); return JSON.stringify({ ...a, ignored: [] }) !== JSON.stringify({ ...b, ignored: [] }); } catch { return true; } };
 // What a piece tells the pen: its start, end, place, colour, size, how long.
@@ -414,7 +416,16 @@ function howMany(t, count) {
   if (n && n !== count) throw new Error(`"${t.trim().slice(0, 80)}": ${count} links were given, and a join makes one shot of all of them; give only the links it is made of`);
 }
 const plainJoin = (t) => { const m = JOIN.exec(t); return !!m && (!m[2] || aboutFrame(t)); }; // "join top creators" is not
+// What the editor reads is the saved parts, not the tag: they must say the same thing, or the receipt and the video would differ.
 function parseFx(notes, count = 1) {
+  const o = readFx(notes, count);
+  if (!o.parts.length) return o;
+  const same = (x) => JSON.stringify([x.asIs, x.join && [x.join.mode, x.join.parts, x.join.sound, x.join.cut, x.join.fill], x.writes.map((w) => ({ ...w, ignored: 0, left: 0 }))]);
+  let again = null; try { again = readFx(o.parts.join(' | '), count); } catch { /* not the same */ }
+  if (!again || same(again) !== same(o)) throw new Error(`"${String(notes).trim().slice(0, 80)}": that can be read two ways; put each thing in a part of its own, e.g. | join | sound from 1 | write: "Built" at 2s | no captions`);
+  return o;
+}
+function readFx(notes, count) {
   const o = { join: null, writes: [], asIs: false, parts: [], rest: '' };
   const rest = [], beside = []; // beside: notes said next to the words of a write part
   // Orders run together with commas ("join, write: …") are still separate orders.
@@ -429,7 +440,7 @@ function parseFx(notes, count = 1) {
     const said = count > 1 && /^([^,;:=|]*?)(?:\s*[,;]\s*|\s+(?=as[- ]is\b))([^]+)$/i.exec(t); // "join them into one shot, leave the rest alone", "join them as is, sound from 2"
     if (said && (JOIN_SAID.test(said[1]) || (/^as/i.test(said[2]) && plainJoin(said[1])))) {
       const nums = (said[1].match(/\d+/g) || []).map(Number); howMany(said[1], count);
-      if (!nums.length || nums.join() === Array.from({ length: count }, (_, i) => i + 1).join()) { t = 'join'; if (isAsIs(said[2])) o.asIs = true; else rest.push(said[2]); }
+      if (!nums.length || nums.join() === Array.from({ length: count }, (_, i) => i + 1).join()) { t = 'join'; if (isAsIs(said[2])) o.asIs = true; else if (isAsIsMuted(said[2])) { o.asIs = true; rest.push('no sound'); } else rest.push(said[2]); }
     }
     if (count > 1 && JOIN_SAID.test(t)) {
       const nums = (t.match(/\d+/g) || []).map(Number);
@@ -441,7 +452,11 @@ function parseFx(notes, count = 1) {
       if (count < 2) throw new Error('join needs two or more different links: the takes to make into one shot');
       if (count > TJ.MAX_TAKES) throw new Error(`one shot can join ${TJ.MAX_TAKES} takes at most; ${count} links were given`);
       howMany(t.split(/[:=,;]/)[0], count);
-      how = [asMute(m[1] || m[2] || '', count)];
+      // "one shot, captions at the bottom": what is said of the captions is not about the takes.
+      const bits = (m[1] || m[2] || '').split(/[,;]/);
+      const aside = (x) => { if (!x.trim() || (BARE_NO.test(x) && bits.some(isAsIs)) || ABOUT_SOUND.test(x) || !(OTHER.test(x) || new RegExp(`^\\s*(?:and\\s+)?${EDIT_WORD}`, 'i').test(x))) return false; try { return !!TJ.parseJoin(x, count).extra; } catch { return true; } };
+      rest.push(...bits.filter(aside).map((x) => x.replace(/^\s*and\s+/i, '').trim()));
+      how = [asMute(bits.filter((x) => !aside(x)).join(','), count)];
     } else if ((m = t.match(WRITE_HEAD))
       && (/["“”'‘]/.test(t.slice(m[0].length)) || /^write\s*[:=]/i.test(t)) // "handwriting: clean captions" is a note
       && ((/^\S+[^"“”]*[:=]/.test(bare) && !/\b(?:this|words?|phrase)\b/i.test(m[1])) || /^(?:(?:and|then|also|please|add|some) )*hand|\bat \d/i.test(bare) || !/""\s*(?:as|for|in|on) (?:the |a |his |my )?(?:hook|titles?|title cards?|captions?|cover|description)\b/i.test(bare))) { // write "Day one" as the hook: a note
@@ -463,10 +478,16 @@ function parseFx(notes, count = 1) {
       try { j = TJ.parseJoin(part, count); } catch (e) { if (/\b(?:top|bottom|left|right|middle)(?: half| third| quarter| part| side)?(?: \d{1,2} ?%?)? from (?:take |clip |video |link |#)?\d\b(?!\s*(?:s\b|sec|min|to\b|[-–:.%]))/i.test(part)) throw e; /* meant for the join, and wrong; a time ("from 2s") is only a note */ }
       // A part that is only about which take goes where, whose sound or which first, and that no join can follow: never made another way.
       if (!j && part.trim() && ABOUT_TAKES.test(part) && /\d|\b(?:reversed?|swap|split|side|stack(?:ed)?|picture in picture|pip|corner|halves)\b/i.test(part)) TJ.parseJoin(part, count);
-      if (!j && /[,;]/.test(part)) { // "sound from 2, hook at the top"
+      if (/[,;]/.test(part) && !(j && (!j.extra || isAsIs(j.extra)))) { // "sound from 2, hook at the top", "mute 2, captions on, leave the rest as is"
         const bits = part.split(/\s*[,;]\s*/).filter(Boolean), isSound = (x) => { try { const q = TJ.parseJoin(x, count); return !q.extra && typeof q.sound === 'number'; } catch { return false; } };
         const ours = bits.filter(isSound), other = bits.filter((x) => !isSound(x));
-        if (ours.length && other.every((x) => OTHER.test(x) || new RegExp(`^${EDIT_WORD}`, 'i').test(x))) { how.push(ours.join(', ')); rest[rest.indexOf(k)] = other.join(', '); continue; }
+        if (ours.length && !other.some((x) => /^(?:for|until|till|at|from|after|before|only)\b[^]*\d/i.test(x))) {
+          if (other.some(isAsIs) && other.every((x) => isAsIs(x) || BARE_NO.test(x))) { how.push(ours.join(', ')); rest.splice(rest.indexOf(k), 1); o.asIs = true; continue; } // "sound from 2, no captions, as is"
+          how.push(ours.join(', ')); rest[rest.indexOf(k)] = other.join(', ');
+          part = other.join(', '); try { j = TJ.parseJoin(part, count); } catch { continue; }
+          if (!(j.parts.length || j.cut || j.fill || j.sound === 'none')) continue;
+          rest[rest.indexOf(part)] = k; part = `${ours.join(', ')}, ${part}`; how.pop(); j = TJ.parseJoin(part, count);
+        }
       }
       const whole = j && isAsIs(j.extra); // "sound from 2, as is": both are orders
       // "top from 1, bottom from 2, no captions": the join's and the edit's side by side, both are followed (a colon says the same).
@@ -477,6 +498,11 @@ function parseFx(notes, count = 1) {
     for (const b of beside.slice()) { let j = null; try { j = TJ.parseJoin(asMute(b, count), count); } catch { /* a note */ } if (j && !j.extra && !j.parts.length && !j.cut && !j.fill && !j.after && j.sound !== 'all') { how.push(asMute(b, count)); beside.splice(beside.indexOf(b), 1); } }
     const all = how.filter(Boolean).join(', ');
     o.join = TJ.parseJoin(all, count);
+    let own = all;
+    if (o.join.extra) { // the notes among them go to the notes, and only there
+      const not = new Set(o.join.extra.split(', ').map((x) => x.toLowerCase())), only = all.split(/[,;\n]+|\band\b/i).map((x) => x.trim()).filter((x) => x && !not.has(x.toLowerCase())).join(', ');
+      try { const q = TJ.parseJoin(only, count); if (!q.extra && q.mode === o.join.mode && q.sound === o.join.sound && q.cut === o.join.cut && q.fill === o.join.fill && JSON.stringify(q.parts) === JSON.stringify(o.join.parts)) { o.join = { ...q, extra: o.join.extra }; own = only; } } catch { /* as he wrote it */ }
+    }
     if (isAsIs(o.join.extra)) { o.asIs = true; o.join.extra = ''; } // "join: as is"
     if (o.join.extra) rest.push(o.join.extra);
     for (const x of [...rest, ...beside]) { // whose sound, and not followed above: never just a note
@@ -484,7 +510,7 @@ function parseFx(notes, count = 1) {
       if (bit) { TJ.parseJoin(bit, count); throw new Error(`join: "${bit.trim().slice(0, 80)}": say whose sound in the join itself: sound from 1, ${count === 2 ? 'mute 1, ' : ''}or sound none`); }
       const un = unheard(y); if (un) throw new Error(`join: "${un.trim().slice(0, 80)}": say whose sound plainly: sound from 1, ${count === 2 ? 'mute 1, ' : ''}sound none, or nothing for all of it`);
     }
-    o.parts.unshift(all ? `join: ${all}` : 'join');
+    o.parts.unshift(own ? `join: ${own}` : 'join');
   }
   if (o.asIs) o.parts.push('as is');
   if (!o.join && !o.writes.length) return { ...o, asIs: false, parts: [], rest: String(notes || '').trim() }; // an ordinary edit: its notes untouched
