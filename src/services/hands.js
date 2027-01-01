@@ -44,7 +44,8 @@ export function changed(a,b){
 export function still(a,was,now,question=''){
   if(was.pkg!==now.pkg||!!now.locked)return null;
   // the words around it: a clock or one new line is nothing, but another mail, another total or number, or anything the question was about is
-  const tick=t=>t.replace(/[-−]?\b\d{1,2}(?::\d\d){1,2}\b|\b\d+ ?(?:s|m|h|sec|min|seconds?|minutes?|hours?)(?: ago)?\b/gi,'#');
+  const asks=` ${flat(question)} `; // a time he was asked about ("Book it for 7:30?") is no clock: it has to be that time
+  const tick=t=>t.replace(/[-−]?\b\d{1,2}(?::\d\d){1,2}\b|\b\d+ ?(?:s|m|h|sec|min|seconds?|minutes?|hours?)(?: ago)?\b/gi,x=>asks.includes(` ${flat(x)} `)?x:'#');
   const list=s=>new Set(s.items.filter(i=>i.label).map(i=>tick(i.label))),A=list(was),B=list(now),q=` ${flat(question)} `;
   // what is GONE tells: a page that was still filling in only adds to what was there (he was asked twice for one text because of that)
   const gone=[...A].filter(x=>!B.has(x)),more=[...B].filter(x=>!A.has(x));
@@ -143,10 +144,20 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
           }
           if(!a&&++missed>=2)return finish(my,`${S}He said yes, but the screen keeps changing under your finger, so it was NOT pressed. Tell him to press it himself: ${r.ask}${gone()}`);
           if(!a){job.did.push('but the screen had changed by then, so it was NOT pressed: look again, put it right, and ask him again');continue;}
-          // anything he says between his yes and the press ("no, don't") comes before the press
-          for(const w0=Date.now();live(my)&&talking&&Date.now()-w0<8000;)await new Promise(res=>setTimeout(res,50));
-          if(!live(my))return;
-          if(job.ver!==ver1||job.said.length!==said1||talking){job.did.push('he spoke again right after his yes, so it was NOT pressed: read what he said since, and ask him again if he still wants it');continue;}
+          // his thumb on YES is the last word (stop, STOP and a changed job still count). After a spoken yes, what he says before the press is
+          // understood first: "no, don't" holds it, "thank you" or J.A.R.V.I.S.'s own "on it" coming back does not.
+          let hold=job.ver!==ver1;
+          if(!hold&&v!=='yes-button'){
+            for(const w0=Date.now();live(my)&&talking&&Date.now()-w0<8000;)await new Promise(res=>setTimeout(res,50));
+            if(!live(my))return;
+            const since=job.said.slice(said1);hold=!!talking;
+            for(const t of since){if(hold)break;const j=await judge({question:r.ask,heard:t}).catch(()=>null);if(!live(my))return;if(j&&j.verdict==='NO')return finishQuiet(my,'He said yes and then no, so it was not pressed. What was typed is still there.');hold=!j||j.verdict==='CHANGE';}
+            hold=hold||job.ver!==ver1;
+          }
+          if(hold){
+            if(job.ver===ver1&&++missed>=2)return finish(my,`${S}You couldn't be sure of his yes, so it was NOT pressed. Tell him to press it himself: ${r.ask}${gone()}`);
+            job.did.push('he spoke again right after his yes, so it was NOT pressed: read what he said since, and ask him again if he still wants it');continue;
+          }
           yes=true;asked=`"${r.ask}"`;acts=[a];
         }
         const mark=job.did.length;
@@ -265,7 +276,7 @@ export function createHands({phone,think,judge,tell,note,noisy=async()=>false,on
     event(type){
       if(type==='stop')this.stop('button');
       else if(type==='touch')this.stop('touch');
-      else if(type==='yes')settle('yes');
+      else if(type==='yes')settle('yes-button');
       else if(type==='no')settle('no-button');
       else if((type==='gone'||type==='off')&&run){const my=run;finish(my,`${S}Screen control ${type==='off'?'was switched off':'let go'} in the middle of it. Tell him it is not finished.`);}
     },

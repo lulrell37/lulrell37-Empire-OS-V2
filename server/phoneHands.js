@@ -64,11 +64,11 @@ function needsYes(a, screen, { asked = '', typedIn = null } = {}) {
   const el = target(a, screen), app = one(screen.app, 60) || 'this app';
   if (a.type === 'tap' || a.type === 'hold' || a.type === 'tap_at') {
     if (!el && a.type !== 'tap_at') return a.commit ? 'real' : '';
-    const ID = el && (!el.label || /^beside: /.test(el.label)) ? one(el.id, 60).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : ''; // a picture button with no words: what its maker called it
-    if (/(?:^|[^a-z])(?:send|submit|post|publish|pay|buy|checkout|order|delete|trash|call|dial|confirm)(?![a-z])/.test(ID) && !/search|cancel/.test(ID)) return 'real';
     const hs = [...heads(el && el.label), ...heads(a.on)]; // what the list says is there, and what he says he is pressing
     if (!el) return hs.some((h) => REAL.test(h)) || a.commit ? 'real' : '';
     if (el.role === 'field' || el.role === 'password field') return '';
+    const ID = el && (!el.label || /^beside: /.test(el.label)) ? one(el.id, 60).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : ''; // a picture button with no words: what its maker called it
+    if (/(?:^|[^a-z])(?:send|submit|post|publish|pay|buy|checkout|order|delete|trash|call|dial|confirm)(?![a-z])/.test(ID) && !/search/.test(ID) && (!/cancel/.test(ID) || /order|booking|subscription/.test(ID))) return 'real';
     if (hs.some((h) => COOKIES.test(h)) && (screen.items || []).some((i) => /\bcookies?\b/i.test(i.label))) return a.commit ? 'real' : ''; // a web page's cookie box
     if (hs.some((h) => REAL.test(h))) return 'real';
     if (hs.some((h) => /^share$/i.test(h)) && (/instagram|facebook|threads|snapchat/.test(screen.pkg || '') || written(screen).length)) return 'real';
@@ -99,7 +99,7 @@ function question(a, screen, why) {
   if (why === 'link') return `Open ${new URL(a.url).hostname}?`;
   let q = one(a.commit, 300);
   const out = written(screen);
-  if (q.length < 8 || /^(?:true|yes)$/i.test(q)) q = why === 'enter' ? `Press Enter in ${app}?` : `Press "${one((el && el.label) || a.on, 60) || 'that'}" in ${app}?`;
+  if (q.length < 8 || /^(?:true|yes)$/i.test(q)) q = why === 'enter' ? `Press Enter in ${app}?` : /^send\b/i.test((el && el.label) || a.on || '') ? 'Send this?' : `Press "${one((el && el.label) || a.on, 60) || 'that'}" in ${app}?`;
   if (!/\?\s*$/.test(q)) q = `${q.replace(/[.\s]+$/, '')}?`;
   const mine = out.filter((v) => !q.toLowerCase().includes(v.toLowerCase().slice(0, 40)));
   return mine.length && /send|post|reply|comment|publish|share|submit|enter/i.test(q) ? `${q} It says: "${mine.join('" / "').slice(0, 300)}"` : q;
