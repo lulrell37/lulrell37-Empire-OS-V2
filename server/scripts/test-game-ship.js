@@ -15,6 +15,8 @@ const jobs = () => ({
   551: { id: '551', kind: 'code', title: 'Keyboard words', status: 'done', branch: 'worker/551-x', pushed: 'pushed `worker/551-x` (1 commit)', task: 'Fix the words', createdAt: 3 },
   582: { id: '582', kind: 'code', title: 'Both halves', status: 'done', branch: 'worker/582-x', pushed: 'pushed `worker/582-x` (3 commits)', task: GAME, createdAt: 4 },
   543: { id: '543', kind: 'code', title: 'Look at a key', status: 'done', branch: 'worker/543-x', pushed: 'no commits', task: 'Check access to empire-city-models', createdAt: 5 },
+  572: { id: '572', kind: 'code', title: 'More weapons, GTA 6 basis', status: 'done', branch: 'worker/572-x', pushed: 'no commits', task: GAME, createdAt: 7 },
+  583: { id: '583', kind: 'code', title: 'Ads round 12', status: 'done', branch: 'worker/583-x', pushed: 'pushed `worker/583-x` (1 commit)', task: 'ads', createdAt: 8 },
   570: { id: '570', kind: 'code', title: 'Photo upload', status: 'running', branch: 'worker/570-x', pushed: '', task: GAME, createdAt: 6 },
 });
 let merged = [], rel = 'ok', asked = 0;
@@ -29,7 +31,7 @@ global.fetch = async (u) => {
 };
 const setup = (only) => {
   const all = jobs(); settings.workers = JSON.stringify(only ? Object.fromEntries(only.map((k) => [k, all[k]])) : all);
-  settings.jarvis_lead = JSON.stringify({ seq: 30, items: [{ n: 9, title: 'Marches: shield', jobs: ['548'], status: 'built', pos: 1 }, { n: 12, title: 'Keyboard words', jobs: ['551'], status: 'built', pos: 2 }, { n: 13, title: 'No job yet', jobs: [], status: 'next', pos: 3 }] });
+  settings.jarvis_lead = JSON.stringify({ seq: 30, items: [{ n: 9, title: 'Marches: shield', jobs: ['548'], status: 'built', pos: 1 }, { n: 12, title: 'Keyboard words', jobs: ['551'], status: 'built', pos: 2 }, { n: 14, title: 'Dropped', jobs: ['551'], status: 'dropped', pos: 4 }, { n: 13, title: 'No job yet', jobs: [], status: 'next', pos: 3 }] });
   merged = []; asked = 0; rel = 'ok';
   W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async () => {}, gh: async (p, o = {}) => {
     if (/\/compare\//.test(p)) return { ahead_by: 1, files: [{ filename: 'scratch/x.md' }] };
@@ -59,6 +61,11 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(); rel = 'down'; o = await ship('548'); ok(/could not be read just now/.test(o) && /NOT LOST/.test(o), 'GitHub not answering: said so, never "nothing waits"', o);
   setup(); rel = 'old'; o = await ship('548'); ok(/No game update is waiting/.test(o), 'an update made for an older game is not offered', o);
   setup(); o = await W.statusText(); ok(/548[\s\S]*game work: saved in the private game project/.test(o) && !/570[^\n]*game work: saved/.test(o), 'the job list says it too', o);
+  setup(['551', '572']); o = await ship('551, 6'); ok(/NOTHING merged/.test(o) && !merged.length && !/GAME/.test(o), 'a bare number is never a piece of a title ("GTA 6"): the push still stops', o);
+  setup(['551', '583']); o = await ship('Ads round 12'); ok(merged.join() === 'worker/583-x', 'a number inside a title is left alone, whatever his list says', o);
+  setup(); o = await ship('14'); ok(!merged.length, 'something he dropped from his list is not shipped by its number', o);
+  setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
+  ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
   console.log(`${n} passed`);
 })().catch((e) => { console.error('FAIL ' + e.message); process.exit(1); });

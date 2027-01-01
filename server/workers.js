@@ -1652,7 +1652,7 @@ async function statusText(owner = '') {
     else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
   }));
-  for (const w of all) if (require('./gameShip').isGame(w) && (w.status === 'done' || w.partial) && !tags[w.id]) tags[w.id] = ' — game work: saved in the private game project; it goes live with the next game publish, not with [WORKER_SHIP]';
+  for (const w of all) if (require('./gameShip').isGame(w) && (w.status === 'done' || w.partial) && !tags[w.id]) tags[w.id] = ' — game work: saved in the private game project, never shipped with [WORKER_SHIP]; whether it is live yet is in its report and the newest game publish, not here';
   const wt = require('./workerTools');
   await Promise.all(all.filter((w) => w.kind === 'code' && w.status === 'running').map(async (w) => {
     try {
@@ -2197,7 +2197,13 @@ async function listToJobs(ref) {
   if (!nums.some((n) => !list[n])) return ref;
   let items = [];
   try { items = (await require('./theLead').read()).items || []; } catch (e) { console.error(`workers failed: his list for the push: ${e.message}`); return ref; }
-  return String(ref).replace(/(^|[,;\s#])(\d+)(?=$|[,;\s])/g, (m, a, n) => { const it = !list[n] && items.find((x) => String(x.n) === n); const id = it && (it.jobs || []).map(String).filter((j) => list[j]).pop(); return id ? a + id : m; });
+  // whole entries only ("Ads round 2" is a title), and nothing he dropped
+  return String(ref).split(/([,;]|\band\b)/i).map((p) => {
+    const n = (/^\s*(?:worker\s+)?#?(\d+)\s*$/i.exec(p) || [])[1];
+    const it = n && !list[n] && items.find((x) => String(x.n) === n && x.status !== 'dropped');
+    const id = it && (it.jobs || []).map(String).filter((k) => list[k]).pop();
+    return id ? ` ${id} ` : p;
+  }).join('');
 }
 async function shipRun(ref, ctx) {
   await load();
@@ -2223,7 +2229,7 @@ function gameNamed(ref, missing, owner = '') {
   const all = /^\s*(all)?\s*$/i.test(String(ref || ''));
   if (all) return resolveShip('all', owner).pick.length ? [] : done.slice(-12).map((w) => ({ w, by: 'all' }));
   const out = [];
-  for (const m of missing) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || x.title.toLowerCase().includes(m))) if (!out.some((o) => o.w === w)) out.push({ w, by: m });
+  for (const m of missing) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || (!/^#?\d+$/.test(m) && x.title.toLowerCase().includes(m)) /* a bare number is a number, never a piece of a title ("GTA 6") */)) if (!out.some((o) => o.w === w)) out.push({ w, by: m });
   return out;
 }
 async function shipPicked(pick, ctx) {
