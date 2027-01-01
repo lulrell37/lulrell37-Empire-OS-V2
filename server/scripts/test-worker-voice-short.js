@@ -87,7 +87,7 @@ const BANNED = /https?:|github|docs\.google|server\/|worker\/|abcdef|\.js\b|REPL
   assert.strictEqual(R({ status: 'failed', result: 'FAILED\nIt crashed: no key.' }), "I couldn't finish Fix thing. It crashed: no key. Nothing from it went live. Tell me if you want me to try again.");
   assert.match(R({ status: 'needs_you', result: 'Which account should I use?' }), /^I need you on Fix thing\. Which account should I use\? I am waiting on you\.$/);
   const partly = R({ status: 'done', partial: true, pushed: 'pushed worker/1-x', result: LONG.replace(/^DONE/, 'PARTLY DONE').replace('- Nothing.', '- Your OK on the trading change.') });
-  assert.match(partly, /^Fix thing is not ready\./); assert.match(partly, /What I need from you: Your OK on the trading change\./); assert.match(partly, /It is not live, and it is not ready to push\.$/);
+  assert.match(partly, /^Fix thing is not ready\./); assert.match(partly, /Only you can give: Your OK on the trading change\./); assert.match(partly, /It is not live, and it is not ready to push\.$/);
   assert.ok(!BANNED.test(partly), partly);
   const cut = R({ status: 'needs_you', partial: true, noVerdict: true, pushed: 'pushed x', result: 'Halfway through the change.' });
   assert.match(cut, /stopped part-way/); assert.match(cut, /cut off before it finished, so it is not live/); assert.ok(!/Say push/.test(cut));

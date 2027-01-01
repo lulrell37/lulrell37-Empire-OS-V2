@@ -23,6 +23,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
 
 (async () => {
   // ── reading a report ──
+  const st0 = (result) => W.codeStatus({ status: 'done', result }).status;
   const LIST = 'PARTLY DONE\n\n**ASKED AND DONE:**\n- The map turns — DONE (clicked it)\n- **The door** — **NOT DONE** (no time)\n* Sound – NOT DONE\n\nWHAT CAN GO WRONG\n- a NOT DONE line in a report — FIXED (test: x)';
   assert.deepStrictEqual(U.notDone(LIST), ['The door (no time)', 'Sound']);
   assert.deepStrictEqual(U.notDone('DONE\nNothing left NOT DONE here.\n- it says NOT DONE when a step fails'), [], 'only its own list counts');
@@ -33,6 +34,7 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
     'The rule says a report ends with "Rounds run: 4; round 4 still found: x".', 'I taught it to read "round 4 still found: a flaw".', 'Rounds run: 4; round 4 still found: the stop size — NEEDS YOUR OK (trading)', '']) assert.deepStrictEqual(U.stillFound(t), [], t);
   // every shape of a NOT DONE line, and the ones that only talk about it
   for (const [l, want] of [['2. b — NOT DONE', 'b'], ['- b: NOT DONE', 'b'], ['- b — ❌ NOT DONE', 'b'], ['| b | NOT DONE | no time |', 'b no time'], ['**Part two**\n- b — NOT DONE', 'b'], ['### Part two\n- b - **NOT DONE**', 'b']]) assert.deepStrictEqual(U.notDone(`DONE\nThe ASKED AND DONE list is below.\n\n## ASKED AND DONE:\n- a — DONE (x)\n${l}\n\n## What I did\n- c — NOT DONE`), [want], l);
+  assert.deepStrictEqual(st0('DONE\nASKED AND DONE:\n- The door — DONE (x)\n- Live — NOT DONE (it waits for your push)'), 'done', 'not live yet is not unfinished');
   for (const l of ['- a job with a "- NOT DONE" line goes back — DONE (test)', '- a job that says NOT DONE goes back — DONE (test)', '- a job with a — NOT DONE line goes back — DONE (test)']) assert.deepStrictEqual(U.notDone(`ASKED AND DONE:\n${l}`), [], l);
   assert.deepStrictEqual(U.needsOk('NEEDS YOUR OK:\n- the stop rule\n- the key\n\nProof:\n- x'), ['the stop rule', 'the key']); assert.deepStrictEqual(U.needsOk('**NEEDS YOUR OK**\n- None'), []);
   assert.deepStrictEqual(U.needsOk('- the stop rule — NEEDS YOUR OK (trading logic)\nit never NEEDS YOUR OK here'), ['the stop rule (trading logic)']);
@@ -56,8 +58,9 @@ const quiet = async (f) => { const e = console.error; console.error = () => {}; 
   // what he must give, and what is broken, are never filtered away; "your push" alone is not a thing to give
   for (const t of ['Changing the stop size needs your yes.', 'It needs your yes before the stop-loss changes.', 'Your OK to change the stop rule']) assert.ok(U.block({ openFix: [], openHim: [t] }).includes(`What only you can give:\n- ${t}`), t);
   for (const t of ['Login fails until you say yes on your phone.', 'Everything is all set except the login, which fails.', 'The push notification is late.']) assert.ok(U.block({ openFix: [t], openHim: [] }).includes(`still broken:\n- ${t}`), t);
-  assert.deepStrictEqual(U.lists({ openFix: ['x'], openHim: ['Your push.', 'Say "push" and it ships', 'Needs your yes'] }).him, []);
+  assert.deepStrictEqual(U.lists({ openFix: ['x'], openHim: ['Your push.', 'Ship it (waiting on your tap)', 'Say "push" and it ships', 'Needs your yes'] }).him, []);
 
+  assert.deepStrictEqual(U.lists({ openFix: ['The old page shows (it clears up when you say push)'], openHim: [] }).fix, ['The old page shows']);
   // ── what a run really is ──
   const st = (result, status = 'done') => { const o = W.codeStatus({ status, result }); return [o.status, !!o.partial, !!o.noVerdict]; };
   assert.deepStrictEqual(st('PARTLY DONE\nx'), ['unfinished', true, false]);

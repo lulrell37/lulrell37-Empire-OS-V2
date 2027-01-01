@@ -17,7 +17,8 @@ function notDone(text) {
     if ((h[1] && level <= on) || (!/^\s*[-*•|\d]\s/.test(raw) && /^[A-Z][A-Z' ]{6,}:?$/.test(h[2]))) { on = 0; continue; }
     const line = raw.replace(/"[^"]*"|“[^”]*”/g, (q) => q.replace(/NOT DONE/g, 'not done')); // a line that only talks about the words
     const m = /^\s*(?:[-*•]|\d+[.)]|\|)\s*(.*?)\s*(?:[—–:|]|\s-|-\s)\s*[^\w\s]*\s*NOT DONE\b[*_]*\s*(.*)$/.exec(line);
-    if (m && !/[—–:|-]\s*[*_]*DONE\b/.test(m[2])) out.push(`${clean(m[1])} ${clean(m[2]).replace(/^[|\s]+|[|\s]+$/g, '')}`.trim() || 'one of the things asked for');
+    // Not live yet is not unfinished: builds wait for his push.
+    if (m && !/[—–:|-]\s*[*_]*DONE\b/.test(m[2]) && !/\b(?:your|his) push\b|\bsays? ["“'‘]?push\b|\buntil (?:you|he) push/i.test(m[2])) out.push(`${clean(m[1])} ${clean(m[2]).replace(/^[|\s]+|[|\s]+$/g, '')}`.trim() || 'one of the things asked for');
   }
   return out.slice(0, 10);
 }
@@ -75,8 +76,8 @@ function noPushTalk(text) {
 
 // What he reads on top of an unfinished job: what is still broken, and what only he can give. From the check when it ran, else the job's own lines.
 // The things themselves are shown as they are, whatever words they use; only "your push" on its own is not a thing to give.
-const ASKS_PUSH = /^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
-const shown = (l) => [...new Set(l.map((x) => String(x || '').trim()).filter((x) => x && !ASKS_PUSH.test(x)))];
+const ASKS_PUSH = /^\W*(?:ship|push|merge|deploy) (?:it|this|live|to main|the (?:branch|fix|work))\b|^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
+const shown = (l) => [...new Set(l.map((x) => String(x || '').replace(/\s*\([^()]*\b(?:says? ["“'‘]?push|(?:your|his) (?:push|tap))\b[^()]*\)/gi, '').trim()).filter((x) => x && !ASKS_PUSH.test(x)))];
 function lists(w) {
   const looked = (w.openFix && w.openFix.length) || (w.openHim && w.openHim.length), own = looked ? [] : open(w.result);
   const fix = looked ? w.openFix || [] : own.filter((x) => !HIS.test(x));
