@@ -200,17 +200,17 @@ const JOB = `
 THIS IS A JOB THAT SAYS IT IS FINISHED, not a hand-off message. Its report is only a claim. The changed code, pictures, files and pages under WHAT YOU OPENED are the truth.
 Look for what is wrong before what is right: take his words one ask at a time and point at the place where each one is really done. Then read the changed code for a real bug (name the file and say what goes wrong for him). A test counts only when its output is in the report or you opened it. Work that says it checked itself is not checked.
 NONE is not an answer here: give it a letter. Something you could not open is not a fault by itself: judge the rest, and if nothing else proves that part, the fix is the proof the job can give by itself (paste the test output, upload a picture). Never ask it for a push, a release or anything only Mr. Burrus can do.
-Your "fix" and "why" lines are posted on a page other people can read: never his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where).`;
+Your "fix" and "why" lines are posted on a page other people can read: never his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where), and never quote code of the private game project: say the place and what is wrong in words.`;
 const ownAsk = (w) => String(w.task || '').split(/\n+(?=WHAT CAN GO WRONG \(Mr\. Burrus|\[ANY SITE THAT WON'T LOAD|\[?HIS EXACT ASK COMES FIRST)/)[0];
 // null = nothing to grade (switched off, not finished work). { down } = it should have had a grade and didn't get one: never the same as good.
 // Else { grade, grades, why, fix, line } and, when it goes back, { redo }: the next run of the SAME job (same branch, same issue).
 async function gradeJob(w, { mayRedo = true } = {}) {
   const open = !!w && w.status === 'unfinished'; // it says itself it isn't finished: never an A+, and what only he can give is not its fault
   if (!w || NO_GRADE.has(w.purpose) || !(w.status === 'done' || open) || !await isOn()) return null;
-  const who = w.owner === 'ara' ? 'ara' : 'jarvis', up = (w.uploads && w.uploads.files) || [];
+  const who = w.owner === 'ara' ? 'ara' : 'jarvis', up = require('./leadCheck').seenFiles(w);
   const seen = await Promise.resolve().then(() => D().evidence(w)).catch((e) => ({ blocked: `it could not be opened: ${e.message}` }));
   if (seen.blocked) { console.error(`ara grade failed: opening #${w.id}: ${seen.blocked}`); return open ? null : { down: seen.blocked }; }
-  let v = await grade({ who, asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${up.slice(0, 4).map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`,
+  let v = await grade({ who, asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${up.map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`,
     media: up.map((f) => ({ name: 'file', arg: f.name })), seen, more: open ? '' : JOB });
   if (!open) v = require('./leadCheck').unread(v, seen);
   if (open && (!v || v.grade === 'NONE')) return null;

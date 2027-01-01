@@ -1042,7 +1042,9 @@ async function sendBack(w, g, kind, was) {
   const open = was === 'unfinished';
   if (await onItsBranch(w)) return waitForBranch(w, kind);
   await againWhy(w, g);
-  await queueRerun(w, { kind, at: openAt(w, open), reason: g.redo }, { from: was });
+  // Sent back for the very same thing again and again: spaced out like a failing job (5, 10, then 15 minutes), so it never spins.
+  w.sameRuns = g.redo === w.rerunReason ? (w.sameRuns || 0) + 1 : 0;
+  await queueRerun(w, { kind, at: Math.max(openAt(w, open), Date.now() + require('./workerRerun').gapMs(w.sameRuns + 1)), reason: g.redo }, { from: was });
   pump();
   return true;
 }

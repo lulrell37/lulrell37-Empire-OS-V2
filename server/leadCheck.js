@@ -19,14 +19,20 @@ const MAX_REDO = () => { const v = process.env.JARVIS_CHECK_REDOS, n = Number(v)
 const DIFF_CHARS = 60000, FILE_CHARS = 9000;
 const GAME = 'lulrell37/empire-city-models';
 // A game job's code is in that private project. Known by its task or by what its report says it put up (an update's number, 14 digits).
-const isGame = (w) => /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(`${ownAsk(w)}\n${w.result || ''}`) || /\b20\d{12}\b/.test(String(w.result || ''));
+const UPDATE = /\b20\d{12}\b/, handed = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name));
+const isGame = (w) => { const t = `${w.title || ''}\n${w.said || ''}\n${ownAsk(w)}\n${w.result || ''}`;
+  return handed(w).length > 0 || UPDATE.test(String(w.result || '')) || /\bgame-code\.sh\b|\bjarvis-game\.mjs\b|\boffice-look3\b|empire-city-models/.test(t)
+    || (!/pushed/.test(w.pushed || '') && /\bempire city\b|\bthe (?:live )?game\b/i.test(t)); }; // nothing changed here and it talks about the game
+// The files the graders open: the newest ones, and never a code-changes file (that is read on its own, and an older one shows older code).
+const seenFiles = (w) => ((w.uploads && w.uploads.files) || []).filter((x) => !HAND.test(x.name)).slice(-4);
 // When this server isn't let into it, the job hands its code changes over itself, in his private Drive (JOB_FILES_HOW, workers.js). Nobody gives an
-// A+ to code nobody read (owner, 2027-01-01), and the job can always hand it over, so this never leaves one stuck.
+// A+ to code nobody read (owner, 2027-01-01).
 const HAND = /^code-changes\b/i, HAND_FIX = "Hand over this run's code changes so they can be read: save the whole diff as /tmp/code-changes.txt (never inside a project folder) and upload it with node scripts/job-upload.js /tmp/code-changes.txt. If no game code was changed, the file holds one line saying so";
 let deps = null;
 const D = () => deps || {
   gh: (p) => require('./buildAgent').gh(p), repo: () => require('./buildAgent').REPO,
   text: async (link) => { const g = require('./google'), id = require('./gradeEyes').ids(link)[0]; return g.driveRawText(await g.driveFile(id)); },
+  drive: () => require('./google').googleStatus(),
   look: (x) => require('./gradeEyes').open(x), sites: (w) => require('./sitePreview').linksFor(w), page: (u) => require('./openSite').open(`${u} | show`, 'jarvis'),
   see: (buf, ask, what) => require('./vision').lookAtImages([{ data: buf, mime: 'image/png' }], `This is ${what}, just changed for this order: ${String(ask).slice(0, 1200)}\nSay what is really on it, copy the text you can read, and list real faults only (wrong or missing against the order, broken layout, unreadable text, missing pictures). None = NO FAULTS. Never a grade.`),
   rules: () => require('./ownerProfile').profileBlock('jarvis'),
@@ -39,7 +45,7 @@ const SYSTEM = `You are J.A.R.V.I.S., the lead engineer. One of your jobs says i
 Check, in this order: (1) his own words, one ask at a time: is each one really there in what you opened? (2) is it right: read the changed code as a careful reviewer; name a real bug only when you can point to the file and the line and say what goes wrong. (3) is it proven: a test counts only if its output is in the report, a picture only if you were shown it. (4) did it change something he did not ask for? Changing things he didn't ask for is a fault. (5) his standing rules, when one is about this kind of work.
 GRADE: A+ = every ask is there, right, nothing extra changed, and it is proven as far as this kind of work can be. A = all there and right, with one small thing that is really worth fixing. B, C, D, F = parts thin, missing, wrong or not done. Be strict and fair: never mark down for your own taste, for something nobody asked for, for not being live yet (builds wait for his push), for a part of this view that was cut, or for something you could not open (list it in not_seen instead).
 SEEN WORKING is a separate thing from the grade. "Built" means the code is there; "works" means somebody saw it work: a test's output that covers it, a picture of it, the page opened. List what nobody has seen work.
-Your "fix" lines go on a page other people can read: never put his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where).
+Your "fix" lines go on a page other people can read: never put his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where), and never quote code of the private game project: say the place and what is wrong in words.
 Answer with JSON only: {"judged":["3 to 8 short notes, each naming the ask or file and what you saw"],"grade":"A+|A|B|C|D|F","why":"one short plain sentence a 10-year-old would understand, no file names","fix":["each thing that must change to be an A+, one short exact order each"],"not_seen":["each thing that is built but nobody has seen working, in plain words, at most 3"]}. fix is empty only for A+.`;
 
 // Added for a job that says itself it isn't finished.
@@ -86,38 +92,52 @@ async function look(w) {
     if (w.branch && isGame(w)) from.push([at(GAME, encodeURIComponent('game/live')), ' (the private game project)', "the game's code (it is in the private game project; not a fault of the work)"]);
     if (!from.length) out.push('CODE: the job pushed no commits, so nothing in the code changed.');
     let left = DIFF_CHARS;
-    for (const [url0, where, what] of from) try {
-      // Already in main (he had it pushed before its grade was in): compared with main it shows nothing, so it is compared with where it started.
-      const was = !where && (w.shipped || w.shippedEarlier) && w.baseSha, c = await D().gh(was ? at(`${owner}/${repo}`, w.baseSha) : url0), files = (c && c.files) || [], shown = [], names = [];
-      if (was) out.push('(A version of this job is already in main, so its code is compared with where it started. It may also show other work that was merged since; that is not this job\'s.)');
-      if (!where && !was && !w.shipped && !w.shippedEarlier && c && c.merge_base_commit) w.baseSha = c.merge_base_commit.sha;
-      if (!where && w.shipped && !files.length) { unopened.push('the changed code (it is already merged, which is not a fault of the work)'); continue; }
+    const show = (c, where) => {
+      const files = (c && c.files) || [], shown = [], names = [];
       for (const f of files) {
         const p = f.patch ? cut(f.patch, FILE_CHARS) : '';
         if (p && p.length <= left) { left -= p.length; shown.push(`--- ${f.filename} (${f.status}, +${f.additions} -${f.deletions})\n${p}`); } else names.push(`${f.filename} (+${f.additions} -${f.deletions})`);
       }
       out.push(`CODE, ${files.length} changed file${files.length === 1 ? '' : 's'} compared with what is live${where}:\n${shown.join('\n\n')}${names.length ? `\n\nAlso changed, not shown here: ${names.join('; ')}` : ''}`);
-    } catch (e) {
-      if (where && /\b40[134]\b|not found|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message)) {
-        // The project opens but this job has no branch there: it changed none of the game's code. Only a closed door makes the code unread.
-        const inside = await D().gh(`/repos/${GAME}`).then((r) => !!(r && r.full_name), (e3) => { if (!/\b40[134]\b|not found|forbidden|not accessible/i.test(e3.message) || /rate limit/i.test(e3.message)) blocked = `its code could not be opened: ${e3.message}`; return false; });
-        if (blocked) { miss(what, e); continue; }
-        if (inside) { out.push(`CODE${where}: this job has no branch there, so it changed none of the game's code.`); continue; }
-        // Handed over in THIS run: an older one shows older code.
-        const f = ((w.uploads && w.uploads.files) || []).filter((x) => HAND.test(x.name) && x.run === `${w.leg || 1}:${w.rerunCount || 0}`).pop();
-        if (!f) { noCode = true; miss(what, e); continue; }
-        try { out.push(`CODE${where}, handed over by the job itself as ${f.name}:\n${cut(await D().text(f.link), DIFF_CHARS)}`); } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; }
-        continue;
+    };
+    for (const [url0, game, what] of from) {
+      if (game) { await gameCode(url0, what, show); continue; }
+      try {
+        // Already in main (he had it pushed before its grade was in): compared with main it shows nothing, so it is compared with where it started.
+        const was = (w.shipped || w.shippedEarlier) && w.baseSha, c = await D().gh(was ? at(`${owner}/${repo}`, w.baseSha) : url0), n = ((c && c.files) || []).length;
+        if (was) out.push('(A version of this job is already in main, so its code is compared with where it started. It may also show other work that was merged since; that is not this job\'s.)');
+        if (!was && !w.shipped && !w.shippedEarlier && c && c.merge_base_commit) w.baseSha = c.merge_base_commit.sha;
+        if (w.shipped && !n) { unopened.push('the changed code (it is already merged, which is not a fault of the work)'); continue; }
+        show(c, '');
+      } catch (e) {
+        miss(what, e);
+        if (/\b404\b|not found/i.test(e.message)) out.push('CODE: GitHub has no such branch, so the work it says it pushed is not there.');
+        // GitHub not answering is not the work's fault, and nobody grades code they never saw: it is tried again.
+        else blocked = `its code could not be opened: ${e.message}`;
       }
-      miss(what, e);
-      const gone = /\b404\b|not found/i.test(e.message);
-      if (!where && gone) out.push('CODE: GitHub has no such branch, so the work it says it pushed is not there.');
-      // GitHub not answering is not the work's fault, and nobody grades code they never saw: it is tried again.
-      else blocked = `its code could not be opened: ${e.message}`;
     }
   };
+  // The game's code: this job's branch in the private project; nothing to see there (closed to this server, no branch, nothing new on it) = what
+  // the job handed over itself in THIS run (an older one shows older code). Neither = unread, unless the project opens, the job has nothing on a
+  // branch and never says it put an update up: then it changed none of the game's code.
+  const shut = (e) => /\b40[134]\b|not found|forbidden|not accessible/i.test(e.message) && !/rate limit/i.test(e.message);
+  const gameCode = async (url, what, show) => {
+    const where = ' (the private game project)'; let inside = true, err = new Error('nothing of this job is on its branch there');
+    try { const c = await D().gh(url); if (((c && c.files) || []).length) return show(c, where); }
+    catch (e) {
+      err = e; if (!shut(e)) { miss(what, e); blocked = `its code could not be opened: ${e.message}`; return; }
+      try { inside = !!(await D().gh(`/repos/${GAME}`) || {}).full_name; } catch (e3) { inside = false; if (!shut(e3)) { miss(what, e3); blocked = `its code could not be opened: ${e3.message}`; return; } }
+    }
+    const f = handed(w).filter((x) => x.run === `${w.leg || 1}:${w.rerunCount || 0}`).pop();
+    if (f) { try { out.push(`CODE${where}, handed over by the job itself as ${f.name}:\n${cut(await D().text(f.link), DIFF_CHARS)}`); } catch (e2) { miss(what, e2); blocked = `its code changes could not be opened: ${e2.message}`; } return; }
+    if (inside && !UPDATE.test(String(w.result || ''))) { out.push(`CODE${where}: this job has nothing new on a branch there, so it changed none of the game's code.`); return; }
+    miss(what, err); noCode = true;
+    // It hands its code over through his Drive. While that is down it can't, so it waits instead of running again for nothing.
+    const drive = await Promise.resolve().then(() => D().drive()).catch((e) => ({ ok: false, error: e.message }));
+    if (!drive.ok) blocked = `its code can't be handed over while Google Drive is not working: ${drive.error || 'no reason given'}`;
+  };
   const files = async () => {
-    const up = ((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `${f.name}: ${f.link}`).join('\n');
+    const up = seenFiles(w).map((f) => `${f.name}: ${f.link}`).join('\n');
     try { const r = await D().look({ work: [w.result, up, w.noteLink].filter(Boolean).join('\n'), ask, media: [] }); if (r.text) out.push(r.text); unopened.push(...r.unopened); } catch (e) { miss('its files', e); }
   };
   const pages = async () => {
@@ -170,4 +190,4 @@ async function check(w, { mayRedo = true } = {}) {
     note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : open ? 'NOT ready: not finished' : `still ${v.grade}: ${v.fix[0]}`,
     line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : open ? ' It is NOT finished.' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }
-module.exports = { check, base, unread, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { check, base, unread, seenFiles, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };
