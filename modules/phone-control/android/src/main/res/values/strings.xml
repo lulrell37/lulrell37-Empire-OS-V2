@@ -1,0 +1,5 @@
+<resources>
+  <string name="jarvis_hands_label">J.A.R.V.I.S. screen control</string>
+  <string name="jarvis_hands_summary">Lets J.A.R.V.I.S. use your screen on a live call</string>
+  <string name="jarvis_hands_description">On a live call, when you ask him to, J.A.R.V.I.S. can read what is on your screen, tap, type, scroll and open apps for you. He only looks while he is doing something you asked for. What is on the screen then goes to your own server and the Grok model behind it, and is not kept. He asks before anything is sent, posted, bought or deleted. Stop him any time with the STOP button, by touching the screen, or by saying stop.</string>
+</resources>

@@ -50,6 +50,7 @@ import OfficeScene from './command/OfficeScene';
 import Canvas from './command/Canvas';
 import ActivityPane from './command/ActivityPane';
 import LiveCamera from './command/LiveCamera';
+import ScreenControl,{openHands}from './command/ScreenControl';
 import{convokeCouncil}from '../services/council';
 import{fetchCouncilLive,COUNCIL_PHASE_LABEL}from '../services/councilLive';
 import{runInboundScan,importInboundForm}from '../services/inbound';
@@ -138,6 +139,7 @@ export default function CommandScreen({navigation,route,embed}){
   const[araLiveState,setAraLiveState]=useState('stopped'); // 'connecting'|'listening'|'speaking'|'stopped'
   const liveForRef=useRef('ara'); // the persona on the live line
   const[liveCam,setLiveCam]=useState(false); // J.A.R.V.I.S.'s live call: the camera he shows him things with; off at the start of every call
+  const[liveHands,setLiveHands]=useState(null); // his hands on the phone, for that call only; null where the phone hasn't got them
   const[composerH,setComposerH]=useState(0);
   const jarvisLive=araLiveOn&&liveForRef.current==='jarvis'&&activePersona==='jarvis'&&mode==='direct';
   const jarvisUp=jarvisLive&&araLiveState!=='connecting'&&araLiveState!=='stopped';
@@ -1233,8 +1235,11 @@ export default function CommandScreen({navigation,route,embed}){
     liveForRef.current=pid;setAraLiveOn(true);setAraLiveState('connecting');
     let up=false; // the call really opened
     let liveUserText=''; // his last finished line, paired with her reply into memory
+    let hands=null;
     try{
-      await startAraLive({persona:pid,...(pid==='jarvis'?{camera:true,history:recentLines(messages)}:{}),
+      if(pid==='jarvis')hands=await openHands({onHangup:()=>{setAraLiveOn(false);setAraLiveState('stopped');araLiveMsgIdRef.current=null;araLiveUserMsgIdRef.current=null;stopAraLive();}}).catch(()=>null);
+      setLiveHands(hands);
+      await startAraLive({persona:pid,...(pid==='jarvis'?{camera:true,hands,history:recentLines(messages)}:{}),
         onState:(st)=>{
           setAraLiveState(st);
           // His line dropped by itself (no signal, the far end closed it): say so and let go of the mic, instead of looking live.
@@ -1286,7 +1291,9 @@ export default function CommandScreen({navigation,route,embed}){
         },
       });
       up=true;
+      if(hands?.isOn())hands.keep().catch(()=>{});
     }catch(e){
+      hands?.end();
       setAraLiveOn(false);setAraLiveState('stopped');
       if(e.message==='cancelled')return;
       if(orLoop)startLoop();else notify(pname+' LIVE failed to start: '+e.message,{severity:'error'});
@@ -3028,9 +3035,10 @@ export default function CommandScreen({navigation,route,embed}){
       {/* on his call: the camera button sits where its window opens, in reach of his thumb (the row below runs off the screen) */}
       {jarvisUp&&!liveCam&&composerVisible&&(
         <TouchableOpacity style={[s.showCam,{bottom:composerH+10}]} onPress={toggleLiveCam} hitSlop={{top:8,bottom:8,left:8,right:8}}>
-          <Text style={s.showCamT}>◉ SHOW CAMERA</Text>
+          <Text style={s.showCamT}>◉ SHOW REAR CAMERA</Text>
         </TouchableOpacity>
       )}
+      {jarvisUp&&liveHands&&composerVisible&&<ScreenControl hands={liveHands} bottom={composerH} color={cp.color}/>}
       {jarvisUp&&liveCam&&<LiveCamera color={cp.color} bottom={composerVisible?composerH:0} onClose={()=>setLiveCam(false)}/>}
 
       <Modal visible={showCustomPicker} transparent animationType="slide">

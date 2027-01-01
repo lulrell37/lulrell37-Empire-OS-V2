@@ -18,10 +18,10 @@ const BLIND_AFTER=3;      // looks failing in a row before he (and J.A.R.V.I.S.)
 const OLD_MS=8000;        // or this long with no good look at all: what he saw last must not pass for "right now"
 const LOOK_MS=8000;         // he is waiting: after this he says he couldn't get a clear look
 
-export const EYES_ON="[CAMERA] His phone's camera is just coming on. What you see follows in a moment; until then, don't guess.";
+export const EYES_ON=(which='rear')=>`[CAMERA] His phone's ${which} camera is just coming on. What you see follows in a moment; until then, don't guess.`;
 export const EYES_OFF="[CAMERA] His phone's camera is off now. You see nothing. What you saw before is a memory, not what is there now.";
 export const EYES_BLIND=why=>`[CAMERA] His camera is on but you can't see through it right now (${why}). Say so plainly if he shows you something; never guess.`;
-const SCENE=t=>`[CAMERA] What you see right now, live through his phone's camera: ${t}`;
+const SCENE=(t,which)=>`[CAMERA] What you see right now, live through his phone's ${which} camera: ${t}`;
 export const CAMERA_OFF_ANSWER="His camera is off, so you see nothing. Tell him so in a few words and ask him to turn the camera on.";
 
 const within=(p,ms,why)=>{let t;return Promise.race([p,new Promise((_,no)=>{t=setTimeout(()=>no(new Error(why)),ms);})]).finally(()=>clearTimeout(t));};
@@ -36,7 +36,7 @@ export function plainWhy(e){
 }
 
 export function createEyes({shoot,see,show,onState=()=>{}}){
-  let run=0,timer=null,looking=false,again=false,anew=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind='',oldTimer=null,why='';
+  let run=0,timer=null,looking=false,again=false,anew=false,last=0,talkAt=0,fails=0,need=true,view=0,state='',blind='',oldTimer=null,why='',which='rear';
   const say=(st,why='')=>{const k=st+why;if(k!==state){state=k;onState(st,why);}};
   const next=ms=>{clearTimeout(timer);const my=run;timer=setTimeout(()=>tick(my),Math.max(0,ms));};
   const goBlind=w=>{need=true;if(blind!==w){blind=w;show(EYES_BLIND(w));}say('blind',w);}; // told again only when the reason changes
@@ -52,7 +52,7 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
         if(my!==run)return;
         fails=0;why='';good();
         if(v!==view)return; // he turned to the other camera while this one was out
-        if(r&&r.scene){need=false;blind='';show(SCENE(r.scene));}
+        if(r&&r.scene){need=false;blind='';show(SCENE(r.scene,which));}
         if(!need)say('seeing');
       }else{clearTimeout(oldTimer);goBlind('he has gone to another app, so the camera is asleep');}
     }catch(e){
@@ -68,12 +68,12 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
     }
   }
   return{
-    start(){if(run)return;run=Date.now()+Math.random();fails=0;need=true;talkAt=Date.now();state='';blind='';why='';say('starting');show(EYES_ON);good();next(0);},
+    start(w='rear'){if(run)return;which=w;run=Date.now()+Math.random();fails=0;need=true;talkAt=Date.now();state='';blind='';why='';say('starting');show(EYES_ON(which));good();next(0);},
     stop(){if(!run)return;run=0;clearTimeout(timer);clearTimeout(oldTimer);show(EYES_OFF);},
     // he started talking: a real look at what he is talking about, even if the view seems not to have changed (a label can)
     heard(){talkAt=Date.now();if(!run||fails)return;anew=true;if(looking)again=true;else next(KICK_MS-(Date.now()-last));},
     // the other camera: what was in view isn't any more
-    flipped(){if(!run)return;view++;need=true;blind='';say('starting');show(EYES_ON);if(looking)again=true;else next(0);},
+    flipped(w=which==='rear'?'front':'rear'){if(!run)return;which=w;view++;need=true;blind='';say('starting');show(EYES_ON(which));if(looking)again=true;else next(0);},
     async look(question){
       const my=run;if(!my)return CAMERA_OFF_ANSWER;
       talkAt=Date.now();

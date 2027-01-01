@@ -267,6 +267,13 @@ r.post('/see', async (req, res) => {
   try { res.json(await require('../liveEyes').see(req.body || {})); }
   catch (e) { res.status(e.code === 400 ? 400 : 503).json({ error: e.message }); }
 });
+// His hands on the phone on that call (server/phoneHands.js): the next thing to do on the screen, or what his answer to "Send it?" means.
+r.post('/hands', async (req, res) => {
+  res.set('cache-control', 'no-store');
+  const H = require('../phoneHands'), b = req.body || {};
+  try { res.json(b.judge ? await H.answer(b.judge) : b.planning ? await H.plan(b) : await H.step(b)); }
+  catch (e) { res.status(e.code === 400 ? 400 : 503).json({ error: e.message }); }
+});
 // What J.A.R.V.I.S. can do on a live call: run_command (/run) runs his Telegram tags, and the app's own prompt only knows the app's.
 r.get('/live-tools', async (req, res) => {
   const persona = String(req.query.persona || '');
