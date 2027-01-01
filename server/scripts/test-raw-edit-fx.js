@@ -1,6 +1,7 @@
 // node server/scripts/test-raw-edit-fx.js — [RAW_EDIT] with a join and handwriting, end to end: the tag
 // goes in, the real editor makes the real video, and only Drive, Whisper, Claude and Telegram are stood in for.
 const assert = require('assert');
+const MORE = Number(process.env.FX_MORE || 1); // FX_MORE=8: eight times the made-up orders, before changing how the notes are read
 const fs = require('fs'), os = require('os'), path = require('path');
 const F = require('./fake-footage');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edit-fx-')), at = (n) => path.join(dir, n);
@@ -100,7 +101,7 @@ for (const [s, off] of [['no sound for the first second', ''], ['no captions unt
 {
   let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (l) => l[Math.floor(rnd() * l.length)];
   const note = ['leave the rest as is', 'leave the rest alone', 'as is', 'no sound', 'mute it', 'with subtitles', 'subtitles at the top', 'captions at the bottom', 'no captions', 'the logo in gold', 'keep the captions', "don't touch anything else", 'above the yellow captions', 'on a black background', 'keep everything else the same'], pen = ['gold', 'at the top', 'big', 'until 9s', 'over 2s'], tie = [', ', ' ', ' and ', ' with ', ', but ', ' | ', '; '];
-  for (let i = 0; i < 20000; i++) {
+  for (let i = 0; i < 2500 * MORE; i++) {
     const join = rnd() < 0.3, n = join ? 2 : 1; let s = `${join ? pick(['join | ', 'join, ', 'join: top from 1, bottom from 2 | ']) : ''}write: "Built" at 1s`; const used = [];
     for (let k = 0; k < 1 + Math.floor(rnd() * 3); k++) { const x = pick((rnd() < 0.7 ? note : pen).filter((y) => !used.includes(y))), t = note.includes(used[k - 1]) ? pick([', ', ' | ', '; ', ', but ', ', and ']) : pick(tie); used.push(x); s += t + x; }
     let q; try { q = fx(s, n); } catch (e) { assert.ok(/^(?:join|write)\b|^"/.test(e.message), `${s} -> ${e.message}`); continue; }
@@ -115,7 +116,7 @@ for (const [s, off] of [['no sound for the first second', ''], ['no captions unt
   const notes = ['title at the top', 'subtitles at the bottom', 'cut the last 3 seconds', 'put my logo at the end', 'cut the first 3 seconds', 'blur the background', 'music starts at 3s', 'zoom in at 4s', 'fade the music out at the end', 'no zooms after 5s', 'song from 5s', 'leave room at the bottom for the captions', 'keep the bottom clear for captions', 'leave the top for the hook', 'keep it clear of the captions at the bottom', 'bottom captions in white', 'auto-captions at the bottom', 'black box behind the captions', 'yellow highlight on the captions', 'white outline on the captions', 'use yellow for the captions', 'small text captions at the bottom', "don't cover the white captions", 'add a red arrow at 4s', 'color grade it gold', 'white border', 'fade to black at the end', 'yellow captions in the lower third', 'black and white captions', 'captions off at the end', 'move the captions to the top', 'big subtitles', 'the logo in the middle'];
   const pen = [[['gold', { c: 'gold' }], ['in white', { c: 'white' }], ['make it gold', { c: 'gold' }]], [['at the top', { y: 'top' }], ['put it at the bottom', { y: 'bottom' }], ['at the top above the captions', { y: 'top' }], ['in the middle', { y: 'middle' }]], [['big', { size: 1.35 }], ['small', { size: 0.7 }]], [['until 9s', { until: 9 }], ['for 4s', { hold: 4 }]], [['over 2s', { over: 2 }]]];
   const H = require('../handwriting'), C = (c) => Object.keys(H.COLORS).find((k) => H.COLORS[k] === c) || null;
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < 2500 * MORE; i++) {
     const told = pen.filter(() => rnd() < 0.45).map(pick), a = pick(notes), b = pick(notes.filter((x) => x !== a)), other = rnd() < 0.5 ? [`${a} and ${b}`] : rnd() < 0.5 ? [a] : [a, b], all = [...told.map((x) => x[0]), ...other];
     for (let k = all.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [all[k], all[j]] = [all[j], all[k]]; }
     const s = `write: "Built" at 1s, ${all.join(', ')}`, q = fx(s, 1), w = q.writes[0], want = Object.assign({ at: 1, y: null, c: null, size: 1, until: null, hold: null, over: null, last: null }, ...told.map((x) => x[1]));
@@ -187,7 +188,7 @@ for (const s of ['gone at 9s', 'gone by 9s', 'until 9s', 'fades out at 9s']) ass
   const gone = [['until 90s', { until: 90 }], ['gone at 90s', { until: 90 }], ['fades out at 90s', { until: 90 }], ['gone by 1:30', { until: 90 }], ['for 4s', { hold: 4 }], ['stays for 4 seconds', { hold: 4 }], ['for about 4 seconds', { hold: 4 }], ['for 3-5s', { hold: 4 }], ['for 3s to 5s', { hold: 4 }], ['for four seconds', { hold: 4 }], ['for three to five seconds', { hold: 4 }], ['for four more seconds', { hold: 4 }], ['gone after 4s', { hold: 4 }], ['disappears in 4s', { hold: 4 }], ['fades out 4s later', { hold: 4 }], ['until the end', {}], ['stays till the end', {}], ['fades out 2s before the end', { gone: 2 }], ['', {}], ['', {}]];
   const look = [['top', { y: 'top' }], ['at the bottom', { y: 'bottom' }], ['in the middle', { y: 'middle' }], ['centered', { y: 'middle' }], ['50% 30%', { x: 0.5, y: 0.3 }], ['', {}]], ink = [['gold', { c: 1 }], ['in white', { c: 1 }], ['#ff8800', { c: 1 }], ['', {}]], big = [['big', { size: 1.35 }], ['small', { size: 0.7 }], ['', {}]], hand = [['with pen', { pen: true }], ['no pen', { pen: false }], ['print', { style: 'print' }], ['in cursive', { style: 'script' }], ['', {}]];
   const beside = ['no captions', 'cut the first 3 seconds', 'trim from 10s to 15s', 'zoom in at 5s', 'speed it up after 6s', 'captions at the bottom', 'start with the laugh at 3s', '', '', ''];
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 2500 * MORE; i++) {
     const got = [from, long, gone, look, ink, big, hand].map(pick), note = pick(beside), want = Object.assign({ at: null, cue: '', over: null, until: null, hold: null, gone: null, x: null, y: null, size: 1, pen: false, style: 'script', c: 0 }, ...got.map((g) => g[1]));
     const said = got.map((g) => g[0]).filter(Boolean); for (let k = said.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [said[k], said[j]] = [said[j], said[k]]; }
     const tie = note && pick([',', ',', ' and', ' then', '.', ' with']);
@@ -207,7 +208,7 @@ for (const s of ['fade in 1s', 'fades in over 1s', 'fading in for 2 seconds', '1
   const how = [() => ['', 'after', []], () => [pick(['one after the other', 'in order', 'back to back', 'in that order']), 'after', []], () => [pair('top', 'bottom'), 'area', [['bottom', 1]]], () => [pair('left', 'right'), 'area', [['right', 1]]], () => [pair('bottom', 'top'), 'area', [['top', 1]]], () => [pick(['side by side', 'split screen']), 'area', [['right', 1]]], () => ['box 10 55 80 40 from 2', 'area', [['box', 1]]]];
   const sound = [['sound from 1', 0], ['sound from take 2', 1], ['audio from the second one', 1], ['only the sound of take 1', 0], ['use the audio from 2', 1], ['mute 1', 1], ['mute the second one', 0], ['no sound', 'none'], ['sound off', 'none'], ['sound from both', 'all'], ['', 'all'], ['', 'all']];
   const beside = ['no captions', 'keep it dark', 'style: tate', 'no music', 'tighten it up', '', '', ''];
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 2500 * MORE; i++) {
     const [w, mode, parts] = pick(how)(), [snd, whose] = pick(sound), cut = mode === 'after' && rnd() < 0.3, fill = rnd() < 0.2, note = pick(beside);
     const said = [w, snd, cut ? pick(['cut', 'tighten', 'cut the dead air']) : '', fill ? pick(['fill', 'fill the frame']) : '', note].filter(Boolean);
     const s = rnd() < 0.5 ? `${pick(['join', 'stitch', 'composite', 'Join them'])}${said.length ? `${pick([': ', ', '])}${said.join(', ')}` : ''}` : ['join', ...said].join(' | '), q = fx(s);
