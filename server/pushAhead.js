@@ -84,6 +84,9 @@ function answer(r, jobs, saved, back) {
   if (!saved.length && r.which === 'general') text.push(`NOTHING SAVED, nothing pushed: an early go-ahead only counts for a job he points at, never for whatever finishes next. Ask him which ones, by name: ${named(more) || 'none is running right now'}.`);
   return text.join(' ');
 }
+// A question, but not "When that one finishes, push it": ownerWords reads any sentence that opens with "when" as a question, so the push tag on those very
+// words was turned away as one. "When will it be pushed" and anything with a question mark still is; "can you push it when it's done?" is a request (his ruling), so the model reads it.
+const asks = (t) => require('./ownerWords').onlyQuestion(t) && !/\b(?:can|could|would|will) you\b|\bplease\b/i.test(t) && (/\?\s*$/.test(t) || !/^\W*(?:(?:ok(?:ay)?|hey|so|and|then|now|jarvis|j\.a\.r\.v\.i\.s\.?|ara|a\.r\.a\.?)[\s,.]+)*when(?!'?s?\s+(?:will|is|are|was|were|do|does|did|can|could|would|should|has|have|had|am)\b|'s\b)/i.test(t));
 const seen = new Map(); // his words -> { at, out }: the push tag in the same turn gets the same answer, no second call
 const remember = (text, out) => { seen.set(norm(text), { at: D().now(), out }); if (seen.size > 60) seen.delete(seen.keys().next().value); return out; };
 
@@ -93,7 +96,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true } =
   if (/^\s*\[The server restarted/.test(String(asked || ''))) return null; // re-sent after a restart: it was read when he said it, and he may have taken it back since
   const text = mine(asked), W = D().W, same = seen.get(norm(text));
   if (same && !force && D().now() - same.at < 90e3) return same.out; // the same turn asking again (the app builds its prompt twice)
-  if (text && require('./ownerWords').onlyQuestion(text) && !/\b(?:can|could|would) you\b|\bplease\b/i.test(text)) return null; // a question starts nothing (his rule, 2026-12-19)
+  if (text && asks(text)) return null; // a question starts nothing (his rule, 2026-12-19)
   if (!text) { const l = long(asked); return l && (await openJobs().catch(() => [])).length ? remember(spoken(asked), l) : null; }
   const at = require('./newestWord').heardAt(text) || D().now(); // when he said it, not when they got to it
   try {
@@ -108,7 +111,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true } =
     const back = [], saved = [];
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && w.ahead && w.ahead.state === 'waiting') { if (save) await W.setAhead(w.id, null); back.push(w); }
-      else if (r.whenDone.includes(w.id)) { if (save) await W.setAhead(w.id, { at, said: text, to: persona }); saved.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await W.setAhead(w.id, { at, said: text, to: persona }); saved.push(w); }
     }
     if (!saved.length && !back.length && !['unclear', 'general'].includes(r.which)) return remember(text, null);
     const out = { only: !r.now, text: answer(r, jobs, saved, back), saved };
