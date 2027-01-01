@@ -117,6 +117,23 @@ t._setDeps({
   await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(t.status().status, 'needs_login'); assert.strictEqual(db.session, null); assert.strictEqual(told.filter((x) => /Sign in again/.test(x)).length, 1);
   await assert.rejects(t.dialogs(), /not signed in/);
   t._reset(); db.session = kept; assert.strictEqual((await t.connect()).status, 'connected'); assert.strictEqual((await t.check()).status, 'needs_login', 'opening Telegram finds it out by itself');
+  // Two taps failing at once: dropped once, he is told once.
+  t._reset(); P.getDialogs = was; db.session = kept; told.length = 0; await t.connect();
+  P.getDialogs = async () => { throw Object.assign(new Error('401: AUTH_KEY_UNREGISTERED'), { errorMessage: 'AUTH_KEY_UNREGISTERED' }); };
+  const both = await Promise.allSettled([t.dialogs(), t.messages('55'), t.dialogs()]);
+  assert(both.filter((x) => x.status === 'rejected').every((x) => /signed you out/.test(x.reason.message))); assert.strictEqual(told.length, 1); assert.strictEqual(db.session, null);
+
+  // Writing to somebody who deleted their Telegram account, or one photo / voice message another Telegram computer refuses, never signs HIM out.
+  t._reset(); P.getDialogs = was; db.session = kept; told.length = 0; await t.connect();
+  const { RPCMessageToError } = require('telegram/errors'), rpc = (errorMessage, errorCode) => RPCMessageToError({ errorMessage, errorCode }, { className: 'messages.SendMessage' }); // the library's real errors
+  const wasSend = P.sendMessage; P.sendMessage = async () => { throw rpc('INPUT_USER_DEACTIVATED', 400); };
+  await assert.rejects(t.send('55', 'hi'), /INPUT_USER_DEACTIVATED/); P.sendMessage = wasSend;
+  P.downloadProfilePhoto = async () => { throw rpc('AUTH_KEY_UNREGISTERED', 401); }; await assert.rejects(t.photo('55'), /AUTH_KEY_UNREGISTERED/); delete P.downloadProfilePhoto;
+  assert.strictEqual(t.status().status, 'connected'); assert.strictEqual(db.session, kept); assert.strictEqual(told.length, 0);
+  assert.strictEqual((await t.send('55', 'still here')).ok, true);
+  // His own account closed by Telegram still counts.
+  P.getDialogs = async () => { throw rpc('USER_DEACTIVATED_BAN', 401); };
+  await assert.rejects(t.dialogs(), /signed you out/); assert.strictEqual(t.status().status, 'needs_login');
   P.getDialogs = was; told.length = 0; db.session = kept;
 
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.

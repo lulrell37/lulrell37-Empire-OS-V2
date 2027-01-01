@@ -199,7 +199,8 @@ async function attach(cl) {
   await refreshMuted(true); // also fills the entity cache, so peer ids resolve after a restart
 }
 
-const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
+// INPUT_USER_DEACTIVATED is somebody else's deleted account (he wrote to them), never his own sign-in.
+const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|(?<!INPUT_)USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
 
 async function ended() {
   await stop(); await dropSession();
@@ -208,20 +209,26 @@ async function ended() {
   d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
 }
 // Telegram can end the sign-in while we are connected. Only its own "this sign-in is dead" answer counts, never a bad network: then the game gets the sign-in page, not the raw error
-// (owner, 2026-12-31: "401: AUTH_KEY_UNREGISTERED (caused by messages.GetDialogs)").
+// (owner, 2026-12-31: "401: AUTH_KEY_UNREGISTERED (caused by messages.GetDialogs)"). Photos and voice messages can come from another of Telegram's computers with its own key, so his sign-in
+// is dropped only when his main line says the same; otherwise only that one tap failed.
+const within = (p, ms) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
+const reallyDead = (cl) => within(cl.getDialogs({ limit: 1 }).then(() => false, dead), 6000);
 const alive = (fn) => async (...a) => {
   const cl = client;
   try { return await fn(...a); } catch (e) {
     if (!dead(e)) throw e;
-    if (cl && cl === client) await ended();
+    if (cl && cl === client) {
+      if (!(await reallyDead(cl))) throw e;
+      if (cl === client) await ended();
+    }
     throw new Error('not signed in to your Telegram yet: Telegram signed you out. Open Telegram again to sign in');
   }
 };
 let checkedAt = 0;
 async function check() {
   if (client && client.connected && Date.now() - checkedAt > 60e3) {
-    checkedAt = Date.now(); let t;
-    await Promise.race([alive(() => need().getDialogs({ limit: 1 }))().catch(() => {}), new Promise((r) => { t = setTimeout(r, 6000); })]); clearTimeout(t);
+    checkedAt = Date.now();
+    await within(alive(() => need().getDialogs({ limit: 1 }))().catch(() => {}), 6000);
   }
   return status();
 }
