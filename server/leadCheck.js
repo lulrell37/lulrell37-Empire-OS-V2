@@ -33,7 +33,7 @@ const SYSTEM = `You are J.A.R.V.I.S., the lead engineer. One of your jobs says i
 Check, in this order: (1) his own words, one ask at a time: is each one really there in what you opened? (2) is it right: read the changed code as a careful reviewer; name a real bug only when you can point to the file and the line and say what goes wrong. (3) is it proven: a test counts only if its output is in the report, a picture only if you were shown it. (4) did it change something he did not ask for? Changing things he didn't ask for is a fault. (5) his standing rules, when one is about this kind of work.
 GRADE: A+ = every ask is there, right, nothing extra changed, and it is proven as far as this kind of work can be. A = all there and right, with one small thing that is really worth fixing. B, C, D, F = parts thin, missing, wrong or not done. Be strict and fair: never mark down for your own taste, for something nobody asked for, for not being live yet (builds wait for his push), for a part of this view that was cut, or for something you could not open (list it in not_seen instead).
 SEEN WORKING is a separate thing from the grade. "Built" means the code is there; "works" means somebody saw it work: a test's output that covers it, a picture of it, the page opened. List what nobody has seen work.
-Your "fix" lines go on a page other people can read: never put his own words, names, amounts, keys or anything private in them.
+Your "fix" lines go on a page other people can read: never put his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where).
 Answer with JSON only: {"judged":["3 to 8 short notes, each naming the ask or file and what you saw"],"grade":"A+|A|B|C|D|F","why":"one short plain sentence a 10-year-old would understand, no file names","fix":["each thing that must change to be an A+, one short exact order each"],"not_seen":["each thing that is built but nobody has seen working, in plain words, at most 3"]}. fix is empty only for A+.`;
 
 // Added for a job that says itself it isn't finished.
@@ -55,8 +55,16 @@ function parse(raw, open = false) {
   return { grade: g[1], why, fix: g[1] === 'A+' ? [] : fix, notSeen: list(j.not_seen, 3) };
 }
 
-// What is really there. { text, unopened }
-async function evidence(w) {
+// What is really there. { text, unopened }. Opened once per run: he checks it and then A.R.A. grades it (araGrade.js) on the same things.
+const opened = new WeakMap(), FRESH_MS = 20 * 60e3;
+function evidence(w) {
+  const key = `${w.leg || 1}:${w.rerunCount || 0}:${String(w.result || '').length}`, hit = opened.get(w);
+  if (hit && hit.key === key && Date.now() - hit.at < FRESH_MS) return hit.seen;
+  const seen = look(w); opened.set(w, { key, at: Date.now(), seen });
+  seen.then((s) => { if (s.unopened.length) opened.delete(w); }, () => opened.delete(w)); // something didn't open: the next look tries again
+  return seen;
+}
+async function look(w) {
   const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
   const miss = (what, e) => { unopened.push(what); console.error(`jarvis check failed: opening ${what} of #${w.id}: ${e.message}`); };
   const code = async () => {
@@ -115,7 +123,7 @@ async function check(w, { mayRedo = true } = {}) {
     }
   } catch (e) {
     console.error(`jarvis check failed: #${w.id} ${w.title}: ${e.message}`);
-    return { grade: '', grades: w.checks || [], redo: '', note: 'not checked', line: "I couldn't check this one myself, so what's above is the job's own report." };
+    return { grade: '', grades: w.checks || [], redo: '', note: 'not checked', down: e.message, line: "I couldn't check this one myself, so what's above is the job's own report." };
   }
   const grades = [...(w.checks || []), v.grade], good = v.grade === 'A+';
   const redo = !good && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();

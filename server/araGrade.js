@@ -5,8 +5,8 @@
 // judged on HIS words first and what she passed on second. Under an A it goes back to the same teammate with what is wrong, up to MAX_REDO
 // times, and only then does she answer him. Two ways work comes back:
 //   run()       a hand-off ([RELAY_TO], a venture step): the redo is a second hand-off, so it is on her board as "Do it over (C): …".
-//   gradeJob()  a build or research job she gave J.A.R.V.I.S.: graded on its report before it reaches him; the redo is the next run of the
-//               SAME job (same branch, same issue). workers.js asks for it.
+//   gradeJob()  every finished job, whoever started it (owner, 2027-01-01): graded on what was really opened before it reaches him; the redo is
+//               the next run of the SAME job (same branch, same issue). workers.js asks for it and reports nothing until it is an A+.
 // Since 2026-12-30 only an A+ passes, done over until it is one (no limit), and the web pages the work cites are opened and compared (pageText.js).
 // What he sees: the board line, her grade and what is wrong posted to the teammate in the Empire group, and the grade on what she brings him.
 // [GRADES] (A.R.A., J.A.R.V.I.S.) lists the last ones. Her own projects (execProjects.js) already rule on every step themselves.
@@ -35,7 +35,7 @@ const D = () => deps || {
   post: (from, text) => require('./groupChat').post(from, text),
   cancel: (id) => require('./personaTools').cancelPending(id),
   changed: (...a) => require('./newestWord').changed(...a),
-  open: (x) => require('./gradeEyes').open(x),
+  open: (x) => require('./gradeEyes').open(x), evidence: (w) => require('./leadCheck').evidence(w),
   rules: (who) => hisRules(who),
   tell: (text) => require('./execProjects').tell(text), // A.R.A.'s chat; kept for later while he is away
 };
@@ -77,15 +77,16 @@ function parse(raw) {
   return { grade, why, fix: grade === TOP ? [] : fix };
 }
 // null = couldn't be graded (never a made-up grade)
-async function grade({ who, asked = '', ask = '', work = '', media = [], eye = null }) {
-  const seen = await Promise.resolve().then(() => D().open({ work, ask: `${asked}\n${ask}`, media })).catch((e) => { console.error(`ara grade failed: opening the work: ${e.message}`); return { text: '', unopened: media.length ? ['the pictures and files'] : [] }; });
+// seen: already opened (a finished job). more: added to what she grades by.
+async function grade({ who, asked = '', ask = '', work = '', media = [], eye = null, seen: had = null, more = '' }) {
+  const seen = had || await Promise.resolve().then(() => D().open({ work, ask: `${asked}\n${ask}`, media })).catch((e) => { console.error(`ara grade failed: opening the work: ${e.message}`); return { text: '', unopened: media.length ? ['the pictures and files'] : [] }; });
   const Q = D().eye && D().eye(), none = (what) => (e) => { console.error(`ara grade failed: ${what}: ${e.message}`); return ''; };
   const bar = Q ? await Promise.resolve(eye || Q.prepare({ ask, asked })).catch((e) => { none('the bar')(e); return {}; }) || {} : {};
-  const [liked, truth] = Q && bar.kind ? await Promise.all([Q.taste(bar.kind, who).catch(none('his taste')), Q.facts([work, seen.text].filter(Boolean).join('\n\n')).catch(none('checking the facts'))]) : ['', ''];
+  const [liked, truth] = Q && bar.kind ? await Promise.all([Q.taste(bar.kind, who).catch(none('his taste')), Q.facts(had ? work : [work, seen.text].filter(Boolean).join('\n\n')).catch(none('checking the facts'))]) : ['', ''];
   const rules = await Promise.resolve().then(() => D().rules(who)).catch((e) => { console.error(`ara grade failed: reading his rules: ${e.message}`); return ''; });
-  const u = `TEAMMATE: ${nameOf(who)}\n\nMR. BURRUS'S OWN WORDS:\n${cut(asked, 3000) || '(not in this message; go by what you passed on)'}\n\nWHAT YOU TOLD ${nameOf(who)} TO DO:\n${cut(ask, 6000)}\n\nWHAT CAME BACK (with what really ran, when it says so):\n${cut(work, 14000) || '(nothing)'}${rules ? `\n\nHIS STANDING RULES (what he counts as good):\n${cut(rules, 30000)}` : ''}${liked ? `\n\nHIS TASTE:\n${liked}` : ''}${bar.standard ? `\n\nTHE BAR (${bar.kind}, looked up from real top work):\n${bar.standard}` : ''}${truth ? `\n\nFACTS LOOKED UP:\n${truth}` : ''}${media.length ? `\n\nPICTURES / FILES GOING WITH IT:\n${media.map((m) => `- ${String(m.name || 'file').toLowerCase().replace(/_/g, ' ')}: ${String(m.arg || m.caption || '').slice(0, 500)}`).join('\n')}` : ''}${seen.text ? `\n\nWHAT YOU OPENED (the real thing):\n${cut(seen.text, 45000)}` : ''}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}\n\nYour grade, JSON only.`;
+  const u = `TEAMMATE: ${nameOf(who)}\n\nMR. BURRUS'S OWN WORDS:\n${cut(asked, 3000) || '(not in this message; go by what you passed on)'}\n\nWHAT YOU TOLD ${nameOf(who)} TO DO:\n${cut(ask, 6000)}\n\nWHAT CAME BACK (with what really ran, when it says so):\n${cut(work, 14000) || '(nothing)'}${rules ? `\n\nHIS STANDING RULES (what he counts as good):\n${cut(rules, 30000)}` : ''}${liked ? `\n\nHIS TASTE:\n${liked}` : ''}${bar.standard ? `\n\nTHE BAR (${bar.kind}, looked up from real top work):\n${bar.standard}` : ''}${truth ? `\n\nFACTS LOOKED UP:\n${truth}` : ''}${media.length ? `\n\nPICTURES / FILES GOING WITH IT:\n${media.map((m) => `- ${String(m.name || 'file').toLowerCase().replace(/_/g, ' ')}: ${String(m.arg || m.caption || '').slice(0, 500)}`).join('\n')}` : ''}${seen.text ? `\n\nWHAT YOU OPENED (the real thing):\n${cut(seen.text, had ? 110000 : 45000)}` : ''}${seen.unopened.length ? `\n\nCOULD NOT OPEN: ${seen.unopened.join('; ')}` : ''}\n\nYour grade, JSON only.`;
   try {
-    const v = parse(await D().ask(SYSTEM, u));
+    const v = parse(await D().ask(SYSTEM + more, u));
     if (!v) throw new Error('the grade came back unreadable');
     if (v.grade === 'NONE' && seen.unopened.length) console.error(`ara grade failed: ${nameOf(who)}: ${v.why}`);
     return { ...v, kind: bar.kind || '', seen: seen.text };
@@ -96,6 +97,7 @@ function record(x) {
   const run = chain.then(async () => {
     const raw = await D().store.getSetting(KEY, '[]'), l = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
     if (!Array.isArray(l)) throw new Error('the saved grades are not a list');
+    const had = x.job ? l.findIndex((y) => y.job === x.job) : -1; if (had >= 0) l.splice(had, 1); // one line per job, its newest grades
     l.push({ at: Date.now(), ...x }); await D().store.setSetting(KEY, JSON.stringify(l.slice(-200)));
   }).catch((e) => console.error(`ara grade failed: saving it: ${e.message}`));
   chain = run; return run;
@@ -188,19 +190,34 @@ async function run({ who, ask, asked = '', sink = null, relay, show = true, tail
   return `${best.work}\n\n${note}${held ? `\n\n${held}` : ''}`;
 }
 
-// ---- J.A.R.V.I.S.'s jobs she gave him: graded on the report. { line } for his message, { redo } = run it again with this reason.
-const ownAsk = (w) => String(w.task || '').split(/\n+(?=WHAT CAN GO WRONG \(Mr\. Burrus|\[?HIS EXACT ASK COMES FIRST)/)[0];
+// ---- Every finished job (owner, 2027-01-01: a job he had ordered from J.A.R.V.I.S. himself reached him as finished with a C on it, and had no
+// grade from her at all). Before this only jobs she handed out were graded. Now every one is, whoever started it, on what was really opened
+// (the changed code, pictures, files, pages: leadCheck.evidence), not on the report. The two inside steps of a push he already ordered
+// (joining branches, testing them together) keep their own pass / fail.
+const NO_GRADE = new Set(['rebase', 'integration']);
+const JOB = `
+
+THIS IS A JOB THAT SAYS IT IS FINISHED, not a hand-off message. Its report is only a claim. The changed code, pictures, files and pages under WHAT YOU OPENED are the truth.
+Look for what is wrong before what is right: take his words one ask at a time and point at the place where each one is really done. Then read the changed code for a real bug (name the file and say what goes wrong for him). A test counts only when its output is in the report or you opened it. Work that says it checked itself is not checked.
+NONE is not an answer here: give it a letter. Something you could not open is not a fault by itself: judge the rest, and if nothing else proves that part, the fix is the proof the job can give by itself (paste the test output, upload a picture). Never ask it for a push, a release or anything only Mr. Burrus can do.
+Your "fix" and "why" lines are posted on a page other people can read: never his own words, names, amounts, keys or anything private in them, and never ask for code to be pasted into the report (say what to change and where).`;
+const ownAsk = (w) => String(w.task || '').split(/\n+(?=WHAT CAN GO WRONG \(Mr\. Burrus|\[ANY SITE THAT WON'T LOAD|\[?HIS EXACT ASK COMES FIRST)/)[0];
+// null = nothing to grade (switched off, not finished work). { down } = it should have had a grade and didn't get one: never the same as good.
+// Else { grade, grades, why, fix, line } and, when it goes back, { redo }: the next run of the SAME job (same branch, same issue).
 async function gradeJob(w, { mayRedo = true } = {}) {
   const open = !!w && w.status === 'unfinished'; // it says itself it isn't finished: never an A+, and what only he can give is not its fault
-  if (!w || w.purpose || w.askedBy !== 'ara' || !(w.status === 'done' || open) || !await isOn()) return null;
-  const files = ((w.uploads && w.uploads.files) || []).map((f) => ({ name: 'file', arg: f.name }));
-  const v = await grade({ who: 'jarvis', asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${((w.uploads && w.uploads.files) || []).slice(0, 4).map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`, media: files });
-  if (!v || v.grade === 'NONE') return null;
+  if (!w || NO_GRADE.has(w.purpose) || !(w.status === 'done' || open) || !await isOn()) return null;
+  const who = w.owner === 'ara' ? 'ara' : 'jarvis', up = (w.uploads && w.uploads.files) || [];
+  const seen = await Promise.resolve().then(() => D().evidence(w)).catch((e) => { console.error(`ara grade failed: opening #${w.id}: ${e.message}`); return null; });
+  const v = await grade({ who, asked: w.said || '', ask: `${w.title}\n${ownAsk(w)}`, work: `${w.result || ''}${up.slice(0, 4).map((f) => `\n${f.name}: ${f.link}`).join('')}\n\n(Not being live yet is right: builds wait for Mr. Burrus's push.)${open ? `\n\n(This job says itself that it is NOT finished.${(w.openHim || []).length ? ` J.A.R.V.I.S. opened it: what is left only Mr. Burrus can give: ${w.openHim.join('; ')}. Never send it back for those; when the rest is right, answer NONE.` : ' Name everything it can still finish by itself.'})` : ''}`,
+    media: up.map((f) => ({ name: 'file', arg: f.name })), seen, more: open ? '' : JOB });
+  if (open && (!v || v.grade === 'NONE')) return null;
+  if (!v || v.grade === 'NONE') return { down: (v && v.why) || 'the grade did not come back' };
   const grades = [...(w.grades || []), v.grade];
   // A browse job already acted on real sites; a second run could sign up or post twice.
   const redo = v.grade !== TOP && mayRedo && w.kind !== 'browse' && !w.shipped && grades.length <= MAX_REDO();
-  if (redo) await say('jarvis', `"${w.title}": ${backLine(v)}`); else if (v.grade === TOP && !open) await say('jarvis', `"${w.title}": that's an A+${grades.length > 1 ? ' now' : ''}.`);
-  if (!redo && !(open && v.grade === TOP)) await record({ who: 'jarvis', ask: String(w.title).slice(0, 200), grades, why: v.why, ...(v.fix.length ? { open: v.fix } : {}) });
+  if (w.askedBy && who !== 'ara') { if (redo) await say('jarvis', `"${w.title}": ${backLine(v)}`); else if (v.grade === TOP && !open) await say('jarvis', `"${w.title}": that's an A+${grades.length > 1 ? ' now' : ''}.`); }
+  if (!(open && v.grade === TOP)) await record({ who, job: String(w.id), ask: String(w.title).slice(0, 200), grades, why: v.why, ...(v.fix.length ? { open: v.fix } : {}), ...(redo ? { back: true } : {}) });
   return { grades, grade: v.grade, why: v.why, fix: v.fix, redo: redo ? `${open ? 'It said itself it was not finished. ' : ''}A.R.A. graded it ${v.grade}. To be an A+: ${v.fix.map((x, i) => `${i + 1}) ${x}`).join(' ')}` : '',
     line: `My grade: ${path(grades)}.${v.grade === TOP ? '' : ` Still not right: ${v.fix.join(' ')}`}` };
 }
@@ -213,8 +230,8 @@ async function tag(arg = '') {
   const q = String(arg || '').toLowerCase().replace(/[^a-z]/g, ''), hit = (l || []).filter((x) => !q || String(x.who).includes(q)).slice(-15).reverse();
   if (!await isOn()) return 'GRADES: grading is switched off.';
   if (!hit.length) return `GRADES: no work graded yet${q ? ` for ${arg}` : ''}.`;
-  return `GRADES (newest first; the real record):\n${hit.map((x) => `- ${new Date(x.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ${nameOf(x.who)}: ${path(x.grades)} on "${x.ask.replace(/\s+/g, ' ').slice(0, 110)}". ${x.why}`).join('\n')}`;
+  return `GRADES (newest first; the real record):\n${hit.map((x) => `- ${new Date(x.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ${nameOf(x.who)}: ${path(x.grades)} on "${x.ask.replace(/\s+/g, ' ').slice(0, 110)}".${x.back ? ' (sent back to be done over)' : ''} ${x.why}`).join('\n')}`;
 }
-const TOOLS = ' - [GRADES] or [GRADES: name] or [GRADES: standards] (what counts as good for each kind of work, and what he liked or turned down) — the grades you gave the team\'s work. Every piece of work a teammate hands back to A.R.A. is graded by her on what Mr. Burrus told them to do before he gets it, and anything under an A goes back to be done over. It happens by itself; only the record says what was graded, so read it before saying a grade.';
+const TOOLS = ' - [GRADES] or [GRADES: name] or [GRADES: standards] (what counts as good for each kind of work, and what he liked or turned down) — the grades you gave the team\'s work. Every piece of work a teammate hands back to A.R.A., and every background job that says it is finished (whoever started it), is graded by her on what Mr. Burrus told them to do before he gets it, and anything under an A+ goes back to be done over. It happens by itself; only the record says what was graded, so read it before saying a grade.';
 
 module.exports = { run, grade, gradeJob, parse, redoAsk, tag, NAMES, TOOLS, enabled, MAX_REDO, KEY, _set: (x) => { deps = x; chain = Promise.resolve(); } };

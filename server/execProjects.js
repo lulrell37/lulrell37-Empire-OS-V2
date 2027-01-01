@@ -130,7 +130,7 @@ async function runStep(pid) {
     } else {
       const w = await D().job(job);
       if (w && (['running', 'queued', 'unfinished'].includes(w.status) || w.grading)) return false; // still working, or still being checked
-      back = !w ? '(The build job is gone from the list; it did not finish.)' : w.status === 'done' ? `Built and tested, NOT live until Mr. Burrus says push.\n${String(w.result || '').slice(0, 3000)}` : `The build did not finish (${w.partial ? 'NOT finished, NOT ready to push' : w.status}): ${String((w.partial ? require('./unfinished').noPushTalk(w.result) : w.result) || w.reason || '').slice(0, 1500)}`;
+      back = !w ? '(The build job is gone from the list; it did not finish.)' : w.status === 'done' ? `Built and tested, NOT live until Mr. Burrus says push.\n${String(w.result || '').slice(0, 3000)}` : `The build did not finish (${w.partial ? 'NOT finished, NOT ready to push' : w.status}): ${String((w.partial ? `${require('./unfinished').block(w)}\n${require('./unfinished').noPushTalk(w.result)}` : w.result) || w.reason || '').slice(0, 1500)}`;
     }
   } else if (st) {
     const sink = { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; let cutOff = false;

@@ -39,21 +39,22 @@ async function reportText() {
   // picked back up since, by a newer job on its branch: that one is what counts
   const since = (w) => !!w.branch && workers.some((x) => x.id !== w.id && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
   const unfinished = (w) => w.partial && w.status === 'needs_you' && !w.shipped && now - w.endedAt < 24 * 3600e3;
-  const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial).sort((a, b) => a.endedAt - b.endedAt);
+  const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial && !w.grading).sort((a, b) => a.endedAt - b.endedAt);
   const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped || unfinished(w)).filter((w) => !(w.partial && since(w)));
+  const pushedHalf = workers.filter((w) => w.partial && w.shipped && endedToday(w.endedAt)); // he had it pushed anyway: live, and said as not finished
   const jobsDone = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'done');
   const jobsFailed = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'failed');
   const name = (p) => require('./jobProgress').personaName(p);
 
   // Waiting to ship: a finished code job with work pushed whose branch isn't in main (GitHub says so; unknown is said as unknown).
-  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.partial && w.status !== 'unfinished' && !w.shipped && /pushed/.test(w.pushed || ''));
+  const candidates = workers.filter((w) => require('./workers').shippable(w) && !w.partial && !w.grading && w.status !== 'unfinished' && !w.shipped && /pushed/.test(w.pushed || ''));
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
   const waiting = candidates.filter((w, i) => states[i] === false);
   const unknown = candidates.filter((w, i) => states[i] === null);
   const branchesWaiting = new Set([...waiting, ...workers.filter((w) => w.partial && !w.shipped && !since(w))].map((w) => w.branch)); // an unfinished job's pull request is not offered either
   const openPrs = (prs || []).filter((p) => !branchesWaiting.has(p.branch));
 
-  const running = workers.filter((w) => ['running', 'unfinished'].includes(w.status)) // one being checked because it isn't finished is still being worked on
+  const running = workers.filter((w) => ['running', 'unfinished'].includes(w.status) || (w.status === 'done' && w.grading)) // one being checked or graded is still being worked on
    .sort((a, b) => (a.slot || 9) - (b.slot || 9));
   const inLine = workers.filter((w) => w.status === 'queued');
   const jobsRunning = jobs.filter((j) => j.status === 'running');
@@ -72,6 +73,7 @@ async function reportText() {
   parts.push(fin.length ? `✅ Finished today (${fin.length}):\n${listOf(fin, (x) => x)}` : '✅ Finished today: nothing.');
   const bad = [
     ...notFinished.map((w) => pick('retry', `${cut(w.title)} (${w.partial ? 'NOT ready, not finished' : w.status === 'needs_you' ? 'needs you' : "didn't finish"})${whose(w)}`, { id: w.id, owner: w.owner === 'ara' ? 'ara' : 'jarvis', title: w.title })),
+    ...pushedHalf.map((w) => `${cut(w.title)} (you had it pushed, but it is not finished)${whose(w)}`),
     ...jobsFailed.map((j) => `${name(j.persona)}: ${cut(j.title)} (didn't finish)`),
   ];
   if (bad.length) parts.push(`❌ Didn't finish today (${bad.length}):\n${lines(bad)}`);
@@ -83,7 +85,7 @@ async function reportText() {
   if (unknown.length) parts.push(`❔ Couldn't check GitHub for: ${unknown.map((w) => cut(w.title, 40)).join(', ')}.`);
   if (prs === null && !deps) parts.push('❔ Couldn\'t read the open pull requests from GitHub tonight.');
   const run = [
-    ...running.map((w) => pick('running', `${cut(w.title)} — ${w.percent != null ? `${w.percent}%` : 'planning'}${whose(w)}`, { id: w.id, title: w.title })),
+    ...running.map((w) => pick('running', `${cut(w.title)} — ${w.grading ? 'built, being graded' : w.percent != null ? `${w.percent}%` : 'planning'}${whose(w)}`, { id: w.id, title: w.title })),
     ...jobsRunning.map((j) => `${name(j.persona)}: ${cut(j.title)} — ${j.percent != null ? `${j.percent}%` : 'starting'}`),
   ];
   parts.push(run.length ? `🔧 Running now (${run.length}):\n${lines(run)}` : '🔧 Running now: nothing.');

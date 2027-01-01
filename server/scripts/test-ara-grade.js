@@ -7,7 +7,7 @@ let store = {}, answers = [], asks = [], posts = [], cancelled = [], on = true, 
 const deps = {
   store: { getSetting: async (k, d) => store[k] ?? d, setSetting: async (k, v) => { store[k] = v; } }, on: async () => on,
   ask: async (s, u) => { asks.push(u); const a = answers.shift(); if (a instanceof Error) throw a; return typeof a === 'string' ? a : JSON.stringify(a); },
-  post: async (from, t) => { posts.push([from, t]); }, wait: async () => {}, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null, tell: async (t) => { tolds.push(t); },
+  post: async (from, t) => { posts.push([from, t]); }, wait: async () => {}, cancel: async (id) => { cancelled.push(id); }, changed: async () => changedText, open: async () => ({ text: '', unopened: [] }), evidence: async () => ({ text: '', unopened: [] }), rules: async () => '', eye: () => null, tell: async (t) => { tolds.push(t); },
 };
 const fresh = (a) => { store = {}; answers = a; asks = []; posts = []; cancelled = []; on = true; changedText = ''; tolds = []; G._set(deps); return { notes: [], warnings: [], confirms: [], media: [], relayed: new Set() }; };
 process.env.ARA_GRADE_REDOS = '2';
@@ -58,10 +58,13 @@ let n = 0; const ok = (name) => { n++; console.log('ok', name); };
   }
   { // J.A.R.V.I.S.'s jobs: graded on the report before he gets it
     const w = { id: 'a', title: 'Fix the shop', task: 'Make the header black\n\nWHAT CAN GO WRONG (Mr. Burrus…) xyz', said: 'make it black', askedBy: 'ara', status: 'done', kind: 'code', result: 'Made it gray' };
-    fresh([C]); let g = await G.gradeJob(w); assert.ok(g.redo.includes('graded it C')); assert.ok(!asks[0].includes('xyz')); assert.ok(!store.ara_grades);
+    fresh([C]); let g = await G.gradeJob(w); assert.ok(g.redo.includes('graded it C')); assert.ok(!asks[0].includes('xyz')); assert.deepEqual(JSON.parse(store.ara_grades).map((x) => [x.job, x.grades, x.back]), [['a', ['C'], true]], 'the grade is on the record the moment it is given'); store.ara_grades = undefined;
     fresh([C]); g = await G.gradeJob({ ...w, grades: ['C', 'B'] }); assert.equal(g.redo, ''); assert.ok(/C, sent back → B, sent back → C/.test(g.line)); assert.equal(JSON.parse(store.ara_grades).length, 1);
     fresh([C]); g = await G.gradeJob({ ...w, kind: 'browse' }); assert.equal(g.redo, ''); fresh([C]); g = await G.gradeJob(w, { mayRedo: false }); assert.equal(g.redo, '');
-    for (const x of [{ askedBy: '' }, { purpose: 'review' }, { status: 'failed' }]) { fresh([]); assert.equal(await G.gradeJob({ ...w, ...x }), null); }
+    // whoever started it (owner, 2027-01-01); only the inside steps of a push, and work that isn't finished, have no grade
+    for (const x of [{ askedBy: '' }, { askedBy: 'selene' }, { purpose: 'review' }]) { fresh([A]); assert.equal((await G.gradeJob({ ...w, ...x })).grade, 'A+'); }
+    for (const x of [{ purpose: 'rebase' }, { purpose: 'integration' }, { status: 'failed' }, { status: 'needs_you' }]) { fresh([]); assert.equal(await G.gradeJob({ ...w, ...x }), null); }
+    for (const bad of [new Error('limit'), 'no json', { grade: 'NONE', why: 'waits' }]) { fresh([bad]); g = await G.gradeJob(w); assert.ok(g.down && !g.grade && !g.redo); assert.ok(!store.ara_grades, 'never a made-up grade'); }
     ok('jobs');
   }
   { fresh([]); assert.ok(/no work graded/.test(await G.tag(''))); store.ara_grades = JSON.stringify([{ at: Date.now(), who: 'selene', ask: 'posts', grades: ['C', 'A'], why: 'all there' }]); assert.ok(/S\.E\.L\.E\.N\.E\.: C, sent back → A/.test(await G.tag('Selene'))); ok('[GRADES]'); }

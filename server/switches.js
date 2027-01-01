@@ -72,7 +72,7 @@ const SWITCHES = {
   ara_grade: ['A.R.A. grading the team\'s work and sending back anything under an A', 'grading grades ara grade graded work do it over'],
   job_lessons: ['J.A.R.V.I.S. learning from his mistakes (every job gets them)', 'job lessons lessons learned learning from mistakes'],
   worker_auto_rerun: ['failed code jobs rerunning themselves until they are done', 'auto rerun auto re run rerun failed jobs retry failed jobs automatic rerun worker auto rerun'],
-  redo_his_orders: ['redoing his own orders until they are right, even during a pause', 'redo redos redo my orders'],
+  redo_his_orders: ['sending his own orders back until they are an A+ (the hold on automatic builds never stops it)', 'redo redos redo my orders'],
   worker_ponytail: ['the Ponytail plugin on code workers (writes less code; only runs if it passed the security scan)', 'ponytail worker ponytail plugin ponytail'],
   worker_unslop: ['the Unslop plugin on front-end / website code workers (only runs if it passed the security scan)', 'unslop worker unslop plugin unslop'],
   worker_egm: ['the Elephant-Goldfish design-then-review flow on big code workers (only runs if it passed the security scan)', 'egm elephant goldfish worker egm plugin egm'],
@@ -104,13 +104,14 @@ async function isOn(key) {
   if (TALON_FOLLOWS.has(key) && await require('./talonSwitch').isHalted().catch(() => false)) return false;
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
-  // Work HE ordered going back until it is right (a job under an A+, or one that says itself it isn't finished). Until he says anything about
-  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold (and a hold he sets after it takes it back: set).
+  // Work HE ordered going back until it is an A+ (owner, 2027-01-01: everything under an A+ goes back before he hears it is done, no
+  // exceptions). His "stop all builds" hold is about jobs that start by themselves, so it never stops this: from 2026-12-30 it did, and C and
+  // B work came straight to him. Only his own word on it does: "turn off redo my orders", or auto rerun off.
   if (key === 'redo_his_orders') {
     try {
       const own = String(await d().getSetting('switch_redo_his_orders', ''));
       if (own === 'on' || own === 'off') return own === 'on';
-      return await isOn('worker_auto_rerun');
+      return String(await d().getSetting('switch_worker_auto_rerun', 'on')) !== 'off';
     } catch { return true; }
   }
   if (key === 'trading') return !(await require('./talonSwitch').isHalted());
@@ -193,8 +194,8 @@ async function set(keys, on, { by = '' } = {}) {
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
     } else {
       await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
-      // His newest word wins: a hold he sets now covers the redoing he switched on before.
-      if (['worker_auto_rerun', 'auto_builds'].includes(k) && !on && String(await Promise.resolve(d().getSetting('switch_redo_his_orders', '')).catch(() => '')) === 'on') await d().setSetting('switch_redo_his_orders', '');
+      // His newest word wins: auto rerun switched off now covers the redoing he switched on before.
+      if (k === 'worker_auto_rerun' && !on && String(await Promise.resolve(d().getSetting('switch_redo_his_orders', '')).catch(() => '')) === 'on') await d().setSetting('switch_redo_his_orders', '');
       // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
       await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
     }
@@ -295,7 +296,7 @@ async function list() {
 }
 
 const SWITCH_TOOLS = ` - [SWITCH_OFF: what he named] / [SWITCH_ON: what he named] — every loop and desk has a spoken on/off switch (his rule, 2026-11-26): STOP MEANS ONE THING (his rule, 2026-12-04): a bare "stop" / "stop that" / "stop it" stops only what is running or what just spoke (that job: [STOP_JOBS: his words]; the desk or loop behind the last message; your own current action), never every switch. [SWITCH_OFF: all] and [AWAY: all] only when he means the whole Empire, every desk and the trading too; everything but something = [SWITCH_OFF: all except <what he named>]; several = [SWITCH_OFF: a; b]. WORK RUNNING NOW, or anything on a progress board, is [STOP_JOBS: his words], never a switch. Never say a switch is on or off, or that "everything is back on", without a [SWITCHES] or [SWITCH_ON] receipt in that turn. When Mr. Burrus says "stop the stock picks", "turn off the quiz", "switch the breaking news back on", "turn everything off", emit it with his words (e.g. [SWITCH_OFF: stock picks], [SWITCH_OFF: all]). It stays where he puts it, restarts included. Only on his own message. It hasn't happened unless the tag ran — report its receipt.
- - "REDO MY ORDERS" (or "keep fixing my jobs until they're right", "send the unfinished ones back") = [SWITCH_ON: redo my orders]: unfinished and failed work he ordered goes back to be fixed until it is right, now and from now on, even while his hold on automatic jobs is on. The hold itself stays. To stop it: [SWITCH_OFF: redo my orders].
+ - "REDO MY ORDERS" (or "keep fixing my jobs until they're right", "send the unfinished ones back") = [SWITCH_ON: redo my orders]: unfinished and failed work he ordered goes back to be fixed until it is right. It is ON by default, and his hold on automatic jobs never stops it; saying it again also sends back older ones that stopped. To stop it: [SWITCH_OFF: redo my orders].
  - [SWITCHES] — what's switched off right now, and every switch there is.`;
 
 const SWITCH_ASK = ` - ON / OFF: only A.R.A. and J.A.R.V.I.S. switch things on or off. When Mr. Burrus tells you to stop or start something, pass his words on with [RELAY_TO: ara | Mr. Burrus says: <his exact words>] and tell him you've handed it to her. [SWITCHES] shows what's off.`;

@@ -121,7 +121,7 @@ let loadError = ''; // jobRecord: an unreadable list must never read as "nothing
 let saving = Promise.resolve();
 function save() {
   const now = Date.now();
-  for (const [id, w] of Object.entries(list)) if (w.endedAt && now - w.endedAt > (w.heldBack && ['needs_you', 'failed'].includes(w.status) ? 7 : 1) * KEEP_MS) delete list[id]; // his hold kept it back: "redo my orders" still finds it days later
+  for (const [id, w] of Object.entries(list)) if (w.endedAt && !beingGraded(w) && now - w.endedAt > (w.heldBack && ['needs_you', 'failed'].includes(w.status) ? 7 : 1) * KEEP_MS) delete list[id]; // his hold kept it back: "redo my orders" still finds it days later
   const snap = JSON.stringify(list);
   saving = saving.then(() => setSetting(KEY, snap)).catch((e) => console.error('workers failed: saving state:', e.message));
   return saving;
@@ -302,7 +302,7 @@ async function hold(id) {
   const w = list[String(id)];
   if (!w) return { ok: false, text: 'its job is no longer in the job list, nothing changed.' };
   if (w.status === 'held') return { ok: true, held: true, text: 'already on hold.' };
-  if (['queued', 'unfinished'].includes(w.status)) { update(w, { status: 'held', endedAt: null, left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
+  if (['queued', 'unfinished'].includes(w.status) || beingGraded(w)) { update(w, { status: 'held', grading: false, gradeAt: null, endedAt: null, left: w.left || '', saved: true, progress: 'On hold' }); pump(); return { ok: true, held: true, text: 'on hold.' }; }
   if (w.status !== 'running') return { ok: false, text: `its job already ended (${w.status}), nothing to hold.` };
   if (w.kind === 'browse') return { ok: false, text: 'NOT on hold: a browser job can\'t be saved halfway. It either finishes or is stopped; ask him which.' };
   if (w.kind === 'research') { update(w, { holdAsk: Date.now() }); const c = ctrls.get(w.id); if (c) c.abort(); return { ok: true, held: true, text: 'on hold. Research can\'t be saved halfway, so it starts over when he picks it back up.' }; }
@@ -359,7 +359,7 @@ function mirror(w) {
       else J.plan(w.jobId, names, doneCount);
       if (w.jobId && w.progress) J.note(w.jobId, w.progress);
     } else if (w.jobId && live && live.status === 'running') {
-      if (w.status === 'unfinished') J.note(w.jobId, w.progress); // still being looked at: it goes back in line or to him next
+      if (['unfinished', 'queued'].includes(w.status) || beingGraded(w)) J.note(w.jobId, w.progress); // still being looked at: it goes back in line or to him next
       else if (w.status === 'done') J.done(w.jobId, 'finished');
       else if (['stopped', 'held'].includes(w.status)) J.cancel(w.jobId, 'owner');
       else J.fail(w.jobId, `${w.partial ? 'NOT ready. ' : ''}${toldOf(w) || w.progress || w.status}`.slice(0, 200));
@@ -451,10 +451,11 @@ async function launch(w) {
   // there is no check for it (a usage limit, his stop, jobs with their own rounds or report) is it run again or handed over right here.
   const look = out.status === 'unfinished' && !ctrl.signal.aborted && canLook(w, out);
   if (w.kind === 'code' && !look && await autoRerun(w, out, ctrl.signal.aborted)) { pump(); return; }
+  const grading = out.status === 'done' && !ctrl.signal.aborted && (canCheck(w) || canGrade(w)); // not finished in anybody's eyes until it is an A+
   const held = ((out.status === 'unfinished' && !look) || (out.status === 'failed' && w.kind === 'code' && !ctrl.signal.aborted)) && await keptBack(w, out.result);
   if (out.status === 'unfinished' && !look) out = { ...out, status: 'needs_you' };
   if (out.status === 'failed') logFailure(w, out.result); // every failed worker, whichever way it failed
-  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: held, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: 100, current: '' } : {}) });
+  update(w, { rerunAt: null, status: out.status, result: String(out.result || '').slice(0, 20000), branch: out.branch || w.branch, pushed: out.pushed || '', ...(out.note ? { noteTitle: out.note.title, noteLink: out.note.link } : {}), endedAt: Date.now(), partial: !!out.partial, noVerdict: !!out.noVerdict, openFix: null, openHim: null, heldBack: held, grading, gradeAt: null, gradeMisses: 0, ...(out.status === 'done' ? { openRuns: 0 } : {}), progress: grading ? 'Its run ended: being graded first' : out.status === 'done' ? 'Finished' : look ? 'Not finished: checking what is left' : out.partial ? 'NOT ready: not finished' : out.status === 'needs_you' ? 'Needs Mr. Burrus' : out.status === 'stopped' ? 'Stopped' : 'Failed', ...(out.status === 'done' ? { percent: grading ? 95 : 100, current: '' } : {}) });
   report(w);
   if (out.status === 'stopped') lead_().landed(w);
   pump();
@@ -502,7 +503,7 @@ async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
   }
   if (from && w.status !== from) return;
   update(w, {
-    status: 'queued', openWas: w.partial && w.result ? { result: w.result, noVerdict: !!w.noVerdict, openFix: w.openFix || null, openHim: w.openHim || null } : null, heldBack: false, grading: false, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
+    status: 'queued', openWas: (w.partial || (w.openFix || []).length) && w.result ? { result: w.result, noVerdict: !!w.noVerdict, openFix: w.openFix || null, openHim: w.openHim || null } : null, heldBack: false, grading: false, gradeAt: null, gradeMisses: 0, reranAt: Date.now(), rerunAt: dec.at, rerunKind: dec.kind, rerunReason: dec.reason, endedAt: null, partial: false, result: '',
     failStreak, failReasons: reasons.slice(-R.NOTIFY_AFTER), limitHits: dec.kind === 'limit' ? (w.limitHits || 0) + 1 : 0,
     rerunCount: (w.rerunCount || 0) + 1, runId: null, runUrl: null, completedSeen: null, holdCut: null, dispatchedAt: null, toolsToken: undefined, filesToken: undefined, regrantFiles: true,
     ...(withIssue ? { leg, rerunLegs: (w.rerunLegs || 0) + 1 } : {}),
@@ -592,7 +593,7 @@ function codeStatus(out, purpose = '') {
 // own, A.R.A.'s own jobs, and a run that only hit a usage limit no.
 function canLook(w, out) {
   if (w.purpose || w.kind !== 'code' || require('./workerRerun').limitText(verdictOf(out.result).body || out.result)) return false;
-  return (!isAra(w) && !(deps && !deps.checkJob) && require('./leadCheck').enabled()) || (herJob(w) && !(deps && !deps.gradeJob));
+  return !isAra(w) && (canCheck(w) || canGrade(w));
 }
 // May work that isn't right go back by itself? What he ordered: the redo_his_orders switch (server/switches.js). Anything else: auto rerun.
 const mayRedo = (w) => require('./switches').isOn(w.purpose ? 'worker_auto_rerun' : 'redo_his_orders').catch(() => true);
@@ -942,26 +943,27 @@ async function runCode(w, signal) {
 // auto-fix report came again after a redeploy, hours later).
 async function alreadyReported(w) {
   if (!w.recovered) return false;
-  const needle = w.issueUrl || `#${w.id}`;
+  const needle = w.issueUrl ? `${w.purpose ? '' : 'Full report: '}${w.issueUrl}` : `#${w.id}`; // the report itself, not him being told where the job is
   const { rows } = await (d().db || require('./db')).query("SELECT 1 FROM tg_messages WHERE persona IN ('jarvis', 'ara') AND role = 'assistant' AND ts > $1 AND content LIKE $2 LIMIT 1",
     [Math.max(Number(w.startedAt || w.createdAt || 0), Number(w.reranAt || 0)), `%${needle}%`]); // what he heard about an earlier run is not this one's report
   return rows.length > 0;
 }
 
-function report(w) {
+// again: another look at one that is waiting for its grade, or that a restart cut off while it was graded: it was never reported.
+function report(w, { again = false } = {}) {
   // A stopped conflict-fix / integration worker still settles its batch: otherwise the pending ship sits
   // 'fixing' / 'checking' forever with its temporary branch kept and nobody told.
   if (w.status === 'stopped' && w.purpose !== 'feature' && !['rebase', 'integration'].includes(w.purpose)) return; // a stopped build request still comes back to him
-  Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
-    if (!sent) return realReport(w);
+  Promise.resolve(again ? false : alreadyReported(w).catch(() => false)).then((sent) => {
+    if (!sent) return realReport(w, again);
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
-    if (w.grading) update(w, { grading: false });
+    if (w.grading) update(w, { grading: false, percent: 100, progress: 'Finished' });
     handOver(w);
     lead_().landed(w);
   });
 }
-function realReport(w) {
-  if (!w.purpose && !(w.status === 'unfinished' && w.openRuns)) require('./jobLessons').fromReport(w).catch(() => {}); // what went wrong is learned once
+function realReport(w, again = false) {
+  if (!again && !w.purpose && !(w.status === 'unfinished' && w.openRuns)) require('./jobLessons').fromReport(w).catch(() => {}); // what went wrong is learned once
   if (w.purpose === 'integration') return integrationReported(w).catch((e) => {
     console.error(`integration check failed: handling worker #${w.id}'s result: ${e.message}`);
     require('./loud').tellAra(`integration:${w.id}`, `The integration check (#${w.id}) finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
@@ -970,9 +972,9 @@ function realReport(w) {
     console.error(`workers failed: conflict fix #${w.id}: ${e.message}`);
     require('./loud').tellAra(`rebase:${w.id}`, `The conflict fix (#${w.id}) finished, but handling its result failed: ${e.message.slice(0, 150)}. The batch was NOT shipped.`);
   });
-  Promise.resolve(d().onDone && d().onDone(w)).then((handled) => {
-    if (handled) return;
-    return checkedBack(w).then((again) => again || gradedBack(w)).then((again) => again || openBack(w)).then((again) => (again ? null : defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w))));
+  gate(w).then((back) => {
+    if (back) return;
+    return Promise.resolve(d().onDone && d().onDone(w)).then((handled) => (handled ? null : defaultReport(w).then((full) => bringBack(w, full)).finally(() => lead_().landed(w))));
   }).catch((e) => {
     console.error(`workers failed: couldn't report #${w.id}: ${e.message}`);
     require('./loud').tellAra(`worker:${w.id}`, `${ownerOf(w) === 'ara' ? 'My' : 'J.A.R.V.I.S.\'s'} job #${w.id} ("${w.title}") ${w.status === 'done' ? 'finished' : w.status}, but its report couldn't be sent (${e.message.slice(0, 120)}).${w.issueUrl ? ` Full report: ${w.issueUrl}` : ''}`);
@@ -985,24 +987,30 @@ async function againWhy(w, { why = '', fix = [] } = {}) {
   update(w, { fixes: [...before, ...fix].slice(-20) });
   if (redos < R.AFTER || w.redoTold) return;
   update(w, { redoTold: true });
-  await tellFor(w, R.text({ who: 'J.A.R.V.I.S.', what: w.title, why, left: fix, before, redos })).catch((e) => console.error(`workers failed: saying why #${w.id} is done over again: ${e.message}`));
+  await tellFor(w, R.text({ who: isAra(w) ? 'A.R.A.' : 'J.A.R.V.I.S.', what: w.title, why, left: fix, before, redos })).catch((e) => console.error(`workers failed: saying why #${w.id} is done over again: ${e.message}`));
 }
+// true = it went back (or he stopped it meanwhile). 'down' = it should have been checked and wasn't. false = looked at, or not his to check.
 async function checkedBack(w) {
   const was = w.status, open = was === 'unfinished';
-  if (w.purpose || !(was === 'done' || open) || isAra(w) || (deps && !deps.checkJob)) return false;
-  update(w, { grading: true, progress: open ? 'Not finished: checking what is left' : 'Checking the work myself' });
-  try {
-    const back = await mayRedo(w), c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: back });
-    if (w.status !== was) return true; // he started it again or stopped it meanwhile
-    if (!c) return false;
-    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note, ...(open && c.grade ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}) });
-    if (!c.redo) return false;
-    await againWhy(w, c);
-    await queueRerun(w, { kind: 'check', at: openAt(w, open), reason: c.redo }, { from: was });
-    pump();
-    return true;
-  } catch (e) { console.error(`jarvis check failed: job #${w.id}: ${e.message}`); return false; }
-  finally { update(w, { grading: false }); }
+  if (!canCheck(w) || !(was === 'done' || open) || w.checkedRun === runOf(w)) return false;
+  update(w, { progress: open ? 'Not finished: checking what is left' : 'Checking the work myself' });
+  let c, back;
+  try { back = await mayRedo(w); c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: back }); }
+  catch (e) { console.error(`jarvis check failed: job #${w.id}: ${e.message}`); c = { down: e.message }; }
+  if (w.status !== was) return true; // he started it again or stopped it meanwhile
+  if (!c) return false;
+  const bad = !!c.grade && c.grade !== 'A+';
+  update(w, { ...(c.line ? { checks: c.grades, checkLine: c.line, checkNote: c.note } : {}), ...((open && c.grade) || bad ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}), ...(c.grade === 'A+' ? { checkedRun: runOf(w) } : {}) });
+  if (!c.grade && !open) { w.gradeWhy = oneLine(c.down || 'the check did not come back', 160); return 'down'; }
+  return c.redo ? sendBack(w, c, 'check', was) : false;
+}
+// Back in line on the same branch and issue, with what has to change. Nothing is reported.
+async function sendBack(w, g, kind, was) {
+  const open = was === 'unfinished';
+  await againWhy(w, g);
+  await queueRerun(w, { kind, at: openAt(w, open), reason: g.redo }, { from: was });
+  pump();
+  return true;
 }
 // When a sent-back job runs again: at once, but one that keeps coming back unfinished is spaced out like a failing one, so it never spins.
 function openAt(w, open) {
@@ -1010,24 +1018,77 @@ function openAt(w, open) {
   update(w, { openRuns: (w.openRuns || 0) + 1 });
   return Date.now() + require('./workerRerun').gapMs(w.openRuns);
 }
-// What A.R.A. gave J.A.R.V.I.S. is graded by her before it reaches Mr. Burrus (owner, 2026-12-23: under an A "she tell them to do it over
-// again"). true = it went back in line on the same branch and issue, and nothing is reported yet. Any trouble here = the report goes out.
+// A.R.A.'s own grade, on every finished job whoever started it (owner, 2027-01-01; it used to be only the ones she handed out, so what he
+// ordered himself had none). Same answers as checkedBack.
 async function gradedBack(w) {
   const was = w.status, open = was === 'unfinished';
-  if (!herJob(w) || w.purpose || !(was === 'done' || open)) return false;
-  update(w, { grading: true }); // a restart in the middle of it still reports (recover)
+  if (!canGrade(w) || !(was === 'done' || open)) return false;
+  if (!open) update(w, { progress: 'A.R.A. is grading it' });
+  let g, back;
+  try { back = await mayRedo(w); g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo: back }); }
+  catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); g = { down: e.message }; }
+  if (w.status !== was) return true; // he started it again or stopped it meanwhile
+  if (!g) return false;
+  if (!g.grade) { if (open) return false; w.gradeWhy = oneLine(g.down || 'the grade did not come back', 160); return 'down'; }
+  const bad = !open && g.grade !== 'A+', fix = g.fix && g.fix.length ? g.fix : [g.why || 'it is not an A+ yet'];
+  update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line,
+    ...(open && !(w.openFix || []).length ? { openFix: g.fix || [], openHim: w.openHim || [], heldBack: !back && (g.fix || []).length > 0 } : {}),
+    ...(bad ? { openFix: [...new Set([...(w.openFix || []), ...fix])].slice(0, 12), openHim: w.openHim || [], heldBack: !back } : {}) });
+  return g.redo ? sendBack(w, g, 'grade', was) : false;
+}
+// ── Nothing is reported as finished until it is an A+ (owner, 2027-01-01) ──
+// A finished job passes his check (leadCheck.js) and then her grade (araGrade.js). Under an A+ it goes back by itself. Not graded (the grader
+// is down, out of credit, unreadable) is never the same as good: it waits, keeps trying, and he is told once. Under an A+ and it can't go
+// back (a browser job could act twice; he switched redoing off; it is already live): it reaches him as NOT ready, with what is wrong.
+// Left alone: the two inside steps of a push he already ordered (rebase, integration), which have their own pass / fail.
+const runOf = (w) => `${w.leg || 1}:${w.rerunCount || 0}`;
+const canCheck = (w) => !w.purpose && !isAra(w) && !(deps && !deps.checkJob) && (!!(deps && deps.checkJob) || require('./leadCheck').enabled());
+const canGrade = (w) => !['rebase', 'integration'].includes(w.purpose) && !(deps && !deps.gradeJob) && (!!(deps && deps.gradeJob) || require('./araGrade').enabled());
+const beingGraded = (w) => w.status === 'done' && !!w.grading;
+const gating = new Set(), gradeTimers = new Map();
+async function gate(w) { // true = no report now
+  if (!['done', 'unfinished'].includes(w.status) || ['rebase', 'integration'].includes(w.purpose)) return false;
+  if (w.status === 'done' && !w.grading && !canCheck(w) && !canGrade(w)) return false; // both are switched off on this server
+  if (gating.has(w.id)) return true; // one look at a time
+  gating.add(w.id);
+  const was = w.status;
   try {
-    const back = await mayRedo(w), g = await (d().gradeJob || require('./araGrade').gradeJob)(w, { mayRedo: back });
-    if (w.status !== was) return true; // he started it again or stopped it meanwhile
-    if (!g) return false;
-    update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line, ...(open && !(w.openFix || []).length ? { openFix: g.fix || [], openHim: w.openHim || [], heldBack: !back && (g.fix || []).length > 0 } : {}) });
-    if (!g.redo) return false;
-    await againWhy(w, g);
-    await queueRerun(w, { kind: 'grade', at: openAt(w, open), reason: g.redo }, { from: was });
-    pump();
-    return true;
-  } catch (e) { console.error(`ara grade failed: job #${w.id}: ${e.message}`); return false; }
-  finally { update(w, { grading: false }); }
+    if (was === 'done') update(w, { grading: true, gradeAt: null, openFix: null, openHim: null, heldBack: false });
+    for (const look of [checkedBack, gradedBack]) {
+      const r = await look(w);
+      if (r === true) return true;
+      if (r === 'down') { waitForGrade(w); return true; }
+    }
+    if (w.status === 'done') { passed(w); return false; }
+    return await openBack(w);
+  } catch (e) { // sending it back broke: it is not good because of that
+    console.error(`workers failed: grading #${w.id}: ${e.message}`);
+    if (w.status === 'done') { w.gradeWhy = oneLine(e.message, 160); waitForGrade(w); return true; }
+    if (w.status === 'unfinished') handOver(w);
+    return !['needs_you', 'unfinished'].includes(w.status);
+  } finally { gating.delete(w.id); if (w.grading && !w.gradeAt) update(w, { grading: false }); }
+}
+function passed(w) {
+  clearTimeout(gradeTimers.get(w.id)); gradeTimers.delete(w.id);
+  const done = { grading: false, gradeAt: null, gradeMisses: 0 };
+  if (!(w.openFix || []).length) return update(w, { ...done, percent: 100, current: '', progress: 'Finished' });
+  const short = (l) => String(l || '').split(' Still not right:')[0]; // what is wrong is listed once, on top
+  update(w, { ...done, status: 'needs_you', partial: true, progress: 'NOT ready: not an A+ yet', checkLine: short(w.checkLine), gradeLine: short(w.gradeLine) });
+}
+const GRADE_TELL = 5; // tries in a row with no answer (about 12 minutes) before he hears that it is waiting
+const gradeGap = (n) => (deps && deps.gradeGapMs != null ? deps.gradeGapMs : n >= GRADE_TELL ? 30 * 60e3 : 30e3 * 2 ** (n - 1));
+function waitForGrade(w) {
+  const n = (w.gradeMisses || 0) + 1, tell = n >= GRADE_TELL && !w.gradeTold;
+  update(w, { grading: true, gradeMisses: n, gradeAt: Date.now() + gradeGap(n), progress: 'Built, waiting to be graded', ...(tell ? { gradeTold: true } : {}) });
+  armGrade(w);
+  if (tell) tellFor(w, `⏳ "${w.title}" is built, but it hasn't been graded yet: the grader isn't answering (${w.gradeWhy || 'no reason given'}). It doesn't count as finished until it gets an A+, so I'm holding it back and I keep trying by myself. You don't have to do anything.`)
+    .catch((e) => { console.error(`workers failed: saying #${w.id} waits for its grade: ${e.message}`); require('./loud').tellAra(`grade:${w.id}`, `"${w.title}" is built but can't be graded right now (${w.gradeWhy || 'no reason given'}), so it is held back. It is tried again by itself.`); });
+}
+function armGrade(w) {
+  clearTimeout(gradeTimers.get(w.id));
+  const t = setTimeout(() => { gradeTimers.delete(w.id); if (beingGraded(w) && list && list[w.id] === w) report(w, { again: true }); }, Math.max(0, Math.min((w.gradeAt || 0) - Date.now(), 2 ** 31 - 1)));
+  if (t.unref) t.unref();
+  gradeTimers.set(w.id, t);
 }
 // Still unfinished after that. Nobody could look at it (the check itself was down): it runs again like any run that didn't finish. Looked at,
 // or only he can move it: from here it is his, said as NOT ready.
@@ -1065,10 +1126,12 @@ function handOver(w) { if (w.status === 'unfinished') update(w, { status: 'needs
 function researchReport(w) {
   const brief = String(w.result || '').trim();
   const where = w.noteLink ? `Saved to Drive: ${w.noteTitle || w.title}\n${w.noteLink}` : (w.noteTitle ? `Saved as the note "${w.noteTitle}".` : '');
+  if (w.partial) return `✋ NOT ready — research: "${w.title}"\n\n${U.block(w)}\n\n${brief.slice(0, 3000)}${where ? `\n\n${where}` : ''}`;
   if (w.status !== 'done') return `❌ Research didn't finish — "${w.title}"\n\n${brief || 'No result.'}\n\nSay the word and I'll run it again.`;
   return `📋 ${w.noteTitle || `Research — ${w.title}`}\n\n${brief.slice(0, 3600)}${brief.length > 3600 ? '\n\n(The full brief is in the note.)' : ''}${where ? `\n\n${where}` : ''}`;
 }
 function spokenResearch(w) {
+  if (w.partial) return `The research on ${spokenTitle(w.title)} is not ready. ${earClean(U.spoken(w))}`.trim();
   if (w.status !== 'done') return `The research on ${spokenTitle(w.title)} didn't finish. Tell me if you want it run again.`;
   // Owner, 2026-12-13 ("we wasting credits, you reading the whole thing"): the title and the 2-3 key findings
   // (the first real one, then the ones with numbers), nothing else. The whole brief is in the text and the note.
@@ -1119,10 +1182,10 @@ async function bringBack(w, full = '') {
     const good = [...(w.sites || []).map((x) => x.url), ...urls.filter((u) => !bad.has(u) && !/htmlpreview|githack/i.test(u))], clean = (t) => { let o = String(t || '').trim(); for (const u of bad) o = o.split(u).join('(a link that did not open for me)'); return o; };
     const more = Object.values(list || {}).filter((x) => x.id !== w.id && x.askedBy === w.askedBy && ['running', 'queued'].includes(x.status)).map((x) => `"${x.title}"${x.status === 'queued' ? ' (waiting its turn)' : x.percent != null ? ` (${x.percent}%)` : ''}`);
     const live = liveLine(w).replace("I'll ship it", 'he ships it').replace("I'll pick it up", 'he picks it up');
-    const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || (w.partial ? U.noPushTalk(verdictOf(w.result).body || w.result) : w.result) || 'he left no words with it.').slice(0, 900)}`];
-    if (w.partial) said.unshift(U.block(w));
+    const said = w.kind === 'research' ? [researchReport(w)] : p.did ? [`What he did: ${clean(p.did)}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What he needs from you: ${clean(p.needs)}`] : [`His report: ${clean(p.text || (w.partial ? quietTalk(w, verdictOf(w.result).body || w.result) : w.result) || 'he left no words with it.').slice(0, 900)}`];
+    if (w.partial && w.kind !== 'research') said.unshift(U.block(w));
     const text = [`${{ done: '✅', needs_you: '✋', failed: '❌' }[w.status] || '•'} ${said0}`, ...said,
-      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.checkLine && `He checked it before handing it over: ${w.checkLine.replace(/^I checked it myself: /, '').replace(/^I couldn't check this one myself, so what's above is the job's own report\.$/, 'the check could not be done, so this is the job\'s own report.')}`, w.gradeLine, p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
+      good.length && !good.every((u) => said.join(' ').includes(u)) && `Open it here:\n${good.join('\n')}`, uploadLines(w).trim(), w.checkLine && `He checked it before handing it over: ${w.checkLine.replace(/^I checked it myself: /, '').replace(/^I couldn't check this one myself, so what's above is the job's own report\.$/, 'the check could not be done, so this is the job\'s own report.')}`, gradeOf(w, w.askedBy), p.link && /^https:\/\/(drive|docs)\.google\.com\//.test(p.link) && `The full report: ${p.link}`, live, more.length && `He still has ${more.join(' and ')} going. I'll tell you when ${more.length > 1 ? 'each one' : 'it'} lands.`].filter(Boolean).join('\n\n');
     const spoken = [said0, ...(w.kind === 'research' ? [spokenResearch(w)] : said), w.uploads && w.uploads.files.length && `He put ${w.uploads.files.length} file${w.uploads.files.length === 1 ? '' : 's'} in your Drive, the links are in the message.`, live].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, 'the link in the message').slice(0, 900);
     await throughHer(text, { spoken, full, to: w.askedBy });
     return true;
@@ -1132,6 +1195,9 @@ async function bringBack(w, full = '') {
     return false;
   }
 }
+// Her grade, in whoever's voice brings the report.
+const gradeOf = (w, by) => (w.gradeLine ? (by === 'ara' ? w.gradeLine : w.gradeLine.replace(/^My grade:/, "A.R.A.'s grade:")) : '');
+const gradeSaid = (w) => (herJob(w) || !w.gradeLine ? '' : `\n\n${gradeOf(w, ownerOf(w))}`); // a handed-over one: bringBack says it
 async function defaultReport(w) {
   const send = (x, t) => (herJob(w) ? t : voiceThenText(x, t)); // hers: bringBack sends it
   if (w.kind === 'research') return send({ ...w, spoken: spokenResearch(w) }, researchReport(w));
@@ -1140,7 +1206,7 @@ async function defaultReport(w) {
   const head = w.partial ? 'NOT ready' : ({ done: "I've finished", needs_you: 'I need you on', failed: "I couldn't finish" }[w.status] || `I stopped (${w.status})`);
   if (!plainEnabled()) {
     const links = [w.pushed ? `Branch: ${w.pushed}` : (w.branch && w.kind === 'code' ? `Branch: ${w.branch} (nothing pushed)` : ''), w.issueUrl ? `Full report: ${w.issueUrl}` : ''].filter(Boolean).join('\n');
-    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${require('./fixVerify').keepSection((w.partial ? U.noPushTalk(verdictOf(w.result).body || w.result) : w.result) || '(no report)', 3000)}${w.checkLine ? `\n\n${w.checkLine}` : ''}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.partial ? `\n\n${liveLine(w)}` : w.kind === 'code' && w.status === 'done' && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : ''}`;
+    const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${require('./fixVerify').keepSection((w.partial ? quietTalk(w, verdictOf(w.result).body || w.result) : w.result) || '(no report)', 3000)}${w.checkLine ? `\n\n${w.checkLine}` : ''}${gradeSaid(w)}${uploadLines(w)}${links ? `\n\n${links}` : ''}${w.partial ? `\n\n${liveLine(w)}` : w.kind === 'code' && w.status === 'done' && w.pushed && /pushed/.test(w.pushed) ? '\n\nSay "push" and I\'ll ship it.' : ''}`;
     return send({ ...w, spoken: spokenReport(w) }, text);
   }
   const vd = verdictOf(w.result);
@@ -1150,7 +1216,7 @@ async function defaultReport(w) {
   const live = liveLine(w);
   w.sites = w.shipped ? [] : await Promise.resolve().then(() => (d().siteLinks || require('./sitePreview').linksFor)(w)).catch(() => []);
   const see = (w.sites || []).map((x) => `👀 See ${x.name} with these changes (not live yet):\n${x.url}`).join('\n\n');
-  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${p.text}${w.checkLine ? `\n\n${w.checkLine}` : ''}${see ? `\n\n${see}` : ''}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
+  const text = `${icon} ${head} — "${w.title}" (${w.kind}, ${mins} min)\n\n${w.partial ? `${U.block(w)}\n\n` : ''}${p.text}${w.checkLine ? `\n\n${w.checkLine}` : ''}${gradeSaid(w)}${see ? `\n\n${see}` : ''}${live ? `\n\n${live}` : ''}${uploadLines(w)}${p.link ? `\n\nFull report: ${p.link}` : ''}`;
   // The voice reads the same short WRONG / DID / NEEDS (owner, 2026-12-13), never the raw report.
   return send({ ...w, spoken: spokenReport(w, p.parts) }, text);
 }
@@ -1237,7 +1303,7 @@ function spokenReport(w, parts) {
   if (w.kind === 'research') return spokenResearch(w);
   const vd = verdictOf(w.result);
   const partly = !!w.partial || (w.status === 'done' && vd.verdict === 'PARTLY DONE');
-  const said = vd.verdict ? vd.body : String(w.result || ''), raw = partly ? U.noPushTalk(said) : said;
+  const said = vd.verdict ? vd.body : String(w.result || ''), raw = partly ? quietTalk(w, said) : said;
   const t = spokenTitle(w.title);
   const head = ({ done: `I've finished ${t}.`, failed: `I couldn't finish ${t}.`, needs_you: `I need you on ${t}.`, stopped: `I stopped ${t}.` }[w.status] || `${t}: ${w.status}.`);
   const lead = partly ? `${t} is not ready.${w.noVerdict ? ' It stopped part-way.' : ''}${U.spoken(w) ? ` ${earClean(U.spoken(w))}` : ''}` : head;
@@ -1376,10 +1442,10 @@ function liveLine(w) {
 // report is (null: none yet, so it is saved to Drive here).
 async function plainBody(w, body, link) {
   const whole = String(body || '').trim() || '(no report)';
-  body = w.partial ? U.noPushTalk(whole) || '(see the full report)' : whole; // an unfinished job's own "say push" never reaches him
+  body = w.partial ? quietTalk(w, whole) || '(see the full report)' : whole; // an unfinished job's own "say push" never reaches him
   if (!plainEnabled() || body.length <= PLAIN_SHORT) return { text: body, link };
   const p = await plainLines(w, body);
-  if (w.partial) for (const k of ['wrong', 'did', 'needs']) p[k] = k === 'needs' && U.lists(w).him.length ? '' : U.noPushTalk(p[k]); // what only he can give is already on top
+  if (w.partial) for (const k of ['wrong', 'did', 'needs']) p[k] = k === 'needs' && U.lists(w).him.length ? '' : quietTalk(w, p[k]); // what only he can give is already on top
   const lines = [p.wrong && `What was wrong: ${p.wrong}`, `What I did: ${p.did || 'see the full report.'}`, p.needs && !/^nothing\.?$/i.test(p.needs) && `What I need from you: ${p.needs}`].filter(Boolean);
   if (!link) {
     const saved = await Promise.resolve().then(() => d().saveNote(`Report — ${w.title}`.slice(0, 90), `# Report — ${w.title}\n_${ownerOf(w) === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}, job #${w.id}, ${new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })} ET._\n\n${whole}`))
@@ -1423,7 +1489,7 @@ async function stop(id, owner = '') {
   // "2" means the job in slot 2 while one is running there; otherwise its id.
   const w = mine(running().find((x) => String(x.slot) === ref && isAra(x) === (owner === 'ara')) || list[ref], owner);
   if (!w) return `nothing of ${owner === 'ara' ? 'mine' : 'yours'} matches ${id}`;
-  if (['queued', 'held', 'unfinished'].includes(w.status)) { const was = w.status; update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return was === 'held' ? `#${w.id} was on hold and is now stopped for good` : was === 'unfinished' ? `#${w.id} is stopped: it won't be sent back` : `#${w.id} taken out of the line`; }
+  if (['queued', 'held', 'unfinished'].includes(w.status) || beingGraded(w)) { const was = beingGraded(w) ? 'unfinished' : w.status; update(w, { status: 'stopped', grading: false, gradeAt: null, endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return was === 'held' ? `#${w.id} was on hold and is now stopped for good` : was === 'unfinished' ? `#${w.id} is stopped: it won't be sent back` : `#${w.id} taken out of the line`; }
   const c = ctrls.get(w.id);
   if (c) { c.abort(); return `#${w.id} stopping`; }
   return `#${w.id} isn't running (${w.status})`;
@@ -1434,7 +1500,7 @@ async function recover() {
   if (!enabled()) return;
   await load();
   for (const w of Object.values(list)) {
-    if ((w.grading && w.status === 'done') || w.status === 'unfinished') { update(w, { recovered: true }); report(w); continue; } // the restart cut A.R.A.'s grading off: its report still goes out
+    if (beingGraded(w) || w.status === 'unfinished') { update(w, { recovered: true, gradeAt: null }); report(w, { again: beingGraded(w) }); continue; } // the restart cut A.R.A.'s grading off: its report still goes out
     if (w.status !== 'running') continue;
     if (w.kind === 'code' && w.issue) { update(w, { status: 'queued', progress: 'Watching it again after a server restart', recovered: true }); continue; }
     if ((w.attempts || 0) >= 2) {
@@ -1547,7 +1613,7 @@ async function stopById(id) {
   await load();
   const w = list[String(id)];
   if (!w || isAra(w)) return { ok: false, text: 'That one is not on your board any more.' };
-  if (['queued', 'unfinished'].includes(w.status)) { update(w, { status: 'stopped', endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return { ok: true, w, text: `⏹ Took "${w.title}" out of the line. Nothing else was touched.` }; }
+  if (['queued', 'unfinished'].includes(w.status) || beingGraded(w)) { update(w, { status: 'stopped', grading: false, gradeAt: null, endedAt: Date.now(), progress: 'Stopped' }); lead_().landed(w); return { ok: true, w, text: `⏹ Took "${w.title}" out of the line. Nothing else was touched.` }; }
   const c = ctrls.get(w.id);
   if (w.status === 'running' && c) { c.abort(); return { ok: true, w, text: `⏹ Stopping "${w.title}"${w.slot ? ` (number ${w.slot})` : ''}. Nothing else was touched.` }; }
   return { ok: false, w, text: `"${w.title}" already ended (${BOARD_STATE[w.status] || w.status}).` };
@@ -1666,9 +1732,11 @@ async function boardTick() {
 }
 
 // How an unfinished job is named wherever a persona reads the list: never as something that could be pushed.
-const stateOf = (w) => (w.status === 'unfinished' ? 'NOT finished, being checked right now' : w.partial && w.shipped ? 'NOT finished, but he had it pushed anyway' : w.partial && ['needs_you', 'done'].includes(w.status) ? 'NOT finished, NOT ready to push' : w.status);
+const stateOf = (w) => (beingGraded(w) ? 'its run ended and it is being graded right now: NOT finished until it is an A+' : w.status === 'unfinished' ? 'NOT finished, being checked right now' : w.partial && w.shipped ? 'NOT finished, but he had it pushed anyway' : w.partial && ['needs_you', 'done'].includes(w.status) ? 'NOT finished, NOT ready to push' : w.status);
+// An unfinished code job's own "say push" never reaches him; a browser or research job's words stay whole ("your account is ready" is the result).
+const quietTalk = (w, t) => (w.kind && w.kind !== 'code' ? String(t || '') : U.noPushTalk(t));
 // What it reported, as they may repeat it to him: an unfinished job's own "ready, say push" is left out.
-const toldOf = (w) => (w.partial ? U.spoken(w) || U.noPushTalk(verdictOf(w.result).body || w.result) : String(w.result || ''));
+const toldOf = (w) => (w.partial ? U.spoken(w) || quietTalk(w, verdictOf(w.result).body || w.result) : String(w.result || ''));
 function line(w) {
   const mins = Math.max(0, Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000));
   const now = w.percent != null ? `${w.percent}%${w.current ? ` (${w.current})` : ''}` : progressLabel(w);
@@ -1710,7 +1778,7 @@ async function mergedInMain(w) {
 const shippable = (w) => !w.dropped && w.kind === 'code' && w.purpose !== 'rebase' && (w.status === 'done' || w.partial) && w.branch && !/no commits/i.test(w.pushed || '');
 
 // finished code jobs whose work is not in main: what sitePreview looks through for a website it can open
-async function siteJobs() { await load(); return Object.values(list || {}).filter((w) => shippable(w) && !w.shipped && w.endedAt); }
+async function siteJobs() { await load(); return Object.values(list || {}).filter((w) => shippable(w) && !w.shipped && w.endedAt && !beingGraded(w)); }
 
 async function statusText(owner = '') {
   await load();
@@ -1722,6 +1790,7 @@ async function statusText(owner = '') {
   await Promise.all(all.filter(shippable).map(async (w) => {
     const m = w.shipped ? true : await mergedInMain(w);
     if (m === true) { tags[w.id] = ' — shipped (in main)'; if (!w.shipped) update(w, { shipped: Date.now() }); }
+    else if (m === false && beingGraded(w)) tags[w.id] = ' — never offer it as ready to push before its grade is in';
     else if (m === false) tags[w.id] = w.partial ? ' — its work so far is saved on its branch; never offer it as ready to push' : ' — waiting to ship (not in main yet)';
     else if (m === 'dropped') tags[w.id] = ' — dropped: its branch was deleted, nothing to ship';
     else tags[w.id] = ' — merge state UNKNOWN (GitHub could not be checked; do not call it waiting or shipped, check [BUILD_STATUS] or retry)';
@@ -1767,9 +1836,9 @@ async function jobRecord({ now = Date.now(), max = 6000 } = {}) {
   recent.sort((a, b) => (b.status === 'running') - (a.status === 'running')); // what is going on right now always fits
   for (const w of recent) {
     const who = isAra(w) ? 'YOURS' : "J.A.R.V.I.S.'s";
-    const when = w.endedAt ? `finished ${fmtAt(w.endedAt)}` : `started ${fmtAt(w.startedAt || w.createdAt || now)}`;
+    const when = beingGraded(w) ? `its run ended ${fmtAt(w.endedAt)}` : w.endedAt ? `finished ${fmtAt(w.endedAt)}` : `started ${fmtAt(w.startedAt || w.createdAt || now)}`;
     const state = stateOf(w);
-    const shipped = w.shipped ? ', shipped (in main)' : (w.kind === 'code' && w.status === 'done' && !w.partial && w.branch ? ', not shipped yet' : '');
+    const shipped = w.shipped ? ', shipped (in main)' : (w.kind === 'code' && w.status === 'done' && !w.partial && !w.grading && w.branch ? ', not shipped yet' : '');
     const said = w.endedAt && w.result ? ` — it reported: "${oneLine(w.partial ? toldOf(w) : stripRunHeader(String(w.result)), 260)}"` : (w.status === 'running' ? howFar(w, box[w.id]) : '');
     const l = `- #${w.id} (${who}, ${w.kind}) "${oneLine(w.title, 70)}" — ${state}${shipped}, ${when}${said}`;
     if (used + l.length > max) { lines.push(`- …and ${recent.length - lines.length} older ones: [ARA_JOB_STATUS] / [WORKER_STATUS] list them.`); break; }
@@ -1838,7 +1907,7 @@ function resolveShip(ref, owner = '') {
   const pick = [], missing = [], left = [];
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const want of wanted) {
-    if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach((w) => (w.partial ? left.push(w) : add(w))); continue; } // "all" is everything FINISHED; an unfinished one only by its own number or name
+    if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach((w) => (w.partial || w.grading ? left.push(w) : add(w))); continue; } // "all" is everything FINISHED; an unfinished one only by its own number or name
     const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).toLowerCase().includes(want));
     if (hit.length) { hit.forEach(add); continue; }
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
@@ -2267,7 +2336,7 @@ async function ship(ref, owner = '') {
   const said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
   const left = [];
   for (const w of resolveShip(ref, owner).left) if (![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
-  return left.length ? `${said} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
+  return left.length ? `${said} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"${beingGraded(w) ? ' (being graded right now)' : ''}`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
 }
 async function shipRun(ref, ctx) {
   await load();
@@ -2554,7 +2623,7 @@ async function orderedByHim(pa, asked) {
   const said = (rows || []).slice().reverse().filter((r) => !/^\[(SENT ON YOUR OWN|YOU SENT THIS|IN THE EMPIRE GROUP CHAT|A HAND-OFF|The server restarted|NOT SENT TO HIM|Your live progress)/.test(String(r.content || '')))
     .map((r) => (r.role === 'user' ? `MR. BURRUS to ${r.persona === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'}: ${cut(r.content, 2500)}` : `(${r.persona === 'ara' ? 'A.R.A.' : 'J.A.R.V.I.S.'} replied: ${cut(r.content, 260)})`));
   await load();
-  const done = Object.values(list).filter((w) => w.status === 'done' && w.endedAt && Date.now() - w.endedAt < 24 * 3600e3).map((w) => `- "${w.title}" (${w.partial ? 'partly done' : 'done'} ${fmtAt(w.endedAt)})`);
+  const done = Object.values(list).filter((w) => w.status === 'done' && !w.grading && w.endedAt && Date.now() - w.endedAt < 24 * 3600e3).map((w) => `- "${w.title}" (${w.partial ? 'partly done' : 'done'} ${fmtAt(w.endedAt)})`);
   const user = `THE JOB:\n${String(pa.title || '').slice(0, 200)}\n${String(pa.task || '').slice(0, 2500)}\n\nFinished jobs, last day:\n${done.slice(-15).join('\n') || '(none)'}\n\nTHE CONVERSATION, oldest first:\n${said.join('\n').slice(-20000)}\n\nMR. BURRUS, just now: ${cut(raw, 3000)}\n\nOne word: ORDERED or NOT.`;
   // Two tries. null = the check itself failed, which is never reported to him as "you didn't order it".
   for (let n = 0; n < 2; n++) {
@@ -2567,8 +2636,8 @@ async function orderedByHim(pa, asked) {
   return null;
 }
 // The same plan already going (whoever it belongs to): never started twice.
-async function alreadyGoing(pa) { await load(); return Object.values(list).find((w) => ['running', 'queued', 'unfinished'].includes(w.status) && samePlan(w, pa)) || null; }
-const dupText = (tagName, dup) => `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : dup.status === 'unfinished' ? 'not finished yet and being checked right now' : 'waiting in line'} as #${dup.id} ("${dup.title}"). Nothing new was started and nothing is wrong: say it IS under way, with that number.`;
+async function alreadyGoing(pa) { await load(); return Object.values(list).find((w) => (['running', 'queued', 'unfinished'].includes(w.status) || beingGraded(w)) && samePlan(w, pa)) || null; }
+const dupText = (tagName, dup) => `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : dup.status === 'unfinished' ? 'not finished yet and being checked right now' : dup.status === 'done' ? 'built and being graded right now' : 'waiting in line'} as #${dup.id} ("${dup.title}"). Nothing new was started and nothing is wrong: say it IS under way, with that number.`;
 
 // Can a build be started on GitHub from here?
 const codeReady = () => enabled() && !!(process.env.GITHUB_TOKEN || (deps && deps.gh));
@@ -2607,7 +2676,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
     if (ok) {
       await load();
       const pa0 = parseStartArg(arg);
-      const dup = Object.values(list).find((w) => ['running', 'queued', 'unfinished'].includes(w.status) && ownerOf(w) === (ara ? 'ara' : 'jarvis') && samePlan(w, pa0));
+      const dup = Object.values(list).find((w) => (['running', 'queued', 'unfinished'].includes(w.status) || beingGraded(w)) && ownerOf(w) === (ara ? 'ara' : 'jarvis') && samePlan(w, pa0));
       if (dup) return { run: false, text: `${tagName}: NOT STARTED AGAIN — that plan is already ${dup.status === 'running' ? `running${dup.slot ? ` in slot ${dup.slot}` : ''}` : 'waiting in line'} ("${dup.title}"). Nothing new was started. Tell him it's already under way.` };
       console.log(`workers: ${tagName} "${String(pa0.title).slice(0, 60)}" runs on his earlier go (${ok.via})`);
       return { run: true, earlier: ok };
@@ -2641,6 +2710,7 @@ async function startGate(arg, { asked = '', depth = 0, replay = false, owner = '
 // instead of a worker"). Tag names stay; what he reads and hears is first person.
 const FIRST_PERSON = `HOW YOU TALK ABOUT THIS (his standing order, 2026-12-07): it is ALL YOU. You are one person who can do several things at once; background jobs are just you doing more than one thing. Never say "worker", "a worker is on it", "handed to a worker", "worker 3" or "worker #300". Say it as yourself, first person, in your own words and varied each time: "I'm on it", "I've started that", "I've got two things going", "I finished the group-chat fix", "I'm still working on that", "I'll have that for you shortly". Never repeat one canned confirmation line (and never echo back his own sample wording as a stock reply). To refer to one, use what it is ("the group-chat fix") or its slot ("number 2"); he may say "stop number 2" and the tag still takes the slot. Keep everything else the same: same agree-first rule, same hard cap, same report when it ends.`;
 const WORKER_TOOLS = ` - [WORKER_START: code|browse|research | short title | the full task, self-contained | Drive note title (browse only, optional)] — start something running in the background so you stay free to talk to him. The task is everything after the title, so pipes, quotes and line breaks inside it are fine (keep any [ ] brackets balanced). RESEARCH goes to S.A.G.E.: a task that only needs information (a market, a niche, a method, a comparison, no code change) is "research": S.A.G.E. runs her deep, cited research, saves it as a Drive note, and it comes back to him as a plain brief (title, findings and numbers, sources, the Drive link), never a branch or a "waiting to ship" line; it is never something to push. code = your own Claude Code on its own GitHub runner (not the server), on a worker/ branch cut from main: it commits, the job pushes that branch only, never main; good for any general job (code, research, checks, writing), big ones included: it has Chrome, ffmpeg, ImageMagick and Python, puts any picture, video or file he should see in his Google Drive (node scripts/job-upload.js, never GitHub), and a job too big for one run (about 3 h) carries on in up to 3 runs on the same branch by itself. Put any Google Drive file it needs in the task as its link (drive.google.com/file/d/…, docs.google.com/…) or "drive: <id>": it downloads the file through the server, however big. browse = a browser task on the server, its result saved to that Drive note; one browse at a time. Every browser shares the same saved logins, so a site you or A.R.A. are signed in to works here too. A file in his Google Drive is read with your Drive tags ([READ_NOTE], [SEARCH_DRIVE], [READ_FILE_ID]), not a browse job. HARD CAP: 8 things of yours running at once (A.R.A. has a separate 8 of her own); only one browse job runs at a time (the server's memory), code jobs use the rest; the rest wait in line. Call them by their slot, "number 1" to "number 8", never by a running count; [WORKER_STOP: 2] stops the one in slot 2. [WORKER_MESSAGE: 2 | the message] talks to the code job in slot 2 while it runs (a correction, an answer, a change of plan); it reaches the job within about a minute, right after its next action. Anything he says that changes a running job goes there at once this way. Your jobs also call you mid-job with questions: they reach you here as "ONE OF YOUR OWN WORKERS IS ASKING" — answer so they keep going. A browse job stuck on information (a sign-in, an account email, a code) gets it from A.R.A., who searches his email and notes, and carries on; only what nobody can supply comes to him, from you. Each one's progress shows live on his notification strip, and its report goes straight to him on your bot when it ends (you'll see it in this chat), so you don't need to relay it; if he asks, read [WORKER_STATUS]. A code job's work ships when he says push / ship / merge: [WORKER_SHIP: id] (or all = every FINISHED one; an unfinished one is left out and named, and goes only when he names it himself; or any branch name) — the server merges it into main and redeploys if server code changed; never merge by hand. Shipping several is ALL OR NOTHING (his standing rule): list the ids comma-separated in ONE tag, [WORKER_SHIP: 99, 102, 103] (several tags in one reply are combined into one anyway); the server test-merges them all, in order, on a temporary branch first, and if any one conflicts or errors it merges NOTHING and the receipt names each branch's state — tell him that before anything goes in, never ship the clean ones alone. When the ONLY problem is a conflict (his standing rule: "if code clashes, fix it and push"), the server does not stop: it starts the fix by itself (no Start card; main merged into the branch keeping both sides, tests run, pushed), then re-ships the whole batch in the same order with one redeploy when the fix reports DONE, and tells him what clashed and that it's live; at most 2 fix rounds per batch; if a fix fails or its tests fail nothing ships and he's told why with the evidence. So on a conflict receipt just tell him you're fixing it, don't ask him anything. Use this for EVERY task, whatever its length (his standing order, 2026-11-22), so you are always free to talk to him — but only once you and he agree on the problem and the plan: when he reports a problem or asks why, first tell him what you think is wrong (with evidence) and how you'd fix it, and ask; [WORKER_START] on anything but his clear go becomes a Start card and starts nothing (once he has said go on a plan, or tapped its Start card, the same plan runs without another card). Only straight answers and seconds-long lookups stay in the conversation.
+ - Every job that says it is finished is checked by you and then graded by A.R.A. before he hears of it, whoever started it; anything under an A+ goes back by itself. [GRADES] has the real grades. Never call one finished that the status says is being graded.
  - [WORKER_STATUS] — everything you have going: running, waiting, done, with its current step and GitHub link. [WORKER_STOP: id or slot] — stop one (a GitHub run is cancelled).
  - ${require('./sitePreview').HOW()}
  - ${FIRST_PERSON}`;

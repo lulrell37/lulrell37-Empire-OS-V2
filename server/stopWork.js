@@ -23,7 +23,7 @@ async function items(persona, exclude = null) {
   const J = require('./jobProgress'), W = require('./workers');
   await J.load();
   const out = J.live().filter((j) => !j.via && j.id !== String(exclude || '')).map((j) => ({ id: `j${j.id}`, board: j.root || (j.kind === 'handoff' && j.from) || j.persona, from: j.from || '', title: j.title, step: j.current || j.progress || '', mins: Math.round((Date.now() - j.startedAt) / 60000) }));
-  for (const w of Object.values(await W.list() || {})) if (!W.isAra(w) && ['running', 'queued', 'unfinished'].includes(w.status)) out.push({ id: `w${w.id}`, board: w.askedBy || 'jarvis', from: w.askedBy ? 'jarvis' : '', title: w.title, step: w.status === 'queued' ? 'waiting in line' : w.status === 'unfinished' ? 'not finished, being checked' : (w.current || ''), mins: Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000), slot: w.slot });
+  for (const w of Object.values(await W.list() || {})) if (!W.isAra(w) && (['running', 'queued', 'unfinished'].includes(w.status) || (w.status === 'done' && w.grading))) out.push({ id: `w${w.id}`, board: w.askedBy || 'jarvis', from: w.askedBy ? 'jarvis' : '', title: w.title, step: w.status === 'queued' ? 'waiting in line' : w.status === 'unfinished' ? 'not finished, being checked' : w.status === 'done' ? 'its run ended, being graded' : (w.current || ''), mins: Math.round((Date.now() - (w.startedAt || w.createdAt)) / 60000), slot: w.slot });
   return out;
 }
 async function stopOne(it) {
@@ -84,7 +84,7 @@ async function tag(name, arg, { asked = '', persona = 'ara', exclude = null, con
   // (2026-12-20: the three reviews were switched off and claim-fix jobs #509-511 started anyway, minutes later).
   let held = '';
   if (hold) {
-    try { await (deps && deps.hold ? deps.hold() : require('./switches').set(['auto_builds'], false, { by: persona })); held = ' HELD: J.A.R.V.I.S. starts nothing by himself any more (no claim fixes, auto fixes, reruns, reviews or audits) until he says "turn auto builds back on". What he orders himself still runs. Trading, briefs and alerts were not touched.'; }
+    try { await (deps && deps.hold ? deps.hold() : require('./switches').set(['auto_builds'], false, { by: persona })); held = ' HELD: J.A.R.V.I.S. starts nothing by himself any more (no claim fixes, auto fixes, reruns, reviews or audits) until he says "turn auto builds back on". What he orders himself still runs, and still goes back until it is an A+ (only [SWITCH_OFF: redo my orders], on his word, stops that). Trading, briefs and alerts were not touched.'; }
     catch (e) { console.error(`stop jobs failed: hold: ${e.message}`); held = ` The hold on new automatic jobs did NOT save (${e.message}): emit [SWITCH_OFF: auto builds] now.`; }
   }
   if (!list.length) return `STOP_JOBS: nothing is running, so there was nothing to stop.${held || ' No switch was changed.'}`;

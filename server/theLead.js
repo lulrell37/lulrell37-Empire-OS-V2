@@ -125,7 +125,7 @@ async function sync() {
 }
 function settle(i, w, now) {
   const U = require('./unfinished'), l = w.partial ? U.lists(w) : null;
-  const says = l ? short(`NOT ready. ${l.fix.length ? `Still broken: ${l.fix.join('; ')}` : l.him.length ? `Only you can give: ${l.him.join('; ')}` : U.noPushTalk(w.result)}`, 240) : short((w.plain && w.plain.needs) || w.result, 240);
+  const says = l ? short(`NOT ready. ${!l.fix.length && !l.him.length ? U.noPushTalk(w.result) : [l.fix.length && `Still broken: ${short(l.fix.join('; '), l.him.length ? 110 : 220)}`, l.him.length && `Only you can give: ${short(l.him.join('; '), l.fix.length ? 110 : 220)}`].filter(Boolean).join('. ')}`, 300) : short((w.plain && w.plain.needs) || w.result, 240);
   if (w.status === 'done') {
     const code = w.kind === 'code' && w.pushed && /pushed/.test(w.pushed);
     Object.assign(i, code && !w.shipped ? { status: 'built', branch: w.branch, note: w.checkNote || '' } : { status: code ? 'live' : 'finished', closedAt: now, note: '' }, { endedAt: now });
