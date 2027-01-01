@@ -143,9 +143,12 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     const r = await twice(async () => parse(await D().ask(SYSTEM, user, 'push when done'), new Set(jobs.map((w) => w.id))));
     if (/\?\s*$/.test(text) && !/\b(?:don'?t|not|hold (?:off|up|that|it)|stop|cancel|never ?mind|first|instead|before|back)\b/i.test(text)) r.takeBack = []; // "Wait, what is that job again?" is a question: it takes nothing back
     const back = [], saved = [];
+    // What he said before this and is still being answered: the thread gets it only later, and it must not read as a change of mind then (stands).
+    const prior = require('./newestWord').before(at).slice(-6).map((x) => norm(spoken(x)).slice(0, 300)).filter(Boolean);
+    if (r.whenDone.length && prior.length) for (const x of (await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 40", [at - 30 * 60e3])).rows || []) { const k = prior.indexOf(norm(spoken(x.content)).slice(0, 300)); if (k >= 0) prior.splice(k, 1); } // already in it
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
-      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, ...(bare(text) && last ? { offer: lastAsk(last.text) } : {}), prior: require('./newestWord').before(at).slice(-6).map((x) => norm(spoken(x)).slice(0, 300)).filter(Boolean), ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, ...(bare(text) && last ? { offer: lastAsk(last.text) } : {}), prior, ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
     if ((saved.length || back.length || r.now) && !r.fresh) spend(text, at); // used: never carried over to the next job he orders

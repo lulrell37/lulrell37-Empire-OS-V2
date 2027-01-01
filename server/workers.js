@@ -2040,7 +2040,7 @@ async function evaluatePending(id) {
       const files = await filesOf(owner, repo, { branch: b.combined }).catch(() => []);
       combinedServer = files.some((x) => /^server\//.test(x) || /^site\//.test(x));
     }
-    const gone = b.combined ? '' : await aheadGone(b); // he took his early word back while the clash was being fixed
+    const gone = await aheadGone(b); // he took his early word back while the clash was being fixed
     if (gone) { b.state = 'closed'; await putPending(id, b); await tellHim(gone, b); return; }
     const one = !b.combined && b.refs.length === 1 && list[(b.ids || [])[0]]; // one job = exactly that job, never a title that happens to hold its number
     const out = one && !one.shipped ? await shipJob(one, ctx) : await shipRun(b.combined || (b.ids || b.refs).join(', '), ctx);
