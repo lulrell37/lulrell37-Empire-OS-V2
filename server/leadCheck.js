@@ -64,6 +64,11 @@ function evidence(w) {
   seen.then((s) => { if (s.unopened.length) opened.delete(w); }, () => opened.delete(w)); // something didn't open: the next look tries again
   return seen;
 }
+// Where the job's branch left main, kept with the job: after it is merged, comparing with main shows nothing.
+async function base(w) {
+  const { owner, repo } = D().repo(), c = await D().gh(`/repos/${owner}/${repo}/compare/main...${encodeURIComponent(w.branch)}`);
+  if (c && c.merge_base_commit && c.ahead_by !== 0) w.baseSha = c.merge_base_commit.sha;
+}
 async function look(w) {
   let blocked = ''; const out = [], unopened = [], ask = `${w.said || ''}\n${w.title}\n${ownAsk(w)}`;
   const miss = (what, e) => { unopened.push(what); console.error(`jarvis check failed: opening ${what} of #${w.id}: ${e.message}`); };
@@ -77,8 +82,9 @@ async function look(w) {
     let left = DIFF_CHARS;
     for (const [url0, where, what] of from) try {
       // Already in main (he had it pushed before its grade was in): compared with main it shows nothing, so it is compared with where it started.
-      const was = !where && w.shipped && w.baseSha && !w.branchWaits, c = await D().gh(was ? at(`${owner}/${repo}`, w.baseSha) : url0), files = (c && c.files) || [], shown = [], names = [];
-      if (!where && !w.shipped && c && c.merge_base_commit) w.baseSha = c.merge_base_commit.sha;
+      const was = !where && (w.shipped || w.shippedEarlier) && w.baseSha, c = await D().gh(was ? at(`${owner}/${repo}`, w.baseSha) : url0), files = (c && c.files) || [], shown = [], names = [];
+      if (was) out.push('(A version of this job is already in main, so its code is compared with where it started. It may also show other work that was merged since; that is not this job\'s.)');
+      if (!where && !was && !w.shipped && !w.shippedEarlier && c && c.merge_base_commit) w.baseSha = c.merge_base_commit.sha;
       if (!where && w.shipped && !files.length) { unopened.push('the changed code (it is already merged, which is not a fault of the work)'); continue; }
       for (const f of files) {
         const p = f.patch ? cut(f.patch, FILE_CHARS) : '';
@@ -145,4 +151,4 @@ async function check(w, { mayRedo = true } = {}) {
     note: good ? (v.notSeen.length ? 'nobody has seen all of it work yet' : '') : open ? 'NOT ready: not finished' : `still ${v.grade}: ${v.fix[0]}`,
     line: `I checked it myself: ${grades.join(', sent back → ')}.${good ? '' : open ? ' It is NOT finished.' : ` Still not right: ${v.fix.join(' ')}`}${unseen}${blind}` };
 }
-module.exports = { check, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };
+module.exports = { check, base, evidence, parse, enabled, MAX_REDO, SYSTEM, _set: (x) => { deps = x; } };

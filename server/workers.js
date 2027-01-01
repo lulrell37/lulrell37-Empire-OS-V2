@@ -1012,7 +1012,7 @@ async function checkedBack(w) {
   if (w.status !== was || runOf(w) !== run) return true; // he started it again or stopped it meanwhile: this look was at the earlier run
   if (!c) return false;
   const bad = !!c.grade && c.grade !== 'A+';
-  update(w, { ...(c.line ? { checks: c.grades, checkLine: c.line, checkNote: c.note } : {}), ...((open && c.grade) || bad ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}), ...(c.grade && !c.redo ? { checkedRun: run } : {}) });
+  update(w, { ...(c.line ? { checks: c.grades, checkLine: c.line, checkNote: c.note } : {}), ...((open && c.grade) || bad ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}), checkFix: bad && !open ? c.fix || [] : null, ...(c.grade && !c.redo ? { checkedRun: run } : {}) });
   if (!c.grade && !open) { w.gradeWhy = oneLine(c.down || 'the check did not come back', 160); return 'down'; }
   return c.redo ? sendBack(w, c, 'check', was) : false;
 }
@@ -1025,7 +1025,7 @@ async function onItsBranch(w) {
 }
 // Is a push of it under way this second (its last check, or a clash being fixed)? Then his report doesn't ask him to push.
 async function goingOut(w) {
-  const on = (all, st) => Object.values(all || {}).some((b) => b.state === st && (b.ids || []).map(String).includes(String(w.id)));
+  const on = (all, st) => Object.values(all || {}).some((b) => b.state === st && (b.ids || []).map(String).includes(String(w.id)) && (!b.runs || !b.runs[w.id] || b.runs[w.id] === runOf(w))); // that push took this very run
   return w.kind === 'code' && !w.shipped && (on(await loadPending().catch(() => ({})), 'fixing') || on(await loadIntegration().catch(() => ({})), 'checking'));
 }
 function waitForBranch(w, kind = '') { // kind: a grade just came that isn't acted on now; it is given again after the fix, so it isn't counted
@@ -1070,7 +1070,8 @@ async function gradedBack(w) {
   const bad = !open && g.grade !== 'A+', fix = g.fix && g.fix.length ? g.fix : [g.why || 'it is not an A+ yet'];
   update(w, { grades: g.grades, gradeLine: open && g.grade === 'A+' ? '' : g.line,
     ...(open && !(w.openFix || []).length ? { openFix: g.fix || [], openHim: w.openHim || [], heldBack: !back && (g.fix || []).length > 0 } : {}),
-    ...(bad ? { openFix: [...new Set([...(w.openFix || []), ...fix])].slice(0, 12), openHim: w.openHim || [], heldBack: !back } : {}), gradeNones: 0, ...(g.redo ? {} : { gradedRun: run }) });
+    // his faults and hers, each from their own newest look: what an earlier grade of this run named doesn't outlive a better one
+    ...(!open ? { openFix: [...new Set([...(w.checkFix || []), ...(bad ? fix : [])])].slice(0, 12), openHim: w.openHim || [], heldBack: !back && (bad || !!(w.checkFix || []).length) } : {}), gradeNones: 0, ...(g.redo ? {} : { gradedRun: run }) });
   return g.redo ? sendBack(w, g, 'grade', was) : false;
 }
 // ── Nothing is reported as finished until it is an A+ (owner, 2027-01-01) ──
@@ -1083,8 +1084,10 @@ const canCheck = (w) => !w.purpose && !isAra(w) && !(deps && !deps.checkJob) && 
 const canGrade = (w) => !['rebase', 'integration'].includes(w.purpose) && !(deps && !deps.gradeJob) && (!!(deps && deps.gradeJob) || require('./araGrade').enabled());
 const beingGraded = (w) => w.status === 'done' && !!w.grading;
 const gating = new Set(), gradeTimers = new Map();
-// Merged just now. A job that went back to work since holds newer work than what was merged: that part is not in main.
-function markShipped(w) { update(w, ['running', 'queued', 'held', 'unfinished'].includes(w.status) ? { shippedEarlier: Date.now() } : { shipped: Date.now() }); }
+// Merged just now: run = the run of the job that push took (kept with the push). A job that has gone back to work since holds newer work than
+// what was merged, finished or not: that part is not in main and can still go out.
+const runsOf = (ws) => Object.fromEntries(ws.filter((w) => !w.external && w.id).map((w) => [String(w.id), runOf(w)]));
+function markShipped(w, run) { update(w, (run && run !== runOf(w)) || ['running', 'queued', 'held', 'unfinished'].includes(w.status) ? { shippedEarlier: Date.now() } : { shipped: Date.now() }); }
 async function gate(w) { // true = no report now
   if (!['done', 'unfinished'].includes(w.status) || ['rebase', 'integration'].includes(w.purpose)) return false;
   if (w.status === 'done' && !w.grading && !canCheck(w) && !canGrade(w)) return false; // both are switched off on this server
@@ -1094,7 +1097,7 @@ async function gate(w) { // true = no report now
   const was = w.status;
   try {
     if (was === 'done') update(w, { grading: true, gradeAt: null, ...(w.checkedRun === runOf(w) || w.gradedRun === runOf(w) ? {} : { openFix: null, openHim: null, heldBack: false }) });
-    if (await onItsBranch(w)) return waitForBranch(w);
+    if (await onItsBranch(w)) { if (!w.baseSha && !(deps && !deps.checkJob && !deps.gradeJob)) await require('./leadCheck').base(w).catch(() => {}); return waitForBranch(w); }
     for (const look of [checkedBack, gradedBack]) {
       const r = await look(w);
       if (r === true) return true;
@@ -2109,7 +2112,7 @@ async function startCombine(pick, conflicts, ctx) {
   const pending = await loadPending();
   const id = (ctx.batch && pending[ctx.batch] && ctx.batch) || `b${Date.now().toString(36)}`;
   const branch = `worker/combined-${id}`;
-  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
+  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), runs: runsOf(pick), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
   const fx = await start({ kind: 'code', title: `Combine ${pick.length} branches`.slice(0, 80), task: combineTask(branch, pick), purpose: 'rebase', branch });
   prev.round = round;
   prev.combined = branch;
@@ -2125,7 +2128,7 @@ async function startRebase(pick, conflicts, ctx) {
   const round = (ctx.round || 0) + 1;
   const pending = await loadPending();
   const id = (ctx.batch && pending[ctx.batch] && ctx.batch) || `b${Date.now().toString(36)}`;
-  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
+  const prev = pending[id] || { refs: pick.map((w) => w.branch), ids: pick.map((w) => (w.external ? w.branch : w.id)), runs: runsOf(pick), titles: Object.fromEntries(pick.map((w) => [w.branch, w.title])), createdAt: Date.now(), history: [] };
   const workers = {};
   for (const w of conflicts) {
     const fx = await start({ kind: 'code', title: `Fix conflict: ${w.branch}`.slice(0, 80), task: rebaseTask(w.branch, ''), purpose: 'rebase', branch: w.branch });
@@ -2209,7 +2212,7 @@ function markCombinedShipped(b, server) {
   for (const wid of b.ids || []) {
     const w = list[wid];
     if (!w) continue;
-    if (!w.shipped) markShipped(w);
+    if (!w.shipped) markShipped(w, (b.runs || {})[wid]);
     try {
       if (w.purpose === 'claimfix') require('./claimCheck').onShipped(w);
       require('./fixVerify').onShipped(w, { server });
@@ -2277,7 +2280,7 @@ async function integrationBegin(pick, state, tmp, ctx) {
   const files = new Set(); let server = false, app = false;
   for (const s of state) for (const f of (s.already ? [] : s.files || [])) files.add(f);
   for (const f of files) { if (/^server\//.test(f) || /^site\//.test(f)) server = true; if (!NO_APK.test(f)) app = true; }
-  const b = { id, branch: tmp, refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
+  const b = { id, branch: tmp, refs: state.map((s) => s.w.branch), ids: state.map((s) => (s.w.external ? s.w.branch : s.w.id)), runs: runsOf(state.map((s) => s.w)), titles: state.map((s) => s.w.title), round: 1, server, app, state: 'checking', createdAt: Date.now(), history: [], batch: ctx.batch || '' };
   const fx = await start({ kind: 'code', title: `Integration check: ${b.refs.length === 1 ? b.refs[0] : `${b.refs.length} branches`}`.slice(0, 80), task: integrationTask(b, 1, ''), purpose: 'integration', branch: tmp });
   b.workerId = fx.id;
   const all = await loadIntegration(); all[id] = b; await saveIntegration(all);
@@ -2371,7 +2374,7 @@ async function integrationEvaluate(id) {
     // A combined branch stands for the batch's real workers (b.batch -> app_settings.ship_pending).
     const shippedIds = new Set(b.ids);
     if (b.batch) { const pb = (await loadPending())[b.batch]; if (pb) { (pb.ids || []).forEach((x) => shippedIds.add(x)); pb.state = 'closed'; const cur = await loadPending(); cur[b.batch] = pb; await savePending(cur); } }
-    for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) markShipped(sw); shipFollowUps(sw, !!b.server); } }
+    for (const wid of shippedIds) { const sw = list[wid]; if (sw) { if (!sw.shipped) markShipped(sw, (b.runs || {})[wid]); shipFollowUps(sw, !!b.server); } }
     await integrationClose(all, b, id);
     const tail = shipTail([`${b.refs.length} branch${b.refs.length === 1 ? '' : 'es'} merged into main after the integration check${note}`], b.server, b.app);
     const fixed = w.pushed && !/no commits/i.test(w.pushed);
@@ -2787,4 +2790,4 @@ const sendUpdate = (w, text) => d().tell(text, ownerOf(w), { alert: true });
 const tellFor = (w, text) => (herJob(w) ? throughHer(text, { to: w.askedBy }) : d().tell(text, ownerOf(w)));
 async function seedLessons() { await load(); return require('./jobLessons').seed(Object.values(list || {}).sort((a, b) => a.createdAt - b.createdAt)); }
 module.exports = { _jobHow: JOB_FILES_HOW, sendUpdate, tellFor, seedLessons, siteJobs, codeReady, oneAtATime, orderedByHim, ORDER_SYSTEM, alreadyGoing, jobRecord, spokenRundown, spokenResearch, fitSpoken, voiceBody, liveSpoken, _ownTask: ownTask, previewGrant, history, noteUpload, uploadLines, JOB_FILES_HOW, _tell: (t) => d().tell(t), driveNamesIn, namedDriveIds, contradictory, _resolveShip: (r, o) => resolveShip(r, o), stripRunHeader, verdictOf, _passBody: passBody, ARA_JOB_TOOLS, FIRST_PERSON, isAra, ownerOf, parseStartArg, researchOnly, shippable: (w) => shippable(w), intentGo, intentVerdict, INTENT_SYSTEM, quotedReply, stripReply, recentJarvisReplies, _integration: loadIntegration, _spokenNote: spokenNote, _resumeIntegration: resumeIntegration, list: async () => { await load(); return list; }, _resumePending: resumePending, _pending: loadPending, _report: (w) => report(w), get, message, onlyHim, ownerGo, startGate, spokenReport, VOICE_MAX, kick, start, stop, ship, driveIdsIn, fileGrant, photosIn, grantPhotos, photoGrant, MAX_LEGS, recover, statusText, forApp, tag, WORKER_TOOLS, enabled, _setDeps: (x) => { deps = x; list = null; loadError = ''; board = undefined; boardLast = 0; boardFailSeen.clear(); }, _list: () => list, _boardText: () => boardText(), logFailure, browseStatus, codeStatus, FAIL_KEY, _tgBoardDeps: tgBoardDeps, parsePlan, percentOf, progressLabel, readPlanComment, PLAN_FILE, _autoRerun: (w, o, a) => autoRerun(w, o, a), _adoptLimited: () => adoptLimited(), legCap, sendBoardAsk, rememberGo, approvedEarlier, samePlan, planIn, mergedInMain: (w) => mergedInMain(w), tellOwner: (t, o) => d().tell(t, o), boardTap, boardButtons, stopById, plainBody, liveLine, extractPlain, parsePlain, PLAIN_SHORT };
-Object.assign(module.exports, { _markShipped: markShipped, redoHeld, maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
+Object.assign(module.exports, { _markShipped: markShipped, _runsOf: runsOf, redoHeld, maxAtOnce: () => MAX(), holdJob, hold, resume, setPrio, allow, workOnly, hisWordsFor, selfMade, _queued: () => queued() });
