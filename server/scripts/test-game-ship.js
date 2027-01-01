@@ -52,7 +52,7 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(); o = await ship('551, 548'); ok(merged.join() === 'worker/551-x' && /merged/.test(o) && /GAME WORK/.test(o) && /#548/.test(o), 'one of each: the ordinary one ships, the game one is said', o);
   setup(); o = await ship('582'); ok(merged.includes('worker/582-x') && /GAME WORK/.test(o) && /#582/.test(o), 'a job with a half in each: its half here ships, its game half is said', o);
   setup(); o = await ship('548, 999'); ok(/NOTHING merged/.test(o) && /999/.test(o) && /GAME WORK/.test(o) && !merged.length, 'a number nobody knows still stops the push, and the game job is still said', o);
-  setup(); o = await ship('551, 999'); ok(/NOTHING merged — no finished job or branch matches: 999\. Tell Mr\. Burrus before anything goes in\.$/.test(o) && !merged.length && !/GAME/.test(o), 'without a game job the old words stay', o);
+  setup(); o = await ship('551, 999'); ok(/NOTHING merged — no finished job or branch matches: 999\. Tell Mr\. Burrus before anything goes in\. A job leaves this list about a day after it ends, so this does NOT mean it was never done/.test(o) && !merged.length && !/GAME/.test(o), 'without a game job the old words stay', o);
   setup(['543']); o = await ship('543'); ok(/NOTHING merged|nothing to ship/.test(o) && !/GAME/.test(o), 'a job that only looked at the game project is not called game work', o);
   setup(['570']); o = await ship('570'); ok(!/GAME/.test(o), 'one still running is not called finished', o);
   setup(); o = await ship('13'); ok(!/GAME/.test(o) && !merged.length, 'a list item with no job is never guessed at', o);
@@ -98,6 +98,12 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   setup(['563']); o = await ship('worker/563-x'); ok(/GAME WORK/.test(o) && !merged.length, 'a game job by its branch name: never merged from here', o);
   setup(['563']); o = await ship('skills'); ok(/GAME WORK/.test(o) && !merged.length, 'a game job by one word of its name: never taken for a branch', o);
   setup(['551']); o = await ship('feature/other'); ok(merged.join() === 'feature/other' && !/GAME/.test(o), 'any other branch still ships by its name', o);
+  for (const r of ['551, 548, Marches', '551, 548, worker/548-x', '551, marches and shield']) { setup(['548', '551']); o = await ship(r); ok(merged.join() === 'worker/551-x' && (o.match(/#548/g) || []).length === 1, `"${r}": the same game job said twice never stops the rest`, o); }
+  for (const r of ['worker/551-salt-and-pepper', 'worker/551-salt-and-pepper, and 551']) { setup(['551']); plus('551', { branch: 'worker/551-salt-and-pepper' }); o = await ship(r); ok(merged.join() === 'worker/551-salt-and-pepper', `a branch with "and" in its name: ${r}`, o); }
+  half(['583'], ['551', '583']); plus('583', { title: 'Keyboard words again' }); o = await ship('Keyboard words'); ok(merged.join() === 'worker/551-x', 'the whole name of a finished job never takes an unfinished one along', o);
+  half(['583'], ['551', '583']); plus('583', { title: 'Keyboard words again' }); o = await ship('keyboard'); ok(merged.join() === 'worker/551-x' && (o.match(/LEFT OUT[^.]*#583/g) || []).length === 1, 'a word both share: the finished one ships, the other is named', o);
+  setup(['551']); o = await ship('548'); ok(/does NOT mean it was never done/.test(o) && !merged.length, 'a job too old for the list is never called never done', o);
+  setup(['551']); o = await ship('no such thing'); ok(!/does NOT mean/.test(o), 'only said of a number', o);
   half(['548']); o = await W.statusText(); ok(/#?548[^\n]*NOT finished, NOT ready to push/.test(o) && !/548[^\n]*say "?push/.test(o), 'the job list: unfinished first, then where the game work is', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');

@@ -1833,23 +1833,27 @@ const CONFLICT_TEXT = (w) => `it conflicts with main; start a conflict fix for i
 
 // Which workers (or branches) a ship ref names. Several can be named in one ref:
 // "99, 102, 103" or "all". Returns { pick, missing }.
+// Several in one push: "9, 10 and 11". An "and" inside a branch's name (worker/5-salt-and-pepper) is no separator.
+const SHIP_SEP = /\s*[,;]\s*(?:and\s+)?|\s+and\s+/i;
 function resolveShip(ref, owner = '') {
   // "all" from A.R.A. is her own finished jobs only; from J.A.R.V.I.S. it is everything finished, as before (ids and branches reach any).
   const done = Object.values(list).filter((w) => (owner !== 'ara' || isAra(w) || String(ref || 'all').trim().toLowerCase() !== 'all') && w.kind === 'code' && !['rebase', 'integration'].includes(w.purpose) && (w.status === 'done' || w.partial) && w.branch && !w.shipped && !/no commits/i.test(w.pushed || ''));
-  const tokens = String(ref || 'all').split(/[,;]|\band\b/i).map((x) => x.trim().replace(/^(worker\s+)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
+  const tokens = String(ref || 'all').split(SHIP_SEP).map((x) => x.trim().replace(/^(worker\s+)?#?/i, (m) => /worker/i.test(m) ? '' : '').toLowerCase()).filter(Boolean);
   const wanted = tokens.length ? tokens : ['all'];
   const pick = [], missing = [], left = [];
   const add = (w) => { if (!pick.some((p) => p.branch === w.branch)) pick.push(w); };
   for (const want of wanted) {
     if (want === 'all') { done.sort((a, b) => a.createdAt - b.createdAt).forEach((w) => (w.partial ? left.push(w) : U.openOnTop(done, w) ? 0 : add(w))); continue; } // "all" is everything FINISHED; an unfinished one only by its own number or name
     const hit = done.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || (!/^#?\d+$/.test(want) && String(w.title).toLowerCase().includes(want))); // a bare number is a job's number, never a piece of a title
-    if (hit.length) { hit.forEach(add); continue; }
+    // its own number, branch or whole name first; a word that finished and unfinished jobs share means the finished ones
+    const exact = hit.filter((w) => w.id === want.replace(/^#/, '') || w.branch.toLowerCase() === want || String(w.title).trim().toLowerCase() === want), ready = hit.filter((w) => !w.partial);
+    if (hit.length) { if (exact.length) exact.forEach(add); else if (ready.length) { ready.forEach(add); left.push(...hit.filter((w) => w.partial)); } else hit.forEach(add); continue; }
     // Not a worker's: any other branch on GitHub ships the same way (pushing code is his job).
-    const raw = String(ref).split(/[,;]|\band\b/i).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);
+    const raw = String(ref).split(SHIP_SEP).map((x) => x.trim()).find((x) => x.toLowerCase().replace(/^#/, '') === want);
     if (raw && /^[\w./-]+$/.test(raw) && !/^\d+$/.test(raw) && !gameJobs().some((w) => String(w.branch || '').toLowerCase() === want || String(w.title).toLowerCase().includes(want))) add({ id: '', title: raw, branch: raw, createdAt: 0, external: true });
     else missing.push(want);
   }
-  return { pick, missing, wanted, left: left.filter((w) => !pick.some((p) => p.branch === w.branch)) };
+  return { pick, missing, wanted, left: left.filter((w, i) => left.indexOf(w) === i && !pick.some((p) => p.branch === w.branch)) };
 }
 
 async function filesOf(owner, repo, w) {
@@ -2289,7 +2293,7 @@ async function listToJobs(ref) {
   let items = [];
   try { items = (await require('./theLead').read()).items || []; } catch (e) { console.error(`workers failed: his list for the push: ${e.message}`); return ref; }
   // whole entries only ("Ads round 2" is a title), and nothing he dropped
-  return String(ref).split(/([,;]|\band\b)/i).map((p) => {
+  return String(ref).split(/(\s*[,;]\s*(?:and\s+)?|\s+and\s+)/i).map((p) => {
     const n = (/^\s*(?:worker\s+)?#?(\d+)\s*$/i.exec(p) || [])[1];
     const it = n && !list[n] && items.find((x) => String(x.n) === n && x.status !== 'dropped');
     const id = it && (it.jobs || []).map(String).filter((k) => list[k]).pop();
@@ -2304,20 +2308,22 @@ async function shipRun(ref, ctx) {
   // ships its half here. A batch finishing by itself after a fix (ctx.round / ctx.batch) goes to him word for word, so nothing meant for the persona is in it.
   const G = require('./gameShip'), game = gameNamed(ref, ctx && ctx.owner), missing = miss.filter((m) => !game.some((g) => g.by === m));
   const both = pick.filter((w) => !w.external && G.worksOnGame(w)), own = ctx && (ctx.round || ctx.batch);
-  const said = !own && (game.length || both.length) ? ` ${await G.note(game.map((g) => g.w), undefined, both)}` : '';
-  if (missing.length && pick.length + game.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.${said}`;
+  const said = !own && (game.length || both.length) ? ` ${await G.note([...new Set(game.map((g) => g.w))], undefined, both)}` : '';
+  if (missing.length && pick.length + game.length) return `NOTHING merged — no finished job or branch matches: ${missing.join(', ')}. Tell Mr. Burrus before anything goes in.${gone(missing)}${said}`;
   if (!pick.length && game.length) return said.trim() || 'nothing to ship here: that is game work.';
-  if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '');
+  if (!pick.length) return 'nothing to ship: no finished job with an unmerged branch' + (String(ref || 'all').trim().toLowerCase() !== 'all' ? ` matches "${ref}"` : '') + (gone(missing) && `.${gone(missing)}`);
   return `${await shipPicked(pick, ctx)}${said}`;
 }
 // The game jobs that ended with something to show, oldest first, and the ones a ship names, by number or title. "all" is what is FINISHED,
 // and only when nothing else is there to ship; an unfinished one is named as that (ship, gameShip.js note).
-const hasAll = (ref) => /(^|[,;]|\band\b)\s*all\s*($|[,;]|\band\b)/i.test(String(ref || '').trim() || 'all');
+// A number nothing in the list has: the list only goes back about a day, so "not found" is never "never done" (gameShip.js: nine pieces were ordered again over that).
+const gone = (missing) => (missing.some((m) => /^#?\d+$/.test(m) && !list[m.replace(/^#/, '')]) ? ' A job leaves this list about a day after it ends, so this does NOT mean it was never done or never pushed: look at [WORK_LIST] and its report or branch first, and say only what you find.' : '');
+const hasAll = (ref) => (String(ref || '').trim() || 'all').split(SHIP_SEP).some((x) => /^all$/i.test(x.trim()));
 const gameJobs = (owner = '') => Object.values(list).filter((w) => require('./gameShip').isGame(w) && !['rebase', 'integration'].includes(w.purpose) && (owner !== 'ara' || isAra(w)) && (w.status === 'done' || w.partial)).sort((a, b) => a.createdAt - b.createdAt);
 function gameNamed(ref, owner = '') {
   const { pick, wanted } = resolveShip(ref, owner), done = gameJobs(); // by number or name he reaches any job, whoever had it; "all" from A.R.A. is hers
   const out = hasAll(ref) && !pick.length ? gameJobs(owner).filter((w) => !w.partial).slice(-12).map((w) => ({ w, by: 'all' })) : [];
-  for (const m of wanted.filter((x) => x !== 'all')) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || String(x.branch || '').toLowerCase() === m || (!/^#?\d+$/.test(m) && x.title.toLowerCase().includes(m)) /* a bare number is a number, never a piece of a title ("GTA 6") */)) if (!out.some((o) => o.w === w)) out.push({ w, by: m });
+  for (const m of wanted.filter((x) => x !== 'all')) for (const w of done.filter((x) => x.id === m.replace(/^#/, '') || String(x.branch || '').toLowerCase() === m || (!/^#?\d+$/.test(m) && x.title.toLowerCase().includes(m)) /* a bare number is a number, never a piece of a title ("GTA 6") */)) out.push({ w, by: m });
   return out;
 }
 async function shipPicked(pick, ctx) {

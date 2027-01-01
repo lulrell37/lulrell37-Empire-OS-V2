@@ -125,5 +125,5 @@ const LIVE = 'Is it live? No, and it is NOT ready to push.';
 // is one that failed or was stopped: then this one is still where the work stands.
 const tookOver = (all, w) => !!w.branch && all.some((x) => x.id !== w.id && x.branch === w.branch && !['rebase', 'integration'].includes(x.purpose) && !['failed', 'stopped'].includes(x.status) && Number(x.createdAt || 0) > Number(w.createdAt || 0));
 // Finished, but a newer job has put unfinished work on the same branch since: pushing it would take that in too.
-const openOnTop = (all, w) => !!w.branch && all.some((x) => x.id !== w.id && x.partial && !x.shipped && x.status !== 'stopped' && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
+const openOnTop = (all, w) => !!w.branch && all.some((x) => x.id !== w.id && !['rebase', 'integration'].includes(x.purpose) && x.partial && !x.shipped && x.status !== 'stopped' && x.branch === w.branch && Number(x.createdAt || 0) > Number(w.createdAt || 0));
 module.exports = { openOnTop, tookOver, left, notDone, stillFound, needsOk, open, noPushTalk, lists, block, spoken, LIVE };
