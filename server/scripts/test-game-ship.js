@@ -1,0 +1,73 @@
+// node server/scripts/test-game-ship.js — "push" when the finished work is the game's (owner, 2027-01-01). A game job has no branch in this project;
+// the ship says so, names the update that waits and how it goes live, and everything else ships exactly as before.
+const Module = require('module'), assert = require('assert'), settings = {}, load = Module._load;
+Module._load = function (req, parent, ...rest) {
+  if (req === './db') return { query: async () => ({ rows: [] }) };
+  if (req === './syncStore') return { getSetting: async (k, f) => (k in settings ? settings[k] : f), setSetting: async (k, v) => { settings[k] = String(v); } };
+  return load.call(this, req, parent, ...rest);
+};
+process.env.INTEGRATION_CHECK = 'off'; process.env.SHIP_COMBINE = 'off'; delete process.env.GITHUB_TOKEN;
+const W = require('../workers'), G = require('../gameShip');
+const GAME = 'Run bash scripts/game-code.sh, then follow JARVIS.md: this is a game change.';
+const jobs = () => ({
+  548: { id: '548', kind: 'code', title: 'Marches: shield', status: 'done', branch: 'worker/548-x', pushed: 'no commits', task: GAME, createdAt: 1 },
+  563: { id: '563', kind: 'code', title: 'Skills system', status: 'done', branch: 'worker/563-x', pushed: 'no commits', task: GAME, createdAt: 2 },
+  551: { id: '551', kind: 'code', title: 'Keyboard words', status: 'done', branch: 'worker/551-x', pushed: 'pushed `worker/551-x` (1 commit)', task: 'Fix the words', createdAt: 3 },
+  582: { id: '582', kind: 'code', title: 'Both halves', status: 'done', branch: 'worker/582-x', pushed: 'pushed `worker/582-x` (3 commits)', task: GAME, createdAt: 4 },
+  543: { id: '543', kind: 'code', title: 'Look at a key', status: 'done', branch: 'worker/543-x', pushed: 'no commits', task: 'Check access to empire-city-models', createdAt: 5 },
+  572: { id: '572', kind: 'code', title: 'More weapons, GTA 6 basis', status: 'done', branch: 'worker/572-x', pushed: 'no commits', task: GAME, createdAt: 7 },
+  583: { id: '583', kind: 'code', title: 'Ads round 12', status: 'done', branch: 'worker/583-x', pushed: 'pushed `worker/583-x` (1 commit)', task: 'ads', createdAt: 8 },
+  570: { id: '570', kind: 'code', title: 'Photo upload', status: 'running', branch: 'worker/570-x', pushed: '', task: GAME, createdAt: 6 },
+});
+let merged = [], rel = 'ok', asked = 0;
+const json = (x, status = 200) => ({ ok: status < 400, status, json: async () => x });
+global.fetch = async (u) => {
+  asked++;
+  if (rel === 'down') throw new Error('network');
+  if (/releases\/tags\/empire-city$/.test(u)) return json({ assets: ['empire-city.json', 'empire-city-next.json'].map((name) => ({ name, browser_download_url: 'https://x/' + name })) });
+  if (/empire-city\.json$/.test(u)) return json({ version: '1' });
+  if (/empire-city-next\.json$/.test(u)) return json({ version: '2027', from: rel === 'old' ? '0' : '1', words: 'shield, skills and the snow resort' });
+  return json({}, 404);
+};
+const setup = (only) => {
+  const all = jobs(); settings.workers = JSON.stringify(only ? Object.fromEntries(only.map((k) => [k, all[k]])) : all);
+  settings.jarvis_lead = JSON.stringify({ seq: 30, items: [{ n: 9, title: 'Marches: shield', jobs: ['548'], status: 'built', pos: 1 }, { n: 12, title: 'Keyboard words', jobs: ['551'], status: 'built', pos: 2 }, { n: 14, title: 'Dropped', jobs: ['551'], status: 'dropped', pos: 4 }, { n: 13, title: 'No job yet', jobs: [], status: 'next', pos: 3 }] });
+  merged = []; asked = 0; rel = 'ok';
+  W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async () => {}, gh: async (p, o = {}) => {
+    if (/\/compare\//.test(p)) return { ahead_by: 1, files: [{ filename: 'scratch/x.md' }] };
+    if (/\/git\/ref\/heads\/main$/.test(p)) return { object: { sha: 'm0' } };
+    if (/\/merges$/.test(p)) { merged.push(o.body.head); return { sha: 's' }; }
+    return {};
+  } });
+};
+const ship = (a) => W.tag('WORKER_SHIP', a);
+(async () => {
+  let n = 0; const ok = (c, m, x = '') => { assert.ok(c, `${m} :: ${String(x).slice(0, 700)}`); n++; console.log('PASS ' + m); };
+  setup(); let o = await ship('548, 563');
+  ok(/GAME WORK, NOT LOST/.test(o) && /#548/.test(o) && /#563/.test(o) && /version 2027/.test(o) && /snow resort/.test(o) && /publish 2027 --his-yes/.test(o), 'finished game jobs: what they are, which update waits, how it goes live', o);
+  ok(!/no finished job/.test(o) && !merged.length, 'never "no finished job", and nothing is merged', o);
+  ok(/IF he has not seen the list/.test(o), 'his yes still comes after the list', o);
+  setup(); o = await ship('9'); ok(/#548/.test(o) && /GAME WORK/.test(o), 'a number from his own list finds its job', o);
+  setup(); o = await ship('12'); ok(merged.includes('worker/551-x') && !/GAME WORK/.test(o) && !asked, 'an ordinary job ships as before, and the game is not asked about', o);
+  setup(); o = await ship('551, 548'); ok(merged.join() === 'worker/551-x' && /merged/.test(o) && /GAME WORK/.test(o) && /#548/.test(o), 'one of each: the ordinary one ships, the game one is said', o);
+  setup(); o = await ship('582'); ok(merged.includes('worker/582-x') && /GAME WORK/.test(o) && /#582/.test(o), 'a job with a half in each: its half here ships, its game half is said', o);
+  setup(); o = await ship('548, 999'); ok(/NOTHING merged/.test(o) && /999/.test(o) && /GAME WORK/.test(o) && !merged.length, 'a number nobody knows still stops the push, and the game job is still said', o);
+  setup(); o = await ship('551, 999'); ok(/NOTHING merged — no finished job or branch matches: 999\. Tell Mr\. Burrus before anything goes in\.$/.test(o) && !merged.length && !/GAME/.test(o), 'without a game job the old words stay', o);
+  setup(['543']); o = await ship('543'); ok(/NOTHING merged|nothing to ship/.test(o) && !/GAME/.test(o), 'a job that only looked at the game project is not called game work', o);
+  setup(['570']); o = await ship('570'); ok(!/GAME/.test(o), 'one still running is not called finished', o);
+  setup(); o = await ship('13'); ok(!/GAME/.test(o) && !merged.length, 'a list item with no job is never guessed at', o);
+  setup(['548', '563']); o = await ship('all'); ok(/GAME WORK/.test(o) && /#563/.test(o), '"all" with only game work finished', o);
+  setup(['548', '551']); o = await ship('all'); ok(merged.join() === 'worker/551-x' && !/GAME/.test(o), '"all" with something to ship ships it', o);
+  setup(); rel = 'down'; o = await ship('548'); ok(/could not be read just now/.test(o) && /NOT LOST/.test(o), 'GitHub not answering: said so, never "nothing waits"', o);
+  setup(); rel = 'old'; o = await ship('548'); ok(/No game update is waiting/.test(o), 'an update made for an older game is not offered', o);
+  setup(); o = await W.statusText(); ok(/548[\s\S]*game work: saved in the private game project/.test(o) && !/570[^\n]*game work: saved/.test(o), 'the job list says it too', o);
+  setup(['551', '572']); o = await ship('551, 6'); ok(/NOTHING merged/.test(o) && !merged.length && !/GAME/.test(o), 'a bare number is never a piece of a title ("GTA 6"): the push still stops', o);
+  setup(['551', '583']); o = await ship('Ads round 12'); ok(merged.join() === 'worker/583-x', 'a number inside a title is left alone, whatever his list says', o);
+  setup(); o = await ship('14'); ok(!merged.length, 'something he dropped from his list is not shipped by its number', o);
+  setup(); o = await ship('push 9 and 12'.replace('push ', '')); ok(merged.join() === 'worker/551-x' && /#548/.test(o), '"9 and 12" from his list: each finds its job', o);
+  setup(); o = await ship('582, 999'); ok(/NOTHING merged/.test(o) && !merged.length, 'an unknown number stops the push with a job of both halves in it too', o);
+  setup(); o = await ship('548, 582'); ok(merged.join() === 'worker/582-x' && /#548/.test(o) && /#582[^.]*worked on the game too/.test(o), 'both kinds together: each is said', o);
+  ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
+  ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
+  console.log(`${n} passed`);
+})().catch((e) => { console.error('FAIL ' + e.message); process.exit(1); });

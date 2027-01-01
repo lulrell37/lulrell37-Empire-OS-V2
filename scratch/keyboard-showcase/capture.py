@@ -3,7 +3,8 @@
   KEYBOARD=<checkout>/scratch/android-arrow-keyboard python3 capture.py emulator-5554 [take ...]
 
 Needs: a 1440x3120 emulator with the keyboard installed and chosen, AI connected (tools/ai-forward.mjs), and one conversation open in
-the messages app with its text box ready. Every picture is the app itself; only the pace changes in the film.
+the messages app with its text box ready. Every picture is the app itself. In the film, some arrow-key and
+pen frames join two real captures (`lit` and `inked` in timeline.py), and the handwriting was traced by a script (`pen` below).
 """
 import json, math, os, re, runpy, sys, time
 import numpy as np
