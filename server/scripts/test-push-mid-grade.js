@@ -39,4 +39,15 @@ const play=async(same)=>{
  if(same){assert.ok(w.shipped);assert.match(st,/shipped \(in main\)/)}
  else{assert.ok(!w.shipped&&w.shippedEarlier,'the fixed version is not in main');assert.match(st,/waiting to ship/);assert.match(await W.ship('12'),/^INTEGRATION CHECK running/)}
 };
-(async()=>{const e=console.error;console.error=()=>{};process.on('exit',()=>{console.error=e});await play(false);W._setDeps(null);await play(true);console.error=e;console.log('push while it is graded: all passed');process.exit(0)})().catch(x=>{console.log('FAIL',x.message);process.exit(1)});
+// Her C lands in the seconds the push is being merged: the push is of the run it took, and a clash fix never joins a job that is back at work.
+const midMerge=async(clash)=>{
+ for(const k of Object.keys(settings))delete settings[k];
+ const at=Date.now();settings.workers=JSON.stringify({12:{id:'12',kind:'code',title:'Job 12',task:'t',status:'done',grading:true,gradeAt:at+9e6,branch:'worker/12',pushed:'pushed `worker/12`',issue:12,issueUrl:'https://x/12',createdAt:at,startedAt:at,endedAt:at,leg:1,result:'DONE\nok'}});settings.workers_seq='20';
+ let n=100;W._setDeps({repo:()=>({owner:'o',repo:'r'}),retryMs:0,slot:async()=>()=>{},tell:async()=>{},voice:null,keep:async()=>{},onDone:()=>null,siteLinks:async()=>[],gradeJob:async()=>null,
+  gh:async(p)=>{if(/\/merges$/.test(p)){const w=W._list()[12];Object.assign(w,{status:'running',leg:2,rerunCount:1,grading:false});if(clash)throw Object.assign(new Error('Merge conflict'),{status:409});return{sha:'s'}}
+   if(/\/issues$/.test(p))return{number:++n,html_url:'https://x/'+n};if(/comments/.test(p))return[];if(/compare/.test(p))return{files:[{filename:'docs/x.md'}],ahead_by:1};if(/git\/ref\//.test(p))return{object:{sha:'m'}};if(/runs/.test(p))return{workflow_runs:[]};return{}}});
+ await W.list();const out=await W.ship('12');
+ if(clash){assert.match(out,/^NOTHING merged — "Job 12" went back to be fixed/);assert.ok(!Object.values(W._list()).some(w=>w.purpose==='rebase'),'no second job on its branch')}
+ else{const b=Object.values(JSON.parse(settings.integration_pending))[0];assert.ok(b.runs['12'].startsWith('1:0:'),'the run that was pushed, not the one started since')}
+};
+(async()=>{const e=console.error;console.error=()=>{};process.on('exit',()=>{console.error=e});await play(false);W._setDeps(null);await play(true);W._setDeps(null);await midMerge(false);W._setDeps(null);await midMerge(true);console.error=e;console.log('push while it is graded: all passed');process.exit(0)})().catch(x=>{console.log('FAIL',x.message);process.exit(1)});
