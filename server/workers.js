@@ -1046,7 +1046,7 @@ async function keptBack(w, result) {
 // He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
 async function redoHeld() {
   await load();
-  const back = Object.values(list).filter((w) => ((w.status === 'needs_you' && w.partial) || (w.status === 'failed' && w.heldBack)) && !w.shipped && !w.purpose && (!w.openFix || w.openFix.length)
+  const back = Object.values(list).filter((w) => w.kind === 'code' && ((w.status === 'needs_you' && w.partial) || w.status === 'failed') && !w.shipped && !w.purpose && (!w.openFix || w.openFix.length)
     && (w.heldBack || (w.heldBack === undefined && !require('./workerRerun').needsHim(verdictOf(w.result).body || w.result, true))) // undefined: it came back before this was kept with a job
     && !Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && (x.createdAt || 0) > (w.createdAt || 0))); // a newer job already has its branch
   const on = lead_().again ? new Set(await lead_().again(back)) : null; // his list decides: dropped, finished or started again since = left alone
