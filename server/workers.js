@@ -219,16 +219,16 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   list[id] = { id, kind, purpose, title: String(title || task).slice(0, 80), task: kind === 'code' ? require('./fixVerify').withWrongCheck(task) + JOB_FILES_HOW + (photosIn(task).length ? PHOTO_HOW(photosIn(task)) : '') : String(task), note: String(note || ''), status: 'queued', createdAt: Date.now(), step: 0, progress: 'Waiting for a free slot', attempts: 0, ...(said && kind === 'code' ? { said } : {}), ...(branch ? { branch } : {}), ...(owner === 'ara' ? { owner: 'ara' } : askedBy ? { askedBy } : {}), ...(lead ? { lead } : {}) };
   if (kind === 'code' && !purpose && branch) { // the same work picked back up on its own branch: his early word goes with it
     const was = Object.values(list).filter((x) => x.id !== id && x.branch === branch && x.ahead && x.ahead.state === 'waiting' && !x.shipped && ['needs_you', 'failed', 'held', 'unfinished', 'done'].includes(x.status)).pop();
-    if (was) { list[id].ahead = { ...was.ahead, after: '' }; was.ahead = null; }
+    if (was) { list[id].ahead = { ...was.ahead, after: '' }; list[id].spoke = was.spoke || []; was.ahead = null; }
   }
-  if (ahead && kind === 'code') list[id].ahead = { ...ahead, state: 'waiting' }; // he said it while this was only on his list
+  if (ahead && kind === 'code') list[id].ahead = { ...ahead, state: 'waiting' }, list[id].spoke = [{ t: ahead.said, at: ahead.at }]; // he said it while this was only on his list
   await save();
   { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (!purpose && (said || heard || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
     const [push, first] = await Promise.all([list[id].ahead ? { text: '' } : require('./pushAhead').forNew(list[id], said || heard), require('./pressing').filed(list[id], said || heard)]);
-    list[id].pushSaid = (push && push.text) || ''; list[id].receipt = first + list[id].pushSaid; // for the start receipts (below and theLead.js); never acted on
+    list[id].pushLost = !!(push && push.lost); list[id].pushSaid = (push && push.text) || ''; list[id].receipt = first + list[id].pushSaid; // for the start receipts (below and theLead.js); never acted on
   }
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
   return list[id];
@@ -2318,6 +2318,7 @@ const aheadLock = new Map(); // id -> the settling that is going on right now: n
 async function setAhead(id, a) {
   await load();
   const w = list[String(id)]; if (!w) return false;
+  if (a) w.spoke = [...(w.spoke || []), { t: a.said, at: a.at }].slice(-10); // used on this job, for good: never read as an order about another one
   if (w.ahead && AHEAD_BUSY.includes(w.ahead.state)) aheadSet(w, a ? { ...a, recall: false } : { recall: true });
   else update(w, { ahead: a ? { ...a, state: 'waiting' } : null });
   await saving; return true;

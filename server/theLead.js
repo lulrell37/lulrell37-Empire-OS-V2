@@ -199,7 +199,9 @@ async function begin(n) {
     if (old && old.status === 'held') { const r = await D().W.resume(last); if (!r.ok) throw new Error(r.text); return { ok: true, job: last, resumed: true }; }
     const more = i.branch ? `\n\nEARLIER WORK ON THIS is on this branch already: keep it and carry on from it.${i.left ? ` What was left: ${i.left}` : ''}` : '';
     const w = await D().W.start({ kind: i.kind || 'code', title: i.title, task: `${i.task || i.title}${more}`, said: i.said || '', askedBy: i.askedBy || '', lead: n, ahead: i.ahead || null, ...(i.branch && i.kind === 'code' ? { branch: i.branch } : {}) });
-    if (i.ahead) await sayAhead(n, null); // it is on the job now
+    const late = ((await read()).items.find((x) => x.n === n) || {}).ahead; // on the job from here on, also when he said it while the job was being started
+    if (late) { await require('./pushAhead')._engine().setAhead?.(w.id, late); await change((st) => { const x = st.items.find((y) => y.n === n); if (x) x.ahead = null; }); }
+    if (w.pushLost) { w.pushSaid = ''; w.receipt = ''; await D().W.tellFor(w, `I've started "${w.title}". If you want it pushed by itself when it's done, say that once more: I couldn't read it from your order, so it isn't saved.`).catch((e) => console.error(`push ahead failed: telling him about "${w.title}": ${e.message}`)); } // nobody may be talking to him right now
     return { ok: true, job: w.id };
   } catch (e) {
     console.error(`jarvis lead failed: starting #${n}: ${e.message}`);
@@ -213,7 +215,10 @@ const waitingItems = async () => { const st = await read(); return st.items.filt
 require('./pressing').lead({ waitingItems, begin });
 // "When the map fix is done, push it", said while it is only on the list: kept on the item, and the job it starts carries it (pushAhead.js).
 const noJobYet = async () => (await read()).items.filter((i) => ['next', 'hold'].includes(i.status) && i.kind === 'code' && !i.jobs.length);
-const sayAhead = (n, a) => change((st) => { const i = st.items.find((x) => x.n === n); if (i) i.ahead = a ? { ...a, state: 'waiting' } : null; return !!i; });
+async function sayAhead(n, a) {
+  const job = await change((st) => { const i = st.items.find((x) => x.n === n); if (!i) return ''; if (i.jobs.length) return i.jobs[i.jobs.length - 1]; i.ahead = a ? { ...a, state: 'waiting' } : null; return ''; });
+  if (job) await require('./pushAhead')._engine().setAhead(job, a); // its job began while his words were being read
+}
 require('./pushAhead').lead({ noJobYet, sayAhead });
 
 // ---- the half-hour look ------------------------------------------------------------------------------------------------------------------

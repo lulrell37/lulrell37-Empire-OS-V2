@@ -379,12 +379,26 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   assert.match(src0, /owner: 'ara', heard: name === 'ARA_JOB_START' \? asked/); assert.match(src1, /task, heard: go \? ownerText : ''/);
   ok('a new job');
 
+  // a word already used on one job never lands on the next one he orders, whatever the model says: saved and live, taken back, or a plain "push it"
+  for (const how of ['live', 'back', 'now']) {
+    await setup([job('10', 'Job A', how === 'now' ? { status: 'done', endedAt: NOW, reportedAt: NOW, pushed: 'pushed' } : {})], { answers: { [PA.SYSTEM]: how === 'now' ? () => '{"which":"none","when_done":[],"now":true,"take_back":[]}' : named('10'), [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } });
+    const W0 = how === 'now' ? 'Push it.' : 'When that one finishes, push it.'; await say(W0, 'jarvis', NOW - 60 * 60e3); if (how === 'live') W._list()[10].shipped = NOW; if (how === 'back') await W.setAhead('10', null);
+    rows.push({ persona: 'jarvis', role: 'assistant', content: 'The walk looks stiff. Want me to fix it?', ts: NOW - 60e3 }); W._list()[20] = job('20', 'Walk fix', { status: 'queued' });
+    for (const s0 of ['yes, go', '', `${W0}\n---\nyes, go`]) { assert.strictEqual(await PA.forNew(W._list()[20], s0), null, `${how} ${s0}`); assert.ok(!W._list()[20].ahead); }
+    if (how !== 'now') { const keepRows = rows; PA._set({ W, query: fakeQuery, now: () => now, ask: async (s, u) => model[s](u) }); assert.strictEqual(await PA.forNew(W._list()[20], 'yes, go'), null, 'after a restart too'); rows = keepRows; }
+    // the same words hours later are a new order
+    rows = [{ persona: 'jarvis', role: 'user', content: W0, ts: NOW - 5e3 }]; if (how === 'live') { f = await PA.forNew(W._list()[20], 'yes, go'); assert.match(f.text, /SAVED/); }
+  }
+  ok('a used word');
+
   // ── it is only on his list, with no job yet (every place is taken): his word is kept there and the job it starts carries it
   const L2 = require('../theLead'); await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: (u) => JSON.stringify({ which: 'named', when_done: [/\[id (\d+)\] "Map fix"/.exec(u)[1]], now: false, take_back: [] }) } });
   settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Map fix', task: 'fix the map', kind: 'code', status: 'next', jobs: [], project: '', note: '', addedAt: NOW, said: 'Fix the map, the rivers are in the wrong place and the bridges are missing on the east side' }] });
   PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) });
   out = await PA.turn('When the map fix is done, push it', 'jarvis'); assert.match(out.note, /SAVED on "Map fix"/); assert.match(await L2.block(), /Map fix.*HE ALREADY SAID TO PUSH THIS ONE/); assert.ok(!W._list()[10].ahead);
   settings.workers_seq = '60'; const bg = await require('../pressing')._lead().begin(2); assert.ok(bg.ok, JSON.stringify(bg)); assert.strictEqual(W._list()[bg.job].ahead.said, 'When the map fix is done, push it'); assert.strictEqual(W._list()[bg.job].ahead.state, 'waiting'); assert.ok(!(await L2.read()).items[0].ahead);
+  // he says it in the very moment its job begins: it lands on the job
+  { const st = JSON.parse(settings.jarvis_lead); st.items.push({ n: 3, pos: 3, title: 'Hats', task: 'hats', kind: 'code', status: 'working', jobs: [bg.job], project: '', note: '', addedAt: NOW }); settings.jarvis_lead = JSON.stringify(st); } await PA._lead().sayAhead(3, { at: AT, said: 'push the hats when done', to: 'jarvis' }); assert.strictEqual(W._list()[bg.job].ahead.said, 'push the hats when done');
   finish(W._list()[bg.job], { branch: 'worker/61-map' }); await until(() => merged().length); assert.deepStrictEqual(merged(), ['worker/61-map']); ok('only on his list');
 
   // ── his 9 PM report: a job he puts off there never goes out by itself, not even one already being checked for it.

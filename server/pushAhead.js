@@ -135,6 +135,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
       else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
+    if (saved.length || back.length || (r.now && r.which !== 'new')) spend(text, at); // used: never carried over to the next job he orders
     if (!saved.length && !back.length && !(!r.now && ['new', 'unclear', 'general'].includes(r.which) && LATER.test(text))) return remember(text, null);
     const out = { only: !r.now, text: answer(r, jobs, saved, back), saved, him: forHim(r, saved, back) };
     out.note = `[PUSH WHEN IT'S DONE — the code read this in his message and already acted on it, no tag needed: ${out.text}]`;
@@ -161,31 +162,42 @@ async function fromTag(asked, persona, convo = '') {
 }
 
 // "Build the map and push it when it's done": the job did not exist yet when he said it. `said` = his words that ordered it (workers.hisWordsFor).
-const SYSTEM_NEW = `Mr. Burrus just ordered a NEW code job from his assistant. Below: the new job, the other jobs going on, and his own recent messages, numbered. Did he say that THIS NEW job should go live (push, ship, merge, put it live) by itself once it is finished? "Build it and push it", "fix that and ship it", "push it when it's done" about this work = yes. No: he says he wants to see it first or will say push himself; the words are about one of the OTHER jobs; he only asks a question; he talks about how pushing works; it is about posting, sending or publishing something that is not this code. In doubt = no.
+const SYSTEM_NEW = `Mr. Burrus just ordered a NEW code job from his assistant. Below: the new job, the other jobs going on, and his own recent messages, numbered. Did he say that THIS NEW job should go live (push, ship, merge, put it live) by itself once it is finished? "Build it and push it", "fix that and ship it", "push it when it's done" about this work = yes. No: he says he wants to see it first or will say push himself; the words are about one of the OTHER jobs; he only asks a question; he talks about how pushing works; it is about posting, sending or publishing something that is not this code. An earlier "push it" or "when that one finishes, push it" that was about a job going on at that time is not about this one: it counts only when it is plainly about this new work. In doubt = no.
 Answer with JSON only: {"push":true|false,"message":<the number of the message that says it, or 0>}`;
+// A word already used on a job, or a "push it" that was about finished work, never carries over to the next job he orders. What was read this session is
+// in `used`; what was kept on a job (also one that is live, stopped or taken back since) is on the job itself (`w.spoke`), so a restart forgets nothing.
+const used = new Map(); // his words -> when
+const spend = (text, at) => { used.set(norm(text), at); if (used.size > 200) used.delete(used.keys().next().value); };
+function spent(t, ts, all) {
+  const near = (at) => !ts || (ts >= at - 60e3 && ts <= at + 30 * 60e3), n = norm(t); // the thread has it a little later than he said it; the same words said again hours later are new
+  return (used.has(n) && near(used.get(n))) || Object.values(all || {}).some((x) => (x.spoke || []).some((y) => norm(y.t) === n && near(y.at)));
+}
 async function forNew(w, said) {
   if (!enabled() || !w || w.kind !== 'code' || w.purpose) return null;
-  let msgs = String(said || '').split('\n---\n').map((t) => t.trim()).filter(Boolean);
+  let msgs = String(said || '').split('\n---\n').map((t) => ({ t: t.trim(), ts: 0 })).filter((x) => x.t);
   try {
     // Started on a short "yes, go" or a tap on the card: what he said before it, to either of them, is part of the order.
-    if (msgs.length !== 1 || msgs[0].split(/\s+/).length <= 12) {
-      const { rows } = await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 8", [D().now() - 3 * 3600e3]);
-      const before = (rows || []).map((r) => spoken(r.content)).filter(Boolean).reverse(), have = new Set(msgs.map(norm));
-      msgs = [...before.filter((t) => !have.has(norm(t))), ...msgs];
+    if (msgs.length !== 1 || msgs[0].t.split(/\s+/).length <= 12) {
+      const { rows } = await D().query("SELECT role, content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND ts > $1 ORDER BY ts DESC LIMIT 16", [D().now() - 3 * 3600e3]);
+      const before = (rows || []).slice().reverse().map((r) => ({ ts: Number(r.ts), them: r.role === 'assistant', t: r.role === 'assistant' ? (/^\[/.test(r.content) ? '' : String(r.content || '').trim()) : spoken(r.content) })).filter((x) => x.t);
+      const have = new Set(before.filter((x) => !x.them).map((x) => norm(x.t)));
+      msgs = [...before, ...msgs.filter((x) => !have.has(norm(x.t)))];
     }
-    if (!msgs.some((t) => MAYBE.test(t))) return null;
-    const others = (await openJobs()).filter((x) => x.id !== w.id);
-    const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first:\n${msgs.map((t, i) => `${i + 1}. """${t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t}"""`).join('\n')}`;
+    const open = await openJobs(), NW = require('./newestWord'), all = { ...(await D().W.list()), ...Object.fromEntries(open.filter((x) => x.n && x.ahead).map((x) => [x.id, { spoke: [{ t: x.ahead.said, at: x.ahead.at }] }])) };
+    msgs = msgs.filter((x) => x.them || !spent(x.t, x.ts || NW.heardAt(mine(x.t)), all));
+    if (!msgs.some((x) => !x.them && MAYBE.test(x.t))) return null;
+    const others = open.filter((x) => x.id !== w.id), cutTo = (t) => (t.length > 2500 ? `${t.slice(0, 1200)} … ${t.slice(-1200)}` : t);
+    const user = `THE NEW JOB: "${w.title}"\n${short(w.task, 900)}\n\nOTHER JOBS:\n${others.slice(-25).map((x) => jobLine(x, D().now())).join('\n') || '(none)'}\n\nHIS MESSAGES, oldest first (numbered), with what they answered in between:\n${msgs.map((x, i) => (x.them ? `   (they: ${short(x.t, 200)})` : `${i + 1}. """${cutTo(x.t)}"""`)).join('\n')}`;
     const j = await twice(async () => { const m = /\{[\s\S]*\}/.exec(String(await D().ask(SYSTEM_NEW, user, 'push the new job when done') || '')); if (!m) throw new Error('no answer'); return JSON.parse(m[0]); });
-    const t = j.push === true && msgs[Number(j.message) - 1];
+    const hit = j.push === true && msgs[Number(j.message) - 1], t = hit && !hit.them && hit.t;
     if (!t) return null;
-    if (!mine(t)) return { ask: true, text: LONG };
+    if (!mine(t)) return { lost: true, text: LONG };
     // When he said it, for real: a take-back since then has to be seen. An order he gave long ago and can't be placed saves nothing.
     const at = require('./newestWord').heardAt(mine(t)) || await D().query("SELECT content, ts FROM tg_messages WHERE persona IN ('jarvis','ara') AND role = 'user' AND ts > $1 ORDER BY ts DESC LIMIT 1000", [D().now() - MAX_AGE_MS]).then(({ rows }) => { const r = (rows || []).find((x) => norm(mine(x.content)) === norm(mine(t))); return r ? Number(r.ts) : 0; });
-    if (!at) return { text: ' His order says to push it when it is done, but it could not be seen when he said that, so it did NOT save: ask him in one short line whether it should go out by itself when it is done.' };
+    if (!at) return { lost: true, text: ' His order says to push it when it is done, but it could not be seen when he said that, so it did NOT save: ask him in one short line whether it should go out by itself when it is done.' };
     await D().W.setAhead(w.id, { at, said: mine(t), to: w.askedBy || 'jarvis' });
     return { saved: true, text: ` His order says to push it when it is done, and that is ✓ SAVED on this job only: when it is finished and has passed its checks it goes out by itself and he is told. Say so, and don't ask him to say push for it.` };
-  } catch (e) { console.error(`push ahead failed: "${w.title}": ${e.message}`); return { text: ' If his order said to push it when it is done, that did NOT save (the check did not answer): ask him in one short line.' }; }
+  } catch (e) { console.error(`push ahead failed: "${w.title}": ${e.message}`); return { lost: true, text: ' If his order said to push it when it is done, that did NOT save (the check did not answer): ask him in one short line.' }; }
 }
 
 // ---- right before it goes out: does it still stand? --------------------------------------------------------------------------------------
@@ -239,4 +251,4 @@ function line(w, aloud = false) {
 // After a job's name wherever a persona reads the job list.
 const tagText = (w) => { const a = w.ahead; return !a || w.shipped || w.status === 'stopped' || a.recall ? '' : a.state === 'waiting' && (w.partial || ['needs_you', 'failed'].includes(w.status)) ? ` — he said to push this one when it is done (${quote(a)}), but it is NOT done: it goes out only if it is picked back up and finished` : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
 
-module.exports = { typed, lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); } };
+module.exports = { typed, lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); used.clear(); } };
