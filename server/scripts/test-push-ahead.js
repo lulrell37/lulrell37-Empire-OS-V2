@@ -227,6 +227,16 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // a message he sent BEFORE it, answered (and saved in the thread) only after: never taken for a change of mind
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: (u) => (/not ready to push/.test(u) ? 'TAKEN_BACK' : 'KEPT') } }); NW.hear("I'm not ready to push the map, what's different in it?", 'jarvis'); await still(); NW.hear('Okay, when the map is done push it', 'jarvis'); await PA.turn('Okay, when the map is done push it', 'jarvis');
   rows = [{ persona: 'jarvis', role: 'user', content: "I'm not ready to push the map, what's different in it?", ts: Date.now() + 20e3 }, { persona: 'jarvis', role: 'user', content: 'ok', ts: Date.now() + 30e3 }]; assert.strictEqual(await PA.stands(W._list()[10]), 'kept');
+  rows.push({ persona: 'jarvis', role: 'user', content: "I'm not ready to push the map, what's different in it?", ts: Date.now() + 40e3 }); assert.strictEqual(await PA.stands(W._list()[10]), 'taken', 'the same words said again after it are new');
+  await setup([job('10', 'Job A', { ahead: { at: AT, said: 'x', to: 'jarvis', state: 'waiting' } })], { answers: { [PA.SYSTEM]: () => new Error('limit') } }); out = await PA.turn("Don't push it", 'jarvis'); assert.match(out.note, /could not confirm it/); assert.strictEqual(out.only, false);
+  // his own "push" took a job he had also OK'd early (it ended unfinished, or was still being checked): taking it back during the check still stops it, and a report says the truth
+  for (const by of ['', 'ara']) {
+    await setup([job('10', 'Map', { status: 'needs_you', partial: true, endedAt: NOW, reportedAt: NOW, pushed: 'pushed', ...(by ? { askedBy: by } : {}), ahead: { at: AT, said: 'push the map when done', to: 'jarvis', state: 'waiting' } })]);
+    assert.match(await W.ship('10'), /INTEGRATION CHECK running/); assert.match(await W.ship('10'), /ALREADY ON ITS WAY/); assert.strictEqual(checks().length, 1);
+    Object.assign(W._list()[10], { status: 'done', partial: false, result: 'DONE\nok' }); W._report(W._list()[10]); await until(() => told.length); assert.match(all(), /being checked and pushed right now, on your word/); assert.doesNotMatch(all(), /Say "push"/);
+    await W.setAhead('10', null); await until(() => checks()[0].status === 'running'); told = []; finish(checks()[0]); await until(() => told.length); assert.strictEqual(main(), 0); assert.match(told[0].t, /I did NOT push "Map"/);
+  }
+  await setup([job('10', 'Map', { status: 'needs_you', partial: true, endedAt: NOW, reportedAt: NOW, pushed: 'pushed', ahead: { at: AT, said: 'push the map when done', to: 'jarvis', state: 'waiting' } })]); await W.ship('10'); await until(() => checks()[0].status === 'running'); finish(checks()[0]); await until(() => told.length); assert.strictEqual(main(), 1); assert.doesNotMatch(all(), /already said/, 'pushed on his word just now, not the early one');
   // he stops its check while that still waits in line: told, nothing stays "going out", and push works again
   for (const tap of ['stop', 'stopById']) {
     await setup([job('10', 'Job A'), ...Array.from({ length: 8 }, (_, i) => job(String(30 + i), `Busy ${i}`, { slot: i + 1 }))], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10]); await until(() => checks().length && told.length); assert.strictEqual(checks()[0].status, 'queued');
@@ -245,6 +255,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await held({ checks: ['A+', 'B'] }, /the last check on it said B, not A\+/);
   await held({ grades: ['C'] }, /the last grade A\.R\.A\. gave it was C, not A\+/);
   await held({ checkNote: 'not checked' }, /could not be checked/);
+  await setup([job('10', 'Fix failed voice notes', { branch: 'worker/10-fix-failed-voice-notes' })], { answers: { [PA.SYSTEM]: named('10') } }); await say('push A when it is done'); finish(W._list()[10], { pushed: 'pushed `worker/10-fix-failed-voice-notes` (3 commit(s) ahead of main)' }); await until(() => checks().length); assert.deepStrictEqual(merged(), ['worker/10-fix-failed-voice-notes'], 'a name with "failed" in it is no failure');
   await held({ pushed: 'push of `worker/10-x` FAILED after 5 tries; saved as the run\'s artifact' }, /could not be saved to GitHub/);
   await held({ pushed: 'no commits' }, /There is nothing to push/);
   await held({ at: NOW - 8 * 24 * 3600e3 }, /more than a week ago/);

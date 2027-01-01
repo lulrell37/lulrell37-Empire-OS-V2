@@ -2257,7 +2257,12 @@ async function shipRun(ref, ctx) {
     for (const w of going) { pick.splice(pick.indexOf(w), 1); if (w.ahead.recall) update(w, { ahead: null }); } // he had called it back and now says push: this word counts, the check goes on
     if (!pick.length) return `ALREADY ON ITS WAY — ${going.map((w) => `"${w.title}"`).join(', ')} is being checked and pushed right now. Nothing more to do; he hears when it is in.`;
   }
-  return during(pick, () => shipPicked(pick, ctx));
+  // One he had also OK'd early: his word just now has it. Marked as on its way, so a take-back during the check stops it and nothing asks him again.
+  const his = ctx && ctx.batch ? [] : pick.filter((w) => w.ahead && !AHEAD_BUSY.includes(w.ahead.state));
+  for (const w of his) aheadSet(w, { state: 'shipping', own: true, recall: false, after: '' });
+  const out = await during(pick, () => shipPicked(pick, ctx));
+  if (his.length) { const busy = await shipsGoing(); for (const w of his) if (!w.shipped && w.ahead && !busy.has(String(w.id))) update(w, { ahead: null }); }
+  return out;
 }
 async function shipPicked(pick, ctx) {
   // A branch already in main is skipped with a receipt line, never a failure for the batch.
@@ -2434,7 +2439,7 @@ const aheadIn = async (b) => { await load(); const pb = b.batch ? (await loadPen
 // Does it still stand, minutes or hours later, right before main moves? '' = yes.
 async function aheadGone(b) {
   for (const w of await aheadIn(b)) {
-    const v = w.ahead.recall ? 'taken' : await require('./pushAhead').stands(w); if (v === 'kept') continue;
+    const v = w.ahead.recall ? 'taken' : w.ahead.own ? 'kept' : await require('./pushAhead').stands(w); if (v === 'kept') continue;
     aheadSet(w, { state: 'held', end: w.endedAt, taken: v === 'taken', why: v === 'taken' ? require('./pushAhead').TAKEN : "it couldn't be checked whether you changed your mind since" });
     return `✋ I did NOT push "${w.title}". Nothing went live.\n\n${require('./pushAhead').line(w)}`;
   }
@@ -2446,6 +2451,7 @@ function aheadSays(text, b) {
   for (const i of new Set(b.ids || [])) {
     const w = (list || {})[i]; if (w && !b.going) setImmediate(() => aheadNext(w.id)); // one waiting behind it looks again
     if (!w || !w.ahead || w.ahead.state !== 'shipping') continue;
+    if (w.ahead.own) { if (!b.going) update(w, { ahead: null }); continue; } // pushed on the word he had just said
     if (w.shipped) add.push(`I pushed "${w.title}" because you already said to: ${PA.quote(w.ahead)}.`);
     else if (b.going) add.push(`"${w.title}" is going out because you already said to: ${PA.quote(w.ahead)}.`);
     else { add.push(`"${w.title}" was going out because you already said to: ${PA.quote(w.ahead)}. It did not go in.`); aheadSet(w, { state: 'failed', why: 'the push hit a problem (the message about it has the details)' }); }

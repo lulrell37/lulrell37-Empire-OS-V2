@@ -258,7 +258,7 @@ async function notYet(w) {
 
 // ---- what he reads ------------------------------------------------------------------------------------------------------------------------
 function line(w, aloud = false) {
-  if (w.going && !w.shipped) return aloud ? 'It is being checked and pushed right now, on your word.' : "Is it live? Not yet. It is being checked and pushed right now, on your word. You'll hear when it's in.";
+  if ((w.going || (w.ahead && w.ahead.own && w.ahead.state === 'shipping')) && !w.shipped) return aloud ? 'It is being checked and pushed right now, on your word.' : "Is it live? Not yet. It is being checked and pushed right now, on your word. You'll hear when it's in.";
   const a = w.ahead; if (!a || w.kind !== 'code') return '';
   const q = quote(a), lead = aloud ? ['It is not live yet. ', 'It is live. '] : ['Is it live? Not yet. ', 'Is it live? Yes, it is in main. '];
   if (w.shipped) return a.state === 'waiting' ? '' : `${lead[1]}It went out because you already said to: ${q}.`;
@@ -270,6 +270,6 @@ function line(w, aloud = false) {
   return '';
 }
 // After a job's name wherever a persona reads the job list.
-const tagText = (w) => { const a = w.ahead; return !a || w.shipped || w.status === 'stopped' || a.recall ? '' : a.state === 'waiting' && (w.partial || ['needs_you', 'failed'].includes(w.status)) ? ` — he said to push this one when it is done (${quote(a)}), but it is NOT done: it goes out only if it is picked back up and finished` : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being pushed right now on what he said earlier: ${quote(a)}` : ''; };
+const tagText = (w) => { const a = w.ahead; return !a || w.shipped || w.status === 'stopped' || a.recall ? '' : a.state === 'waiting' && (w.partial || ['needs_you', 'failed'].includes(w.status)) ? ` — he said to push this one when it is done (${quote(a)}), but it is NOT done: it goes out only if it is picked back up and finished` : a.state === 'waiting' ? ` — HE ALREADY SAID TO PUSH THIS ONE WHEN IT IS DONE: ${quote(a)}. It goes out by itself; never ask him to say push for it` : ['checking', 'shipping'].includes(a.state) ? ` — being checked and pushed right now ${a.own ? 'on his word' : `on what he said earlier: ${quote(a)}`}` : ''; };
 
 module.exports = { typed, lead: (x) => { LEAD = x; }, _lead: () => LEAD, engine: (x) => { E = x; }, _engine: () => E, enabled, turn, fromTag, forNew, stands, notYet, TAKEN, line, tagText, quote, when, openJobs, SYSTEM, SYSTEM_NEW, SYSTEM_STANDS, OWN_WAY, MAX_AGE_MS, _set: (x) => { deps = x; seen.clear(); used.clear(); } };
