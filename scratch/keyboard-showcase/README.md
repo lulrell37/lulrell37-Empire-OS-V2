@@ -1,7 +1,8 @@
 # Keyboard showcase
 
 The Instagram video of the Arrow Keyboard (36 s, 1080x1920, 24 fps). The app on the phone is the real one, filmed touch by touch on an
-emulator; the phone, the keycaps, the light, the music and the key sounds are made here. The finished video is in Mr. Burrus's Drive,
+emulator. Some arrow-key and pen frames join two real captures, and the handwriting was traced by a script. The phone, the keycaps, the light,
+the music and the key sounds are made here. The finished video is in Mr. Burrus's Drive,
 never in the repo.
 
 1. `capture.py` taps through the real app and saves one lossless picture per touch (`$WORK/takes`).
