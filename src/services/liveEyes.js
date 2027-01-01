@@ -16,7 +16,7 @@ const QUIET_AFTER_MS=30000;
 const KICK_MS=700;        // he starts talking: look now, but never closer together than this
 const BLIND_AFTER=3;      // looks failing in a row before he (and J.A.R.V.I.S.) is told
 const OLD_MS=8000;        // or this long with no good look at all: what he saw last must not pass for "right now"
-const LOOK_MS=12000;
+const LOOK_MS=8000;         // he is waiting: after this he says he couldn't get a clear look
 
 export const EYES_ON="[CAMERA] His phone's camera is just coming on. What you see follows in a moment; until then, don't guess.";
 export const EYES_OFF="[CAMERA] His phone's camera is off now. You see nothing. What you saw before is a memory, not what is there now.";
@@ -57,7 +57,7 @@ export function createEyes({shoot,see,show,onState=()=>{}}){
       }else{clearTimeout(oldTimer);goBlind('he has gone to another app, so the camera is asleep');}
     }catch(e){
       if(my!==run)return;
-      fails++;why=plainWhy(e);
+      fails++;anew=true;why=plainWhy(e); // the server may have looked and its words got lost: never "the same" next time
       if(fails>=BLIND_AFTER||blind)goBlind(why);
     }finally{
       looking=false;

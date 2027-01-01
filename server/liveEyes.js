@@ -14,7 +14,8 @@
 const { thumb, changed } = require('./jpegThumb');
 
 const MODELS = ['grok-4.20-non-reasoning', 'grok-4.7']; // the second only if the first is ever retired
-const TIMEOUT_MS = 9000;
+const TIMEOUT_MS = 7000;
+const AGAIN_MS = 2000;       // a look he is waiting for (they take 0.5-1.2 s): a second one starts beside it, the first to answer counts
 const MAX_BYTES = 6 * 1024 * 1024;
 const STALE_MS = 6000;       // the same view is looked at again after this long: a thumbnail can't show that a label now says something else
 const KEEP_MS = 10 * 60e3, KEEP = 20;
@@ -49,6 +50,14 @@ async function ask(b64, text, maxTokens) {
   throw last;
 }
 
+function quick(look) {
+  return new Promise((res, rej) => {
+    let out = 1; const lost = (e) => { if (!--out) { clearTimeout(t); rej(e); } };
+    const t = setTimeout(() => { out++; look().then(res, lost); }, AGAIN_MS);
+    look().then((x) => { clearTimeout(t); res(x); }, lost);
+  });
+}
+
 // Errors carry `.code`: 400 = the picture, 503 = the look itself (said to him in plain words by the phone).
 async function see({ call = '', image = '', question = '', fresh = false } = {}) {
   const bad = (code, msg) => Object.assign(new Error(msg), { code });
@@ -63,7 +72,7 @@ async function see({ call = '', image = '', question = '', fresh = false } = {})
   const t = q ? null : thumb(buf);
   if (!q && !fresh && was && t && now() - was.at < STALE_MS && !changed(was.thumb, t)) { was.used = now(); return { same: true }; }
   let out;
-  try { out = await ask(b64, q ? LOOK(q) : SCENE, q ? 260 : 130); }
+  try { out = q ? await quick(() => ask(b64, LOOK(q), 260)) : await ask(b64, SCENE, 130); }
   catch (e) {
     const why = require('./grokSub').scrub(e.skip ? 'the Grok subscription is not logged in' : e.name === 'TimeoutError' ? 'the look took too long' : e.message).slice(0, 200);
     console.error(`live eyes failed: ${why}`);

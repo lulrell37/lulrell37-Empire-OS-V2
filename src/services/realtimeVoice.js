@@ -94,6 +94,7 @@ let liveTimers=[];    // live pass-offs and mood while the call runs
 let eyes=null;        // {look(question),heard()} from the camera on the call screen (services/liveEyes.js), null = no camera
 let sceneId='',sceneNo=0; // the [CAMERA] note in the conversation: always one, the newest
 let responding=false; // Grok is writing an answer
+let hisFrom=0,empties=0; // when he started / answers in a row that came back with nothing in them
 let hisTurn=false,hisAt=0; // he is talking / when he stopped, until the answer to him starts
 const isJarvis=()=>line.persona==='jarvis';
 
@@ -420,17 +421,19 @@ async function runTool(name,args){
 // So the result goes into the conversation at once, and he is asked to speak on it when nobody is talking. It stays owed until an answer
 // that began after it is written with words in it, or went straight on to his next command (that one's result brings the next answer).
 // One called off as noise or an echo doesn't count. Several results at once are one ask.
-async function answerWhenFree(socket,name,call_id,output,seq){
+async function answerWhenFree(socket,call_id,output){
   const send=o=>{if(ws===socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(o));};
   send({type:'conversation.item.create',item:{type:'function_call_output',call_id,output}});
-  if(ws!==socket)return;
+  if(ws===socket)oweAnswer(socket);
+}
+// He is owed an answer: ask for it as soon as nobody is talking, and again if what comes back is called off.
+async function oweAnswer(socket){
+  const send=o=>{if(ws===socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(o));};
   owed=respSeq;owedAt=Date.now();
-  // a look is quick: if the "let me see" before it hasn't been heard yet, the answer is better. Only that: never an answer with something in it
-  if(name==='look_at_camera'&&filler===seq&&respSeq===seq&&!responding&&!sound&&!nativePlaying&&!phoneTalking)cancelAll();
   if(owedRun===startSeq)return; // already being seen to on this call
   const mine=owedRun=startSeq;
   for(let asked=0;ws===socket&&owed!=null&&asked<4;){
-    const busy=responding||playing||phoneTalking||hisTurn||pausedForNoise||suspect||Date.now()-hisAt<HIS_TURN_MS||(running>0&&Date.now()-owedAt<6000); // the rest of what he ran together is given a moment
+    const busy=responding||playing||phoneTalking||(hisTurn&&Date.now()-hisFrom<30000)||pausedForNoise||suspect||Date.now()-hisAt<HIS_TURN_MS||(running>0&&Date.now()-owedAt<6000); // the rest of what he ran together is given a moment
     if(!busy||Date.now()-owedAt>90000){
       asked++;ignoreNext=false; // the next answer is the one asked for here, not one to a noise
       const before=respSeq;send({type:'response.create'});
@@ -441,9 +444,9 @@ async function answerWhenFree(socket,name,call_id,output,seq){
   }
   if(owedRun===mine){owedRun=-1;if(ws===socket)owed=null;}
 }
-let filler=-1; // the last answer, when it was only a few words before a command
 let running=0,toolSeq=-1; // commands out right now / the answer that last ran one
 let owed=null,owedAt=0,owedRun=-1; // answers begun when the newest unsaid result came in, when, and the call that is being seen to
+const NO_ANSWER_MS=4000;
 const HIS_TURN_MS=1500; // he just stopped: Grok is about to answer him, with the result already in front of it
 
 // What J.A.R.V.I.S. sees now, as the newest thing in the conversation. No answer is asked for, so he never talks over him because of it.
@@ -541,7 +544,7 @@ export async function startAraLive(opts={}){
         // 2026-11-27: "we still hit a listen in the middle of her talking"); not him
         // within BARGE_WAIT_MS = noise, she carries on. When she's quiet, it's him.
         case'input_audio_buffer.speech_started':
-          stateCb=onState;hisTurn=true;eyes?.heard();
+          stateCb=onState;hisTurn=true;hisFrom=Date.now();eyes?.heard();
           // Call modes: she PAUSES first.
           // Grok only sends his words after he stops, so length decides: still talking
           // after SUSTAIN_MS = him (she stops); stopped sooner = a blip (she resumes, on
@@ -615,6 +618,13 @@ export async function startAraLive(opts={}){
           if(suspect||(overResp!=null&&overResp===respSeq&&herSpeaking()))confirmBarge(onState);
           overResp=null;
           if(t){onUserText?.(fixNames(t),true);lastHeard=fixNames(t);}
+          // A question is never met with silence (on a real test call one was, once in about 260): no answer begun soon after his words
+          // = it is asked for.
+          if(isJarvis()){
+            ignoreNext=false; // an earlier noise that never got an answer must not cost him this one
+            const on=startSeq,since=responding?-1:respSeq;
+            if(since>=0)setTimeout(()=>{if(on===startSeq&&ws===socket&&respSeq===since&&!responding&&!running&&!hisTurn&&owed==null)oweAnswer(socket);},NO_ANSWER_MS);
+          }
           break;
         }
         case'response.output_audio.delta':
@@ -643,9 +653,9 @@ export async function startAraLive(opts={}){
         case'response.function_call_arguments.done':{
           let args={};try{args=JSON.parse(event.arguments||'{}');}catch{}
           if(isJarvis()){
-            const seq=toolSeq=respSeq,on=startSeq;running++;
+            toolSeq=respSeq;running++;const on=startSeq;
             const out=await runTool(event.name,args);
-            if(on===startSeq){running--;answerWhenFree(socket,event.name,event.call_id,out,seq);}
+            if(on===startSeq){running--;answerWhenFree(socket,event.call_id,out);}
             break;
           }
           const output=await runTool(event.name,args);
@@ -659,10 +669,11 @@ export async function startAraLive(opts={}){
           responding=false;
           if(ignoreResp&&(event.response?.id===ignoreResp||ignoreResp==='?')){ignoreResp=null;audioChunks=[];break;}
           const finalText=respTranscript;
-          filler=toolSeq===respSeq&&finalText.trim().length<=40&&!(owed!=null&&respSeq>owed)?respSeq:-1;
           if(owed!=null&&respSeq>owed&&(finalText.trim()||toolSeq===respSeq)&&event.response?.status!=='cancelled')owed=null; // he has said it
           onAraText?.(finalText,true);
           respTranscript='';
+          if(finalText.trim())empties=0;
+          else if(isJarvis()&&toolSeq!==respSeq&&owed==null&&event.response?.status!=='cancelled'&&empties++<2)oweAnswer(socket); // an answer with nothing in it
           const chunks=audioChunks;audioChunks=[];
           if(eleven&&finalText.trim()){
             // The rest of the last sentence, then wait for the queue; Grok's own audio
@@ -741,7 +752,7 @@ export function cutLive(){if(!ws)return;if(ws.readyState===WebSocket.OPEN)try{ws
 
 export async function stopAraLive(){
   startSeq++;muted=false;phoneTalking=false;
-  sceneId='';responding=false;owed=null;running=0;toolSeq=-1;filler=-1;hisTurn=false;hisAt=0;
+  sceneId='';responding=false;owed=null;running=0;toolSeq=-1;empties=0;hisTurn=false;hisAt=0;
   for(const t of liveTimers)clearInterval(t);
   liveTimers=[];lastHeard='';
   suspect=false;ignoreNext=false;ignoreResp=null;clearTimeout(bargeTimer);herRecent=[];held=[];heardAt=0;echoLevel=0;loudRun=0;pausedForNoise=false;clearTimeout(noiseTimer);overResp=null;
