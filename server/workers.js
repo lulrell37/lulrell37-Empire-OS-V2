@@ -190,7 +190,7 @@ function buildsOn(task, title) {
   if (!out.length || /git merge origin\//.test(t)) return '';
   return `\n\nBUILD ON THE FINISHED WORK: ${out.map((w) => `job #${w.id} ("${w.title}") is on branch ${w.branch}`).join('; ')}. If that branch is not in main yet, your first step is: ${out.map((w) => `git fetch origin ${w.branch} && git merge origin/${w.branch}`).join(' && ')} (keep all of its work, then make these changes on top).`;
 }
-async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false, ahead = null }) {
+async function start({ kind = 'code', title, task, note = '', purpose = '', branch = '', owner = '', said = '', askedBy = '', lead = 0, tapped = false, heard = '', ahead = null }) { // heard: his words that ordered it, only read for what is below, not sent to the job
   // Who he asked, on EVERY path that starts something inside a hand-off (2026-12-22: orderedWork started #523 for A.R.A. without her name, so its report went to J.A.R.V.I.S.'s chat and she never told him).
   if (!askedBy && !purpose && owner !== 'ara') askedBy = require('./jobProgress').boss();
   if (askedBy === 'jarvis') askedBy = '';
@@ -226,8 +226,8 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
   { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
-  if (!purpose && (said || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
-    const [push, first] = await Promise.all([list[id].ahead ? { text: '' } : require('./pushAhead').forNew(list[id], said), require('./pressing').filed(list[id], said)]);
+  if (!purpose && (said || heard || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
+    const [push, first] = await Promise.all([list[id].ahead ? { text: '' } : require('./pushAhead').forNew(list[id], said || heard), require('./pressing').filed(list[id], said || heard)]);
     list[id].pushSaid = (push && push.text) || ''; list[id].receipt = first + list[id].pushSaid; // for the start receipts (below and theLead.js); never acted on
   }
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
@@ -328,12 +328,13 @@ async function resume(id) {
   if (!w || w.status !== 'held') return { ok: false, text: w ? `its job is not on hold (${w.status})` : 'its job is no longer in the job list' };
   if (w.kind === 'code' && w.issue) await queueRerun(w, { kind: 'resume', at: Date.now(), reason: w.left || '' });
   else update(w, { status: 'queued', progress: 'Waiting for a free slot' });
+  if (w.backSoon) update(w, { backSoon: false });
   pump();
   return { ok: true };
 }
 async function nowHeld(w, out) {
   const auto = w.holdAuto, saved = out.saved !== false;
-  update(w, { status: 'held', holdAsk: null, holdAuto: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
+  update(w, { status: 'held', backSoon: !!auto, holdAsk: null, holdAuto: null, saved, left: String(out.left || '').slice(0, 2000), branch: out.branch || w.branch, pushed: out.pushed || w.pushed || '', progress: 'On hold', slot: null });
   if (w.holdRoom) update(w, { holdRoom: '', paused: (w.paused || 0) + 1 });
   if (auto) { await resume(w.id); return; } // it only made room: back in line behind his
   await lead_().held(w);
@@ -951,7 +952,7 @@ function report(w) {
   // 'fixing' / 'checking' forever with its temporary branch kept and nobody told.
   if (w.status === 'stopped' && w.purpose !== 'feature' && !['rebase', 'integration'].includes(w.purpose)) return; // a stopped build request still comes back to him
   Promise.resolve(alreadyReported(w).catch(() => false)).then((sent) => {
-    if (!sent) return realReport(w); if (w.ahead) aheadAfter(w); // told before the restart; his early word still has to be acted on
+    if (!sent) return realReport(w); if (w.ahead) checkedBack(w).then((again) => again || gradedBack(w)).then((again) => again || aheadAfter(w)); // told before the restart (or only its link was): his early word still has to be acted on, never without the checks
     console.log(`workers: #${w.id} already reported before the restart; not sent again`);
     lead_().landed(w);
   });
@@ -1420,6 +1421,7 @@ async function recover() {
   pump();
   resumePending().catch((e) => console.error(`workers failed: conflict-fix resume: ${e.message}`));
   const cut = Object.values(list).filter((w) => w.reporting && w.status === 'done');
+  for (const w of Object.values(list)) if (w.status === 'held' && w.backSoon) resume(w.id).catch((e) => console.error(`workers failed: picking #${w.id} back up: ${e.message}`)); // it only made room, and the restart came before it was back in line
   const checks = resumeIntegration().catch((e) => console.error(`integration check failed: resume: ${e.message}`));
   checks.then(async () => { for (const w of cut) await reportAgain(w).catch((e) => console.error(`workers failed: couldn't report #${w.id}: ${e.message}`)); }).then(resumeAhead).catch((e) => console.error(`push ahead failed: resume: ${e.message}`));
 }
@@ -2473,7 +2475,7 @@ async function hisWordsFor(asked) {
 }
 const SAID_NOTE = (said) => `HIS EXACT WORDS for this job (private: never copy them into a file, commit or the report). They decide what done means; where the task text differs, these win:\n<<<${said}>>>\nBefore you report DONE, go through them one ask at a time against what you really changed.`;
 
-async function tag(name, arg, { owner = '', asked = '', askedBy = '', tapped = false } = {}) {
+async function tag(name, arg, { owner = '', asked = '', heard = '', askedBy = '', tapped = false } = {}) {
   const base = String(name).replace(/^ARA_JOB_/, 'WORKER_');
   if (/^ARA_JOB_/.test(name)) owner = 'ara';
   const label = owner === 'ara' ? 'ARA_JOB' : 'WORKER';
@@ -2483,7 +2485,7 @@ async function tag(name, arg, { owner = '', asked = '', askedBy = '', tapped = f
   if (base === 'WORKER_SHIP') return `${label}_SHIP: ${await ship(arg, owner)}`;
   const { kind, title, task, note } = parseStartArg(arg);
   const said = asked ? await hisWordsFor(asked) : '';
-  const w = await start({ kind, title, task, note, said, tapped, ...(owner === 'ara' ? { owner: 'ara' } : { askedBy }) });
+  const w = await start({ kind, title, task, note, said, heard, tapped, ...(owner === 'ara' ? { owner: 'ara' } : { askedBy }) });
   const on = running().find((x) => x.id === w.id);
   return `${label}_START: ✓ started as #${w.id} — ${on ? `slot ${on.slot} of ${HARD_CAP}` : 'in line'} (${w.kind}) "${w.title}" ${on ? 'is under way now' : `is waiting for a free slot (all ${HARD_CAP} busy)`}${w.kind === 'code' ? ', on its own GitHub runner' : ''}. Its progress shows on ${owner === 'ara' ? 'your board' : 'his notification strip'}; the result comes to him from you when it's done (you'll see it in this chat).${w.receipt || ''} Tell him in your own words, first person ("I'm on it", "I've got that going"), varied each time, and never as someone else doing it.`;
 }

@@ -605,13 +605,14 @@ async function handToWorker(ownerText, partial = '') {
   const task = `Mr. Burrus asked J.A.R.V.I.S.:\n${ask}${partial ? `\n\nWhat J.A.R.V.I.S. had looked at so far (a start, not the answer):\n${String(partial).slice(0, 3000)}` : ''}\n\n` +
     (go ? 'Do the whole task. Report what you did and what he needs to decide.'
       : 'He has NOT agreed on a fix yet. Investigate only: find the real problem with evidence (file:line, logs, test output), and propose the fix and how you would go about it. Do not change or commit code. Your report is that diagnosis and plan, ending with the question of whether to go ahead.');
-  const w = await require('./workers').start({ kind: 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task });
+  const w = await require('./workers').start({ kind: 'code', title: go ? title : `Look into: ${title}`.slice(0, 60), task, heard: go ? ownerText : '' });
+  const out = w.ahead ? ' When it\'s done and checked it goes live by itself, like you said.' : '';
   const running = w.slot && w.status === 'running';
   // First person, never "a worker" (owner, 2026-12-07): it is all him, doing more than one thing at once.
   return go
     ? (running
-      ? `Sir, that's more than a quick answer, so I've taken it on in the background (slot ${w.slot} of 5). Progress is on your strip and I'll bring you the result here when it's done. I'm free to talk in the meantime.`
-      : `Sir, that's more than a quick answer, so I've lined it up in the background; it starts as soon as one of my five slots frees. I'm free to talk in the meantime.`)
+      ? `Sir, that's more than a quick answer, so I've taken it on in the background (slot ${w.slot} of 5). Progress is on your strip and I'll bring you the result here when it's done.${out} I'm free to talk in the meantime.`
+      : `Sir, that's more than a quick answer, so I've lined it up in the background; it starts as soon as one of my five slots frees.${out} I'm free to talk in the meantime.`)
     : `Sir, that needs a proper look, so I'm investigating it in the background — only investigating. I'll come back with what's actually wrong and how I'd fix it, and nothing gets changed until you say go.`;
 }
 

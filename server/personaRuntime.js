@@ -958,7 +958,7 @@ async function runInjections(text, persona = 'ara', { convo = '', depth = 0, sin
             const g = await require('./workers').startGate(arg, { asked, depth, replay: !!(sink && sink.replay), owner: 'ara' });
             if (!g.run) return g.text;
           }
-          { const out = await require('./workers').tag(name, arg, { owner: 'ara' }); if (name === 'ARA_JOB_START' && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
+          { const out = await require('./workers').tag(name, arg, { owner: 'ara', heard: name === 'ARA_JOB_START' ? asked : '' }); if (name === 'ARA_JOB_START' && sink && !/failed:|NOT STARTED/.test(String(out))) sink.started = (sink.started || 0) + 1; return out; }
         }
         catch (e) { console.error(`workers failed: ${name}: ${e.message}`); return `${name} failed: ${e.message}`; }
       }

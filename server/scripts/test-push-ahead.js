@@ -32,11 +32,11 @@ const AT = Date.parse('2027-01-01T18:40:00Z'); // Fri Jan 1, 1:40 PM ET
 const NOW = Date.now();
 const job = (id, title, x = {}) => ({ id, kind: 'code', title, task: `do ${title}`, status: 'running', branch: `worker/${id}-x`, createdAt: NOW - 3600e3, startedAt: NOW - 3600e3, slot: 1, percent: 78, ...x });
 let calls, told, commits, refs, now, model, asked;
-async function setup(jobs, { behave, answers = {} } = {}) {
+async function setup(jobs, { behave, answers = {}, reads = false } = {}) {
   for (const k of Object.keys(settings)) delete settings[k];
   settings.workers = JSON.stringify(Object.fromEntries(jobs.map((j) => [j.id, j])));
   rows = []; calls = []; told = []; asked = []; redeployed = 0; errors.length = 0; commits = {}; refs = []; now = NOW; NW._reset(); J._clear();
-  W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async (t, who) => { told.push({ t, who }); }, keep: async () => {},
+  const dp = { reads, lead: { started: async () => null, landed: async () => {}, held: async () => {}, read: async () => null }, repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async (t, who) => { told.push({ t, who }); }, keep: async () => {},
     gh: async (p, o = {}) => {
       calls.push({ p, o });
       if (/\/issues$/.test(p) && o.method === 'POST') return new Promise(() => {}); // a check job's issue: it stays running
@@ -48,7 +48,8 @@ async function setup(jobs, { behave, answers = {} } = {}) {
       if (/\/git\/ref\/heads\//.test(p)) return { object: { sha: 'combined' } };
       if (/\/merges$/.test(p)) return { sha: `sha-${o.body.head}` };
       return {};
-    } });
+    } };
+  W._setDeps(dp); W.deps_ = (x) => Object.assign(dp, x);
   // the model, as a table: what it would say about each message
   model = { [PA.SYSTEM]: () => '{"which":"none","when_done":[],"now":false,"take_back":[]}', [PA.SYSTEM_STANDS]: () => 'KEPT', [PA.SYSTEM_NEW]: () => '{"push":false,"message":0}', ...answers };
   PA._set({ W, query: fakeQuery, now: () => now, ask: async (system, user) => { asked.push({ system, user }); const a = model[system](user); if (a instanceof Error) throw a; return a; } });
@@ -335,8 +336,8 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A', { status: 'done', reporting: true, endedAt: NOW - 60e3, result: 'DONE\nThe map is bigger.', pushed: 'pushed', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'checking' } })]);
   await W.recover(); await until(() => told.length); assert.match(all(), /The map is bigger\.[\s\S]*It is being pushed now/); assert.strictEqual(merged().length, 1); assert.ok(!W._list()[10].reporting);
   // told before the restart, his word not acted on yet: it is now
-  await setup([job('10', 'Job A', { recovered: true, issueUrl: 'https://x/10', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'waiting' } })]); dbSays = [{ n: 1 }];
-  finish(W._list()[10]); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/10-x']); assert.match(all(), /"Job A"[\s\S]*It is being pushed now/); dbSays = [];
+  await setup([job('10', 'Job A', { recovered: true, issueUrl: 'https://x/10', ahead: { at: AT, said: "push it when it's done", to: 'jarvis', state: 'waiting' } })]); dbSays = [{ n: 1 }]; let looked = 0; W.deps_({ checkJob: async () => { looked++; return { grade: 'A+', grades: ['A+'], line: '', note: '', redo: '' }; } });
+  finish(W._list()[10]); await until(() => told.length); assert.deepStrictEqual(merged(), ['worker/10-x']); assert.match(all(), /"Job A"[\s\S]*It is being pushed now/); assert.strictEqual(looked, 1, 'checked first, like any other'); dbSays = [];
   await setup([job('10', 'Job A', { status: 'done', endedAt: NOW - 600e3, reportedAt: NOW, pushed: 'pushed' })]); await W.list(); await W.resumeAhead(); await still(); assert.strictEqual(merged().length, 0); ok('restart');
 
   // ── work A.R.A. handed him comes back through her, her own job from her, a review after its own report; none of them without his word.
@@ -363,6 +364,11 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
     await setup([job('20', 'Snow resort', { status: 'queued' })], { answers: { [PA.SYSTEM_NEW]: (u) => { const m = /(\d+)\. """Build a snow resort/.exec(u); return JSON.stringify({ push: !!m, message: m ? Number(m[1]) : 0 }); } } });
     rows = [{ persona: 'ara', role: 'user', content: 'Morning', ts: NOW - 400e3 }, { persona: 'ara', role: 'user', content: `${SAID}\n\n[NOT Mr. Burrus's words — x]`, ts: NOW - 300e3 }]; f = await PA.forNew(W._list()[20], s0); assert.match(f.text, /SAVED/, s0); assert.deepStrictEqual([W._list()[20].ahead.said, W._list()[20].ahead.at], [SAID, NOW - 300e3]);
   }
+  // a job of hers, and a turn of his that ran long and became a job: the same words are read there too
+  await setup([job('10', 'Job A')], { reads: true, answers: { [PA.SYSTEM_NEW]: () => '{"push":true,"message":1}' } }); settings.workers_seq = '70'; NW.hear(SAID, 'ara');
+  t = await W.tag('ARA_JOB_START', 'code | Snow resort | build it', { owner: 'ara', heard: SAID }); assert.match(t, /SAVED on this job only/); assert.strictEqual(Object.values(W._list()).find((w) => w.title === 'Snow resort').ahead.said, SAID);
+  const src0 = require('fs').readFileSync(require('path').join(__dirname, '../personaRuntime.js'), 'utf8'), src1 = require('fs').readFileSync(require('path').join(__dirname, '../jarvisEngine.js'), 'utf8');
+  assert.match(src0, /owner: 'ara', heard: name === 'ARA_JOB_START' \? asked/); assert.match(src1, /task, heard: go \? ownerText : ''/);
   ok('a new job');
 
   // ── it is only on his list, with no job yet (every place is taken): his word is kept there and the job it starts carries it
@@ -383,7 +389,7 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   // ── only ever pushing: nothing else in the server reads it.
   const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..');
   const files = ['', 'routes'].flatMap((x) => fs.readdirSync(path.join(dir, x)).filter((y) => /\.js$/.test(y)).map((y) => path.join(x, y)));
-  assert.deepStrictEqual(files.filter((y) => /\.ahead\b|pushAhead'/.test(fs.readFileSync(path.join(dir, y), 'utf8'))).sort(), ['jarvisNightly.js', 'personaRuntime.js', 'pushAhead.js', path.join('routes', 'shared.js'), 'theLead.js', 'workers.js'].sort(), 'a new place that uses his early word has to be looked at');
+  assert.deepStrictEqual(files.filter((y) => /\.ahead\b|pushAhead'/.test(fs.readFileSync(path.join(dir, y), 'utf8'))).sort(), ['jarvisEngine.js', 'jarvisNightly.js', 'personaRuntime.js', 'pushAhead.js', path.join('routes', 'shared.js'), 'theLead.js', 'workers.js'].sort(), 'a new place that uses his early word has to be looked at');
   const src = fs.readFileSync(path.join(dir, 'personaRuntime.js'), 'utf8'); assert.strictEqual((src.match(/pushAhead'\)\.fromTag/g) || []).length, 3, 'only the two ship tags and the question rule in front of them');
   // off switch
   process.env.PUSH_AHEAD = 'off'; await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } }); assert.strictEqual(await PA.turn("push it when it's done", 'jarvis'), null); delete process.env.PUSH_AHEAD;

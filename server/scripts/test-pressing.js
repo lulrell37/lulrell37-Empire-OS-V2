@@ -104,6 +104,12 @@ const ORDER = "That's what I want changed: a go-ahead I gave you earlier has to 
   for (let k = 1; k <= 8; k++) L()[k].issue = k; L()[70].status = 'queued'; note = await PR.turn('Ara I need that one now', 'ara'); assert.match(note, /"Hers 8"/); comments[8] = [{ body: '<!-- worker-result status=continue leg=1 -->\nCONTINUE\nrest' }];
   await until(() => L()[70].status === 'running', 'hers takes the place'); assert.strictEqual(L()[8].status, 'queued', 'saved and waiting, not stopped'); ok("A.R.A.'s line");
 
+  // filed straight into her own line on his words: read the same way
+  await setup({ run: 0, extra: Array.from({ length: 8 }, (_, k) => ({ id: String(k + 1), title: `Hers ${k + 1}`, owner: 'ara', prio: 0 })), answer: (u) => [waitsId(u, 'Hat prices')] });
+  r = await W.tag('ARA_JOB_START', 'code | Hat prices | look them up', { owner: 'ara', heard: 'For the fourth time, I need that right now' }); assert.match(r, /FIRST in line/); assert.ok(!Object.values(L()).find((w) => w.title === 'Hat prices').said, 'his words are only read, as before nothing more is sent to her job');
+  // a restart in the second it was giving up its place: it still goes back in line
+  await setup({ run: 1, extra: [{ id: '30', title: 'Made room', status: 'held', backSoon: true }, { id: '31', title: 'He put it on hold', status: 'held' }] }); await W.recover(); await until(() => L()[30].status === 'running', 'back by itself'); assert.ok(!L()[30].backSoon); assert.strictEqual(L()[31].status, 'held');
+
   // ── first once, not for good: sent back to be redone much later, it waits its turn and nobody gives up a place for it
   await setup({ extra: [{ id: '60', title: 'Needed', issue: undefined, runId: undefined, dispatchedAt: undefined }], answer: (u) => [waitsId(u, 'Needed')] });
   await PR.turn('I need that now', 'jarvis'); comments[8] = [{ body: '<!-- worker-result status=continue leg=1 -->\nCONTINUE\nrest' }]; await until(() => L()[60].status === 'running', 'it got its place'); assert.ok(!L()[60].front && L()[60].wasFront); ok('first once');
