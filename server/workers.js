@@ -2300,14 +2300,14 @@ async function ship(ref, owner = '') {
   ref = await listToJobs(ref); // the numbers on his list are job numbers from here on, for what is left out as well
   // what is left out, and unfinished work a job he named carries along, are read before anything ships: after it, that is no longer to be seen
   const jobs = Object.values(list), { pick, left: open } = resolveShip(ref, owner), left = [];
-  // one he stopped, or one picked back up by a newer job on its branch, is not waiting for anything: the newer one is what counts
-  const waits = (w) => w.status !== 'stopped' && !U.tookOver(jobs, w);
+  // one he stopped, or one a newer job on its branch took over and ended, is not waiting for anything; a retry still running has changed nothing yet
+  const ended = jobs.filter((x) => x.status === 'done' || x.partial), waits = (w) => w.status !== 'stopped' && !U.tookOver(ended, w);
   // an unfinished game job has no branch here to look for (gameShip.js), but it is left out of "all" the same way, unless he named it too
   const game = hasAll(ref) ? gameJobs(owner).filter((w) => w.partial && !w.shipped && waits(w) && !gameNamed(ref, owner).some((g) => g.w === w)) : [];
   // Unfinished work that goes out, whichever way he named it, is said (gameShip.js says it for a job that worked on the game too).
-  const along = jobs.filter((x) => x.partial && !x.shipped && waits(x) && !['rebase', 'integration'].includes(x.purpose) && !require('./gameShip').worksOnGame(x) && pick.some((w) => w.branch === x.branch));
+  const along = ended.filter((x) => x.partial && !x.shipped && !['rebase', 'integration'].includes(x.purpose) && !U.tookOver(ended, x) && pick.some((w) => w.branch === x.branch) && !(pick.includes(x) && require('./gameShip').worksOnGame(x)));
   let said = await shipRun(ref, owner === 'ara' ? { owner: 'ara' } : {});
-  if (along.length && !/^NOTHING merged/.test(said)) said = `${said.replace(/\w$/, '$&.')} THIS CARRIES WORK THAT IS NOT FINISHED by its own report: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
+  if (along.length && !/^NOTHING merged(?! yet)/.test(said)) said = `${said.replace(/\w$/, '$&.')} THIS CARRIES WORK THAT IS NOT FINISHED by its own report: ${along.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so.`;
   for (const w of open) if (waits(w) && ![true, 'dropped'].includes(await mergedInMain(w))) left.push(w);
   left.push(...game);
   return left.length ? `${said.replace(/\w$/, '$&.')} LEFT OUT because ${left.length === 1 ? 'it is' : 'they are'} NOT finished: ${left.map((w) => `#${w.id} "${w.title}"`).join(', ')}. Tell him so; one of those goes out only when he names it himself.` : said;
