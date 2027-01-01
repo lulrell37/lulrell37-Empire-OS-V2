@@ -142,7 +142,7 @@ async function turn(asked, persona, { force = false, convo = '', save = true, ag
     const back = [], saved = [];
     for (const w of jobs) {
       if (r.takeBack.includes(w.id) && live(w)) { if (save) await keep(w, null); back.push(w); }
-      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
+      else if (r.whenDone.includes(w.id) && !(r.now && w.status === 'done' && !w.partial)) { if (save) await keep(w, { at, said: text, to: persona, prior: require('./newestWord').before(at).slice(-6).map((x) => norm(spoken(x)).slice(0, 300)).filter(Boolean), ...(r.fresh ? { fresh: true } : {}) }); saved.push(w); }
     }
     // "Push it" with no "when it's done" in it is never held up by a guess here: the push gate reads that one as it always did.
     if ((saved.length || back.length || r.now) && !r.fresh) spend(text, at); // used: never carried over to the next job he orders
@@ -222,7 +222,8 @@ async function stands(w) {
   try {
     return await twice(async () => {
       const { rows } = await D().query("SELECT persona, content, ts FROM tg_messages WHERE role = 'user' AND ts > $1 ORDER BY ts ASC, id ASC LIMIT 1000", [a.at]);
-      const said = (rows || []).map((r) => spoken(r.content)).filter(Boolean), have = new Set(said.map(norm));
+      const early = (r) => Number(r.ts) < a.at + 30 * 60e3 && (a.prior || []).includes(norm(spoken(r.content)).slice(0, 300)); // he said it before, it was only answered after
+      const said = (rows || []).filter((r) => !early(r)).map((r) => spoken(r.content)).filter(Boolean), have = new Set(said.map(norm));
       for (const x of require('./newestWord').recent(a.at)) { const t = spoken(x); if (t && !have.has(norm(t))) said.push(t); } // being answered this second, so not in the thread yet
       const later = said.filter((t) => norm(t) !== norm(a.said) && /[a-z]/i.test(t));
       const parts = [[]]; let n = 0;

@@ -219,6 +219,9 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: (u) => (/let me see it first/.test(u) || (/HE TOOK IT BACK/.test(u) && !/push it after all/.test(u)) ? 'TAKEN_BACK' : 'KEPT') } }); await say('push A when it is done');
   rows.push({ persona: 'jarvis', role: 'user', content: 'let me see it first', ts: AT + 90e3 }); for (let i = 0; i < 30; i++) rows.push({ persona: 'ara', role: 'user', content: `${i} ${'talk about other things '.repeat(50)}`, ts: AT + 100e3 + i });
   assert.strictEqual(await PA.stands(W._list()[10]), 'taken'); rows.push({ persona: 'ara', role: 'user', content: 'ok push it after all', ts: AT + 200e3 }); assert.strictEqual(await PA.stands(W._list()[10]), 'kept');
+  // a message he sent BEFORE it, answered (and saved in the thread) only after: never taken for a change of mind
+  await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10'), [PA.SYSTEM_STANDS]: (u) => (/not ready to push/.test(u) ? 'TAKEN_BACK' : 'KEPT') } }); NW.hear("I'm not ready to push the map, what's different in it?", 'jarvis'); await still(); NW.hear('Okay, when the map is done push it', 'jarvis'); await PA.turn('Okay, when the map is done push it', 'jarvis');
+  rows = [{ persona: 'jarvis', role: 'user', content: "I'm not ready to push the map, what's different in it?", ts: Date.now() + 20e3 }, { persona: 'jarvis', role: 'user', content: 'ok', ts: Date.now() + 30e3 }]; assert.strictEqual(await PA.stands(W._list()[10]), 'kept');
   // said again after that = a new word
   await setup([job('10', 'Job A')], { answers: { [PA.SYSTEM]: named('10') } });
   await say('push A when it is done'); await W.setAhead('10', null); await say('no, go ahead and push A when it is done', 'jarvis', AT + 300e3);
@@ -413,6 +416,14 @@ let n = 0; const ok = (what) => { n++; if (process.env.VERBOSE) console.log(`ok 
   await setup([job('10', 'Job A')]); PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) }); W.deps_({ lead: L2 }); settings.workers_seq = '80';
   settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Map fix', task: 'fix the map', kind: 'code', status: 'hold', jobs: [], project: '', note: '', addedAt: NOW, ahead: { at: AT, said: 'push the map fix when done', to: 'jarvis', state: 'waiting' } }] });
   const mf = await W.start({ kind: 'code', title: 'Map fix', task: 'fix the map' }); assert.strictEqual(mf.ahead.said, 'push the map fix when done'); assert.ok(!(await L2.read()).items[0].ahead); ok('started some other way');
+  // a job that only sounds like it, or is no code job: his word stays where he put it, and they ask
+  for (const [kind, title] of [['code', 'Basketball court lights'], ['browse', 'Basketball court floor']]) {
+    await setup([job('10', 'Job A')], { reads: true }); PA._set({ W, lead: PA._lead(), query: fakeQuery, now: Date.now, ask: async (s, u) => model[s](u) }); W.deps_({ lead: L2 }); settings.workers_seq = '90'; W.deps_({ slot: () => new Promise(() => {}) });
+    settings.jarvis_lead = JSON.stringify({ seq: 2, only: null, items: [{ n: 2, pos: 1, title: 'Basketball court floor', task: 'new floor', kind: 'code', status: 'next', jobs: [], project: '', note: '', addedAt: NOW, ahead: { at: AT, said: 'When the court floor is done, push it', to: 'jarvis', state: 'waiting' } }] });
+    t = await W.tag('WORKER_START', `${kind} | ${title} | do it, and show me before anything goes live`, { asked: 'Do that, and show me before anything goes live' }); const jb = Object.values(W._list()).find((w) => w.title === title);
+    assert.ok(!jb.ahead, title); assert.match(t, /saved on that one on his list, NOT on this job/); const it2 = (await L2.read()).items.find((x) => x.n === 2); assert.ok(it2.ahead && !it2.jobs.length);
+  }
+  ok('sounds like it');
 
   // ── one message about a job going on AND new work: both are kept. Said right after the order: it is read with it.
   const BOTH = "Push the map fix when it's done, and build a snow resort by the mountains with two ski lifts and push that when it's done too";

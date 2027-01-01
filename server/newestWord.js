@@ -32,6 +32,7 @@ const close = (id) => { turns.delete(id); };
 
 // What he said after `at` that this server has heard, saved in a thread or not yet (server/pushAhead.js).
 const recent = (at) => heard.filter((x) => x.at > at).map((x) => x.text);
+const before = (at) => heard.filter((x) => x.at < at).map((x) => x.text); // said before it, though the thread may only get it after
 const heardAt = (text) => { const s = norm(text), hit = [...heard].reverse().find((x) => x.text === s || x.text.endsWith(s)); return hit ? hit.at : 0; }; // endsWith: a Telegram reply carries the quoted message in front
 
 const SYSTEM = `An assistant is part way through something Mr. Burrus asked for, and he has said more since, to it or to a teammate. Judge by meaning. CHANGES: something he said since takes back, corrects, narrows, adds to, pauses or stops what he asked for or what is about to run, or makes part of it wrong. SAME: what he said since is about something else, or only a comment, thanks, an answer to a quiz, drill or other question, a separate new request, or a question that changes nothing. Answer with one word: CHANGES or SAME.`;
@@ -46,4 +47,4 @@ async function changed(id, who, about) {
   console.log(`newest word: ${who} held: he said more since`);
   return `[HOLD: NOTHING IN THAT REPLY RAN. Mr. Burrus said this after he asked, and his newest word wins:\n${l}\nDecide again with it. Still right = send the same tags again now. Changed = send what fits what he says now, once: not what a reply to that newer message already did. Taken back = send nothing for that part and say so in a few words. If an older version was already passed on or started, send the correction.]`;
 }
-module.exports = { hear, recent, heardAt, open, close, changed, enabled, _setChoose: (f) => { hook = f; }, _reset: () => { turns.clear(); heard = []; } };
+module.exports = { hear, recent, before, heardAt, open, close, changed, enabled, _setChoose: (f) => { hook = f; }, _reset: () => { turns.clear(); heard = []; } };

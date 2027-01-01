@@ -221,8 +221,8 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     const was = Object.values(list).filter((x) => x.id !== id && x.branch === branch && x.ahead && x.ahead.state === 'waiting' && !x.shipped && ['needs_you', 'failed', 'held', 'unfinished', 'done'].includes(x.status)).pop();
     if (was) { list[id].ahead = { ...was.ahead, after: '' }; list[id].spoke = was.spoke || []; was.ahead = null; }
   }
-  await save();
-  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; if (on.ahead && kind === 'code') await setAhead(id, on.ahead); await save(); } } // on his one list, with its place in line
+  await save(); let near = '';
+  { const on = (deps && !deps.lead) ? null : await lead_().started(list[id]); if (on) { list[id].lead = on.n; list[id].prio = on.prio; if (on.ahead && kind === 'code') await setAhead(id, on.ahead); if (on.near) near = ` His word to push "${on.near}" when it is done is saved on that one on his list, NOT on this job. Only if they are the same thing, ask him in one line whether this one should go out by itself too.`; await save(); } } // on his one list, with its place in line
   boardKick(); if (askedBy) mirror(list[id]); // waiting in line shows on the asker's board too
   pump();
   if (!purpose && (said || heard || tapped) && !(deps && !deps.reads)) { // what his own words say about it: push it when it's done (pushAhead.js), and is it the thing he keeps pushing on (pressing.js)?
@@ -230,6 +230,7 @@ async function start({ kind = 'code', title, task, note = '', purpose = '', bran
     list[id].pushLost = !!(push && push.lost); list[id].pushSaid = (push && push.text) || ''; list[id].receipt = first + list[id].pushSaid; // for the start receipts (below and theLead.js); never acted on
   }
   if (kind === 'code' && !purpose && said) require('./jobLessons').learn({ text: said, title: title || task, area: require('./jobLessons').areaOf(list[id]), from: 'what he said about it' }).catch(() => {});
+  if (near) list[id].receipt = (list[id].receipt || '') + near;
   return list[id];
 }
 
