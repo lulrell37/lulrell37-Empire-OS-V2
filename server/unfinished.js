@@ -7,18 +7,31 @@ const clean = (t) => String(t || '').replace(/[*_`]+/g, '').replace(/\s+/g, ' ')
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const NOTHING = /^\W*(?:nothing|none|no(?:ne)?\b(?: new| more| other)?(?: (?:risks?|flaws?|problems?|issues?))?|zero|0)\b/i;
 
-// The NOT DONE lines of its own ASKED AND DONE list: a bullet, a number or a table row, with the verdict at the end of the line.
+// What its own ASKED AND DONE list says isn't done. A line's verdict is the last one behind a dash or a table bar ("x — DONE (test)"); with
+// none, the first one behind a colon or bracket or at the start; with none of those, a NOT DONE anywhere in it.
+const VERDICTS = '(NOT DONE|PARTLY DONE|DONE)\\b';
+function verdictAt(line) {
+  const strong = [...line.matchAll(new RegExp(`(?:[—–|]|\\s-|-\\s)[^\\w—–|]*${VERDICTS}`, 'g'))].pop();
+  const m = strong || new RegExp(`(?:^|[:(])[^\\w]*${VERDICTS}`).exec(line) || /\b(NOT DONE|PARTLY DONE)\b/.exec(line);
+  if (!m || m[1] === 'DONE') return null;
+  const at = m.index + m[0].length;
+  return { what: line.slice(0, m.index), why: line.slice(at) };
+}
+// Not live yet is not unfinished: builds wait for his push. Only when that is the whole reason.
+const ONLY_PUSH = /^\W*(?:(?:it|this|that) )?(?:is |just |only )*(?:waits?|waiting|needs?|not until|until|after|pending|held|when)\b[^,;.]*\b(?:(?:your|his) push|(?:you|he) (?:push(?:es)?|says? .?push))\b[^,;.]*$/i;
 function notDone(text) {
   const out = []; let on = 0; // 0 = outside the list, else the heading's level (9 = not a # heading)
   for (const raw of String(text || '').split('\n')) {
-    const h = /^\s*(#+)?[\s>*_]*(.*?)[\s*_]*$/.exec(raw), level = h[1] ? h[1].length : 9;
-    if (/^ASKED AND DONE\b/.test(h[2])) { on = level; continue; }
+    const level = (/^\s*(#+)/.exec(raw) || ['', '#########'])[1].length, t = clean(raw.replace(/^[\s#>]+/, ''));
+    if (/^[^A-Za-z]*ASKED AND DONE\b/.test(t) || /\bASKED AND DONE\b[^—–]*:$/.test(t)) { on = level; continue; }
     if (!on) continue;
-    if ((h[1] && level <= on) || (!/^\s*[-*•|\d]\s/.test(raw) && /^[A-Z][A-Z' ]{6,}:?$/.test(h[2]))) { on = 0; continue; }
-    const line = raw.replace(/"[^"]*"|“[^”]*”/g, (q) => q.replace(/NOT DONE/g, 'not done')); // a line that only talks about the words
-    const m = /^\s*(?:[-*•]|\d+[.)]|\|)\s*(.*?)\s*(?:[—–:|]|\s-|-\s)\s*[^\w\s]*\s*NOT DONE\b[*_]*\s*(.*)$/.exec(line);
-    // Not live yet is not unfinished: builds wait for his push.
-    if (m && !/[—–:|-]\s*[*_]*DONE\b/.test(m[2]) && !/\b(?:your|his) push\b|\bsays? ["“'‘]?push\b|\buntil (?:you|he) push/i.test(m[2])) out.push(`${clean(m[1])} ${clean(m[2]).replace(/^[|\s]+|[|\s]+$/g, '')}`.trim() || 'one of the things asked for');
+    if ((/^\s*#/.test(raw) && level <= on) || (!/^\s*[-*•|]\s/.test(raw) && /^(?:\d+[.)]\s*)?[A-Z][A-Z' ]{6,}:?$/.test(t) && !/\bDONE\b/.test(t))) { on = 0; continue; }
+    const item = /^\s*(?:[-*•]|\d+[.)]|\|)\s*(.+)$/.exec(raw.replace(/"[^"]*"|“[^”]*”/g, (q) => q.replace(/DONE/g, 'done'))); // quotes only talk about the words
+    const v = item && verdictAt(item[1].replace(/[*_`]+/g, ''));
+    if (!v) continue;
+    const why = clean(v.why).replace(/^[|:\s—–-]+|[|\s]+$/g, '');
+    if (ONLY_PUSH.test(why.replace(/[().]+/g, ' ').trim())) continue;
+    out.push(`${clean(v.what).replace(/[\s(]+$/, '')} ${why}`.trim().replace(/^[^()]*\)$/, (x) => x.slice(0, -1)) || 'one of the things asked for');
   }
   return out.slice(0, 10);
 }
@@ -76,7 +89,7 @@ function noPushTalk(text) {
 
 // What he reads on top of an unfinished job: what is still broken, and what only he can give. From the check when it ran, else the job's own lines.
 // The things themselves are shown as they are, whatever words they use; only "your push" on its own is not a thing to give.
-const ASKS_PUSH = /^\W*(?:ship|push|merge|deploy) (?:it|this|live|to main|the (?:branch|fix|work))\b|^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
+const ASKS_PUSH = /^\W*(?:(?:your|his|an?|the) )?(?:ok|okay|go-ahead|go ahead|approval|permission|word) (?:to|for) (?:push|ship|merge|deploy|go live|a push)\b[^,;]*$|^\W*(?:ship|push|merge|deploy) (?:it|this|live|to main|the (?:branch|fix|work))\b|^\W*(?:(?:just|only|needs?|waiting (?:on|for)) )*(?:(?:your|his|a|the) (?:push|yes|go|tap)(?: (?:to|for) (?:push|ship|merge|go live|it)\b.*)?|say ["“'‘]?(?:push|go|yes).*)\W*$/i;
 const shown = (l) => [...new Set(l.map((x) => String(x || '').replace(/\s*\([^()]*\b(?:says? ["“'‘]?push|(?:your|his) (?:push|tap))\b[^()]*\)/gi, '').trim()).filter((x) => x && !ASKS_PUSH.test(x)))];
 function lists(w) {
   const looked = (w.openFix && w.openFix.length) || (w.openHim && w.openHim.length), own = looked ? [] : open(w.result);

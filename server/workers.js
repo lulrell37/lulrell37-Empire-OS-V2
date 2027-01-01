@@ -517,7 +517,7 @@ async function queueRerun(w, dec, { adopted = false, from = '' } = {}) {
 async function autoRerun(w, out, aborted) {
   try {
     const R = require('./workerRerun');
-    const on = await mayRedo(w), from = w.status;
+    const from = w.status, on = await mayRedo(w);
     const body = verdictOf(out.result).body || String(out.result || '');
     const dec = R.decide(w, out, { on, aborted, body });
     if (!dec) return false;
@@ -989,7 +989,7 @@ async function checkedBack(w) {
     const back = await mayRedo(w), c = await ((deps && deps.checkJob) || require('./leadCheck').check)(w, { mayRedo: back });
     if (w.status !== was) return true; // he started it again or stopped it meanwhile
     if (!c) return false;
-    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note, ...(open && c.grade ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back } : {}) });
+    update(w, { checks: c.grades, checkLine: c.line, checkNote: c.note, ...(open && c.grade ? { openFix: c.fix || [], openHim: c.onlyHim || [], heldBack: !back && (c.fix || []).length > 0 } : {}) });
     if (!c.redo) return false;
     await againWhy(w, c);
     await queueRerun(w, { kind: 'check', at: openAt(w, open), reason: c.redo }, { from: was });
@@ -1040,7 +1040,7 @@ async function keptBack(w, result) {
 // He said "redo my orders": the unfinished ones his hold kept back go back now too, not only the next ones. Returns their titles.
 async function redoHeld() {
   await load();
-  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped
+  const back = Object.values(list).filter((w) => w.status === 'needs_you' && w.partial && w.heldBack && !w.shipped && (!w.openFix || w.openFix.length)
     && !Object.values(list).some((x) => x.id !== w.id && x.branch && x.branch === w.branch && (x.createdAt || 0) > (w.createdAt || 0))); // a newer job already has its branch
   const on = lead_().again ? new Set(await lead_().again(back)) : null; // his list decides: dropped, finished or started again since = left alone
   for (const w of back) {

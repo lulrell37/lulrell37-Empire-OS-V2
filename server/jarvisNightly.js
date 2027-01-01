@@ -35,8 +35,10 @@ async function reportText() {
   const { workers, jobs, prs, merged, now } = await gather();
   const today = etDay(now);
   const endedToday = (t) => t && etDay(t) === today;
+  // not finished, and not in last night's report either (it ended after 9 PM)
+  const unfinished = (w) => w.partial && w.status === 'needs_you' && !w.shipped && now - w.endedAt < 24 * 3600e3;
   const finished = workers.filter((w) => endedToday(w.endedAt) && w.status === 'done' && !w.partial).sort((a, b) => a.endedAt - b.endedAt);
-  const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped);
+  const notFinished = workers.filter((w) => endedToday(w.endedAt) && (['failed', 'needs_you'].includes(w.status) || (w.status === 'done' && w.partial)) && !w.shipped || unfinished(w));
   const jobsDone = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'done');
   const jobsFailed = jobs.filter((j) => endedToday(j.endedAt) && j.status === 'failed');
   const name = (p) => require('./jobProgress').personaName(p);
@@ -46,7 +48,7 @@ async function reportText() {
   const states = await Promise.all(candidates.map((w) => Promise.resolve(merged(w)).catch(() => null)));
   const waiting = candidates.filter((w, i) => states[i] === false);
   const unknown = candidates.filter((w, i) => states[i] === null);
-  const branchesWaiting = new Set(waiting.map((w) => w.branch));
+  const branchesWaiting = new Set([...waiting, ...workers.filter((w) => w.partial && !w.shipped)].map((w) => w.branch)); // an unfinished job's pull request is not offered either
   const openPrs = (prs || []).filter((p) => !branchesWaiting.has(p.branch));
 
   const running = workers.filter((w) => ['running', 'unfinished'].includes(w.status)) // one being checked because it isn't finished is still being worked on

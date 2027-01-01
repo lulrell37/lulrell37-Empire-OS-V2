@@ -105,7 +105,7 @@ async function isOn(key) {
   // "Stop all builds, auto fixes, all of it" (2026-12-20) holds everything that starts code jobs without him, by one switch.
   if (NEEDS_AUTO.has(key) && !(await isOn('auto_builds'))) return false;
   // Work HE ordered going back until it is right (a job under an A+, or one that says itself it isn't finished). Until he says anything about
-  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold (and turning auto rerun off later takes it back: set).
+  // it, his "stop all builds" holds it too, as it always has; his own word on this one wins over that hold (and a hold he sets after it takes it back: set).
   if (key === 'redo_his_orders') {
     try {
       const own = String(await d().getSetting('switch_redo_his_orders', ''));
@@ -193,7 +193,8 @@ async function set(keys, on, { by = '' } = {}) {
       if (on) await t.marketOn([MARKET_KEYS[k]]); else await t.marketOff([MARKET_KEYS[k]], { by });
     } else {
       await d().setSetting(`switch_${k}`, on ? 'on' : 'off');
-      if (k === 'worker_auto_rerun' && !on) await d().setSetting('switch_redo_his_orders', ''); // his newest word is about all of them
+      // His newest word wins: a hold he sets now covers the redoing he switched on before.
+      if (['worker_auto_rerun', 'auto_builds'].includes(k) && !on && String(await Promise.resolve(d().getSetting('switch_redo_his_orders', '')).catch(() => '')) === 'on') await d().setSetting('switch_redo_his_orders', '');
       // Who switched it off: his own words (owner) always win over a guard (server/memoryStore.js).
       await d().setSetting(`switch_${k}_by`, on ? '' : 'owner').catch(() => {});
     }
