@@ -19,7 +19,7 @@ const jobs = () => ({
   583: { id: '583', kind: 'code', title: 'Ads round 12', status: 'done', branch: 'worker/583-x', pushed: 'pushed `worker/583-x` (1 commit)', task: 'ads', createdAt: 8 },
   570: { id: '570', kind: 'code', title: 'Photo upload', status: 'running', branch: 'worker/570-x', pushed: '', task: GAME, createdAt: 6 },
 });
-let merged = [], rel = 'ok', asked = 0;
+let merged = [], rel = 'ok', asked = 0, inMain = false;
 const json = (x, status = 200) => ({ ok: status < 400, status, json: async () => x });
 global.fetch = async (u) => {
   asked++;
@@ -34,7 +34,7 @@ const setup = (only) => {
   settings.jarvis_lead = JSON.stringify({ seq: 30, items: [{ n: 9, title: 'Marches: shield', jobs: ['548'], status: 'built', pos: 1 }, { n: 12, title: 'Keyboard words', jobs: ['551'], status: 'built', pos: 2 }, { n: 14, title: 'Dropped', jobs: ['551'], status: 'dropped', pos: 4 }, { n: 13, title: 'No job yet', jobs: [], status: 'next', pos: 3 }] });
   merged = []; asked = 0; rel = 'ok';
   W._setDeps({ repo: () => ({ owner: 'o', repo: 'r' }), retryMs: 0, tell: async () => {}, gh: async (p, o = {}) => {
-    if (/\/compare\//.test(p)) return { ahead_by: 1, files: [{ filename: 'scratch/x.md' }] };
+    if (/\/compare\//.test(p)) return { ahead_by: inMain ? 0 : 1, files: [{ filename: 'scratch/x.md' }] };
     if (/\/git\/ref\/heads\/main$/.test(p)) return { object: { sha: 'm0' } };
     if (/\/merges$/.test(p)) { merged.push(o.body.head); return { sha: 's' }; }
     return {};
@@ -104,6 +104,13 @@ const ship = (a) => W.tag('WORKER_SHIP', a);
   half(['583'], ['551', '583']); plus('583', { title: 'Keyboard words again' }); o = await ship('keyboard'); ok(merged.join() === 'worker/551-x' && (o.match(/LEFT OUT[^.]*#583/g) || []).length === 1, 'a word both share: the finished one ships, the other is named', o);
   setup(['551']); o = await ship('548'); ok(/does NOT mean it was never done/.test(o) && !merged.length, 'a job too old for the list is never called never done', o);
   setup(['551']); o = await ship('no such thing'); ok(!/does NOT mean/.test(o), 'only said of a number', o);
+  half(['583'], ['551', '583']); plus('583', { title: 'Keyboard words again' }); plus('551', { shipped: 1 }); o = await ship('keyboard'); ok(!merged.length && /LEFT OUT[^.]*#583/.test(o), 'the same word again, once the finished one is out: still never the unfinished one', o);
+  half(['583'], ['551', '572', '583']); plus('583', { title: 'Phone and keyboard' }); plus('551', { title: 'Phone fixes' }); plus('572', { title: 'Keyboard colours', pushed: 'pushed `x`', task: 'x' }); o = await ship('phone and keyboard'); ok(merged.join() === 'worker/583-x' && !/LEFT OUT/.test(o), 'a whole name with "and" in it is that one job', o);
+  setup(['551', '583']); plus('583', { title: 'Levels 9 and 10, part two' }); o = await ship('Levels 9 and 10, part two'); ok(merged.join() === 'worker/583-x', 'numbers and a comma inside a whole name', o);
+  setup(['551', '583']); plus('583', { title: 'Levels 9 and 12' }); o = await ship('12, Levels 9 and 12'); ok(merged.slice().sort().join() === 'worker/551-x,worker/583-x', 'his list number beside such a name: each is its own', o);
+  setup(['551', '583']); plus('551', { owner: 'ara' }); o = await W.ship('all, 551', 'ara'); ok(merged.join() === 'worker/551-x', "\"all\" from her beside a number is still only hers", o);
+  setup(['551']); job('590', { title: 'More words', branch: 'worker/551-x', status: 'needs_you', partial: true }); o = await ship('551'); ok(merged.join() === 'worker/551-x' && /ALSO CARRIES WORK THAT IS NOT FINISHED: #590 "More words"/.test(o), 'unfinished work on the branch he named is said', o);
+  setup(['548', '551']); inMain = true; o = await ship('all'); inMain = false; ok(/already in main/.test(o) && /GAME WORK, NOT LOST: #548/.test(o) && !merged.length, '"all" with everything here in already: the game work is still said', o);
   half(['548']); o = await W.statusText(); ok(/#?548[^\n]*NOT finished, NOT ready to push/.test(o) && !/548[^\n]*say "?push/.test(o), 'the job list: unfinished first, then where the game work is', o);
   ok(!G.isGame({ kind: 'code', task: GAME + ' run node jarvis-game.mjs publish 2027 --his-yes "push"' }), 'the job that publishes is not called waiting work');
   ok(!G.isGame(null) && !G.isGame({ kind: 'browse', task: GAME }) && !G.isGame({ kind: 'code' }), 'only code jobs');
