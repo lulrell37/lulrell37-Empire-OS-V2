@@ -42,8 +42,8 @@ const Api = { messages: { SendReaction: function (o) { Object.assign(this, o, { 
 t._setDeps({
   query: async (sql, p) => {
     if (/SELECT session/.test(sql)) return { rows: db.session ? [{ session: db.session }] : [] };
-    if (/INSERT INTO tg_user_session/.test(sql)) { db.session = p[0]; db.hint = p[1]; return { rows: [] }; }
-    if (/DELETE FROM tg_user_session/.test(sql)) { if (db.down) throw new Error('database down'); db.session = null; return { rows: [] }; }
+    if (/INSERT INTO tg_user_session/.test(sql)) { db.session = p[0]; db.hint = p[1]; if (db.hold) await db.hold; return { rows: [] }; }
+    if (/DELETE FROM tg_user_session/.test(sql)) { if (db.down) throw new Error('database down'); if (!p || !p.length || p[0] === db.session) db.session = null; return { rows: [] }; }
     if (/INSERT INTO tg_user_msgs/.test(sql)) { if (!db.msgs.some((m) => m.msg_key === p[0])) db.msgs.push({ id: db.msgs.length + 1, msg_key: p[0], peer_id: p[1], chat_title: p[2], sender: p[3], body: p[4], is_group: p[5], muted: p[6], ts: p[7] }); return { rows: [] }; }
     if (/FROM tg_user_msgs/.test(sql)) return { rows: db.msgs.filter((m) => m.ts > p[0]) };
     throw new Error(sql);
@@ -147,6 +147,31 @@ t._setDeps({
   const tap = assert.rejects(t.dialogs(), /signed you out/); while (!hungUp) await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r)); assert.strictEqual(t.status().status, 'needs_login'); db.session = 'NEW-SIGN-IN'; hungUp(); await tap; assert.strictEqual(db.session, 'NEW-SIGN-IN');
   P.disconnect = wasOff; P.getDialogs = was; told.length = 0; db.session = kept;
+  // The real library never answers what was still on its way when it hangs up: a second tap is told he is signed out at once, not the raw error 6 s later, and never left without an answer.
+  const slow = (ms, e) => function () { const cl = this; return new Promise((res, rej) => setTimeout(() => { if (cl.connected) rej(e()); }, ms)); };
+  const lost = () => rpc('AUTH_KEY_UNREGISTERED', 401), wasMsgs = P.getMessages;
+  for (const late of [0, 15, 50]) {
+    t._reset(); P.getDialogs = was; db.session = kept; told.length = 0; await t.connect();
+    P.getDialogs = slow(40, lost); P.getMessages = slow(40, lost); P.downloadProfilePhoto = slow(40, lost);
+    const from = Date.now(), one = t.photo('55').catch((e) => e.message);
+    await new Promise((r) => setTimeout(r, late));
+    const all = await Promise.race([Promise.all([one, t.messages('55').catch((e) => e.message), t.check().then((x) => x.status)]), new Promise((r) => setTimeout(r, 3000, 'no answer'))]);
+    assert(Array.isArray(all) && /signed you out/.test(all[0]) && /signed you out/.test(all[1]) && all[2] === 'needs_login', `second tap ${late} ms later: ${JSON.stringify(all)}`);
+    assert(Date.now() - from < 2000); assert.strictEqual(told.length, 1); assert.strictEqual(t._waiting(), 0, 'nothing is kept waiting');
+  }
+  P.getMessages = wasMsgs; delete P.downloadProfilePhoto; P.getDialogs = was;
+  // The 5-minute look is still asking about the old sign-in when he signs in again: the new one stays, in every order.
+  for (const where of ['signed in', 'reading who he is', 'saved, not connected yet']) {
+    t._reset(); told.length = 0; db.session = 'OLD'; const wasCheck = P.checkAuthorization, wasMe = P.getMe; let answer, go; P.checkAuthorization = () => new Promise((r) => { answer = r; });
+    const look = t.connect(); while (!answer) await new Promise((r) => setImmediate(r));
+    await t.login('+12405551234');
+    if (where === 'reading who he is') P.getMe = () => new Promise((r) => { go = () => r({ firstName: 'Tarell' }); });
+    if (where === 'saved, not connected yet') db.hold = new Promise((r) => { go = r; });
+    const sign = t.code('', 'right'); if (where === 'signed in') await sign; else while (!go || db.session === 'OLD') await new Promise((r) => setImmediate(r));
+    answer(false); await look; if (go) go(); await sign; db.hold = null; P.getMe = wasMe; P.checkAuthorization = wasCheck;
+    assert.strictEqual(db.session, 'SESSION-SECRET', where); assert.strictEqual(t.status().status, 'connected', where); assert.strictEqual((await t.dialogs()).length, 2);
+  }
+  told.length = 0; db.session = kept;
 
   // He ended the session from Telegram's Devices screen: dropped, A.R.A. tells him.
   t._reset();

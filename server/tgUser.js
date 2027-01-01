@@ -117,7 +117,8 @@ async function saveSession(str, phone) {
     [str, hint, Date.now()],
   );
 }
-async function dropSession() { await d().query('DELETE FROM tg_user_session WHERE id = 1'); }
+// only: delete it only while it is still that one (a look at an old sign-in never deletes the one he just made)
+async function dropSession(only) { await d().query(`DELETE FROM tg_user_session WHERE id = 1${only ? ' AND session = $1' : ''}`, only ? [only] : []); }
 
 function newClient(sessionStr, c) {
   const L = d().lib();
@@ -202,11 +203,21 @@ async function attach(cl) {
 // INPUT_USER_DEACTIVATED is somebody else's deleted account (he wrote to them), never his own sign-in.
 const dead = (e) => /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|(?<!INPUT_)USER_DEACTIVATED|AUTH_KEY_DUPLICATED/.test(String(e && (e.errorMessage || e.message) || ''));
 
-async function ended() {
+// Hanging up leaves whatever that connection was still waiting for without an answer, ever: every tap waits through `orGone`, so it is answered the moment the sign-in is dropped.
+const GONE = Symbol('signed out');
+const waiting = new Set();
+const orGone = (cl, p) => new Promise((resolve, reject) => {
+  const w = { cl, go: () => { waiting.delete(w); resolve(GONE); } };
+  waiting.add(w);
+  p.then((v) => { waiting.delete(w); resolve(v); }, (e) => { waiting.delete(w); reject(e); });
+});
+async function ended(only) {
+  const cl = client;
   // the sign-in page is shown from here on even when the saved session can't be deleted right now (the next 5-min look deletes it), and a slow hang-up can't delete a sign-in he makes meanwhile
   const off = stop();
   state = { status: 'needs_login', error: 'Telegram ended this session (logged out from Devices?)', me: null };
-  await dropSession().catch((e) => console.error(`tg user failed: the ended session isn't deleted yet: ${e.message}`)); await off;
+  for (const w of [...waiting]) if (w.cl === cl) w.go();
+  await dropSession(only).catch((e) => console.error(`tg user failed: the ended session isn't deleted yet: ${e.message}`)); await off;
   console.error('tg user failed: session ended by Telegram; he has to sign in again from the game');
   d().tellAra('tg-user-ended', 'Your personal Telegram stopped coming into Empire City: Telegram ended its session. Sign in again from the game\'s phone (Telegram › Sign in).');
 }
@@ -215,16 +226,20 @@ async function ended() {
 // is dropped only when his main line says the same; otherwise only that one tap failed.
 const within = (p, ms) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
 const reallyDead = (cl) => within(cl.getDialogs({ limit: 1 }).then(() => false, dead), 6000);
+const signedOut = () => new Error('not signed in to your Telegram yet: Telegram signed you out. Open Telegram again to sign in');
 const alive = (fn) => async (...a) => {
   const cl = client;
-  try { return await fn(...a); } catch (e) {
+  let r;
+  try { r = await (cl ? orGone(cl, fn(...a)) : fn(...a)); } catch (e) {
     if (!dead(e)) throw e;
     if (cl && cl === client) {
-      if (!(await reallyDead(cl))) throw e;
+      if (!(await orGone(cl, reallyDead(cl))) && cl === client) throw e;
       if (cl === client) await ended();
     }
-    throw new Error('not signed in to your Telegram yet: Telegram signed you out. Open Telegram again to sign in');
+    throw signedOut();
   }
+  if (r === GONE) throw signedOut();
+  return r;
 };
 let checkedAt = 0;
 async function check() {
@@ -241,15 +256,17 @@ async function connect() {
   if (!c) { state = { status: 'needs_api', error: 'no API id/hash yet (my.telegram.org)', me: null }; return state; }
   const s = await loadSession();
   if (!s) { state = { status: 'needs_login', error: '', me: null }; return state; }
+  const had = client; let cl = null;
   try {
     if (client) { await client.connect(); state.status = 'connected'; return state; }
-    const cl = newClient(s, c);
+    cl = newClient(s, c);
     await cl.connect();
     if (!(await cl.checkAuthorization())) throw Object.assign(new Error('AUTH_KEY_UNREGISTERED'), { errorMessage: 'AUTH_KEY_UNREGISTERED' });
     await attach(cl);
   } catch (e) {
     if (dead(e)) {
-      await ended();
+      if (client && client !== had && client !== cl) { if (cl) await cl.disconnect().catch(() => {}); return state; } // he signed in again while this look at the old sign-in was running
+      await ended(s);
     } else {
       state = { status: 'error', error: e.message, me: state.me };
       console.error(`tg user failed: connect: ${e.message}`);
@@ -482,4 +499,4 @@ async function tag(name, arg, { asked = '', persona = '' } = {}) {
   return `✓ Saved his Telegram API id ${id} (hash saved, not shown). Next: in Empire City, open the phone › Telegram › Sign in with his number; Telegram sends him a code.`;
 }
 
-module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, _client: () => client, start, stop, connect, login, code, logout, dialogs: alive(dialogs), messages: alive(messages), send: alive(send), react: alive(react), sendVoice: alive(sendVoice), media: alive(media), photo: alive(photo), read: alive(read), status, check, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { checkedAt = 0; photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
+module.exports = { ffmpegRun, _lru: lru, _mediaCache: () => mediaCache, _client: () => client, _waiting: () => waiting.size, start, stop, connect, login, code, logout, dialogs: alive(dialogs), messages: alive(messages), send: alive(send), react: alive(react), sendVoice: alive(sendVoice), media: alive(media), photo: alive(photo), read: alive(read), status, check, feed, bodyOf, audioOf, durationOf, personaBotIds, VOICE_MAX_BYTES, NAMES, TOOLS, tag, _setDeps: (x) => { deps = x; }, _reset: () => { checkedAt = 0; waiting.clear(); photoCache.clear(); mediaCache.clear(); client = null; pending = null; state = { status: 'off', error: '', me: null }; muted = new Map(); mutedAt = 0; } };
